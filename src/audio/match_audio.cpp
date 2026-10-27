@@ -395,8 +395,7 @@ void MatchAudio::reactToFullTime(const MatchEvent& event, float x)
   using enum Priority;
   using enum Sound;
   whistle(KEY, WhistlePattern::FULL_TIME, x);
-  const int margin = event.homeScore - event.awayScore;
-  if (margin > 0)
+  if (const int margin = event.homeScore - event.awayScore; margin > 0)
   {
     play(KEY, {.sound = CROWD_CHEER,
                .gain = 0.95f,

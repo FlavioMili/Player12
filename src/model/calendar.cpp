@@ -1049,7 +1049,7 @@ std::unordered_map<int, size_t> balanceLeaguePlans(
   }
   const size_t comfortable =
       std::max(round_matches / WEEKEND_DAYS.size(), CROWDED_DAY);
-  for (auto& [week, window] : windows)
+  for (const auto& [week, window] : windows)
   {
     balanceRounds(window, load, comfortable);
   }
@@ -1589,8 +1589,8 @@ size_t Calendar::protectRest(const GameDateValue& after)
   size_t moved = 0;
   for (const LeagueFixture& fixture : fixtures)
   {
-    const int day = toDayNumber(fixture.date);
-    if (isRested(busy[fixture.home_id], day, day) &&
+    if (const int day = toDayNumber(fixture.date);
+        isRested(busy[fixture.home_id], day, day) &&
         isRested(busy[fixture.away_id], day, day))
     {
       continue;

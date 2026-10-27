@@ -252,6 +252,45 @@ std::uint64_t mixHash(std::uint64_t a, std::uint64_t b)
   return splitmix64(x) ^ b;
 }
 
+DrawRng::DrawRng(std::uint64_t seed)
+{
+  state[0] = static_cast<std::uint32_t>(seed);
+  for (std::size_t i = 1; i < STATE_SIZE; ++i)
+  {
+    const std::uint32_t previous = state[i - 1];
+    state[i] = 1812433253U * (previous ^ (previous >> 30U)) +
+               static_cast<std::uint32_t>(i);
+  }
+}
+
+void DrawRng::twist()
+{
+  constexpr std::size_t SHIFT = 397;
+  constexpr std::uint32_t UPPER = 0x80000000U;
+  constexpr std::uint32_t LOWER = 0x7FFFFFFFU;
+  constexpr std::uint32_t MATRIX = 0x9908B0DFU;
+  for (std::size_t i = 0; i < STATE_SIZE; ++i)
+  {
+    const std::uint32_t mixed =
+        (state[i] & UPPER) | (state[(i + 1) % STATE_SIZE] & LOWER);
+    std::uint32_t next = state[(i + SHIFT) % STATE_SIZE] ^ (mixed >> 1U);
+    if ((mixed & 1U) != 0U) next ^= MATRIX;
+    state[i] = next;
+  }
+  position = 0;
+}
+
+DrawRng::result_type DrawRng::operator()()
+{
+  if (position >= STATE_SIZE) twist();
+  std::uint32_t value = state[position++];
+  value ^= value >> 11U;
+  value ^= (value << 7U) & 0x9D2C5680U;
+  value ^= (value << 15U) & 0xEFC60000U;
+  value ^= value >> 18U;
+  return value;
+}
+
 WorldRng::WorldRng(std::uint64_t seed)
 {
   for (auto& word : state) word = splitmix64(seed);

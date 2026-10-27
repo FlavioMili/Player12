@@ -20,26 +20,25 @@ bool hasBigBid(const HolidayPreferences& rules,
                const std::vector<HolidayOffer>& offers)
 {
   if (!rules.stop_big_bid) return false;
-  for (const HolidayOffer& offer : offers)
-  {
-    if (offer.loan) continue;
-    const bool big =
-        rules.big_bid_threshold > 0
-            ? static_cast<std::int64_t>(offer.fee) >= rules.big_bid_threshold
-            : offer.key_player;
-    if (big) return true;
-  }
-  return false;
+  return std::ranges::any_of(
+      offers,
+      [&rules](const HolidayOffer& offer)
+      {
+        if (offer.loan) return false;
+        return rules.big_bid_threshold > 0
+                   ? static_cast<std::int64_t>(offer.fee) >=
+                         rules.big_bid_threshold
+                   : offer.key_player;
+      });
 }
 
 bool hasKeyPlayerInjury(const HolidayPreferences& rules,
                         const std::vector<HolidayInjury>& injuries)
 {
   if (!rules.stop_key_injury) return false;
-  for (const HolidayInjury& injury : injuries)
-    if (injury.key_player && injury.days >= Holiday::KEY_INJURY_DAYS)
-      return true;
-  return false;
+  return std::ranges::any_of(
+      injuries, [](const HolidayInjury& injury)
+      { return injury.key_player && injury.days >= Holiday::KEY_INJURY_DAYS; });
 }
 }  // namespace
 

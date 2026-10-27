@@ -152,14 +152,18 @@ void ThreadPool::parallelFor(std::size_t count,
 unsigned ThreadPool::defaultThreadCount()
 {
 #if defined(_WIN32)
-  char* environment = nullptr;
-  if (std::size_t size = 0;
-      _dupenv_s(&environment, &size, "FM_SIM_THREADS") != 0)
-    environment = nullptr;
-  const auto free_value = [](char* allocation) { std::free(allocation); };
-  const std::unique_ptr<char, decltype(free_value)> owned(environment,
-                                                          free_value);
-  const char* configured = owned.get();
+  std::string environment(64, '\0');
+  DWORD length =
+      GetEnvironmentVariableA("FM_SIM_THREADS", environment.data(),
+                              static_cast<DWORD>(environment.size()));
+  if (length >= environment.size())
+  {
+    environment.resize(length);
+    length = GetEnvironmentVariableA("FM_SIM_THREADS", environment.data(),
+                                     static_cast<DWORD>(environment.size()));
+  }
+  environment.resize(length < environment.size() ? length : 0);
+  const char* configured = length > 0 ? environment.c_str() : nullptr;
 #else
   const char* configured = std::getenv("FM_SIM_THREADS");
 #endif

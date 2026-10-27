@@ -1045,12 +1045,12 @@ TEST(StoriesTest, ConcurrentRivalQueriesStayStableDuringCacheInvalidation)
   constexpr int READS = 1024;
   constexpr int RESETS = 256;
   std::latch start(READERS + 1);
-  std::atomic<bool> consistent{true};
+  std::atomic consistent{true};
   std::vector<std::jthread> readers;
   for (int reader = 0; reader < READERS; ++reader)
   {
     readers.emplace_back(
-        [&]
+        [&start, &stories, &managed, &expected, &consistent]
         {
           start.arrive_and_wait();
           for (int read = 0; read < READS; ++read)

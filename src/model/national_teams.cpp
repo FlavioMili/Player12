@@ -13,7 +13,6 @@
 #include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
-#include <random>
 #include <utility>
 
 #include "database/database_connection.h"
@@ -151,7 +150,7 @@ std::string nationArg(Language nation)
 
 void recordAppearance(
     const PlayerMatchLine& line, bool finals_match, const GameDateValue& today,
-    GameData& gamedata,
+    const GameData& gamedata,
     std::unordered_map<PlayerID, International::Record>& records)
 {
   if (line.minutes == 0)
@@ -209,7 +208,7 @@ void addNationalMatchInputs(const std::vector<size_t>& fixture_indices,
 }
 
 Lineup nationalLineup(const std::vector<PlayerID>& squad_players,
-                      GameData& gamedata, const StatsConfig& config)
+                      const GameData& gamedata, const StatsConfig& config)
 {
   Lineup lineup;
   std::vector<PlayerID> available;
@@ -300,7 +299,7 @@ void boostFinalists(NationalTeams::Finals const& entry,
 }
 
 void collectManagedCallups(const NationalTeams::Squad& squad,
-                           TeamID managed_team_id, GameData& gamedata,
+                           TeamID managed_team_id, const GameData& gamedata,
                            std::vector<std::string>& called)
 {
   for (const PlayerID player_id : squad.players)
@@ -356,8 +355,7 @@ void processReleasedSquad(
 }  // namespace
 
 void NationalTeams::pairFriendlyNations(std::vector<Language>& nations,
-                                        const GameDateValue& day,
-                                        std::mt19937& rng,
+                                        const GameDateValue& day, DrawRng& rng,
                                         std::vector<Language>* leftovers)
 {
   std::ranges::shuffle(nations, rng);
@@ -378,7 +376,7 @@ void NationalTeams::pairFriendlyNations(std::vector<Language>& nations,
 }
 
 bool NationalTeams::replaceUnavailablePlayers(Squad& squad,
-                                              const GameDateValue& today)
+                                              const GameDateValue& today) const
 {
   std::vector<PlayerID> removed;
   std::erase_if(squad.players,
@@ -426,8 +424,8 @@ void NationalTeams::scheduleWindowFriendlies(
       }
       idle[International::confederationOf(nation)].push_back(nation);
     }
-    std::mt19937 rng(Competitions::mixSeed(
-        static_cast<uint32_t>(dayOrdinal(day)), FRIENDLY_SALT, 0));
+    DrawRng rng(Competitions::mixSeed(static_cast<uint32_t>(dayOrdinal(day)),
+                                      FRIENDLY_SALT, 0));
     std::vector<Language> leftovers;
     for (auto& [confederation, nations] : idle)
     {
@@ -1089,7 +1087,7 @@ void NationalTeams::planQualifiers(uint16_t season_year, uint16_t finals_year,
                                    : Competition::ContinentalQualifier;
       drawn[g].index = static_cast<uint8_t>(next_group + g);
     }
-    std::mt19937 rng(Competitions::mixSeed(
+    DrawRng rng(Competitions::mixSeed(
         season_year, std::to_underlying(entry.confederation), GROUP_DRAW_SALT));
     for (size_t first = 0; first < nations.size(); first += group_count)
     {
@@ -1132,7 +1130,7 @@ void NationalTeams::planNationsLeague(uint16_t season_year,
     else
       drawn.push_back(std::move(group));
   }
-  std::mt19937 rng(Competitions::mixSeed(season_year, 0x4E4C, GROUP_DRAW_SALT));
+  DrawRng rng(Competitions::mixSeed(season_year, 0x4E4C, GROUP_DRAW_SALT));
   for (Group& group : drawn)
   {
     std::ranges::shuffle(group.members, rng);
@@ -1379,7 +1377,7 @@ void NationalTeams::playMatches(const GameDateValue& today,
   if (today_fixtures.empty()) return;
 
   const StatsConfig& config = gamedata->getStatsConfig();
-  const auto squadFor = [&](Language nation) -> const Squad*
+  const auto squadFor = [this, &today](Language nation) -> const Squad*
   {
     for (const Squad& squad : squads)
       if (squad.nation == nation && between(today, squad.start, squad.until))
@@ -1401,7 +1399,7 @@ void NationalTeams::playMatches(const GameDateValue& today,
     squadFor(fixtures[index].home);
     squadFor(fixtures[index].away);
   }
-  const auto lineupFor = [&](Language nation)
+  const auto lineupFor = [this, &squadFor, &config](Language nation)
   { return nationalLineup(squadFor(nation)->players, *gamedata, config); };
 
   std::vector<size_t> simulated;
@@ -1533,7 +1531,7 @@ void NationalTeams::drawFinals(Finals& entry, const GameDateValue& today,
   else
   {
     const size_t group_count = qualified.size() / 4;
-    std::mt19937 rng(Competitions::mixSeed(
+    DrawRng rng(Competitions::mixSeed(
         entry.year, std::to_underlying(entry.competition),
         GROUP_DRAW_SALT + std::to_underlying(entry.confederation)));
     entry.groups.assign(group_count, Group{});

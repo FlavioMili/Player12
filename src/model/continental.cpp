@@ -15,7 +15,6 @@
 #include <memory>
 #include <nlohmann/json.hpp>
 #include <numeric>
-#include <random>
 #include <set>
 #include <utility>
 
@@ -143,7 +142,7 @@ bool rowsFeasibleAfterPlacement(const DrawState& state, const DrawSlot& slot)
 
 void preparePairingCandidates(const DrawState& state, const DrawSlot& slot,
                               std::vector<size_t>& candidates, size_t& cursor,
-                              std::mt19937& rng)
+                              DrawRng& rng)
 {
   candidates.clear();
   for (size_t j = 0; j < state.pot_size; ++j)
@@ -179,7 +178,7 @@ bool tryPlacePairing(DrawState& state, const DrawSlot& slot,
 
 /** Randomised depth-first search over every (pot, pot, row) slot. */
 bool searchPairings(DrawState& state, const std::vector<DrawSlot>& slots,
-                    std::mt19937& rng)
+                    DrawRng& rng)
 {
   std::vector<std::vector<size_t>> candidates(slots.size());
   std::vector<size_t> cursor(slots.size(), 0);
@@ -220,7 +219,7 @@ bool searchPairings(DrawState& state, const std::vector<DrawSlot>& slots,
 std::vector<size_t> matchdayOptions(
     size_t team, const std::vector<std::vector<size_t>>& incident,
     const std::vector<uint8_t>& matchday, const std::vector<uint8_t>& busy,
-    const std::vector<std::pair<size_t, size_t>>& edges, std::mt19937& rng)
+    const std::vector<std::pair<size_t, size_t>>& edges, DrawRng& rng)
 {
   std::vector<size_t> list;
   for (const size_t edge : incident[team])
@@ -279,7 +278,7 @@ std::optional<size_t> pickMatchdayTeam(
 bool tryAssignMatchdayRound(size_t teams, size_t round,
                             const std::vector<std::vector<size_t>>& incident,
                             const std::vector<std::pair<size_t, size_t>>& edges,
-                            std::vector<uint8_t>& matchday, std::mt19937& rng)
+                            std::vector<uint8_t>& matchday, DrawRng& rng)
 {
   std::vector<uint8_t> busy(teams, 0);
   std::vector<size_t> chosen;
@@ -300,8 +299,7 @@ bool tryAssignMatchdayRound(size_t teams, size_t round,
     bool advanced = false;
     while (!stack.empty())
     {
-      auto& list = stack.back();
-      if (!list.empty())
+      if (auto& list = stack.back(); !list.empty())
       {
         const size_t edge = list.back();
         list.pop_back();
@@ -340,7 +338,7 @@ bool tryAssignMatchdayRound(size_t teams, size_t round,
 /** Splits the pairings into rounds where every team plays once. */
 std::vector<uint8_t> assignMatchdays(
     size_t teams, const std::vector<std::pair<size_t, size_t>>& edges,
-    size_t rounds, std::mt19937& rng)
+    size_t rounds, DrawRng& rng)
 {
   std::vector<uint8_t> matchday(edges.size(), 0);
   std::vector<std::vector<size_t>> incident(teams);
@@ -666,7 +664,7 @@ std::vector<Continental::LeagueFixture> Continental::drawLeaguePhase(
     for (size_t q = 0; q < pots; ++q)
       for (size_t i = 0; i < pot_size; ++i) slots.emplace_back(p, q, i);
 
-  std::mt19937 rng(seed);
+  DrawRng rng(seed);
   struct Level
   {
     uint8_t limit;
@@ -1617,7 +1615,7 @@ void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
 {
   const CompetitionRules* rules = Continental::rules(season.competition_id);
   if (!rules) return;
-  std::mt19937 rng(
+  DrawRng rng(
       Competitions::mixSeed(season.season_year, season.competition_id,
                             KNOCKOUT_DRAW_SALT + std::to_underlying(round)));
   const auto association = [this](TeamID team_id)

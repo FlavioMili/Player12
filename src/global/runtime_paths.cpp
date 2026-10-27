@@ -22,7 +22,10 @@
 #include "global/paths.h"
 
 #if defined(_WIN32)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
 #include <process.h>
+#include <windows.h>
 #else
 #include <sys/stat.h>
 #include <unistd.h>
@@ -33,11 +36,17 @@ namespace
 std::string environmentValue(const char* name)
 {
 #if defined(_WIN32)
-  char* value = nullptr;
-  if (std::size_t size = 0; _dupenv_s(&value, &size, name) != 0) return {};
-  const auto free_value = [](char* allocation) { std::free(allocation); };
-  const std::unique_ptr<char, decltype(free_value)> owned(value, free_value);
-  return owned ? std::string(owned.get()) : std::string{};
+  std::string value(MAX_PATH, '\0');
+  DWORD length = GetEnvironmentVariableA(name, value.data(),
+                                         static_cast<DWORD>(value.size()));
+  if (length >= value.size())
+  {
+    value.resize(length);
+    length = GetEnvironmentVariableA(name, value.data(),
+                                     static_cast<DWORD>(value.size()));
+  }
+  value.resize(length < value.size() ? length : 0);
+  return value;
 #else
   const char* value = std::getenv(name);
   return value != nullptr ? std::string(value) : std::string{};

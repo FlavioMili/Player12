@@ -117,6 +117,41 @@ class WorldRng
 };
 
 /**
+ * @class DrawRng
+ * @brief Seeded Mersenne Twister (MT19937) for tournament draws.
+ *
+ * Produces exactly the sequence of std::mt19937 for the same seed, but is a
+ * project type with the same behaviour on every standard library. It is a
+ * uniform random bit generator, so it works with std::ranges::shuffle and
+ * with the PortableRandom helpers. It is not meant for security purposes.
+ */
+class DrawRng
+{
+ public:
+  using result_type = std::uint32_t;
+
+  /** Seeds the state from the low 32 bits of @p seed. */
+  explicit DrawRng(std::uint64_t seed);
+
+  static constexpr result_type min() { return 0; }
+  static constexpr result_type max()
+  {
+    return std::numeric_limits<result_type>::max();
+  }
+
+  /** Next 32-bit value. */
+  result_type operator()();
+
+ private:
+  static constexpr std::size_t STATE_SIZE = 624;
+
+  void twist();
+
+  std::array<std::uint32_t, STATE_SIZE> state{};
+  std::size_t position = STATE_SIZE;
+};
+
+/**
  * Elementary functions built from IEEE-754 basic operations only (+, -, *,
  * /, sqrt, frexp, ldexp, floor), which every platform rounds the same way.
  * The C library's log, exp and cos may differ in the last bit between

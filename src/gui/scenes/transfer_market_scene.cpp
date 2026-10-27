@@ -1118,12 +1118,13 @@ void TransferMarketScene::renderRoleFilter(bool& changed)
   using L = Tuning::Layout;
   UI::sameLineIfFits(L::COMBO_WIDTH * scale());
   ImGui::SetNextItemWidth(L::COMBO_WIDTH * scale());
-  const std::string preview =
-      filters.role_index == 0
-          ? std::string(LOC("TRANSFER_FILTER_ANY_POSITION"))
-          : RoleUtils::shortName(
-                FILTER_ROLES[static_cast<size_t>(filters.role_index - 1)]);
-  if (!ImGui::BeginCombo("##market_role", preview.c_str())) return;
+  if (const std::string preview =
+          filters.role_index == 0
+              ? std::string(LOC("TRANSFER_FILTER_ANY_POSITION"))
+              : RoleUtils::shortName(
+                    FILTER_ROLES[static_cast<size_t>(filters.role_index - 1)]);
+      !ImGui::BeginCombo("##market_role", preview.c_str()))
+    return;
   if (ImGui::Selectable(LOC("TRANSFER_FILTER_ANY_POSITION"),
                         filters.role_index == 0))
   {
@@ -1132,8 +1133,8 @@ void TransferMarketScene::renderRoleFilter(bool& changed)
   }
   for (size_t index = 0; index < FILTER_ROLES.size(); ++index)
   {
-    const char* role = RoleUtils::longName(FILTER_ROLES[index]);
-    if (!ImGui::Selectable(role,
+    if (const char* role = RoleUtils::longName(FILTER_ROLES[index]);
+        !ImGui::Selectable(role,
                            filters.role_index == static_cast<int>(index + 1)))
       continue;
     filters.role_index = static_cast<int>(index + 1);
@@ -1147,11 +1148,13 @@ void TransferMarketScene::renderLeagueFilter(bool& changed)
   using L = Tuning::Layout;
   UI::sameLineIfFits(L::COMBO_WIDTH * scale());
   ImGui::SetNextItemWidth(L::COMBO_WIDTH * scale());
-  const char* preview =
-      filters.league_index == 0
-          ? LOC("TRANSFER_FILTER_ANY_LEAGUE")
-          : league_names[static_cast<size_t>(filters.league_index - 1)].c_str();
-  if (!ImGui::BeginCombo("##market_league", preview)) return;
+  if (const char* preview =
+          filters.league_index == 0
+              ? LOC("TRANSFER_FILTER_ANY_LEAGUE")
+              : league_names[static_cast<size_t>(filters.league_index - 1)]
+                    .c_str();
+      !ImGui::BeginCombo("##market_league", preview))
+    return;
   if (ImGui::Selectable(LOC("TRANSFER_FILTER_ANY_LEAGUE"),
                         filters.league_index == 0))
   {
@@ -1332,7 +1335,7 @@ void TransferMarketScene::renderTargetTable(const char* id,
   const bool shortlist_changed = renderTargetRows(rows, visible, mask);
   ImGui::EndTable();
   if (!shortlist_changed) return;
-  auto& controller = guiView->getController();
+  const auto& controller = guiView->getController();
   for (auto* list : {&targets, &recommended})
   {
     for (TargetRow& row : *list)
@@ -1343,7 +1346,7 @@ void TransferMarketScene::renderTargetTable(const char* id,
 
 void TransferMarketScene::renderTargetHeader(const std::vector<TargetRow>& rows,
                                              std::vector<size_t>& visible,
-                                             SortState& sort)
+                                             SortState& sort) const
 {
   // Sortable columns get clickable headers; the action column's is a label.
   ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
@@ -1516,9 +1519,10 @@ void TransferMarketScene::renderReleaseClauseAction(
 {
   if (row.release_clause == 0) return;
   // Paying the clause in full: his club cannot say no.
-  const std::string label = fmt::sprintf(LOC("TRANSFER_ACTION_PAY_CLAUSE"),
-                                         Format::money(row.release_clause));
-  if (!ImGui::Selectable(label.c_str(), false, deal_flags)) return;
+  if (const std::string label = fmt::sprintf(LOC("TRANSFER_ACTION_PAY_CLAUSE"),
+                                             Format::money(row.release_clause));
+      !ImGui::Selectable(label.c_str(), false, deal_flags))
+    return;
   auto& controller = guiView->getController();
   const ClubResponse response = controller.payReleaseClause(row.id);
   if (response.decision == ClubResponse::Decision::Accept)
@@ -2350,7 +2354,7 @@ void TransferMarketScene::renderLoanTermsColumn()
 
 void TransferMarketScene::renderLoanSummaryColumn(int64_t weekly, int weeks)
 {
-  TransferNegotiation::LoanTerms& terms = loan_dialog.terms;
+  const TransferNegotiation::LoanTerms& terms = loan_dialog.terms;
   const bool panel =
       beginPanel("##loan_summary", LOC("TRANSFER_SUMMARY_TITLE"));
   UI::summaryRow(

@@ -337,7 +337,7 @@ class StoryEngine
                    const AwardSystem* awards, FollowedPlayer& followed,
                    Inbox& inbox);
   void reportFollowChanges(const GameDateValue& date, TeamID managed_team_id,
-                           FollowedPlayer& followed, const Player& player,
+                           const FollowedPlayer& followed, const Player& player,
                            const std::string& name, TeamID team_id,
                            Inbox& inbox);
   void reportFollowHonours(const GameDateValue& date, TeamID managed_team_id,

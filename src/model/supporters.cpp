@@ -111,6 +111,7 @@ void collectStarTransferCounts(SupporterFacts& facts, const GameData& gamedata,
                                const TransferMarket& transfers,
                                const StatsConfig& config, double star_level)
 {
+  using enum TransferKind;
   const std::int32_t today = dayOrdinal(date);
   for (const TransferRecord& record : transfers.history())
   {
@@ -119,14 +120,12 @@ void collectStarTransferCounts(SupporterFacts& facts, const GameData& gamedata,
       continue;
     const auto player = gamedata.getPlayer(record.player_id);
     if (!player || player->get().getOverall(config) < star_level) continue;
-    const bool fee_move = record.kind == TransferKind::Permanent ||
-                          record.kind == TransferKind::Free ||
-                          record.kind == TransferKind::PreContract;
+    const bool fee_move = record.kind == Permanent || record.kind == Free ||
+                          record.kind == PreContract;
     if (record.from_team == team_id && fee_move &&
         player->get().getTeamId() != team_id)
       ++facts.star_sales;
-    else if (record.to_team == team_id &&
-             (fee_move || record.kind == TransferKind::Loan) &&
+    else if (record.to_team == team_id && (fee_move || record.kind == Loan) &&
              player->get().getTeamId() == team_id)
       ++facts.star_signings;
   }
@@ -314,7 +313,7 @@ SupporterFacts Supporters::gather(const GameData& gamedata,
   const StatsConfig& config = gamedata.getStatsConfig();
   const std::optional<double> star_level =
       findStarLevel(gamedata, team_id, config);
-  if (!star_level) return facts;
+  if (!star_level.has_value()) return facts;
   collectStarTransferCounts(facts, gamedata, date, team_id, transfers, config,
                             *star_level);
   return facts;

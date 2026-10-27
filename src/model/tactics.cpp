@@ -166,40 +166,37 @@ namespace Tactics
 {
 RoleFamily familyForSlot(Vector2F anchor)
 {
+  using enum RoleFamily;
   const float width = std::abs(anchor.y - 0.5f);
   const bool wide = width > WIDE_DEVIATION;
-  if (anchor.x < DEFENCE_LINE_X)
-    return wide ? RoleFamily::FullBack : RoleFamily::CentreBack;
-  if (anchor.x < HOLDING_LINE_X)
-    return wide ? RoleFamily::FullBack : RoleFamily::Holding;
-  if (anchor.x < MIDFIELD_LINE_X)
-    return wide ? RoleFamily::Wide : RoleFamily::Central;
-  if (anchor.x < ATTACKING_LINE_X)
-    return wide ? RoleFamily::Wide : RoleFamily::Attacking;
-  return width > STRIKER_WIDE_DEVIATION ? RoleFamily::Wide
-                                        : RoleFamily::Striker;
+  if (anchor.x < DEFENCE_LINE_X) return wide ? FullBack : CentreBack;
+  if (anchor.x < HOLDING_LINE_X) return wide ? FullBack : Holding;
+  if (anchor.x < MIDFIELD_LINE_X) return wide ? Wide : Central;
+  if (anchor.x < ATTACKING_LINE_X) return wide ? Wide : Attacking;
+  return width > STRIKER_WIDE_DEVIATION ? Wide : Striker;
 }
 
 std::span<const TacticalRole> rolesFor(RoleFamily family)
 {
+  using enum RoleFamily;
   switch (family)
   {
-    case RoleFamily::Goalkeeper:
+    case Goalkeeper:
       return GOALKEEPER_ROLES;
-    case RoleFamily::FullBack:
+    case FullBack:
       return FULL_BACK_ROLES;
-    case RoleFamily::CentreBack:
+    case CentreBack:
       return CENTRE_BACK_ROLES;
-    case RoleFamily::Holding:
+    case Holding:
       return HOLDING_ROLES;
-    case RoleFamily::Central:
+    case Central:
       return CENTRAL_ROLES;
-    case RoleFamily::Attacking:
+    case Attacking:
       return ATTACKING_ROLES;
-    case RoleFamily::Wide:
+    case Wide:
       return WIDE_ROLES;
-    case RoleFamily::Striker:
-    case RoleFamily::COUNT:
+    case Striker:
+    case COUNT:
       break;
   }
   return STRIKER_ROLES;
@@ -214,6 +211,7 @@ bool hasDuty(RoleFamily family) { return family != RoleFamily::Goalkeeper; }
 
 RoleProfile profile(TacticalRole role, RoleDuty duty)
 {
+  using enum RoleDuty;
   // Roles are composable numeric biases over the common match AI, rather than
   // separate player controllers. Start neutral, apply the role, then the duty.
   // To add a role, also register its allowed families, text keys and attribute
@@ -316,22 +314,22 @@ RoleProfile profile(TacticalRole role, RoleDuty duty)
   if (role == LineKeeper || role == SweeperKeeper) return result;
   switch (duty)
   {
-    case RoleDuty::Defend:
+    case Defend:
       result.possessionAdvanceMetres -= 5.0f;
       result.runBias -= 0.5f;
       result.overlapBias -= 1.0f;
       result.passDaring -= 0.1f;
       result.shotBias -= 0.1f;
       break;
-    case RoleDuty::Attack:
+    case Attack:
       result.possessionAdvanceMetres += 5.0f;
       result.runBias += 0.5f;
       result.overlapBias += 0.6f;
       result.passDaring += 0.05f;
       result.shotBias += 0.05f;
       break;
-    case RoleDuty::Support:
-    case RoleDuty::COUNT:
+    case Support:
+    case COUNT:
       break;
   }
   return result;
@@ -367,6 +365,7 @@ const char* possessionShapeKey(PossessionShape shape)
 std::span<const std::string_view> keyAttributes(RoleFamily family,
                                                 TacticalRole role)
 {
+  using enum RoleFamily;
   switch (role)
   {
     case LineKeeper:
@@ -405,22 +404,22 @@ std::span<const std::string_view> keyAttributes(RoleFamily family,
   }
   switch (family)
   {
-    case RoleFamily::Goalkeeper:
+    case Goalkeeper:
       return GOALKEEPER_STANDARD;
-    case RoleFamily::FullBack:
+    case FullBack:
       return FULL_BACK_STANDARD;
-    case RoleFamily::CentreBack:
+    case CentreBack:
       return CENTRE_BACK_STANDARD;
-    case RoleFamily::Holding:
+    case Holding:
       return HOLDING_STANDARD;
-    case RoleFamily::Central:
+    case Central:
       return CENTRAL_STANDARD;
-    case RoleFamily::Attacking:
+    case Attacking:
       return ATTACKING_STANDARD;
-    case RoleFamily::Wide:
+    case Wide:
       return WIDE_STANDARD;
-    case RoleFamily::Striker:
-    case RoleFamily::COUNT:
+    case Striker:
+    case COUNT:
       break;
   }
   return STRIKER_STANDARD;
@@ -444,13 +443,14 @@ float roleFit(const Player& player, RoleFamily family, TacticalRole role)
 
 RoleDuty suggestedDuty(const Player& player, RoleFamily family)
 {
-  if (family != RoleFamily::FullBack) return RoleDuty::Support;
+  using enum RoleDuty;
+  if (family != RoleFamily::FullBack) return Support;
   const float defending = stat(player, "Defending");
   const float engine = (stat(player, "Pace") + stat(player, "Stamina")) * 0.5f;
   const float flair = (stat(player, "Pace") + stat(player, "Dribbling")) * 0.5f;
-  if (engine >= defending + ATTACKING_FULL_BACK_MARGIN) return RoleDuty::Attack;
-  if (defending >= flair + DEFENSIVE_FULL_BACK_MARGIN) return RoleDuty::Defend;
-  return RoleDuty::Support;
+  if (engine >= defending + ATTACKING_FULL_BACK_MARGIN) return Attack;
+  if (defending >= flair + DEFENSIVE_FULL_BACK_MARGIN) return Defend;
+  return Support;
 }
 
 TacticalRole suggestedRole(const Player& player, RoleFamily family)
@@ -472,17 +472,18 @@ TacticalRole suggestedRole(const Player& player, RoleFamily family)
 
 Vector2F possessionOffset(PossessionShape shape, Vector2F anchor)
 {
+  using enum PossessionShape;
   const RoleFamily family = familyForSlot(anchor);
   switch (shape)
   {
-    case PossessionShape::KeepShape:
-    case PossessionShape::COUNT:
+    case KeepShape:
+    case COUNT:
       break;
-    case PossessionShape::FullBacksPush:
+    case FullBacksPush:
       if (family == RoleFamily::FullBack) return {0.22f, 0.0f};
       if (family == RoleFamily::Wide) return {0.05f, inward(anchor, 0.08f)};
       break;
-    case PossessionShape::BuildWithThree:
+    case BuildWithThree:
       // The left full-back becomes a third centre-back, the right one a
       // wing-back; the holding player screens and the wide men push on.
       if (family == RoleFamily::FullBack)
@@ -492,7 +493,7 @@ Vector2F possessionOffset(PossessionShape shape, Vector2F anchor)
       if (family == RoleFamily::Holding) return {-0.04f, 0.0f};
       if (family == RoleFamily::Central) return {0.03f, 0.0f};
       break;
-    case PossessionShape::NarrowFront:
+    case NarrowFront:
       if (family == RoleFamily::FullBack) return {0.20f, 0.0f};
       if (family == RoleFamily::Wide) return {0.04f, inward(anchor, 0.18f)};
       if (family == RoleFamily::Attacking) return {0.03f, 0.0f};

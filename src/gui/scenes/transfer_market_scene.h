@@ -322,7 +322,7 @@ class TransferMarketScene : public ManagementScene
   void renderTargetTable(const char* id, const std::vector<TargetRow>& rows,
                          std::vector<size_t>& visible, SortState& sort);
   void renderTargetHeader(const std::vector<TargetRow>& rows,
-                          std::vector<size_t>& visible, SortState& sort);
+                          std::vector<size_t>& visible, SortState& sort) const;
   bool renderTargetRows(const std::vector<TargetRow>& rows,
                         std::vector<size_t>& visible, uint32_t mask);
   bool renderTargetRow(const TargetRow& row, uint32_t mask);

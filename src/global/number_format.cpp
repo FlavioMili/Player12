@@ -323,8 +323,8 @@ MoneyError chooseMixedDecimal(MoneyParts& parts, size_t dots, size_t commas,
   using enum MoneyError;
   const auto& marks = parts.marks;
   // With both separators present, the final kind marks the fractional part.
-  const char kind = marks[lastPoint];
-  if (lastPoint + 1 != marks.size() || (kind == '.' ? dots : commas) > 1)
+  if (const char kind = marks[lastPoint];
+      lastPoint + 1 != marks.size() || (kind == '.' ? dots : commas) > 1)
     return AMBIGUOUS;
   parts.decimal_mark = lastPoint;
   return NONE;
@@ -337,8 +337,8 @@ MoneyError chooseSingleDecimal(MoneyParts& parts, bool hasUnit,
   const auto& marks = parts.marks;
   const auto& runs = parts.runs;
   const size_t after = runs[lastPoint + 1].size();
-  const bool couldGroup = after == 3 && !runs[lastPoint].empty();
-  if (!couldGroup)
+  if (const bool couldGroup = after == 3 && !runs[lastPoint].empty();
+      !couldGroup)
   {
     parts.decimal_mark = lastPoint;
     return NONE;
@@ -366,7 +366,7 @@ MoneyError chooseDecimal(MoneyParts& parts, bool hasUnit, const Locale& locale)
     if (marks[index] == ',') ++commas;
     if (marks[index] == '.' || marks[index] == ',') lastPoint = index;
   }
-  if (!lastPoint) return NONE;
+  if (!lastPoint.has_value()) return NONE;
   if (dots > 0 && commas > 0)
     return chooseMixedDecimal(parts, dots, commas, *lastPoint);
   else if (dots + commas == 1 && *lastPoint + 1 == marks.size())

@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <memory>
 #include <numbers>
@@ -79,11 +80,12 @@ std::size_t positionGroup(PlayerRole role)
 }
 
 using ScoutingTeamPrior = std::array<std::vector<float>, 4>;
+using GroupSums = std::array<std::vector<double>, 4>;
+using GroupCounts = std::array<std::vector<int>, 4>;
 
 void accumulatePriorStats(const Player& player,
                           const std::vector<std::string>& names,
-                          std::array<std::vector<double>, 4>& sums,
-                          std::array<std::vector<int>, 4>& counts,
+                          GroupSums& sums, GroupCounts& counts,
                           std::vector<double>& all_sums,
                           std::vector<int>& all_counts)
 {
@@ -103,8 +105,8 @@ void accumulatePriorStats(const Player& player,
 ScoutingTeamPrior buildTeamPrior(const GameData& gamedata, TeamID team_id)
 {
   const auto& names = gamedata.getStatsConfig().possible_stats;
-  std::array<std::vector<double>, 4> sums;
-  std::array<std::vector<int>, 4> counts;
+  GroupSums sums;
+  GroupCounts counts;
   std::vector<double> all_sums(names.size(), 0.0);
   std::vector<int> all_counts(names.size(), 0);
   for (std::size_t group = 0; group < sums.size(); ++group)
@@ -198,6 +200,11 @@ std::string rangeText(float low, float high)
 {
   return std::format("{:.0f}-{:.0f}", static_cast<double>(low),
                      static_cast<double>(high));
+}
+
+std::byte flagBit(ShortlistFlag flag)
+{
+  return static_cast<std::byte>(std::to_underlying(flag));
 }
 }  // namespace
 
@@ -1272,7 +1279,7 @@ void ScoutingSystem::finishPlayerAssignment(ScoutAssignment& assignment,
 void ScoutingSystem::finishCoverageAssignment(const ScoutAssignment& assignment,
                                               const ScoutProfile& scout,
                                               const GameDateValue& date,
-                                              Inbox& inbox)
+                                              Inbox& inbox) const
 {
   std::vector<const ScoutReport*> filed;
   for (const ScoutReport& report : state.reports)
@@ -1433,15 +1440,15 @@ bool ScoutingSystem::removeFocus(std::uint32_t focus_id)
 
 std::uint8_t ScoutingSystem::shortlistFlags(const Player& player) const
 {
-  std::uint8_t flags = 0;
+  std::byte flags{0};
   if (player.getTransferStatus() == TransferStatus::Listed)
-    flags |= std::to_underlying(ShortlistFlag::Listed);
+    flags |= flagBit(ShortlistFlag::Listed);
   if (player.getTeamId() != FREE_AGENTS_TEAM_ID &&
       player.getContractYears() <= 1)
-    flags |= std::to_underlying(ShortlistFlag::Expiring);
+    flags |= flagBit(ShortlistFlag::Expiring);
   if (player.getDynamics().injury_days > 0)
-    flags |= std::to_underlying(ShortlistFlag::Injured);
-  return flags;
+    flags |= flagBit(ShortlistFlag::Injured);
+  return std::to_integer<std::uint8_t>(flags);
 }
 
 bool ScoutingSystem::isShortlisted(PlayerID player_id) const
@@ -1481,9 +1488,9 @@ void ScoutingSystem::checkShortlist(const GameDateValue& date, Inbox& inbox)
     }
     const Player& player = player_ref->get();
     const std::uint8_t flags = shortlistFlags(player);
-    const auto raised = static_cast<std::uint8_t>(flags & ~entry->last_flags);
+    const std::byte raised = std::byte{flags} & ~std::byte{entry->last_flags};
     const std::string name = player.getName();
-    if ((raised & std::to_underlying(ShortlistFlag::Listed)) != 0)
+    if ((raised & flagBit(ShortlistFlag::Listed)) != std::byte{0})
       post(inbox, InboxMessage{.date = date,
                                .category = InboxCategory::Transfer,
                                .title_key = "SCOUT_ALERT_LISTED_TITLE",
@@ -1491,7 +1498,7 @@ void ScoutingSystem::checkShortlist(const GameDateValue& date, Inbox& inbox)
                                .args = {name},
                                .player_id = player.getId(),
                                .team_id = player.getTeamId()});
-    if ((raised & std::to_underlying(ShortlistFlag::Expiring)) != 0)
+    if ((raised & flagBit(ShortlistFlag::Expiring)) != std::byte{0})
       post(inbox, InboxMessage{.date = date,
                                .category = InboxCategory::Contract,
                                .title_key = "SCOUT_ALERT_EXPIRING_TITLE",
@@ -1499,7 +1506,7 @@ void ScoutingSystem::checkShortlist(const GameDateValue& date, Inbox& inbox)
                                .args = {name},
                                .player_id = player.getId(),
                                .team_id = player.getTeamId()});
-    if ((raised & std::to_underlying(ShortlistFlag::Injured)) != 0)
+    if ((raised & flagBit(ShortlistFlag::Injured)) != std::byte{0})
       post(inbox,
            InboxMessage{
                .date = date,

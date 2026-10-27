@@ -13,7 +13,6 @@
 #include <map>
 #include <memory>
 #include <optional>
-#include <random>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -25,6 +24,7 @@
 #include "model/gamedate.h"
 
 class DatabaseConnection;
+class DrawRng;
 class GameData;
 class MatchScheduler;
 class Player;
@@ -385,9 +385,10 @@ class NationalTeams
                       TeamID managed_team_id);
   void scheduleWindowFriendlies(const std::vector<GameDateValue>& match_days);
   void pairFriendlyNations(std::vector<Language>& nations,
-                           const GameDateValue& day, std::mt19937& rng,
+                           const GameDateValue& day, DrawRng& rng,
                            std::vector<Language>* leftovers);
-  bool replaceUnavailablePlayers(Squad& squad, const GameDateValue& today);
+  bool replaceUnavailablePlayers(Squad& squad,
+                                 const GameDateValue& today) const;
   void replaceInjured(const GameDateValue& today);
   std::vector<PlayerID> pickSquad(Language nation, size_t size,
                                   const GameDateValue& date,

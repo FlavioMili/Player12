@@ -1841,9 +1841,9 @@ float ManagerCareer::applySeasonHonours(
   float delta = std::clamp(
       1.2f * static_cast<float>(line.expected_position - line.position), -8.0f,
       10.0f);
-  const bool title =
-      applyCompetitionHonours(line, finished, start_year, tier, delta);
-  if (line.position > 0 && (line.position + 4 <= line.expected_position ||
+  if (const bool title =
+          applyCompetitionHonours(line, finished, start_year, tier, delta);
+      line.position > 0 && (line.position + 4 <= line.expected_position ||
                             (title && line.expected_position > 2)))
     recordAward(ManagerAwardKind::ManagerOfTheSeason, start_year, club);
   float tier_divisor = 2.5f;

@@ -267,7 +267,8 @@ std::string formatLocalized(const std::string& key,
   {
     if (pattern[i] == '{')
     {
-      if (const auto close = appendPlaceholder(pattern, i, args, result))
+      if (const auto close = appendPlaceholder(pattern, i, args, result);
+          close.has_value())
       {
         i = *close + 1;
         continue;

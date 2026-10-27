@@ -610,7 +610,7 @@ class ScoutingSystem
                               const GameDateValue& date, Inbox& inbox);
   void finishCoverageAssignment(const ScoutAssignment& assignment,
                                 const ScoutProfile& scout,
-                                const GameDateValue& date, Inbox& inbox);
+                                const GameDateValue& date, Inbox& inbox) const;
   void checkShortlist(const GameDateValue& date, Inbox& inbox);
   void pruneHistory();
   std::uint8_t shortlistFlags(const Player& player) const;

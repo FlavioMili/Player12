@@ -183,10 +183,11 @@ InboxMessage storyMessage(const GameDateValue& date, StoryKind kind,
                           std::optional<PlayerID> player_id,
                           std::optional<TeamID> team_id)
 {
+  using enum StoryKind;
   InboxMessage message;
   message.date = date;
-  message.category = kind == StoryKind::TransferSaga ? InboxCategory::Transfer
-                                                     : InboxCategory::General;
+  message.category =
+      kind == TransferSaga ? InboxCategory::Transfer : InboxCategory::General;
   message.title_key = title_key;
   message.body_key = body_key;
   message.args = std::move(args);
@@ -359,40 +360,41 @@ DilemmaEffects generousDilemmaEffects(StoryKind kind,
 
 DilemmaEffects firmDilemmaEffects(StoryKind kind)
 {
+  using enum StoryKind;
   DilemmaEffects effects;
   switch (kind)
   {
-    case StoryKind::CompassionateLeave:
+    case CompassionateLeave:
       effects.morale = -4.0f;
       effects.trust = -6.0f;
       break;
-    case StoryKind::HomesickYouth:
+    case HomesickYouth:
       effects.morale = -3.0f;
       effects.trust = -3.0f;
       break;
-    case StoryKind::FineDispute:
+    case FineDispute:
       effects.morale = 3.0f;
       effects.trust = 4.0f;
       effects.squad_morale = -1.0f;
       break;
-    case StoryKind::RivalComments:
+    case RivalComments:
       effects.squad_morale = -1.0f;
       break;
-    case StoryKind::SponsorAppearance:
+    case SponsorAppearance:
       effects.squad_morale = 1.0f;
       break;
-    case StoryKind::TrainingClash:
+    case TrainingClash:
       effects.morale = -2.0f;
       effects.trust = -2.0f;
       effects.other_morale = -2.0f;
       effects.other_trust = -2.0f;
       effects.squad_morale = 1.0f;
       break;
-    case StoryKind::CoachingCourse:
+    case CoachingCourse:
       effects.morale = -3.0f;
       effects.trust = -4.0f;
       break;
-    case StoryKind::TicketProtest:
+    case TicketProtest:
       effects.squad_morale = -2.0f;
       break;
     default:
@@ -686,14 +688,15 @@ void StoryEngine::postBreakout(const GameDateValue& date,
                                const Player& player, const std::string& name,
                                Inbox& inbox)
 {
+  using enum StoryKind;
   const std::uint16_t season = seasonOf(date);
   if (player.getAge() <= Stories::BREAKOUT_MAX_AGE &&
       player.getDynamics().rating_count >= 3 &&
       player.getForm() >= Stories::BREAKOUT_RATING &&
-      !fired(StoryKind::Breakout, line.player_id, season))
+      !fired(Breakout, line.player_id, season))
   {
-    post(storyRecord(date, StoryKind::Breakout, line.player_id, season),
-         storyMessage(date, StoryKind::Breakout, "STORY_BREAKOUT_TITLE",
+    post(storyRecord(date, Breakout, line.player_id, season),
+         storyMessage(date, Breakout, "STORY_BREAKOUT_TITLE",
                       "STORY_BREAKOUT_BODY",
                       {name, std::to_string(player.getAge())}, line.player_id,
                       std::nullopt),
@@ -979,8 +982,8 @@ std::vector<StoryEngine::DilemmaCandidate> StoryEngine::dilemmaCandidates(
         pool([](const Player& player)
              { return player.getAge() >= VETERAN_MIN_AGE; }),
         1);
-  const auto team = gamedata->getTeam(managed_team_id);
-  if (team && std::ranges::count(team->get().getRecentForm(), 'L') >= 2)
+  if (const auto team = gamedata->getTeam(managed_team_id);
+      team && std::ranges::count(team->get().getRecentForm(), 'L') >= 2)
     offer(StoryKind::TicketProtest, {}, 0);
   return candidates;
 }
@@ -1179,9 +1182,12 @@ void StoryEngine::trackFollow(const GameDateValue& date, TeamID managed_team_id,
   followed.wage = player.getWage();
 }
 
-void StoryEngine::reportFollowChanges(
-    const GameDateValue& date, TeamID managed_team_id, FollowedPlayer& followed,
-    const Player& player, const std::string& name, TeamID team_id, Inbox& inbox)
+void StoryEngine::reportFollowChanges(const GameDateValue& date,
+                                      TeamID managed_team_id,
+                                      const FollowedPlayer& followed,
+                                      const Player& player,
+                                      const std::string& name, TeamID team_id,
+                                      Inbox& inbox)
 {
   const auto team_name = [this](TeamID id)
   {
@@ -1223,8 +1229,8 @@ void StoryEngine::reportFollowChanges(
            followed.player_id, team_id);
   }
   const PlayerDynamics& dynamics = player.getDynamics();
-  const bool injured = dynamics.injury_days > 0;
-  if (injured && !followed.injured && !own)
+  if (const bool injured = dynamics.injury_days > 0;
+      injured && !followed.injured && !own)
     note(InboxCategory::Injury, "INBOX_FOLLOW_INJURY_TITLE",
          "INBOX_FOLLOW_INJURY_BODY",
          {name, team_name(team_id),
@@ -1259,9 +1265,9 @@ void StoryEngine::reportFollowHonours(const GameDateValue& date,
       awards.honoursFor(followed.player_id);
   const auto count = static_cast<std::uint16_t>(
       std::min<std::size_t>(honours.size(), HONOURS_UNKNOWN - 1));
-  const bool own = managed_team_id != FREE_AGENTS_TEAM_ID &&
-                   player.getTeamId() == managed_team_id;
-  if (followed.honours != HONOURS_UNKNOWN && count > followed.honours && !own)
+  if (const bool own = managed_team_id != FREE_AGENTS_TEAM_ID &&
+                       player.getTeamId() == managed_team_id;
+      followed.honours != HONOURS_UNKNOWN && count > followed.honours && !own)
   {
     // Newest first: the honours won since the last look.
     const auto fresh = static_cast<std::size_t>(count - followed.honours);

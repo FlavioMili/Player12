@@ -70,8 +70,8 @@ void collectMatchResult(const Match& match, const League& league,
   const auto home = index_of.find(match.getHomeTeamId());
   const auto away = index_of.find(match.getAwayTeamId());
   if (home == index_of.end() || away == index_of.end()) return;
-  results.push_back(
-      {home->second, away->second, match.getHomeScore(), match.getAwayScore()});
+  results.emplace_back(home->second, away->second, match.getHomeScore(),
+                       match.getAwayScore());
 }
 
 std::vector<PlayedResult> collectResults(
@@ -212,8 +212,9 @@ bool betterMiniLeague(const StandingRow& left, const StandingRow& right,
   if (head_to_head_first && left.goals_for != right.goals_for)
     return left.goals_for > right.goals_for;
   const auto left_name = nameOf(left.team_id, gamedata);
-  const auto right_name = nameOf(right.team_id, gamedata);
-  if (left_name != right_name) return left_name < right_name;
+  if (const auto right_name = nameOf(right.team_id, gamedata);
+      left_name != right_name)
+    return left_name < right_name;
   return left.team_id < right.team_id;
 }
 
