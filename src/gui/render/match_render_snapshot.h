@@ -90,7 +90,12 @@ struct MatchRenderPlayer
  * staff or a manager, seated in the dugout or on his feet. */
 struct MatchRenderTouchlinePerson
 {
-  enum class Whistle { None, Stop, Go };
+  enum class Whistle
+  {
+    None,
+    Stop,
+    Go
+  };
 
   /** A sub's player; staff and managers have none. */
   const Player* player = nullptr;

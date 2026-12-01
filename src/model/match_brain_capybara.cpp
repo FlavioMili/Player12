@@ -3064,9 +3064,9 @@ MatchEngine::LooseCallResultCapybara MatchEngine::looseCallCapybara(
   const LoosePathPointCapybara& first = path[earliest];
   // 1. Can he get there before the few players closest to it?
   const std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closest =
-      closestRivalsCapybara(
-          players, player, first.at,
-          [](const MatchPlayer&, std::size_t) { return true; });
+      closestRivalsCapybara(players, player, first.at,
+                            [](const MatchPlayer&, std::size_t)
+                            { return true; });
   float bestRival = std::numeric_limits<float>::max();
   for (const MatchPlayer* rival : closest)
   {

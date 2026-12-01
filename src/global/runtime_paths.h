@@ -10,7 +10,8 @@
 
 #include <filesystem>
 
-/** A unique directory in per-user storage, removed when its owner exits scope. */
+/** A unique directory in per-user storage, removed when its owner exits scope.
+ */
 class ScratchDirectory
 {
  public:

@@ -1735,7 +1735,7 @@ void MatchRenderer2D::State::drawTouchline(const MatchRenderSnapshot& snapshot,
     const ImU32 body = person.role == TouchlineRole::SUBSTITUTE
                            ? shadeColor(kit.shirt, T::SUB_SHADE)
                        : person.role == TouchlineRole::SENT_OFF ? kit.shirt
-                       : manager                                ? T::SUIT_COLOR
+                       : manager ? T::SUIT_COLOR
                                  : T::STAFF_COLOR;
     drawList->AddCircleFilled(centre, radius + std::max(1.0F, px(1.0F)),
                               T::OUTLINE_COLOR);

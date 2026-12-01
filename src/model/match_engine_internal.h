@@ -514,14 +514,14 @@ inline Vector2F metricDirection(PitchPoint from, PitchPoint to)
   return normalized(to - from);
 }
 
-inline float uniform01(std::mt19937& engine)
+inline float uniform01(std::mt19937& engine)  // NOSONAR: seeded, reproducible
 {
   // Portable mapping of the 32-bit output to [0, 1) (24 bits of mantissa).
   return static_cast<float>(engine() >> 8U) * 0x1p-24F;
 }
 
 /** Standard normal sample (Box-Muller) from portable uniforms. */
-inline float gaussian(std::mt19937& engine)
+inline float gaussian(std::mt19937& engine)  // NOSONAR: seeded, reproducible
 {
   const float first = std::max(uniform01(engine), 1e-7F);
   const float second = uniform01(engine);

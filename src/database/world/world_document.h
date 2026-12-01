@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <mutex>
 #include <nlohmann/json.hpp>
 #include <optional>
 #include <string>
@@ -99,6 +100,12 @@ class Document
  public:
   Document();
   explicit Document(nlohmann::json root);
+  /** The lookup cache is rebuilt on demand, never copied. */
+  Document(const Document& other);
+  Document(Document&& other) noexcept;
+  Document& operator=(const Document& other);
+  Document& operator=(Document&& other) noexcept;
+  ~Document() = default;
 
   /** An empty, valid document named @p name. */
   static Document empty(std::string name);
@@ -144,6 +151,8 @@ class Document
   using Index = std::unordered_map<std::int64_t, std::size_t>;
   const Index& index(Kind kind) const;
   nlohmann::json data;
+  /** Guards the lazily built indexes when a shared document is read. */
+  mutable std::mutex indexMutex;
   mutable std::array<std::optional<Index>,
                      static_cast<std::size_t>(Kind::COUNT)>
       indexes;

@@ -580,9 +580,9 @@ int runTouchSensitivity(const StatsConfig& config,
   }
 
   // --- Output -------------------------------------------------------------
-  const auto folder = options.outDir
-                          ? *options.outDir
-                          : RuntimePaths::createToolOutputDirectory("lab-touch");
+  const auto folder =
+      options.outDir ? *options.outDir
+                     : RuntimePaths::createToolOutputDirectory("lab-touch");
   std::filesystem::create_directories(folder);
   {
     std::ofstream cells(folder / "cells.csv");
