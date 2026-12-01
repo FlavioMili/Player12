@@ -1,5 +1,6 @@
 var NAVTREEINDEX37 =
 {
+"lab__stats_8cpp.html#a6a28ca2a93f796f29ed6d3a780525071":[32,0,1,6,9,1],
 "lab__stats_8cpp.html#a6fad31e96727cded38e20fd491a0849b":[32,0,1,6,9,6],
 "lab__stats_8cpp.html#a834569cff10372fb0fee0154bd910599":[32,0,1,6,9,2],
 "lab__stats_8h.html":[32,0,1,6,10],
@@ -248,6 +249,5 @@ var NAVTREEINDEX37 =
 "loan__negotiation_8h.html":[32,0,1,5,53],
 "loan__negotiation_8h.html#a335a9bb17533ea37c418b45adde6a495":[32,0,1,5,53,2],
 "loan__negotiation_8h.html#a335a9bb17533ea37c418b45adde6a495a13727661cffa8b83aef4332c92dfad1e":[32,0,1,5,53,2,0],
-"loan__negotiation_8h.html#a335a9bb17533ea37c418b45adde6a495a3065eeff800e156b3c5eac0ae7bfafff":[32,0,1,5,53,2,4],
-"loan__negotiation_8h.html#a335a9bb17533ea37c418b45adde6a495a34348f756fae8037b07de6cb3edca118":[32,0,1,5,53,2,8]
+"loan__negotiation_8h.html#a335a9bb17533ea37c418b45adde6a495a3065eeff800e156b3c5eac0ae7bfafff":[32,0,1,5,53,2,4]
 };

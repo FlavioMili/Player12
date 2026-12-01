@@ -1,5 +1,6 @@
 var NAVTREEINDEX11 =
 {
+"classInternationalScene.html#a0001113e4cf55758196bc3e9af7d2850":[31,0,228,45],
 "classInternationalScene.html#a02c7c99883d62ca3bf168bd85ed09c55":[31,0,228,46],
 "classInternationalScene.html#a0c351c1e47f4fcf4e6e2e5dc9cb4bc9a":[31,0,228,61],
 "classInternationalScene.html#a0d0f97862735fd8eee619c639247cc1a":[31,0,228,17],
@@ -248,6 +249,5 @@ var NAVTREEINDEX11 =
 "classMainGameScene.html#a9cb52cfb875217360fa9298d85d0f456":[31,0,263,35],
 "classMainGameScene.html#aa36d9f68f52b6754b5d84de0e15da77e":[31,0,263,17],
 "classMainGameScene.html#aa8358e6f954c3a05a60db00c1b1877f1":[31,0,263,10],
-"classMainGameScene.html#aad4bdc0c40b0d6094b8232ca60c76add":[31,0,263,47],
-"classMainGameScene.html#ab03572c4766155faffb0afc7bc0c2445":[31,0,263,56]
+"classMainGameScene.html#aad4bdc0c40b0d6094b8232ca60c76add":[31,0,263,47]
 };

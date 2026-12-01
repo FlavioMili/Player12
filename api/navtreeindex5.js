@@ -1,5 +1,6 @@
 var NAVTREEINDEX5 =
 {
+"classDelegationPolicy.html#ac85849e003128b10e2bbf04ad884ce58":[31,0,129,9],
 "classDelegationPolicy.html#ad5250c8d962af03889135f14b27e08b0":[31,0,129,0],
 "classDelegationScene.html":[31,0,130],
 "classDelegationScene.html#a26e0d1171c6368fe37ac13a1dfb5a4c6":[31,0,130,5],
@@ -248,6 +249,5 @@ var NAVTREEINDEX5 =
 "classEngineDebugger.html":[31,0,161],
 "classEngineDebugger.html#a0691fc6bd7ace067bf5e85a0ae72afd6":[31,0,161,8],
 "classEngineDebugger.html#a092f145b0725f43acf69464deb9740a1":[31,0,161,23],
-"classEngineDebugger.html#a0d8f93261e1f6055335d5a47cdd3ed0b":[31,0,161,19],
-"classEngineDebugger.html#a2051b767c1393eba2ca6a3386d87b174":[31,0,161,9]
+"classEngineDebugger.html#a0d8f93261e1f6055335d5a47cdd3ed0b":[31,0,161,19]
 };

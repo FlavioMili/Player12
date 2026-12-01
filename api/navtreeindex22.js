@@ -1,5 +1,6 @@
 var NAVTREEINDEX22 =
 {
+"classPlayer.html#a549a0e5ea232bb9fc23b46f989632a43":[31,0,405,36],
 "classPlayer.html#a56423aa8e7b773a080a0477f40e63230":[31,0,405,43],
 "classPlayer.html#a5a100c45ef943a84ae1f781d54d11902":[31,0,405,34],
 "classPlayer.html#a5a3725cbecb4dd6b67aa94cd2a557481":[31,0,405,51],
@@ -248,6 +249,5 @@ var NAVTREEINDEX22 =
 "classRecordingComparison.html":[31,0,438],
 "classRecordingComparison.html#a28be92e06e298341bb540642df0608b7":[31,0,438,0],
 "classRecordingComparison.html#a3255ad08cbcbe7fc1be1ca5f851c1208":[31,0,438,1],
-"classRecordingComparison.html#aad3c14148530f2515e7212b5af47e2f5":[31,0,438,3],
-"classRecordingComparison.html#ade509d3b0441cb8a7c5fc4ae4ee1244a":[31,0,438,2]
+"classRecordingComparison.html#aad3c14148530f2515e7212b5af47e2f5":[31,0,438,3]
 };

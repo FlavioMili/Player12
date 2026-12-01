@@ -1,5 +1,6 @@
 var NAVTREEINDEX32 =
 {
+"classYouthAcademy.html#ad4a614449410aedbdcaaad94ef8b1bf4":[31,0,620,7],
 "classYouthAcademy.html#ae39b48ed53a9a7d8cb68ed173c70c6cc":[31,0,620,64],
 "classYouthAcademy.html#ae4902e4ee2beb52ac8361a5e86a27f29":[31,0,620,75],
 "classYouthAcademy.html#ae68fe7e6b4dbe7e4135be777b4760034":[31,0,620,68],
@@ -248,6 +249,5 @@ var NAVTREEINDEX32 =
 "continental_8h.html#a434dd1d56ce63f89b0adeff9cf0b29ed":[32,0,1,5,19,11],
 "continental_8h.html#a4517fcfc7caca1f5957780f8d5b98787":[32,0,1,5,19,14],
 "continental_8h.html#a4fe7707b634faf26adfd018ebae153a2":[32,0,1,5,19,21],
-"continental_8h.html#a57101414d026d5a5e74c723b54db2074":[32,0,1,5,19,16],
-"continental_8h.html#a5c37cb9eb5ac4ff4a1a032d666c501cd":[32,0,1,5,19,27]
+"continental_8h.html#a57101414d026d5a5e74c723b54db2074":[32,0,1,5,19,16]
 };

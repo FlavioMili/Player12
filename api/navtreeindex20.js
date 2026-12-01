@@ -1,5 +1,6 @@
 var NAVTREEINDEX20 =
 {
+"classMatchScene.html#ae908e9545700ea1638368cf9506ee6b8":[31,0,329,125],
 "classMatchScene.html#ae9eba81443ab208d2222cab655bc7c86":[31,0,329,86],
 "classMatchScene.html#aeaed106a7d48edcf0f6974a4bbd536e7":[31,0,329,111],
 "classMatchScene.html#aec447946b059bf8741130805a9918842":[31,0,329,79],
@@ -248,6 +249,5 @@ var NAVTREEINDEX20 =
 "classNationalManagement.html#a7fa30daa025d3460600d68f284193c3b":[31,0,368,13],
 "classNationalManagement.html#a836f7a9817858ac2b0b019ab80cfaf11":[31,0,368,28],
 "classNationalManagement.html#a890f290f3a967d21f21ab57b2bbc638d":[31,0,368,36],
-"classNationalManagement.html#a8a06adca6b097b43dd8f9681b7aa4344":[31,0,368,8],
-"classNationalManagement.html#a8a08e9bf1a2f31723aa33de29b609adf":[31,0,368,38]
+"classNationalManagement.html#a8a06adca6b097b43dd8f9681b7aa4344":[31,0,368,8]
 };

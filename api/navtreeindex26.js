@@ -1,5 +1,6 @@
 var NAVTREEINDEX26 =
 {
+"classShotMap.html#ad82ae0c6c4dc0ecf1754fcdf36854f87":[31,0,500,14],
 "classShotMap.html#af61e9b3b0ed4110ee2a9ef56436d6fd9":[31,0,500,10],
 "classShotMapScene.html":[31,0,502],
 "classShotMapScene.html#a0384517b76f14c3e2b6ce5ba02fffe6d":[31,0,502,13],
@@ -248,6 +249,5 @@ var NAVTREEINDEX26 =
 "classStoryEngine.html#a26ec5d710d771479e35e4bcbd37ddc88":[31,0,533,1],
 "classStoryEngine.html#a291fc5e3842dc433f3325f5822bb60a5":[31,0,533,31],
 "classStoryEngine.html#a2a1ea44ceda20b4a382ae5e7fe27bf28":[31,0,533,19],
-"classStoryEngine.html#a2a7f9b712b8a23aeff0f8452619b3fe3":[31,0,533,13],
-"classStoryEngine.html#a2be29d7fae4767d56ec47607b02e1ff5":[31,0,533,32]
+"classStoryEngine.html#a2a7f9b712b8a23aeff0f8452619b3fe3":[31,0,533,13]
 };

@@ -20,6 +20,7 @@ var classBrainFlowScene =
     [ "onEnter", "classBrainFlowScene.html#aab2fa390d89522a8b785e92e25d62b14", null ],
     [ "optionsStage", "classBrainFlowScene.html#aca7aad3051a439704abffd332f9803bb", null ],
     [ "pickStage", "classBrainFlowScene.html#ad4dfaf3e7809783850061527531be79b", null ],
+    [ "pressShadow", "classBrainFlowScene.html#a838b5a5e50e91eb7c105a068d1c0c65f", null ],
     [ "rebuild", "classBrainFlowScene.html#a57f286c253377803feaccec149eb03ab", null ],
     [ "render", "classBrainFlowScene.html#a58fcae46046740e050045fb85b357529", null ],
     [ "renderExample", "classBrainFlowScene.html#af4e4290a9e979013d88aae4f6626cc46", null ],
