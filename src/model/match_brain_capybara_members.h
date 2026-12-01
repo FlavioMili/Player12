@@ -21,6 +21,51 @@
    * way (Notes and plans/match_engine_way_round_plan.md). */
   void planWayRoundCapybara(std::size_t slot);
   void assignMarksCapybara(bool home);
+  /** Facing the ball plan step 1 (Notes and plans/
+   * match_engine_facing_the_ball_plan.md): goal-side of the ball, an
+   * off-ball player faces it, unless his job asks more speed toward its
+   * target than he can manage facing it; then he turns and runs (null: his
+   * body follows his run), and stays turned until it asks under a share of
+   * that. */
+  struct OffBallFacingCapybara
+  {
+    /** The facing asked (null: none, his body follows his run). */
+    std::optional<float> angle;
+    bool goalSide = false;
+    bool turned = false;
+    /** The speed his job asks toward its target, and the most he can
+     * manage that way facing the ball (m/s). */
+    float asked = 0.0F;
+    float cap = 0.0F;
+  };
+  [[nodiscard]] OffBallFacingCapybara offBallFacingCapybara(
+      const MatchPlayer& player, PitchPoint target, Vector2F targetVelocity,
+      PitchPoint ballAt);
+  /** Off-ball jobs whose body faces their run, not the ball (NONE: the
+   * default applies). */
+  enum class OffBallRunCapybara : std::uint8_t
+  {
+    NONE,
+    AERIAL,
+    CHASE,
+    RECEIVE,
+    RUN,
+    TRACKS
+  };
+  static constexpr std::size_t OFF_BALL_RUN_COUNT = 6;
+  [[nodiscard]] OffBallRunCapybara offBallRunCapybara(
+      const MatchPlayer& player, Vector2F targetVelocity, bool challenging,
+      bool looseChase, bool pinned) const;
+  /** Sets his facing request from his job, tallies it (stats.facing*) and
+   * notes it for the brain flow tool. Not for keepers or the carrier. */
+  void planOffBallFacingCapybara(MatchPlayer& player, PitchPoint target,
+                                 Vector2F targetVelocity, PitchPoint ballAt,
+                                 OffBallRunCapybara run);
+  /** Per player (index into players): turned to run from facing the ball. */
+  std::vector<std::uint8_t> facingTurnedCapybara;
+  /** The brain flow tool: why the example player faces as he does. */
+  void noteOffBallFacingCapybara(const MatchPlayer& player, const char* why,
+                                 const OffBallFacingCapybara& facing);
   /** A loose ball's projected path, one point per tick. */
   struct LoosePathPointCapybara
   {
@@ -61,6 +106,31 @@
   [[nodiscard]] static LooseCallCapybara judgeLooseCallCapybara(
       float mine, float bestRival);
   /** Straight-line metres over his top speed, his reach taken off. */
+  /** The press squeeze (facing the ball plan §4c): how far he closes the
+   * stand-off (0 to 1) and why (null: no squeeze); the stand-off before
+   * and after (m). */
+  struct PressSqueezeCapybara
+  {
+    float share = 0.0F;
+    const char* why = nullptr;
+    float usualMetres = 0.0F;
+    float squeezedMetres = 0.0F;
+  };
+  [[nodiscard]] PressSqueezeCapybara
+  pressSqueezeCapybara(const MatchPlayer& presser,
+                       const MatchPlayer& carrier) const;
+  void noteSqueezeCapybara(const MatchPlayer& player,
+                           const PressSqueezeCapybara& squeeze);
+  /** The presser's pounce call (facing the ball plan §4c): whether he
+   * goes, and when he and the carrier can meet the ball (s). */
+  struct PounceCallCapybara
+  {
+    bool pounce = false;
+    float mySeconds = 0.0F;
+    float carrierSeconds = 0.0F;
+  };
+  void notePounceCapybara(const MatchPlayer& player,
+                          const PounceCallCapybara& call);
   [[nodiscard]] float roughSecondsCapybara(const MatchPlayer& player,
                                            Vector2F at) const;
   /** The first point from `from` on he can play and reach in time (else
@@ -143,6 +213,8 @@
    * not "not mine", not stood down), against the team's pick
    * (stats.pressGo*). */
   void tallyPressGoersCapybara(bool home, const MatchPlayer* teamPick);
+  /** Step P3: he would press (after the commit stage). */
+  [[nodiscard]] bool pressGoesCapybara(std::size_t index) const;
   /** Live (step O6): he goes for the loose ball. His own call (mine or in
    * doubt) unless a team-mate's call stood him down; when nobody on his
    * side goes, the team's pick (to close the winner: the user, 2026-11-23,
@@ -198,6 +270,67 @@
                                    bool pickPressing);
   /** The brain flow tool's example player: his press call. */
   void notePressCallCapybara(const MatchPlayer& player, LooseCallCapybara call);
+  /** Step P4 (brain redesign plan section 28, shadow): his own call on the
+   * second man's job (double up, cover or block a lane). The man a call
+   * stood down takes it. With nobody stood down and one man going, the
+   * players whose press call was "not mine" judge it by the same rough
+   * look, against the not-going team-mates nearest the carrier. With two
+   * going (the call to come) one of them will be the second man: nobody
+   * else is. */
+  enum class PressSecondCapybara : std::uint8_t
+  {
+    NONE,
+    STOOD_DOWN,
+    MINE,
+    IN_DOUBT,
+    NOT_MINE
+  };
+  [[nodiscard]] PressSecondCapybara pressSecondCallCapybara(
+      const MatchPlayer& player, Vector2F at) const;
+  /** His quickest rival's rough time to `at` among the 3 team-mates nearest
+   * it (only those whose press call is "not mine", when asked). */
+  [[nodiscard]] float quickestMateSecondsCapybara(const MatchPlayer& player,
+                                                  Vector2F at,
+                                                  bool notGoingOnly) const;
+  /** Step P4, a side's calls this step: how many would press, how many take
+   * the second man's job (and the last of each), any in doubt over it, any
+   * stood down. */
+  struct PressSecondsCapybara
+  {
+    std::size_t second = SIZE_MAX;
+    std::size_t goer = SIZE_MAX;
+    int seconds = 0;
+    int goers = 0;
+    bool inDoubt = false;
+    bool stoodDown = false;
+  };
+  PressSecondsCapybara pressSecondsCapybara(bool home, Vector2F at);
+  /** Step P4: the second men this step, against the team's pick of both
+   * (stats.pressSecond*), where the job is open (the order or the pressing
+   * slider). Draws nothing, changes nothing. */
+  void tallyPressSecondCapybara(const MatchPlayer& carrier,
+                                std::span<MatchPlayer* const, 2> teamPair,
+                                const MatchPlayer* coverOutlet, float pressing,
+                                std::span<const PreciseMeetCapybara> precise);
+  /** Step P4, one second man: him against the team's second presser, with
+   * the one going to press (SIZE_MAX: not one). */
+  void tallyOneSecondCapybara(std::size_t second, std::size_t goer,
+                              Vector2F carrierAt,
+                              std::span<MatchPlayer* const, 2> teamPair,
+                              std::span<const PreciseMeetCapybara> precise);
+  /** Step P4: a second man by his own call, against the nearest not going. */
+  void tallyNearestSecondCapybara(std::size_t second, Vector2F carrierAt,
+                                  const MatchPlayer* teamSecond);
+  /** Step P4: the second man's job changing hands (null: not one). */
+  void tallySecondSwitchesCapybara(bool home, const MatchPlayer* shadowSecond,
+                                   const MatchPlayer* teamSecond);
+  /** The brain flow tool's example player: his second-man call. */
+  void notePressSecondCapybara(const MatchPlayer& player,
+                               PressSecondCapybara call);
+  /** Step P4: the second man (the shadow's, then the team's), per side, by
+   * player id, to count how often the job changes hands on one carrier
+   * (0: none). */
+  std::array<std::array<std::uint32_t, 2>, 2> pressSecondHolderCapybara{};
   /** The brain flow tool's example player: his call and, when it is his,
    * where he could meet it. */
   void noteLooseCallCapybara(const MatchPlayer& player,

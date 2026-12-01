@@ -1142,7 +1142,12 @@ constexpr std::array<Situation, 20> SITUATIONS = {{
          "recover. Stopgap pick in today's order (follow-up: measures). "
          "Shadow (step O6): each player's own call (mine, in doubt, not "
          "mine) and where he could meet it, tallied against the team's "
-         "pick; it changes nothing yet. Routing: planWayRound, planOvertake",
+         "pick; it changes nothing yet. Routing: planWayRound, planOvertake. "
+         "Body (facing plan step 1): goal-side of the ball he faces it; a "
+         "run or sprint job turns him to run when it asks more than he "
+         "manages facing it (back to facing under 80%); a chase, a run, a "
+         "pass to receive, a high ball or a runner he tracks faces its run. "
+         "Keepers: not changed",
      .layers = SLIDERS | ROLE | ORDERS | MOOD,
      .plannerWide = true,
      .onFrame = false,
@@ -1162,7 +1167,12 @@ constexpr std::array<Situation, 20> SITUATIONS = {{
      .decidedBy =
          "its own off-ball frame (step O3): chase it (the first presser: an "
          "interception), cover the chase, tight mark, recover in transition, "
-         "hold shape. Stopgap pick in today's order (follow-up: measures)",
+         "hold shape. Stopgap pick in today's order (follow-up: measures). "
+         "Body (facing plan step 1): goal-side of the ball he faces it; a "
+         "run or sprint job turns him to run when it asks more than he "
+         "manages facing it (back to facing under 80%); a chase, a run, a "
+         "pass to receive, a high ball or a runner he tracks faces its run. "
+         "Keepers: not changed",
      .layers = SLIDERS | ROLE | ORDERS | MOOD,
      .plannerWide = true,
      .onFrame = false,
@@ -1202,7 +1212,14 @@ constexpr std::array<Situation, 20> SITUATIONS = {{
          "pressing the carrier (mine, in doubt, not mine), by the loose "
          "ball's rough look against the 3 team-mates nearest him; first to "
          "commit on it (step P3: the loose ball's stage; a new carrier is a "
-         "fresh call, a loose-ball commitment carries over)",
+         "fresh call, a loose-ball commitment carries over); the second man "
+         "(step P4: whoever a call stood down, else the quickest of those "
+         "not going; nobody while two go). "
+         "Body (facing plan step 1): goal-side of the ball he faces it; a "
+         "run or sprint job turns him to run when it asks more than he "
+         "manages facing it (back to facing under 80%); a chase, a run, a "
+         "pass to receive, a high ball or a runner he tracks faces its run. "
+         "Keepers: not changed",
      .layers = SLIDERS | ROLE | ORDERS | MOOD,
      .plannerWide = true,
      .onFrame = false,
@@ -1994,6 +2011,23 @@ void BrainFlowScene::offBallStage()
   {
     text(std::format("Overridden: {}", offBall.overriddenBy), WARNING);
   }
+  if (offBall.facing != nullptr)
+  {
+    // Facing the ball plan step 1: his body, and the backpedal-or-turn
+    // check when he is goal-side of the ball.
+    text(std::format("Body: {}", offBall.facing), SandboxPageUI::CREAM);
+    if (offBall.facingChecked)
+    {
+      muted(std::format(
+          "Goal-side of the ball: his job asks {:.1f} m/s; facing the ball "
+          "he can manage {:.1f} m/s that way. {}",
+          offBall.facingAsked, offBall.facingCap,
+          offBall.facingTurned
+              ? "Turned: he faces it again under 80% of that."
+              : "A run or sprint job turns him above it; a walk or jog job "
+                "keeps him facing it."));
+    }
+  }
   pressShadow(offBall);
   looseShadow(offBall);
   looseCommit(offBall);
@@ -2053,6 +2087,32 @@ void BrainFlowScene::looseCommit(const BrainFlow::OffBallRecord& offBall) const
 
 void BrainFlowScene::pressShadow(const BrainFlow::OffBallRecord& offBall)
 {
+  if (offBall.pounce != nullptr)
+  {
+    // Facing the ball plan §4c: the presser, with the touch out of the
+    // carrier's reach.
+    text(std::format("The pounce: he {}.", offBall.pounce),
+         SandboxPageUI::LIME);
+    muted(std::format(
+        "He meets it in {:.2f} s, the carrier in {:.2f} s (the same rough "
+        "meet for both: top speed along the ball's roll). He goes for it when "
+        "he gets there no later than the carrier.",
+        offBall.pounceSeconds, offBall.pounceCarrierSeconds));
+  }
+  if (offBall.squeeze != nullptr)
+  {
+    // Facing the ball plan §4c: the press squeeze.
+    text(std::format("The squeeze ({:.0f}%): {}.",
+                     offBall.squeezeShare * 100.0F, offBall.squeeze),
+         SandboxPageUI::LIME);
+    muted(std::format(
+        "Stand-off {:.1f} m closed to {:.1f} m. Strongest of: the carrier "
+        "slowing (2 to 0.5 m/s toward goal), pinned (8 to 3 m off the "
+        "touchline), cover (a team-mate goal-side within 8 m of him), his "
+        "game xG (0.05 to 0.2); full squeeze 0.5 m (ours, aggressive, to back "
+        "off).",
+        offBall.squeezeFrom, offBall.squeezeTo));
+  }
   if (offBall.pressCall == nullptr)
   {
     return;
@@ -2068,6 +2128,13 @@ void BrainFlowScene::pressShadow(const BrainFlow::OffBallRecord& offBall)
       "turn)? Beaten by more than the margin (10% of his time, at most "
       "0.5 s): not his; closer: in doubt (estimates, to tune). The team's "
       "press eagerness (role, team talk) is left out of the shadow.");
+  if (offBall.pressSecond != nullptr)
+  {
+    text(std::format("The second man's job (double up, block a lane or cover; "
+                     "shadow, step P4): {}",
+                     offBall.pressSecond),
+         SandboxPageUI::CREAM);
+  }
 }
 
 void BrainFlowScene::looseShadow(const BrainFlow::OffBallRecord& offBall)

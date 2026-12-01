@@ -236,6 +236,32 @@ struct MatchSample
    * the carrier's free foot, steps held, and the intents chosen. */
   int go_ins = 0;
   int go_ins_free_foot = 0;
+  /** Facing the ball plan step 1 (see MatchStats). */
+  /** Facing the ball plan §4c: run-ats (see MatchStats). */
+  int run_ats = 0;
+  int run_at_shots = 0;
+  int run_at_shots_defender_goal_side = 0;
+  int run_at_passes = 0;
+  int run_at_won = 0;
+  int pounces = 0;
+  int press_frames = 0;
+  int press_squeezed = 0;
+  int run_at_other = 0;
+  int run_at_past = 0;
+  double run_at_shot_xg = 0.0;
+  double run_at_seconds = 0.0;
+  double run_at_ground_given = 0.0;
+  double run_at_start_xg = 0.0;
+  double run_at_best_xg = 0.0;
+  int facing_goal_side = 0;
+  int facing_faces = 0;
+  int facing_turned = 0;
+  int facing_turned_pressing = 0;
+  int facing_chase = 0;
+  int facing_receive = 0;
+  int facing_run = 0;
+  int facing_tracks = 0;
+  int facing_aerial = 0;
   /** Step O6: the shadow loose-ball calls (see MatchStats). */
   int loose_shadow_checks = 0;
   int loose_shadow_agree = 0;
@@ -278,6 +304,33 @@ struct MatchSample
   int press_go_other_pick_pressing = 0;
   int press_go_several = 0;
   int press_go_none = 0;
+  int press_second_checks = 0;
+  int press_second_double_up = 0;
+  int press_second_block_lane = 0;
+  int press_second_cover = 0;
+  int press_second_agree = 0;
+  int press_second_team_first = 0;
+  int press_second_swapped = 0;
+  int press_second_other = 0;
+  int press_second_several = 0;
+  int press_second_held = 0;
+  int press_second_held_team_going = 0;
+  int press_second_none = 0;
+  int press_second_stood_down = 0;
+  int press_second_stood_down_agree = 0;
+  int press_second_with_doubt = 0;
+  int press_second_same_first = 0;
+  int press_second_same_first_agree = 0;
+  int press_second_own_call = 0;
+  int press_second_own_call_agree = 0;
+  int press_second_is_nearest = 0;
+  int press_second_nearest_agree = 0;
+  int press_second_other_faster = 0;
+  int press_second_other_near_tie = 0;
+  int press_second_other_slower = 0;
+  int press_second_other_slower_stood_down = 0;
+  int press_second_switches = 0;
+  int press_second_team_switches = 0;
   int holds = 0;
   int intents_win = 0;
   int intents_clear = 0;
