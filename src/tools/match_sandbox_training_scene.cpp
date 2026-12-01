@@ -475,7 +475,7 @@ std::vector<std::size_t> TrainingSessionScene::resultOrder(
 {
   // Finishing order by default; any column by clicking its header.
   std::vector<std::size_t> order(rows.size());
-  std::ranges::iota(order, std::size_t{0});
+  std::iota(order.begin(), order.end(), std::size_t{0});
   if (const ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
       (specs != nullptr) && specs->SpecsCount > 0)
   {
