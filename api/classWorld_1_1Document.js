@@ -3,6 +3,9 @@ var classWorld_1_1Document =
     [ "Index", "classWorld_1_1Document.html#a1fbfc463f01fcd855bf6a8871dde7f58", null ],
     [ "Document", "classWorld_1_1Document.html#a3313eb1d87ce74fa67744a9658d07999", null ],
     [ "Document", "classWorld_1_1Document.html#ab8f7ee8c924cea10d18f1fbed5b5c2ab", null ],
+    [ "Document", "classWorld_1_1Document.html#a7d9578c768b7256725a7c1d425d93b5b", null ],
+    [ "Document", "classWorld_1_1Document.html#a7e8bf42337773a4c5671e5fb93effb3e", null ],
+    [ "~Document", "classWorld_1_1Document.html#aa313ec85c62777888f955291eb130b87", null ],
     [ "add", "classWorld_1_1Document.html#a3224d9d2c00142f00ec03834b4188218", null ],
     [ "count", "classWorld_1_1Document.html#a98a389584714d925756f9fa33334f072", null ],
     [ "empty", "classWorld_1_1Document.html#ae076879ef6dd6a81acf9cdcaf38c7118", null ],
@@ -16,6 +19,8 @@ var classWorld_1_1Document =
     [ "invalidate", "classWorld_1_1Document.html#aab4747c859a937e3cf4b101c36390f2b", null ],
     [ "manifest", "classWorld_1_1Document.html#acc537f36e0ee0901dfbecf0587a0ef19", null ],
     [ "names", "classWorld_1_1Document.html#abcaf18923fed2b73e76ed5ca48456e41", null ],
+    [ "operator=", "classWorld_1_1Document.html#a32bd54d63c869607d9785880294b6691", null ],
+    [ "operator=", "classWorld_1_1Document.html#a097b58054e4c245513c83404f62dcc90", null ],
     [ "remove", "classWorld_1_1Document.html#a02c6917d00028faa86aa5f352047a535", null ],
     [ "root", "classWorld_1_1Document.html#a2727ccf9ab4676b870df750c76162327", null ],
     [ "section", "classWorld_1_1Document.html#af8b68960ce484a8d0a562ce4d1dfbce2", null ],
@@ -25,5 +30,6 @@ var classWorld_1_1Document =
     [ "setSection", "classWorld_1_1Document.html#a35a6036133cffc23ab44d45235e80ba6", null ],
     [ "withoutPlayers", "classWorld_1_1Document.html#a5a1bb0e0601f325570129bedb6174e30", null ],
     [ "data", "classWorld_1_1Document.html#ab078e4b0ee2e268ecdfc4b92f93fd67c", null ],
-    [ "indexes", "classWorld_1_1Document.html#a0993e110f429539536ed576f978558fc", null ]
+    [ "indexes", "classWorld_1_1Document.html#a0993e110f429539536ed576f978558fc", null ],
+    [ "indexMutex", "classWorld_1_1Document.html#ad65ca1a1df812d9a3beafc4440b9534e", null ]
 ];

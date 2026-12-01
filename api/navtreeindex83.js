@@ -1,5 +1,17 @@
 var NAVTREEINDEX83 =
 {
+"structMatchRender3DTuning_1_1Gait.html#a31e9722cf467c12e37f19ea758c2b1ff":[31,0,313,14,1],
+"structMatchRender3DTuning_1_1Gait.html#a34e182c2cb459cfb71591d200020600d":[31,0,313,14,3],
+"structMatchRender3DTuning_1_1Gait.html#a35491ec210f4ca8f107e347ff01b86d1":[31,0,313,14,4],
+"structMatchRender3DTuning_1_1Gait.html#aa73830316b06b9f2e7a126af17f6ef04":[31,0,313,14,2],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html":[31,0,313,14,0],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#a1410cfe41fd8289abef459013a5bd7d0":[31,0,313,14,0,2],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#a295a34911a8be3a32fc669d7a1e79d5c":[31,0,313,14,0,6],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#a34224a01e56b37c90e536d979dfdb0d1":[31,0,313,14,0,4],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#a74b48b67790ac97007ba3e8520f0e12c":[31,0,313,14,0,0],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#a84de338889551b12d3c053d9e244f444":[31,0,313,14,0,1],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#a896e70b4bd0dc32a32478e4331f20c83":[31,0,313,14,0,3],
+"structMatchRender3DTuning_1_1Gait_1_1Shape.html#aa7bb0bca5f46246914e9ecce6a8a5e33":[31,0,313,14,0,5],
 "structMatchRender3DTuning_1_1Goal.html":[31,0,313,15],
 "structMatchRender3DTuning_1_1Goal.html#a1ba0add4662051ac45db0b9f23c05123":[31,0,313,15,11],
 "structMatchRender3DTuning_1_1Goal.html#a27c395bb6999c37e688bd532517d42f3":[31,0,313,15,7],
@@ -237,17 +249,5 @@ var NAVTREEINDEX83 =
 "structMatchRender3DTuning_1_1Rig.html#a5455f46b5d3ceaa99891d2efa191b009":[31,0,313,26,6],
 "structMatchRender3DTuning_1_1Rig.html#a555d16c4cd86d7d633a78bf1e39be18e":[31,0,313,26,42],
 "structMatchRender3DTuning_1_1Rig.html#a581d433fcb92e4063b1177a3dd6643e9":[31,0,313,26,27],
-"structMatchRender3DTuning_1_1Rig.html#a5f41da6206e3074531a5777fe66c6293":[31,0,313,26,29],
-"structMatchRender3DTuning_1_1Rig.html#a667298fc39831078d733bc18a4a8a502":[31,0,313,26,0],
-"structMatchRender3DTuning_1_1Rig.html#a68bf3adbdf25cb76e5a4a5b950fbf538":[31,0,313,26,10],
-"structMatchRender3DTuning_1_1Rig.html#a6997de8ff7b52227a47b7edbc9f8a7c4":[31,0,313,26,22],
-"structMatchRender3DTuning_1_1Rig.html#a711a75dfbafe5beaab8e3e3b3250fdd7":[31,0,313,26,17],
-"structMatchRender3DTuning_1_1Rig.html#a71918753b0c989cc73d0198998b1c4e7":[31,0,313,26,23],
-"structMatchRender3DTuning_1_1Rig.html#a77770b250f9f20f6ca86ddaaf704cac4":[31,0,313,26,9],
-"structMatchRender3DTuning_1_1Rig.html#a77b7fa673c06788a2834bc62008e1f81":[31,0,313,26,21],
-"structMatchRender3DTuning_1_1Rig.html#a7ad9dc245fdc28ce8dbdf1df99ca8308":[31,0,313,26,31],
-"structMatchRender3DTuning_1_1Rig.html#a8530252433bb73f809d9e079aa0128aa":[31,0,313,26,28],
-"structMatchRender3DTuning_1_1Rig.html#a881cf957a86628a5e9d945532b84ea72":[31,0,313,26,20],
-"structMatchRender3DTuning_1_1Rig.html#a882a30f19bb176db0ff78a6cd1cd536f":[31,0,313,26,26],
-"structMatchRender3DTuning_1_1Rig.html#a910ca7280ccc6c045b935d40007a9bdf":[31,0,313,26,4]
+"structMatchRender3DTuning_1_1Rig.html#a5f41da6206e3074531a5777fe66c6293":[31,0,313,26,29]
 };

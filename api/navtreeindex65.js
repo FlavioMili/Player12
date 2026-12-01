@@ -1,5 +1,17 @@
 var NAVTREEINDEX65 =
 {
+"structButtonStyle.html#a28498056da5bd3559e7baeb77c5f24e3":[31,0,82,0],
+"structButtonStyle.html#a29c0ab15d12b7ed79cdc01599c189c0c":[31,0,82,8],
+"structButtonStyle.html#a2b97124f02adce4f2b40923c47e49059":[31,0,82,1],
+"structButtonStyle.html#a3e2283990aff27772330405176bd7551":[31,0,82,4],
+"structButtonStyle.html#a7987880180193628e1e10620fc0072ca":[31,0,82,7],
+"structButtonStyle.html#a7c37f70bc165c7723f70709bcf48954a":[31,0,82,6],
+"structButtonStyle.html#aa42e6de85cfa8b093bc39c8d0a563c84":[31,0,82,3],
+"structBuyerNegotiation_1_1BuyerContext.html":[31,0,2,0],
+"structBuyerNegotiation_1_1BuyerContext.html":[29,0,5,0],
+"structBuyerNegotiation_1_1BuyerContext.html#a166071031c35407ef1d2a13de5d1d1e0":[29,0,5,0,7],
+"structBuyerNegotiation_1_1BuyerContext.html#a166071031c35407ef1d2a13de5d1d1e0":[31,0,2,0,7],
+"structBuyerNegotiation_1_1BuyerContext.html#a25f7c3e2840b7868b0a58f077eea297e":[29,0,5,0,4],
 "structBuyerNegotiation_1_1BuyerContext.html#a25f7c3e2840b7868b0a58f077eea297e":[31,0,2,0,4],
 "structBuyerNegotiation_1_1BuyerContext.html#a39365c60ff04a39fba6b485add206718":[31,0,2,0,3],
 "structBuyerNegotiation_1_1BuyerContext.html#a39365c60ff04a39fba6b485add206718":[29,0,5,0,3],
@@ -237,17 +249,5 @@ var NAVTREEINDEX65 =
 "structCompetitionView_1_1StandingRow.html#a0add32ab926beff18c9f941b489abff2":[31,0,4,1,5],
 "structCompetitionView_1_1StandingRow.html#a0add32ab926beff18c9f941b489abff2":[29,0,11,1,5],
 "structCompetitionView_1_1StandingRow.html#a169e5c78635d8ac0d99be08869c0e0c9":[31,0,4,1,11],
-"structCompetitionView_1_1StandingRow.html#a169e5c78635d8ac0d99be08869c0e0c9":[29,0,11,1,11],
-"structCompetitionView_1_1StandingRow.html#a1c56ab6359a71c9b5d250933dc3d89f0":[31,0,4,1,1],
-"structCompetitionView_1_1StandingRow.html#a1c56ab6359a71c9b5d250933dc3d89f0":[29,0,11,1,1],
-"structCompetitionView_1_1StandingRow.html#a2e8b12995e4cfe6898b967f6895be0e3":[29,0,11,1,7],
-"structCompetitionView_1_1StandingRow.html#a2e8b12995e4cfe6898b967f6895be0e3":[31,0,4,1,7],
-"structCompetitionView_1_1StandingRow.html#a360a28abb3ca54b0bd4555f90c43c00f":[31,0,4,1,0],
-"structCompetitionView_1_1StandingRow.html#a360a28abb3ca54b0bd4555f90c43c00f":[29,0,11,1,0],
-"structCompetitionView_1_1StandingRow.html#a5c30419b4e14fd45126a3d68b512bb2e":[29,0,11,1,6],
-"structCompetitionView_1_1StandingRow.html#a5c30419b4e14fd45126a3d68b512bb2e":[31,0,4,1,6],
-"structCompetitionView_1_1StandingRow.html#a66b2bc396f1059b0a304847de866d0cd":[29,0,11,1,4],
-"structCompetitionView_1_1StandingRow.html#a66b2bc396f1059b0a304847de866d0cd":[31,0,4,1,4],
-"structCompetitionView_1_1StandingRow.html#a733e1d06f99377e05ae1236cda475a39":[29,0,11,1,3],
-"structCompetitionView_1_1StandingRow.html#a733e1d06f99377e05ae1236cda475a39":[31,0,4,1,3]
+"structCompetitionView_1_1StandingRow.html#a169e5c78635d8ac0d99be08869c0e0c9":[29,0,11,1,11]
 };

@@ -1,5 +1,17 @@
 var NAVTREEINDEX75 =
 {
+"structLab_1_1MatchSample.html#af981f5ce171e75f83c3eee3e66c8b371":[29,0,34,6,224],
+"structLab_1_1MatchSample.html#af981f5ce171e75f83c3eee3e66c8b371":[31,0,17,5,224],
+"structLab_1_1MatchSample.html#afa229034f0132601ffd958eb2fc436ab":[29,0,34,6,271],
+"structLab_1_1MatchSample.html#afa229034f0132601ffd958eb2fc436ab":[31,0,17,5,271],
+"structLab_1_1MatchSample.html#afa5ce22d3d22f9dc04200b4c24d887d1":[31,0,17,5,102],
+"structLab_1_1MatchSample.html#afa5ce22d3d22f9dc04200b4c24d887d1":[29,0,34,6,102],
+"structLab_1_1MatchSample.html#afe485366eeba7dbcba6518b843b92d4c":[29,0,34,6,100],
+"structLab_1_1MatchSample.html#afe485366eeba7dbcba6518b843b92d4c":[31,0,17,5,100],
+"structLab_1_1MatchSample.html#aff554567f4626f938878b2751cb01766":[31,0,17,5,209],
+"structLab_1_1MatchSample.html#aff554567f4626f938878b2751cb01766":[29,0,34,6,209],
+"structLab_1_1ReportRow.html":[29,0,34,7],
+"structLab_1_1ReportRow.html":[31,0,17,6],
 "structLab_1_1ReportRow.html#a00f35af7409928aab81fe6d2a710d559":[29,0,34,7,10],
 "structLab_1_1ReportRow.html#a00f35af7409928aab81fe6d2a710d559":[31,0,17,6,10],
 "structLab_1_1ReportRow.html#a09b7f8c1aeb323b9f8d764826b6d7688":[31,0,17,6,4],
@@ -237,17 +249,5 @@ var NAVTREEINDEX75 =
 "structLeagueMatchStyle.html#a6e92048d9a7debcc7a03dadee0f29c36":[31,0,246,2],
 "structLeagueMatchStyle.html#a90c7947bc76a3cfa09a6271040a04cd5":[31,0,246,0],
 "structLeagueProfile.html":[31,0,247],
-"structLeagueProfile.html#a124d11ba8e492dfa78f835ccc4006398":[31,0,247,2],
-"structLeagueProfile.html#a2a481f196e51a845b95319ee67148662":[31,0,247,10],
-"structLeagueProfile.html#a411f877b36d3e444e1c3be7ff3272af5":[31,0,247,7],
-"structLeagueProfile.html#a54c1a8690365b8b863554d6aee8b4c76":[31,0,247,6],
-"structLeagueProfile.html#a55da9966c9cdb1d2aa86de1ac8400790":[31,0,247,8],
-"structLeagueProfile.html#a57146c76a0f9c31fd93753f61c1d03be":[31,0,247,17],
-"structLeagueProfile.html#a5e02d436a5d64c2fd8e53fb67d10c8e4":[31,0,247,15],
-"structLeagueProfile.html#a6639aa6f760731c822f7ee74035bd9b7":[31,0,247,11],
-"structLeagueProfile.html#a7afa3bf465c0bcb163fee33414c946d9":[31,0,247,9],
-"structLeagueProfile.html#a8405738a0a75063c30c31e1d29c6ed20":[31,0,247,0],
-"structLeagueProfile.html#a9282dda87678717cdfc9b6d0990f2276":[31,0,247,14],
-"structLeagueProfile.html#a9d123149ad01eef25e3cf191b6764382":[31,0,247,5],
-"structLeagueProfile.html#a9e06d140337d1574cca5fb06c7faa8c6":[31,0,247,12]
+"structLeagueProfile.html#a124d11ba8e492dfa78f835ccc4006398":[31,0,247,2]
 };

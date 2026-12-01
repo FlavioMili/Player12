@@ -1,5 +1,17 @@
 var NAVTREEINDEX76 =
 {
+"structLeagueProfile.html#a2a481f196e51a845b95319ee67148662":[31,0,247,10],
+"structLeagueProfile.html#a411f877b36d3e444e1c3be7ff3272af5":[31,0,247,7],
+"structLeagueProfile.html#a54c1a8690365b8b863554d6aee8b4c76":[31,0,247,6],
+"structLeagueProfile.html#a55da9966c9cdb1d2aa86de1ac8400790":[31,0,247,8],
+"structLeagueProfile.html#a57146c76a0f9c31fd93753f61c1d03be":[31,0,247,17],
+"structLeagueProfile.html#a5e02d436a5d64c2fd8e53fb67d10c8e4":[31,0,247,15],
+"structLeagueProfile.html#a6639aa6f760731c822f7ee74035bd9b7":[31,0,247,11],
+"structLeagueProfile.html#a7afa3bf465c0bcb163fee33414c946d9":[31,0,247,9],
+"structLeagueProfile.html#a8405738a0a75063c30c31e1d29c6ed20":[31,0,247,0],
+"structLeagueProfile.html#a9282dda87678717cdfc9b6d0990f2276":[31,0,247,14],
+"structLeagueProfile.html#a9d123149ad01eef25e3cf191b6764382":[31,0,247,5],
+"structLeagueProfile.html#a9e06d140337d1574cca5fb06c7faa8c6":[31,0,247,12],
 "structLeagueProfile.html#ab56affa6372fa9302d41c5e279d20af5":[31,0,247,13],
 "structLeagueProfile.html#ab7e018dde6d9c5f95246c789e6d3e501":[31,0,247,3],
 "structLeagueProfile.html#ad8515510e05bd256f17b55325d4a303c":[31,0,247,16],
@@ -237,17 +249,5 @@ var NAVTREEINDEX76 =
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affaf3356a60b97279b946272f9696a43256":[31,0,273,4,0,6],
 "structManagerScene_1_1SeasonRow.html":[31,0,273,5],
 "structManagerScene_1_1SeasonRow.html#aa6108e61aa43d465704d4a34ca2d79e0":[31,0,273,5,4],
-"structManagerScene_1_1SeasonRow.html#aac690b10b77825fafb997921575c3ec8":[31,0,273,5,2],
-"structManagerScene_1_1SeasonRow.html#ab2527ebe07b283a6fae32df9853280a0":[31,0,273,5,1],
-"structManagerScene_1_1SeasonRow.html#ac7fe2921d16ab9fc4102b1f9a295290e":[31,0,273,5,0],
-"structManagerScene_1_1SeasonRow.html#ad2e6cffb29cc3bdc4ac3dfc48dadad8d":[31,0,273,5,3],
-"structManagerScene_1_1StintRow.html":[31,0,273,6],
-"structManagerScene_1_1StintRow.html#a0414d8eeda1f16a9c545d2b9b5f9d589":[31,0,273,6,3],
-"structManagerScene_1_1StintRow.html#a28e4d25d427bfb6cf98df94daf3b3bf7":[31,0,273,6,6],
-"structManagerScene_1_1StintRow.html#a61552a1fea9a542678492fba3d79b1ca":[31,0,273,6,4],
-"structManagerScene_1_1StintRow.html#a6eaa0c8141b271cea637f3d5d07dd61e":[31,0,273,6,7],
-"structManagerScene_1_1StintRow.html#a9a99acbb488c9eb25c4ae379ab3aaaf9":[31,0,273,6,1],
-"structManagerScene_1_1StintRow.html#aa2dec86ee66c103e627496d172132c33":[31,0,273,6,0],
-"structManagerScene_1_1StintRow.html#ac6b6a661aef1cd806cfc7bb35a9d3d0e":[31,0,273,6,2],
-"structManagerScene_1_1StintRow.html#af823fa151da6723fc9dfcf2d64d7e0cc":[31,0,273,6,5]
+"structManagerScene_1_1SeasonRow.html#aac690b10b77825fafb997921575c3ec8":[31,0,273,5,2]
 };

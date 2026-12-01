@@ -1,5 +1,17 @@
 var NAVTREEINDEX96 =
 {
+"structNationalJob.html":[31,0,367],
+"structNationalJob.html#a00cb68e310ab74949e7279664a9b3dab":[31,0,367,4],
+"structNationalJob.html#a01296db24c745f250a8a7098480a8155":[31,0,367,10],
+"structNationalJob.html#a0170bd0506e5296f6ac6b6278a73620e":[31,0,367,3],
+"structNationalJob.html#a55ab85cd91ed33724d8b269e40393abc":[31,0,367,5],
+"structNationalJob.html#a5f93d758af75bb62a9dba9c5ecc9196f":[31,0,367,8],
+"structNationalJob.html#a6c66b5a5c640ffb0554d2096b5697a9f":[31,0,367,2],
+"structNationalJob.html#a72627a66b74c000d473fb6b52d11d2e9":[31,0,367,1],
+"structNationalJob.html#a9206bbfd5747a493df0cd1af8c51ab0c":[31,0,367,0],
+"structNationalJob.html#ac7d05c057d0c0c4c28beb710365bb229":[31,0,367,7],
+"structNationalJob.html#acc6c48d2b5519d239923cf83e4936c72":[31,0,367,9],
+"structNationalJob.html#ae6be3b3a6bbede0748ddde0f4d68abff":[31,0,367,6],
 "structNationalJobOffer.html":[31,0,368],
 "structNationalJobOffer.html#a06b5dd388e8a088b75fd3a3fe6e53898":[31,0,368,1],
 "structNationalJobOffer.html#a0acc7353ca113f41e52d1377c60de599":[31,0,368,4],
@@ -237,17 +249,5 @@ var NAVTREEINDEX96 =
 "structOppositionAverages.html#a16f52f2e36e3ba3c1b6bfc7e917bd977":[31,0,389,2],
 "structOppositionAverages.html#a28d5645a5579c8454c4f8d1168af19dc":[31,0,389,4],
 "structOppositionAverages.html#a6ca8a44c6f3728cd7bf4398090c0a904":[31,0,389,1],
-"structOppositionAverages.html#a7dd167657a399048a718c0ed7f92c3fd":[31,0,389,0],
-"structOppositionAverages.html#a80d1a608b52824cc681af9300cac82f8":[31,0,389,3],
-"structOppositionAverages.html#a8324909aed50081bd0c88680a28cc146":[31,0,389,8],
-"structOppositionAverages.html#a843c09fc7edd84a9b96b50a32fa62fa8":[31,0,389,7],
-"structOppositionAverages.html#abb2199a9c1631db2421ecd8f8d50227a":[31,0,389,5],
-"structOppositionAverages.html#afd643f2b9270f864535a891c7729f88c":[31,0,389,6],
-"structOppositionInput.html":[31,0,390],
-"structOppositionInput.html#a1d09beaa5960917d1f78bfd6dfa1bd24":[31,0,390,0],
-"structOppositionInput.html#a208b4dd081b38629da864de71ce99089":[31,0,390,2],
-"structOppositionInput.html#a46f363e8f829bb2aee146d210c36ba75":[31,0,390,1],
-"structOppositionInput.html#aa5f699973dce8c9b629a2ea035b354ec":[31,0,390,3],
-"structOppositionOrder.html":[31,0,391],
-"structOppositionOrder.html#a79555567912bb84bc4685271e545291d":[31,0,391,0]
+"structOppositionAverages.html#a7dd167657a399048a718c0ed7f92c3fd":[31,0,389,0]
 };

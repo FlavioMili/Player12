@@ -1,5 +1,17 @@
 var NAVTREEINDEX55 =
 {
+"namespaceScoutExpertiseModel.html#a195cf1b29aaeaa1c47fc3b01d737941c":[29,0,85,10],
+"namespaceScoutExpertiseModel.html#a219598c2a0751b128b5d785754b62ade":[29,0,85,2],
+"namespaceScoutExpertiseModel.html#a2ac999201a2353a3f0850452b025615d":[29,0,85,3],
+"namespaceScoutExpertiseModel.html#a462b455047ce887e2980e7f8813efee2":[29,0,85,4],
+"namespaceScoutExpertiseModel.html#a5fe7fcf6928b6d7c0db31a795b1ac18b":[29,0,85,0],
+"namespaceScoutExpertiseModel.html#aac9eec973b9911d7add4cd343cb257ea":[29,0,85,11],
+"namespaceScoutExpertiseModel.html#ac02bbb7e84b100b080d95c6e4af5e4ad":[29,0,85,13],
+"namespaceScoutExpertiseModel.html#acbf6613e9945387d2e4a132888d6e71a":[29,0,85,9],
+"namespaceScoutExpertiseModel.html#adbc009cbf6fd6adf7f84d4459983f364":[29,0,85,5],
+"namespaceScoutExpertiseModel.html#aeb1f79890a654763ff35d5b74f3b3edc":[29,0,85,6],
+"namespaceScoutingTuning.html":[29,0,86],
+"namespaceScoutingTuning.html#a016bad673256870d66484281de7472ee":[29,0,86,27],
 "namespaceScoutingTuning.html#a0295f037e5b3c77a0cafb351035267ee":[29,0,86,18],
 "namespaceScoutingTuning.html#a040164d864104686b8766cb47f5d72eb":[29,0,86,29],
 "namespaceScoutingTuning.html#a0ad1833e2bd095db88fd7fc046f7b4e4":[29,0,86,2],
@@ -237,17 +249,5 @@ var NAVTREEINDEX55 =
 "namespaceSupporterModel.html#a2a3cfa8bd618df5d5acb59edb20223c5":[29,0,101,1],
 "namespaceSupporterModel.html#a609be14f9aeb205ea081228546ee8a29":[29,0,101,0],
 "namespaceSupporterModel.html#a84d233b88fce5c3d044ef931da2c168c":[29,0,101,8],
-"namespaceSupporterModel.html#a8916bbbf9636ffdb98f2b44d5be7e61a":[29,0,101,5],
-"namespaceSupporterModel.html#a8bd422156c41b6cbcb961f0814705e53":[29,0,101,2],
-"namespaceSupporterModel.html#aee337772c6d3e66d2f2d3f553298a70b":[29,0,101,4],
-"namespaceSupporterModel.html#afbb926c5d91cf8256e3b2107f9ec9ebe":[29,0,101,9],
-"namespaceTactics.html":[29,0,102],
-"namespaceTactics.html#a2578f0541a1f282e9d7b4f019bad8fa4":[29,0,102,12],
-"namespaceTactics.html#a3183a39f894166bc8e4eace7d2c84462":[29,0,102,4],
-"namespaceTactics.html#a45a27a94c4677773f4daad889e6ee634":[29,0,102,14],
-"namespaceTactics.html#a515e99bdf3d3081bdd629236999f5c2d":[29,0,102,10],
-"namespaceTactics.html#a8f8e2ea1000cbeb319441a0ec136da21":[29,0,102,8],
-"namespaceTactics.html#a989c897a1c06771b16afe0d98da20460":[29,0,102,1],
-"namespaceTactics.html#aa018a0342cf287265cf16581b7f9f401":[29,0,102,15],
-"namespaceTactics.html#aa02b4802769cd195110cf0dfdd99b9f9":[29,0,102,6]
+"namespaceSupporterModel.html#a8916bbbf9636ffdb98f2b44d5be7e61a":[29,0,101,5]
 };

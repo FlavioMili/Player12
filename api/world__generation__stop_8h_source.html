@@ -101,25 +101,33 @@ $(document).ready(function(){initNavTree('world__generation__stop_8h_source.html
   <div class="headertitle"><div class="title">world_generation_stop.h</div></div>
 </div><!--header-->
 <div class="contents">
-<a href="world__generation__stop_8h.html">Go to the documentation of this file.</a><div class="fragment"><div class="line"><a id="l00001" name="l00001"></a><span class="lineno">    1</span><span class="comment">// Football Management Project - see LICENSE in the project root.</span></div>
-<div class="line"><a id="l00002" name="l00002"></a><span class="lineno">    2</span><span class="preprocessor">#pragma once</span></div>
-<div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span> </div>
-<div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="preprocessor">#include &lt;stop_token&gt;</span></div>
-<div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span> </div>
-<div class="foldopen" id="foldopen00007" data-start="{" data-end="};">
-<div class="line"><a id="l00007" name="l00007"></a><span class="lineno"><a class="line" href="structWorldGenerationCancelled.html">    7</a></span><span class="keyword">struct </span><a class="code hl_struct" href="structWorldGenerationCancelled.html">WorldGenerationCancelled</a></div>
-<div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span>{</div>
-<div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span>};</div>
+<a href="world__generation__stop_8h.html">Go to the documentation of this file.</a><div class="fragment"><div class="line"><a id="l00001" name="l00001"></a><span class="lineno">    1</span><span class="comment">// -----------------------------------------------------------------------------</span></div>
+<div class="line"><a id="l00002" name="l00002"></a><span class="lineno">    2</span><span class="comment">//  Football Management Project</span></div>
+<div class="line"><a id="l00003" name="l00003"></a><span class="lineno">    3</span><span class="comment">//  Copyright (c) 2025 - 2026 Flavio Milinanni. All Rights Reserved.</span></div>
+<div class="line"><a id="l00004" name="l00004"></a><span class="lineno">    4</span><span class="comment">//</span></div>
+<div class="line"><a id="l00005" name="l00005"></a><span class="lineno">    5</span><span class="comment">//  This file is part of the Football Management Project.</span></div>
+<div class="line"><a id="l00006" name="l00006"></a><span class="lineno">    6</span><span class="comment">//  See the LICENSE file in the project root.</span></div>
+<div class="line"><a id="l00007" name="l00007"></a><span class="lineno">    7</span><span class="comment">// -----------------------------------------------------------------------------</span></div>
+<div class="line"><a id="l00008" name="l00008"></a><span class="lineno">    8</span> </div>
+<div class="line"><a id="l00009" name="l00009"></a><span class="lineno">    9</span><span class="comment">// Football Management Project - see LICENSE in the project root.</span></div>
+<div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span><span class="preprocessor">#pragma once</span></div>
+<div class="line"><a id="l00011" name="l00011"></a><span class="lineno">   11</span> </div>
+<div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span><span class="preprocessor">#include &lt;stop_token&gt;</span></div>
+<div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span> </div>
+<div class="foldopen" id="foldopen00015" data-start="{" data-end="};">
+<div class="line"><a id="l00015" name="l00015"></a><span class="lineno"><a class="line" href="structWorldGenerationCancelled.html">   15</a></span><span class="keyword">struct </span><a class="code hl_struct" href="structWorldGenerationCancelled.html">WorldGenerationCancelled</a></div>
+<div class="line"><a id="l00016" name="l00016"></a><span class="lineno">   16</span>{</div>
+<div class="line"><a id="l00017" name="l00017"></a><span class="lineno">   17</span>};</div>
 </div>
-<div class="line"><a id="l00010" name="l00010"></a><span class="lineno">   10</span> </div>
-<div class="foldopen" id="foldopen00011" data-start="{" data-end="}">
-<div class="line"><a id="l00011" name="l00011"></a><span class="lineno"><a class="line" href="world__generation__stop_8h.html#aa4461f8703b994ed33b60ab08ec5a888">   11</a></span><span class="keyword">inline</span> <span class="keywordtype">void</span> <a class="code hl_function" href="world__generation__stop_8h.html#aa4461f8703b994ed33b60ab08ec5a888">checkWorldGenerationStop</a>(std::stop_token stop)</div>
-<div class="line"><a id="l00012" name="l00012"></a><span class="lineno">   12</span>{</div>
-<div class="line"><a id="l00013" name="l00013"></a><span class="lineno">   13</span>  <span class="keywordflow">if</span> (stop.stop_requested()) <span class="keywordflow">throw</span> <a class="code hl_struct" href="structWorldGenerationCancelled.html">WorldGenerationCancelled</a>{};</div>
-<div class="line"><a id="l00014" name="l00014"></a><span class="lineno">   14</span>}</div>
+<div class="line"><a id="l00018" name="l00018"></a><span class="lineno">   18</span> </div>
+<div class="foldopen" id="foldopen00019" data-start="{" data-end="}">
+<div class="line"><a id="l00019" name="l00019"></a><span class="lineno"><a class="line" href="world__generation__stop_8h.html#aa4461f8703b994ed33b60ab08ec5a888">   19</a></span><span class="keyword">inline</span> <span class="keywordtype">void</span> <a class="code hl_function" href="world__generation__stop_8h.html#aa4461f8703b994ed33b60ab08ec5a888">checkWorldGenerationStop</a>(std::stop_token stop)</div>
+<div class="line"><a id="l00020" name="l00020"></a><span class="lineno">   20</span>{</div>
+<div class="line"><a id="l00021" name="l00021"></a><span class="lineno">   21</span>  <span class="keywordflow">if</span> (stop.stop_requested()) <span class="keywordflow">throw</span> <a class="code hl_struct" href="structWorldGenerationCancelled.html">WorldGenerationCancelled</a>{};</div>
+<div class="line"><a id="l00022" name="l00022"></a><span class="lineno">   22</span>}</div>
 </div>
-<div class="ttc" id="astructWorldGenerationCancelled_html"><div class="ttname"><a href="structWorldGenerationCancelled.html">WorldGenerationCancelled</a></div><div class="ttdef"><b>Definition</b> world_generation_stop.h:8</div></div>
-<div class="ttc" id="aworld__generation__stop_8h_html_aa4461f8703b994ed33b60ab08ec5a888"><div class="ttname"><a href="world__generation__stop_8h.html#aa4461f8703b994ed33b60ab08ec5a888">checkWorldGenerationStop</a></div><div class="ttdeci">void checkWorldGenerationStop(std::stop_token stop)</div><div class="ttdef"><b>Definition</b> world_generation_stop.h:11</div></div>
+<div class="ttc" id="astructWorldGenerationCancelled_html"><div class="ttname"><a href="structWorldGenerationCancelled.html">WorldGenerationCancelled</a></div><div class="ttdef"><b>Definition</b> world_generation_stop.h:16</div></div>
+<div class="ttc" id="aworld__generation__stop_8h_html_aa4461f8703b994ed33b60ab08ec5a888"><div class="ttname"><a href="world__generation__stop_8h.html#aa4461f8703b994ed33b60ab08ec5a888">checkWorldGenerationStop</a></div><div class="ttdeci">void checkWorldGenerationStop(std::stop_token stop)</div><div class="ttdef"><b>Definition</b> world_generation_stop.h:19</div></div>
 </div><!-- fragment --></div><!-- contents -->
 </div><!-- doc-content -->
 <!-- start footer part -->

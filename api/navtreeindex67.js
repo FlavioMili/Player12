@@ -1,5 +1,17 @@
 var NAVTREEINDEX67 =
 {
+"structContactViewScene_1_1CircleFrame.html#abce296ad8ca4019f2c4c4b9d77c0dbe8":[31,0,114,0,6],
+"structContactViewScene_1_1Inputs.html":[31,0,114,1],
+"structContactViewScene_1_1Inputs.html#a1a93c71832de7e289abfa98cc03478e5":[31,0,114,1,12],
+"structContactViewScene_1_1Inputs.html#a53732915c94d0fa6f277bb00ba70dc4b":[31,0,114,1,3],
+"structContactViewScene_1_1Inputs.html#a6f7c0543f6594a725e00d3b189f54890":[31,0,114,1,5],
+"structContactViewScene_1_1Inputs.html#a7314726430b3d460138589ac562f0083":[31,0,114,1,15],
+"structContactViewScene_1_1Inputs.html#a821abaa68ac38ffb22e9e370a64fcf03":[31,0,114,1,14],
+"structContactViewScene_1_1Inputs.html#a9925620b3bbe44c7b7cf49676f22ada8":[31,0,114,1,1],
+"structContactViewScene_1_1Inputs.html#aa76859d7028232ad79a450e32f9099a4":[31,0,114,1,4],
+"structContactViewScene_1_1Inputs.html#ab70b0526a3307907b27bafd62282f48a":[31,0,114,1,2],
+"structContactViewScene_1_1Inputs.html#ab8d1e6d324b5b5d2fb335c1b30119dcf":[31,0,114,1,10],
+"structContactViewScene_1_1Inputs.html#ac6b1e5071f0e818d44a7ef9b11935ad7":[31,0,114,1,11],
 "structContactViewScene_1_1Inputs.html#ac7709d92a887097333aaa949e44c7c58":[31,0,114,1,9],
 "structContactViewScene_1_1Inputs.html#ac8f1c019fa7c71e8c015c07e429b379c":[31,0,114,1,6],
 "structContactViewScene_1_1Inputs.html#ae34792b4e5f4e5a2de799e45b3c6b7fd":[31,0,114,1,0],
@@ -237,17 +249,5 @@ var NAVTREEINDEX67 =
 "structDerivedStatInfo.html#a80e3f80ab642bfb7850027fd6fbcaa2b":[31,0,133,6],
 "structDerivedStatInfo.html#ab757a16465a5d5e37904f198929e9874":[31,0,133,5],
 "structDerivedStatInfo.html#adffef80bb52d1d4f70f4582694e80aa9":[31,0,133,8],
-"structDerivedStatInfo.html#af7c57216193072d04cf3948f0e74e976":[31,0,133,1],
-"structDerivedStats_1_1Part.html":[31,0,9,0],
-"structDerivedStats_1_1Part.html":[29,0,17,0],
-"structDerivedStats_1_1Part.html#acd6ae1708296b0bd07112cf12462264f":[29,0,17,0,1],
-"structDerivedStats_1_1Part.html#acd6ae1708296b0bd07112cf12462264f":[31,0,9,0,1],
-"structDerivedStats_1_1Part.html#adc224a33b0bbe7bff2fe0e7bb6f2a1b6":[31,0,9,0,0],
-"structDerivedStats_1_1Part.html#adc224a33b0bbe7bff2fe0e7bb6f2a1b6":[29,0,17,0,0],
-"structDetailPlayer.html":[31,0,134],
-"structDetailPlayer.html#a5c1bef13158edfd5c4c13f21dd9d288b":[31,0,134,4],
-"structDetailPlayer.html#a6ab958a8690dab3bcd3d938d6e09a436":[31,0,134,8],
-"structDetailPlayer.html#a8f0794cca49665e14011c13ab0c8503e":[31,0,134,2],
-"structDetailPlayer.html#aaf03e9e4bfbbe95fcd125c2589668adf":[31,0,134,6],
-"structDetailPlayer.html#ac11f5cf2d53ddaed1b44c607389a00a9":[31,0,134,5]
+"structDerivedStatInfo.html#af7c57216193072d04cf3948f0e74e976":[31,0,133,1]
 };

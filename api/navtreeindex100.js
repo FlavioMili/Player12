@@ -1,5 +1,17 @@
 var NAVTREEINDEX100 =
 {
+"structPreseasonState.html":[31,0,434],
+"structPreseasonState.html#a1862db80b4630fd26bfac6a2b9e053c6":[31,0,434,2],
+"structPreseasonState.html#a9f4cc37e383858f8cea34d080e38c418":[31,0,434,4],
+"structPreseasonState.html#aaa3d3756bc0ecb464c1c954347114666":[31,0,434,6],
+"structPreseasonState.html#ab39209aa84de5d9e6859a5b06e7137bb":[31,0,434,3],
+"structPreseasonState.html#abc6a4f243607825b86e3e3a36bbf7d84":[31,0,434,5],
+"structPreseasonState.html#ace58ec0a588eda944f5f3bb0572bb6b3":[31,0,434,0],
+"structPreseasonState.html#adc57b10a9f4a9503284af66d244983eb":[31,0,434,7],
+"structPreseasonState.html#aeca84c002d1e5c5b7b8ae45038eb3b99":[31,0,434,1],
+"structPressHandOffCapybara.html":[31,0,435],
+"structPressHandOffCapybara.html#a3b976fd2f1154d2e6f98632728e8a449":[31,0,435,1],
+"structPressHandOffCapybara.html#ae51d76bd26a3e6166704431e7a3a5a8f":[31,0,435,0],
 "structPressJobsCapybara.html":[31,0,436],
 "structPressJobsCapybara.html#a87e1833f69b43f928bb808a72a6c07d2":[31,0,436,0],
 "structPressJobsCapybara.html#ace76428d853829729cc27982c6fadc1f":[31,0,436,1],
@@ -237,17 +249,5 @@ var NAVTREEINDEX100 =
 "structReservesScene_1_1TableLine.html#a8c5e2c3e7ce49a58832ec9e20d237546":[31,0,449,3,2],
 "structRestartReadiness.html":[31,0,450],
 "structRestartReadiness.html#a1a161ba58ff1caa34546ad19862280d1":[31,0,450,1],
-"structRestartReadiness.html#a58991b34be262834be7d7af3d09a7e51":[31,0,450,5],
-"structRestartReadiness.html#ab32bae8d76cb1b020f749dd24b15a0d1":[31,0,450,2],
-"structRestartReadiness.html#ae686f15fc762800fccdb0b92d7cdefd9":[31,0,450,3],
-"structRestartReadiness.html#aeb0963c3303d19629afbea326178a1e9":[31,0,450,4],
-"structRestartReadiness.html#af1e92219367d6c5cac0f43d6ef72a13d":[31,0,450,0],
-"structReturnWindow.html":[31,0,451],
-"structReturnWindow.html#a985902ae3db33d2dfe2c89abe57bb80a":[31,0,451,0],
-"structReturnWindow.html#aeb1eeee3dfb6a82be8c9732118673150":[31,0,451,1],
-"structRoleFocus.html":[31,0,452],
-"structRoleFocus.html#a3e983ef211a2426681a4b5bfbb602724":[31,0,452,1],
-"structRoleFocus.html#afb73ef140147be7369102fa03205d9f0":[31,0,452,0],
-"structRoleProfile.html":[31,0,453],
-"structRoleProfile.html#a0316121a2081b3e0479bf1e59ac0b14c":[31,0,453,5]
+"structRestartReadiness.html#a58991b34be262834be7d7af3d09a7e51":[31,0,450,5]
 };

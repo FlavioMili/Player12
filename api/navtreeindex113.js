@@ -1,5 +1,17 @@
 var NAVTREEINDEX113 =
 {
+"structWorld_1_1Manifest.html#aef3b0ae56496a0db78f1bf754b8582cb":[29,0,116,13,4],
+"structWorld_1_1Manifest.html#aef3b0ae56496a0db78f1bf754b8582cb":[31,0,47,12,4],
+"structWorld_1_1PossibleDuplicate.html":[31,0,47,14],
+"structWorld_1_1PossibleDuplicate.html":[29,0,116,15],
+"structWorld_1_1PossibleDuplicate.html#a060ce0b27f742c9537cab081be98ea7c":[29,0,116,15,2],
+"structWorld_1_1PossibleDuplicate.html#a060ce0b27f742c9537cab081be98ea7c":[31,0,47,14,2],
+"structWorld_1_1PossibleDuplicate.html#a39d1c645b3b212e2d7b47b7a9255e885":[29,0,116,15,1],
+"structWorld_1_1PossibleDuplicate.html#a39d1c645b3b212e2d7b47b7a9255e885":[31,0,47,14,1],
+"structWorld_1_1PossibleDuplicate.html#a68dc7beb8ef013426d9a55ec8fa50a6c":[29,0,116,15,0],
+"structWorld_1_1PossibleDuplicate.html#a68dc7beb8ef013426d9a55ec8fa50a6c":[31,0,47,14,0],
+"structWorld_1_1PossibleDuplicate.html#aaea8242e1c657aad1e6691375c22d4b8":[29,0,116,15,3],
+"structWorld_1_1PossibleDuplicate.html#aaea8242e1c657aad1e6691375c22d4b8":[31,0,47,14,3],
 "structWorld_1_1Region.html":[29,0,116,16],
 "structWorld_1_1Region.html":[31,0,47,15],
 "structWorld_1_1Region.html#a055ce9ef39b3543fcdd157bca406e483":[29,0,116,16,1],
@@ -237,17 +249,5 @@ var NAVTREEINDEX113 =
 "synth_8h.html#a762d8fd8f8ffa3d59d7179dbd720170fab69afdf9ed927382cebbb4451cf16ca0":[32,0,1,0,7,10,5],
 "synth_8h.html#a85582890e7e15d1714fc2f7f1dea3043":[32,0,1,0,7,16],
 "synth_8h.html#a8c48dd8ccf9dddb8a1b67be4cc9c17cf":[32,0,1,0,7,14],
-"synth_8h.html#aa9b6855eac89fb6e8acf21d3c142d82c":[32,0,1,0,7,15],
-"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109":[32,0,1,0,7,11],
-"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109a2e84354d070a36b67c6c60953de6feaa":[32,0,1,0,7,11,3],
-"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109a526aadb8564a9c50374ebe55ec7bade0":[32,0,1,0,7,11,1],
-"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109aa35c2b02966b1563e5bf7b81b8b0cf77":[32,0,1,0,7,11,0],
-"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109ab763f44331074a91fe69ede12eac324b":[32,0,1,0,7,11,2],
-"synth_8h_source.html":[32,0,1,0,7],
-"tactics_8cpp.html":[32,0,1,5,212],
-"tactics_8cpp.html#a2578f0541a1f282e9d7b4f019bad8fa4":[32,0,1,5,212,12],
-"tactics_8cpp.html#a3183a39f894166bc8e4eace7d2c84462":[32,0,1,5,212,4],
-"tactics_8cpp.html#a45a27a94c4677773f4daad889e6ee634":[32,0,1,5,212,14],
-"tactics_8cpp.html#a515e99bdf3d3081bdd629236999f5c2d":[32,0,1,5,212,10],
-"tactics_8cpp.html#a8f8e2ea1000cbeb319441a0ec136da21":[32,0,1,5,212,8]
+"synth_8h.html#aa9b6855eac89fb6e8acf21d3c142d82c":[32,0,1,0,7,15]
 };

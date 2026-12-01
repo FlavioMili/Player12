@@ -1,5 +1,17 @@
 var NAVTREEINDEX104 =
 {
+"structSquadNumbers_1_1Entry.html#a0ea2a3a5f181dafa3151d7a61acd6e98":[29,0,94,0,3],
+"structSquadNumbers_1_1Entry.html#a0ea2a3a5f181dafa3151d7a61acd6e98":[31,0,39,0,3],
+"structSquadNumbers_1_1Entry.html#a2e4c442c146286d49a07da6da972807f":[29,0,94,0,4],
+"structSquadNumbers_1_1Entry.html#a2e4c442c146286d49a07da6da972807f":[31,0,39,0,4],
+"structSquadNumbers_1_1Entry.html#ae7f55dea978fe52d41d385f0e28a9acb":[31,0,39,0,0],
+"structSquadNumbers_1_1Entry.html#ae7f55dea978fe52d41d385f0e28a9acb":[29,0,94,0,0],
+"structSquadNumbers_1_1Entry.html#af4b4653a62ac14c845753751fdae5998":[29,0,94,0,2],
+"structSquadNumbers_1_1Entry.html#af4b4653a62ac14c845753751fdae5998":[31,0,39,0,2],
+"structSquadNumbers_1_1Entry.html#af890c8b34f9797b6aad3f0c218db765d":[29,0,94,0,5],
+"structSquadNumbers_1_1Entry.html#af890c8b34f9797b6aad3f0c218db765d":[31,0,39,0,5],
+"structSquadPlan.html":[31,0,524],
+"structSquadPlan.html#a429e18517170b3ad5eba761a8c856cd0":[31,0,524,7],
 "structSquadPlan.html#a4acd7cf13a02194244df048cc2451a30":[31,0,524,0],
 "structSquadPlan.html#a7a6ecbd49ea56480f22fcbb33d4960e5":[31,0,524,2],
 "structSquadPlan.html#a8e3bb81a60b67c1ad301b2791d85ba0f":[31,0,524,6],
@@ -237,17 +249,5 @@ var NAVTREEINDEX104 =
 "structStaffEffects.html#ae53a103ec582b30067ce265f2c197eff":[31,0,528,2],
 "structStaffEffects.html#afc3726984ce54fc842c7f68d319e5489":[31,0,528,0],
 "structStaffMember.html":[31,0,529],
-"structStaffMember.html#a023bed2878f5aa9268665d27eece12f9":[31,0,529,7],
-"structStaffMember.html#a19962b1d05667952627f7347f6b6ae0f":[31,0,529,3],
-"structStaffMember.html#a2fc4dae39ccec12244950d45af7833a8":[31,0,529,11],
-"structStaffMember.html#a46fec53ebf70c96cdf67301beaa3c889":[31,0,529,8],
-"structStaffMember.html#a669c4171686bb7f2b4c87a1f28fcdda9":[31,0,529,2],
-"structStaffMember.html#a821a923b31d57347cf8f3ae3838fb4e6":[31,0,529,6],
-"structStaffMember.html#a880bc7e090c9f11d0bb5684760b5bc9b":[31,0,529,4],
-"structStaffMember.html#aa07e60652566865ff658e30c49bb4c9d":[31,0,529,1],
-"structStaffMember.html#aa485e557e34f1bf5de55ce4d1bbb6394":[31,0,529,5],
-"structStaffMember.html#ab86023171540dec658cfb7e115c76588":[31,0,529,10],
-"structStaffMember.html#ac5132b083747cfd4def84cec0a376152":[31,0,529,0],
-"structStaffMember.html#af7421826380c348b60880f1a04246131":[31,0,529,9],
-"structStaffScene_1_1PendingAction.html":[31,0,532,0]
+"structStaffMember.html#a023bed2878f5aa9268665d27eece12f9":[31,0,529,7]
 };

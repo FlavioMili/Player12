@@ -1,5 +1,17 @@
 var NAVTREEINDEX114 =
 {
+"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109":[32,0,1,0,7,11],
+"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109a2e84354d070a36b67c6c60953de6feaa":[32,0,1,0,7,11,3],
+"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109a526aadb8564a9c50374ebe55ec7bade0":[32,0,1,0,7,11,1],
+"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109aa35c2b02966b1563e5bf7b81b8b0cf77":[32,0,1,0,7,11,0],
+"synth_8h.html#aeb7198c9ce166b6675d6eeca9af9d109ab763f44331074a91fe69ede12eac324b":[32,0,1,0,7,11,2],
+"synth_8h_source.html":[32,0,1,0,7],
+"tactics_8cpp.html":[32,0,1,5,212],
+"tactics_8cpp.html#a2578f0541a1f282e9d7b4f019bad8fa4":[32,0,1,5,212,12],
+"tactics_8cpp.html#a3183a39f894166bc8e4eace7d2c84462":[32,0,1,5,212,4],
+"tactics_8cpp.html#a45a27a94c4677773f4daad889e6ee634":[32,0,1,5,212,14],
+"tactics_8cpp.html#a515e99bdf3d3081bdd629236999f5c2d":[32,0,1,5,212,10],
+"tactics_8cpp.html#a8f8e2ea1000cbeb319441a0ec136da21":[32,0,1,5,212,8],
 "tactics_8cpp.html#a989c897a1c06771b16afe0d98da20460":[32,0,1,5,212,1],
 "tactics_8cpp.html#aa018a0342cf287265cf16581b7f9f401":[32,0,1,5,212,15],
 "tactics_8cpp.html#aa02b4802769cd195110cf0dfdd99b9f9":[32,0,1,5,212,6],
@@ -237,17 +249,5 @@ var NAVTREEINDEX114 =
 "training_8cpp.html#a6882da818bed2deeab58667b24d8de11":[32,0,1,5,216,8],
 "training_8cpp.html#a7064ed1c640897ec57a0b8b875a1c7cb":[32,0,1,5,216,14],
 "training_8cpp.html#a7836c3718e5d12db40405eaa5cdcf883":[32,0,1,5,216,16],
-"training_8cpp.html#a783bc7c0bb9765e30746b3780be32d4b":[32,0,1,5,216,24],
-"training_8cpp.html#a7a5c126f499bb188dc38af5b15aee456":[32,0,1,5,216,23],
-"training_8cpp.html#a8439f0c96126b2ba214b11e1354c64fe":[32,0,1,5,216,22],
-"training_8cpp.html#a85f68623846c9e0f20dae9c224e0d74b":[32,0,1,5,216,0],
-"training_8cpp.html#a864b2e6465e1df14180db70c94135533":[32,0,1,5,216,9],
-"training_8cpp.html#aaacec2cac31212b419b52206c23a4a2c":[32,0,1,5,216,18],
-"training_8cpp.html#aabae8de6200cd29131b712ad90b8d0bc":[32,0,1,5,216,4],
-"training_8cpp.html#ab3ab165bb30fff487419ffb41642e0b0":[32,0,1,5,216,1],
-"training_8cpp.html#ac11a7edd4279c0a673f8a4d442c4592a":[32,0,1,5,216,39],
-"training_8cpp.html#ac5a3b1cbd13a660fb6cf7f523f44c1fb":[32,0,1,5,216,12],
-"training_8cpp.html#acaacf3fa5a91d0cda7e6250cbbcf0bc2":[32,0,1,5,216,29],
-"training_8cpp.html#accb06dfa9e3533e6c69015ee7af4a8d1":[32,0,1,5,216,19],
-"training_8cpp.html#ad314083befc03091c612494906e26019":[32,0,1,5,216,25]
+"training_8cpp.html#a783bc7c0bb9765e30746b3780be32d4b":[32,0,1,5,216,24]
 };

@@ -1,5 +1,17 @@
 var NAVTREEINDEX64 =
 {
+"structBoardState.html#a5424b3d2a88daa38c9af051463e3bc08":[31,0,76,14],
+"structBoardState.html#a665752039f30deb6365854d6396b3fc2":[31,0,76,12],
+"structBoardState.html#a8966f5fb5c1b37eb2a9f5a3cce167cbf":[31,0,76,0],
+"structBoardState.html#aa1bb75e408f88dcd632dffe66d4b5242":[31,0,76,4],
+"structBoardState.html#aa73eb58b34aed946addee51217182706":[31,0,76,15],
+"structBoardState.html#aaf0db3661f81131794cceb43cd341781":[31,0,76,1],
+"structBoardState.html#ab02a15c42cf50ce8e22678953682449e":[31,0,76,6],
+"structBoardState.html#abf3abdc6a9758708285f85136cb385dc":[31,0,76,5],
+"structBoardState.html#ac398d8d478987b8f8f6d633b23e89e01":[31,0,76,10],
+"structBoardState.html#aced47c2d3268123c086b6dfdf49d1eba":[31,0,76,9],
+"structBoardState.html#af40cecfd02877897021caab78b89cc31":[31,0,76,2],
+"structBoardState.html#af67e4530d6d82fcb29902d7331856c88":[31,0,76,3],
 "structBoardState.html#af9689288fa8b03fcbbd79305924b8afa":[31,0,76,13],
 "structBoardState.html#afd13d680cd7267bad00eadddb27b4dde":[31,0,76,8],
 "structBodyLines.html":[31,0,77],
@@ -237,17 +249,5 @@ var NAVTREEINDEX64 =
 "structButton.html#ae92bdb88a560b5400831a10abce2df1a":[31,0,80,2],
 "structButtonStyle.html":[31,0,82],
 "structButtonStyle.html#a15931fe9f75e72536d50d7b50ac798e6":[31,0,82,5],
-"structButtonStyle.html#a26d7785e617926179deeee702a3ccd27":[31,0,82,2],
-"structButtonStyle.html#a28498056da5bd3559e7baeb77c5f24e3":[31,0,82,0],
-"structButtonStyle.html#a29c0ab15d12b7ed79cdc01599c189c0c":[31,0,82,8],
-"structButtonStyle.html#a2b97124f02adce4f2b40923c47e49059":[31,0,82,1],
-"structButtonStyle.html#a3e2283990aff27772330405176bd7551":[31,0,82,4],
-"structButtonStyle.html#a7987880180193628e1e10620fc0072ca":[31,0,82,7],
-"structButtonStyle.html#a7c37f70bc165c7723f70709bcf48954a":[31,0,82,6],
-"structButtonStyle.html#aa42e6de85cfa8b093bc39c8d0a563c84":[31,0,82,3],
-"structBuyerNegotiation_1_1BuyerContext.html":[31,0,2,0],
-"structBuyerNegotiation_1_1BuyerContext.html":[29,0,5,0],
-"structBuyerNegotiation_1_1BuyerContext.html#a166071031c35407ef1d2a13de5d1d1e0":[29,0,5,0,7],
-"structBuyerNegotiation_1_1BuyerContext.html#a166071031c35407ef1d2a13de5d1d1e0":[31,0,2,0,7],
-"structBuyerNegotiation_1_1BuyerContext.html#a25f7c3e2840b7868b0a58f077eea297e":[29,0,5,0,4]
+"structButtonStyle.html#a26d7785e617926179deeee702a3ccd27":[31,0,82,2]
 };

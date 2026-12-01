@@ -1,6 +1,6 @@
 var searchData=
 [
-  ['jitter_0',['jitter',['../structMatchRender3DTuning_1_1Crowd.html#af1c65098f5e67832027df86f249f808b',1,'MatchRender3DTuning::Crowd::JITTER'],['../structLab_1_1MatchSample.html#ad39f3ed66c0307097f7b1a255f725b03',1,'Lab::MatchSample::jitter']]],
+  ['jitter_0',['jitter',['../structLab_1_1MatchSample.html#ad39f3ed66c0307097f7b1a255f725b03',1,'Lab::MatchSample::jitter'],['../structMatchRender3DTuning_1_1Crowd.html#af1c65098f5e67832027df86f249f808b',1,'MatchRender3DTuning::Crowd::JITTER']]],
   ['jitter_5fdifficulty_5fshare_1',['jitter_difficulty_share',['../structMatchTuning_1_1Strike_1_1Profile.html#a4aff6e2d1207bea180c10bb820cacff6',1,'MatchTuning::Strike::Profile::JITTER_DIFFICULTY_SHARE'],['../structMatchTuning_1_1Strike_1_1Shot.html#a4ff93b9b566ec6c8a178dae59fe1957a',1,'MatchTuning::Strike::Shot::JITTER_DIFFICULTY_SHARE'],['../structMatchTuning_1_1Strike_1_1Header.html#a7c6eec264915e5ef2b813e4d89864a2a',1,'MatchTuning::Strike::Header::JITTER_DIFFICULTY_SHARE']]],
   ['jitterdifficultyshare_2',['jitterDifficultyShare',['../structContactProfile.html#ae28cea822e784c28cb20805beb024587',1,'ContactProfile']]],
   ['jittertracks_3',['jitterTracks',['../classMatchEngine.html#a2912ef7ffbe2609e636631e51c3816c9',1,'MatchEngine']]],

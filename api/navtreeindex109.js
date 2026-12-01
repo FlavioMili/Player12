@@ -1,5 +1,17 @@
 var NAVTREEINDEX109 =
 {
+"structTransferNegotiation_1_1SquadNeeds.html#a408d19ab9ba4158dcb6dd960743d3e9a":[29,0,111,11,3],
+"structTransferNegotiation_1_1SquadNeeds.html#a408d19ab9ba4158dcb6dd960743d3e9a":[31,0,43,11,3],
+"structTransferNegotiation_1_1SquadNeeds.html#aec0a08f1c75159465662f96f2477ae20":[29,0,111,11,1],
+"structTransferNegotiation_1_1SquadNeeds.html#aec0a08f1c75159465662f96f2477ae20":[31,0,43,11,1],
+"structTransferNegotiation_1_1SquadNeeds.html#af4900d665113f645c62d9dec0c6b341f":[29,0,111,11,2],
+"structTransferNegotiation_1_1SquadNeeds.html#af4900d665113f645c62d9dec0c6b341f":[31,0,43,11,2],
+"structTransferNegotiation_1_1Valuation.html":[29,0,111,12],
+"structTransferNegotiation_1_1Valuation.html":[31,0,43,12],
+"structTransferNegotiation_1_1Valuation.html#a0fa9b4aa42cd0f82cc96c4aa33ea8f73":[31,0,43,12,1],
+"structTransferNegotiation_1_1Valuation.html#a0fa9b4aa42cd0f82cc96c4aa33ea8f73":[29,0,111,12,1],
+"structTransferNegotiation_1_1Valuation.html#a410d496acc416bdda1e0c0c2678a87e9":[31,0,43,12,2],
+"structTransferNegotiation_1_1Valuation.html#a410d496acc416bdda1e0c0c2678a87e9":[29,0,111,12,2],
 "structTransferNegotiation_1_1Valuation.html#a686723956eddef9fc4b87ffc372424d1":[31,0,43,12,0],
 "structTransferNegotiation_1_1Valuation.html#a686723956eddef9fc4b87ffc372424d1":[29,0,111,12,0],
 "structTransferNegotiation_1_1WindowInfo.html":[31,0,43,13],
@@ -237,17 +249,5 @@ var NAVTREEINDEX109 =
 "structTransferTuning_1_1Offer.html#abb867a829c95cd3fba02915b1d31b799":[31,0,609,7,15],
 "structTransferTuning_1_1Offer.html#ac15931c0d917797e3194234049bd1169":[31,0,609,7,2],
 "structTransferTuning_1_1Offer.html#ac6ecc3df108534a2ada20cc1fef4abfa":[31,0,609,7,12],
-"structTransferTuning_1_1Offer.html#acbb3d916813ad37107f068869e494b17":[31,0,609,7,13],
-"structTransferTuning_1_1Offer.html#accce196b467b9892452a5b7bed2f4107":[31,0,609,7,16],
-"structTransferTuning_1_1Offer.html#ad7a5926ea28e93c22e0ff965dafb22be":[31,0,609,7,18],
-"structTransferTuning_1_1Offer.html#adaf65a6a56a3d0b6723906556630f7cd":[31,0,609,7,4],
-"structTransferTuning_1_1Offer.html#ae508e1d805acd7a37dd14f601273bbf3":[31,0,609,7,19],
-"structTransferTuning_1_1Offer.html#af78ae0f0ade7df2eab0d8d63a1de4dd8":[31,0,609,7,10],
-"structTransferTuning_1_1Offer.html#af8798b1400057fb22b33ff73bb5f5819":[31,0,609,7,17],
-"structTransferTuning_1_1Offer.html#afb2a798279ec15436e452e48bd539f60":[31,0,609,7,5],
-"structTransferTuning_1_1Valuation.html":[31,0,609,8],
-"structTransferTuning_1_1Valuation.html#a054f8b70327e5c7d1608072cb4b8cbef":[31,0,609,8,18],
-"structTransferTuning_1_1Valuation.html#a06dac488f5e050a6de4a1048faf527cc":[31,0,609,8,17],
-"structTransferTuning_1_1Valuation.html#a06f15afc988c0a496585df1da64691dc":[31,0,609,8,11],
-"structTransferTuning_1_1Valuation.html#a08ce693abdc7ef6a62034f0ccb6032df":[31,0,609,8,1]
+"structTransferTuning_1_1Offer.html#acbb3d916813ad37107f068869e494b17":[31,0,609,7,13]
 };

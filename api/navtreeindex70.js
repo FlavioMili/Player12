@@ -1,5 +1,17 @@
 var NAVTREEINDEX70 =
 {
+"structGameXgLegSweepSpec.html#a75128a99829f7dc0d52f45bd519af8b9":[31,0,185,14],
+"structGameXgLegSweepSpec.html#a87bbef9704951ad005e87babd43ecec6":[31,0,185,4],
+"structGameXgLegSweepSpec.html#aae24472e49dda4c95cfc64f4ce49698c":[31,0,185,13],
+"structGameXgLegSweepSpec.html#ac0e19c8f1c4ff32d4ba220b252cf3510":[31,0,185,2],
+"structGameXgLegSweepSpec.html#ac21d765548204b5c8c14c8f005e5357d":[31,0,185,10],
+"structGameXgLegSweepSpec.html#ad1759d4c91b07d146ae07e1dcc6d55c8":[31,0,185,6],
+"structGameXgLegSweepSpec.html#ad6b1a40755877ef4758cc1fe5e3e7f52":[31,0,185,7],
+"structGameXgLegSweepSpec.html#afd052720eabf6f529aaf2a494f2856a9":[31,0,185,11],
+"structGameXgLegSweep_1_1Cell.html":[31,0,184,0],
+"structGameXgLegSweep_1_1Cell.html#a184c9393628ad59df8a51c1cfab94e80":[31,0,184,0,4],
+"structGameXgLegSweep_1_1Cell.html#a4263f4a20a43087db64f83263da17272":[31,0,184,0,0],
+"structGameXgLegSweep_1_1Cell.html#a946d1f89cb414d2187fed224badfda52":[31,0,184,0,3],
 "structGameXgLegSweep_1_1Cell.html#abac1be6e02081d48ac242505b2094dff":[31,0,184,0,1],
 "structGameXgLegSweep_1_1Cell.html#adff4b7817f746aa938401834ce4c6a67":[31,0,184,0,2],
 "structGameXgLegSweep_1_1RunView.html":[31,0,184,1],
@@ -237,17 +249,5 @@ var NAVTREEINDEX70 =
 "structInboxView.html#a7c75bd125444c507616188dcaa441ed3":[31,0,218,3],
 "structInboxView.html#a82db547eeedfe7d3bff0d1fce33d9950":[31,0,218,4],
 "structInboxView.html#a95d3b1a9f8e46b037099033dba4759f2":[31,0,218,5],
-"structInboxView.html#a95e410a8f4056dcbfe3bbf87e9a96185":[31,0,218,0],
-"structInboxView.html#ab31096ee36cfe79f2d0cbe3e3073719f":[31,0,218,2],
-"structInboxView.html#acfb8082079025592eac3829d39c85e3e":[31,0,218,6],
-"structInboxView.html#adb2d20a4ab7bb981e58efb74630e91e3":[31,0,218,1],
-"structIncomingOffer.html":[31,0,219],
-"structIncomingOffer.html#a01e7b90ae66f06a3d2ccbe065ad15ac6":[31,0,219,7],
-"structIncomingOffer.html#a14b01de69c3fefcf6ce69ebac3e8077d":[31,0,219,11],
-"structIncomingOffer.html#a18e8d3ef0d825a93c4f43784bd6854ed":[31,0,219,9],
-"structIncomingOffer.html#a19186dc480eb8184c1134ea787278702":[31,0,219,2],
-"structIncomingOffer.html#a2ab1e6c693ed712db36589c5362e1ef0":[31,0,219,4],
-"structIncomingOffer.html#a34a0f74a6db58edc1929b4c73780c380":[31,0,219,5],
-"structIncomingOffer.html#a47e8cf56a87cb24522fe9710d31368ee":[31,0,219,1],
-"structIncomingOffer.html#a4942a22b67ba67f2884fc7156ed4abdc":[31,0,219,10]
+"structInboxView.html#a95e410a8f4056dcbfe3bbf87e9a96185":[31,0,218,0]
 };

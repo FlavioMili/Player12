@@ -1,5 +1,17 @@
 var NAVTREEINDEX80 =
 {
+"structMatchEngine_1_1XgBreakdown.html#acb1f0a56e340ece9759d458b9f111905":[31,0,296,49,0],
+"structMatchEngine_1_1XgBreakdown.html#ad824a9cdf172e0d0ae60a3c581d02bdf":[31,0,296,49,5],
+"structMatchEngine_1_1XgBreakdown.html#afd2e93d5df57131d264d293d5e09dd79":[31,0,296,49,12],
+"structMatchEngine_1_1XgBreakdown.html#aff5ea5c8ec9257e8f16e6992fb12c5b4":[31,0,296,49,4],
+"structMatchEvent.html":[31,0,297],
+"structMatchEvent.html#a0f5af3870e6860908020891303f40e2c":[31,0,297,1],
+"structMatchEvent.html#a11fcd0cd136002d9e0b1f6140133579d":[31,0,297,13],
+"structMatchEvent.html#a18f1315d78afaf6676433cd8bf10ff8f":[31,0,297,16],
+"structMatchEvent.html#a1c2cabb285926a8155b215187dfb1432":[31,0,297,0],
+"structMatchEvent.html#a1fc0885d7c0e253e71c328d2c2cf5efa":[31,0,297,8],
+"structMatchEvent.html#a3b4200530fc106d20073b42a017f352d":[31,0,297,12],
+"structMatchEvent.html#a44e7b3e62d9f489ceab79ac8620fb6f2":[31,0,297,14],
 "structMatchEvent.html#a543f95df4927b37e8b8a84a0f49da455":[31,0,297,3],
 "structMatchEvent.html#a5eed66ca289528b6526842b81417ab3e":[31,0,297,15],
 "structMatchEvent.html#a6b50bff36b014e8a0b7f6fa057520851":[31,0,297,6],
@@ -237,17 +249,5 @@ var NAVTREEINDEX80 =
 "structMatchPlayer.html#a9e1658a3ceed81cf76b195f91acb3ae7":[31,0,305,35],
 "structMatchPlayer.html#a9e9168bcf066013c559788a9558deca0":[31,0,305,95],
 "structMatchPlayer.html#aa00f53e5c688a5e6656d73868d219913":[31,0,305,76],
-"structMatchPlayer.html#aa5e9afab402f289066b8e5a2dcff7777":[31,0,305,41],
-"structMatchPlayer.html#aa669d7af49e5c60fbd3b406ae0178c5b":[31,0,305,86],
-"structMatchPlayer.html#aa72dd2abd5535c5b9342be0c7a42a8e0":[31,0,305,64],
-"structMatchPlayer.html#aa7870d1a4e719a2eb55970b79284bb43":[31,0,305,31],
-"structMatchPlayer.html#aac062e80612cfca2603703c145c5a373":[31,0,305,103],
-"structMatchPlayer.html#aacea18212c1573c78e7e09fbf32a438e":[31,0,305,54],
-"structMatchPlayer.html#aad4806512e78457b991307fc0d4f4fb8":[31,0,305,89],
-"structMatchPlayer.html#aaece5e7a0d5661050513c3f9f176aa44":[31,0,305,26],
-"structMatchPlayer.html#ab0283b2b3e7c50741711f8a24c9bc21d":[31,0,305,88],
-"structMatchPlayer.html#ab5c7589ec6e61a37ad6abe182958c507":[31,0,305,9],
-"structMatchPlayer.html#abce9f114fc1f9e2d010b07ac549631e9":[31,0,305,13],
-"structMatchPlayer.html#ac3e428863122a510aac7bb51a31908ce":[31,0,305,108],
-"structMatchPlayer.html#ad0954a5525d45d106847d568c897a108":[31,0,305,42]
+"structMatchPlayer.html#aa5e9afab402f289066b8e5a2dcff7777":[31,0,305,41]
 };

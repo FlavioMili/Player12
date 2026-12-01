@@ -1,5 +1,17 @@
 var NAVTREEINDEX98 =
 {
+"structPlayerCompareScene_1_1Candidate.html#afb9ff04737e19d55097b4fcd33a9c704":[31,0,409,0,2],
+"structPlayerCompareScene_1_1Slot.html":[31,0,409,1],
+"structPlayerCompareScene_1_1Slot.html#a462757e5a480c9da2fe5075f1f434200":[31,0,409,1,0],
+"structPlayerCompareScene_1_1Slot.html#a5c06da1a8ae8039e254cfb9ef93e5cf3":[31,0,409,1,4],
+"structPlayerCompareScene_1_1Slot.html#a6f4af02505cacd61c05838e6bd4eb43c":[31,0,409,1,7],
+"structPlayerCompareScene_1_1Slot.html#a7189fc9283a36f804815290b8a1c8082":[31,0,409,1,3],
+"structPlayerCompareScene_1_1Slot.html#a72cd7d097b84065a8b84120d534bae4f":[31,0,409,1,1],
+"structPlayerCompareScene_1_1Slot.html#a8a130115ca931f2d42fed8215cca8521":[31,0,409,1,2],
+"structPlayerCompareScene_1_1Slot.html#ab67581fe8c6f275536c64861743ae795":[31,0,409,1,5],
+"structPlayerCompareScene_1_1Slot.html#ac8d807caf3478dd1ba3cbe0686b35b9d":[31,0,409,1,6],
+"structPlayerDynamics.html":[31,0,410],
+"structPlayerDynamics.html#a05d4dae56fa169723a5a718f4aa61676":[31,0,410,13],
 "structPlayerDynamics.html#a254949ebced4dae0172c5b14c6728a5d":[31,0,410,8],
 "structPlayerDynamics.html#a2944ce6c097ae73fd151dc86acd777da":[31,0,410,0],
 "structPlayerDynamics.html#a3782bd3518fa7abc5ad4d0c8dce91c69":[31,0,410,12],
@@ -237,17 +249,5 @@ var NAVTREEINDEX98 =
 "structPlayerRig_1_1StrideInput.html#aea10b05155363297c6038e90df2fb4fb":[29,0,61,4,8],
 "structPlayerRig_1_1StrideInput.html#aea10b05155363297c6038e90df2fb4fb":[31,0,27,4,8],
 "structPlayerRig_1_1StrideInput.html#af9684bcdf35fc7090ede2a4f1d0c1866":[29,0,61,4,2],
-"structPlayerRig_1_1StrideInput.html#af9684bcdf35fc7090ede2a4f1d0c1866":[31,0,27,4,2],
-"structPlayerRig_1_1StrideInput.html#afe9054c490fd36abfcb219b4012b1f1b":[31,0,27,4,5],
-"structPlayerRig_1_1StrideInput.html#afe9054c490fd36abfcb219b4012b1f1b":[29,0,61,4,5],
-"structPlayerRig_1_1Swing.html":[29,0,61,5],
-"structPlayerRig_1_1Swing.html":[31,0,27,5],
-"structPlayerRig_1_1Swing.html#a08fe4af282fa475a5534c1eef368a7ee":[29,0,61,5,2],
-"structPlayerRig_1_1Swing.html#a08fe4af282fa475a5534c1eef368a7ee":[31,0,27,5,2],
-"structPlayerRig_1_1Swing.html#a2b21c0deb085d370b06f416afaa57a62":[29,0,61,5,0],
-"structPlayerRig_1_1Swing.html#a2b21c0deb085d370b06f416afaa57a62":[31,0,27,5,0],
-"structPlayerRig_1_1Swing.html#a3f6ffb09873a7d9fb599eeb8851c3dd7":[31,0,27,5,1],
-"structPlayerRig_1_1Swing.html#a3f6ffb09873a7d9fb599eeb8851c3dd7":[29,0,61,5,1],
-"structPlayerRig_1_1TwoBone.html":[31,0,27,6],
-"structPlayerRig_1_1TwoBone.html":[29,0,61,6]
+"structPlayerRig_1_1StrideInput.html#af9684bcdf35fc7090ede2a4f1d0c1866":[31,0,27,4,2]
 };

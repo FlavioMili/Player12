@@ -1,5 +1,17 @@
 var NAVTREEINDEX77 =
 {
+"structManagerScene_1_1SeasonRow.html#ab2527ebe07b283a6fae32df9853280a0":[31,0,273,5,1],
+"structManagerScene_1_1SeasonRow.html#ac7fe2921d16ab9fc4102b1f9a295290e":[31,0,273,5,0],
+"structManagerScene_1_1SeasonRow.html#ad2e6cffb29cc3bdc4ac3dfc48dadad8d":[31,0,273,5,3],
+"structManagerScene_1_1StintRow.html":[31,0,273,6],
+"structManagerScene_1_1StintRow.html#a0414d8eeda1f16a9c545d2b9b5f9d589":[31,0,273,6,3],
+"structManagerScene_1_1StintRow.html#a28e4d25d427bfb6cf98df94daf3b3bf7":[31,0,273,6,6],
+"structManagerScene_1_1StintRow.html#a61552a1fea9a542678492fba3d79b1ca":[31,0,273,6,4],
+"structManagerScene_1_1StintRow.html#a6eaa0c8141b271cea637f3d5d07dd61e":[31,0,273,6,7],
+"structManagerScene_1_1StintRow.html#a9a99acbb488c9eb25c4ae379ab3aaaf9":[31,0,273,6,1],
+"structManagerScene_1_1StintRow.html#aa2dec86ee66c103e627496d172132c33":[31,0,273,6,0],
+"structManagerScene_1_1StintRow.html#ac6b6a661aef1cd806cfc7bb35a9d3d0e":[31,0,273,6,2],
+"structManagerScene_1_1StintRow.html#af823fa151da6723fc9dfcf2d64d7e0cc":[31,0,273,6,5],
 "structManagerScene_1_1VacancyRow.html":[31,0,273,7],
 "structManagerScene_1_1VacancyRow.html#a2596acf48a7d9fa557b841d8a968bd9c":[31,0,273,7,7],
 "structManagerScene_1_1VacancyRow.html#a55b90ed311aea5ff8f098fc69422c4e0":[31,0,273,7,2],
@@ -237,17 +249,5 @@ var NAVTREEINDEX77 =
 "structMatchChanges_1_1TacticPreset.html#ab4a625c7c4ccfdcb72ebc8a77847c7ac":[31,0,19,6,0],
 "structMatchChanges_1_1TacticPreset.html#ab4a625c7c4ccfdcb72ebc8a77847c7ac":[29,0,38,6,0],
 "structMatchCommandRecord.html":[31,0,289],
-"structMatchCommandRecord.html#a175f4f73995e04cab63b3c0e47193188":[31,0,289,9],
-"structMatchCommandRecord.html#a1b3a0662827ccfd1932b01bce45aeb5e":[31,0,289,30],
-"structMatchCommandRecord.html#a1da22f2cb9c5a6b8957226e2dbaa34ba":[31,0,289,0],
-"structMatchCommandRecord.html#a1e93e2e023d6cb2ad547ed17bb45a643":[31,0,289,10],
-"structMatchCommandRecord.html#a1ff732e2f223acc04f4b4572462df07e":[31,0,289,21],
-"structMatchCommandRecord.html#a2beb2773665b3ef5a1d21bf83b8a6a04":[31,0,289,28],
-"structMatchCommandRecord.html#a30a64cd76a34c432c54e727d41de888a":[31,0,289,31],
-"structMatchCommandRecord.html#a433bf2b86b2d4f6efaf9130b9b044e4e":[31,0,289,25],
-"structMatchCommandRecord.html#a4375c2e6c6f88168136195e51b56e276":[31,0,289,11],
-"structMatchCommandRecord.html#a43e450f2ae571f0aef4b5f0dfe8c5182":[31,0,289,27],
-"structMatchCommandRecord.html#a52e6b4490d226225879cfb86510975c4":[31,0,289,1],
-"structMatchCommandRecord.html#a5d735f1094f5fa092c4bddbf678fadf7":[31,0,289,6],
-"structMatchCommandRecord.html#a660cd4c0425c52d601d5e028edfe6cc4":[31,0,289,24]
+"structMatchCommandRecord.html#a175f4f73995e04cab63b3c0e47193188":[31,0,289,9]
 };

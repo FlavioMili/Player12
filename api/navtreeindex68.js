@@ -1,5 +1,17 @@
 var NAVTREEINDEX68 =
 {
+"structDerivedStats_1_1Part.html":[31,0,9,0],
+"structDerivedStats_1_1Part.html":[29,0,17,0],
+"structDerivedStats_1_1Part.html#acd6ae1708296b0bd07112cf12462264f":[29,0,17,0,1],
+"structDerivedStats_1_1Part.html#acd6ae1708296b0bd07112cf12462264f":[31,0,9,0,1],
+"structDerivedStats_1_1Part.html#adc224a33b0bbe7bff2fe0e7bb6f2a1b6":[31,0,9,0,0],
+"structDerivedStats_1_1Part.html#adc224a33b0bbe7bff2fe0e7bb6f2a1b6":[29,0,17,0,0],
+"structDetailPlayer.html":[31,0,134],
+"structDetailPlayer.html#a5c1bef13158edfd5c4c13f21dd9d288b":[31,0,134,4],
+"structDetailPlayer.html#a6ab958a8690dab3bcd3d938d6e09a436":[31,0,134,8],
+"structDetailPlayer.html#a8f0794cca49665e14011c13ab0c8503e":[31,0,134,2],
+"structDetailPlayer.html#aaf03e9e4bfbbe95fcd125c2589668adf":[31,0,134,6],
+"structDetailPlayer.html#ac11f5cf2d53ddaed1b44c607389a00a9":[31,0,134,5],
 "structDetailPlayer.html#ae2fd1b54f0342465b08c1971808f62fc":[31,0,134,3],
 "structDetailPlayer.html#ae57c082629beff35b63c68303858fef4":[31,0,134,1],
 "structDetailPlayer.html#aec251305da82e69ebf7bc773f93a78e5":[31,0,134,7],
@@ -237,17 +249,5 @@ var NAVTREEINDEX68 =
 "structFriendlySlot.html#aa3de95697e7b5662b6749833226c803c":[31,0,175,1],
 "structFriendlySlot.html#aaebec919f6e7ed747cca85c3f30cd580":[31,0,175,2],
 "structFriendlySuggestion.html":[31,0,176],
-"structFriendlySuggestion.html#a3a0cf4b6852a40bc6b9d5e66d0c1ca84":[31,0,176,1],
-"structFriendlySuggestion.html#aa48302d7f742cb129b38655ca8eea656":[31,0,176,0],
-"structFriendlySuggestion.html#ae02e2996ac26d2630812d94857a52e73":[31,0,176,2],
-"structGUIConstants_1_1Resolution.html":[31,0,13,0],
-"structGUIConstants_1_1Resolution.html":[29,0,26,0],
-"structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[29,0,26,0,1],
-"structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[31,0,13,0,1],
-"structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[29,0,26,0,0],
-"structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[31,0,13,0,0],
-"structGameController_1_1AcademyOverview.html":[31,0,178,0],
-"structGameController_1_1AcademyOverview.html#a0c6666ca9b6843040d2d2c0828e3d7f3":[31,0,178,0,8],
-"structGameController_1_1AcademyOverview.html#a16760bdf87fc1c3572a360d6434546a7":[31,0,178,0,2],
-"structGameController_1_1AcademyOverview.html#a2aaf7fd378bfc444d69ea2bdc2af48bd":[31,0,178,0,4]
+"structFriendlySuggestion.html#a3a0cf4b6852a40bc6b9d5e66d0c1ca84":[31,0,176,1]
 };

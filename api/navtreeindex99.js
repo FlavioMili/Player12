@@ -1,5 +1,17 @@
 var NAVTREEINDEX99 =
 {
+"structPlayerRig_1_1StrideInput.html#afe9054c490fd36abfcb219b4012b1f1b":[31,0,27,4,5],
+"structPlayerRig_1_1StrideInput.html#afe9054c490fd36abfcb219b4012b1f1b":[29,0,61,4,5],
+"structPlayerRig_1_1Swing.html":[29,0,61,5],
+"structPlayerRig_1_1Swing.html":[31,0,27,5],
+"structPlayerRig_1_1Swing.html#a08fe4af282fa475a5534c1eef368a7ee":[29,0,61,5,2],
+"structPlayerRig_1_1Swing.html#a08fe4af282fa475a5534c1eef368a7ee":[31,0,27,5,2],
+"structPlayerRig_1_1Swing.html#a2b21c0deb085d370b06f416afaa57a62":[29,0,61,5,0],
+"structPlayerRig_1_1Swing.html#a2b21c0deb085d370b06f416afaa57a62":[31,0,27,5,0],
+"structPlayerRig_1_1Swing.html#a3f6ffb09873a7d9fb599eeb8851c3dd7":[31,0,27,5,1],
+"structPlayerRig_1_1Swing.html#a3f6ffb09873a7d9fb599eeb8851c3dd7":[29,0,61,5,1],
+"structPlayerRig_1_1TwoBone.html":[31,0,27,6],
+"structPlayerRig_1_1TwoBone.html":[29,0,61,6],
 "structPlayerRig_1_1TwoBone.html#a74bbc769ade555d83200d6ba7eeae2db":[31,0,27,6,0],
 "structPlayerRig_1_1TwoBone.html#a74bbc769ade555d83200d6ba7eeae2db":[29,0,61,6,0],
 "structPlayerRig_1_1TwoBone.html#a8007e2353319d0c47c9c92b154930aee":[31,0,27,6,1],
@@ -237,17 +249,5 @@ var NAVTREEINDEX99 =
 "structPreseasonScene_1_1ProjectLine.html#ac52a2ea5508c47b257a6de0a392d7085":[31,0,433,1,2],
 "structPreseasonScene_1_1ProjectLine.html#ac839676449d5a4ecd9dadf5a515579e5":[31,0,433,1,6],
 "structPreseasonScene_1_1ProjectLine.html#acba0437555ea838cf3a46353e20bb37b":[31,0,433,1,3],
-"structPreseasonScene_1_1ProjectLine.html#afb8ef4abe6918877a7315142fd10160c":[31,0,433,1,4],
-"structPreseasonState.html":[31,0,434],
-"structPreseasonState.html#a1862db80b4630fd26bfac6a2b9e053c6":[31,0,434,2],
-"structPreseasonState.html#a9f4cc37e383858f8cea34d080e38c418":[31,0,434,4],
-"structPreseasonState.html#aaa3d3756bc0ecb464c1c954347114666":[31,0,434,6],
-"structPreseasonState.html#ab39209aa84de5d9e6859a5b06e7137bb":[31,0,434,3],
-"structPreseasonState.html#abc6a4f243607825b86e3e3a36bbf7d84":[31,0,434,5],
-"structPreseasonState.html#ace58ec0a588eda944f5f3bb0572bb6b3":[31,0,434,0],
-"structPreseasonState.html#adc57b10a9f4a9503284af66d244983eb":[31,0,434,7],
-"structPreseasonState.html#aeca84c002d1e5c5b7b8ae45038eb3b99":[31,0,434,1],
-"structPressHandOffCapybara.html":[31,0,435],
-"structPressHandOffCapybara.html#a3b976fd2f1154d2e6f98632728e8a449":[31,0,435,1],
-"structPressHandOffCapybara.html#ae51d76bd26a3e6166704431e7a3a5a8f":[31,0,435,0]
+"structPreseasonScene_1_1ProjectLine.html#afb8ef4abe6918877a7315142fd10160c":[31,0,433,1,4]
 };

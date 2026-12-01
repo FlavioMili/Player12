@@ -1,5 +1,17 @@
 var NAVTREEINDEX63 =
 {
+"structAdviceInputs.html#a93a3ac91767838085af35dd656b22f3f":[31,0,52,1],
+"structAdviceInputs.html#ad95752d4a5c5004f4fb9a24ab9f7ebc3":[31,0,52,8],
+"structAdviceInputs.html#adc4bf9ade36b6964a0fb149dde2b7448":[31,0,52,6],
+"structAgendaEvent.html":[31,0,53],
+"structAgendaEvent.html#a0a51f08b8066a6fa87344a698a82dd0d":[31,0,53,5],
+"structAgendaEvent.html#a1783505ded1baab510a6b0e4307fa364":[31,0,53,10],
+"structAgendaEvent.html#a1cce80d4a029cefb013db52e661932ce":[31,0,53,6],
+"structAgendaEvent.html#a29d3fbd8ba6f1980536cc90ac3ffdf85":[31,0,53,1],
+"structAgendaEvent.html#a4266c3a94d1850d66df5f1f72d33c924":[31,0,53,9],
+"structAgendaEvent.html#a955dcee75a9c6af0e07bfcf699d1713e":[31,0,53,8],
+"structAgendaEvent.html#ab03298a3a86b2f34197f4fda6eab0fbf":[31,0,53,7],
+"structAgendaEvent.html#adf965320f3ff8bc81a4db34b42111b8b":[31,0,53,0],
 "structAgendaEvent.html#aeaaf7c045596e602dd603693f57f1846":[31,0,53,2],
 "structAgendaEvent.html#aebdd99450a90fd66a30395d2da879bf1":[31,0,53,4],
 "structAgendaEvent.html#af0196cfe25cd80ef30c1f8cb6daa0f8b":[31,0,53,3],
@@ -237,17 +249,5 @@ var NAVTREEINDEX63 =
 "structBoardState.html":[31,0,76],
 "structBoardState.html#a015714893c801447ddf21b4ae9a18ba5":[31,0,76,16],
 "structBoardState.html#a38a4f163b4f9553e2c994ba36a8975ed":[31,0,76,11],
-"structBoardState.html#a47d58d9167fbc7375ff374569324697f":[31,0,76,7],
-"structBoardState.html#a5424b3d2a88daa38c9af051463e3bc08":[31,0,76,14],
-"structBoardState.html#a665752039f30deb6365854d6396b3fc2":[31,0,76,12],
-"structBoardState.html#a8966f5fb5c1b37eb2a9f5a3cce167cbf":[31,0,76,0],
-"structBoardState.html#aa1bb75e408f88dcd632dffe66d4b5242":[31,0,76,4],
-"structBoardState.html#aa73eb58b34aed946addee51217182706":[31,0,76,15],
-"structBoardState.html#aaf0db3661f81131794cceb43cd341781":[31,0,76,1],
-"structBoardState.html#ab02a15c42cf50ce8e22678953682449e":[31,0,76,6],
-"structBoardState.html#abf3abdc6a9758708285f85136cb385dc":[31,0,76,5],
-"structBoardState.html#ac398d8d478987b8f8f6d633b23e89e01":[31,0,76,10],
-"structBoardState.html#aced47c2d3268123c086b6dfdf49d1eba":[31,0,76,9],
-"structBoardState.html#af40cecfd02877897021caab78b89cc31":[31,0,76,2],
-"structBoardState.html#af67e4530d6d82fcb29902d7331856c88":[31,0,76,3]
+"structBoardState.html#a47d58d9167fbc7375ff374569324697f":[31,0,76,7]
 };

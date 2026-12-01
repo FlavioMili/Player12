@@ -1,5 +1,17 @@
 var NAVTREEINDEX102 =
 {
+"structScoreTerm.html#ac2ea34b6abe4944bba8485027cee4f8d":[31,0,471,2],
+"structScoreTerm.html#af85d6e95c8b8c3bf9fa8edd19c045fb1":[31,0,471,1],
+"structScoutAssignment.html":[31,0,472],
+"structScoutAssignment.html#a020ca2c953b7f7cdf24c4e770e73ab7b":[31,0,472,7],
+"structScoutAssignment.html#a0d484aff964c9b1efd7a6822be5b55a8":[31,0,472,0],
+"structScoutAssignment.html#a16d9b69929f9961052e41b73d9d1e916":[31,0,472,9],
+"structScoutAssignment.html#a2aadd8743e00832302e0e549179da4f9":[31,0,472,2],
+"structScoutAssignment.html#a3ad1ddafdeaea16a9ce0415f605f1138":[31,0,472,1],
+"structScoutAssignment.html#a9411ab45e3ba18b5ac9d8106cd6cf9e0":[31,0,472,10],
+"structScoutAssignment.html#aaa706c603636e8d748ea0d7f19ad910e":[31,0,472,5],
+"structScoutAssignment.html#ad6a0e7e7457f8a6e8eec086b515d4e37":[31,0,472,8],
+"structScoutAssignment.html#ad79599cd4c4b789c3836ef629443a7e2":[31,0,472,4],
 "structScoutAssignment.html#ae8ae4c5a0f47f36aa8f0d785917e0902":[31,0,472,3],
 "structScoutAssignment.html#af51c2a2a56ace00b0adbd88c59d52e75":[31,0,472,6],
 "structScoutEffectiveness.html":[31,0,476],
@@ -237,17 +249,5 @@ var NAVTREEINDEX102 =
 "structSeasonReviewModel_1_1EventNames.html#af54f2dd73f9e78b05858547abf112e8f":[29,0,90,0,4],
 "structSeasonReviewModel_1_1EventNames.html#afffe841a9645e86a921d56bb0bc5b091":[29,0,90,0,2],
 "structSeasonReviewModel_1_1EventNames.html#afffe841a9645e86a921d56bb0bc5b091":[31,0,38,0,2],
-"structSeasonVerdictInputs.html":[31,0,492],
-"structSeasonVerdictInputs.html#a060c7b07c2ffe48f47357816e95cbcf2":[31,0,492,1],
-"structSeasonVerdictInputs.html#a0e4f6432d00e1c3c9d0d11fc617d781c":[31,0,492,11],
-"structSeasonVerdictInputs.html#a27e9c811f0b0259dccdb57d4ada1c728":[31,0,492,0],
-"structSeasonVerdictInputs.html#a2ebf3533cf8f380762be9b0317c4dfc6":[31,0,492,5],
-"structSeasonVerdictInputs.html#a46ec3bb6a94ebe467910d18801105ebb":[31,0,492,9],
-"structSeasonVerdictInputs.html#a4ae2753c520bc7c4fed6352f7fd6dd38":[31,0,492,12],
-"structSeasonVerdictInputs.html#a4ae838a2c1500d3b47cf9c761ea962ae":[31,0,492,8],
-"structSeasonVerdictInputs.html#a6a84c84495e019e05793d3c5cc82239e":[31,0,492,4],
-"structSeasonVerdictInputs.html#a6c1b9bd7ab0653d42176a8771762824e":[31,0,492,13],
-"structSeasonVerdictInputs.html#aa22e4cb76058413ae99e8d194a4de9d7":[31,0,492,2],
-"structSeasonVerdictInputs.html#abb11c1796a7545c0ce0e07c1d6a9f168":[31,0,492,3],
-"structSeasonVerdictInputs.html#ad25b31c2fde0663187d3e17dc197abe4":[31,0,492,10]
+"structSeasonVerdictInputs.html":[31,0,492]
 };

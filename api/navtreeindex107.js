@@ -1,5 +1,17 @@
 var NAVTREEINDEX107 =
 {
+"structTouchMoment.html#a885f60952c06e810c81c5da7800c7d87":[31,0,585,2],
+"structTouchMoment.html#a91428628cfda2b0f225524959828dcab":[31,0,585,1],
+"structTouchMoment.html#aa01fe615003aebce0903513454fb1e27":[31,0,585,4],
+"structTouchMoment.html#ae8a72cb078c432e890e86e17132e0ae4":[31,0,585,5],
+"structTouchMoment.html#af054ee210b5c184b324ac31c978943f7":[31,0,585,3],
+"structTouchResult.html":[31,0,586],
+"structTouchResult.html#a0095487933119c5a6d3d69d89b9b06ed":[31,0,586,1],
+"structTouchResult.html#a00cecbd04f78271a5cb2bd6ba620cbd7":[31,0,586,0],
+"structTouchResult.html#a1c605b0121a546d292bde769a59cd216":[31,0,586,6],
+"structTouchResult.html#a23eb9d8215c520e12391e373100b36a0":[31,0,586,10],
+"structTouchResult.html#a254ac4a90eaae43affbe3edbf058c653":[31,0,586,2],
+"structTouchResult.html#a3f67804a1d44b861e57f0e12ee10b883":[31,0,586,9],
 "structTouchResult.html#a48ffec6a3e1f262aa04374b7d2e8360f":[31,0,586,5],
 "structTouchResult.html#ab4619e93a9a89739b7c807ad08aa9090":[31,0,586,8],
 "structTouchResult.html#ac5e49c00ac65eb32e9a6d3096d8063b4":[31,0,586,7],
@@ -237,17 +249,5 @@ var NAVTREEINDEX107 =
 "structTransferMarketScene_1_1SquadRow.html#ad75b0af80da44942135b67b29318ae4d":[31,0,604,10,4],
 "structTransferMarketScene_1_1SquadRow.html#ae019fca1ef9f3a120a094dc246cc3cf6":[31,0,604,10,0],
 "structTransferMarketScene_1_1TalkRow.html":[31,0,604,11],
-"structTransferMarketScene_1_1TalkRow.html#a1a6dc3263d6e967d62dcc36e2f346286":[31,0,604,11,4],
-"structTransferMarketScene_1_1TalkRow.html#a777fb66e357518a0aa3cd84ffbb195d0":[31,0,604,11,0],
-"structTransferMarketScene_1_1TalkRow.html#a83f4a837797a4dee8e5f0f3bb2e9c811":[31,0,604,11,5],
-"structTransferMarketScene_1_1TalkRow.html#a916a6ea699538cf0763feb6cbff65124":[31,0,604,11,2],
-"structTransferMarketScene_1_1TalkRow.html#ad233d35a641b7af71f87dd87e718c775":[31,0,604,11,7],
-"structTransferMarketScene_1_1TalkRow.html#ad329433f18505ddd6ce4746e992947dd":[31,0,604,11,6],
-"structTransferMarketScene_1_1TalkRow.html#ad369595cca146a7368b9708338ef93c9":[31,0,604,11,3],
-"structTransferMarketScene_1_1TalkRow.html#af4bcdd896037cdd9d5d34c5762a8233c":[31,0,604,11,1],
-"structTransferMarketScene_1_1TargetRow.html":[31,0,604,12],
-"structTransferMarketScene_1_1TargetRow.html#a1075e44d1c9652ceee2d7c991477727e":[31,0,604,12,5],
-"structTransferMarketScene_1_1TargetRow.html#a185be1350e3279862aeb80693817e73c":[31,0,604,12,27],
-"structTransferMarketScene_1_1TargetRow.html#a20994f591767ceac391269d0bdf47c9d":[31,0,604,12,13],
-"structTransferMarketScene_1_1TargetRow.html#a231291f2a26e8c126f2892a0a474a075":[31,0,604,12,30]
+"structTransferMarketScene_1_1TalkRow.html#a1a6dc3263d6e967d62dcc36e2f346286":[31,0,604,11,4]
 };

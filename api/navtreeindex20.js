@@ -248,6 +248,6 @@ var NAVTREEINDEX20 =
 "classMigrations_1_1FutureVersionError.html":[29,0,51,1],
 "classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[29,0,51,1,2],
 "classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[31,0,23,1,2],
-"classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[29,0,51,1,1],
-"classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[31,0,23,1,1]
+"classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[31,0,23,1,1],
+"classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[29,0,51,1,1]
 };

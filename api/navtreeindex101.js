@@ -1,5 +1,17 @@
 var NAVTREEINDEX101 =
 {
+"structRestartReadiness.html#ab32bae8d76cb1b020f749dd24b15a0d1":[31,0,450,2],
+"structRestartReadiness.html#ae686f15fc762800fccdb0b92d7cdefd9":[31,0,450,3],
+"structRestartReadiness.html#aeb0963c3303d19629afbea326178a1e9":[31,0,450,4],
+"structRestartReadiness.html#af1e92219367d6c5cac0f43d6ef72a13d":[31,0,450,0],
+"structReturnWindow.html":[31,0,451],
+"structReturnWindow.html#a985902ae3db33d2dfe2c89abe57bb80a":[31,0,451,0],
+"structReturnWindow.html#aeb1eeee3dfb6a82be8c9732118673150":[31,0,451,1],
+"structRoleFocus.html":[31,0,452],
+"structRoleFocus.html#a3e983ef211a2426681a4b5bfbb602724":[31,0,452,1],
+"structRoleFocus.html#afb73ef140147be7369102fa03205d9f0":[31,0,452,0],
+"structRoleProfile.html":[31,0,453],
+"structRoleProfile.html#a0316121a2081b3e0479bf1e59ac0b14c":[31,0,453,5],
 "structRoleProfile.html#a4a67b6ceeaa404f85568ea2c48a1727a":[31,0,453,9],
 "structRoleProfile.html#a6bd97cca47df3d4dc7b01c61172e45d9":[31,0,453,7],
 "structRoleProfile.html#a8dd7425056ebd34ff05f9a25c56f1edf":[31,0,453,4],
@@ -237,17 +249,5 @@ var NAVTREEINDEX101 =
 "structScoreBreakdown.html#ab82c61dad5e3281ebe1d1b1f2735922d":[31,0,470,2],
 "structScoreBreakdown.html#ae6a392ceef7d5312ad977bfcbed4c9b8":[31,0,470,3],
 "structScoreTerm.html":[31,0,471],
-"structScoreTerm.html#ac1b57ce58b075789b68ca9c2c640c6b4":[31,0,471,0],
-"structScoreTerm.html#ac2ea34b6abe4944bba8485027cee4f8d":[31,0,471,2],
-"structScoreTerm.html#af85d6e95c8b8c3bf9fa8edd19c045fb1":[31,0,471,1],
-"structScoutAssignment.html":[31,0,472],
-"structScoutAssignment.html#a020ca2c953b7f7cdf24c4e770e73ab7b":[31,0,472,7],
-"structScoutAssignment.html#a0d484aff964c9b1efd7a6822be5b55a8":[31,0,472,0],
-"structScoutAssignment.html#a16d9b69929f9961052e41b73d9d1e916":[31,0,472,9],
-"structScoutAssignment.html#a2aadd8743e00832302e0e549179da4f9":[31,0,472,2],
-"structScoutAssignment.html#a3ad1ddafdeaea16a9ce0415f605f1138":[31,0,472,1],
-"structScoutAssignment.html#a9411ab45e3ba18b5ac9d8106cd6cf9e0":[31,0,472,10],
-"structScoutAssignment.html#aaa706c603636e8d748ea0d7f19ad910e":[31,0,472,5],
-"structScoutAssignment.html#ad6a0e7e7457f8a6e8eec086b515d4e37":[31,0,472,8],
-"structScoutAssignment.html#ad79599cd4c4b789c3836ef629443a7e2":[31,0,472,4]
+"structScoreTerm.html#ac1b57ce58b075789b68ca9c2c640c6b4":[31,0,471,0]
 };

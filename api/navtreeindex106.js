@@ -1,5 +1,17 @@
 var NAVTREEINDEX106 =
 {
+"structTalkOptionView.html#ac2c9a206fc46575664ae09047c822898":[31,0,560,5],
+"structTalkOutcome.html":[31,0,561],
+"structTalkOutcome.html#a170fa37541a69f09c536bd732cd25fce":[31,0,561,6],
+"structTalkOutcome.html#a189555cb9c48c91a8827a87e0fc0d60d":[31,0,561,4],
+"structTalkOutcome.html#a18ddab319f52d2453f86a75de11588b3":[31,0,561,3],
+"structTalkOutcome.html#a342690def0a81a06e5962d63fad8cbab":[31,0,561,8],
+"structTalkOutcome.html#a6dd783375d650e7c3db6f86f72eec5f4":[31,0,561,1],
+"structTalkOutcome.html#aa0d6547500e0df9a9bdceb1cb5d2ee06":[31,0,561,7],
+"structTalkOutcome.html#ac0449114fe73b30b84674363ec6a9100":[31,0,561,5],
+"structTalkOutcome.html#acd4cf11d8548b7ea8eb301933c61f7be":[31,0,561,9],
+"structTalkOutcome.html#ad0c937ddb66ba6ac7f79431c87becb60":[31,0,561,10],
+"structTalkOutcome.html#ad5929b11357c0acd01b395f4ba873494":[31,0,561,0],
 "structTalkOutcome.html#afed94e692772a7d4743f0549ed616b8e":[31,0,561,2],
 "structTalksCooldown.html":[31,0,562],
 "structTalksCooldown.html#a18f57d13b1ff8e45982b26dded489e1c":[31,0,562,1],
@@ -237,17 +249,5 @@ var NAVTREEINDEX106 =
 "structTouchKnobInfo.html#ae48abb46d9449aa581b00a0851c229ea":[31,0,582,5],
 "structTouchMoment.html":[31,0,585],
 "structTouchMoment.html#a7968281050a3174006ef4e404561a7bb":[31,0,585,0],
-"structTouchMoment.html#a8055395b1f44b1372fa685d8c9eaf4fe":[31,0,585,6],
-"structTouchMoment.html#a885f60952c06e810c81c5da7800c7d87":[31,0,585,2],
-"structTouchMoment.html#a91428628cfda2b0f225524959828dcab":[31,0,585,1],
-"structTouchMoment.html#aa01fe615003aebce0903513454fb1e27":[31,0,585,4],
-"structTouchMoment.html#ae8a72cb078c432e890e86e17132e0ae4":[31,0,585,5],
-"structTouchMoment.html#af054ee210b5c184b324ac31c978943f7":[31,0,585,3],
-"structTouchResult.html":[31,0,586],
-"structTouchResult.html#a0095487933119c5a6d3d69d89b9b06ed":[31,0,586,1],
-"structTouchResult.html#a00cecbd04f78271a5cb2bd6ba620cbd7":[31,0,586,0],
-"structTouchResult.html#a1c605b0121a546d292bde769a59cd216":[31,0,586,6],
-"structTouchResult.html#a23eb9d8215c520e12391e373100b36a0":[31,0,586,10],
-"structTouchResult.html#a254ac4a90eaae43affbe3edbf058c653":[31,0,586,2],
-"structTouchResult.html#a3f67804a1d44b861e57f0e12ee10b883":[31,0,586,9]
+"structTouchMoment.html#a8055395b1f44b1372fa685d8c9eaf4fe":[31,0,585,6]
 };

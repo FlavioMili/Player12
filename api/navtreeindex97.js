@@ -1,5 +1,17 @@
 var NAVTREEINDEX97 =
 {
+"structOppositionAverages.html#a80d1a608b52824cc681af9300cac82f8":[31,0,389,3],
+"structOppositionAverages.html#a8324909aed50081bd0c88680a28cc146":[31,0,389,8],
+"structOppositionAverages.html#a843c09fc7edd84a9b96b50a32fa62fa8":[31,0,389,7],
+"structOppositionAverages.html#abb2199a9c1631db2421ecd8f8d50227a":[31,0,389,5],
+"structOppositionAverages.html#afd643f2b9270f864535a891c7729f88c":[31,0,389,6],
+"structOppositionInput.html":[31,0,390],
+"structOppositionInput.html#a1d09beaa5960917d1f78bfd6dfa1bd24":[31,0,390,0],
+"structOppositionInput.html#a208b4dd081b38629da864de71ce99089":[31,0,390,2],
+"structOppositionInput.html#a46f363e8f829bb2aee146d210c36ba75":[31,0,390,1],
+"structOppositionInput.html#aa5f699973dce8c9b629a2ea035b354ec":[31,0,390,3],
+"structOppositionOrder.html":[31,0,391],
+"structOppositionOrder.html#a79555567912bb84bc4685271e545291d":[31,0,391,0],
 "structOppositionOrder.html#a898c26b95cb881f7bdcf0b2f40360b17":[31,0,391,2],
 "structOppositionOrder.html#ae544f16290435ebf2ebc3d4f57958a03":[31,0,391,1],
 "structOppositionPlayer.html":[31,0,393],
@@ -237,17 +249,5 @@ var NAVTREEINDEX97 =
 "structPlayerCompareScene_1_1Candidate.html":[31,0,409,0],
 "structPlayerCompareScene_1_1Candidate.html#a1d7ecf5c7d3e2e4e8a7c4ef803886ae4":[31,0,409,0,0],
 "structPlayerCompareScene_1_1Candidate.html#a5582fd07518fb028c8a709486d8d22a8":[31,0,409,0,3],
-"structPlayerCompareScene_1_1Candidate.html#af88721ed588c974fca9915ecbd4271d8":[31,0,409,0,1],
-"structPlayerCompareScene_1_1Candidate.html#afb9ff04737e19d55097b4fcd33a9c704":[31,0,409,0,2],
-"structPlayerCompareScene_1_1Slot.html":[31,0,409,1],
-"structPlayerCompareScene_1_1Slot.html#a462757e5a480c9da2fe5075f1f434200":[31,0,409,1,0],
-"structPlayerCompareScene_1_1Slot.html#a5c06da1a8ae8039e254cfb9ef93e5cf3":[31,0,409,1,4],
-"structPlayerCompareScene_1_1Slot.html#a6f4af02505cacd61c05838e6bd4eb43c":[31,0,409,1,7],
-"structPlayerCompareScene_1_1Slot.html#a7189fc9283a36f804815290b8a1c8082":[31,0,409,1,3],
-"structPlayerCompareScene_1_1Slot.html#a72cd7d097b84065a8b84120d534bae4f":[31,0,409,1,1],
-"structPlayerCompareScene_1_1Slot.html#a8a130115ca931f2d42fed8215cca8521":[31,0,409,1,2],
-"structPlayerCompareScene_1_1Slot.html#ab67581fe8c6f275536c64861743ae795":[31,0,409,1,5],
-"structPlayerCompareScene_1_1Slot.html#ac8d807caf3478dd1ba3cbe0686b35b9d":[31,0,409,1,6],
-"structPlayerDynamics.html":[31,0,410],
-"structPlayerDynamics.html#a05d4dae56fa169723a5a718f4aa61676":[31,0,410,13]
+"structPlayerCompareScene_1_1Candidate.html#af88721ed588c974fca9915ecbd4271d8":[31,0,409,0,1]
 };

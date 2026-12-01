@@ -613,7 +613,7 @@ $(document).ready(function(){initNavTree('match__engine__internal_8h_source.html
 </div>
 <div class="line"><a id="l00516" name="l00516"></a><span class="lineno">  516</span> </div>
 <div class="foldopen" id="foldopen00517" data-start="{" data-end="}">
-<div class="line"><a id="l00517" name="l00517"></a><span class="lineno"><a class="line" href="namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573">  517</a></span><span class="keyword">inline</span> <span class="keywordtype">float</span> <a class="code hl_function" href="namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573">uniform01</a>(std::mt19937&amp; engine)</div>
+<div class="line"><a id="l00517" name="l00517"></a><span class="lineno"><a class="line" href="namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573">  517</a></span><span class="keyword">inline</span> <span class="keywordtype">float</span> <a class="code hl_function" href="namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573">uniform01</a>(std::mt19937&amp; engine)  <span class="comment">// NOSONAR: seeded, reproducible</span></div>
 <div class="line"><a id="l00518" name="l00518"></a><span class="lineno">  518</span>{</div>
 <div class="line"><a id="l00519" name="l00519"></a><span class="lineno">  519</span>  <span class="comment">// Portable mapping of the 32-bit output to [0, 1) (24 bits of mantissa).</span></div>
 <div class="line"><a id="l00520" name="l00520"></a><span class="lineno">  520</span>  <span class="keywordflow">return</span> <span class="keyword">static_cast&lt;</span><span class="keywordtype">float</span><span class="keyword">&gt;</span>(engine() &gt;&gt; 8U) * 0x1p-24F;</div>
@@ -621,7 +621,7 @@ $(document).ready(function(){initNavTree('match__engine__internal_8h_source.html
 </div>
 <div class="line"><a id="l00522" name="l00522"></a><span class="lineno">  522</span> </div>
 <div class="foldopen" id="foldopen00524" data-start="{" data-end="}">
-<div class="line"><a id="l00524" name="l00524"></a><span class="lineno"><a class="line" href="namespaceMatchEngineInternal.html#a274d1c6660c48fd46ae1c210bffd40a5">  524</a></span><span class="keyword">inline</span> <span class="keywordtype">float</span> <a class="code hl_function" href="namespaceMatchEngineInternal.html#a274d1c6660c48fd46ae1c210bffd40a5">gaussian</a>(std::mt19937&amp; engine)</div>
+<div class="line"><a id="l00524" name="l00524"></a><span class="lineno"><a class="line" href="namespaceMatchEngineInternal.html#a274d1c6660c48fd46ae1c210bffd40a5">  524</a></span><span class="keyword">inline</span> <span class="keywordtype">float</span> <a class="code hl_function" href="namespaceMatchEngineInternal.html#a274d1c6660c48fd46ae1c210bffd40a5">gaussian</a>(std::mt19937&amp; engine)  <span class="comment">// NOSONAR: seeded, reproducible</span></div>
 <div class="line"><a id="l00525" name="l00525"></a><span class="lineno">  525</span>{</div>
 <div class="line"><a id="l00526" name="l00526"></a><span class="lineno">  526</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> first = std::max(<a class="code hl_function" href="namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573">uniform01</a>(engine), 1e-7F);</div>
 <div class="line"><a id="l00527" name="l00527"></a><span class="lineno">  527</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> second = <a class="code hl_function" href="namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573">uniform01</a>(engine);</div>

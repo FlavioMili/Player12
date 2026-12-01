@@ -1,5 +1,17 @@
 var NAVTREEINDEX69 =
 {
+"structFriendlySuggestion.html#aa48302d7f742cb129b38655ca8eea656":[31,0,176,0],
+"structFriendlySuggestion.html#ae02e2996ac26d2630812d94857a52e73":[31,0,176,2],
+"structGUIConstants_1_1Resolution.html":[31,0,13,0],
+"structGUIConstants_1_1Resolution.html":[29,0,26,0],
+"structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[29,0,26,0,1],
+"structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[31,0,13,0,1],
+"structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[29,0,26,0,0],
+"structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[31,0,13,0,0],
+"structGameController_1_1AcademyOverview.html":[31,0,178,0],
+"structGameController_1_1AcademyOverview.html#a0c6666ca9b6843040d2d2c0828e3d7f3":[31,0,178,0,8],
+"structGameController_1_1AcademyOverview.html#a16760bdf87fc1c3572a360d6434546a7":[31,0,178,0,2],
+"structGameController_1_1AcademyOverview.html#a2aaf7fd378bfc444d69ea2bdc2af48bd":[31,0,178,0,4],
 "structGameController_1_1AcademyOverview.html#a2b63b14a278624c7f11b13df19c85296":[31,0,178,0,3],
 "structGameController_1_1AcademyOverview.html#a66d0d27be0022e3ddcdf200fdf3105cf":[31,0,178,0,0],
 "structGameController_1_1AcademyOverview.html#a69b56ddaf62d548f999908d2a990a09b":[31,0,178,0,11],
@@ -237,17 +249,5 @@ var NAVTREEINDEX69 =
 "structGameXgLegSweepSpec.html#a39a38e9461971ffdb16cd1771c6432d2":[31,0,185,0],
 "structGameXgLegSweepSpec.html#a68274e8f22bc0924e3d36b85b307c18a":[31,0,185,5],
 "structGameXgLegSweepSpec.html#a723a9fa37a9a34733ff305c6af880926":[31,0,185,3],
-"structGameXgLegSweepSpec.html#a73b0efcfd70715070cb2691975fffc60":[31,0,185,1],
-"structGameXgLegSweepSpec.html#a75128a99829f7dc0d52f45bd519af8b9":[31,0,185,14],
-"structGameXgLegSweepSpec.html#a87bbef9704951ad005e87babd43ecec6":[31,0,185,4],
-"structGameXgLegSweepSpec.html#aae24472e49dda4c95cfc64f4ce49698c":[31,0,185,13],
-"structGameXgLegSweepSpec.html#ac0e19c8f1c4ff32d4ba220b252cf3510":[31,0,185,2],
-"structGameXgLegSweepSpec.html#ac21d765548204b5c8c14c8f005e5357d":[31,0,185,10],
-"structGameXgLegSweepSpec.html#ad1759d4c91b07d146ae07e1dcc6d55c8":[31,0,185,6],
-"structGameXgLegSweepSpec.html#ad6b1a40755877ef4758cc1fe5e3e7f52":[31,0,185,7],
-"structGameXgLegSweepSpec.html#afd052720eabf6f529aaf2a494f2856a9":[31,0,185,11],
-"structGameXgLegSweep_1_1Cell.html":[31,0,184,0],
-"structGameXgLegSweep_1_1Cell.html#a184c9393628ad59df8a51c1cfab94e80":[31,0,184,0,4],
-"structGameXgLegSweep_1_1Cell.html#a4263f4a20a43087db64f83263da17272":[31,0,184,0,0],
-"structGameXgLegSweep_1_1Cell.html#a946d1f89cb414d2187fed224badfda52":[31,0,184,0,3]
+"structGameXgLegSweepSpec.html#a73b0efcfd70715070cb2691975fffc60":[31,0,185,1]
 };
