@@ -696,6 +696,7 @@ var annotated_dup =
     [ "PreseasonPlanner", "classPreseasonPlanner.html", "classPreseasonPlanner" ],
     [ "PreseasonScene", "classPreseasonScene.html", "classPreseasonScene" ],
     [ "PreseasonState", "structPreseasonState.html", "structPreseasonState" ],
+    [ "PressJobsCapybara", "structPressJobsCapybara.html", "structPressJobsCapybara" ],
     [ "PressSecondsCapybara", "structPressSecondsCapybara.html", "structPressSecondsCapybara" ],
     [ "PressSqueezeCapybara", "structPressSqueezeCapybara.html", "structPressSqueezeCapybara" ],
     [ "ProjectQuote", "structProjectQuote.html", "structProjectQuote" ],

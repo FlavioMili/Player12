@@ -1,6 +1,5 @@
 var NAVTREEINDEX49 =
 {
-"md_docs_2project_2roadmap.html#autotoc_md185":[27,3,0],
 "md_docs_2project_2roadmap.html#autotoc_md186":[27,3,1],
 "md_docs_2project_2roadmap.html#autotoc_md187":[27,3,2],
 "md_docs_2project_2roadmap.html#autotoc_md188":[27,3,3],
@@ -249,5 +248,6 @@ var NAVTREEINDEX49 =
 "namespaceBuyerNegotiation.html":[29,0,5],
 "namespaceBuyerNegotiation.html#a041f7044e00618b744ee3df7931c137a":[29,0,5,8],
 "namespaceBuyerNegotiation.html#a182402d89a7ebda94551b34b5634aed4":[29,0,5,22],
-"namespaceBuyerNegotiation.html#a189aa1c8fb32cfe3868bd946b988a7f2":[29,0,5,15]
+"namespaceBuyerNegotiation.html#a189aa1c8fb32cfe3868bd946b988a7f2":[29,0,5,15],
+"namespaceBuyerNegotiation.html#a1bb3ce5fc0dca9ef8bd80e679c23cf48":[29,0,5,4]
 };

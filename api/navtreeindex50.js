@@ -1,6 +1,5 @@
 var NAVTREEINDEX50 =
 {
-"namespaceBuyerNegotiation.html#a1bb3ce5fc0dca9ef8bd80e679c23cf48":[29,0,5,4],
 "namespaceBuyerNegotiation.html#a1bb3ce5fc0dca9ef8bd80e679c23cf48a009d482d7a7f2c31a448769637079f4c":[29,0,5,4,2],
 "namespaceBuyerNegotiation.html#a1bb3ce5fc0dca9ef8bd80e679c23cf48a64d129224a5377b63e9727479ec987d9":[29,0,5,4,1],
 "namespaceBuyerNegotiation.html#a1bb3ce5fc0dca9ef8bd80e679c23cf48ac4408d335012a56ff58937d78050efad":[29,0,5,4,0],
@@ -249,5 +248,6 @@ var NAVTREEINDEX50 =
 "namespaceGameXg.html":[29,0,24],
 "namespaceGameXg.html#a3c37d6045ec88b0e4ebf992c994589ee":[29,0,24,6],
 "namespaceGameXg.html#a5c18fef04836358f421035995a9dd831":[29,0,24,0],
-"namespaceGameXg.html#a6cadf91d006e527b38c5e79f2a9e26a4":[29,0,24,3]
+"namespaceGameXg.html#a6cadf91d006e527b38c5e79f2a9e26a4":[29,0,24,3],
+"namespaceGameXg.html#a96a1744692ef318716d8643ac6e16d26":[29,0,24,2]
 };

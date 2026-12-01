@@ -1,6 +1,5 @@
 var NAVTREEINDEX55 =
 {
-"namespaceSquadStatusModel.html#a9d14502673a61f3d080a10444642a2c8":[29,0,96,4],
 "namespaceSquadStatusModel.html#aaf3d8d7da822e034244329a799f02565":[29,0,96,6],
 "namespaceSquadStatusModel.html#ac6ec5753b788ce72c38905103332e3be":[29,0,96,2],
 "namespaceSquadStatusModel.html#aeb578bf6b027b663dc01376274bc9aa4":[29,0,96,3],
@@ -249,5 +248,6 @@ var NAVTREEINDEX55 =
 "namespaceTrainingModel.html#a44efd473cdc209bd15af44773d48cb80":[29,0,109,22],
 "namespaceTrainingModel.html#a4af5692e2bfb3ee5bf0e351608f556a8":[29,0,109,29],
 "namespaceTrainingModel.html#a5e65e01c17fcadd2843ad37ce1234587":[29,0,109,23],
-"namespaceTrainingModel.html#a6017032b61cd937858204784f746b3f5":[29,0,109,12]
+"namespaceTrainingModel.html#a6017032b61cd937858204784f746b3f5":[29,0,109,12],
+"namespaceTrainingModel.html#a6882da818bed2deeab58667b24d8de11":[29,0,109,7]
 };

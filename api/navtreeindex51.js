@@ -1,6 +1,5 @@
 var NAVTREEINDEX51 =
 {
-"namespaceGameXg.html#a96a1744692ef318716d8643ac6e16d26":[29,0,24,2],
 "namespaceGameXg.html#a9cdc01c6a9def008bdd2804bce40e49a":[29,0,24,1],
 "namespaceGameXg.html#ab6fbdb447ec9a975b9ec554022637464":[29,0,24,4],
 "namespaceGameXg.html#ad7dece32cbbd4e98d75aebf50dad386f":[29,0,24,5],
@@ -249,5 +248,6 @@ var NAVTREEINDEX51 =
 "namespaceLab_1_1ExitCode.html#ac25f54be410da15bb2f982b53ebe674d":[29,0,34,0,3],
 "namespaceLab_1_1ExitCode.html#ac53283a13f4f65a88266bb381e3ddfd8":[29,0,34,0,0],
 "namespaceLab_1_1ExitCode.html#ad8e1fae1697052af3fde73181bbb6f88":[29,0,34,0,2],
-"namespaceLoanNegotiation.html":[29,0,35]
+"namespaceLoanNegotiation.html":[29,0,35],
+"namespaceLoanNegotiation.html#a335a9bb17533ea37c418b45adde6a495":[29,0,35,2]
 };

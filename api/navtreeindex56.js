@@ -1,6 +1,5 @@
 var NAVTREEINDEX56 =
 {
-"namespaceTrainingModel.html#a6882da818bed2deeab58667b24d8de11":[29,0,109,7],
 "namespaceTrainingModel.html#a7064ed1c640897ec57a0b8b875a1c7cb":[29,0,109,11],
 "namespaceTrainingModel.html#a7836c3718e5d12db40405eaa5cdcf883":[29,0,109,13],
 "namespaceTrainingModel.html#a783bc7c0bb9765e30746b3780be32d4b":[29,0,109,17],
@@ -249,5 +248,6 @@ var NAVTREEINDEX56 =
 "namespaceUI.html#ac3344e2f055e10d32fbf6025172614fa":[29,0,115,51],
 "namespaceUI.html#accb7b155023beae478f197d797b63d3a":[29,0,115,62],
 "namespaceUI.html#acd3e926439dc8096012e7f835a383640":[29,0,115,60],
-"namespaceUI.html#ad12435f3b04aaf9427c8386a67b30e12":[29,0,115,39]
+"namespaceUI.html#ad12435f3b04aaf9427c8386a67b30e12":[29,0,115,39],
+"namespaceUI.html#ade05cfb9bf2ebb85903eb463e21851b1":[29,0,115,46]
 };

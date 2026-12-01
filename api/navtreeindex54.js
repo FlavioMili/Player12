@@ -1,6 +1,5 @@
 var NAVTREEINDEX54 =
 {
-"namespaceRecords.html#ad8e84dbab36ca177d9a40ef619339828":[29,0,71,1],
 "namespaceRenderMath.html":[29,0,72],
 "namespaceRenderMath.html#a053de1098b3725b98a59dc111048ee48":[29,0,72,20],
 "namespaceRenderMath.html#a097db1c2e8fa7522414036d62b4faf35":[29,0,72,10],
@@ -249,5 +248,6 @@ var NAVTREEINDEX54 =
 "namespaceSquadStatusModel.html":[29,0,96],
 "namespaceSquadStatusModel.html#a01b47c13fa00d20db60780484adf4572":[29,0,96,1],
 "namespaceSquadStatusModel.html#a071f71c32b6bdac088adeef3e60ed49d":[29,0,96,5],
-"namespaceSquadStatusModel.html#a51bc670d956753dafa53cc99c372b3bd":[29,0,96,0]
+"namespaceSquadStatusModel.html#a51bc670d956753dafa53cc99c372b3bd":[29,0,96,0],
+"namespaceSquadStatusModel.html#a9d14502673a61f3d080a10444642a2c8":[29,0,96,4]
 };

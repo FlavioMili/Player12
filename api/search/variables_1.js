@@ -276,7 +276,7 @@ var searchData=
   ['assignment_273',['assignment',['../structScoutingScene_1_1AssignmentLine.html#a85d1ec0c0379c907fcc5850676e6657b',1,'ScoutingScene::AssignmentLine']]],
   ['assignment_5fid_274',['assignment_id',['../structScoutReport.html#af4eb55732ba4e05bb3946d7a7e22d9ad',1,'ScoutReport']]],
   ['assignments_275',['assignments',['../structScoutingState.html#a96950eb5dcc4450604f1ab4aebd7a949',1,'ScoutingState']]],
-  ['assist_276',['assist',['../structMatchReportScene_1_1EventRow.html#ab07b1968b61a75db5d8df4cf58eb9455',1,'MatchReportScene::EventRow::assist'],['../structMatchReportEvent.html#a1b3a9f4079b0371e71f7cedfd25187ca',1,'MatchReportEvent::assist'],['../structMatchTuning_1_1Rating.html#ac7d23587e7896df229b228cbd8eefe68',1,'MatchTuning::Rating::ASSIST']]],
+  ['assist_276',['assist',['../structMatchTuning_1_1Rating.html#ac7d23587e7896df229b228cbd8eefe68',1,'MatchTuning::Rating::ASSIST'],['../structMatchReportScene_1_1EventRow.html#ab07b1968b61a75db5d8df4cf58eb9455',1,'MatchReportScene::EventRow::assist'],['../structMatchReportEvent.html#a1b3a9f4079b0371e71f7cedfd25187ca',1,'MatchReportEvent::assist']]],
   ['assist_5fcompletion_5fweight_277',['ASSIST_COMPLETION_WEIGHT',['../structMatchTuning_1_1Control.html#a492776c93afd5fe4af74b2db97275688',1,'MatchTuning::Control']]],
   ['assist_5fmin_5falignment_278',['ASSIST_MIN_ALIGNMENT',['../structMatchTuning_1_1Control.html#abfd86139c836d90b53fe160e7ddda792',1,'MatchTuning::Control']]],
   ['assistant_5facting_279',['assistant_acting',['../classGameController.html#aa7afd6f07a29915958b1aa3e987c6f7b',1,'GameController']]],

@@ -1,6 +1,5 @@
 var NAVTREEINDEX61 =
 {
-"scouting_8h.html#afb6a9b99bbda0a8ffebebd5c5db9dced":[32,0,1,5,185,55],
 "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384":[32,0,1,5,185,20],
 "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a82a676fbb18baf6301c150fb67341243":[32,0,1,5,185,20,2],
 "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384ab3c110c5b98dbe1d72d6102136b66872":[32,0,1,5,185,20,1],
@@ -249,5 +248,6 @@ var NAVTREEINDEX61 =
 "standings__race_8h.html#a90c45eee77f26baf8bd9ff4c7fcb1311":[32,0,1,5,205,6],
 "standings__race_8h.html#a90c45eee77f26baf8bd9ff4c7fcb1311a005aaa8e966f9c951d39d3b347afc40e":[32,0,1,5,205,6,2],
 "standings__race_8h.html#a90c45eee77f26baf8bd9ff4c7fcb1311a1089b25a43df6bce533f9729d6640317":[32,0,1,5,205,6,5],
-"standings__race_8h.html#a90c45eee77f26baf8bd9ff4c7fcb1311a335de9b287cd0fa53edc57e99e9c490c":[32,0,1,5,205,6,3]
+"standings__race_8h.html#a90c45eee77f26baf8bd9ff4c7fcb1311a335de9b287cd0fa53edc57e99e9c490c":[32,0,1,5,205,6,3],
+"standings__race_8h.html#a90c45eee77f26baf8bd9ff4c7fcb1311a3ba600b22d9bdd208addfc7e734daa56":[32,0,1,5,205,6,1]
 };
