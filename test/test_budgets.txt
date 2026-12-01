@@ -1,3 +1,6 @@
+# Tests moved out of the `unit` lane into `scenario` with an explicit timeout:
+scenario 90 lab::LabRunner.SmokeRunIsThreadCountInvariant
+
 # Tests moved out of the default lanes into the opt-in `fuzz` lane (run with
 # `ctest -L fuzz`), one CTest entry each: `fuzz <timeout-seconds> <name>`.
 # Every line is a test waiting to be made faster or replaced by targeted

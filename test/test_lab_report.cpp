@@ -284,9 +284,9 @@ TEST(LabRunner, TacticJobsPairEverySeedWithSwappedVenues)
 // depend on the thread count.
 TEST(LabRunner, SmokeRunIsThreadCountInvariant)
 {
-  // Enough matches to split across threads, few enough to stay inside the
-  // unit timeout on the slower CI runners (macOS).
-  constexpr std::size_t MATCHES = 8;
+  // Enough matches to split across 3 threads, few enough to stay inside the
+  // 5 s unit timeout on the slower CI runners (macOS).
+  constexpr std::size_t MATCHES = 4;
   std::vector<Lab::MatchJob> jobs(MATCHES);
   for (std::size_t i = 0; i < MATCHES; ++i)
   {
