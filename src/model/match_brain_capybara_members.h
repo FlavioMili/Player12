@@ -211,7 +211,40 @@
   }
   /** Step P3: after the commit stage, how many on the side would press (his
    * call not "not mine", not stood down; stats.pressGo*). */
-  void tallyPressGoersCapybara(bool home);
+  void tallyPressGoersCapybara(bool home, const MatchPlayer& carrier);
+  /** Step P6: a call by a player on the floor (left out) or stumbling or
+   * paused by a knock (slowed); stats.callsSkippedFallen and
+   * callsSlowedStumbling. */
+  void tallyKnockedCallCapybara(const MatchPlayer& player);
+  /** Step P6: of two pressing within the margin, whether `index` keeps
+   * it over `partner`: the one goal-side, nearer the carrier's line to
+   * the goal he defends. */
+  [[nodiscard]] bool pressGoalSideMineCapybara(std::size_t index,
+                                               std::size_t partner,
+                                               PitchPoint carrier) const;
+  /** Step P6: both within PRESS_CLOSE_METRES of the carrier and he sees
+   * his team-mate going: the call is made at once. */
+  [[nodiscard]] bool pressCallAtOnceCapybara(std::size_t index,
+                                             std::size_t partner,
+                                             PitchPoint carrier) const;
+  /** Step P6's diagnosis: the presser changing hands (stats.pressSwitchWhy
+   * in this order). */
+  enum class PressSwitchWhyCapybara : std::uint8_t
+  {
+    DOWN,
+    STOOD_DOWN,
+    BEATEN,
+    TIE,
+    REAL,
+    OTHER,
+  };
+  struct PressHandOffCapybara
+  {
+    const MatchPlayer* from = nullptr;
+    const MatchPlayer* to = nullptr;
+  };
+  void tallyPressSwitchCapybara(PressHandOffCapybara handOff,
+                                const MatchPlayer& carrier, std::size_t side);
   /** Step P3: he would press (after the commit stage). */
   [[nodiscard]] bool pressGoesCapybara(std::size_t index) const;
   /** Live (step O6): he goes for the loose ball. His own call (mine or in
@@ -222,9 +255,10 @@
                                          const MatchPlayer* teamPick) const;
   [[nodiscard]] bool looseStoodDownCapybara(const MatchPlayer& player) const;
   /** A team-mate also going whom he sees at once: in view as he looks at
-   * the ball, or alongside him. */
-  [[nodiscard]] bool seesTeamMateGoingCapybara(CommitKindCapybara kind,
-                                               std::size_t index) const;
+   * the ball, or alongside him. With `only`, that team-mate alone. */
+  [[nodiscard]] bool seesTeamMateGoingCapybara(
+      CommitKindCapybara kind, std::size_t index,
+      std::size_t only = SIZE_MAX) const;
   /** A player's index in players. */
   [[nodiscard]] std::size_t playerIndexCapybara(const MatchPlayer& player) const;
   /** Per player: his precise meeting time and point (the planner's path
@@ -327,6 +361,11 @@
   std::array<std::uint32_t, 2> pressSecondHolderCapybara{};
   /** The same for the presser (one going). */
   std::array<std::uint32_t, 2> pressFirstHolderCapybara{};
+  /** Step P6's diagnosis: when the presser took it, the one before him,
+   * and whether two or nobody went since he last was the only one. */
+  std::array<std::uint64_t, 2> pressFirstSinceCapybara{};
+  std::array<std::uint32_t, 2> pressFirstPreviousCapybara{};
+  std::array<bool, 2> pressFirstGapCapybara{};
   /** The brain flow tool's example player: his call and, when it is his,
    * where he could meet it. */
   void noteLooseCallCapybara(const MatchPlayer& player,

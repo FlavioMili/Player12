@@ -2565,7 +2565,7 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
     }
     looseCommitStageCapybara(CommitKindCapybara::PRESS, planHome, precise,
                              nullptr);
-    tallyPressGoersCapybara(planHome);
+    tallyPressGoersCapybara(planHome, *carrier);
     // Step P4: the second man and the job the frame opens for him.
     tallyPressSecondCapybara(*carrier,
                              planHome ? homeCoverOutlet : awayCoverOutlet,
@@ -2889,6 +2889,11 @@ namespace
 // pace (m/s) on the ground it has settled.
 constexpr float LOOSE_SHADOW_MARGIN_SECONDS = 0.5F;
 constexpr float LOOSE_MARGIN_SHARE = 0.10F;
+// Step P6 (the user, 2026-11-27, our estimate): the margin is at least
+// this, about a reaction time and two steps. At pressing distances 10% of
+// his time was 0.01-0.03 s and the press flip-flopped between two players
+// already on the carrier.
+constexpr float LOOSE_MARGIN_FLOOR_SECONDS = 0.2F;
 constexpr std::size_t LOOSE_SHADOW_RIVALS = 3;
 // Seeing a team-mate also going (the user, 2026-11-23, our estimates): in
 // view while he looks at the ball (within this angle of his line to it),
@@ -2898,10 +2903,19 @@ constexpr float SEES_WHILE_LOOKING_DEGREES = 60.0F;
 constexpr float ALONGSIDE_METRES = 2.0F;
 constexpr float ALONGSIDE_HEADING_DEGREES = 30.0F;
 
+// Step P6 (the user, 2026-11-27): a player on the floor is left out of
+// the press and loose-ball calls, his own and as a rival.
+bool standingCapybara(const MatchPlayer& player)
+{
+  return active(player) && !player.fallen;
+}
+
 // The margin for a chase that takes him this long.
 float looseMargin(float seconds)
 {
-  return std::min(LOOSE_SHADOW_MARGIN_SECONDS, LOOSE_MARGIN_SHARE * seconds);
+  return std::max(
+      LOOSE_MARGIN_FLOOR_SECONDS,
+      std::min(LOOSE_SHADOW_MARGIN_SECONDS, LOOSE_MARGIN_SHARE * seconds));
 }
 constexpr float COMFORTABLE_CONTROL_METRES = 1.0F;
 constexpr float SETTLED_BALL_SPEED = 2.0F;
@@ -2972,7 +2986,10 @@ float MatchEngine::roughSecondsCapybara(const MatchPlayer& player,
                  -1.0F, 1.0F);
   const float turn =
       std::acos(facingCosine) / MatchTuning::Player::FACING_TURN_RATE_RADIANS;
-  return (run / speed) + turn;
+  // Stumbling, or paused by a knock he kept his feet through, he can't
+  // drive until it is over (step P6, the user, 2026-11-27).
+  const float knocked = player.stumbleSeconds + player.collisionPause;
+  return (run / speed) + turn + knocked;
 }
 
 std::pair<std::size_t, float> MatchEngine::roughMeetCapybara(
@@ -2996,8 +3013,8 @@ std::pair<std::size_t, float> MatchEngine::roughMeetCapybara(
 
 namespace
 {
-// The `LOOSE_SHADOW_RIVALS` active outfielders closest to `at` (excluding
-// `player`) matching `include(other, index)`.
+// The `LOOSE_SHADOW_RIVALS` standing outfielders closest to `at` (excluding
+// `player`; on the floor: no rival, step P6) matching `include(other, index)`.
 template <typename Filter>
 std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closestRivalsCapybara(
     std::span<const MatchPlayer> players, const MatchPlayer& player,
@@ -3009,7 +3026,7 @@ std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closestRivalsCapybara(
   for (std::size_t index = 0; index < players.size(); ++index)
   {
     const MatchPlayer& other = players[index];
-    if (&other == &player || !active(other) || other.isGoalkeeper ||
+    if (&other == &player || !standingCapybara(other) || other.isGoalkeeper ||
         !include(other, index))
     {
       continue;
@@ -3078,7 +3095,7 @@ MatchEngine::LooseCallResultCapybara MatchEngine::looseCallCapybara(
   bool watchConsidered = false;
   for (const MatchPlayer& other : players)
   {
-    if (&other == &player || !active(other) || other.isGoalkeeper)
+    if (&other == &player || !standingCapybara(other) || other.isGoalkeeper)
     {
       continue;
     }
@@ -3127,8 +3144,14 @@ MatchEngine::LooseShadowOutcomeCapybara MatchEngine::shadowLooseBallCapybara(
     {
       continue;
     }
+    // On the floor: not his (and no rival to anyone).
     const LooseCallResultCapybara result =
-        looseCallCapybara(player, path, teamPick);
+        player.fallen ? LooseCallResultCapybara{}
+                      : looseCallCapybara(player, path, teamPick);
+    if (player.isHomeTeam == home)
+    {
+      tallyKnockedCallCapybara(player);
+    }
     looseCallsNowCapybara.at(playerIndexCapybara(player)) = result.call;
     if (player.isHomeTeam != home)
     {
@@ -3187,6 +3210,9 @@ constexpr float STAT_DELAY_AT_99 =
     STAT_DELAY_AT_1 - ((STAT_DELAY_AT_1 - STAT_DELAY_AT_100) * 98.0F / 99.0F);
 constexpr float RIGHT_CALL_AT_1 = 0.5F;
 constexpr float RIGHT_CALL_AT_99 = 1.0F - (0.5F * 1.0F / 99.0F);
+// Step P6 (the user, 2026-11-27): two pressing within this of the carrier
+// (m), seeing each other, settle it at once.
+constexpr float PRESS_CLOSE_METRES = 2.0F;
 
 }  // namespace
 
@@ -3210,7 +3236,8 @@ bool MatchEngine::looseChaserCapybara(const MatchPlayer& player,
 }
 
 bool MatchEngine::seesTeamMateGoingCapybara(CommitKindCapybara kind,
-                                            std::size_t index) const
+                                            std::size_t index,
+                                            std::size_t only) const
 {
   const std::vector<LooseCommitCapybara>& commits = commitsCapybara(kind);
   const MatchPlayer& player = players.at(index);
@@ -3238,8 +3265,9 @@ bool MatchEngine::seesTeamMateGoingCapybara(CommitKindCapybara kind,
   {
     const MatchPlayer& mate = players.at(other);
     const LooseCommitCapybara& theirs = commits.at(other);
-    if (other == index || mate.isHomeTeam != player.isHomeTeam ||
-        !theirs.committed || theirs.settled)
+    if (other == index || (only != SIZE_MAX && other != only) ||
+        mate.isHomeTeam != player.isHomeTeam || !theirs.committed ||
+        theirs.settled)
     {
       continue;
     }
@@ -3380,6 +3408,7 @@ void MatchEngine::lookUpLooseCapybara(
   }
   // The detailed look: the clearly quicker takes it; else the one whose
   // shape spot is nearest where it will be collected.
+  // On the press, within the margin, the one goal-side keeps it (step P6).
   const float his = precise[index].seconds;
   const float theirs = precise[partner].seconds;
   const PitchPoint collect = precise[index].at;
@@ -3388,6 +3417,11 @@ void MatchEngine::lookUpLooseCapybara(
   if (theirs - his > margin)
   {
     rightMine = true;
+  }
+  else if (his - theirs <= margin && kind == CommitKindCapybara::PRESS)
+  {
+    rightMine = pressGoalSideMineCapybara(index, partner, collect);
+    ++stats.pressCallsGoalSide;
   }
   else if (his - theirs <= margin)
   {
@@ -3402,9 +3436,57 @@ void MatchEngine::lookUpLooseCapybara(
   commit.partner = partner;
   commit.answerMine = right ? rightMine : !rightMine;
   commit.answerRight = right;
+  // Both on the carrier and seeing each other, the call is at once (step
+  // P6); else his Leadership's delay.
   commit.callAt =
       now + alongStatScale(player.derivedStat(DerivedStat::LEADERSHIP),
                            STAT_DELAY_AT_1, STAT_DELAY_AT_99);
+  if (kind == CommitKindCapybara::PRESS &&
+      pressCallAtOnceCapybara(index, partner, collect))
+  {
+    commit.callAt = now;
+    ++stats.pressCallsInstant;
+  }
+}
+
+bool MatchEngine::pressGoalSideMineCapybara(std::size_t index,
+                                            std::size_t partner,
+                                            PitchPoint carrier) const
+{
+  // Goal-side: nearer the line from the carrier to the goal they defend
+  // (cutting off his way forward), the way the user put it (2026-11-24,
+  // taken up in step P6).
+  const MatchPlayer& player = players.at(index);
+  const PitchPoint goal =
+      pitch.at(player.isHomeTeam ? 0.0F : 1.0F, MatchTuning::Pitch::CENTRE);
+  const Vector2F line{.x = goal.x - carrier.x, .y = goal.y - carrier.y};
+  const float lineSquared = (line.x * line.x) + (line.y * line.y);
+  const auto offLine = [&](const MatchPlayer& who)
+  {
+    const float share =
+        lineSquared > EPSILON
+            ? std::clamp((((who.position.x - carrier.x) * line.x) +
+                          ((who.position.y - carrier.y) * line.y)) /
+                             lineSquared,
+                         0.0F, 1.0F)
+            : 0.0F;
+    return distance(who.position, PitchPoint{carrier.x + (line.x * share),
+                                             carrier.y + (line.y * share)});
+  };
+  // An exact tie goes to the lower index, so both can't keep it.
+  const float mine = offLine(player);
+  const float theirs = offLine(players.at(partner));
+  return mine < theirs || (mine == theirs && index < partner);
+}
+
+bool MatchEngine::pressCallAtOnceCapybara(std::size_t index,
+                                          std::size_t partner,
+                                          PitchPoint carrier) const
+{
+  return distance(players.at(index).position, carrier) <= PRESS_CLOSE_METRES &&
+         distance(players.at(partner).position, carrier) <=
+             PRESS_CLOSE_METRES &&
+         seesTeamMateGoingCapybara(CommitKindCapybara::PRESS, index, partner);
 }
 
 void MatchEngine::settleLooseCallCapybara(CommitKindCapybara kind,
@@ -3628,9 +3710,23 @@ void MatchEngine::freshPressCallCapybara(bool home, const MatchPlayer& carrier)
     pressCarrierCapybara.at(side) = carrierId;
     pressSecondHolderCapybara.at(side) = {};
     pressFirstHolderCapybara.at(side) = {};
+    pressFirstPreviousCapybara.at(side) = {};
+    pressFirstGapCapybara.at(side) = false;
     looseShadowSideStepCapybara.at(side) = 0;  // carried over once
   }
   pressShadowSideStepCapybara.at(side) = stepCounter;
+}
+
+void MatchEngine::tallyKnockedCallCapybara(const MatchPlayer& player)
+{
+  if (player.fallen)
+  {
+    ++stats.callsSkippedFallen;
+  }
+  else if (player.stumbleSeconds > 0.0F || player.collisionPause > 0.0F)
+  {
+    ++stats.callsSlowedStumbling;
+  }
 }
 
 void MatchEngine::shadowPressCapybara(bool home, const MatchPlayer& carrier)
@@ -3645,7 +3741,11 @@ void MatchEngine::shadowPressCapybara(bool home, const MatchPlayer& carrier)
     {
       continue;
     }
-    const LooseCallCapybara call = pressCallCapybara(player, at);
+    // On the floor: not his (and no rival to anyone).
+    const LooseCallCapybara call = player.fallen
+                                       ? LooseCallCapybara::NOT_MINE
+                                       : pressCallCapybara(player, at);
+    tallyKnockedCallCapybara(player);
     pressCallsNowCapybara.at(playerIndexCapybara(player)) = call;
     if (call == LooseCallCapybara::MINE)
     {
@@ -3693,7 +3793,72 @@ int holderChanged(std::uint32_t& holder, const MatchPlayer* who)
 }
 }  // namespace
 
-void MatchEngine::tallyPressGoersCapybara(bool home)
+void MatchEngine::tallyPressSwitchCapybara(PressHandOffCapybara handOff,
+                                           const MatchPlayer& carrier,
+                                           std::size_t side)
+{
+  const MatchPlayer& from = *handOff.from;
+  const MatchPlayer& to = *handOff.to;
+  // Step P6's diagnosis (counting only): the old presser's state as the
+  // press leaves him.
+  constexpr float TIE_SECONDS = 0.1F;
+  constexpr float SHORT_HOLD_SECONDS = 0.5F;
+  constexpr float LONG_HOLD_SECONDS = 1.5F;
+  constexpr float BACK_SECONDS = 1.0F;
+  const std::size_t index = playerIndexCapybara(from);
+  const PitchPoint ownGoal =
+      pitch.at(from.isHomeTeam ? 0.0F : 1.0F, MatchTuning::Pitch::CENTRE);
+  using Why = PressSwitchWhyCapybara;
+  Why why = Why::OTHER;
+  if (!active(from) || from.fallen || from.stumbleSeconds > 0.0F ||
+      from.collisionPause > 0.0F)
+  {
+    why = Why::DOWN;
+  }
+  else if (pressCommitsCapybara.at(index).standsDown)
+  {
+    why = Why::STOOD_DOWN;
+  }
+  else if (distance(carrier.position, ownGoal) <
+           distance(from.position, ownGoal))
+  {
+    why = Why::BEATEN;
+  }
+  else if (pressCallsNowCapybara.at(index) == LooseCallCapybara::NOT_MINE)
+  {
+    const Vector2F at = asVector(carrier.position);
+    why = roughSecondsCapybara(from, at) - roughSecondsCapybara(to, at) <=
+                  TIE_SECONDS
+              ? Why::TIE
+              : Why::REAL;
+  }
+  ++stats.pressSwitchWhy.at(static_cast<std::size_t>(why));
+  const float held =
+      static_cast<float>(stepCounter - pressFirstSinceCapybara.at(side)) *
+      MatchTuning::Timing::FIXED_STEP_SECONDS;
+  std::size_t heldBand = 2;
+  if (held < SHORT_HOLD_SECONDS)
+  {
+    heldBand = 0;
+  }
+  else if (held < LONG_HOLD_SECONDS)
+  {
+    heldBand = 1;
+  }
+  ++stats.pressSwitchHeld.at(heldBand);
+  if (to.player != nullptr &&
+      pressFirstPreviousCapybara.at(side) == to.player->getId() &&
+      held < BACK_SECONDS)
+  {
+    ++stats.pressSwitchBack;
+  }
+  if (pressFirstGapCapybara.at(side))
+  {
+    ++stats.pressSwitchViaGap;
+  }
+}
+
+void MatchEngine::tallyPressGoersCapybara(bool home, const MatchPlayer& carrier)
 {
   int goers = 0;
   const MatchPlayer* goer = nullptr;
@@ -3707,8 +3872,38 @@ void MatchEngine::tallyPressGoersCapybara(bool home)
     ++goers;
     goer = &player;
   }
-  stats.pressFirstSwitches += holderChanged(
-      pressFirstHolderCapybara.at(home ? 0 : 1), goers == 1 ? goer : nullptr);
+  // Step P6's diagnosis: who held it, for how long, and why it moved.
+  const std::size_t side = home ? 0 : 1;
+  const std::uint32_t was = pressFirstHolderCapybara.at(side);
+  const MatchPlayer* from = nullptr;
+  for (const MatchPlayer& player : players)
+  {
+    if (was != 0U && player.player != nullptr && player.player->getId() == was)
+    {
+      from = &player;
+    }
+  }
+  const int switched = holderChanged(pressFirstHolderCapybara.at(side),
+                                     goers == 1 ? goer : nullptr);
+  stats.pressFirstSwitches += switched;
+  if (goers != 1)
+  {
+    pressFirstGapCapybara.at(side) = true;
+  }
+  else if (was == 0U || switched != 0)
+  {
+    if (switched != 0 && from != nullptr)
+    {
+      tallyPressSwitchCapybara({.from = from, .to = goer}, carrier, side);
+    }
+    pressFirstPreviousCapybara.at(side) = was;
+    pressFirstSinceCapybara.at(side) = stepCounter;
+    pressFirstGapCapybara.at(side) = false;
+  }
+  else
+  {
+    pressFirstGapCapybara.at(side) = false;
+  }
   if (goers >= 2)
   {
     ++stats.pressGoSeveral;
@@ -3764,7 +3959,8 @@ MatchEngine::PressSecondCapybara MatchEngine::pressSecondCallCapybara(
     const MatchPlayer& player, Vector2F at) const
 {
   const std::size_t self = playerIndexCapybara(player);
-  if (!active(player) || player.isGoalkeeper || pressGoesCapybara(self))
+  if (!standingCapybara(player) || player.isGoalkeeper ||
+      pressGoesCapybara(self))
   {
     return PressSecondCapybara::NONE;
   }
@@ -4004,7 +4200,7 @@ void MatchEngine::noteLooseCallCapybara(
     float rival = std::numeric_limits<float>::max();
     for (const MatchPlayer& other : players)
     {
-      if (&other != &player && active(other) && !other.isGoalkeeper)
+      if (&other != &player && standingCapybara(other) && !other.isGoalkeeper)
       {
         rival = std::min(rival, roughSecondsCapybara(other, point.at));
       }
