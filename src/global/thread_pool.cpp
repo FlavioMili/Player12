@@ -25,7 +25,11 @@
 #elif defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
+#ifdef _MSC_VER
+#include <Windows.h>
+#else
 #include <windows.h>
+#endif
 #endif
 
 namespace
@@ -148,11 +152,18 @@ void ThreadPool::parallelFor(std::size_t count,
 unsigned ThreadPool::defaultThreadCount()
 {
 #if defined(_WIN32)
-  char* value = nullptr;
-  std::size_t size = 0;
-  if (_dupenv_s(&value, &size, "FM_SIM_THREADS") != 0) value = nullptr;
-  const std::unique_ptr<char, decltype(&std::free)> owned(value, &std::free);
-  const char* configured = owned.get();
+  std::string environment(64, '\0');
+  DWORD length =
+      GetEnvironmentVariableA("FM_SIM_THREADS", environment.data(),
+                              static_cast<DWORD>(environment.size()));
+  if (length >= environment.size())
+  {
+    environment.resize(length);
+    length = GetEnvironmentVariableA("FM_SIM_THREADS", environment.data(),
+                                     static_cast<DWORD>(environment.size()));
+  }
+  environment.resize(length < environment.size() ? length : 0);
+  const char* configured = length > 0 ? environment.c_str() : nullptr;
 #else
   const char* configured = std::getenv("FM_SIM_THREADS");
 #endif

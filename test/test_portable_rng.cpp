@@ -181,3 +181,24 @@ TEST(PortableRng, DistributionsHaveTheRightShape)
     large_sum += PortableRandom::poisson(engine, 200.0);
   EXPECT_NEAR(large_sum / 2'000, 200.0, 1.5);
 }
+
+TEST(PortableRng, DrawRngMatchesStandardMersenneTwister)
+{
+  for (std::uint64_t seed :
+       {0ULL, 1ULL, 5489ULL, 2026ULL, 0xFFFFFFFFULL, 0x123456789ABCDEFULL})
+  {
+    DrawRng ours(seed);
+    std::mt19937 reference(static_cast<std::uint32_t>(seed));
+    for (int draw = 0; draw < 2000; ++draw)
+      ASSERT_EQ(ours(), reference()) << "seed " << seed << " draw " << draw;
+  }
+  DrawRng first(77);
+  std::mt19937 second(77);
+  std::vector<int> a(40);
+  std::vector<int> b(40);
+  for (int i = 0; i < 40; ++i)
+    a[static_cast<std::size_t>(i)] = b[static_cast<std::size_t>(i)] = i;
+  std::ranges::shuffle(a, first);
+  std::ranges::shuffle(b, second);
+  EXPECT_EQ(a, b);
+}
