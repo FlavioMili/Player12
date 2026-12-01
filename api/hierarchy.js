@@ -830,6 +830,7 @@ var hierarchy =
     [ "PreseasonPlanner", "classPreseasonPlanner.html", null ],
     [ "PreseasonState", "structPreseasonState.html", null ],
     [ "Formation::Preset", "structFormation_1_1Preset.html", null ],
+    [ "PressHandOffCapybara", "structPressHandOffCapybara.html", null ],
     [ "PressJobsCapybara", "structPressJobsCapybara.html", null ],
     [ "PressSecondsCapybara", "structPressSecondsCapybara.html", null ],
     [ "PressSqueezeCapybara", "structPressSqueezeCapybara.html", null ],

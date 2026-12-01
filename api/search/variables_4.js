@@ -68,7 +68,7 @@ var searchData=
   ['debugger_65',['debugger',['../classZoneReplayScene.html#af60ccbd17f1b5f033988d9f63f07a0db',1,'ZoneReplayScene::debugger'],['../classZoneSessionScene.html#a88edc50b16d50cc6649533d0d9321400',1,'ZoneSessionScene::debugger'],['../classMatchSandboxScene.html#af0c5ff2e43038075485cd788f4bdedaa',1,'MatchSandboxScene::debugger'],['../classDrillScene.html#a2416fb268a3fa1b1362d9d52fdc1146c',1,'DrillScene::debugger']]],
   ['debugger_5fvisible_66',['debugger_visible',['../structMatchScene_1_1Sandbox.html#ad7a7634f604a0d5adaeefb1a2585adc0',1,'MatchScene::Sandbox']]],
   ['debut_5fmax_5fage_67',['DEBUT_MAX_AGE',['../namespaceStories.html#a74878825c385782974a7ad017b00688e',1,'Stories']]],
-  ['decay_68',['decay',['../classAudio_1_1Voice.html#a58586dcf3211da67a6e33c851af55705',1,'Audio::Voice::decay'],['../structMatchRender3DTuning_1_1Ripple.html#a6dbb7181fecf02618fccf88a6cf6ac33',1,'MatchRender3DTuning::Ripple::DECAY']]],
+  ['decay_68',['decay',['../structMatchRender3DTuning_1_1Ripple.html#a6dbb7181fecf02618fccf88a6cf6ac33',1,'MatchRender3DTuning::Ripple::DECAY'],['../classAudio_1_1Voice.html#a58586dcf3211da67a6e33c851af55705',1,'Audio::Voice::decay']]],
   ['decide_5fslack_5fseconds_69',['DECIDE_SLACK_SECONDS',['../structMatchTuning_1_1KeeperSmother.html#a3bd8b1d42e46da88d8eb0c6c04299187',1,'MatchTuning::KeeperSmother']]],
   ['decided_70',['decided',['../structNationalManagement_1_1QueuedFinals.html#a546314fe848f51eedb4831aa86d6e9f7',1,'NationalManagement::QueuedFinals']]],
   ['decided_5fby_71',['decided_by',['../classMatchScene.html#aa650446cf4d06fd322fa123536ca642e',1,'MatchScene']]],
