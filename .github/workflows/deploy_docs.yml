@@ -10,10 +10,17 @@ on:
       - 'docs/**'
       - 'Doxyfile'
       - 'scripts/build_website_docs.py'
+      - 'scripts/sync_website_facts.py'
+      - 'assets/world/default.fmdb'
+      - 'assets/lang/**'
       - 'scripts/optimize_website.cjs'
       - 'scripts/requirements-docs.txt'
       - '*.md'
       - '.github/workflows/deploy_docs.yml'
+  # The showcase pages state the latest release, read when it is published.
+  release:
+    types: [published]
+  workflow_dispatch:
 
 jobs:
   build-and-deploy:
@@ -24,6 +31,7 @@ jobs:
       - name: Checkout main branch
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          ref: main
           path: main
 
       - name: Checkout website branch
@@ -49,7 +57,7 @@ jobs:
 
       - name: Test documentation renderer
         working-directory: main
-        run: '"$RUNNER_TEMP/player12-docs/bin/python" -B -m unittest discover -s test -p "test_website_docs.py"'
+        run: '"$RUNNER_TEMP/player12-docs/bin/python" -B -m unittest discover -s test -p "test_website_*.py"'
 
       - name: Copy Doxygen Output to Website
         run: |
@@ -64,6 +72,10 @@ jobs:
           test -f website/scripts/check_site.py
           "$RUNNER_TEMP/player12-docs/bin/python" main/scripts/build_website_docs.py \
             --source main --site website
+          # Counts, languages, contributors and the latest release on the
+          # showcase pages come from the repository, never typed by hand.
+          GITHUB_TOKEN="${{ github.token }}" python3 main/scripts/sync_website_facts.py \
+            --source main --site website --repo "${{ github.repository }}"
           node main/scripts/optimize_website.cjs website \
             "$RUNNER_TEMP/player12-web-tools/node_modules"
           python3 website/scripts/check_site.py
