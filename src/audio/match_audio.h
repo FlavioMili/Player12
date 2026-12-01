@@ -114,6 +114,7 @@ class MatchAudio
   /** Master/crowd/effects volumes and mute from the settings. */
   static Audio::BusLevels levelsFrom(const Settings& settings);
   void setLevels(const Audio::BusLevels& levels);
+  void playCoachWhistle(bool restart);
 
   void update(float wallSeconds, const MatchAudioFrame& frame,
               std::span<const MatchEvent> events);
@@ -141,15 +142,6 @@ class MatchAudio
   };
 
   void react(const MatchEvent& event);
-  void reactToKickOff();
-  void reactToHalfTime(const MatchEvent& event, float x);
-  void reactToFullTime(const MatchEvent& event, float x);
-  void reactToSave(bool away, float x);
-  void reactToWoodwork(bool home, float x);
-  void reactToCorner(bool home, float x);
-  void reactToFoul(bool away, float x);
-  void reactToCard(MatchEventType type, bool home, bool away);
-  void reactToPenalty(bool home, bool away, float x);
   void reactToGoal(const MatchEvent& event);
   void reactToMiss(float x);
   /** `replaying`: a moment already heard (seek back); history only. */

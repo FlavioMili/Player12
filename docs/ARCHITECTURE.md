@@ -143,7 +143,9 @@ background result.
   possible.
 - **GameData** (`src/database/gamedata.*`) keeps players, teams and leagues
   in memory for the whole session. New worlds are built by `DataGenerator`
-  and `WorldGeneration` from the JSON data pack in `assets/user_made_data/`.
+  and `WorldGeneration` from the installed world database
+  (`src/database/world/`): the built-in `assets/world/default.fmdb` or a
+  world the player chose, which the save keeps a copy of (`WorldDocument`).
 - **Working copy and crash-safe saves**: a career is played on an in-memory
   SQLite database. `SaveManager` (`src/database/save_manager.*`) writes a slot
   only through a verified snapshot: online backup to `<slot>.tmp`,
@@ -223,8 +225,8 @@ GoogleTest suites in `test/`, discovered by CTest with labels:
 
 | Label | Executables | Contents |
 |-------|-------------|----------|
-| `unit` | `unit_tests`, plus the GUI and lab suites | Model, persistence and view-model tests |
-| `core` | `core_unit_tests` (prefix `core::`) | The headless tests linked against `fm_core` only; also `leak-check` |
+| `unit` | `unit_tests`, plus the GUI and lab suites | Model, persistence and view-model tests (the default lane runs `unit_tests` in 2 shards and `core_unit_tests` in 4) |
+| `core` | `core_unit_tests` (prefix `core::`) | The headless tests linked against `fm_core` only (each test runs once); `leak-check` selects them under the sanitizer build |
 | `gui` | `scouting_ui_tests`, `youth_ui_tests`, `squad_ui_tests`, `manager_ui_tests`, `navigation_ui_tests`, `guidance_ui_tests`, `career_ui_tests` | Screens driven through a real `GUIView` with the dummy video driver, with captures at several sizes and scales |
 | `lab` | `lab_tests` | Balance lab reports |
 | `playtest`, `slow` | `playtest_tests` | A scripted career journey through the real UI |

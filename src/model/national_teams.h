@@ -24,7 +24,6 @@
 #include "model/gamedate.h"
 
 class DatabaseConnection;
-class DrawRng;
 class GameData;
 class MatchScheduler;
 class Player;
@@ -43,15 +42,11 @@ class WorldSimulation;
  */
 namespace International
 {
-enum class Confederation : uint8_t
-{
-  Europe,
-  Americas,
-  Asia
-};
+/** A confederation of the world, by id (see World::Geography). */
+using Confederation = ConfederationID;
 
-/** Language key naming a confederation. */
-const char* confederationKey(Confederation confederation);
+/** Confederation of a nationality: the list of the confederations that name
+ * it, else the region of its country, else the first confederation. */
 Confederation confederationOf(Language nation);
 /** Language key of a national team's name (e.g. "NT_Italian"). */
 std::string teamNameKey(Language nation);
@@ -242,8 +237,7 @@ class NationalTeams
     International::Competition competition =
         International::Competition::WorldFinals;
     uint16_t year = 0;
-    International::Confederation confederation =
-        International::Confederation::Europe;
+    International::Confederation confederation = 0;
     uint8_t size = 0;
     GameDateValue start; /*!< Monday players report. */
     bool drawn = false;
@@ -383,12 +377,6 @@ class NationalTeams
                    WorldSimulation& world, TeamID managed_team_id);
   void releasePlayers(const GameDateValue& today, WorldSimulation& world,
                       TeamID managed_team_id);
-  void scheduleWindowFriendlies(const std::vector<GameDateValue>& match_days);
-  void pairFriendlyNations(std::vector<Language>& nations,
-                           const GameDateValue& day, DrawRng& rng,
-                           std::vector<Language>* leftovers);
-  bool replaceUnavailablePlayers(Squad& squad,
-                                 const GameDateValue& today) const;
   void replaceInjured(const GameDateValue& today);
   std::vector<PlayerID> pickSquad(Language nation, size_t size,
                                   const GameDateValue& date,

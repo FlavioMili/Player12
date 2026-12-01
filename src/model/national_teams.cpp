@@ -13,12 +13,15 @@
 #include <algorithm>
 #include <cmath>
 #include <nlohmann/json.hpp>
+#include <random>
 #include <utility>
 
 #include "database/database_connection.h"
 #include "database/gamedata.h"
+#include "database/world/world_geography.h"
 #include "global/global.h"
 #include "global/language_manager.h"
+#include "global/nationality.h"
 #include "model/calendar.h"
 #include "model/competition.h"
 #include "model/lineup.h"
@@ -123,23 +126,29 @@ Confederation clubConfederation(const GameData& gamedata, TeamID team_id,
 {
   const auto team = gamedata.getTeam(team_id);
   if (!team || team_id == FREE_AGENTS_TEAM_ID) return fallback;
-  switch (leagueProfile(team->get().getLeagueId()).region)
-  {
-    case WorldRegion::NorthAmerica:
-    case WorldRegion::SouthAmerica:
-      return Confederation::Americas;
-    default:
-      return Confederation::Europe;
-  }
+  const Confederation own =
+      leagueProfile(team->get().getLeagueId()).confederation;
+  return own != 0 ? own : fallback;
 }
 
+/** Distance and zones between two confederations: the route their worlds
+ * declare (either way), else the other side of the world. */
 std::pair<uint16_t, uint8_t> tripBetween(Confederation from, Confederation to)
 {
   if (from == to) return {SAME_REGION_KM, 1};
-  const auto pair = [&](Confederation a, Confederation b)
-  { return (from == a && to == b) || (from == b && to == a); };
-  if (pair(Confederation::Europe, Confederation::Americas)) return {16'000, 6};
-  if (pair(Confederation::Europe, Confederation::Asia)) return {14'000, 7};
+  const World::Geography& geography = World::geography();
+  const auto* origin = geography.confederation(from);
+  const auto* target = geography.confederation(to);
+  const auto declared = [](const auto* source, const auto* other)
+  {
+    if (source == nullptr || other == nullptr)
+      return std::pair<uint16_t, uint8_t>{};
+    for (const World::Route& route : source->routes)
+      if (route.to == other->name) return std::pair{route.km, route.hours};
+    return std::pair<uint16_t, uint8_t>{};
+  };
+  if (const auto trip = declared(origin, target); trip.first != 0) return trip;
+  if (const auto trip = declared(target, origin); trip.first != 0) return trip;
   return {24'000, 12};
 }
 
@@ -148,337 +157,23 @@ std::string nationArg(Language nation)
   return "@" + International::teamNameKey(nation);
 }
 
-void recordAppearance(
-    const PlayerMatchLine& line, bool finals_match, const GameDateValue& today,
-    const GameData& gamedata,
-    std::unordered_map<PlayerID, International::Record>& records)
-{
-  if (line.minutes == 0)
-  {
-    return;
-  }
-  const auto player = gamedata.getPlayer(line.player_id);
-  if (!player)
-  {
-    return;
-  }
-  International::Record& record = records[line.player_id];
-  record.nation = player->get().getNationality();
-  record.name = player->get().getName();
-  ++record.caps;
-  record.goals = static_cast<uint16_t>(record.goals + line.goals);
-  if (finals_match)
-  {
-    ++record.finals_caps;
-  }
-  record.last_cap = today;
-  record.last_cap_age = static_cast<uint8_t>(player->get().getAge());
-}
-
-template <typename LineupFor>
-void addNationalMatchInputs(const std::vector<size_t>& fixture_indices,
-                            std::vector<Fixture>& fixtures,
-                            const GameDateValue& today,
-                            const LineupFor& lineup_for,
-                            std::vector<size_t>& simulated,
-                            std::vector<MatchSimulationInput>& inputs)
-{
-  for (const size_t index : fixture_indices)
-  {
-    Fixture& fixture = fixtures[index];
-    MatchSimulationInput input;
-    input.home_id = static_cast<TeamID>(NationalTeams::TEAM_ID_BASE +
-                                        std::to_underlying(fixture.home));
-    input.away_id = static_cast<TeamID>(NationalTeams::TEAM_ID_BASE +
-                                        std::to_underlying(fixture.away));
-    input.seed = Competitions::mixSeed(static_cast<uint32_t>(dayOrdinal(today)),
-                                       fixture.id, MATCH_SEED_SALT);
-    input.home_lineup = lineup_for(fixture.home);
-    input.away_lineup = lineup_for(fixture.away);
-    if (input.home_lineup.starters().size() < MIN_PLAYERS_TO_PLAY ||
-        input.away_lineup.starters().size() < MIN_PLAYERS_TO_PLAY)
-    {
-      fixture.played = true;
-      continue;
-    }
-    input.knockout.required = fixture.stage != Stage::Group;
-    simulated.push_back(index);
-    inputs.push_back(std::move(input));
-  }
-}
-
-Lineup nationalLineup(const std::vector<PlayerID>& squad_players,
-                      const GameData& gamedata, const StatsConfig& config)
-{
-  Lineup lineup;
-  std::vector<PlayerID> available;
-  for (const PlayerID player_id : squad_players)
-  {
-    if (const auto player = gamedata.getPlayer(player_id);
-        player && player->get().isAvailable())
-    {
-      available.push_back(player_id);
-    }
-  }
-  lineup.generateStartingXI(gamedata, available, config);
-
-  std::vector<const Player*> bench;
-  const Player* keeper = nullptr;
-  std::vector<const Player*> outfield;
-  for (const Player* reserve : lineup.getReserves())
-  {
-    if (reserve->getRole() == PlayerRole::GK)
-    {
-      if (keeper == nullptr)
-      {
-        keeper = reserve;
-      }
-    }
-    else
-    {
-      outfield.push_back(reserve);
-    }
-  }
-  std::ranges::stable_sort(
-      outfield, [&config](const Player* a, const Player* b)
-      { return a->getOverall(config) > b->getOverall(config); });
-  if (keeper != nullptr)
-  {
-    bench.push_back(keeper);
-  }
-  for (const Player* player : outfield)
-  {
-    if (bench.size() < MATCH_RESERVES)
-    {
-      bench.push_back(player);
-    }
-  }
-  lineup.setReserves(bench);
-  return lineup;
-}
-
-void extendFinalsSquadUntil(NationalTeams::Squad& squad,
-                            const NationalTeams::Finals& tournament,
-                            const std::vector<Fixture>& fixtures)
-{
-  for (const Fixture& fixture : fixtures)
-  {
-    if (fixture.competition == tournament.competition &&
-        !(fixture.date < squad.start) && squad.until < fixture.date)
-    {
-      squad.until = fixture.date;
-    }
-  }
-  squad.until = std::max(
-      squad.until, plusDays(squad.start, FINALS_KNOCKOUT_DAYS.back()),
-      [](const GameDateValue& a, const GameDateValue& b) { return a < b; });
-}
-
-void boostFinalists(NationalTeams::Finals const& entry,
-                    const std::vector<NationalTeams::Squad>& squads,
-                    GameData& gamedata)
-{
-  for (const NationalTeams::Squad& squad : squads)
-  {
-    if (squad.nation != *entry.winner && squad.nation != *entry.runner_up)
-    {
-      continue;
-    }
-    const float boost =
-        squad.nation == *entry.winner ? WINNER_MORALE : RUNNER_UP_MORALE;
-    for (const PlayerID player_id : squad.players)
-    {
-      if (const auto player = gamedata.getPlayers().find(player_id);
-          player != gamedata.getPlayers().end())
-      {
-        PlayerDynamics& dynamics = player->second.mutableDynamics();
-        dynamics.morale = std::min(100.0f, dynamics.morale + boost);
-      }
-    }
-  }
-}
-
-void collectManagedCallups(const NationalTeams::Squad& squad,
-                           TeamID managed_team_id, const GameData& gamedata,
-                           std::vector<std::string>& called)
-{
-  for (const PlayerID player_id : squad.players)
-  {
-    const auto player = gamedata.getPlayer(player_id);
-    if (player && player->get().getTeamId() == managed_team_id &&
-        managed_team_id != FREE_AGENTS_TEAM_ID)
-    {
-      called.push_back(player->get().getName() + " (@" +
-                       International::teamNameKey(squad.nation) + ")");
-    }
-  }
-}
-
-void processReleasedSquad(
-    const NationalTeams::Squad& squad, const GameDateValue& today,
-    TeamID managed_team_id, GameData& gamedata,
-    std::unordered_map<PlayerID, NationalTeams::Travel>& travel,
-    std::map<TeamID, int64_t>& compensation,
-    std::vector<std::string>& returning)
-{
-  const Confederation home = International::confederationOf(squad.nation);
-  for (const PlayerID player_id : squad.players)
-  {
-    const auto player_ref = gamedata.getPlayers().find(player_id);
-    if (player_ref == gamedata.getPlayers().end())
-    {
-      continue;
-    }
-    Player& player = player_ref->second;
-    const TeamID club = player.getTeamId();
-    const auto [km, zones] =
-        tripBetween(clubConfederation(gamedata, club, home), home);
-    travel[player_id] = {.returned = today, .km = km, .time_zones = zones};
-    PlayerDynamics& dynamics = player.mutableDynamics();
-    dynamics.condition =
-        std::max(std::min(dynamics.condition, 100.0f) -
-                     (CONDITION_LOSS_BASE + (CONDITION_LOSS_PER_KM * km)),
-                 MIN_RETURN_CONDITION);
-    if (squad.finals && club != FREE_AGENTS_TEAM_ID)
-    {
-      compensation[club] +=
-          NationalTeams::COMPENSATION_PER_DAY *
-          (dayOrdinal(squad.until) - dayOrdinal(squad.start) + 2);
-    }
-    if (club == managed_team_id && managed_team_id != FREE_AGENTS_TEAM_ID)
-    {
-      returning.push_back(player.getName());
-    }
-  }
-}
-
 }  // namespace
-
-void NationalTeams::pairFriendlyNations(std::vector<Language>& nations,
-                                        const GameDateValue& day, DrawRng& rng,
-                                        std::vector<Language>* leftovers)
-{
-  std::ranges::shuffle(nations, rng);
-  size_t index = 0;
-  for (; index + 1 < nations.size(); index += 2)
-  {
-    Fixture fixture;
-    fixture.date = day;
-    fixture.home = nations[index];
-    fixture.away = nations[index + 1];
-    fixture.competition = Competition::Friendly;
-    addFixture(std::move(fixture));
-  }
-  if (index < nations.size() && leftovers)
-  {
-    leftovers->push_back(nations[index]);
-  }
-}
-
-bool NationalTeams::replaceUnavailablePlayers(Squad& squad,
-                                              const GameDateValue& today) const
-{
-  std::vector<PlayerID> removed;
-  std::erase_if(squad.players,
-                [this, &removed](PlayerID player_id)
-                {
-                  const auto player = gamedata->getPlayer(player_id);
-                  const bool gone = !player || !player->get().isAvailable();
-                  if (gone && player)
-                  {
-                    removed.push_back(player_id);
-                  }
-                  return gone;
-                });
-  const bool changed = !removed.empty();
-  for (const PlayerID player_id : removed)
-  {
-    const PlayerRole role = gamedata->getPlayer(player_id)->get().getRole();
-    std::vector<PlayerID> exclude = squad.players;
-    exclude.insert(exclude.end(), removed.begin(), removed.end());
-    for (const PlayerID candidate :
-         pickSquad(squad.nation, International::FINALS_SQUAD, today, exclude))
-    {
-      if (roleGroup(gamedata->getPlayer(candidate)->get().getRole()) ==
-          roleGroup(role))
-      {
-        squad.players.push_back(candidate);
-        break;
-      }
-    }
-  }
-  return changed;
-}
-
-void NationalTeams::scheduleWindowFriendlies(
-    const std::vector<GameDateValue>& match_days)
-{
-  for (const GameDateValue& day : match_days)
-  {
-    std::map<Confederation, std::vector<Language>> idle;
-    for (const Language nation : ranking())
-    {
-      if (hasFixture(nation, day) || finalsFor(nation, day))
-      {
-        continue;
-      }
-      idle[International::confederationOf(nation)].push_back(nation);
-    }
-    DrawRng rng(Competitions::mixSeed(static_cast<uint32_t>(dayOrdinal(day)),
-                                      FRIENDLY_SALT, 0));
-    std::vector<Language> leftovers;
-    for (auto& [confederation, nations] : idle)
-    {
-      pairFriendlyNations(nations, day, rng, &leftovers);
-    }
-    pairFriendlyNations(leftovers, day, rng, nullptr);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // International helpers
 // ---------------------------------------------------------------------------
 
-const char* International::confederationKey(Confederation confederation)
-{
-  using enum Confederation;
-  switch (confederation)
-  {
-    case Europe:
-      return "INTL_CONF_EUROPE";
-    case Americas:
-      return "INTL_CONF_AMERICAS";
-    case Asia:
-      return "INTL_CONF_ASIA";
-  }
-  return "INTL_CONF_EUROPE";
-}
-
 Confederation International::confederationOf(Language nation)
 {
-  using enum Language;
-  using enum Confederation;
-  switch (nation)
-  {
-    case MX:
-    case BR:
-    case US:
-      return Americas;
-    case CN:
-    case JP:
-    case KR:
-    case AR:
-      return Asia;
-    default:
-      return Europe;
-  }
+  return World::geography().confederationOf(nation);
 }
 
 std::string International::teamNameKey(Language nation)
 {
-  const auto name = languageToString.find(nation);
-  return "NT_" + (name == languageToString.end() ? std::string("English")
-                                                 : name->second);
+  const std::string name = nationalityName(nation);
+  // Peoples of a world have no translation: the key is their plain name.
+  if (customNationality(nation)) return name;
+  return "NT_" + (name.empty() ? std::string("English") : name);
 }
 
 const char* International::competitionKey(Competition competition)
@@ -732,12 +427,8 @@ std::vector<PlayerID> International::selectSquad(
   std::array<size_t, 4> picked_by_group{};
   std::vector<PlayerID> squad;
   std::vector<uint8_t> used(ranked.size(), 0);
-  for (size_t index = 0; index < ranked.size(); ++index)
+  for (size_t index = 0; index < ranked.size() && squad.size() < size; ++index)
   {
-    if (squad.size() >= size)
-    {
-      break;
-    }
     const auto group =
         std::to_underlying(roleGroup(ranked[index].second->getRole()));
     if (picked_by_group[group] >= quota[group]) continue;
@@ -745,12 +436,8 @@ std::vector<PlayerID> International::selectSquad(
     used[index] = 1;
     squad.push_back(ranked[index].second->getId());
   }
-  for (size_t index = 0; index < ranked.size(); ++index)
+  for (size_t index = 0; index < ranked.size() && squad.size() < size; ++index)
   {
-    if (squad.size() >= size)
-    {
-      break;
-    }
     if (used[index]) continue;
     const auto group =
         std::to_underlying(roleGroup(ranked[index].second->getRole()));
@@ -1059,9 +746,9 @@ void NationalTeams::planQualifiers(uint16_t season_year, uint16_t finals_year,
   if (world)
     scopes.emplace_back(std::nullopt);
   else
-    for (const Confederation confederation :
-         {Confederation::Europe, Confederation::Americas, Confederation::Asia})
-      scopes.emplace_back(confederation);
+    for (const World::ConfederationData& confederation :
+         World::geography().confederations)
+      if (confederation.national_finals) scopes.emplace_back(confederation.id);
 
   uint8_t next_group = 1;
   for (const auto& scope : scopes)
@@ -1073,7 +760,8 @@ void NationalTeams::planQualifiers(uint16_t season_year, uint16_t finals_year,
     entry.competition =
         world ? Competition::WorldFinals : Competition::ContinentalFinals;
     entry.year = finals_year;
-    entry.confederation = scope.value_or(Confederation::Europe);
+    entry.confederation =
+        scope.value_or(World::geography().confederations.front().id);
     entry.size = static_cast<uint8_t>(size);
     entry.start = summer_start;
     finals.push_back(entry);
@@ -1087,8 +775,8 @@ void NationalTeams::planQualifiers(uint16_t season_year, uint16_t finals_year,
                                    : Competition::ContinentalQualifier;
       drawn[g].index = static_cast<uint8_t>(next_group + g);
     }
-    DrawRng rng(Competitions::mixSeed(
-        season_year, std::to_underlying(entry.confederation), GROUP_DRAW_SALT));
+    std::mt19937 rng(Competitions::mixSeed(
+        season_year, entry.confederation - 1U, GROUP_DRAW_SALT));
     for (size_t first = 0; first < nations.size(); first += group_count)
     {
       std::vector<Language> pot(
@@ -1130,7 +818,7 @@ void NationalTeams::planNationsLeague(uint16_t season_year,
     else
       drawn.push_back(std::move(group));
   }
-  DrawRng rng(Competitions::mixSeed(season_year, 0x4E4C, GROUP_DRAW_SALT));
+  std::mt19937 rng(Competitions::mixSeed(season_year, 0x4E4C, GROUP_DRAW_SALT));
   for (Group& group : drawn)
   {
     std::ranges::shuffle(group.members, rng);
@@ -1267,7 +955,36 @@ void NationalTeams::announceWindow(const GameDateValue& today,
 {
   // Friendlies for every nation without a match, within the confederation
   // first.
-  scheduleWindowFriendlies(match_days);
+  for (const GameDateValue& day : match_days)
+  {
+    std::map<Confederation, std::vector<Language>> idle;
+    for (const Language nation : ranking())
+    {
+      if (hasFixture(nation, day) || finalsFor(nation, day)) continue;
+      idle[International::confederationOf(nation)].push_back(nation);
+    }
+    std::mt19937 rng(Competitions::mixSeed(
+        static_cast<uint32_t>(dayOrdinal(day)), FRIENDLY_SALT, 0));
+    std::vector<Language> leftovers;
+    const auto pairUp =
+        [&](std::vector<Language>& nations, std::vector<Language>* rest)
+    {
+      std::ranges::shuffle(nations, rng);
+      size_t i = 0;
+      for (; i + 1 < nations.size(); i += 2)
+      {
+        Fixture fixture;
+        fixture.date = day;
+        fixture.home = nations[i];
+        fixture.away = nations[i + 1];
+        fixture.competition = Competition::Friendly;
+        addFixture(fixture);
+      }
+      if (i < nations.size() && rest) rest->push_back(nations[i]);
+    };
+    for (auto& [confederation, nations] : idle) pairUp(nations, &leftovers);
+    pairUp(leftovers, nullptr);
+  }
 
   std::vector<std::string> called;
   for (const Team& team : teams)
@@ -1294,12 +1011,28 @@ void NationalTeams::announceWindow(const GameDateValue& today,
     squad.start = start;
     squad.until = end;
     squad.finals = tournament != nullptr;
-    if (tournament) extendFinalsSquadUntil(squad, *tournament, fixtures);
+    if (tournament)
+    {
+      for (const Fixture& fixture : fixtures)
+        if (fixture.competition == tournament->competition &&
+            !(fixture.date < start) && squad.until < fixture.date)
+          squad.until = fixture.date;
+      squad.until = std::max(
+          squad.until, plusDays(start, FINALS_KNOCKOUT_DAYS.back()),
+          [](const GameDateValue& a, const GameDateValue& b) { return a < b; });
+    }
     squad.players = pickSquad(
         team.nation,
         tournament ? International::FINALS_SQUAD : International::WINDOW_SQUAD,
         today, {});
-    collectManagedCallups(squad, managed_team_id, *gamedata, called);
+    for (const PlayerID player_id : squad.players)
+    {
+      const auto player = gamedata->getPlayer(player_id);
+      if (player && player->get().getTeamId() == managed_team_id &&
+          managed_team_id != FREE_AGENTS_TEAM_ID)
+        called.push_back(player->get().getName() + " (@" +
+                         International::teamNameKey(team.nation) + ")");
+    }
     squads.push_back(std::move(squad));
   }
   rebuildDutyIndex();
@@ -1320,7 +1053,32 @@ void NationalTeams::replaceInjured(const GameDateValue& today)
   for (Squad& squad : squads)
   {
     if (!(squad.start == today)) continue;
-    changed = replaceUnavailablePlayers(squad, today) || changed;
+    std::vector<PlayerID> removed;
+    std::erase_if(squad.players,
+                  [this, &removed](PlayerID player_id)
+                  {
+                    const auto player = gamedata->getPlayer(player_id);
+                    const bool gone = !player || !player->get().isAvailable();
+                    if (gone && player) removed.push_back(player_id);
+                    return gone;
+                  });
+    for (const PlayerID player_id : removed)
+    {
+      const PlayerRole role = gamedata->getPlayer(player_id)->get().getRole();
+      std::vector<PlayerID> exclude = squad.players;
+      exclude.insert(exclude.end(), removed.begin(), removed.end());
+      for (const PlayerID candidate :
+           pickSquad(squad.nation, International::FINALS_SQUAD, today, exclude))
+      {
+        if (roleGroup(gamedata->getPlayer(candidate)->get().getRole()) ==
+            roleGroup(role))
+        {
+          squad.players.push_back(candidate);
+          break;
+        }
+      }
+    }
+    changed = changed || !removed.empty();
   }
   if (changed) rebuildDutyIndex();
 }
@@ -1377,7 +1135,7 @@ void NationalTeams::playMatches(const GameDateValue& today,
   if (today_fixtures.empty()) return;
 
   const StatsConfig& config = gamedata->getStatsConfig();
-  const auto squadFor = [this, &today](Language nation) -> const Squad*
+  const auto squadFor = [&](Language nation) -> const Squad*
   {
     for (const Squad& squad : squads)
       if (squad.nation == nation && between(today, squad.start, squad.until))
@@ -1399,13 +1157,65 @@ void NationalTeams::playMatches(const GameDateValue& today,
     squadFor(fixtures[index].home);
     squadFor(fixtures[index].away);
   }
-  const auto lineupFor = [this, &squadFor, &config](Language nation)
-  { return nationalLineup(squadFor(nation)->players, *gamedata, config); };
+  const auto lineupFor = [&](Language nation)
+  {
+    Lineup lineup;
+    std::vector<PlayerID> available;
+    for (const PlayerID player_id : squadFor(nation)->players)
+      if (const auto player = gamedata->getPlayer(player_id);
+          player && player->get().isAvailable())
+        available.push_back(player_id);
+    lineup.generateStartingXI(*gamedata, available, config);
+    // A realistic bench: the best reserve goalkeeper and outfield players.
+    std::vector<const Player*> bench;
+    const Player* keeper = nullptr;
+    std::vector<const Player*> outfield;
+    for (const Player* reserve : lineup.getReserves())
+    {
+      if (reserve->getRole() == PlayerRole::GK)
+      {
+        if (!keeper) keeper = reserve;
+      }
+      else
+      {
+        outfield.push_back(reserve);
+      }
+    }
+    std::ranges::stable_sort(
+        outfield, [&config](const Player* a, const Player* b)
+        { return a->getOverall(config) > b->getOverall(config); });
+    if (keeper) bench.push_back(keeper);
+    for (const Player* player : outfield)
+      if (bench.size() < MATCH_RESERVES) bench.push_back(player);
+    lineup.setReserves(bench);
+    return lineup;
+  };
 
   std::vector<size_t> simulated;
   std::vector<MatchSimulationInput> inputs;
-  addNationalMatchInputs(today_fixtures, fixtures, today, lineupFor, simulated,
-                         inputs);
+  for (const size_t index : today_fixtures)
+  {
+    Fixture& fixture = fixtures[index];
+    MatchSimulationInput input;
+    input.home_id =
+        static_cast<TeamID>(TEAM_ID_BASE + std::to_underlying(fixture.home));
+    input.away_id =
+        static_cast<TeamID>(TEAM_ID_BASE + std::to_underlying(fixture.away));
+    input.seed = Competitions::mixSeed(static_cast<uint32_t>(dayOrdinal(today)),
+                                       fixture.id, MATCH_SEED_SALT);
+    input.home_lineup = lineupFor(fixture.home);
+    input.away_lineup = lineupFor(fixture.away);
+    if (input.home_lineup.starters().size() < MIN_PLAYERS_TO_PLAY ||
+        input.away_lineup.starters().size() < MIN_PLAYERS_TO_PLAY)
+    {
+      fixture.played = true;  // Not enough players: recorded as 0-0.
+      continue;
+    }
+    // Knockout matches are played on through extra time and penalties.
+    input.knockout.required = fixture.stage != Stage::Group;
+    simulated.push_back(index);
+    inputs.push_back(std::move(input));
+  }
   if (inputs.empty()) return;
   std::vector<MatchSimulationResult> results = scheduler.run(inputs, config);
   for (size_t i = 0; i < simulated.size(); ++i)
@@ -1426,7 +1236,19 @@ void NationalTeams::playMatches(const GameDateValue& today,
         International::isFinals(fixture.competition) &&
         fixture.competition != Competition::NationsLeagueFinals;
     for (const PlayerMatchLine& line : result.report.players)
-      recordAppearance(line, finals_match, today, *gamedata, records);
+    {
+      if (line.minutes == 0) continue;
+      const auto player = gamedata->getPlayer(line.player_id);
+      if (!player) continue;
+      International::Record& record = records[line.player_id];
+      record.nation = player->get().getNationality();
+      record.name = player->get().getName();
+      ++record.caps;
+      record.goals = static_cast<uint16_t>(record.goals + line.goals);
+      if (finals_match) ++record.finals_caps;
+      record.last_cap = today;
+      record.last_cap_age = static_cast<uint8_t>(player->get().getAge());
+    }
     for (const PlayerMatchConsequence& consequence : result.consequences)
       world.applyMatchConsequences(today, consequence, managed_team_id);
     if (result_sink)
@@ -1531,9 +1353,11 @@ void NationalTeams::drawFinals(Finals& entry, const GameDateValue& today,
   else
   {
     const size_t group_count = qualified.size() / 4;
-    DrawRng rng(Competitions::mixSeed(
-        entry.year, std::to_underlying(entry.competition),
-        GROUP_DRAW_SALT + std::to_underlying(entry.confederation)));
+    // WorldRng: the same draw on every platform (std::ranges::shuffle is
+    // implementation-defined).
+    WorldRng rng(
+        Competitions::mixSeed(entry.year, std::to_underlying(entry.competition),
+                              GROUP_DRAW_SALT + entry.confederation - 1U));
     entry.groups.assign(group_count, Group{});
     for (size_t g = 0; g < group_count; ++g)
     {
@@ -1546,7 +1370,7 @@ void NationalTeams::drawFinals(Finals& entry, const GameDateValue& today,
           qualified.begin() + static_cast<std::ptrdiff_t>(pot * group_count),
           qualified.begin() +
               static_cast<std::ptrdiff_t>((pot + 1) * group_count));
-      std::ranges::shuffle(members, rng);
+      rng.shuffle(std::span(members));
       for (size_t g = 0; g < group_count; ++g)
         entry.groups[g].members.push_back(members[g]);
     }
@@ -1665,7 +1489,20 @@ void NationalTeams::progressFinals(Finals& entry, const GameDateValue& today,
       releaseNation(*entry.winner);
       honours.push_back(
           {entry.year, entry.competition, *entry.winner, *entry.runner_up});
-      boostFinalists(entry, squads, *gamedata);
+      for (const Squad& squad : squads)
+      {
+        if (squad.nation != *entry.winner && squad.nation != *entry.runner_up)
+          continue;
+        const float boost =
+            squad.nation == *entry.winner ? WINNER_MORALE : RUNNER_UP_MORALE;
+        for (const PlayerID player_id : squad.players)
+          if (const auto player = gamedata->getPlayers().find(player_id);
+              player != gamedata->getPlayers().end())
+          {
+            PlayerDynamics& dynamics = player->second.mutableDynamics();
+            dynamics.morale = std::min(100.0f, dynamics.morale + boost);
+          }
+      }
       post(world, today, "INBOX_INTL_WINNER_TITLE", "INBOX_INTL_WINNER_BODY",
            {std::string("@") + International::competitionKey(entry.competition),
             nationArg(*entry.winner), nationArg(*entry.runner_up)},
@@ -1709,8 +1546,28 @@ void NationalTeams::releasePlayers(const GameDateValue& today,
   {
     if (!(squad.until < today)) continue;
     changed = true;
-    processReleasedSquad(squad, today, managed_team_id, *gamedata, travel,
-                         compensation, returning);
+    const Confederation home = International::confederationOf(squad.nation);
+    for (const PlayerID player_id : squad.players)
+    {
+      const auto player_ref = gamedata->getPlayers().find(player_id);
+      if (player_ref == gamedata->getPlayers().end()) continue;
+      Player& player = player_ref->second;
+      const TeamID club = player.getTeamId();
+      const auto [km, zones] =
+          tripBetween(clubConfederation(*gamedata, club, home), home);
+      travel[player_id] = {today, km, zones};
+      PlayerDynamics& dynamics = player.mutableDynamics();
+      dynamics.condition =
+          std::max(std::min(dynamics.condition, 100.0f) -
+                       (CONDITION_LOSS_BASE + CONDITION_LOSS_PER_KM * km),
+                   MIN_RETURN_CONDITION);
+      if (squad.finals && club != FREE_AGENTS_TEAM_ID)
+        compensation[club] +=
+            COMPENSATION_PER_DAY *
+            (dayOrdinal(squad.until) - dayOrdinal(squad.start) + 2);
+      if (club == managed_team_id && managed_team_id != FREE_AGENTS_TEAM_ID)
+        returning.push_back(player.getName());
+    }
   }
   if (!changed) return;
   std::erase_if(squads,
@@ -1808,7 +1665,7 @@ std::string NationalTeams::serialize() const
     finals_json.push_back(
         {{"competition", std::to_underlying(entry.competition)},
          {"year", entry.year},
-         {"confederation", std::to_underlying(entry.confederation)},
+         {"confederation_id", entry.confederation},
          {"size", entry.size},
          {"start", entry.start.toString()},
          {"drawn", entry.drawn},
@@ -1922,8 +1779,9 @@ void NationalTeams::deserialize(const std::string& data)
     Finals entry;
     entry.competition = static_cast<Competition>(item.value("competition", 0));
     entry.year = item.value("year", uint16_t{0});
-    entry.confederation =
-        static_cast<Confederation>(item.value("confederation", 0));
+    // Older saves numbered the four built-in confederations from 0.
+    entry.confederation = static_cast<Confederation>(
+        item.value("confederation_id", item.value("confederation", 0) + 1));
     entry.size = item.value("size", uint8_t{0});
     entry.start = GameDateValue::fromString(item.value("start", std::string()));
     entry.drawn = item.value("drawn", false);

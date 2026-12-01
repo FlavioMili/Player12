@@ -727,6 +727,8 @@ TEST(LocalizationScanTest, GuiCodeHasNoHardCodedEnglish)
   for (const auto& entry : std::filesystem::recursive_directory_iterator(root))
   {
     if (entry.path().extension() != ".cpp") continue;
+    // The match sandbox is an English-only developer tool, like src/tools.
+    if (entry.path().stem().string().ends_with("_sandbox")) continue;
     ++scanned;
     const std::string text = preparedSource(entry.path());
     for (auto it = std::sregex_iterator(text.begin(), text.end(), CALL);
