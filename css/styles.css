@@ -21,7 +21,8 @@
 }
 
 /* Colours come from the game: the warm tactics board of the sandbox splash,
-   its chalk lines, the lime of the title rule and the yellow pass arrow. */
+   its chalk lines, the lime of the title rule and the yellow pass arrow;
+   violet is the in-game interface accent. */
 :root {
   color-scheme: light;
   --bg: #ffffff;
@@ -34,6 +35,8 @@
   --accent-fill: #9bd06b;
   --on-accent: #142009;
   --mark: #e6cb3f;
+  --violet: #6a4ddb;
+  --violet-tint: #f3f0ff;
   --board: #1c1813;
   --board-raised: #2a231c;
   --board-ink: #f0eae2;
@@ -53,6 +56,8 @@
   --muted: #b2a698;
   --line: #3b3229;
   --accent: #a6d877;
+  --violet: #ad97ff;
+  --violet-tint: #221d33;
   --board: #0f0d0b;
   --board-raised: #221c16;
   --nav-bg: rgb(22 19 16 / 0.93);
@@ -1386,4 +1391,34 @@ dialog::backdrop {
     min-width: 1.8em;
     color: var(--accent-fill);
   }
+}
+
+/* The in-game violet, used sparingly */
+.facts dt {
+  color: var(--violet);
+}
+.brain {
+  background: var(--violet-tint);
+  border-color: color-mix(in srgb, var(--violet) 22%, transparent);
+}
+.brain .kind {
+  color: var(--violet);
+}
+.status {
+  background: var(--violet-tint);
+  color: var(--violet);
+}
+.button .count {
+  background: var(--violet-tint);
+  color: var(--violet);
+}
+.screens figcaption strong::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--violet);
+  vertical-align: 2px;
 }
