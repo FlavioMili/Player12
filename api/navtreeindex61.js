@@ -1,5 +1,7 @@
 var NAVTREEINDEX61 =
 {
+"scouting_8h.html#aa533cfdf52b0ef9abd4ca06c8db28bd6":[32,0,1,5,185,50],
+"scouting_8h.html#aa8b739a4e55e890491ef4a15c45a5611":[32,0,1,5,185,45],
 "scouting_8h.html#aadc80680b4c5c35f70bcdd250f21d56c":[32,0,1,5,185,54],
 "scouting_8h.html#abba2159a07dc1593a5b7a1b53377616f":[32,0,1,5,185,25],
 "scouting_8h.html#abbcbedf94a65162dd4661e3ea37177d7":[32,0,1,5,185,23],
@@ -247,7 +249,5 @@ var NAVTREEINDEX61 =
 "staff__scene_8h.html":[32,0,1,4,1,103],
 "staff__scene_8h_source.html":[32,0,1,4,1,103],
 "standings_8cpp.html":[32,0,1,5,202],
-"standings_8h.html":[32,0,1,5,203],
-"standings_8h.html#a33b67629ea0993c457924501a9e7ea0b":[32,0,1,5,203,2],
-"standings_8h.html#a65a2645fce344a1d5d033e18f957db49":[32,0,1,5,203,1]
+"standings_8h.html":[32,0,1,5,203]
 };

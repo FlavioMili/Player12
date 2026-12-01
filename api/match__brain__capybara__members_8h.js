@@ -132,6 +132,7 @@ var match__brain__capybara__members_8h =
     [ "offBallRunCapybara", "match__brain__capybara__members_8h.html#a115346fe7ca4dd1a77f224c0376be86e", null ],
     [ "opponentKeeperCapybara", "match__brain__capybara__members_8h.html#ac5fb927c246189611fff2ee53ccf16bd", null ],
     [ "passingLaneRiskCapybara", "match__brain__capybara__members_8h.html#abd4a329d3f9a70fba231d588cb55756a", null ],
+    [ "passLiveCapybara", "match__brain__capybara__members_8h.html#aef9325e6d7b2dd9790772f1fc7e4cab1", null ],
     [ "pathKeepCapybara", "match__brain__capybara__members_8h.html#ad45f81be67357e3e5451d2dfd21e2bb4", null ],
     [ "penaltyDiveHeight", "match__brain__capybara__members_8h.html#a14e68bd232bbaf497153a2c493cc83db", null ],
     [ "planOffBallFacingCapybara", "match__brain__capybara__members_8h.html#a06929b40d2fc6d9fcc3e1a75dcc4dae5", null ],

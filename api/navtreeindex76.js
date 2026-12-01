@@ -1,5 +1,11 @@
 var NAVTREEINDEX76 =
 {
+"structMainGameScene_1_1LedgerRow.html":[31,0,263,1],
+"structMainGameScene_1_1LedgerRow.html#a3e54956d6704b6ea1af8825c2cc8f820":[31,0,263,1,1],
+"structMainGameScene_1_1LedgerRow.html#a3eb9ad974764ded6dd6905b1d3257b17":[31,0,263,1,3],
+"structMainGameScene_1_1LedgerRow.html#a914b9ef01637e55ca0f222c162ae7872":[31,0,263,1,2],
+"structMainGameScene_1_1LedgerRow.html#af0debbc8755daf810ce1a62c40a7bfea":[31,0,263,1,0],
+"structMainGameScene_1_1PlayedMatch.html":[31,0,263,2],
 "structMainGameScene_1_1PlayedMatch.html#a26d85b7ddadea76a255555b4ca37736d":[31,0,263,2,0],
 "structMainGameScene_1_1PlayedMatch.html#aafb9d155cc46628204736ab52607ef0c":[31,0,263,2,1],
 "structMainGameScene_1_1PlayedMatch.html#ac32e715af95185f4209a3a9c7a35c136":[31,0,263,2,2],
@@ -243,11 +249,5 @@ var NAVTREEINDEX76 =
 "structMatchBall.html#a3fa2f6fef054e9843b4d6a1ad1d5c741":[31,0,283,31],
 "structMatchBall.html#a456333233b64848ed05a794939374542":[31,0,283,41],
 "structMatchBall.html#a457850b61989e09ebcfbcdaea38cd0fd":[31,0,283,25],
-"structMatchBall.html#a49b1eefed4e0e909f36aea277962b404":[31,0,283,15],
-"structMatchBall.html#a49bb0b9f02e15c97ed7f6bedb705085a":[31,0,283,28],
-"structMatchBall.html#a4a11a1a541fda475dc18062fe304ea22":[31,0,283,30],
-"structMatchBall.html#a523e930a3ba2846f270d1d8e7a1bcc3d":[31,0,283,10],
-"structMatchBall.html#a58781d2e3a1f4ee431fedb370da5fa36":[31,0,283,12],
-"structMatchBall.html#a5ce33e9574d018573b01f000a6bd2829":[31,0,283,37],
-"structMatchBall.html#a5f427394029e82b556293a9f065e3667":[31,0,283,33]
+"structMatchBall.html#a49b1eefed4e0e909f36aea277962b404":[31,0,283,15]
 };

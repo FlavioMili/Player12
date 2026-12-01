@@ -1,5 +1,7 @@
 var NAVTREEINDEX44 =
 {
+"match__manager__binturong__members_8h.html#a12531f8b44b8126d349a28e028e933f5":[32,0,1,5,114,0],
+"match__manager__binturong__members_8h.html#ae2c9d1d8ef459c39f91f54e4b8b04682":[32,0,1,5,114,3],
 "match__manager__binturong__members_8h_source.html":[32,0,1,5,114],
 "match__manager__dispatch_8cpp.html":[32,0,1,5,115],
 "match__out__of__play_8h.html":[32,0,1,5,116],
@@ -247,7 +249,5 @@ var NAVTREEINDEX44 =
 "match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dacbd0f7fe68d4a05a53e5b9a98cf00266":[32,0,1,5,125,5,20],
 "match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dad19db0dd9966a7a94fb80aea6513a882":[32,0,1,5,125,5,22],
 "match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dad291108b0d681bb9a133d0b3ae0ba055":[32,0,1,5,125,5,75],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dad352eec439725574cab177d74ab25b82":[32,0,1,5,125,5,34],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dad618870b6c18b3fe934c53cdf911203a":[32,0,1,5,125,5,41],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dad96ead3dbcd1a53b0faf7805a34bdd21":[32,0,1,5,125,5,55]
+"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171dad352eec439725574cab177d74ab25b82":[32,0,1,5,125,5,34]
 };

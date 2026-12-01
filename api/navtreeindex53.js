@@ -1,5 +1,7 @@
 var NAVTREEINDEX53 =
 {
+"namespaceMatchdaySquad.html#a8546a982e752f092ebb42f3b93d32c4e":[29,0,41,0],
+"namespaceMatchdaySquad.html#a857d8f5fcdd160bacb8028ca71fbdeab":[29,0,41,3],
 "namespaceMatchdaySquad.html#aa2bceebd02986eaaa2c51fd37f039084":[29,0,41,8],
 "namespaceMatchdaySquad.html#ab8046761573c7327542ded53f73d53f8":[29,0,41,2],
 "namespaceMatchdaySquad.html#ae19734edef8127710e584df49300f83a":[29,0,41,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX53 =
 "namespacePossessionCoordination.html#aebbda77796e712728afe5abf93b99ba8":[29,0,68,7],
 "namespacePreseason.html":[29,0,69],
 "namespacePreseason.html#a1a646e43dd06c53cf40d2fede7f99fd1":[29,0,69,1],
-"namespacePreseason.html#a28214185f3b0b9d24074ebf4856dfc71":[29,0,69,2],
-"namespacePreseason.html#a363b2981329d341d008b4624bf1f4188":[29,0,69,4],
-"namespacePreseason.html#a5095b30b6cbdca215998e36ccd4e5262":[29,0,69,3]
+"namespacePreseason.html#a28214185f3b0b9d24074ebf4856dfc71":[29,0,69,2]
 };

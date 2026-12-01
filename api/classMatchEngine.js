@@ -916,6 +916,7 @@ var classMatchEngine =
     [ "updateDribble", "classMatchEngine.html#acc4c6d16a13d71b1de83bdd6af73ca00", null ],
     [ "updateMatchClock", "classMatchEngine.html#ae51f09d88398b4de0ca665510fc5ebbe", null ],
     [ "updateMovement", "classMatchEngine.html#a5614da3f0e7b70a668a2a8ad4925e77e", null ],
+    [ "updatePassGoneLoose", "classMatchEngine.html#ad2ea3a930895a408e4305ebc0f803714", null ],
     [ "updatePendingAdvantage", "classMatchEngine.html#a2adaef0bb49486b87a24052d6161310b", null ],
     [ "updateRestartMovement", "classMatchEngine.html#ad85c6da51a161eb9b335846f5d89d2ee", null ],
     [ "updateRestartSupport", "classMatchEngine.html#a6407728042435434c2edd50d490e912e", null ],

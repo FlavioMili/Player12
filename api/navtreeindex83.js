@@ -1,5 +1,14 @@
 var NAVTREEINDEX83 =
 {
+"structMatchRender3DTuning_1_1Number.html#ad40284f2f9d5cd66193dbf3f23e06df5":[31,0,312,22,8],
+"structMatchRender3DTuning_1_1Number.html#adf047168edb6c12557b5572ab6992af5":[31,0,312,22,2],
+"structMatchRender3DTuning_1_1Play.html":[31,0,312,23],
+"structMatchRender3DTuning_1_1Play.html#a37a09f9ac542907352dc9621f97e53c8":[31,0,312,23,6],
+"structMatchRender3DTuning_1_1Play.html#a498c7762f13efe54bc4f31656982ea40":[31,0,312,23,0],
+"structMatchRender3DTuning_1_1Play.html#a577f96ea8f7635151b79876e0ea43b5c":[31,0,312,23,8],
+"structMatchRender3DTuning_1_1Play.html#a5a15f1adf5ea3b2163f5061321066583":[31,0,312,23,1],
+"structMatchRender3DTuning_1_1Play.html#a74599e9b103aa4d2f219591e9fd7200a":[31,0,312,23,4],
+"structMatchRender3DTuning_1_1Play.html#a95b3a1412784219826632c0d09c18399":[31,0,312,23,3],
 "structMatchRender3DTuning_1_1Play.html#ab52d69d6a1c5d24fecd489203d2ccad1":[31,0,312,23,9],
 "structMatchRender3DTuning_1_1Play.html#ae40587445d351ba48abb6e037da65be0":[31,0,312,23,10],
 "structMatchRender3DTuning_1_1Play.html#af7da3b6828699394ad0e46c7e91e75b7":[31,0,312,23,5],
@@ -240,14 +249,5 @@ var NAVTREEINDEX83 =
 "structMatchRender3DTuning_1_1TouchlineFigure.html#a636f62c156d4ab7e44a8760d18e7e8fd":[31,0,312,33,14],
 "structMatchRender3DTuning_1_1TouchlineFigure.html#a68b10b2910d267ab8d5c9ca261ffccb9":[31,0,312,33,7],
 "structMatchRender3DTuning_1_1TouchlineFigure.html#a69059fdc5acb17aa8169ae364de65b29":[31,0,312,33,13],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#a753fe866b56d461010bd6c5a3faad576":[31,0,312,33,12],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#a8e388610d548e255f4ff751bfb3d24e8":[31,0,312,33,4],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#a8ed0787986af49968ed50bb31e276fa4":[31,0,312,33,22],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#aa6af3f7ef506727671091c2f0202867a":[31,0,312,33,3],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#abaa96088d72778c3a31b8975bb7a2af6":[31,0,312,33,20],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#abb7ff8aadb5000ec9dc9cf09aafe1985":[31,0,312,33,2],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#abeab25191a7e85f7427ba380c59b6b0d":[31,0,312,33,24],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#ac3471a21284607f1aa33fed3ef7b4d10":[31,0,312,33,26],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#ac4ab005f189b6b6ca660fcc73cbdafc8":[31,0,312,33,18],
-"structMatchRender3DTuning_1_1TouchlineFigure.html#adbc828cf10dc3832f1813cf43d466b98":[31,0,312,33,23]
+"structMatchRender3DTuning_1_1TouchlineFigure.html#a753fe866b56d461010bd6c5a3faad576":[31,0,312,33,12]
 };

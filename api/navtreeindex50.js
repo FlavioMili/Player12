@@ -1,5 +1,7 @@
 var NAVTREEINDEX50 =
 {
+"namespaceBrainFlow.html#acbbd858a8f96db20f15770489ef745a8aa98f646b268fee827a65b60ef51941d4":[29,0,3,9,2],
+"namespaceBrainFlow.html#acbbd858a8f96db20f15770489ef745a8ac569edc677aa75f97ec7622f8ac86a43":[29,0,3,9,4],
 "namespaceBrainFlow.html#aec6d24a83287de24b8680a9c6daf108b":[29,0,3,10],
 "namespaceBrainFlow.html#aec6d24a83287de24b8680a9c6daf108ba4854ee643ec24fa27e31fa4bec9f5e3f":[29,0,3,10,2],
 "namespaceBrainFlow.html#aec6d24a83287de24b8680a9c6daf108ba4905ac9d6a22bdfc1ae096094ce6248d":[29,0,3,10,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX50 =
 "namespaceFormat.html#a8da10f480864bc30cb1e6737dae2e67b":[29,0,22,3],
 "namespaceFormat.html#ac3441c924829946e40179ea8447c001b":[29,0,22,2],
 "namespaceFormat.html#acd672d94e827b6c13fcf686cceb9be50":[29,0,22,0],
-"namespaceFormat.html#ad1de435226e7769d7ab678adcb08d395":[29,0,22,7],
-"namespaceFormat.html#afbc3776558ea9383328915cbf486ead3":[29,0,22,9],
-"namespaceFormation.html":[29,0,23]
+"namespaceFormat.html#ad1de435226e7769d7ab678adcb08d395":[29,0,22,7]
 };

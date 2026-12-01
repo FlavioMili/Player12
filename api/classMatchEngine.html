@@ -1037,6 +1037,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a6407728042435434c2edd50d490e912e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac11611c3d7224756fb8adff4b7e738c0" id="r_ac11611c3d7224756fb8adff4b7e738c0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#ac11611c3d7224756fb8adff4b7e738c0">separatePlayers</a> ()</td></tr>
 <tr class="separator:ac11611c3d7224756fb8adff4b7e738c0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad2ea3a930895a408e4305ebc0f803714" id="r_ad2ea3a930895a408e4305ebc0f803714"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#ad2ea3a930895a408e4305ebc0f803714">updatePassGoneLoose</a> ()</td></tr>
+<tr class="separator:ad2ea3a930895a408e4305ebc0f803714"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a572da460585414d5362711157fb8e605" id="r_a572da460585414d5362711157fb8e605"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a572da460585414d5362711157fb8e605">collidesByMomentum</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;first, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;second) const</td></tr>
 <tr class="separator:a572da460585414d5362711157fb8e605"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a536670c2480b084f5dcd7968f250c9e1" id="r_a536670c2480b084f5dcd7968f250c9e1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a536670c2480b084f5dcd7968f250c9e1">setUpTouchline</a> ()</td></tr>
@@ -27728,6 +27730,32 @@ result" of a match the user may have been watching). </p>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ad2ea3a930895a408e4305ebc0f803714" name="ad2ea3a930895a408e4305ebc0f803714"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad2ea3a930895a408e4305ebc0f803714">&#9670;&#160;</a></span>updatePassGoneLoose()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchEngine::updatePassGoneLoose </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>A pass in flight gone loose (the user's rule, 2026-11-27): its path will no longer come within Passing::ON_TARGET_METRES of the passer's spot or its receiver, or it is Passing::PAST_SPOT_METRES past the spot along the pass's line. Once loose it stays loose. </p>
 
 </div>
 </div>

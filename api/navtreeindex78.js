@@ -1,5 +1,11 @@
 var NAVTREEINDEX78 =
 {
+"structMatchEngine_1_1BallRelease.html#a4d3024737a447e67cdb7b7f7d2f88a48":[31,0,295,2,0],
+"structMatchEngine_1_1BodyContactStats.html":[31,0,295,3],
+"structMatchEngine_1_1BodyContactStats.html#a51fcb5985537fbd06a04862b420a2e1e":[31,0,295,3,1],
+"structMatchEngine_1_1BodyContactStats.html#a5a30aad3600bd819241fc4c4171a3043":[31,0,295,3,0],
+"structMatchEngine_1_1BrainTraits.html":[31,0,295,4],
+"structMatchEngine_1_1BrainTraits.html#a25646340c30146ab15ffc5cc3ae133cd":[31,0,295,4,0],
 "structMatchEngine_1_1BrainTraits.html#a47ed21a2e9170f22788fd3a7b30ac920":[31,0,295,4,3],
 "structMatchEngine_1_1BrainTraits.html#a5de90c2f5deb17faab3bc9deb43e323f":[31,0,295,4,2],
 "structMatchEngine_1_1BrainTraits.html#a655f9184a57998c5004dbe2681c4b878":[31,0,295,4,1],
@@ -243,11 +249,5 @@ var NAVTREEINDEX78 =
 "structMatchEngine_1_1PendingStrike.html#aa299020c987dd940739050ce9fdbf086":[31,0,295,32,8],
 "structMatchEngine_1_1PendingStrike.html#aafb9742f8dd63040d64be696628f5df5":[31,0,295,32,6],
 "structMatchEngine_1_1PendingStrike.html#ab2174e14d68b47774ccb5b03e904433b":[31,0,295,32,10],
-"structMatchEngine_1_1PendingStrike.html#ad828506412622d24969c832b25bd2f7d":[31,0,295,32,9],
-"structMatchEngine_1_1PendingStrike.html#af311d84929e6956fdc4c464190138228":[31,0,295,32,13],
-"structMatchEngine_1_1PendingStrike.html#af54b3c8be9db8dc03fc83a9f97b826d0":[31,0,295,32,1],
-"structMatchEngine_1_1PokeRead.html":[31,0,295,33],
-"structMatchEngine_1_1PokeRead.html#a175888fe06bcfa53b5ff4e540c995920":[31,0,295,33,3],
-"structMatchEngine_1_1PokeRead.html#a410bd22b96ea611a16497cf4fb2a0d2b":[31,0,295,33,1],
-"structMatchEngine_1_1PokeRead.html#a499f647be7fec506fa69bce531f1bb47":[31,0,295,33,2]
+"structMatchEngine_1_1PendingStrike.html#ad828506412622d24969c832b25bd2f7d":[31,0,295,32,9]
 };

@@ -194,6 +194,8 @@ var structMatchStats =
     [ "looseWrongSlowerLater", "structMatchStats.html#aa2f26ddcfc65c771370870a82b9f2452", null ],
     [ "looseWrongSlowerMissed", "structMatchStats.html#a8375af52ebfdf48ad3af1a7ad406e2ce", null ],
     [ "passesBlocked", "structMatchStats.html#a6057a0290a4ab76f037daca5da64b9fc", null ],
+    [ "passesLooseOffTarget", "structMatchStats.html#a8f2727c9f9b4c8e080df217761d9d545", null ],
+    [ "passesLooseRanPast", "structMatchStats.html#ae1d2de42228e3768548cec72cc49a0a8", null ],
     [ "positioningKnocksByMotion", "structMatchStats.html#aa0d5e48d9f3b9e31d1100aff322ef16b", null ],
     [ "positioningKnocksByReason", "structMatchStats.html#a1cdfb574c3e403bea1806dca834d11be", null ],
     [ "positioningKnocksBySpeed", "structMatchStats.html#a244916c284e77266d62102f48fae3bd6", null ],

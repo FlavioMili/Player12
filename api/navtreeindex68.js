@@ -1,5 +1,7 @@
 var NAVTREEINDEX68 =
 {
+"structDrillParameter.html#adff459119a164c33494fb9e0a514a4cc":[31,0,151,4],
+"structDrillParameter.html#af2aaab20a7e668dea847edd1a2a50e5b":[31,0,151,8],
 "structDrillParameter.html#af55c83e31765c879421646afd2de65da":[31,0,151,0],
 "structDrillPlayerSpec.html":[31,0,152],
 "structDrillPlayerSpec.html#a02aff264a0abd3dc3549a8881c367adc":[31,0,152,5],
@@ -50,16 +52,16 @@ var NAVTREEINDEX68 =
 "structEditorField.html#aecfee782e76602a106f934ea15762238":[31,0,159,9],
 "structEditorField.html#aeee64b546a24f315b283d39076fa32e0":[31,0,159,10],
 "structEditorField.html#afc3a09a87d815a5d3503170dda5200f6":[31,0,159,2],
-"structEditorForm_1_1Value.html":[31,0,10,0],
 "structEditorForm_1_1Value.html":[29,0,20,0],
-"structEditorForm_1_1Value.html#a9cdf250266f481982c7fcb888521a6c5":[31,0,10,0,0],
+"structEditorForm_1_1Value.html":[31,0,10,0],
 "structEditorForm_1_1Value.html#a9cdf250266f481982c7fcb888521a6c5":[29,0,20,0,0],
-"structEditorForm_1_1Value.html#aae36467e1bc3e0304dfc3ad4f4f70ac9":[29,0,20,0,2],
+"structEditorForm_1_1Value.html#a9cdf250266f481982c7fcb888521a6c5":[31,0,10,0,0],
 "structEditorForm_1_1Value.html#aae36467e1bc3e0304dfc3ad4f4f70ac9":[31,0,10,0,2],
-"structEditorForm_1_1Value.html#aca157c3152a6315da071d9d21e2d29e0":[29,0,20,0,3],
+"structEditorForm_1_1Value.html#aae36467e1bc3e0304dfc3ad4f4f70ac9":[29,0,20,0,2],
 "structEditorForm_1_1Value.html#aca157c3152a6315da071d9d21e2d29e0":[31,0,10,0,3],
-"structEditorForm_1_1Value.html#ae7f1229fae3cc3b6cd11cbf182643a7c":[29,0,20,0,1],
+"structEditorForm_1_1Value.html#aca157c3152a6315da071d9d21e2d29e0":[29,0,20,0,3],
 "structEditorForm_1_1Value.html#ae7f1229fae3cc3b6cd11cbf182643a7c":[31,0,10,0,1],
+"structEditorForm_1_1Value.html#ae7f1229fae3cc3b6cd11cbf182643a7c":[29,0,20,0,1],
 "structEffectFactor.html":[31,0,160],
 "structEffectFactor.html#a0a937f22e997b56213837a83bb4e6dce":[31,0,160,2],
 "structEffectFactor.html#a10677ca561160032c952b54136ef5f4a":[31,0,160,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX68 =
 "structGameController_1_1IncomingOfferView.html#ac3e7724feda0d10152d7db3096c4533d":[31,0,177,9,22],
 "structGameController_1_1IncomingOfferView.html#ae0bde01a9e3ee0825c608ab1d9ca15f5":[31,0,177,9,10],
 "structGameController_1_1IncomingOfferView.html#af8eb94bea511e0452a9db69ee3896f93":[31,0,177,9,26],
-"structGameController_1_1IncomingOfferView.html#afb606b6e5cc6c993816b74e089d3e363":[31,0,177,9,11],
-"structGameController_1_1IncomingOfferView.html#afefc2992e8af78cb701758c81214dfb8":[31,0,177,9,16],
-"structGameController_1_1NationalVacancyView.html":[31,0,177,10]
+"structGameController_1_1IncomingOfferView.html#afb606b6e5cc6c993816b74e089d3e363":[31,0,177,9,11]
 };

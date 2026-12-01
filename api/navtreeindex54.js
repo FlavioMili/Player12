@@ -1,5 +1,7 @@
 var NAVTREEINDEX54 =
 {
+"namespacePreseason.html#a363b2981329d341d008b4624bf1f4188":[29,0,69,4],
+"namespacePreseason.html#a5095b30b6cbdca215998e36ccd4e5262":[29,0,69,3],
 "namespacePreseason.html#a6b5ecf0ddd227a01c65b110cebe2ab83":[29,0,69,0],
 "namespacePreseason.html#a8e13bfc49ae36b542aa5a6a2be0c7964":[29,0,69,5],
 "namespaceRecordings.html":[29,0,70],
@@ -247,7 +249,5 @@ var NAVTREEINDEX54 =
 "namespaceSqliteRows.html#a8f1014f3f6bbf67ed7aba0f52173c4d4":[29,0,93,5],
 "namespaceSqliteRows.html#a99f81aff00c0df308f8dccdb75477dfe":[29,0,93,4],
 "namespaceSqliteRows.html#ac13cf5065908ede8c0a47c290f499ebb":[29,0,93,2],
-"namespaceSqliteRows.html#afe92df5fbcd52e5dc059c6c1fcb6ca6e":[29,0,93,1],
-"namespaceSquadNumbers.html":[29,0,94],
-"namespaceSquadNumbers.html#a2e5e5cbc92c0ee1ddc0c267f3b743ae8":[29,0,94,1]
+"namespaceSqliteRows.html#afe92df5fbcd52e5dc059c6c1fcb6ca6e":[29,0,93,1]
 };

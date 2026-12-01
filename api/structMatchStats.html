@@ -255,6 +255,10 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a9ac417ab8ced67619ae891e6000facbd"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0810450568ac1f36bc5c3ab3563f9a1d" id="r_a0810450568ac1f36bc5c3ab3563f9a1d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a0810450568ac1f36bc5c3ab3563f9a1d">stepInMoves</a> = 0</td></tr>
 <tr class="separator:a0810450568ac1f36bc5c3ab3563f9a1d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8f2727c9f9b4c8e080df217761d9d545" id="r_a8f2727c9f9b4c8e080df217761d9d545"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a8f2727c9f9b4c8e080df217761d9d545">passesLooseOffTarget</a> = 0</td></tr>
+<tr class="separator:a8f2727c9f9b4c8e080df217761d9d545"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae1d2de42228e3768548cec72cc49a0a8" id="r_ae1d2de42228e3768548cec72cc49a0a8"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#ae1d2de42228e3768548cec72cc49a0a8">passesLooseRanPast</a> = 0</td></tr>
+<tr class="separator:ae1d2de42228e3768548cec72cc49a0a8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af00211b30edcbfd3a099e17ce0b53b3d" id="r_af00211b30edcbfd3a099e17ce0b53b3d"><td class="memItemLeft" align="right" valign="top">std::array&lt; int, static_cast&lt; std::size_t &gt;(<a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d">TackleTechnique::COUNT</a>)&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#af00211b30edcbfd3a099e17ce0b53b3d">tackleTouches</a> {}</td></tr>
 <tr class="separator:af00211b30edcbfd3a099e17ce0b53b3d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a06730e549ad786af8e2207767f494ac3" id="r_a06730e549ad786af8e2207767f494ac3"><td class="memItemLeft" align="right" valign="top">std::array&lt; int, static_cast&lt; std::size_t &gt;(<a class="el" href="match__engine_8h.html#ab8b493e059af180eb5a1c5fb41ebc389a4905ac9d6a22bdfc1ae096094ce6248d">ShotBodyPart::COUNT</a>)&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a06730e549ad786af8e2207767f494ac3">shotBlocksByPart</a> {}</td></tr>
@@ -3371,6 +3375,35 @@ Static Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">int MatchStats::passesBlocked = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8f2727c9f9b4c8e080df217761d9d545" name="a8f2727c9f9b4c8e080df217761d9d545"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f2727c9f9b4c8e080df217761d9d545">&#9670;&#160;</a></span>passesLooseOffTarget</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int MatchStats::passesLooseOffTarget = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Passes gone loose: off target (their path never within reach of the spot or the receiver) and run past the spot. </p>
+
+</div>
+</div>
+<a id="ae1d2de42228e3768548cec72cc49a0a8" name="ae1d2de42228e3768548cec72cc49a0a8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae1d2de42228e3768548cec72cc49a0a8">&#9670;&#160;</a></span>passesLooseRanPast</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int MatchStats::passesLooseRanPast = 0</td>
         </tr>
       </table>
 </div><div class="memdoc">

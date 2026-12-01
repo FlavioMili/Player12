@@ -1,5 +1,6 @@
 var NAVTREEINDEX27 =
 {
+"classStandingsScene.html#ad8f9af4824f15b49152ecd816eb4924c":[31,0,532,27],
 "classStandingsScene.html#adbd33ceb01c0a516345edb7ba615b52e":[31,0,532,39],
 "classStandingsScene.html#adfbb804dbbb2e5554bae575df05e8202":[31,0,532,32],
 "classStandingsScene.html#ae75bf207819bf54b025d809aeeede30e":[31,0,532,5],
@@ -248,6 +249,5 @@ var NAVTREEINDEX27 =
 "classTeamTalkDialog.html#aa5928781ec1b585419e45a581b65092c":[31,0,568,17],
 "classTeamTalkDialog.html#aa85ece22e099d279eb068ed8221d7dcf":[31,0,568,7],
 "classTeamTalkDialog.html#aa87b4d797813f2b118e75f1bac2e2aac":[31,0,568,18],
-"classTeamTalkDialog.html#ac1e54e5f087ee59ebe5bc0022d03e13f":[31,0,568,4],
-"classTeamTalkDialog.html#ad1e7813db53edfa13f5ef81b0a180098":[31,0,568,5]
+"classTeamTalkDialog.html#ac1e54e5f087ee59ebe5bc0022d03e13f":[31,0,568,4]
 };

@@ -70,7 +70,7 @@ var searchData=
   ['freekicks_67',['FreeKicks',['../lineup_8h.html#a291a2e4766aa959684b2153d628f6471aaadb0056ae8ed5077e3721ef906028d5',1,'lineup.h']]],
   ['french_68',['French',['../scout__expertise_8h.html#abcc854802601d1e9a2c8f007a226a121aad225f707802ba118c22987186dd38e8',1,'scout_expertise.h']]],
   ['friendlies_69',['Friendlies',['../delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0ddeab7d63a3fe39fda3fa4ef29ec6064b829',1,'delegation.h']]],
-  ['friendly_70',['friendly',['../types_8h.html#a06be3d3918a8700cf086896e9f03e885af6a34a956d1ce0a552bf4731b9f9d9c0',1,'FRIENDLY:&#160;types.h'],['../namespaceInternational.html#a6193c753aa18195fe6c6da32fc956eaaa03fdbf12e03a4cd1409b84abe2b631df',1,'International::Friendly']]],
+  ['friendly_70',['friendly',['../namespaceInternational.html#a6193c753aa18195fe6c6da32fc956eaaa03fdbf12e03a4cd1409b84abe2b631df',1,'International::Friendly'],['../types_8h.html#a06be3d3918a8700cf086896e9f03e885af6a34a956d1ce0a552bf4731b9f9d9c0',1,'FRIENDLY:&#160;types.h']]],
   ['friendly_5fclaim_71',['FRIENDLY_CLAIM',['../match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fda7f8edd2be931870b56a7607a0b0cbeb1',1,'match_possession.h']]],
   ['friendly_5fpass_72',['FRIENDLY_PASS',['../match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fda07f3d2c9715da158448576c4afad31d6',1,'match_possession.h']]],
   ['fringe_73',['Fringe',['../world__simulation_8h.html#aac1ce0b351573c60ceaa4f8f2774c713a1d9139d011c1705153c1c64273011399',1,'world_simulation.h']]],

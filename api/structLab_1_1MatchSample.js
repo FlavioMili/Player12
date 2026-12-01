@@ -175,6 +175,8 @@ var structLab_1_1MatchSample =
     [ "passes_attempted", "structLab_1_1MatchSample.html#aede448c9b94d4ef5c794dcea1a42ee55", null ],
     [ "passes_blocked", "structLab_1_1MatchSample.html#a6f794c9e4af366cade36a02a7943112e", null ],
     [ "passes_completed", "structLab_1_1MatchSample.html#a7f18c00aceb1f3a32c9dcbad629d916e", null ],
+    [ "passes_loose_off_target", "structLab_1_1MatchSample.html#a8986d8f4c291f773afe28bff533364ab", null ],
+    [ "passes_loose_ran_past", "structLab_1_1MatchSample.html#a3ad9ab99dadd9497d487f765e2960951", null ],
     [ "peak_next_change_sum", "structLab_1_1MatchSample.html#a4bd2974b4d4e7ad680b470dec11deb52", null ],
     [ "peak_next_players", "structLab_1_1MatchSample.html#af49723e279eb7f209ed64d753c72fd30", null ],
     [ "penalties", "structLab_1_1MatchSample.html#a2bfae3a569baf042cc973adef6c845f5", null ],

@@ -1,5 +1,7 @@
 var NAVTREEINDEX69 =
 {
+"structGameController_1_1IncomingOfferView.html#afefc2992e8af78cb701758c81214dfb8":[31,0,177,9,16],
+"structGameController_1_1NationalVacancyView.html":[31,0,177,10],
 "structGameController_1_1NationalVacancyView.html#a1f70c5b0a9e36a6ddbad14d5a708463a":[31,0,177,10,8],
 "structGameController_1_1NationalVacancyView.html#a217203d6c2b3e5d2efad4c501cfb86d4":[31,0,177,10,2],
 "structGameController_1_1NationalVacancyView.html#a452ea894b50d86db8687545da9901a03":[31,0,177,10,0],
@@ -208,12 +210,12 @@ var NAVTREEINDEX69 =
 "structGame_1_1CupRun.html#a0007599b5bb0e149a74ddd8184f5715b":[31,0,176,0,1],
 "structGame_1_1CupRun.html#a0a0d884e5f58a58899c9aa6955c706cd":[31,0,176,0,2],
 "structGame_1_1CupRun.html#a5bebb4e47cfb2d506979569504446a80":[31,0,176,0,0],
-"structGlossary_1_1Term.html":[31,0,12,0],
 "structGlossary_1_1Term.html":[29,0,25,0],
+"structGlossary_1_1Term.html":[31,0,12,0],
 "structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[29,0,25,0,0],
 "structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[31,0,12,0,0],
-"structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[31,0,12,0,1],
 "structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[29,0,25,0,1],
+"structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[31,0,12,0,1],
 "structGoalCandidate.html":[31,0,190],
 "structGoalCandidate.html#a190dddc06d92c757769682cf29d065fe":[31,0,190,1],
 "structGoalCandidate.html#aa1174da5f1cc2780388c01012298c5af":[31,0,190,5],
@@ -247,7 +249,5 @@ var NAVTREEINDEX69 =
 "structHeldCarryCapybara.html#a700a9fecd19d26f4016923f4be3b2574":[31,0,196,1],
 "structHeldCarryCapybara.html#a7e98a7c62e352d85cf16fb9497972220":[31,0,196,0],
 "structHeldClearAimCapybara.html":[31,0,197],
-"structHeldClearAimCapybara.html#a3dffc7ac6f334fd80dd64460d3164726":[31,0,197,2],
-"structHeldClearAimCapybara.html#a5f162026772fe5315f599b4eb6596aae":[31,0,197,1],
-"structHeldClearAimCapybara.html#a6d08d09c2efd1c2a03fb18a97330d0ff":[31,0,197,0]
+"structHeldClearAimCapybara.html#a3dffc7ac6f334fd80dd64460d3164726":[31,0,197,2]
 };
