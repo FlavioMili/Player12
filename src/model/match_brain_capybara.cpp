@@ -41,7 +41,6 @@
 #include "model/match_recorder.h"
 #include "model/player.h"
 #include "model/role_utils.h"
-#include "model/world_rng.h"
 
 using namespace MatchEngineInternal;
 
@@ -106,12 +105,13 @@ constexpr float OVERTAKE_TEAM_MATE_CLEARANCE_METRES =
 constexpr float OVERTAKE_HORIZON_SECONDS = 3.0F;
 
 // The press squeeze (facing the ball plan §4c). Ours, no research,
-// aggressive to start (the user, 2026-11-25): the closest stand-off (m);
-// the carrier's speed toward goal still driving and stalled (m/s); metres
-// off the touchline free and pinned; how near a covering team-mate (m);
-// the carrier's game xG with no squeeze and a full one; the share counted
-// as squeezed in the stats.
-constexpr float SQUEEZE_STAND_OFF_METRES = 0.5F;
+// aggressive to start (the user, 2026-11-25): the closest stand-off (m,
+// centre to centre: bodies are 0.5 m across, so 1 m leaves a 0.5 m gap;
+// the user, 2026-11-25, was 0.5 m, body contact); the carrier's speed toward
+// goal still driving and stalled (m/s); metres off the touchline free and
+// pinned; how near a covering team-mate (m); the carrier's game xG with no
+// squeeze and a full one; the share counted as squeezed in the stats.
+constexpr float SQUEEZE_STAND_OFF_METRES = 1.0F;
 constexpr float SQUEEZE_DRIVING_SPEED = 2.0F;
 constexpr float SQUEEZE_STALLED_SPEED = 0.5F;
 constexpr float SQUEEZE_TOUCHLINE_FREE_METRES = 8.0F;
@@ -363,10 +363,10 @@ constexpr std::array<const char*, THEIR_BALL_JOB_COUNT> THEIR_BALL_NAMES = {
     "cover",      "tight mark", "recover in transition",
     "zonal mark", "hold shape"};
 constexpr std::array<const char*, THEIR_BALL_JOB_COUNT> THEIR_BALL_WHEN = {
-    "the team made him the first presser",
-    "the second presser, under a double-up order",
-    "the second presser, pressing high enough, an outlet to cut off",
-    "the second presser, pressing high enough, no outlet",
+    "his own call: he gets to the carrier first (or in doubt, not stood down)",
+    "his own call: the second man, under a double-up order",
+    "his own call: the second man, pressing high enough, an outlet to cut off",
+    "his own call: the second man, pressing high enough, no outlet",
     "an order to mark a man tightly",
     "his side has just lost the ball",
     "the team gave him a man to mark",
@@ -603,13 +603,13 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
       }
       return arrival;
     }
-    const float pursuitSeconds = pressPursuitSeconds(candidate);
-    if (pursuitSeconds <= 0.0F)
+    // No carrier here (step P7): the press eagerness, seconds off a
+    // carrier's pursuit, went with the presser ranking.
+    float arrivalTime = pressPursuitSeconds(candidate);
+    if (arrivalTime <= 0.0F)
     {
       return 0.0F;
     }
-    float arrivalTime = std::max(
-        0.0F, pursuitSeconds - pressEagernessCapybara(candidate, carrier));
     if (candidate.intent == PlayerIntent::PRESS_BALL ||
         candidate.intent == PlayerIntent::CLAIM_LOOSE_BALL)
     {
@@ -693,8 +693,15 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
     return closest;
   };
 
-  const auto homePressers = closestOutfieldPair(true);
-  const auto awayPressers = closestOutfieldPair(false);
+  // The team's ranking is for the ball with nobody on it (the loose ball's
+  // leftover and second chaser, the receive of our own pass). With a
+  // carrier, who presses is each player's own call (step P7 took the
+  // ranking out, restarts included: the user, 2026-11-26).
+  const std::array<MatchPlayer*, 2> noPair{nullptr, nullptr};
+  const auto homePressers =
+      carrier == nullptr ? closestOutfieldPair(true) : noPair;
+  const auto awayPressers =
+      carrier == nullptr ? closestOutfieldPair(false) : noPair;
   bool looseShadowRan = false;
   // Step O6 (brain redesign plan section 27): each player's own call on a
   // loose ball decides who goes for it (live since 2026-11-23); the lab
@@ -719,23 +726,13 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
     }
   }
   // Step P1 (brain redesign plan section 28): each defender's own call on
-  // pressing the carrier, in the shadow of the team's pick (the first
-  // presser). Draws nothing, changes nothing.
+  // pressing the carrier decides who presses (live since step P5,
+  // 2026-11-25; at restarts too since step P7, 2026-11-26).
   bool pressShadowRan = false;
-  if (carrier != nullptr && carrier->isHomeTeam != planHome &&
-      state == MatchState::PLAYING)
+  if (carrier != nullptr && carrier->isHomeTeam != planHome)
   {
     pressShadowRan = true;
-    const MatchPlayer* teamPick =
-        (planHome ? homePressers : awayPressers).front();
-    const MatchPlayer* shadowPick =
-        shadowPressCapybara(planHome, *carrier, teamPick);
-    if (shadowPick != nullptr && teamPick != nullptr && shadowPick != teamPick)
-    {
-      tallyWrongPressCallCapybara(pressPursuitSeconds(*shadowPick),
-                                  pressPursuitSeconds(*teamPick),
-                                  teamPick->intent == PlayerIntent::PRESS_BALL);
-    }
+    shadowPressCapybara(planHome, *carrier);
   }
 
   // Going for a loose high ball (aerial challenge plan step 2): goal kicks,
@@ -1372,14 +1369,34 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
       MatchTeamPlan plan;
       plan.homeTeam = homeTeam;
       plan.phase = homeTeam ? homePhase : awayPhase;
-      const auto& pressers = homeTeam ? homePressers : awayPressers;
+      std::array<const MatchPlayer*, 2> pressers{
+          (homeTeam ? homePressers : awayPressers)[0],
+          (homeTeam ? homePressers : awayPressers)[1]};
+      // On the press (step P7): the first man and the second man by the
+      // players' own calls, with the planner's pursuit times.
+      const bool ownPress = pressShadowRan && homeTeam == planHome;
+      if (ownPress)
+      {
+        const Vector2F at = asVector(carrier->position);
+        pressers = {nullptr, nullptr};
+        for (const MatchPlayer* mate : onPitch(planHome))
+        {
+          const PressJobsCapybara own = pressJobsCapybara(*mate, at);
+          pressers[0] = own.firstMan;
+          if (own.second && pressers[1] == nullptr)
+          {
+            pressers[1] = mate;
+          }
+        }
+      }
       for (std::size_t index = 0; index < plan.pressers.size(); ++index)
       {
-        plan.pressers[index] = idOf(pressers[index]);
-        if (pressers[index])
+        plan.pressers.at(index) = idOf(pressers.at(index));
+        if (pressers.at(index) != nullptr)
         {
-          plan.pressArrivalSeconds[index] =
-              estimatedArrivalTime(*pressers[index]);
+          plan.pressArrivalSeconds.at(index) =
+              ownPress ? pressPursuitSeconds(*pressers.at(index))
+                       : estimatedArrivalTime(*pressers.at(index));
         }
       }
       const auto& runners = homeTeam ? homeRunners : awayRunners;
@@ -1881,13 +1898,15 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
     }
     else if (carrier != nullptr)
     {
-      const auto& pressers = player.isHomeTeam ? homePressers : awayPressers;
+      // Who presses and who is second man: each player's own call (steps P1
+      // to P4, live since P5; restarts too since P7).
+      const PressJobsCapybara own =
+          pressJobsCapybara(player, asVector(carrier->position));
       const std::optional<PitchPoint> doubling =
-          pressers[1] == &player
-              ? doubleUpPointCapybara(player, *carrier, pressers[0])
-              : std::nullopt;
+          own.second ? doubleUpPointCapybara(player, *carrier, own.firstMan)
+                     : std::nullopt;
       const bool coveringPress =
-          pressers[1] == &player &&
+          own.second &&
           sliders.pressing > MatchTuning::Shape::COVER_PRESS_MINIMUM;
       const MatchPlayer* coverOutlet =
           player.isHomeTeam ? homeCoverOutlet : awayCoverOutlet;
@@ -1905,12 +1924,13 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
         mark = nullptr;
       }
       // The situation "Opponents' ball" (brain redesign plan section 22,
-      // step O2): his off-ball frame. Open when the team's assignments,
-      // orders or phase give it to him; hold shape is always open.
+      // step O2): his off-ball frame. Open when his own press call, the
+      // team's marks, orders or phase give it to him; hold shape is always
+      // open.
       // Follow-up: no measures yet; the stopgap pick is today's order (the
       // first open option).
       const std::array<bool, THEIR_BALL_JOB_COUNT> theirBallOpen{
-          pressers[0] == &player,
+          own.presses,
           doubling.has_value(),
           coveringPress && coverOutlet != nullptr,
           coveringPress && coverOutlet == nullptr,
@@ -2515,7 +2535,7 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
                               {.seconds = hisSeconds, .at = hisAt}, theirs);
     }
   }
-  // Step P3: first to commit on the press (shadow), with this step's shape
+  // Step P3: first to commit on the press, with this step's shape
   // spots; the detailed look uses the planner's pursuit time (no eagerness
   // or continuity), collected where the carrier is.
   if (pressShadowRan)
@@ -2529,16 +2549,13 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
                              .at = pressurePosition};
       }
     }
-    const MatchPlayer* teamPick =
-        (planHome ? homePressers : awayPressers).front();
     looseCommitStageCapybara(CommitKindCapybara::PRESS, planHome, precise,
-                             teamPick);
-    tallyPressGoersCapybara(planHome, teamPick);
-    // Step P4: the second man (shadow), where today's second man has a job.
-    tallyPressSecondCapybara(*carrier, planHome ? homePressers : awayPressers,
+                             nullptr);
+    tallyPressGoersCapybara(planHome);
+    // Step P4: the second man and the job the frame opens for him.
+    tallyPressSecondCapybara(*carrier,
                              planHome ? homeCoverOutlet : awayCoverOutlet,
-                             (planHome ? homeSliders : awaySliders).pressing,
-                             precise);
+                             (planHome ? homeSliders : awaySliders).pressing);
     for (std::size_t index = 0;
          offBallRecord != nullptr && index < players.size(); ++index)
     {
@@ -3318,20 +3335,6 @@ void MatchEngine::looseCommitStageCapybara(
   }
 }
 
-namespace
-{
-// A fixed number in [0, 1) from three keys (mixHash): a shadow's stand-in
-// for a roll, so it draws nothing from the match's streams.
-float shadowRoll(std::uint64_t a, std::uint64_t b, std::uint64_t c)
-{
-  // The top 24 bits, as a share of 2^24.
-  constexpr int KEPT_BITS = 24;
-  constexpr int DROPPED_BITS = 64 - KEPT_BITS;
-  const std::uint64_t hash = mixHash(mixHash(a, b), c);
-  return std::ldexp(static_cast<float>(hash >> DROPPED_BITS), -KEPT_BITS);
-}
-}  // namespace
-
 void MatchEngine::lookUpLooseCapybara(
     CommitKindCapybara kind, std::size_t index,
     std::span<const PreciseMeetCapybara> precise, double now)
@@ -3380,13 +3383,7 @@ void MatchEngine::lookUpLooseCapybara(
   const float chance =
       alongStatScale(player.derivedStat(DerivedStat::DECISIONS),
                      RIGHT_CALL_AT_1, RIGHT_CALL_AT_99);
-  // The press is still a shadow: a hashed roll, nothing drawn.
-  const auto idOf = [](const MatchPlayer& who)
-  { return who.player != nullptr ? who.player->getId() : 0U; };
-  const bool right =
-      (kind == CommitKindCapybara::PRESS
-           ? shadowRoll(idOf(player), idOf(players.at(partner)), stepCounter)
-           : randomFloat(0.0F, 1.0F)) < chance;
+  const bool right = randomFloat(0.0F, 1.0F) < chance;
   commit.lookedUp = true;
   commit.partner = partner;
   commit.answerMine = right ? rightMine : !rightMine;
@@ -3420,7 +3417,6 @@ void MatchEngine::settleLooseCallCapybara(CommitKindCapybara kind,
   {
     ++stats.pressCallsMade;
     stats.pressCallsRight += commit.answerRight ? 1 : 0;
-    stats.pressCallsAgree += &players.at(chaser) == teamPick ? 1 : 0;
     stats.pressCallMillis += millis;
     return;
   }
@@ -3577,11 +3573,8 @@ float MatchEngine::quickestMateSecondsCapybara(const MatchPlayer& player,
   return bestRival;
 }
 
-const MatchPlayer* MatchEngine::shadowPressCapybara(bool home,
-                                                    const MatchPlayer& carrier,
-                                                    const MatchPlayer* teamPick)
+void MatchEngine::freshPressCallCapybara(bool home, const MatchPlayer& carrier)
 {
-  const Vector2F at = asVector(carrier.position);
   if (pressCommitsCapybara.size() != players.size())
   {
     pressCommitsCapybara.assign(players.size(), {});
@@ -3620,12 +3613,18 @@ const MatchPlayer* MatchEngine::shadowPressCapybara(bool home,
     }
     pressCarrierCapybara.at(side) = carrierId;
     pressSecondHolderCapybara.at(side) = {};
+    pressFirstHolderCapybara.at(side) = {};
     looseShadowSideStepCapybara.at(side) = 0;  // carried over once
   }
   pressShadowSideStepCapybara.at(side) = stepCounter;
+}
+
+void MatchEngine::shadowPressCapybara(bool home, const MatchPlayer& carrier)
+{
+  freshPressCallCapybara(home, carrier);
+  const Vector2F at = asVector(carrier.position);
   int mine = 0;
   int inDoubt = 0;
-  const MatchPlayer* mineWho = nullptr;
   for (const MatchPlayer& player : players)
   {
     if (!active(player) || player.isGoalkeeper || player.isHomeTeam != home)
@@ -3637,7 +3636,6 @@ const MatchPlayer* MatchEngine::shadowPressCapybara(bool home,
     if (call == LooseCallCapybara::MINE)
     {
       ++mine;
-      mineWho = &player;
     }
     else if (call == LooseCallCapybara::IN_DOUBT)
     {
@@ -3652,8 +3650,7 @@ const MatchPlayer* MatchEngine::shadowPressCapybara(bool home,
   }
   else if (mine == 1)
   {
-    ++(mineWho == teamPick ? stats.pressShadowAgree
-                           : stats.pressShadowWrongPlayer);
+    ++stats.pressShadowOne;
     if (inDoubt > 0)
     {
       ++stats.pressShadowWithDoubt;
@@ -3663,35 +3660,26 @@ const MatchPlayer* MatchEngine::shadowPressCapybara(bool home,
   {
     ++stats.pressShadowNobody;
   }
-  return mine == 1 ? mineWho : nullptr;
 }
 
-void MatchEngine::tallyWrongPressCallCapybara(float shadowSeconds,
-                                              float pickSeconds,
-                                              bool pickPressing)
+namespace
 {
-  constexpr float NEAR_TIE_SECONDS = 0.1F;
-  const float later = shadowSeconds - pickSeconds;
-  if (later < -NEAR_TIE_SECONDS)
+// The holder changes to `who` (1: from another player; a null is skipped).
+int holderChanged(std::uint32_t& holder, const MatchPlayer* who)
+{
+  const std::uint32_t id =
+      who != nullptr && who->player != nullptr ? who->player->getId() : 0U;
+  if (id == 0U)
   {
-    ++stats.pressWrongShadowFaster;
+    return 0;
   }
-  else if (later <= NEAR_TIE_SECONDS)
-  {
-    ++stats.pressWrongNearTie;
-  }
-  else
-  {
-    ++stats.pressWrongSlower;
-  }
-  if (pickPressing)
-  {
-    ++stats.pressWrongPickPressing;
-  }
+  const int switched = holder != 0U && holder != id ? 1 : 0;
+  holder = id;
+  return switched;
 }
+}  // namespace
 
-void MatchEngine::tallyPressGoersCapybara(bool home,
-                                          const MatchPlayer* teamPick)
+void MatchEngine::tallyPressGoersCapybara(bool home)
 {
   int goers = 0;
   const MatchPlayer* goer = nullptr;
@@ -3705,6 +3693,8 @@ void MatchEngine::tallyPressGoersCapybara(bool home,
     ++goers;
     goer = &player;
   }
+  stats.pressFirstSwitches += holderChanged(
+      pressFirstHolderCapybara.at(home ? 0 : 1), goers == 1 ? goer : nullptr);
   if (goers >= 2)
   {
     ++stats.pressGoSeveral;
@@ -3713,17 +3703,9 @@ void MatchEngine::tallyPressGoersCapybara(bool home,
   {
     ++stats.pressGoNone;
   }
-  else if (goer == teamPick)
-  {
-    ++stats.pressGoAgree;
-  }
   else
   {
-    ++stats.pressGoOther;
-    if (teamPick != nullptr && teamPick->intent == PlayerIntent::PRESS_BALL)
-    {
-      ++stats.pressGoOtherPickPressing;
-    }
+    ++stats.pressGoOne;
   }
 }
 
@@ -3733,6 +3715,35 @@ bool MatchEngine::pressGoesCapybara(std::size_t index) const
   return active(player) && !player.isGoalkeeper &&
          pressCallsNowCapybara.at(index) != LooseCallCapybara::NOT_MINE &&
          !pressCommitsCapybara.at(index).standsDown;
+}
+
+MatchEngine::PressJobsCapybara MatchEngine::pressJobsCapybara(
+    const MatchPlayer& player, Vector2F at) const
+{
+  const PressSecondCapybara call = pressSecondCallCapybara(player, at);
+  PressJobsCapybara result{
+      .presses = pressGoesCapybara(playerIndexCapybara(player)),
+      .second = call == PressSecondCapybara::STOOD_DOWN ||
+                call == PressSecondCapybara::MINE,
+      .firstMan = nullptr};
+  // The first man, for the side a second man closes from: the quickest of
+  // those going (rough look).
+  float quickest = std::numeric_limits<float>::max();
+  for (std::size_t index = 0; index < players.size(); ++index)
+  {
+    const MatchPlayer& mate = players.at(index);
+    if (mate.isHomeTeam != player.isHomeTeam || !pressGoesCapybara(index))
+    {
+      continue;
+    }
+    const float seconds = roughSecondsCapybara(mate, at);
+    if (seconds < quickest)
+    {
+      quickest = seconds;
+      result.firstMan = &mate;
+    }
+  }
+  return result;
 }
 
 MatchEngine::PressSecondCapybara MatchEngine::pressSecondCallCapybara(
@@ -3777,37 +3788,14 @@ MatchEngine::PressSecondCapybara MatchEngine::pressSecondCallCapybara(
   return PressSecondCapybara::NOT_MINE;
 }
 
-void MatchEngine::tallyPressSecondCapybara(
-    const MatchPlayer& carrier, std::span<MatchPlayer* const, 2> teamPair,
-    const MatchPlayer* coverOutlet, float pressing,
-    std::span<const PreciseMeetCapybara> precise)
+void MatchEngine::tallyPressSecondCapybara(const MatchPlayer& carrier,
+                                           const MatchPlayer* coverOutlet,
+                                           float pressing)
 {
-  const MatchPlayer* teamSecond = teamPair[1];
-  if (teamSecond == nullptr)
-  {
-    return;
-  }
-  const bool home = teamSecond->isHomeTeam;
+  const bool home = !carrier.isHomeTeam;
   const Vector2F at = asVector(carrier.position);
-  // Today's opening: the order, else the pressing slider; today's order.
-  const bool doubling =
-      doubleUpPointCapybara(*teamSecond, carrier, teamPair[0]).has_value();
-  if (!doubling && pressing <= MatchTuning::Shape::COVER_PRESS_MINIMUM)
-  {
-    return;
-  }
   ++stats.pressSecondChecks;
-  if (doubling)
-  {
-    ++stats.pressSecondDoubleUp;
-  }
-  else
-  {
-    ++(coverOutlet != nullptr ? stats.pressSecondBlockLane
-                              : stats.pressSecondCover);
-  }
   const PressSecondsCapybara calls = pressSecondsCapybara(home, at);
-  const bool several = calls.goers >= 2;
   if (calls.seconds >= 2)
   {
     ++stats.pressSecondSeveral;
@@ -3816,23 +3804,38 @@ void MatchEngine::tallyPressSecondCapybara(
   {
     stats.pressSecondWithDoubt += calls.inDoubt ? 1 : 0;
     stats.pressSecondStoodDown += calls.stoodDown ? 1 : 0;
-    tallyOneSecondCapybara(calls.second,
-                           calls.goers == 1 ? calls.goer : SIZE_MAX, at,
-                           teamPair, precise);
+    // The job his frame opens: the order, else the pressing slider.
+    const MatchPlayer& second = players.at(calls.second);
+    const PressJobsCapybara own = pressJobsCapybara(second, at);
+    if (doubleUpPointCapybara(second, carrier, own.firstMan).has_value())
+    {
+      ++stats.pressSecondDoubleUp;
+    }
+    else if (pressing > MatchTuning::Shape::COVER_PRESS_MINIMUM)
+    {
+      ++(coverOutlet != nullptr ? stats.pressSecondBlockLane
+                                : stats.pressSecondCover);
+    }
+    else
+    {
+      ++stats.pressSecondNoJob;
+    }
+    if (!calls.stoodDown)
+    {
+      tallyNearestSecondCapybara(calls.second, at);
+    }
   }
-  else if (several)
+  else if (calls.goers >= 2)
   {
     ++stats.pressSecondHeld;
-    stats.pressSecondHeldTeamGoing +=
-        pressGoesCapybara(playerIndexCapybara(*teamSecond)) ? 1 : 0;
   }
   else
   {
     ++stats.pressSecondNone;
   }
-  tallySecondSwitchesCapybara(
-      home, calls.seconds == 1 ? &players.at(calls.second) : nullptr,
-      teamSecond);
+  stats.pressSecondSwitches +=
+      holderChanged(pressSecondHolderCapybara.at(home ? 0 : 1),
+                    calls.seconds == 1 ? &players.at(calls.second) : nullptr);
 }
 
 MatchEngine::PressSecondsCapybara MatchEngine::pressSecondsCapybara(bool home,
@@ -3866,84 +3869,8 @@ MatchEngine::PressSecondsCapybara MatchEngine::pressSecondsCapybara(bool home,
   return result;
 }
 
-void MatchEngine::tallySecondSwitchesCapybara(bool home,
-                                              const MatchPlayer* shadowSecond,
-                                              const MatchPlayer* teamSecond)
-{
-  // How often the job changes hands while one opponent has the ball.
-  const auto changed = [](std::uint32_t& holder, const MatchPlayer* who)
-  {
-    const std::uint32_t id =
-        who != nullptr && who->player != nullptr ? who->player->getId() : 0U;
-    if (id == 0U)
-    {
-      return 0;
-    }
-    const int switched = holder != 0U && holder != id ? 1 : 0;
-    holder = id;
-    return switched;
-  };
-  auto& [shadowHolder, teamHolder] = pressSecondHolderCapybara.at(home ? 0 : 1);
-  stats.pressSecondSwitches += changed(shadowHolder, shadowSecond);
-  stats.pressSecondTeamSwitches += changed(teamHolder, teamSecond);
-}
-
-void MatchEngine::tallyOneSecondCapybara(
-    std::size_t second, std::size_t goer, Vector2F carrierAt,
-    std::span<MatchPlayer* const, 2> teamPair,
-    std::span<const PreciseMeetCapybara> precise)
-{
-  const MatchPlayer& who = players.at(second);
-  const MatchPlayer* teamFirst = teamPair[0];
-  const MatchPlayer* teamSecond = teamPair[1];
-  const bool agree = &who == teamSecond;
-  const bool stoodDown = pressCommitsCapybara.at(second).standsDown;
-  if (agree)
-  {
-    ++stats.pressSecondAgree;
-    stats.pressSecondStoodDownAgree += stoodDown ? 1 : 0;
-  }
-  else if (&who == teamFirst)
-  {
-    // The team's first presser: is the team's second the one going?
-    ++stats.pressSecondTeamFirst;
-    stats.pressSecondSwapped +=
-        goer != SIZE_MAX && &players.at(goer) == teamSecond ? 1 : 0;
-  }
-  else
-  {
-    ++stats.pressSecondOther;
-    constexpr float NEAR_TIE_SECONDS = 0.1F;
-    const float later = precise[second].seconds -
-                        precise[playerIndexCapybara(*teamSecond)].seconds;
-    if (later < -NEAR_TIE_SECONDS)
-    {
-      ++stats.pressSecondOtherFaster;
-    }
-    else if (later <= NEAR_TIE_SECONDS)
-    {
-      ++stats.pressSecondOtherNearTie;
-    }
-    else
-    {
-      ++stats.pressSecondOtherSlower;
-      stats.pressSecondOtherSlowerStoodDown += stoodDown ? 1 : 0;
-    }
-  }
-  if (goer != SIZE_MAX && &players.at(goer) == teamFirst)
-  {
-    ++stats.pressSecondSameFirst;
-    stats.pressSecondSameFirstAgree += agree ? 1 : 0;
-  }
-  if (!stoodDown)
-  {
-    tallyNearestSecondCapybara(second, carrierAt, teamSecond);
-  }
-}
-
 void MatchEngine::tallyNearestSecondCapybara(std::size_t second,
-                                             Vector2F carrierAt,
-                                             const MatchPlayer* teamSecond)
+                                             Vector2F carrierAt)
 {
   // The plan's wording, the nearest: is he the nearest of those not going?
   const MatchPlayer& who = players.at(second);
@@ -3961,10 +3888,7 @@ void MatchEngine::tallyNearestSecondCapybara(std::size_t second,
     }
   }
   ++stats.pressSecondOwnCall;
-  stats.pressSecondOwnCallAgree += &who == teamSecond ? 1 : 0;
   stats.pressSecondIsNearest += nearestIndex == second ? 1 : 0;
-  stats.pressSecondNearestAgree +=
-      &players.at(nearestIndex) == teamSecond ? 1 : 0;
 }
 
 void MatchEngine::notePressSecondCapybara(const MatchPlayer& player,
@@ -5007,19 +4931,6 @@ float MatchEngine::tightMarkPenaltyCapybara(const MatchPlayer& receiver) const
     }
   }
   return 0.0F;
-}
-
-[[gnu::always_inline]] inline float MatchEngine::pressEagernessCapybara(
-    const MatchPlayer& candidate, const MatchPlayer* carrier) const
-{
-  if ((carrier == nullptr) || carrier->isHomeTeam == candidate.isHomeTeam)
-  {
-    return 0.0F;
-  }
-  // A rousing talk sends the side after the ball sooner (a flat one later).
-  return (roleProfileOf(candidate).pressBias *
-          TacticsTuning::PRESS_BIAS_SECONDS) +
-         (talkSwing(candidate.isHomeTeam) * TacticsTuning::TALK_PRESS_SECONDS);
 }
 
 float MatchEngine::engageBoostCapybara(const MatchPlayer& defender,
