@@ -11,10 +11,10 @@
 
 #include <algorithm>
 #include <array>
-#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <format>
 #include <map>
 #include <memory>
@@ -362,7 +362,9 @@ CalibrationTotals runCalibration(const Team& home, const Team& away,
                                  MatchFidelity fidelity = MatchFidelity::FULL)
 {
   CalibrationTotals totals;
-  const auto started = std::chrono::steady_clock::now();
+  // Processor time, not wall time: the speed check below must not fail
+  // because other tests share the machine.
+  const std::clock_t started = std::clock();
   for (int index = 0; index < matches; ++index)
   {
     MatchEngine engine(home.getLineup(), away.getLineup(), home.getStrategy(),
@@ -372,8 +374,7 @@ CalibrationTotals runCalibration(const Team& home, const Team& away,
     accumulate(totals, engine);
   }
   totals.seconds =
-      std::chrono::duration<double>(std::chrono::steady_clock::now() - started)
-          .count();
+      static_cast<double>(std::clock() - started) / CLOCKS_PER_SEC;
   return totals;
 }
 
