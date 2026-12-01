@@ -112,11 +112,12 @@ std::filesystem::path createToolDirectory(const char* category,
   const auto base =
       RuntimePaths::preferenceRoot("FootballManagementTools") / category;
   std::filesystem::create_directories(base);
-  const auto stamp = std::chrono::steady_clock::now().time_since_epoch().count();
+  const auto stamp =
+      std::chrono::steady_clock::now().time_since_epoch().count();
   for (unsigned attempt = 0; attempt < 100; ++attempt)
   {
-    const auto path = base / std::format("{}-{}-{}-{}", prefix, processId(),
-                                         stamp, attempt);
+    const auto path =
+        base / std::format("{}-{}-{}-{}", prefix, processId(), stamp, attempt);
 #if defined(_WIN32)
     if (std::filesystem::create_directory(path)) return path;
 #else
@@ -174,7 +175,8 @@ ScratchDirectory::~ScratchDirectory()
   std::filesystem::remove_all(path, error);
 }
 
-std::filesystem::path RuntimePaths::createToolOutputDirectory(const char* prefix)
+std::filesystem::path RuntimePaths::createToolOutputDirectory(
+    const char* prefix)
 {
   return createToolDirectory("output", prefix);
 }

@@ -100,10 +100,7 @@ bool isIsoDate(const std::string& argument)
 // before that carry finished text ("€1.25M"), which is left as it is.
 std::string expandMoney(const std::string& argument)
 {
-  static constexpr std::string_view EURO =
-      "\x{E2}"
-      "\x{82}"
-      "\x{AC}";
+  static constexpr std::string_view EURO = "\xE2\x82\xAC";
   std::size_t found = argument.find(EURO);
   if (found == std::string::npos) return argument;
   std::string result;
@@ -292,11 +289,7 @@ std::string localizedDate(const std::string& text)
 
 std::string formatMoney(std::int64_t amount)
 {
-  return std::format("{}{}",
-                     "\x{E2}"
-                     "\x{82}"
-                     "\x{AC}",
-                     amount);
+  return std::format("{}{}", "\xE2\x82\xAC", amount);
 }
 
 std::string InboxMessage::formatTitle() const
