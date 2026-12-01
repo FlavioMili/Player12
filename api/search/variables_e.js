@@ -186,6 +186,6 @@ var searchData=
   ['number_5flocale_183',['number_locale',['../classLanguageManager.html#aaed921ea7eecca0271059e999bb794b7',1,'LanguageManager']]],
   ['number_5fshare_184',['NUMBER_SHARE',['../structMatchRender2DTuning_1_1Token.html#a652ef83d56c07b7e1525904f241870c4',1,'MatchRender2DTuning::Token']]],
   ['numbercolors_185',['numberColors',['../structMatchRenderer3D_1_1State.html#ad5caf5408aa7f43131de36918d897e2d',1,'MatchRenderer3D::State']]],
-  ['numbers_186',['numbers',['../classMatchShirtNumbers.html#afd6a824fc622523b8151bfd22db0204a',1,'MatchShirtNumbers::NUMBERS'],['../structMatchRenderer2D_1_1State.html#a3de207417058e2bc58faa2d4ee774f50',1,'MatchRenderer2D::State::numbers'],['../structMatchRenderer3D_1_1State.html#afad19690a2d152de42d650b1b5398e4f',1,'MatchRenderer3D::State::numbers']]],
+  ['numbers_186',['numbers',['../structMatchRenderer2D_1_1State.html#a3de207417058e2bc58faa2d4ee774f50',1,'MatchRenderer2D::State::numbers'],['../structMatchRenderer3D_1_1State.html#afad19690a2d152de42d650b1b5398e4f',1,'MatchRenderer3D::State::numbers'],['../classMatchShirtNumbers.html#afd6a824fc622523b8151bfd22db0204a',1,'MatchShirtNumbers::NUMBERS']]],
   ['numerical_5fedge_5fper_5fplayer_187',['NUMERICAL_EDGE_PER_PLAYER',['../structMatchTuning_1_1Rules.html#a8ebe4746b7ce765c7a4ae768fa849136',1,'MatchTuning::Rules']]]
 ];

@@ -9,6 +9,7 @@ var stories_8h =
     [ "StoryDayContext", "structStoryDayContext.html", "structStoryDayContext" ],
     [ "StoryState", "structStoryState.html", "structStoryState" ],
     [ "StoryEngine", "classStoryEngine.html", "classStoryEngine" ],
+    [ "StoryEngine::DilemmaCandidate", "structStoryEngine_1_1DilemmaCandidate.html", "structStoryEngine_1_1DilemmaCandidate" ],
     [ "StoryKind", "stories_8h.html#a57dc725ce2aabeb226169f6518cb002a", [
       [ "Debut", "stories_8h.html#a57dc725ce2aabeb226169f6518cb002aa746515c6286b4309778536fea44401d1", null ],
       [ "Breakout", "stories_8h.html#a57dc725ce2aabeb226169f6518cb002aa26ae749644663c649950cd240b55236f", null ],

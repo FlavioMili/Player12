@@ -408,6 +408,7 @@ var annotated_dup =
     [ "DrawCeremony", "structDrawCeremony.html", "structDrawCeremony" ],
     [ "DrawCeremonyDialog", "classDrawCeremonyDialog.html", "classDrawCeremonyDialog" ],
     [ "DrawReveal", "structDrawReveal.html", "structDrawReveal" ],
+    [ "DrawRng", "classDrawRng.html", "classDrawRng" ],
     [ "DressingRoom", "structDressingRoom.html", "structDressingRoom" ],
     [ "Drill", "classDrill.html", "classDrill" ],
     [ "DrillMeasure", "classDrillMeasure.html", "classDrillMeasure" ],

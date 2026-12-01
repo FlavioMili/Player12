@@ -205,9 +205,9 @@ Enumerations</h2></td></tr>
  }</td></tr>
 <tr class="memdesc:a958a12af689f56faf4a5e771f2c08c15"><td class="mdescLeft">&#160;</td><td class="mdescRight">Recommendation grade of a report (values are persisted).  <a href="scouting_8h.html#a958a12af689f56faf4a5e771f2c08c15">More...</a><br /></td></tr>
 <tr class="separator:a958a12af689f56faf4a5e771f2c08c15"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:aff3a7cab60ca5402167f6f06c843a384" id="r_aff3a7cab60ca5402167f6f06c843a384"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384">ShortlistFlag</a> : std::uint8_t { <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384af4d6fa618afb86eeef4fac1676a91a8c">SHORTLIST_LISTED</a> = 0x01
-, <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384ab3c110c5b98dbe1d72d6102136b66872">SHORTLIST_EXPIRING</a> = 0x02
-, <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a82a676fbb18baf6301c150fb67341243">SHORTLIST_INJURED</a> = 0x04
+<tr class="memitem:aff3a7cab60ca5402167f6f06c843a384" id="r_aff3a7cab60ca5402167f6f06c843a384"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384">ShortlistFlag</a> : std::uint8_t { <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a525c60bc5b6fc463f44f887863122fa4">Listed</a> = 0x01
+, <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a5ed8e32f10a404fcc8598cd30a2d2063">Expiring</a> = 0x02
+, <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384aa3d6f367c5127b11d0c795964fbbfa5a">Injured</a> = 0x04
  }</td></tr>
 <tr class="memdesc:aff3a7cab60ca5402167f6f06c843a384"><td class="mdescLeft">&#160;</td><td class="mdescRight">Status bits of a shortlisted player (values are persisted).  <a href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384">More...</a><br /></td></tr>
 <tr class="separator:aff3a7cab60ca5402167f6f06c843a384"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -437,18 +437,26 @@ Variables</h2></td></tr>
 
 <div class="memitem">
 <div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">enum <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384">ShortlistFlag</a> : std::uint8_t</td>
+          <td class="memname">enum class <a class="el" href="scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384">ShortlistFlag</a> : std::uint8_t</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">strong</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 <p>Status bits of a shortlisted player (values are persisted). </p>
 <table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aff3a7cab60ca5402167f6f06c843a384af4d6fa618afb86eeef4fac1676a91a8c" name="aff3a7cab60ca5402167f6f06c843a384af4d6fa618afb86eeef4fac1676a91a8c"></a>SHORTLIST_LISTED&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="aff3a7cab60ca5402167f6f06c843a384ab3c110c5b98dbe1d72d6102136b66872" name="aff3a7cab60ca5402167f6f06c843a384ab3c110c5b98dbe1d72d6102136b66872"></a>SHORTLIST_EXPIRING&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="aff3a7cab60ca5402167f6f06c843a384a82a676fbb18baf6301c150fb67341243" name="aff3a7cab60ca5402167f6f06c843a384a82a676fbb18baf6301c150fb67341243"></a>SHORTLIST_INJURED&#160;</td><td class="fielddoc"></td></tr>
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aff3a7cab60ca5402167f6f06c843a384a525c60bc5b6fc463f44f887863122fa4" name="aff3a7cab60ca5402167f6f06c843a384a525c60bc5b6fc463f44f887863122fa4"></a>Listed&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aff3a7cab60ca5402167f6f06c843a384a5ed8e32f10a404fcc8598cd30a2d2063" name="aff3a7cab60ca5402167f6f06c843a384a5ed8e32f10a404fcc8598cd30a2d2063"></a>Expiring&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aff3a7cab60ca5402167f6f06c843a384aa3d6f367c5127b11d0c795964fbbfa5a" name="aff3a7cab60ca5402167f6f06c843a384aa3d6f367c5127b11d0c795964fbbfa5a"></a>Injured&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
 </div>

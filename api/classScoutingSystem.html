@@ -248,6 +248,12 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:ac4dd531299d39f7206bdafc816877502"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a817f3684a880d8c7d56d3d73e49c466c" id="r_a817f3684a880d8c7d56d3d73e49c466c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a817f3684a880d8c7d56d3d73e49c466c">anyFocusMatches</a> (const <a class="el" href="structScoutedPlayerRow.html">ScoutedPlayerRow</a> &amp;<a class="el" href="classScoutingSystem.html#a543a848e26f8c3a1796d485a189c92f0">row</a>) const</td></tr>
 <tr class="separator:a817f3684a880d8c7d56d3d73e49c466c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab1efa5411623c73f32270ab68ba80ce1" id="r_ab1efa5411623c73f32270ab68ba80ce1"><td class="memItemLeft" align="right" valign="top">std::vector&lt; float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ab1efa5411623c73f32270ab68ba80ce1">coverageWeights</a> (const std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt; &amp;candidates, const std::array&lt; float, <a class="el" href="classScoutingSystem.html#af7e5cd2b3eb34c0e69a72faf5c524715">ROLE_COUNT</a> &gt; &amp;best_own) const</td></tr>
+<tr class="separator:ab1efa5411623c73f32270ab68ba80ce1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acbe3a84f9382e4f7c803b3884ad26f04" id="r_acbe3a84f9382e4f7c803b3884ad26f04"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#acbe3a84f9382e4f7c803b3884ad26f04">observeCoveragePick</a> (<a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, float multiplier, std::vector&lt; <a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a> &gt; &amp;leagues_seen)</td></tr>
+<tr class="separator:acbe3a84f9382e4f7c803b3884ad26f04"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad1e38e844b2c6c7f480c848af3035822" id="r_ad1e38e844b2c6c7f480c848af3035822"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ad1e38e844b2c6c7f480c848af3035822">fileCoverageReport</a> (<a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, std::int32_t ordinal, int &amp;reports_today, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:ad1e38e844b2c6c7f480c848af3035822"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7ca1c1fe2895ee19ee1b32753e4f8ae0" id="r_a7ca1c1fe2895ee19ee1b32753e4f8ae0"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a7ca1c1fe2895ee19ee1b32753e4f8ae0">worldCountries</a> () const</td></tr>
 <tr class="separator:a7ca1c1fe2895ee19ee1b32753e4f8ae0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac65595a5ce313dc217bb3584d352ae9c" id="r_ac65595a5ce313dc217bb3584d352ae9c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ac65595a5ce313dc217bb3584d352ae9c">ensureExpertise</a> ()</td></tr>
@@ -274,6 +280,10 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a0ba7210563aab71dd55a8498778eee28"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab6ea2cbcaf13b10efa0393b3f958a337" id="r_ab6ea2cbcaf13b10efa0393b3f958a337"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ab6ea2cbcaf13b10efa0393b3f958a337">finishAssignment</a> (<a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:ab6ea2cbcaf13b10efa0393b3f958a337"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aba47ec8431d3c07232844e10600818e2" id="r_aba47ec8431d3c07232844e10600818e2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#aba47ec8431d3c07232844e10600818e2">finishPlayerAssignment</a> (<a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:aba47ec8431d3c07232844e10600818e2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae97ffe0e88219f0de445aadcb375624f" id="r_ae97ffe0e88219f0de445aadcb375624f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ae97ffe0e88219f0de445aadcb375624f">finishCoverageAssignment</a> (const <a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox) const</td></tr>
+<tr class="separator:ae97ffe0e88219f0de445aadcb375624f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a16110e64a511a481d4e192e588091751" id="r_a16110e64a511a481d4e192e588091751"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a16110e64a511a481d4e192e588091751">checkShortlist</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:a16110e64a511a481d4e192e588091751"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2048af44a4cdd6ec1af7448dbf6970ca" id="r_a2048af44a4cdd6ec1af7448dbf6970ca"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a2048af44a4cdd6ec1af7448dbf6970ca">pruneHistory</a> ()</td></tr>
@@ -732,6 +742,42 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ab1efa5411623c73f32270ab68ba80ce1" name="ab1efa5411623c73f32270ab68ba80ce1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab1efa5411623c73f32270ab68ba80ce1">&#9670;&#160;</a></span>coverageWeights()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; float &gt; ScoutingSystem::coverageWeights </td>
+          <td>(</td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>candidates</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::array&lt; float, <a class="el" href="classScoutingSystem.html#af7e5cd2b3eb34c0e69a72faf5c524715">ROLE_COUNT</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>best_own</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a2d4fafeeab85faa281569032d469a591" name="a2d4fafeeab85faa281569032d469a591"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2d4fafeeab85faa281569032d469a591">&#9670;&#160;</a></span>defaultScouts()</h2>
 
@@ -1080,6 +1126,72 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ad1e38e844b2c6c7f480c848af3035822" name="ad1e38e844b2c6c7f480c848af3035822"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad1e38e844b2c6c7f480c848af3035822">&#9670;&#160;</a></span>fileCoverageReport()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ScoutingSystem::fileCoverageReport </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;&#160;</td>
+          <td class="paramname"><em>assignment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;&#160;</td>
+          <td class="paramname"><em>scout</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::int32_t&#160;</td>
+          <td class="paramname"><em>ordinal</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int &amp;&#160;</td>
+          <td class="paramname"><em>reports_today</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a0ba7210563aab71dd55a8498778eee28" name="a0ba7210563aab71dd55a8498778eee28"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0ba7210563aab71dd55a8498778eee28">&#9670;&#160;</a></span>fileReport()</h2>
 
@@ -1174,6 +1286,102 @@ Static Private Attributes</h2></td></tr>
           <td>(</td>
           <td class="paramtype"><a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;&#160;</td>
           <td class="paramname"><em>assignment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae97ffe0e88219f0de445aadcb375624f" name="ae97ffe0e88219f0de445aadcb375624f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae97ffe0e88219f0de445aadcb375624f">&#9670;&#160;</a></span>finishCoverageAssignment()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ScoutingSystem::finishCoverageAssignment </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;&#160;</td>
+          <td class="paramname"><em>assignment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;&#160;</td>
+          <td class="paramname"><em>scout</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aba47ec8431d3c07232844e10600818e2" name="aba47ec8431d3c07232844e10600818e2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aba47ec8431d3c07232844e10600818e2">&#9670;&#160;</a></span>finishPlayerAssignment()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ScoutingSystem::finishPlayerAssignment </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;&#160;</td>
+          <td class="paramname"><em>assignment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;&#160;</td>
+          <td class="paramname"><em>scout</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -1671,6 +1879,60 @@ Static Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Adds observation (diminishing returns towards the cap). </p>
+
+</div>
+</div>
+<a id="acbe3a84f9382e4f7c803b3884ad26f04" name="acbe3a84f9382e4f7c803b3884ad26f04"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acbe3a84f9382e4f7c803b3884ad26f04">&#9670;&#160;</a></span>observeCoveragePick()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ScoutingSystem::observeCoveragePick </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;&#160;</td>
+          <td class="paramname"><em>assignment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;&#160;</td>
+          <td class="paramname"><em>scout</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>multiplier</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>leagues_seen</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>

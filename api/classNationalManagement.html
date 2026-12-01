@@ -166,6 +166,10 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a3933ce6867fcf93ac86c3a33d808bf5a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a70f64029f5f4dfe75983bebf1afae38b" id="r_a70f64029f5f4dfe75983bebf1afae38b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalManagement.html#a70f64029f5f4dfe75983bebf1afae38b">handleFinals</a> (const <a class="el" href="structNationalManagement_1_1QueuedFinals.html">QueuedFinals</a> &amp;queued, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classNationalTeams.html">NationalTeams</a> &amp;teams, <a class="el" href="classManagerCareer.html">ManagerCareer</a> &amp;career, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox, <a class="el" href="structNationalDayEvents.html">NationalDayEvents</a> &amp;events)</td></tr>
 <tr class="separator:a70f64029f5f4dfe75983bebf1afae38b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae8cc695644fa050cab761bd6bd24481d" id="r_ae8cc695644fa050cab761bd6bd24481d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalManagement.html#ae8cc695644fa050cab761bd6bd24481d">handleQualificationFinals</a> (const <a class="el" href="structNationalManagement_1_1QueuedFinals.html">QueuedFinals</a> &amp;queued, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const std::vector&lt; <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> &gt; &amp;ranking, <a class="el" href="classNationalTeams.html">NationalTeams</a> &amp;teams, <a class="el" href="classManagerCareer.html">ManagerCareer</a> &amp;career, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox, <a class="el" href="structNationalDayEvents.html">NationalDayEvents</a> &amp;events)</td></tr>
+<tr class="separator:ae8cc695644fa050cab761bd6bd24481d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a665eecdd62cdde9c9ebe972b3d37a180" id="r_a665eecdd62cdde9c9ebe972b3d37a180"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalManagement.html#a665eecdd62cdde9c9ebe972b3d37a180">handleDecidedFinals</a> (const <a class="el" href="structNationalManagement_1_1QueuedFinals.html">QueuedFinals</a> &amp;queued, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classManagerCareer.html">ManagerCareer</a> &amp;career, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a665eecdd62cdde9c9ebe972b3d37a180"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a67b2bbcbe45fba73a0688a25a7558153" id="r_a67b2bbcbe45fba73a0688a25a7558153"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalManagement.html#a67b2bbcbe45fba73a0688a25a7558153">fillVacancies</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classNationalTeams.html">NationalTeams</a> &amp;teams)</td></tr>
 <tr class="separator:a67b2bbcbe45fba73a0688a25a7558153"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6048c1320e11b6037d8b1aaaf2909622" id="r_a6048c1320e11b6037d8b1aaaf2909622"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalManagement.html#a6048c1320e11b6037d8b1aaaf2909622">processApplications</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const <a class="el" href="classNationalTeams.html">NationalTeams</a> &amp;teams, const <a class="el" href="structManagerProfile.html">ManagerProfile</a> &amp;profile, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox, <a class="el" href="structNationalDayEvents.html">NationalDayEvents</a> &amp;events)</td></tr>
@@ -672,6 +676,54 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a665eecdd62cdde9c9ebe972b3d37a180" name="a665eecdd62cdde9c9ebe972b3d37a180"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a665eecdd62cdde9c9ebe972b3d37a180">&#9670;&#160;</a></span>handleDecidedFinals()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void NationalManagement::handleDecidedFinals </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structNationalManagement_1_1QueuedFinals.html">QueuedFinals</a> &amp;&#160;</td>
+          <td class="paramname"><em>queued</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classManagerCareer.html">ManagerCareer</a> &amp;&#160;</td>
+          <td class="paramname"><em>career</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a70f64029f5f4dfe75983bebf1afae38b" name="a70f64029f5f4dfe75983bebf1afae38b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a70f64029f5f4dfe75983bebf1afae38b">&#9670;&#160;</a></span>handleFinals()</h2>
 
@@ -692,6 +744,72 @@ Private Attributes</h2></td></tr>
           <td></td>
           <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
           <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classNationalTeams.html">NationalTeams</a> &amp;&#160;</td>
+          <td class="paramname"><em>teams</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classManagerCareer.html">ManagerCareer</a> &amp;&#160;</td>
+          <td class="paramname"><em>career</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structNationalDayEvents.html">NationalDayEvents</a> &amp;&#160;</td>
+          <td class="paramname"><em>events</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae8cc695644fa050cab761bd6bd24481d" name="ae8cc695644fa050cab761bd6bd24481d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae8cc695644fa050cab761bd6bd24481d">&#9670;&#160;</a></span>handleQualificationFinals()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void NationalManagement::handleQualificationFinals </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structNationalManagement_1_1QueuedFinals.html">QueuedFinals</a> &amp;&#160;</td>
+          <td class="paramname"><em>queued</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>ranking</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>

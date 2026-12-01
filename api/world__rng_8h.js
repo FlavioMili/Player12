@@ -1,6 +1,7 @@
 var world__rng_8h =
 [
     [ "WorldRng", "classWorldRng.html", "classWorldRng" ],
+    [ "DrawRng", "classDrawRng.html", "classDrawRng" ],
     [ "PortableRandom::FullRangeEngine", "conceptPortableRandom_1_1FullRangeEngine.html", null ],
     [ "RngDomain", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407", [
       [ "Generation", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407ae6a79fd88002d4fee9127308718ffa03", null ],

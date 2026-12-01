@@ -135,6 +135,8 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTransferMarketScene_1_1OfferDialog.html">OfferDialog</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTransferMarketScene_1_1OfferFigures.html">OfferFigures</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTransferMarketScene_1_1OfferRow.html">OfferRow</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTransferMarketScene_1_1ReleaseDialog.html">ReleaseDialog</a></td></tr>
@@ -267,6 +269,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a8916ddd2da952d28170b36297464772e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa2bf495d491a1914ce1254c762efac65" id="r_aa2bf495d491a1914ce1254c762efac65"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#aa2bf495d491a1914ce1254c762efac65">searchRows</a> (<a class="el" href="structScoutSearchFilter.html">ScoutSearchFilter</a> search, bool affordable) const</td></tr>
 <tr class="separator:aa2bf495d491a1914ce1254c762efac65"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a4c217df2dbd3a1cd4fa0e22944db911a" id="r_a4c217df2dbd3a1cd4fa0e22944db911a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a4c217df2dbd3a1cd4fa0e22944db911a">appendSearchResults</a> (std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;rows, const <a class="el" href="structScoutSearchFilter.html">ScoutSearchFilter</a> &amp;search, bool exclude_free_agents) const</td></tr>
+<tr class="separator:a4c217df2dbd3a1cd4fa0e22944db911a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae589d5909f5f2403d92d85ecede17135" id="r_ae589d5909f5f2403d92d85ecede17135"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ae589d5909f5f2403d92d85ecede17135">refreshShortlist</a> ()</td></tr>
 <tr class="separator:ae589d5909f5f2403d92d85ecede17135"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8cded9fff47bb7c45732989df3276822" id="r_a8cded9fff47bb7c45732989df3276822"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a8cded9fff47bb7c45732989df3276822">refreshSquad</a> ()</td></tr>
@@ -291,20 +295,54 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a5c1885bbcb78ea4ba4bc5eb8dcf3f43e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6c0a2cd5f83a816bf16ffad030ac2764" id="r_a6c0a2cd5f83a816bf16ffad030ac2764"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a6c0a2cd5f83a816bf16ffad030ac2764">renderFilters</a> ()</td></tr>
 <tr class="separator:a6c0a2cd5f83a816bf16ffad030ac2764"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acba800aaefc7a9bbac81f49e49b4848e" id="r_acba800aaefc7a9bbac81f49e49b4848e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#acba800aaefc7a9bbac81f49e49b4848e">renderRoleFilter</a> (bool &amp;changed)</td></tr>
+<tr class="separator:acba800aaefc7a9bbac81f49e49b4848e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab22b8d116904fc261f9b45f40a1a9051" id="r_ab22b8d116904fc261f9b45f40a1a9051"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ab22b8d116904fc261f9b45f40a1a9051">renderLeagueFilter</a> (bool &amp;changed)</td></tr>
+<tr class="separator:ab22b8d116904fc261f9b45f40a1a9051"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a99793fb08e20afbf05ebecd3d43c8df6" id="r_a99793fb08e20afbf05ebecd3d43c8df6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a99793fb08e20afbf05ebecd3d43c8df6">renderAvailabilityFilter</a> (bool &amp;changed)</td></tr>
+<tr class="separator:a99793fb08e20afbf05ebecd3d43c8df6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afdf51971312d748bbfb0cf8531a68503" id="r_afdf51971312d748bbfb0cf8531a68503"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#afdf51971312d748bbfb0cf8531a68503">renderContractFilter</a> ()</td></tr>
+<tr class="separator:afdf51971312d748bbfb0cf8531a68503"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa8b17b7e26be87ace7eb7ba339a4efb7" id="r_aa8b17b7e26be87ace7eb7ba339a4efb7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#aa8b17b7e26be87ace7eb7ba339a4efb7">renderAgeAndOverallFilters</a> (bool &amp;changed)</td></tr>
+<tr class="separator:aa8b17b7e26be87ace7eb7ba339a4efb7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa3aae1eba6ef96bf17717fa8b4299149" id="r_aa3aae1eba6ef96bf17717fa8b4299149"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#aa3aae1eba6ef96bf17717fa8b4299149">renderValueFilter</a> (bool &amp;changed)</td></tr>
+<tr class="separator:aa3aae1eba6ef96bf17717fa8b4299149"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7d8e45dbd2ec05367358985d40e56017" id="r_a7d8e45dbd2ec05367358985d40e56017"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a7d8e45dbd2ec05367358985d40e56017">renderBudgetFilters</a> (bool &amp;changed)</td></tr>
+<tr class="separator:a7d8e45dbd2ec05367358985d40e56017"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2de18e1aa2c6db1fea462a8d0361d01d" id="r_a2de18e1aa2c6db1fea462a8d0361d01d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a2de18e1aa2c6db1fea462a8d0361d01d">renderTargetTable</a> (const char *<a class="el" href="world__combine_8cpp.html#adc55dd69222e8df5ce95f8ee48a09716">id</a>, const std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;rows, std::vector&lt; size_t &gt; &amp;visible, <a class="el" href="structTransferMarketScene_1_1SortState.html">SortState</a> &amp;sort)</td></tr>
 <tr class="separator:a2de18e1aa2c6db1fea462a8d0361d01d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5b6dbc4588aeedaffc899cbc6be368c5" id="r_a5b6dbc4588aeedaffc899cbc6be368c5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a5b6dbc4588aeedaffc899cbc6be368c5">renderTargetHeader</a> (const std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;rows, std::vector&lt; size_t &gt; &amp;visible, <a class="el" href="structTransferMarketScene_1_1SortState.html">SortState</a> &amp;sort) const</td></tr>
+<tr class="separator:a5b6dbc4588aeedaffc899cbc6be368c5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2d99941dce21b3a3cb9ff44c9255a2b7" id="r_a2d99941dce21b3a3cb9ff44c9255a2b7"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a2d99941dce21b3a3cb9ff44c9255a2b7">renderTargetRows</a> (const std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;rows, std::vector&lt; size_t &gt; &amp;visible, uint32_t mask)</td></tr>
+<tr class="separator:a2d99941dce21b3a3cb9ff44c9255a2b7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a913df5178f00972412e2cc34b34a0938" id="r_a913df5178f00972412e2cc34b34a0938"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a913df5178f00972412e2cc34b34a0938">renderTargetRow</a> (const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;row, uint32_t mask)</td></tr>
+<tr class="separator:a913df5178f00972412e2cc34b34a0938"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab0f2e251951d821bb1b4fb10de324de0" id="r_ab0f2e251951d821bb1b4fb10de324de0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ab0f2e251951d821bb1b4fb10de324de0">renderTargetActions</a> (const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;row)</td></tr>
 <tr class="separator:ab0f2e251951d821bb1b4fb10de324de0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a63260031e03fe8c7c8b1f5c8a144447f" id="r_a63260031e03fe8c7c8b1f5c8a144447f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a63260031e03fe8c7c8b1f5c8a144447f">renderReleaseClauseAction</a> (const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;row, ImGuiSelectableFlags deal_flags)</td></tr>
+<tr class="separator:a63260031e03fe8c7c8b1f5c8a144447f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ace8b909c1a5c7cb524a4efc6478ed0ef" id="r_ace8b909c1a5c7cb524a4efc6478ed0ef"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ace8b909c1a5c7cb524a4efc6478ed0ef">renderHiddenTargetValues</a> (const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;row) const</td></tr>
 <tr class="separator:ace8b909c1a5c7cb524a4efc6478ed0ef"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a89ac1537ab770fb69f5b5995fbf65fc8" id="r_a89ac1537ab770fb69f5b5995fbf65fc8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a89ac1537ab770fb69f5b5995fbf65fc8">renderOffersTab</a> ()</td></tr>
 <tr class="separator:a89ac1537ab770fb69f5b5995fbf65fc8"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5846e98cecb2328ae7c5e63baafdef05" id="r_a5846e98cecb2328ae7c5e63baafdef05"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a5846e98cecb2328ae7c5e63baafdef05">renderIncomingOffers</a> ()</td></tr>
+<tr class="separator:a5846e98cecb2328ae7c5e63baafdef05"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5be8e86c754aeedbd60fee6673ed717a" id="r_a5be8e86c754aeedbd60fee6673ed717a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a5be8e86c754aeedbd60fee6673ed717a">renderIncomingOfferRow</a> (const <a class="el" href="structTransferMarketScene_1_1OfferRow.html">OfferRow</a> &amp;row, uint32_t mask, const <a class="el" href="structTheme_1_1Palette.html">Theme::Palette</a> &amp;palette, const char *negotiate, const char *view_talks)</td></tr>
+<tr class="separator:a5be8e86c754aeedbd60fee6673ed717a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a81eb7703e5b8d6fdeae35585941523ff" id="r_a81eb7703e5b8d6fdeae35585941523ff"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a81eb7703e5b8d6fdeae35585941523ff">renderTalksTable</a> ()</td></tr>
+<tr class="separator:a81eb7703e5b8d6fdeae35585941523ff"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afdeddc553aad0a443b1b02490b1d9d3a" id="r_afdeddc553aad0a443b1b02490b1d9d3a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#afdeddc553aad0a443b1b02490b1d9d3a">renderLoansTab</a> ()</td></tr>
 <tr class="separator:afdeddc553aad0a443b1b02490b1d9d3a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab810edeba81ce7ebbdcf68feefea5d6c" id="r_ab810edeba81ce7ebbdcf68feefea5d6c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ab810edeba81ce7ebbdcf68feefea5d6c">renderLoanRow</a> (const <a class="el" href="structTransferMarketScene_1_1LoanRow.html">LoanRow</a> &amp;row)</td></tr>
+<tr class="separator:ab810edeba81ce7ebbdcf68feefea5d6c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac9a3badb36a72ce29a6fd53d5f6410d7" id="r_ac9a3badb36a72ce29a6fd53d5f6410d7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ac9a3badb36a72ce29a6fd53d5f6410d7">renderSquadTab</a> ()</td></tr>
 <tr class="separator:ac9a3badb36a72ce29a6fd53d5f6410d7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aaed56d37336c56400b4a9bdfefa50f8c" id="r_aaed56d37336c56400b4a9bdfefa50f8c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#aaed56d37336c56400b4a9bdfefa50f8c">renderSquadRow</a> (const <a class="el" href="structTransferMarketScene_1_1SquadRow.html">SquadRow</a> &amp;row)</td></tr>
+<tr class="separator:aaed56d37336c56400b4a9bdfefa50f8c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab025566c6b60e60cdfa1c9a208d7a193" id="r_ab025566c6b60e60cdfa1c9a208d7a193"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ab025566c6b60e60cdfa1c9a208d7a193">renderHistoryTab</a> ()</td></tr>
 <tr class="separator:ab025566c6b60e60cdfa1c9a208d7a193"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aeadf66c8d35ede952a211fa1239b7a27" id="r_aeadf66c8d35ede952a211fa1239b7a27"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#aeadf66c8d35ede952a211fa1239b7a27">renderHistoryRow</a> (const <a class="el" href="structTransferMarketScene_1_1HistoryRow.html">HistoryRow</a> &amp;row, int line, const ImVec4 &amp;muted, const ImVec4 &amp;accent, const ImVec4 &amp;text)</td></tr>
+<tr class="separator:aeadf66c8d35ede952a211fa1239b7a27"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a075be1ac8b74a67b5ea43b4717f8b970" id="r_a075be1ac8b74a67b5ea43b4717f8b970"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a075be1ac8b74a67b5ea43b4717f8b970">openOfferDialog</a> (const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;row)</td></tr>
 <tr class="separator:a075be1ac8b74a67b5ea43b4717f8b970"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a99b3f28104817951076873d8089e01b0" id="r_a99b3f28104817951076873d8089e01b0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a99b3f28104817951076873d8089e01b0">openContractDialog</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
@@ -313,8 +351,18 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a3348ff58d533443e680db54171267f89"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad1bbc220b7e0a476521f23764df19208" id="r_ad1bbc220b7e0a476521f23764df19208"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ad1bbc220b7e0a476521f23764df19208">renderOfferDialog</a> ()</td></tr>
 <tr class="separator:ad1bbc220b7e0a476521f23764df19208"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a37112220faf4094a9e45c60f7b98ca59" id="r_a37112220faf4094a9e45c60f7b98ca59"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a37112220faf4094a9e45c60f7b98ca59">renderOfferTermsColumn</a> (bool accepted)</td></tr>
+<tr class="separator:a37112220faf4094a9e45c60f7b98ca59"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad0256e3b269500ee04d71e505861d759" id="r_ad0256e3b269500ee04d71e505861d759"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#ad0256e3b269500ee04d71e505861d759">renderOfferSummaryColumn</a> (const <a class="el" href="structTransferMarketScene_1_1OfferFigures.html">OfferFigures</a> &amp;figures, bool accepted)</td></tr>
+<tr class="separator:ad0256e3b269500ee04d71e505861d759"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afe5f12330ce5aacb8eeebec43c273081" id="r_afe5f12330ce5aacb8eeebec43c273081"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#afe5f12330ce5aacb8eeebec43c273081">renderOfferBudgetSuggestion</a> (const <a class="el" href="structTransferMarketScene_1_1OfferFigures.html">OfferFigures</a> &amp;figures, bool accepted)</td></tr>
+<tr class="separator:afe5f12330ce5aacb8eeebec43c273081"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a262503536ab4630573ad30bd98d053d5" id="r_a262503536ab4630573ad30bd98d053d5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a262503536ab4630573ad30bd98d053d5">renderLoanDialog</a> ()</td></tr>
 <tr class="separator:a262503536ab4630573ad30bd98d053d5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa489e3a5503ae770453bacdea5b9bb90" id="r_aa489e3a5503ae770453bacdea5b9bb90"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#aa489e3a5503ae770453bacdea5b9bb90">renderLoanTermsColumn</a> ()</td></tr>
+<tr class="separator:aa489e3a5503ae770453bacdea5b9bb90"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a352154d686bec81b4999c280002c94ff" id="r_a352154d686bec81b4999c280002c94ff"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a352154d686bec81b4999c280002c94ff">renderLoanSummaryColumn</a> (int64_t weekly, int weeks)</td></tr>
+<tr class="separator:a352154d686bec81b4999c280002c94ff"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7c7cff0c679d0631c20bedd7b6dbb9e4" id="r_a7c7cff0c679d0631c20bedd7b6dbb9e4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a7c7cff0c679d0631c20bedd7b6dbb9e4">renderListingDialog</a> ()</td></tr>
 <tr class="separator:a7c7cff0c679d0631c20bedd7b6dbb9e4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4588439ee8ae6c520624e5c5b9baa70c" id="r_a4588439ee8ae6c520624e5c5b9baa70c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a4588439ee8ae6c520624e5c5b9baa70c">renderReleaseDialog</a> ()</td></tr>
@@ -323,8 +371,9 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:af05a97e7869bf51fb1e731da667c2fb7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a26a1e901ddcabcbe91df8ad6bd4b44db" id="r_a26a1e901ddcabcbe91df8ad6bd4b44db"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a26a1e901ddcabcbe91df8ad6bd4b44db">renderClubResponse</a> (const <a class="el" href="structTransferNegotiation_1_1ClubResponse.html">TransferNegotiation::ClubResponse</a> &amp;response, const std::string &amp;detail) const</td></tr>
 <tr class="separator:a26a1e901ddcabcbe91df8ad6bd4b44db"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a8d839fdb0073255361e4c77dd3624f68" id="r_a8d839fdb0073255361e4c77dd3624f68"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a8d839fdb0073255361e4c77dd3624f68">renderDialogColumns</a> (const std::function&lt; void()&gt; &amp;terms, const std::function&lt; void()&gt; &amp;summary) const</td></tr>
-<tr class="separator:a8d839fdb0073255361e4c77dd3624f68"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a99365291c971b2ab12bcf8871f9f2e98" id="r_a99365291c971b2ab12bcf8871f9f2e98"><td class="memTemplParams" colspan="2">template&lt;typename TermsRenderer , typename SummaryRenderer &gt; </td></tr>
+<tr class="memitem:a99365291c971b2ab12bcf8871f9f2e98"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a99365291c971b2ab12bcf8871f9f2e98">renderDialogColumns</a> (TermsRenderer &amp;&amp;terms, SummaryRenderer &amp;&amp;summary) const</td></tr>
+<tr class="separator:a99365291c971b2ab12bcf8871f9f2e98"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acd8aeb5ba33837e9c38563c1d14d0bc9" id="r_acd8aeb5ba33837e9c38563c1d14d0bc9"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#acd8aeb5ba33837e9c38563c1d14d0bc9">wideDialogs</a> () const</td></tr>
 <tr class="separator:acd8aeb5ba33837e9c38563c1d14d0bc9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a41091d9f4ed14bfe6eb73b24a8da3054" id="r_a41091d9f4ed14bfe6eb73b24a8da3054"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarketScene.html#a41091d9f4ed14bfe6eb73b24a8da3054">dialogWidth</a> () const</td></tr>
@@ -586,6 +635,48 @@ Additional Inherited Members</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Highest estimated value the budget can reach (0 = nothing). </p>
+
+</div>
+</div>
+<a id="a4c217df2dbd3a1cd4fa0e22944db911a" name="a4c217df2dbd3a1cd4fa0e22944db911a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4c217df2dbd3a1cd4fa0e22944db911a">&#9670;&#160;</a></span>appendSearchResults()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::appendSearchResults </td>
+          <td>(</td>
+          <td class="paramtype">std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>rows</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutSearchFilter.html">ScoutSearchFilter</a> &amp;&#160;</td>
+          <td class="paramname"><em>search</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>exclude_free_agents</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -1161,6 +1252,84 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="aa8b17b7e26be87ace7eb7ba339a4efb7" name="aa8b17b7e26be87ace7eb7ba339a4efb7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa8b17b7e26be87ace7eb7ba339a4efb7">&#9670;&#160;</a></span>renderAgeAndOverallFilters()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderAgeAndOverallFilters </td>
+          <td>(</td>
+          <td class="paramtype">bool &amp;&#160;</td>
+          <td class="paramname"><em>changed</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a99793fb08e20afbf05ebecd3d43c8df6" name="a99793fb08e20afbf05ebecd3d43c8df6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a99793fb08e20afbf05ebecd3d43c8df6">&#9670;&#160;</a></span>renderAvailabilityFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderAvailabilityFilter </td>
+          <td>(</td>
+          <td class="paramtype">bool &amp;&#160;</td>
+          <td class="paramname"><em>changed</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a7d8e45dbd2ec05367358985d40e56017" name="a7d8e45dbd2ec05367358985d40e56017"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7d8e45dbd2ec05367358985d40e56017">&#9670;&#160;</a></span>renderBudgetFilters()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderBudgetFilters </td>
+          <td>(</td>
+          <td class="paramtype">bool &amp;&#160;</td>
+          <td class="paramname"><em>changed</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a26a1e901ddcabcbe91df8ad6bd4b44db" name="a26a1e901ddcabcbe91df8ad6bd4b44db"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a26a1e901ddcabcbe91df8ad6bd4b44db">&#9670;&#160;</a></span>renderClubResponse()</h2>
 
@@ -1226,8 +1395,8 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
-<a id="a8d839fdb0073255361e4c77dd3624f68" name="a8d839fdb0073255361e4c77dd3624f68"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a8d839fdb0073255361e4c77dd3624f68">&#9670;&#160;</a></span>renderDialogColumns()</h2>
+<a id="afdf51971312d748bbfb0cf8531a68503" name="afdf51971312d748bbfb0cf8531a68503"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afdf51971312d748bbfb0cf8531a68503">&#9670;&#160;</a></span>renderContractFilter()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1236,15 +1405,42 @@ Additional Inherited Members</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
+          <td class="memname">void TransferMarketScene::renderContractFilter </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a99365291c971b2ab12bcf8871f9f2e98" name="a99365291c971b2ab12bcf8871f9f2e98"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a99365291c971b2ab12bcf8871f9f2e98">&#9670;&#160;</a></span>renderDialogColumns()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename TermsRenderer , typename SummaryRenderer &gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
           <td class="memname">void TransferMarketScene::renderDialogColumns </td>
           <td>(</td>
-          <td class="paramtype">const std::function&lt; void()&gt; &amp;&#160;</td>
+          <td class="paramtype">TermsRenderer &amp;&amp;&#160;</td>
           <td class="paramname"><em>terms</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const std::function&lt; void()&gt; &amp;&#160;</td>
+          <td class="paramtype">SummaryRenderer &amp;&amp;&#160;</td>
           <td class="paramname"><em>summary</em>&#160;</td>
         </tr>
         <tr>
@@ -1255,7 +1451,7 @@ Additional Inherited Members</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">private</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">
@@ -1315,6 +1511,60 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="aeadf66c8d35ede952a211fa1239b7a27" name="aeadf66c8d35ede952a211fa1239b7a27"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeadf66c8d35ede952a211fa1239b7a27">&#9670;&#160;</a></span>renderHistoryRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderHistoryRow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1HistoryRow.html">HistoryRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int&#160;</td>
+          <td class="paramname"><em>line</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const ImVec4 &amp;&#160;</td>
+          <td class="paramname"><em>muted</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const ImVec4 &amp;&#160;</td>
+          <td class="paramname"><em>accent</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const ImVec4 &amp;&#160;</td>
+          <td class="paramname"><em>text</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ab025566c6b60e60cdfa1c9a208d7a193" name="ab025566c6b60e60cdfa1c9a208d7a193"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab025566c6b60e60cdfa1c9a208d7a193">&#9670;&#160;</a></span>renderHistoryTab()</h2>
 
@@ -1328,6 +1578,111 @@ Additional Inherited Members</h2></td></tr>
           <td class="memname">void TransferMarketScene::renderHistoryTab </td>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5be8e86c754aeedbd60fee6673ed717a" name="a5be8e86c754aeedbd60fee6673ed717a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5be8e86c754aeedbd60fee6673ed717a">&#9670;&#160;</a></span>renderIncomingOfferRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderIncomingOfferRow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1OfferRow.html">OfferRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t&#160;</td>
+          <td class="paramname"><em>mask</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTheme_1_1Palette.html">Theme::Palette</a> &amp;&#160;</td>
+          <td class="paramname"><em>palette</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>negotiate</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>view_talks</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5846e98cecb2328ae7c5e63baafdef05" name="a5846e98cecb2328ae7c5e63baafdef05"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5846e98cecb2328ae7c5e63baafdef05">&#9670;&#160;</a></span>renderIncomingOffers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarketScene::renderIncomingOffers </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab22b8d116904fc261f9b45f40a1a9051" name="ab22b8d116904fc261f9b45f40a1a9051"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab22b8d116904fc261f9b45f40a1a9051">&#9670;&#160;</a></span>renderLeagueFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderLeagueFilter </td>
+          <td>(</td>
+          <td class="paramtype">bool &amp;&#160;</td>
+          <td class="paramname"><em>changed</em></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -1390,6 +1745,32 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="ab810edeba81ce7ebbdcf68feefea5d6c" name="ab810edeba81ce7ebbdcf68feefea5d6c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab810edeba81ce7ebbdcf68feefea5d6c">&#9670;&#160;</a></span>renderLoanRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarketScene::renderLoanRow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1LoanRow.html">LoanRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="afdeddc553aad0a443b1b02490b1d9d3a" name="afdeddc553aad0a443b1b02490b1d9d3a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afdeddc553aad0a443b1b02490b1d9d3a">&#9670;&#160;</a></span>renderLoansTab()</h2>
 
@@ -1404,6 +1785,103 @@ Additional Inherited Members</h2></td></tr>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a352154d686bec81b4999c280002c94ff" name="a352154d686bec81b4999c280002c94ff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a352154d686bec81b4999c280002c94ff">&#9670;&#160;</a></span>renderLoanSummaryColumn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderLoanSummaryColumn </td>
+          <td>(</td>
+          <td class="paramtype">int64_t&#160;</td>
+          <td class="paramname"><em>weekly</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int&#160;</td>
+          <td class="paramname"><em>weeks</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa489e3a5503ae770453bacdea5b9bb90" name="aa489e3a5503ae770453bacdea5b9bb90"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa489e3a5503ae770453bacdea5b9bb90">&#9670;&#160;</a></span>renderLoanTermsColumn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderLoanTermsColumn </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="afe5f12330ce5aacb8eeebec43c273081" name="afe5f12330ce5aacb8eeebec43c273081"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afe5f12330ce5aacb8eeebec43c273081">&#9670;&#160;</a></span>renderOfferBudgetSuggestion()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderOfferBudgetSuggestion </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1OfferFigures.html">OfferFigures</a> &amp;&#160;</td>
+          <td class="paramname"><em>figures</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>accepted</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
         </tr>
       </table>
   </td>
@@ -1453,6 +1931,68 @@ Additional Inherited Members</h2></td></tr>
           <td class="memname">void TransferMarketScene::renderOffersTab </td>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ad0256e3b269500ee04d71e505861d759" name="ad0256e3b269500ee04d71e505861d759"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad0256e3b269500ee04d71e505861d759">&#9670;&#160;</a></span>renderOfferSummaryColumn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderOfferSummaryColumn </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1OfferFigures.html">OfferFigures</a> &amp;&#160;</td>
+          <td class="paramname"><em>figures</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>accepted</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a37112220faf4094a9e45c60f7b98ca59" name="a37112220faf4094a9e45c60f7b98ca59"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a37112220faf4094a9e45c60f7b98ca59">&#9670;&#160;</a></span>renderOfferTermsColumn()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderOfferTermsColumn </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>accepted</em></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -1526,6 +2066,42 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a63260031e03fe8c7c8b1f5c8a144447f" name="a63260031e03fe8c7c8b1f5c8a144447f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a63260031e03fe8c7c8b1f5c8a144447f">&#9670;&#160;</a></span>renderReleaseClauseAction()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderReleaseClauseAction </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">ImGuiSelectableFlags&#160;</td>
+          <td class="paramname"><em>deal_flags</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a4588439ee8ae6c520624e5c5b9baa70c" name="a4588439ee8ae6c520624e5c5b9baa70c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4588439ee8ae6c520624e5c5b9baa70c">&#9670;&#160;</a></span>renderReleaseDialog()</h2>
 
@@ -1551,6 +2127,32 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="acba800aaefc7a9bbac81f49e49b4848e" name="acba800aaefc7a9bbac81f49e49b4848e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acba800aaefc7a9bbac81f49e49b4848e">&#9670;&#160;</a></span>renderRoleFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderRoleFilter </td>
+          <td>(</td>
+          <td class="paramtype">bool &amp;&#160;</td>
+          <td class="paramname"><em>changed</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="adc477e6a616d1a3b74687b572ebc9b79" name="adc477e6a616d1a3b74687b572ebc9b79"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#adc477e6a616d1a3b74687b572ebc9b79">&#9670;&#160;</a></span>renderSearchTab()</h2>
 
@@ -1564,6 +2166,32 @@ Additional Inherited Members</h2></td></tr>
           <td class="memname">void TransferMarketScene::renderSearchTab </td>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aaed56d37336c56400b4a9bdfefa50f8c" name="aaed56d37336c56400b4a9bdfefa50f8c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaed56d37336c56400b4a9bdfefa50f8c">&#9670;&#160;</a></span>renderSquadRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarketScene::renderSquadRow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1SquadRow.html">SquadRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -1626,6 +2254,31 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a81eb7703e5b8d6fdeae35585941523ff" name="a81eb7703e5b8d6fdeae35585941523ff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a81eb7703e5b8d6fdeae35585941523ff">&#9670;&#160;</a></span>renderTalksTable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderTalksTable </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ab0f2e251951d821bb1b4fb10de324de0" name="ab0f2e251951d821bb1b4fb10de324de0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab0f2e251951d821bb1b4fb10de324de0">&#9670;&#160;</a></span>renderTargetActions()</h2>
 
@@ -1641,6 +2294,126 @@ Additional Inherited Members</h2></td></tr>
           <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;&#160;</td>
           <td class="paramname"><em>row</em></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5b6dbc4588aeedaffc899cbc6be368c5" name="a5b6dbc4588aeedaffc899cbc6be368c5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5b6dbc4588aeedaffc899cbc6be368c5">&#9670;&#160;</a></span>renderTargetHeader()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderTargetHeader </td>
+          <td>(</td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>rows</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; size_t &gt; &amp;&#160;</td>
+          <td class="paramname"><em>visible</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structTransferMarketScene_1_1SortState.html">SortState</a> &amp;&#160;</td>
+          <td class="paramname"><em>sort</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a913df5178f00972412e2cc34b34a0938" name="a913df5178f00972412e2cc34b34a0938"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a913df5178f00972412e2cc34b34a0938">&#9670;&#160;</a></span>renderTargetRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarketScene::renderTargetRow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t&#160;</td>
+          <td class="paramname"><em>mask</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a2d99941dce21b3a3cb9ff44c9255a2b7" name="a2d99941dce21b3a3cb9ff44c9255a2b7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d99941dce21b3a3cb9ff44c9255a2b7">&#9670;&#160;</a></span>renderTargetRows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarketScene::renderTargetRows </td>
+          <td>(</td>
+          <td class="paramtype">const std::vector&lt; <a class="el" href="structTransferMarketScene_1_1TargetRow.html">TargetRow</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>rows</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::vector&lt; size_t &gt; &amp;&#160;</td>
+          <td class="paramname"><em>visible</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t&#160;</td>
+          <td class="paramname"><em>mask</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
         </tr>
       </table>
   </td>
@@ -1689,6 +2462,32 @@ Additional Inherited Members</h2></td></tr>
           <td></td>
           <td>)</td>
           <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa3aae1eba6ef96bf17717fa8b4299149" name="aa3aae1eba6ef96bf17717fa8b4299149"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa3aae1eba6ef96bf17717fa8b4299149">&#9670;&#160;</a></span>renderValueFilter()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarketScene::renderValueFilter </td>
+          <td>(</td>
+          <td class="paramtype">bool &amp;&#160;</td>
+          <td class="paramname"><em>changed</em></td><td>)</td>
+          <td></td>
         </tr>
       </table>
   </td>

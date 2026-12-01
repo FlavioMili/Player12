@@ -43,9 +43,9 @@ var scouting_8h =
       [ "Region", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8af447ac856e7e72435904956e3b15f433", null ]
     ] ],
     [ "ShortlistFlag", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384", [
-      [ "SHORTLIST_LISTED", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384af4d6fa618afb86eeef4fac1676a91a8c", null ],
-      [ "SHORTLIST_EXPIRING", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384ab3c110c5b98dbe1d72d6102136b66872", null ],
-      [ "SHORTLIST_INJURED", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a82a676fbb18baf6301c150fb67341243", null ]
+      [ "Listed", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a525c60bc5b6fc463f44f887863122fa4", null ],
+      [ "Expiring", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a5ed8e32f10a404fcc8598cd30a2d2063", null ],
+      [ "Injured", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384aa3d6f367c5127b11d0c795964fbbfa5a", null ]
     ] ],
     [ "scoutAssignErrorKey", "scouting_8h.html#a1297fa02bfcda36a165012fe9a996cf1", null ],
     [ "scoutGradeKey", "scouting_8h.html#afa56b31d83733b0d8493eef55a59aced", null ],

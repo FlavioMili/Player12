@@ -12,6 +12,7 @@ var transfer__market_8h =
     [ "TransferMarket", "classTransferMarket.html", "classTransferMarket" ],
     [ "TransferMarket::Deal", "structTransferMarket_1_1Deal.html", "structTransferMarket_1_1Deal" ],
     [ "TransferMarket::AiNeed", "structTransferMarket_1_1AiNeed.html", "structTransferMarket_1_1AiNeed" ],
+    [ "TransferMarket::DeadlineSummary", "structTransferMarket_1_1DeadlineSummary.html", "structTransferMarket_1_1DeadlineSummary" ],
     [ "ObligationKind", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1f", [
       [ "Instalment", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fa0a6ca973a1827f9fa116f976383332e4", null ],
       [ "AppearanceBonus", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fafb58d439a8ebcf41f54f681ed276acfb", null ],

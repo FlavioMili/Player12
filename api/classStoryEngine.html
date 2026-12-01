@@ -94,6 +94,7 @@ $(document).ready(function(){initNavTree('classStoryEngine.html',''); initResiza
 
 <div class="header">
   <div class="summary">
+<a href="#nested-classes">Classes</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pri-methods">Private Member Functions</a> &#124;
 <a href="#pri-attribs">Private Attributes</a> &#124;
@@ -107,6 +108,11 @@ $(document).ready(function(){initNavTree('classStoryEngine.html',''); initResiza
 
 <p><code>#include &lt;<a class="el" href="stories_8h_source.html">stories.h</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStoryEngine_1_1DilemmaCandidate.html">DilemmaCandidate</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a0c4e7d67f1c7eb030c0bc70774cc2770" id="r_a0c4e7d67f1c7eb030c0bc70774cc2770"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a0c4e7d67f1c7eb030c0bc70774cc2770">StoryEngine</a> (std::shared_ptr&lt; <a class="el" href="classGameData.html">GameData</a> &gt; <a class="el" href="classStoryEngine.html#a291fc5e3842dc433f3325f5822bb60a5">gamedata</a>)</td></tr>
@@ -160,16 +166,38 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a435fc8acbdef8365dd1c1b26d8481b97"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a50e46df96616bbf5698138806f86e9d3" id="r_a50e46df96616bbf5698138806f86e9d3"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a50e46df96616bbf5698138806f86e9d3">firedSince</a> (<a class="el" href="stories_8h.html#a57dc725ce2aabeb226169f6518cb002a">StoryKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint32_t <a class="el" href="world__combine_8cpp.html#a9fa059c538dff7d6a6060f62afa431e2">entity</a>, std::int32_t since_day) const</td></tr>
 <tr class="separator:a50e46df96616bbf5698138806f86e9d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:aeb02f810cc5e8de69379392949b1c72c" id="r_aeb02f810cc5e8de69379392949b1c72c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#aeb02f810cc5e8de69379392949b1c72c">post</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="stories_8h.html#a57dc725ce2aabeb226169f6518cb002a">StoryKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint32_t <a class="el" href="world__combine_8cpp.html#a9fa059c538dff7d6a6060f62afa431e2">entity</a>, std::uint32_t <a class="el" href="input__actions_8cpp.html#a59ed576a7d4010e7379ae448eb087594">key</a>, const char *title_key, const char *body_key, std::vector&lt; std::string &gt; args, std::optional&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt; player_id, std::optional&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> &gt; team_id, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox, bool with_choice=false)</td></tr>
-<tr class="separator:aeb02f810cc5e8de69379392949b1c72c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5b407d1219a694177e1f33f579db7c68" id="r_a5b407d1219a694177e1f33f579db7c68"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a5b407d1219a694177e1f33f579db7c68">post</a> (<a class="el" href="structStoryRecord.html">StoryRecord</a> record, <a class="el" href="structInboxMessage.html">InboxMessage</a> message, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox, bool with_choice=false)</td></tr>
+<tr class="separator:a5b407d1219a694177e1f33f579db7c68"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a26ec5d710d771479e35e4bcbd37ddc88" id="r_a26ec5d710d771479e35e4bcbd37ddc88"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structCareerTotals.html">CareerTotals</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a26ec5d710d771479e35e4bcbd37ddc88">careerBefore</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
 <tr class="separator:a26ec5d710d771479e35e4bcbd37ddc88"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab5dcbeefe687682db0fa160d7b7dc356" id="r_ab5dcbeefe687682db0fa160d7b7dc356"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#ab5dcbeefe687682db0fa160d7b7dc356">trackFollows</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="classAwardSystem.html">AwardSystem</a> *awards, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:ab5dcbeefe687682db0fa160d7b7dc356"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a67059a324c8149ce5d96908d3f8576b3" id="r_a67059a324c8149ce5d96908d3f8576b3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a67059a324c8149ce5d96908d3f8576b3">trackFollow</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="classAwardSystem.html">AwardSystem</a> *awards, <a class="el" href="structFollowedPlayer.html">FollowedPlayer</a> &amp;followed, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a67059a324c8149ce5d96908d3f8576b3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0c9784cbf208ccdee99b7d4bc5a83278" id="r_a0c9784cbf208ccdee99b7d4bc5a83278"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a0c9784cbf208ccdee99b7d4bc5a83278">reportFollowChanges</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="structFollowedPlayer.html">FollowedPlayer</a> &amp;followed, const <a class="el" href="classPlayer.html">Player</a> &amp;player, const std::string &amp;<a class="el" href="world__combine_8cpp.html#a9b45b3e13bd9167aab02e17e08916231">name</a>, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a0c9784cbf208ccdee99b7d4bc5a83278"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:adbcd4ffc7174aa1f73626a365be30ce3" id="r_adbcd4ffc7174aa1f73626a365be30ce3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#adbcd4ffc7174aa1f73626a365be30ce3">reportFollowHonours</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="classAwardSystem.html">AwardSystem</a> &amp;awards, <a class="el" href="structFollowedPlayer.html">FollowedPlayer</a> &amp;followed, const <a class="el" href="classPlayer.html">Player</a> &amp;player, const std::string &amp;<a class="el" href="world__combine_8cpp.html#a9b45b3e13bd9167aab02e17e08916231">name</a>, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:adbcd4ffc7174aa1f73626a365be30ce3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab9a32b29f59b0b85b811bf5e258ec748" id="r_ab9a32b29f59b0b85b811bf5e258ec748"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#ab9a32b29f59b0b85b811bf5e258ec748">followMatch</a> (const <a class="el" href="structMatchReport.html">MatchReport</a> &amp;report, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:ab9a32b29f59b0b85b811bf5e258ec748"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a30dbd87f074a26cf79b61601f2ca3a24" id="r_a30dbd87f074a26cf79b61601f2ca3a24"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a30dbd87f074a26cf79b61601f2ca3a24">raiseDilemma</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="classInteractionSystem.html">InteractionSystem</a> &amp;interactions, const <a class="el" href="structStoryDayContext.html">StoryDayContext</a> &amp;context, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:a30dbd87f074a26cf79b61601f2ca3a24"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afd7ff327c803fcb8c63544b5642be794" id="r_afd7ff327c803fcb8c63544b5642be794"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structStoryEngine_1_1DilemmaCandidate.html">DilemmaCandidate</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#afd7ff327c803fcb8c63544b5642be794">dilemmaCandidates</a> (std::int32_t today, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="classInteractionSystem.html">InteractionSystem</a> &amp;interactions, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const <a class="el" href="structStoryDayContext.html">StoryDayContext</a> &amp;context, const std::vector&lt; const <a class="el" href="classPlayer.html">Player</a> * &gt; &amp;squad) const</td></tr>
+<tr class="separator:afd7ff327c803fcb8c63544b5642be794"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a54565939f6e1271b2b58e40c2ca4c001" id="r_a54565939f6e1271b2b58e40c2ca4c001"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a54565939f6e1271b2b58e40c2ca4c001">postDilemmaPick</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="structClubProfile.html">ClubProfile</a> &amp;profile, <a class="el" href="structStoryEngine_1_1DilemmaCandidate.html">DilemmaCandidate</a> &amp;pick, <a class="el" href="classWorldRng.html">WorldRng</a> &amp;rng, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a54565939f6e1271b2b58e40c2ca4c001"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1dd5a5c502ed2bd502abca225dce6e2d" id="r_a1dd5a5c502ed2bd502abca225dce6e2d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a1dd5a5c502ed2bd502abca225dce6e2d">updateInjuries</a> (std::int32_t today, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
+<tr class="separator:a1dd5a5c502ed2bd502abca225dce6e2d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ade47f31cd3f6073f95d67552db6bd1d3" id="r_ade47f31cd3f6073f95d67552db6bd1d3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#ade47f31cd3f6073f95d67552db6bd1d3">postCaptainDispute</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, std::int32_t today, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const <a class="el" href="classInteractionSystem.html">InteractionSystem</a> &amp;interactions, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:ade47f31cd3f6073f95d67552db6bd1d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8e0ce76b81a7a3e5bbc88a8893186414" id="r_a8e0ce76b81a7a3e5bbc88a8893186414"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a8e0ce76b81a7a3e5bbc88a8893186414">processMatchPlayer</a> (const <a class="el" href="structMatchReport.html">MatchReport</a> &amp;report, const <a class="el" href="structPlayerMatchLine.html">PlayerMatchLine</a> &amp;line, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, const std::string &amp;opponent_name, bool competitive, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a8e0ce76b81a7a3e5bbc88a8893186414"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a05f5b57c1a9c63e0f05c903afea48ee4" id="r_a05f5b57c1a9c63e0f05c903afea48ee4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a05f5b57c1a9c63e0f05c903afea48ee4">postCareerMilestones</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const <a class="el" href="structPlayerMatchLine.html">PlayerMatchLine</a> &amp;line, const <a class="el" href="classPlayer.html">Player</a> &amp;player, const std::string &amp;<a class="el" href="world__combine_8cpp.html#a9b45b3e13bd9167aab02e17e08916231">name</a>, const std::string &amp;opponent_name, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a05f5b57c1a9c63e0f05c903afea48ee4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a28655bec9362c8e67f2de5d3b519699e" id="r_a28655bec9362c8e67f2de5d3b519699e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a28655bec9362c8e67f2de5d3b519699e">postBreakout</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const <a class="el" href="structPlayerMatchLine.html">PlayerMatchLine</a> &amp;line, const <a class="el" href="classPlayer.html">Player</a> &amp;player, const std::string &amp;<a class="el" href="world__combine_8cpp.html#a9b45b3e13bd9167aab02e17e08916231">name</a>, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:a28655bec9362c8e67f2de5d3b519699e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae2b7976cc2756137eb125bb973a585cf" id="r_ae2b7976cc2756137eb125bb973a585cf"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#ae2b7976cc2756137eb125bb973a585cf">postTeamMatchStories</a> (const <a class="el" href="structMatchReport.html">MatchReport</a> &amp;report, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, bool home, const std::string &amp;recent_form, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> opponent_id, const std::string &amp;opponent_name, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
+<tr class="separator:ae2b7976cc2756137eb125bb973a585cf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-attribs" name="pri-attribs"></a>
 Private Attributes</h2></td></tr>
@@ -183,6 +211,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:afbf013f49dfea7b35829a570d3820e7b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2be29d7fae4767d56ec47607b02e1ff5" id="r_a2be29d7fae4767d56ec47607b02e1ff5"><td class="memItemLeft" align="right" valign="top">std::unordered_map&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>, std::optional&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#a2be29d7fae4767d56ec47607b02e1ff5">rivals</a></td></tr>
 <tr class="separator:a2be29d7fae4767d56ec47607b02e1ff5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad56fd3907cfb8ce3e048e794c01d46ba" id="r_ad56fd3907cfb8ce3e048e794c01d46ba"><td class="memItemLeft" align="right" valign="top">std::mutex&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStoryEngine.html#ad56fd3907cfb8ce3e048e794c01d46ba">rivals_mutex</a></td></tr>
+<tr class="separator:ad56fd3907cfb8ce3e048e794c01d46ba"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Detects story triggers for the managed club and posts them. </p>
@@ -266,6 +296,66 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Open decision for a player, if any. </p>
+
+</div>
+</div>
+<a id="afd7ff327c803fcb8c63544b5642be794" name="afd7ff327c803fcb8c63544b5642be794"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afd7ff327c803fcb8c63544b5642be794">&#9670;&#160;</a></span>dilemmaCandidates()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="structStoryEngine_1_1DilemmaCandidate.html">StoryEngine::DilemmaCandidate</a> &gt; StoryEngine::dilemmaCandidates </td>
+          <td>(</td>
+          <td class="paramtype">std::int32_t&#160;</td>
+          <td class="paramname"><em>today</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classInteractionSystem.html">InteractionSystem</a> &amp;&#160;</td>
+          <td class="paramname"><em>interactions</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structStoryDayContext.html">StoryDayContext</a> &amp;&#160;</td>
+          <td class="paramname"><em>context</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; const <a class="el" href="classPlayer.html">Player</a> * &gt; &amp;&#160;</td>
+          <td class="paramname"><em>squad</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -725,8 +815,8 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="aeb02f810cc5e8de69379392949b1c72c" name="aeb02f810cc5e8de69379392949b1c72c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aeb02f810cc5e8de69379392949b1c72c">&#9670;&#160;</a></span>post()</h2>
+<a id="a5b407d1219a694177e1f33f579db7c68" name="a5b407d1219a694177e1f33f579db7c68"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5b407d1219a694177e1f33f579db7c68">&#9670;&#160;</a></span>post()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -737,56 +827,14 @@ Private Attributes</h2></td></tr>
         <tr>
           <td class="memname">bool StoryEngine::post </td>
           <td>(</td>
-          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
-          <td class="paramname"><em>date</em>, </td>
+          <td class="paramtype"><a class="el" href="structStoryRecord.html">StoryRecord</a>&#160;</td>
+          <td class="paramname"><em>record</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype"><a class="el" href="stories_8h.html#a57dc725ce2aabeb226169f6518cb002a">StoryKind</a>&#160;</td>
-          <td class="paramname"><em>kind</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::uint32_t&#160;</td>
-          <td class="paramname"><em>entity</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::uint32_t&#160;</td>
-          <td class="paramname"><em>key</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const char *&#160;</td>
-          <td class="paramname"><em>title_key</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">const char *&#160;</td>
-          <td class="paramname"><em>body_key</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::vector&lt; std::string &gt;&#160;</td>
-          <td class="paramname"><em>args</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::optional&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt;&#160;</td>
-          <td class="paramname"><em>player_id</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype">std::optional&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> &gt;&#160;</td>
-          <td class="paramname"><em>team_id</em>, </td>
+          <td class="paramtype"><a class="el" href="structInboxMessage.html">InboxMessage</a>&#160;</td>
+          <td class="paramname"><em>message</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -816,6 +864,300 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a28655bec9362c8e67f2de5d3b519699e" name="a28655bec9362c8e67f2de5d3b519699e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a28655bec9362c8e67f2de5d3b519699e">&#9670;&#160;</a></span>postBreakout()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::postBreakout </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPlayerMatchLine.html">PlayerMatchLine</a> &amp;&#160;</td>
+          <td class="paramname"><em>line</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ade47f31cd3f6073f95d67552db6bd1d3" name="ade47f31cd3f6073f95d67552db6bd1d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ade47f31cd3f6073f95d67552db6bd1d3">&#9670;&#160;</a></span>postCaptainDispute()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::postCaptainDispute </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::int32_t&#160;</td>
+          <td class="paramname"><em>today</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classInteractionSystem.html">InteractionSystem</a> &amp;&#160;</td>
+          <td class="paramname"><em>interactions</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a05f5b57c1a9c63e0f05c903afea48ee4" name="a05f5b57c1a9c63e0f05c903afea48ee4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05f5b57c1a9c63e0f05c903afea48ee4">&#9670;&#160;</a></span>postCareerMilestones()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::postCareerMilestones </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPlayerMatchLine.html">PlayerMatchLine</a> &amp;&#160;</td>
+          <td class="paramname"><em>line</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>opponent_name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a54565939f6e1271b2b58e40c2ca4c001" name="a54565939f6e1271b2b58e40c2ca4c001"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a54565939f6e1271b2b58e40c2ca4c001">&#9670;&#160;</a></span>postDilemmaPick()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::postDilemmaPick </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structClubProfile.html">ClubProfile</a> &amp;&#160;</td>
+          <td class="paramname"><em>profile</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structStoryEngine_1_1DilemmaCandidate.html">DilemmaCandidate</a> &amp;&#160;</td>
+          <td class="paramname"><em>pick</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classWorldRng.html">WorldRng</a> &amp;&#160;</td>
+          <td class="paramname"><em>rng</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae2b7976cc2756137eb125bb973a585cf" name="ae2b7976cc2756137eb125bb973a585cf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae2b7976cc2756137eb125bb973a585cf">&#9670;&#160;</a></span>postTeamMatchStories()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::postTeamMatchStories </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchReport.html">MatchReport</a> &amp;&#160;</td>
+          <td class="paramname"><em>report</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>home</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>recent_form</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>opponent_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>opponent_name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a2a1ea44ceda20b4a382ae5e7fe27bf28" name="a2a1ea44ceda20b4a382ae5e7fe27bf28"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2a1ea44ceda20b4a382ae5e7fe27bf28">&#9670;&#160;</a></span>previewDilemma()</h2>
 
@@ -842,6 +1184,66 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Effects of <code>option</code> for the open moment of <code>managed_team_id</code>. </p>
+
+</div>
+</div>
+<a id="a8e0ce76b81a7a3e5bbc88a8893186414" name="a8e0ce76b81a7a3e5bbc88a8893186414"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8e0ce76b81a7a3e5bbc88a8893186414">&#9670;&#160;</a></span>processMatchPlayer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::processMatchPlayer </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchReport.html">MatchReport</a> &amp;&#160;</td>
+          <td class="paramname"><em>report</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPlayerMatchLine.html">PlayerMatchLine</a> &amp;&#160;</td>
+          <td class="paramname"><em>line</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>opponent_name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>competitive</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -877,6 +1279,138 @@ Private Attributes</h2></td></tr>
           <td></td>
           <td class="paramtype">const <a class="el" href="structStoryDayContext.html">StoryDayContext</a> &amp;&#160;</td>
           <td class="paramname"><em>context</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a0c9784cbf208ccdee99b7d4bc5a83278" name="a0c9784cbf208ccdee99b7d4bc5a83278"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0c9784cbf208ccdee99b7d4bc5a83278">&#9670;&#160;</a></span>reportFollowChanges()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::reportFollowChanges </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structFollowedPlayer.html">FollowedPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>followed</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="adbcd4ffc7174aa1f73626a365be30ce3" name="adbcd4ffc7174aa1f73626a365be30ce3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adbcd4ffc7174aa1f73626a365be30ce3">&#9670;&#160;</a></span>reportFollowHonours()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::reportFollowHonours </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classAwardSystem.html">AwardSystem</a> &amp;&#160;</td>
+          <td class="paramname"><em>awards</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structFollowedPlayer.html">FollowedPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>followed</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>name</em>, </td>
         </tr>
         <tr>
           <td class="paramkey"></td>
@@ -1039,6 +1573,60 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a67059a324c8149ce5d96908d3f8576b3" name="a67059a324c8149ce5d96908d3f8576b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67059a324c8149ce5d96908d3f8576b3">&#9670;&#160;</a></span>trackFollow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::trackFollow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classAwardSystem.html">AwardSystem</a> *&#160;</td>
+          <td class="paramname"><em>awards</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structFollowedPlayer.html">FollowedPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>followed</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classInbox.html">Inbox</a> &amp;&#160;</td>
+          <td class="paramname"><em>inbox</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ab5dcbeefe687682db0fa160d7b7dc356" name="ab5dcbeefe687682db0fa160d7b7dc356"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab5dcbeefe687682db0fa160d7b7dc356">&#9670;&#160;</a></span>trackFollows()</h2>
 
@@ -1101,6 +1689,42 @@ Private Attributes</h2></td></tr>
           <td></td>
         </tr>
       </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a1dd5a5c502ed2bd502abca225dce6e2d" name="a1dd5a5c502ed2bd502abca225dce6e2d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1dd5a5c502ed2bd502abca225dce6e2d">&#9670;&#160;</a></span>updateInjuries()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StoryEngine::updateInjuries </td>
+          <td>(</td>
+          <td class="paramtype">std::int32_t&#160;</td>
+          <td class="paramname"><em>today</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>managed_team_id</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 </div>
@@ -1184,6 +1808,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::unordered_map&lt;<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>, std::optional&lt;<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&gt; &gt; StoryEngine::rivals</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">mutable</span><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ad56fd3907cfb8ce3e048e794c01d46ba" name="ad56fd3907cfb8ce3e048e794c01d46ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad56fd3907cfb8ce3e048e794c01d46ba">&#9670;&#160;</a></span>rivals_mutex</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::mutex StoryEngine::rivals_mutex</td>
         </tr>
       </table>
   </td>
