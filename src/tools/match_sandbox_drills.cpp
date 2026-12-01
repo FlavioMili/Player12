@@ -4856,7 +4856,7 @@ class CollisionDrill final : public Drill
     for (std::size_t which = 0; which < 2; ++which)
     {
       const MatchPlayer& player = which == 0 ? *playerA : *playerB;
-      at.at(which) = player.position;
+      playerAt.at(which) = player.position;
       ring.at(which) = balanceRing(player);
       if (player.fallen)
       {
@@ -4898,7 +4898,8 @@ class CollisionDrill final : public Drill
     {
       if (ring.at(which) > 0)
       {
-        DrillDraw::circle(renderer, draw, at.at(which), BALANCE_RING_RADIUS, 0,
+        DrillDraw::circle(renderer, draw, playerAt.at(which),
+                          BALANCE_RING_RADIUS, 0,
                           ring.at(which) == 2 ? FALLEN_COLOUR : STUMBLE_COLOUR,
                           BALANCE_RING_WIDTH * scale);
       }
@@ -5128,7 +5129,7 @@ class CollisionDrill final : public Drill
   std::optional<MatchEngine::CollisionHit> first;
   double firstAt = 0.0;
   bool ended = false;
-  std::array<PitchPoint, 2> at{};
+  std::array<PitchPoint, 2> playerAt{};
   /** 0 no ring; 1 stumbling; 2 down. */
   std::array<std::uint8_t, 2> ring{};
   /** Whether each went down, and when he was up again (drill seconds). */
@@ -6156,8 +6157,7 @@ class ShotBlockDrill final : public Drill
     std::vector<DrillParameter> list;
     list.push_back(setting("Out from goal line (m)", &line,
                            {.min = LINE_MIN, .max = GOAL_LINE_DISTANCE_MAX},
-                           false,
-                           "Where the shooter stands."));
+                           false, "Where the shooter stands."));
     list.push_back(setting("Off centre (m)", &side,
                            {.min = SIDE_MIN, .max = SIDE_MAX}, false));
     list.push_back(
