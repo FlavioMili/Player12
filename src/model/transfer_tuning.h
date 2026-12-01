@@ -481,6 +481,38 @@ struct TransferTuning final
     static constexpr std::size_t AI_BUY_SAMPLE = 120;
     static constexpr std::size_t AI_BUY_ATTEMPTS = 6;
     static constexpr double AI_MAX_VALUE_MULTIPLE = 1.6;
+    /** Injured targets. A knock of up to INJURY_IGNORE_DAYS is ignored.
+     * Beyond it the market passes on him with a chance rising from
+     * INJURY_MIN_AVOID to INJURY_MAX_AVOID at INJURY_FULL_AVOID_DAYS (one
+     * draw per injury); when it does not, each club still stays clear with
+     * INJURY_CLUB_CAUTION times that chance, so only some clubs gamble. A
+     * club still bidding for a managed player cuts its price by
+     * INJURY_DISCOUNT_PER_DAY per day out, at most INJURY_MAX_DISCOUNT. [P] */
+    static constexpr int INJURY_IGNORE_DAYS = 14;
+    static constexpr int INJURY_FULL_AVOID_DAYS = 90;
+    static constexpr double INJURY_MIN_AVOID = 0.3;
+    static constexpr double INJURY_MAX_AVOID = 0.9;
+    static constexpr double INJURY_CLUB_CAUTION = 0.5;
+    static constexpr double INJURY_DISCOUNT_PER_DAY = 0.003;
+    static constexpr double INJURY_MAX_DISCOUNT = 0.35;
+
+    /** Chance that a buyer walks away from a player out for @p days. */
+    static constexpr double injuryAvoidChance(int days)
+    {
+      if (days <= INJURY_IGNORE_DAYS) return 0.0;
+      const double ramp =
+          static_cast<double>(days - INJURY_IGNORE_DAYS) /
+          static_cast<double>(INJURY_FULL_AVOID_DAYS - INJURY_IGNORE_DAYS);
+      return INJURY_MIN_AVOID +
+             (INJURY_MAX_AVOID - INJURY_MIN_AVOID) * (ramp < 1.0 ? ramp : 1.0);
+    }
+    /** Share taken off a bid for a player out for @p days. */
+    static constexpr double injuryDiscount(int days)
+    {
+      if (days <= INJURY_IGNORE_DAYS) return 0.0;
+      const double cut = INJURY_DISCOUNT_PER_DAY * static_cast<double>(days);
+      return cut < INJURY_MAX_DISCOUNT ? cut : INJURY_MAX_DISCOUNT;
+    }
     /** Chance per evaluated club that an AI club approaches one of the
      * managed club's players. [P] */
     static constexpr float MANAGED_APPROACH_CHANCE = 0.0035f;

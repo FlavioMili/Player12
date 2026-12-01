@@ -2337,3 +2337,55 @@ TEST_F(TransferMarketTest, PreContractExtrasAndAgentFeeWaitForFirstJuly)
   EXPECT_EQ(gamedata->getPlayer(player)->get().getWage(), 10'800u)
       << "8% a year after joining";
 }
+
+TEST(TransferTuningTest, InjuryAvoidanceGrowsWithTheLayoffAndNeverIsCertain)
+{
+  using M = TransferTuning::Market;
+  EXPECT_EQ(M::injuryAvoidChance(0), 0.0);
+  EXPECT_EQ(M::injuryAvoidChance(M::INJURY_IGNORE_DAYS), 0.0)
+      << "short knocks are ignored";
+  EXPECT_EQ(M::injuryDiscount(M::INJURY_IGNORE_DAYS), 0.0);
+  double previous = 0.0;
+  for (int days = M::INJURY_IGNORE_DAYS + 1; days <= 365; ++days)
+  {
+    const double chance = M::injuryAvoidChance(days);
+    EXPECT_GE(chance, previous);
+    EXPECT_LT(chance, 1.0) << "some clubs still gamble";
+    previous = chance;
+  }
+  EXPECT_DOUBLE_EQ(M::injuryAvoidChance(365), M::INJURY_MAX_AVOID);
+  EXPECT_DOUBLE_EQ(M::injuryDiscount(365), M::INJURY_MAX_DISCOUNT);
+  EXPECT_GT(M::injuryDiscount(30), 0.0);
+}
+
+TEST_F(TransferMarketTest, AiClubsMostlyPassOnLongTermInjuredPlayers)
+{
+  using enum TransferKind;
+  const TeamID managed = manageFirstClub(*controller);
+  auto gamedata = controller->getGameData();
+  // Half the world is out for months (still past the full-avoidance layoff
+  // when the simulated days are over).
+  for (auto& [id, player] : gamedata->getPlayers())
+    if (id % 2 == 0 && player.getTeamId() != managed)
+    {
+      player.mutableDynamics().injury_days = 200;
+      player.mutableDynamics().last_injury_day = 1;
+    }
+  for (int day = 0; day < 20; ++day) controller->advanceDay();
+
+  int injured_moves = 0;
+  int fit_moves = 0;
+  for (const TransferRecord& record : marketOf(*controller).history())
+  {
+    if (record.kind != Permanent && record.kind != Loan) continue;
+    if (record.player_id % 2 == 0)
+      ++injured_moves;
+    else
+      ++fit_moves;
+  }
+  std::cout << "[injury-calibration] injured=" << injured_moves
+            << " fit=" << fit_moves << "\n";
+  ASSERT_GT(fit_moves, 50);
+  // About one in ten injured players still finds a club; a few gamble.
+  EXPECT_LT(injured_moves * 4, fit_moves);
+}
