@@ -1,4 +1,58 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>World database format · Player12</title><meta name="description" content="Countries, competitions, clubs, players and name pools of .fmdb worlds."><meta name="theme-color" content="#eceef1"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../css/styles.css"><script src="../js/theme.js"></script><script src="../js/site.js" defer="defer"></script></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><nav class="container nav" aria-label="Main navigation"><a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a> <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button><div class="nav-links" id="navigation"><a href="../index.html">The game</a><a href="../gallery.html">Gallery</a><a href="index.html" aria-current="page">Docs</a><a href="../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/FootballManagement">Source code ↗</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="user/installation.html">Install and run</a><a href="user/getting-started.html">Your first career</a><a href="user/world-editor.html">World editor</a><a href="user/controls.html">Controls</a><a href="user/files-and-troubleshooting.html">Files and troubleshooting</a><a href="project/features.html">Feature tour</a><a href="project/roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><h2>Develop</h2><a href="development/README.html">Developer guide</a><a href="ARCHITECTURE.html">Architecture</a><a href="development/match-engine.html">Match engine</a><a href="development/player-behavior.html">Player behavior</a><a href="development/extending-and-modding.html">Extending and modding</a><a href="data-format.html" aria-current="page">World database format</a><a href="development/builds.html">Builds</a><a href="development/testing.html">Tests and tools</a><a href="development/release.html">Release and packaging</a><a href="development/website.html">Website maintenance</a><a href="development/design-notes.html">Design history</a><h2>Contribute</h2><a href="contributing.html">First contribution</a><a href="contributors.html">Contributor credits</a><a href="contributing/player-cameo.html">Your player cameo</a><a href="ai-guidelines.html">AI guidelines</a><a href="code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Develop / World database format · <a href="index.html">All guides</a> · <a href="https://github.com/FlavioMili/FootballManagement/edit/main/assets/world/README.md">Improve this page ↗</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc"><ul><li><a href="#world-databases-fmdb">World databases (.fmdb)</a><ul><li><a href="#rules-that-always-hold">Rules that always hold</a></li><li><a href="#layout">Layout</a></li><li><a href="#fields">Fields</a><ul><li><a href="#languages-id-1-65535">languages (id 1-65535)</a></li><li><a href="#confederations-id-1-65535-and-regions-id-1-65535">confederations (id 1-65535) and regions (id 1-65535)</a></li><li><a href="#countries-id-1-65535">countries (id 1-65535)</a></li><li><a href="#cities-id-1-65535-and-travel">cities (id 1-65535) and travel</a></li><li><a href="#leagues-id-1-249">leagues (id 1-249)</a></li><li><a href="#clubs-id-1-65535">clubs (id 1-65535)</a></li><li><a href="#players-id-1-and-up">players (id 1 and up)</a></li><li><a href="#name-pools">Name pools</a></li></ul></li><li><a href="#combining-worlds">Combining worlds</a></li><li><a href="#before-a-career-can-start">Before a career can start</a></li><li><a href="#content-rules-for-the-repository">Content rules for the repository</a></li></ul></li></ul></div></details><h1 id="world-databases-fmdb">World databases (<code>.fmdb</code>)</h1><p>A world database is one UTF-8 JSON file holding any part of a football world: countries, cities, travel times, competitions, clubs, players and name pools. The game's own world is one too: <a href="https://github.com/FlavioMili/FootballManagement/blob/main/assets/world/default.fmdb"><code>default.fmdb</code></a>.</p><p>Most people never need this page. Worlds are made, combined and shared from the game: <strong>Main menu → World editor</strong>, and every new career asks which world to play in (see the <a href="user/world-editor.html">World editor guide</a>). This page is the reference for reading, reviewing or hand-editing the files, for example in a pull request or a GitHub repository of shared worlds.</p><h2 id="rules-that-always-hold">Rules that always hold</h2><ul><li>Every section is optional except <code>manifest</code>. A file with only players ("legends") or only a league is valid; it is combined with other worlds in the editor, and missing squads, staff and names are generated.</li><li>Unknown keys are kept: the editor, combining and Export world preserve data the game does not use yet, so mods can carry their own fields.</li><li>The game writes files deterministically: fixed top-level order, entities sorted by id, one entity per line. Saving an unchanged world twice gives the same bytes, and changes diff line by line.</li><li>Ids only link entities inside one file. When worlds are combined, the game renumbers the later one; you never need to coordinate ids with other makers.</li><li>Files up to 64 MB are accepted. A 15,000-player world is about 5 MB.</li><li>Nothing is applied until a file is valid. The game lists every problem with the section, entity name and field.</li></ul><h2 id="layout">Layout</h2><pre><code class="language-json">{
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>World database format · Player12</title><meta name="description" content="Countries, competitions, clubs, players and name pools of .fmdb worlds."><meta name="theme-color" content="#ffffff"><link rel="icon" href="../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../css/styles.css"><script src="../js/theme.js"></script><script src="../js/site.js" defer></script></head><body><a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><nav class="container nav" aria-label="Main navigation">
+<a class="brand" href="../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a>
+<a class="discord-link" href="https://discord.gg/mQA6ZhfWbm" aria-label="Join the Player12 Discord"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.88-.608 1.28a18.27 18.27 0 0 0-5.448 0 12.64 12.64 0 0 0-.617-1.28A19.74 19.74 0 0 0 3.87 4.38C.78 8.96-.06 13.43.36 17.83a19.9 19.9 0 0 0 5.993 3.03 14.3 14.3 0 0 0 1.226-1.994 12.85 12.85 0 0 1-1.93-.925c.162-.12.32-.246.472-.375 3.72 1.73 7.76 1.73 11.44 0 .154.13.313.255.475.375-.615.36-1.264.67-1.935.927.354.698.765 1.366 1.226 1.992a19.83 19.83 0 0 0 6.002-3.03c.498-5.102-.85-9.531-3.012-13.46ZM8.02 15.33c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Zm7.51 0c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Z"/></svg><span>Discord</span></a>
+<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
+<div class="nav-links" id="navigation"><a href="../index.html">The game</a><a href="../gallery.html">Gallery</a><a href="index.html" aria-current="page">Docs</a><a href="../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/Player12">GitHub</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="user/installation.html">Install and run</a><a href="user/getting-started.html">Your first career</a><a href="user/world-editor.html">World editor</a><a href="user/controls.html">Controls</a><a href="user/files-and-troubleshooting.html">Files and troubleshooting</a><a href="project/features.html">Feature tour</a><a href="project/roadmap.html">Roadmap</a><a href="changelog.html">Changelog</a><h2>Develop</h2><a href="development/README.html">Developer guide</a><a href="ARCHITECTURE.html">Architecture</a><a href="development/match-engine.html">Match engine</a><a href="development/player-behavior.html">Player behavior</a><a href="development/extending-and-modding.html">Extending and modding</a><a href="data-format.html" aria-current="page">World database format</a><a href="development/builds.html">Builds</a><a href="development/testing.html">Tests and tools</a><a href="development/release.html">Release and packaging</a><a href="development/website.html">Website maintenance</a><a href="development/design-notes.html">Design history</a><h2>Contribute</h2><a href="contributing.html">First contribution</a><a href="contributors.html">Contributor credits</a><a href="contributing/player-cameo.html">Your player cameo</a><a href="ai-guidelines.html">AI guidelines</a><a href="code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Develop / World database format · <a href="index.html">All guides</a> · <a href="https://github.com/FlavioMili/Player12/edit/main/assets/world/README.md">Improve this page</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc">
+<ul>
+<li><a href="#world-databases-fmdb">World databases (.fmdb)</a><ul>
+<li><a href="#rules-that-always-hold">Rules that always hold</a></li>
+<li><a href="#layout">Layout</a></li>
+<li><a href="#fields">Fields</a><ul>
+<li><a href="#languages-id-1-65535">languages (id 1-65535)</a></li>
+<li><a href="#confederations-id-1-65535-and-regions-id-1-65535">confederations (id 1-65535) and regions (id 1-65535)</a></li>
+<li><a href="#countries-id-1-65535">countries (id 1-65535)</a></li>
+<li><a href="#cities-id-1-65535-and-travel">cities (id 1-65535) and travel</a></li>
+<li><a href="#leagues-id-1-249">leagues (id 1-249)</a></li>
+<li><a href="#clubs-id-1-65535">clubs (id 1-65535)</a></li>
+<li><a href="#players-id-1-and-up">players (id 1 and up)</a></li>
+<li><a href="#name-pools">Name pools</a></li>
+</ul>
+</li>
+<li><a href="#combining-worlds">Combining worlds</a></li>
+<li><a href="#before-a-career-can-start">Before a career can start</a></li>
+<li><a href="#content-rules-for-the-repository">Content rules for the repository</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</details><h1 id="world-databases-fmdb">World databases (<code>.fmdb</code>)</h1>
+<p>A world database is one UTF-8 JSON file holding any part of a football world:
+countries, cities, travel times, competitions, clubs, players and name pools.
+The game's own world is one too: <a href="https://github.com/FlavioMili/Player12/blob/main/assets/world/default.fmdb"><code>default.fmdb</code></a>.</p>
+<p>Most people never need this page. Worlds are made, combined and shared from the
+game: <strong>Main menu → World editor</strong>, and every new career asks which world to
+play in (see the <a href="user/world-editor.html">World editor guide</a>). This
+page is the reference for reading, reviewing or hand-editing the files, for
+example in a pull request or a GitHub repository of shared worlds.</p>
+<h2 id="rules-that-always-hold">Rules that always hold</h2>
+<ul>
+<li>Every section is optional except <code>manifest</code>. A file with only players
+  ("legends") or only a league is valid; it is combined with other worlds in
+  the editor, and missing squads, staff and names are generated.</li>
+<li>Unknown keys are kept: the editor, combining and Export world preserve data
+  the game does not use yet, so mods can carry their own fields.</li>
+<li>The game writes files deterministically: fixed top-level order, entities
+  sorted by id, one entity per line. Saving an unchanged world twice gives the
+  same bytes, and changes diff line by line.</li>
+<li>Ids only link entities inside one file. When worlds are combined, the game
+  renumbers the later one; you never need to coordinate ids with other makers.</li>
+<li>Files up to 64 MB are accepted. A 15,000-player world is about 5 MB.</li>
+<li>Nothing is applied until a file is valid. The game lists every problem with
+  the section, entity name and field.</li>
+</ul>
+<h2 id="layout">Layout</h2>
+<pre><code class="language-json">{
   &quot;manifest&quot;: {&quot;name&quot;: &quot;Legends&quot;, &quot;author&quot;: &quot;Me&quot;, &quot;version&quot;: &quot;1.0&quot;, &quot;schema&quot;: 2,
                &quot;min_game_version&quot;: &quot;1.1.0&quot;, &quot;season&quot;: 2026,
                &quot;description&quot;: &quot;Famous players of the past&quot;},
@@ -14,4 +68,311 @@
   &quot;first_names&quot;: {&quot;names&quot;: [&quot;Sam&quot;]},
   &quot;last_names&quot;:  {&quot;names&quot;: [&quot;Example&quot;]}
 }
-</code></pre><p><code>manifest.schema</code> is 2. Files with <code>schema: 1</code> (the first single-file custom databases) load unchanged: each top division becomes a country. A file with a newer schema is refused with the game version it needs (<code>min_game_version</code>). <code>season</code> is the year the ages refer to; it lets the same player be recognised in worlds made in different years.</p><h2 id="fields">Fields</h2><p>Required fields are in <strong>bold</strong>. Ids are positive integers, unique per section.</p><h3 id="languages-id-1-65535">languages (id 1-65535)</h3><p>A language gives the peoples that speak it their names. Fields: <strong><code>name</code></strong>, <code>first_names</code> and <code>last_names</code> (lists; either may be left out, the general pools are used then). A country speaks a language by id, or one of the built-in languages by name (<code>"Italian"</code>, the demonym of the built-in people whose names it uses).</p><h3 id="confederations-id-1-65535-and-regions-id-1-65535">confederations (id 1-65535) and regions (id 1-65535)</h3><p>A <strong>region</strong> is where pre-season tours stay and what the editor calls a country's place in the world. A <strong>confederation</strong> groups regions: it plays the continental cups, hosts national-team finals and decides how far national teams travel. Worlds that declare none use the built-in ones (Europe, Eastern Europe, North America and South America in the Europe and Americas confederations); a region without <code>confederation_id</code> joins the first confederation, and a country without a region belongs to the first region.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td>region <strong><code>name</code></strong>, <code>confederation_id</code></td><td>Its name and confederation. <code>base</code> (<code>Europe</code>, <code>EasternEurope</code>, <code>NorthAmerica</code>, <code>SouthAmerica</code>) tells which built-in mix of foreign players it resembles (default: by name, else Europe).</td></tr><tr><td>confederation <strong><code>name</code></strong>, <code>name_key</code></td><td>Its name (and a game translation key, optional).</td></tr><tr><td><code>national_finals</code></td><td><code>false</code> when its nations play no continental finals (default <code>true</code>).</td></tr><tr><td><code>nationalities</code></td><td>Peoples (demonyms) that belong to it without a country in the world. A people with a country follows the region of the country. Peoples named nowhere join the first confederation.</td></tr><tr><td><code>routes</code></td><td>Trips of its national teams: <code>{"to":"&lt;confederation name&gt;","km":16000,"hours":6}</code>; any other pair is 24,000 km, 12 hours.</td></tr><tr><td><code>cups</code></td><td>Its continental cups (see below). Absent: one cup is made for it; <code>[]</code>: none.</td></tr></tbody></table></div><p>A cup is <code>{"name", "name_key"?, "tier", "clubs", "matches", "places", "weekday_offsets", "final_offset", "prizes", "participation_bonus", "ranking_bonus", "knockout_bonus"}</code>; everything but <code>name</code> has a default (the champions' cup for tier 1, the shield below). <code>places</code> are the league-phase places by association rank (the last value repeats), <code>prizes</code> has <code>participation</code>, <code>win</code>, <code>draw</code>, <code>ranking_step</code>, <code>playoff</code>, <code>round_of_16</code>, <code>quarter_final</code>, <code>semi_final</code>, <code>final_fee</code> and <code>winner_bonus</code>. A cup with fewer clubs available than <code>clubs</code> shrinks to 24 or 12. Cups take the ids from 250 up in confederation order (domestic leagues use 1-249, so a world can have as many continental competitions as it needs).</p><h3 id="countries-id-1-65535">countries (id 1-65535)</h3><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><strong><code>name</code></strong></td><td>Display name.</td></tr><tr><td><strong><code>demonym</code></strong></td><td>The people ("Westerosi", "Italian"): the nationality of its players. A built-in demonym (the 159 of <code>src/global/languages.h</code>) keeps its number in saves; any other becomes a nationality of the world (numbers after the built-in ones, up to 65535 in all). The older <code>nationality</code> field is read as the demonym when <code>demonym</code> is absent.</td></tr><tr><td><code>language</code></td><td>Id of a language of the file, or the name of a built-in language: where the names of its players come from (general pools when absent).</td></tr><tr><td><code>region_id</code></td><td>Id of its region. The older <code>region</code> text (<code>Europe</code>, <code>EasternEurope</code>, <code>NorthAmerica</code>, <code>SouthAmerica</code>) still picks the region of that name.</td></tr><tr><td><code>reputation</code></td><td>Football level 1-100 (default 50).</td></tr><tr><td><code>economy</code></td><td>Economic level 1-100 (default: <code>reputation</code>). Drives revenue and crowds of leagues without an authored profile.</td></tr></tbody></table></div><p>Generated players of its clubs mostly have its people as nationality. Every people takes part in national teams like a built-in one.</p><h3 id="cities-id-1-65535-and-travel">cities (id 1-65535) and travel</h3><p>Cities have <strong><code>name</code></strong>, <strong><code>country_id</code></strong> and <code>population</code>. Travel rows link two cities, <strong><code>from</code></strong> and <strong><code>to</code></strong>, with <strong><code>minutes</code></strong> (1-10000); a pair appears once in either direction. Populations and travel times are stored and editable but do not affect matches or finances yet.</p><h3 id="leagues-id-1-249">leagues (id 1-249)</h3><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><strong><code>name</code></strong></td><td>Display name. A top division's domestic cup is named after it ("League" becomes "Cup").</td></tr><tr><td><code>country_id</code></td><td>Country. Without one the league gets a placeholder profile (warning).</td></tr><tr><td><code>parent_league</code></td><td>Division above; links tiers for promotion and relegation (three up, three down). A league without a parent is a top division.</td></tr><tr><td><code>tiebreak</code></td><td><code>goal_difference</code> (default) or <code>head_to_head</code>.</td></tr><tr><td><code>profile</code></td><td>Economy and match profile (below).</td></tr><tr><td><code>round_days</code></td><td>Optional match-day pattern (see the built-in leagues).</td></tr></tbody></table></div><p><code>profile</code> fields are all optional; any value left out is derived from the country's <code>reputation</code>/<code>economy</code> and the division (each tier about 25 reputation points lower): <code>reputation</code> (1-100), <code>average_revenue_eur</code>, <code>tv_share</code>, <code>continental_share</code>, <code>gate_share</code>, <code>commercial_share</code> (shares 0-1), <code>wage_ratio</code> (wages / revenue), <code>average_attendance</code>, <code>stadium_fill</code> (0-1), <code>domestic_nationality</code>, <code>domestic_share</code> (0-1), <code>region</code>, <code>coach_changes</code> (per club and season), <code>shape</code> {<code>level_sd</code>, <code>elite_clubs</code>, <code>elite_gap</code>, <code>level_offset</code>} (how unequal the clubs are) and <code>match_style</code> {<code>goals</code>, <code>yellow_cards</code>, <code>referee_spread</code>, <code>home_edge</code>} (real match averages the engine is steered towards).</p><p>The built-in profiles are researched values: revenue, mix and wage ratios of the top five follow UEFA ECFIL 2025 (FY2024), with France after its 2024-25 TV collapse; Brazil, Russia and the USA use national reports. Second tiers use the Championship (~EUR 46m, wages above 90% of revenue), 2. Bundesliga (~EUR 50m, wages ~40%) and Serie B (EUR 24m at 82%); the rest are estimates. Crowds and stadium fill follow 2024-25 league averages; domestic shares follow CIES expatriate shares (second tiers about half the expatriates). Shapes are fitted to 20-club points curves, coach changes follow LMA/CIES counts and match styles are football-data 2022-26 averages.</p><h3 id="clubs-id-1-65535">clubs (id 1-65535)</h3><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><strong><code>name</code></strong></td><td>Display name, unique within its league.</td></tr><tr><td><strong><code>league_id</code></strong></td><td>League the club starts in.</td></tr><tr><td><code>city_id</code></td><td>Home city.</td></tr><tr><td><code>short_name</code></td><td>Three-letter code, unique in the world.</td></tr><tr><td><code>nickname</code>, <code>founded</code></td><td>Club nickname, founding year.</td></tr><tr><td><code>colours.primary</code>, <code>colours.secondary</code></td><td>Kit colours <code>"#RRGGBB"</code>.</td></tr><tr><td><code>colours.home</code>, <code>.away</code>, <code>.third</code></td><td>Full strips: <code>shirt</code>, <code>shorts</code>, <code>socks</code>, <code>trim</code> as <code>"#RRGGBB"</code>. The badge and UI accents follow the home strip.</td></tr><tr><td><code>stadium.name</code>, <code>stadium.capacity</code></td><td>Stadium. The capacity used by the simulation follows the club's reputation.</td></tr><tr><td><code>balance</code></td><td>Ignored for new careers (opening cash follows reputation).</td></tr><tr><td><code>article_it</code></td><td>Italian article (<code>"il"</code>, <code>"lo"</code>, <code>"l'"</code>, <code>"la"</code>) when the default is wrong.</td></tr></tbody></table></div><h3 id="players-id-1-and-up">players (id 1 and up)</h3><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Field</th><th>Meaning</th></tr></thead><tbody><tr><td><strong><code>first_name</code></strong>, <strong><code>last_name</code></strong></td><td>Names. <code>nickname</code> is shown as First "Nick" Last.</td></tr><tr><td><strong><code>age</code></strong></td><td>15-60.</td></tr><tr><td><strong><code>role</code></strong></td><td>Position: <code>GK</code>, <code>CB</code>, <code>LB</code>, <code>RB</code>, <code>CDM</code>, <code>CM</code>, <code>CAM</code>, <code>LM</code>, <code>RM</code>, <code>LW</code>, <code>RW</code> or <code>ST</code> (the older <code>Goalkeeper</code>, <code>Defender</code>, <code>Midfielder</code> and <code>Striker</code> are accepted).</td></tr><tr><td><strong><code>stats</code></strong></td><td>Attribute name → 0-100. The nine standard attributes are <code>Pace</code>, <code>Shooting</code>, <code>Passing</code>, <code>Dribbling</code>, <code>Defending</code>, <code>Physicality</code>, <code>Stamina</code>, <code>Vision</code>, <code>Goalkeeping</code>; missing ones take the mean of those given.</td></tr><tr><td><code>team_id</code></td><td>Club; absent or 0 = free agent.</td></tr><tr><td><code>nationality</code></td><td>Demonym of a built-in people or of a country of the file; unknown values fall back to English (warning).</td></tr><tr><td><code>preferred_foot</code></td><td><code>Left</code>, <code>Right</code> (default) or <code>Both</code>.</td></tr><tr><td><code>height</code>, <code>skin</code></td><td>Centimetres (100-250); skin tone 0 (lightest) - 7.</td></tr><tr><td><code>wage</code>, <code>contract_years</code></td><td>Weekly wage, contract length.</td></tr></tbody></table></div><p>Every club is filled up to a full squad with generated players.</p><h3 id="name-pools">Name pools</h3><p><code>first_names</code> and <code>last_names</code> each hold <code>names</code> (the general list), optionally <code>by_nationality</code> (demonym → list) and, for first names, <code>excluded_name_hashes</code>: full names that must never be generated, stored as 16-digit hex <code>NamePool::nameHash</code> values (salted FNV-1a of the lower-case, accent-folded name) so the file carries no real names. Worlds without pools use the built-in ones; combining worlds merges pools.</p><h2 id="combining-worlds">Combining worlds</h2><p>The World editor can load several worlds into one. Nothing different is ever merged or dropped automatically; the player decides.</p><p>Two entities are the same only on a <strong>strong, unambiguous</strong> match, with exactly one candidate on each side:</p><ul><li>languages, confederations, regions and countries: by name;</li><li>cities and leagues: by name within their country;</li><li>clubs: the same country, the same league (by name) and the same name;</li><li>players: the same name, nationality and birth year (age when the worlds have no season) at the same club (or both free agents).</li></ul><p>Strong matches that are identical merge for convenience, but are listed on the Combine review page ("Merged automatically") with the basis of the match; for each one the player can say "these are different: keep both", which restores the incoming entity under a new id with its added children. Strong matches with different values become conflicts the player resolves (keep one, choose field by field, keep both, or use one world as the source of truth for the rest, which is always an explicit action).</p><p>Weaker matches are added as new entities and flagged as possible duplicates, never merged unless the player chooses to: a club with the same name and country in another league, a player with the same name, nationality and birth year at another club or as a free agent, keys with several candidates ("ambiguous") and similar names ("Real Madrid" and "Real Madrid CF"). Each conflict and possible duplicate shows its basis (for example <code>name+nationality+birth_year+club</code>, <code>name+country</code>, <code>ambiguous</code>). A world with undecided conflicts or possible duplicates cannot be saved or used to start a career until each is decided or "Keep everything as it is" is chosen.</p><h2 id="before-a-career-can-start">Before a career can start</h2><p>A world can be saved at any stage, but a career needs at least one league with four or more clubs, an even number of clubs in every league, no loops of parent leagues, unique three-letter codes, unique club names per league and at most 60 players per club. The editor lists what is missing.</p><h2 id="content-rules-for-the-repository">Content rules for the repository</h2><p>The built-in world keeps real city names for clubs but contains no real crests, kits, stadiums or professional players. Contributors may add their own name as a fictional player (see the <a href="contributing/player-cameo.html">player cameo guide</a>). Share worlds based on real people and clubs from your own repositories, not from this one.</p></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="index.html">All guides</a><a href="contributing.html">Contribute</a><a href="../LICENSE">Licence</a></div></div></footer></body></html>
+</code></pre>
+<p><code>manifest.schema</code> is 2. Files with <code>schema: 1</code> (the first single-file custom
+databases) load unchanged: each top division becomes a country. A file with a
+newer schema is refused with the game version it needs (<code>min_game_version</code>).
+<code>season</code> is the year the ages refer to; it lets the same player be recognised
+in worlds made in different years.</p>
+<h2 id="fields">Fields</h2>
+<p>Required fields are in <strong>bold</strong>. Ids are positive integers, unique per section.</p>
+<h3 id="languages-id-1-65535">languages (id 1-65535)</h3>
+<p>A language gives the peoples that speak it their names. Fields: <strong><code>name</code></strong>,
+<code>first_names</code> and <code>last_names</code> (lists; either may be left out, the general
+pools are used then). A country speaks a language by id, or one of the
+built-in languages by name (<code>"Italian"</code>, the demonym of the built-in people
+whose names it uses).</p>
+<h3 id="confederations-id-1-65535-and-regions-id-1-65535">confederations (id 1-65535) and regions (id 1-65535)</h3>
+<p>A <strong>region</strong> is where pre-season tours stay and what the editor calls a
+country's place in the world. A <strong>confederation</strong> groups regions: it plays
+the continental cups, hosts national-team finals and decides how far national
+teams travel. Worlds that declare none use the built-in ones (Europe,
+Eastern Europe, North America and South America in the Europe and Americas
+confederations); a region without <code>confederation_id</code> joins the first
+confederation, and a country without a region belongs to the first region.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>region <strong><code>name</code></strong>, <code>confederation_id</code></td>
+<td>Its name and confederation. <code>base</code> (<code>Europe</code>, <code>EasternEurope</code>, <code>NorthAmerica</code>, <code>SouthAmerica</code>) tells which built-in mix of foreign players it resembles (default: by name, else Europe).</td>
+</tr>
+<tr>
+<td>confederation <strong><code>name</code></strong>, <code>name_key</code></td>
+<td>Its name (and a game translation key, optional).</td>
+</tr>
+<tr>
+<td><code>national_finals</code></td>
+<td><code>false</code> when its nations play no continental finals (default <code>true</code>).</td>
+</tr>
+<tr>
+<td><code>nationalities</code></td>
+<td>Peoples (demonyms) that belong to it without a country in the world. A people with a country follows the region of the country. Peoples named nowhere join the first confederation.</td>
+</tr>
+<tr>
+<td><code>routes</code></td>
+<td>Trips of its national teams: <code>{"to":"&lt;confederation name&gt;","km":16000,"hours":6}</code>; any other pair is 24,000 km, 12 hours.</td>
+</tr>
+<tr>
+<td><code>cups</code></td>
+<td>Its continental cups (see below). Absent: one cup is made for it; <code>[]</code>: none.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A cup is <code>{"name", "name_key"?, "tier", "clubs", "matches", "places",
+"weekday_offsets", "final_offset", "prizes", "participation_bonus",
+"ranking_bonus", "knockout_bonus"}</code>; everything but <code>name</code> has a default (the
+champions' cup for tier 1, the shield below). <code>places</code> are the league-phase
+places by association rank (the last value repeats), <code>prizes</code> has
+<code>participation</code>, <code>win</code>, <code>draw</code>, <code>ranking_step</code>, <code>playoff</code>, <code>round_of_16</code>,
+<code>quarter_final</code>, <code>semi_final</code>, <code>final_fee</code> and <code>winner_bonus</code>. A cup with
+fewer clubs available than <code>clubs</code> shrinks to 24 or 12. Cups take the ids
+from 250 up in confederation order (domestic leagues use 1-249, so a world
+can have as many continental competitions as it needs).</p>
+<h3 id="countries-id-1-65535">countries (id 1-65535)</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>name</code></strong></td>
+<td>Display name.</td>
+</tr>
+<tr>
+<td><strong><code>demonym</code></strong></td>
+<td>The people ("Westerosi", "Italian"): the nationality of its players. A built-in demonym (the 159 of <code>src/global/languages.h</code>) keeps its number in saves; any other becomes a nationality of the world (numbers after the built-in ones, up to 65535 in all). The older <code>nationality</code> field is read as the demonym when <code>demonym</code> is absent.</td>
+</tr>
+<tr>
+<td><code>language</code></td>
+<td>Id of a language of the file, or the name of a built-in language: where the names of its players come from (general pools when absent).</td>
+</tr>
+<tr>
+<td><code>region_id</code></td>
+<td>Id of its region. The older <code>region</code> text (<code>Europe</code>, <code>EasternEurope</code>, <code>NorthAmerica</code>, <code>SouthAmerica</code>) still picks the region of that name.</td>
+</tr>
+<tr>
+<td><code>reputation</code></td>
+<td>Football level 1-100 (default 50).</td>
+</tr>
+<tr>
+<td><code>economy</code></td>
+<td>Economic level 1-100 (default: <code>reputation</code>). Drives revenue and crowds of leagues without an authored profile.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Generated players of its clubs mostly have its people as nationality. Every
+people takes part in national teams like a built-in one.</p>
+<h3 id="cities-id-1-65535-and-travel">cities (id 1-65535) and travel</h3>
+<p>Cities have <strong><code>name</code></strong>, <strong><code>country_id</code></strong> and <code>population</code>. Travel rows link
+two cities, <strong><code>from</code></strong> and <strong><code>to</code></strong>, with <strong><code>minutes</code></strong> (1-10000); a pair
+appears once in either direction. Populations and travel times are stored and
+editable but do not affect matches or finances yet.</p>
+<h3 id="leagues-id-1-249">leagues (id 1-249)</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>name</code></strong></td>
+<td>Display name. A top division's domestic cup is named after it ("League" becomes "Cup").</td>
+</tr>
+<tr>
+<td><code>country_id</code></td>
+<td>Country. Without one the league gets a placeholder profile (warning).</td>
+</tr>
+<tr>
+<td><code>parent_league</code></td>
+<td>Division above; links tiers for promotion and relegation (three up, three down). A league without a parent is a top division.</td>
+</tr>
+<tr>
+<td><code>tiebreak</code></td>
+<td><code>goal_difference</code> (default) or <code>head_to_head</code>.</td>
+</tr>
+<tr>
+<td><code>profile</code></td>
+<td>Economy and match profile (below).</td>
+</tr>
+<tr>
+<td><code>round_days</code></td>
+<td>Optional match-day pattern (see the built-in leagues).</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>profile</code> fields are all optional; any value left out is derived from the
+country's <code>reputation</code>/<code>economy</code> and the division (each tier about 25
+reputation points lower):
+<code>reputation</code> (1-100), <code>average_revenue_eur</code>, <code>tv_share</code>,
+<code>continental_share</code>, <code>gate_share</code>, <code>commercial_share</code> (shares 0-1),
+<code>wage_ratio</code> (wages / revenue), <code>average_attendance</code>, <code>stadium_fill</code> (0-1),
+<code>domestic_nationality</code>, <code>domestic_share</code> (0-1), <code>region</code>, <code>coach_changes</code>
+(per club and season), <code>shape</code> {<code>level_sd</code>, <code>elite_clubs</code>, <code>elite_gap</code>,
+<code>level_offset</code>} (how unequal the clubs are) and <code>match_style</code> {<code>goals</code>,
+<code>yellow_cards</code>, <code>referee_spread</code>, <code>home_edge</code>} (real match averages the
+engine is steered towards).</p>
+<p>The built-in profiles are researched values: revenue, mix and wage ratios of
+the top five follow UEFA ECFIL 2025 (FY2024), with France after its 2024-25
+TV collapse; Brazil, Russia and the USA use national reports. Second tiers
+use the Championship (~EUR 46m, wages above 90% of revenue), 2. Bundesliga
+(~EUR 50m, wages ~40%) and Serie B (EUR 24m at 82%); the rest are estimates.
+Crowds and stadium fill follow 2024-25 league averages; domestic shares follow
+CIES expatriate shares (second tiers about half the expatriates). Shapes are
+fitted to 20-club points curves, coach changes follow LMA/CIES counts and
+match styles are football-data 2022-26 averages.</p>
+<h3 id="clubs-id-1-65535">clubs (id 1-65535)</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>name</code></strong></td>
+<td>Display name, unique within its league.</td>
+</tr>
+<tr>
+<td><strong><code>league_id</code></strong></td>
+<td>League the club starts in.</td>
+</tr>
+<tr>
+<td><code>city_id</code></td>
+<td>Home city.</td>
+</tr>
+<tr>
+<td><code>short_name</code></td>
+<td>Three-letter code, unique in the world.</td>
+</tr>
+<tr>
+<td><code>nickname</code>, <code>founded</code></td>
+<td>Club nickname, founding year.</td>
+</tr>
+<tr>
+<td><code>colours.primary</code>, <code>colours.secondary</code></td>
+<td>Kit colours <code>"#RRGGBB"</code>.</td>
+</tr>
+<tr>
+<td><code>colours.home</code>, <code>.away</code>, <code>.third</code></td>
+<td>Full strips: <code>shirt</code>, <code>shorts</code>, <code>socks</code>, <code>trim</code> as <code>"#RRGGBB"</code>. The badge and UI accents follow the home strip.</td>
+</tr>
+<tr>
+<td><code>stadium.name</code>, <code>stadium.capacity</code></td>
+<td>Stadium. The capacity used by the simulation follows the club's reputation.</td>
+</tr>
+<tr>
+<td><code>balance</code></td>
+<td>Ignored for new careers (opening cash follows reputation).</td>
+</tr>
+<tr>
+<td><code>article_it</code></td>
+<td>Italian article (<code>"il"</code>, <code>"lo"</code>, <code>"l'"</code>, <code>"la"</code>) when the default is wrong.</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="players-id-1-and-up">players (id 1 and up)</h3>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code>first_name</code></strong>, <strong><code>last_name</code></strong></td>
+<td>Names. <code>nickname</code> is shown as First "Nick" Last.</td>
+</tr>
+<tr>
+<td><strong><code>age</code></strong></td>
+<td>15-60.</td>
+</tr>
+<tr>
+<td><strong><code>role</code></strong></td>
+<td>Position: <code>GK</code>, <code>CB</code>, <code>LB</code>, <code>RB</code>, <code>CDM</code>, <code>CM</code>, <code>CAM</code>, <code>LM</code>, <code>RM</code>, <code>LW</code>, <code>RW</code> or <code>ST</code> (the older <code>Goalkeeper</code>, <code>Defender</code>, <code>Midfielder</code> and <code>Striker</code> are accepted).</td>
+</tr>
+<tr>
+<td><strong><code>stats</code></strong></td>
+<td>Attribute name → 0-100. The nine standard attributes are <code>Pace</code>, <code>Shooting</code>, <code>Passing</code>, <code>Dribbling</code>, <code>Defending</code>, <code>Physicality</code>, <code>Stamina</code>, <code>Vision</code>, <code>Goalkeeping</code>; missing ones take the mean of those given.</td>
+</tr>
+<tr>
+<td><code>team_id</code></td>
+<td>Club; absent or 0 = free agent.</td>
+</tr>
+<tr>
+<td><code>nationality</code></td>
+<td>Demonym of a built-in people or of a country of the file; unknown values fall back to English (warning).</td>
+</tr>
+<tr>
+<td><code>preferred_foot</code></td>
+<td><code>Left</code>, <code>Right</code> (default) or <code>Both</code>.</td>
+</tr>
+<tr>
+<td><code>height</code>, <code>skin</code></td>
+<td>Centimetres (100-250); skin tone 0 (lightest) - 7.</td>
+</tr>
+<tr>
+<td><code>wage</code>, <code>contract_years</code></td>
+<td>Weekly wage, contract length.</td>
+</tr>
+</tbody>
+</table></div>
+<p>Every club is filled up to a full squad with generated players.</p>
+<h3 id="name-pools">Name pools</h3>
+<p><code>first_names</code> and <code>last_names</code> each hold <code>names</code> (the general list),
+optionally <code>by_nationality</code> (demonym → list) and, for first names,
+<code>excluded_name_hashes</code>: full names that must never be generated, stored as
+16-digit hex <code>NamePool::nameHash</code> values (salted FNV-1a of the lower-case,
+accent-folded name) so the file carries no real names. Worlds without pools
+use the built-in ones; combining worlds merges pools.</p>
+<h2 id="combining-worlds">Combining worlds</h2>
+<p>The World editor can load several worlds into one. Nothing different is ever
+merged or dropped automatically; the player decides.</p>
+<p>Two entities are the same only on a <strong>strong, unambiguous</strong> match, with
+exactly one candidate on each side:</p>
+<ul>
+<li>languages, confederations, regions and countries: by name;</li>
+<li>cities and leagues: by name within their country;</li>
+<li>clubs: the same country, the same league (by name) and the same name;</li>
+<li>players: the same name, nationality and birth year (age when the worlds have
+  no season) at the same club (or both free agents).</li>
+</ul>
+<p>Strong matches that are identical merge for convenience, but are listed on the
+Combine review page ("Merged automatically") with the basis of the match; for
+each one the player can say "these are different: keep both", which restores
+the incoming entity under a new id with its added children. Strong matches
+with different values become conflicts the player resolves (keep one, choose
+field by field, keep both, or use one world as the source of truth for the
+rest, which is always an explicit action).</p>
+<p>Weaker matches are added as new entities and flagged as possible duplicates,
+never merged unless the player chooses to: a club with the same name and
+country in another league, a player with the same name, nationality and birth
+year at another club or as a free agent, keys with several candidates
+("ambiguous") and similar names ("Real Madrid" and "Real Madrid CF"). Each
+conflict and possible duplicate shows its basis (for example
+<code>name+nationality+birth_year+club</code>, <code>name+country</code>, <code>ambiguous</code>). A world with
+undecided conflicts or possible duplicates cannot be saved or used to start a
+career until each is decided or "Keep everything as it is" is chosen.</p>
+<h2 id="before-a-career-can-start">Before a career can start</h2>
+<p>A world can be saved at any stage, but a career needs at least one league
+with four or more clubs, an even number of clubs in every league, no loops of
+parent leagues, unique three-letter codes, unique club names per league and
+at most 60 players per club. The editor lists what is missing.</p>
+<h2 id="content-rules-for-the-repository">Content rules for the repository</h2>
+<p>The built-in world keeps real city names for clubs but contains no real
+crests, kits, stadiums or professional players. Contributors may add their own
+name as a fictional player (see the <a href="contributing/player-cameo.html">player cameo guide</a>).
+Share worlds based on real people and clubs from your own repositories, not
+from this one.</p></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="index.html">All guides</a><a href="contributing.html">Contribute</a><a href="../LICENSE">Licence</a></div></div></footer></body></html>

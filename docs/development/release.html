@@ -1,16 +1,305 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Release and packaging · Player12</title><meta name="description" content="Desktop packages, installation and validation."><meta name="theme-color" content="#eceef1"><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../css/styles.css"><script src="../../js/theme.js"></script><script src="../../js/site.js" defer="defer"></script></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><nav class="container nav" aria-label="Main navigation"><a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a> <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button><div class="nav-links" id="navigation"><a href="../../index.html">The game</a><a href="../../gallery.html">Gallery</a><a href="../index.html" aria-current="page">Docs</a><a href="../../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/FootballManagement">Source code ↗</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="../user/installation.html">Install and run</a><a href="../user/getting-started.html">Your first career</a><a href="../user/world-editor.html">World editor</a><a href="../user/controls.html">Controls</a><a href="../user/files-and-troubleshooting.html">Files and troubleshooting</a><a href="../project/features.html">Feature tour</a><a href="../project/roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><h2>Develop</h2><a href="README.html">Developer guide</a><a href="../ARCHITECTURE.html">Architecture</a><a href="match-engine.html">Match engine</a><a href="player-behavior.html">Player behavior</a><a href="extending-and-modding.html">Extending and modding</a><a href="../data-format.html">World database format</a><a href="builds.html">Builds</a><a href="testing.html">Tests and tools</a><a href="release.html" aria-current="page">Release and packaging</a><a href="website.html">Website maintenance</a><a href="design-notes.html">Design history</a><h2>Contribute</h2><a href="../contributing.html">First contribution</a><a href="../contributors.html">Contributor credits</a><a href="../contributing/player-cameo.html">Your player cameo</a><a href="../ai-guidelines.html">AI guidelines</a><a href="../code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Develop / Release and packaging · <a href="../index.html">All guides</a> · <a href="https://github.com/FlavioMili/FootballManagement/edit/main/docs/development/release.md">Improve this page ↗</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc"><ul><li><a href="#building-and-releasing-desktop-packages">Building and releasing desktop packages</a><ul><li><a href="#development-builds-for-main-commits">Development builds for main commits</a></li><li><a href="#cutting-a-release">Cutting a release</a></li><li><a href="#what-each-job-does">What each job does</a></li><li><a href="#package-layout-and-runtime-paths">Package layout and runtime paths</a><ul><li><a href="#crash-reports-and-save-recovery">Crash reports and save recovery</a></li></ul></li><li><a href="#building-a-package-locally-linux">Building a package locally (Linux)</a></li><li><a href="#known-limitations">Known limitations</a></li></ul></li></ul></div></details><h1 id="building-and-releasing-desktop-packages">Building and releasing desktop packages</h1><p>Three workflows in <code>.github/workflows/</code> build the game:</p><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Workflow</th><th>Trigger</th><th>What it does</th></tr></thead><tbody><tr><td><code>ci.yml</code></td><td>push to any branch, pull request</td><td>Runs <code>build.yml</code> (artifacts kept 3 days) plus Linux ASan/UBSan; successful main pushes publish development pre-releases</td></tr><tr><td><code>release.yml</code></td><td>tag <code>v*</code>, manual run</td><td>Builds and smoke-tests packages, then publishes a GitHub Release with checksums</td></tr><tr><td><code>build.yml</code></td><td>called by the two above</td><td>Release build, headless tests, packaging, package smoke test</td></tr></tbody></table></div><p><code>deploy_docs.yml</code> (Doxygen site) is unrelated; it publishes the API docs and the public project, player and contributor guides.</p><h2 id="development-builds-for-main-commits">Development builds for main commits</h2><p>Every successful push to <code>main</code> publishes a development pre-release using the packages already produced by CI. Publication waits for all platform package jobs and the sanitizer job. Pushes to other branches and pull requests keep workflow artifacts only.</p><p>For source commit <code>0123456789abcdef...</code> with project version <code>1.0.0</code>, packages report <code>1.0.0-dev.sha0123456789ab</code>. The GitHub release tag is <code>dev-&lt;full commit SHA&gt;</code>, so each pushed main revision has a separate download page. A rerun updates the same release's assets. When one push contains multiple commits, the release belongs to that push's head commit.</p><p>Each pre-release includes the Linux tarball and AppImage, macOS ARM64 ZIP, Windows ZIP, and <code>SHA256SUMS.txt</code>. It is explicitly excluded from GitHub's Latest designation; official <code>v*</code> releases continue through <code>release.yml</code>. Main runs use separate concurrency groups for each source commit, so a newer push does not cancel the previous commit's build or publication. These releases use the workflow's scoped <code>GITHUB_TOKEN</code>; no extra secret or duplicate platform build is needed.</p><h2 id="cutting-a-release">Cutting a release</h2><ol><li>Make sure CI is green on the commit you want to ship, and run the full test suite locally (CI skips the slow labels, see below).</li><li>Check the version: <code>project(FootballManagement VERSION x.y.z)</code> in <code>CMakeLists.txt</code> is the one place it is set. Raise it there for a new version.</li><li>In <code>CHANGELOG.md</code>, replace "(unreleased)" in the heading of the version you are shipping with the release date and commit that change. The release notes are taken from that section, so check that it reads well on its own (<code>packaging/release_notes.sh 1.0.0</code> prints it).</li><li>Tag it and push the tag. The tag's numbers must equal the project version (<code>v1.0.0</code> for 1.0.0, or a pre-release such as <code>v1.0.0-rc1</code>); otherwise every build job stops at its first step (<code>packaging/release_version.sh</code>):</li></ol><p><code>sh git tag -a v1.0.0 -m "Player12 1.0.0" git push origin v1.0.0</code></p><ol start="5"><li><code>release.yml</code> builds every platform. When it finishes, the release <code>v1.0.0</code> appears on GitHub with: - <code>Player12-1.0.0-linux-x86_64.tar.gz</code> - <code>Player12-1.0.0-linux-x86_64.AppImage</code> - <code>Player12-1.0.0-macos-arm64.zip</code> - <code>Player12-1.0.0-windows-x86_64.zip</code> - <code>SHA256SUMS.txt</code> (check with <code>sha256sum -c SHA256SUMS.txt</code>)</li></ol><p>A tag with a hyphen (<code>v1.0.0-rc1</code>) becomes a pre-release. The release notes are the version's <code>CHANGELOG.md</code> section (a pre-release uses the section of its final version) followed by a line about the checksums; they can be edited on GitHub afterwards. Re-running the workflow for an existing release replaces its files.</p><p>The entire release process can also run from the GitHub CLI after the workflow changes have been pushed. No GitHub Packages registry or extra publishing secret is needed: the workflow uses its scoped <code>GITHUB_TOKEN</code> to upload release files.</p><p>To build packages without publishing, run:</p><pre><code class="language-sh">gh workflow run release.yml --ref main -f version=1.0.0 -f publish=false
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Release and packaging · Player12</title><meta name="description" content="Desktop packages, installation and validation."><meta name="theme-color" content="#ffffff"><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../css/styles.css"><script src="../../js/theme.js"></script><script src="../../js/site.js" defer></script></head><body><a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><nav class="container nav" aria-label="Main navigation">
+<a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a>
+<a class="discord-link" href="https://discord.gg/mQA6ZhfWbm" aria-label="Join the Player12 Discord"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.88-.608 1.28a18.27 18.27 0 0 0-5.448 0 12.64 12.64 0 0 0-.617-1.28A19.74 19.74 0 0 0 3.87 4.38C.78 8.96-.06 13.43.36 17.83a19.9 19.9 0 0 0 5.993 3.03 14.3 14.3 0 0 0 1.226-1.994 12.85 12.85 0 0 1-1.93-.925c.162-.12.32-.246.472-.375 3.72 1.73 7.76 1.73 11.44 0 .154.13.313.255.475.375-.615.36-1.264.67-1.935.927.354.698.765 1.366 1.226 1.992a19.83 19.83 0 0 0 6.002-3.03c.498-5.102-.85-9.531-3.012-13.46ZM8.02 15.33c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Zm7.51 0c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Z"/></svg><span>Discord</span></a>
+<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
+<div class="nav-links" id="navigation"><a href="../../index.html">The game</a><a href="../../gallery.html">Gallery</a><a href="../index.html" aria-current="page">Docs</a><a href="../../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/Player12">GitHub</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="../user/installation.html">Install and run</a><a href="../user/getting-started.html">Your first career</a><a href="../user/world-editor.html">World editor</a><a href="../user/controls.html">Controls</a><a href="../user/files-and-troubleshooting.html">Files and troubleshooting</a><a href="../project/features.html">Feature tour</a><a href="../project/roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><h2>Develop</h2><a href="README.html">Developer guide</a><a href="../ARCHITECTURE.html">Architecture</a><a href="match-engine.html">Match engine</a><a href="player-behavior.html">Player behavior</a><a href="extending-and-modding.html">Extending and modding</a><a href="../data-format.html">World database format</a><a href="builds.html">Builds</a><a href="testing.html">Tests and tools</a><a href="release.html" aria-current="page">Release and packaging</a><a href="website.html">Website maintenance</a><a href="design-notes.html">Design history</a><h2>Contribute</h2><a href="../contributing.html">First contribution</a><a href="../contributors.html">Contributor credits</a><a href="../contributing/player-cameo.html">Your player cameo</a><a href="../ai-guidelines.html">AI guidelines</a><a href="../code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Develop / Release and packaging · <a href="../index.html">All guides</a> · <a href="https://github.com/FlavioMili/Player12/edit/main/docs/development/release.md">Improve this page</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc">
+<ul>
+<li><a href="#building-and-releasing-desktop-packages">Building and releasing desktop packages</a><ul>
+<li><a href="#development-builds-for-main-commits">Development builds for main commits</a></li>
+<li><a href="#cutting-a-release">Cutting a release</a></li>
+<li><a href="#what-each-job-does">What each job does</a></li>
+<li><a href="#package-layout-and-runtime-paths">Package layout and runtime paths</a><ul>
+<li><a href="#crash-reports-and-save-recovery">Crash reports and save recovery</a></li>
+</ul>
+</li>
+<li><a href="#building-a-package-locally-linux">Building a package locally (Linux)</a></li>
+<li><a href="#known-limitations">Known limitations</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</details><h1 id="building-and-releasing-desktop-packages">Building and releasing desktop packages</h1>
+<p>Three workflows in <code>.github/workflows/</code> build the game:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th>Trigger</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ci.yml</code></td>
+<td>push to any branch, pull request</td>
+<td>Runs <code>build.yml</code> (artifacts kept 3 days) plus Linux ASan/UBSan; successful main pushes publish development pre-releases</td>
+</tr>
+<tr>
+<td><code>release.yml</code></td>
+<td>tag <code>v*</code>, manual run</td>
+<td>Builds and smoke-tests packages, then publishes a GitHub Release with checksums</td>
+</tr>
+<tr>
+<td><code>build.yml</code></td>
+<td>called by the two above</td>
+<td>Release build, headless tests, packaging, package smoke test</td>
+</tr>
+</tbody>
+</table></div>
+<p><code>deploy_docs.yml</code> (Doxygen site) is unrelated; it publishes the API docs
+and the public project, player and contributor guides.</p>
+<h2 id="development-builds-for-main-commits">Development builds for main commits</h2>
+<p>Every successful push to <code>main</code> publishes a development pre-release using the
+packages already produced by CI. Publication waits for all platform package
+jobs and the sanitizer job. Pushes to other branches and pull requests keep
+workflow artifacts only.</p>
+<p>For source commit <code>0123456789abcdef...</code> with project version <code>1.0.0</code>, packages
+report <code>1.0.0-dev.sha0123456789ab</code>. The GitHub release tag is <code>dev-&lt;full commit
+SHA&gt;</code>, so each pushed main revision has a separate download page. A rerun
+updates the same release's assets. When one push contains multiple commits,
+the release belongs to that push's head commit.</p>
+<p>Each pre-release includes the Linux tarball and AppImage, macOS ARM64 ZIP,
+Windows ZIP, and <code>SHA256SUMS.txt</code>. It is explicitly excluded from GitHub's
+Latest designation; official <code>v*</code> releases continue through <code>release.yml</code>.
+Main runs use separate concurrency groups for each source commit, so a newer
+push does not cancel the previous commit's build or publication. These
+releases use the workflow's scoped <code>GITHUB_TOKEN</code>; no extra secret or duplicate
+platform build is needed.</p>
+<h2 id="cutting-a-release">Cutting a release</h2>
+<ol>
+<li>Make sure CI is green on the commit you want to ship, and run the full
+   test suite locally (CI skips the slow labels, see below).</li>
+<li>Check the version: <code>project(FootballManagement VERSION x.y.z)</code> in
+   <code>CMakeLists.txt</code> is the one place it is set. Raise it there for a new
+   version.</li>
+<li>In <code>CHANGELOG.md</code>, replace "(unreleased)" in the heading of the version
+   you are shipping with the release date and commit that change. The
+   release notes are taken from that section, so check that it reads well
+   on its own (<code>packaging/release_notes.sh 1.0.0</code> prints it).</li>
+<li>Tag it and push the tag. The tag's numbers must equal the project
+   version (<code>v1.0.0</code> for 1.0.0, or a pre-release such as <code>v1.0.0-rc1</code>);
+   otherwise every build job stops at its first step
+   (<code>packaging/release_version.sh</code>):</li>
+</ol>
+<p><code>sh
+   git tag -a v1.0.0 -m "Player12 1.0.0"
+   git push origin v1.0.0</code></p>
+<ol start="5">
+<li><code>release.yml</code> builds every platform. When it finishes, the release
+   <code>v1.0.0</code> appears on GitHub with:
+   - <code>Player12-1.0.0-linux-x86_64.tar.gz</code>
+   - <code>Player12-1.0.0-linux-x86_64.AppImage</code>
+   - <code>Player12-1.0.0-macos-arm64.zip</code>
+   - <code>Player12-1.0.0-windows-x86_64.zip</code>
+   - <code>SHA256SUMS.txt</code> (check with <code>sha256sum -c SHA256SUMS.txt</code>)</li>
+</ol>
+<p>A tag with a hyphen (<code>v1.0.0-rc1</code>) becomes a pre-release. The release
+   notes are the version's <code>CHANGELOG.md</code> section (a pre-release uses the
+   section of its final version) followed by a line about the checksums;
+   they can be edited on GitHub afterwards. Re-running the workflow for an
+   existing release replaces its files.</p>
+<p>The entire release process can also run from the GitHub CLI after the workflow
+changes have been pushed. No GitHub Packages registry or extra publishing secret
+is needed: the workflow uses its scoped <code>GITHUB_TOKEN</code> to upload release files.</p>
+<p>To build packages without publishing, run:</p>
+<pre><code class="language-sh">gh workflow run release.yml --ref main -f version=1.0.0 -f publish=false
 gh run list --workflow release.yml
-</code></pre><p>Use <code>-f publish=true</code> to create a <strong>draft</strong> release at the selected commit once all platform builds succeed. Inspect its downloads before publishing:</p><pre><code class="language-sh">gh release view v1.0.0
+</code></pre>
+<p>Use <code>-f publish=true</code> to create a <strong>draft</strong> release at the selected commit once
+all platform builds succeed. Inspect its downloads before publishing:</p>
+<pre><code class="language-sh">gh release view v1.0.0
 gh release download v1.0.0 --dir /tmp/player12-release-review
 gh release edit v1.0.0 --draft=false
-</code></pre><p>The last command makes the draft public; run it only after reviewing the packages. Manual builds also upload workflow artifacts, kept for 30 days. GitHub Releases hosts the ready-to-play game archives; GitHub Packages is for supported package registries such as npm, NuGet and containers.</p><p>The version is the project version from <code>CMakeLists.txt</code>. A tagged build passes the tag (without the <code>v</code>, after <code>release_version.sh</code> has checked it) to CMake as <code>-DFM_VERSION=...</code>, so a pre-release suffix such as <code>-rc1</code> is kept. The version ends up in the game (About screen, crash reports, saves), the package names, the macOS <code>Info.plist</code> and the Linux desktop entry (<code>X-AppImage-Version</code>). Local builds report the project version and the commit they were built from.</p><h2 id="what-each-job-does">What each job does</h2><p>All jobs build <code>Release</code> with pinned FetchContent dependencies and cache the fetched sources (<code>build/_deps/*-src</code>). CMake subbuilds contain absolute paths and are never cached; source-cache keys also include the repository name. Linux and macOS also cache compiler output with ccache. Packages use two extra CMake options so they carry no library dependencies beyond the OS: <code>-DSDLTTF_VENDORED=ON</code> (FreeType, HarfBuzz and PlutoSVG built in) and <code>-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON</code> (static SQLite from <code>sjinks/sqlite3-cmake</code>). SDL3 is already built from source as a static library.</p><p>CI tests run headless (<code>SDL_VIDEO_DRIVER=dummy</code>, <code>SDL_AUDIO_DRIVER=dummy</code>) with <code>ctest -LE "playtest|monkey|slow"</code>. That also skips the <code>adversarial</code>, <code>qa</code>, <code>perf</code> and <code>soak</code> suites, which are labelled <code>slow</code>. The sanitizer job in <code>ci.yml</code> (Debug, ASan and UBSan) runs only the headless core tests and the sanitizer probe (<code>-L "core|sanitizer"</code>), because the GUI suites are too slow under the sanitizers. Release jobs build the game and balance lab without test executables and run the package smoke checks on every platform. The full test suites remain in <code>ci.yml</code>; require green CI on the source commit before tagging. Run the full suite locally before a release.</p><p><strong>Linux</strong> (<code>ubuntu-24.04</code>, GCC 14): links libstdc++ and libgcc statically, builds and runs the tests, smoke-tests a normal install (without selecting a component), then runs <code>cpack</code> (tar.gz). It installs the <code>game</code> component into an AppDir and turns it into an AppImage with a pinned <code>linuxdeploy</code> release (checked against its SHA-256). Runners have no FUSE, so the AppImage is smoke-tested by extracting it (<code>--appimage-extract</code>), checking the version in its desktop entry and running the smoke test on its <code>AppRun</code>.</p><p><strong>macOS</strong> (<code>macos-15</code>, Apple silicon): AppleClang's libc++ cannot build the game. The code uses floating-point <code>std::from_chars</code> (player and training repositories) and <code>std::jthread</code>/<code>std::stop_token</code> (thread pool), and libc++ only provides both without <code>-fexperimental-library</code> from LLVM 20. So the job uses Homebrew <code>llvm@20</code> and links its <code>libc++.a</code>/<code>libc++abi.a</code> statically (<code>-nostdlib++</code>). The executable exports no symbols (<code>-no_exported_symbols</code>), so its C++ runtime cannot replace symbols in the system runtime used by Cocoa. A check step fails the build if the game links anything outside <code>/usr/lib</code> or <code>/System/Library</code>. CMake builds <code>Player12.app</code>, installs the assets into <code>Contents/Resources</code>, ad-hoc signs the bundle as the last install step and zips it (<code>cpack</code> ZIP). The job verifies the signature after extracting the zip.</p><p><strong>Windows</strong> (<code>windows-2022</code>, Visual Studio generator with the ClangCL toolset): builds the game and <code>fm_lab</code> with <code>BUILD_TESTING=OFF</code>, packs a zip. The executable embeds <code>packaging/windows/footballmanagement.manifest</code>, which sets the UTF-8 code page so that paths and names with non-ASCII characters work through the narrow Windows APIs. The game and fetched libraries use the static MSVC runtime (<code>CMAKE_MSVC_RUNTIME_LIBRARY</code>), so players do not need to install a separate VC++ redistributable. CI checks PE imports for accidental dynamic runtime dependencies before launching the extracted game. Every platform is required: a failed Windows build blocks release publication just like Linux and macOS.</p><p>Windows players download the ZIP from the release, extract the entire folder, and double-click <code>Player12.exe</code>; <code>assets/</code>, <code>licenses/</code> and <code>README.txt</code> ship beside it. The <code>package-windows-x86_64</code> Actions artifact also contains this ZIP for test builds; an artifact is not automatically a published GitHub Release.</p><p><strong>Smoke test</strong> (all platforms, <code>packaging/smoke_test.sh</code>): extracts the package to a temporary directory and starts the game headless from another working directory for 10 s. On Linux and macOS it sends SIGTERM, which SDL turns into a quit event. The script expects a clean exit and a <code>Game data root:</code> log line pointing inside the package. On every platform it checks that the log file appeared in the user-data directory and that no file inside the package was created, changed or removed. You can run it locally on any extracted package:</p><pre><code class="language-sh"># Replace this with your extracted Linux package directory.
+</code></pre>
+<p>The last command makes the draft public; run it only after reviewing the packages.
+Manual builds also upload workflow artifacts, kept for 30 days. GitHub Releases
+hosts the ready-to-play game archives; GitHub Packages is for supported package
+registries such as npm, NuGet and containers.</p>
+<p>The version is the project version from <code>CMakeLists.txt</code>. A tagged build
+passes the tag (without the <code>v</code>, after <code>release_version.sh</code> has checked it)
+to CMake as <code>-DFM_VERSION=...</code>, so a pre-release suffix such as <code>-rc1</code> is
+kept. The version ends up in the game (About screen, crash reports, saves),
+the package names, the macOS <code>Info.plist</code> and the Linux desktop entry
+(<code>X-AppImage-Version</code>). Local builds report the project version and the
+commit they were built from.</p>
+<h2 id="what-each-job-does">What each job does</h2>
+<p>All jobs build <code>Release</code> with pinned FetchContent dependencies and cache the
+fetched sources (<code>build/_deps/*-src</code>). CMake subbuilds contain absolute paths and are never
+cached; source-cache keys also include the repository name. Linux and macOS also
+cache compiler output with ccache. Packages use two extra CMake options so
+they carry no library dependencies beyond the OS:
+<code>-DSDLTTF_VENDORED=ON</code> (FreeType, HarfBuzz and PlutoSVG built in) and
+<code>-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON</code> (static SQLite from
+<code>sjinks/sqlite3-cmake</code>). SDL3 is already built from source as a static
+library.</p>
+<p>CI tests run headless (<code>SDL_VIDEO_DRIVER=dummy</code>, <code>SDL_AUDIO_DRIVER=dummy</code>) with
+<code>ctest -LE "playtest|monkey|slow"</code>. That also skips the <code>adversarial</code>, <code>qa</code>,
+<code>perf</code> and <code>soak</code> suites, which are labelled <code>slow</code>. The sanitizer job in
+<code>ci.yml</code> (Debug, ASan and UBSan) runs only the headless core tests and the
+sanitizer probe (<code>-L "core|sanitizer"</code>), because the GUI suites are too slow
+under the sanitizers. Release jobs build the game and balance lab without test executables and run
+the package smoke checks on every platform. The full test suites remain in
+<code>ci.yml</code>; require green CI on the source commit before tagging.
+Run the full suite locally before a release.</p>
+<p><strong>Linux</strong> (<code>ubuntu-24.04</code>, GCC 14): links libstdc++ and libgcc statically,
+builds and runs the tests, smoke-tests a normal install (without selecting a
+component), then runs <code>cpack</code> (tar.gz). It installs the
+<code>game</code> component into an AppDir and turns it into an AppImage with a pinned
+<code>linuxdeploy</code> release (checked against its SHA-256). Runners have no FUSE,
+so the AppImage is smoke-tested by extracting it (<code>--appimage-extract</code>),
+checking the version in its desktop entry and running the smoke test on
+its <code>AppRun</code>.</p>
+<p><strong>macOS</strong> (<code>macos-15</code>, Apple silicon): AppleClang's libc++ cannot build the
+game. The code uses floating-point <code>std::from_chars</code> (player and training
+repositories) and <code>std::jthread</code>/<code>std::stop_token</code> (thread pool), and libc++
+only provides both without <code>-fexperimental-library</code> from LLVM 20. So the job
+uses Homebrew <code>llvm@20</code> and links its <code>libc++.a</code>/<code>libc++abi.a</code> statically
+(<code>-nostdlib++</code>). The executable exports no symbols (<code>-no_exported_symbols</code>),
+so its C++ runtime cannot replace symbols in the system runtime used by Cocoa.
+A check step fails the build if the game links anything
+outside <code>/usr/lib</code> or <code>/System/Library</code>. CMake builds
+<code>Player12.app</code>, installs the assets into <code>Contents/Resources</code>,
+ad-hoc signs the bundle as the last install step and zips it (<code>cpack</code> ZIP).
+The job verifies the signature after extracting the zip.</p>
+<p><strong>Windows</strong> (<code>windows-2022</code>, Visual Studio generator with the ClangCL
+toolset): builds the game and <code>fm_lab</code> with <code>BUILD_TESTING=OFF</code>, packs a
+zip. The executable embeds <code>packaging/windows/footballmanagement.manifest</code>,
+which sets the UTF-8 code page so that paths and names with non-ASCII
+characters work through the narrow Windows APIs. The game and fetched
+libraries use the static MSVC runtime (<code>CMAKE_MSVC_RUNTIME_LIBRARY</code>), so
+players do not need to install a separate VC++ redistributable. CI checks
+PE imports for accidental dynamic runtime dependencies before launching the
+extracted game. Every platform is required: a failed Windows build blocks
+release publication just like Linux and macOS.</p>
+<p>Windows players download the ZIP from the release, extract the entire folder,
+and double-click <code>Player12.exe</code>; <code>assets/</code>, <code>licenses/</code> and <code>README.txt</code> ship
+beside it. The <code>package-windows-x86_64</code> Actions artifact also contains this ZIP
+for test builds; an artifact is not automatically a published GitHub Release.</p>
+<p><strong>Smoke test</strong> (all platforms, <code>packaging/smoke_test.sh</code>): extracts the
+package to a temporary directory and starts the game headless from another
+working directory for 10 s. On Linux and macOS it sends SIGTERM, which SDL
+turns into a quit event. The script expects a clean exit and a
+<code>Game data root:</code> log line pointing inside the package. On every platform it
+checks that the log file appeared in the user-data directory and that no file
+inside the package was created, changed or removed. You can run it locally
+on any extracted package:</p>
+<pre><code class="language-sh"># Replace this with your extracted Linux package directory.
 package_dir=/path/to/extracted-package
 XDG_DATA_HOME=/tmp/fm-xdg packaging/smoke_test.sh \
   &quot;$package_dir&quot; &quot;$package_dir/bin/Player12&quot; \
   /tmp/fm-xdg/FlavioMili/FootballManagement
-</code></pre><h2 id="package-layout-and-runtime-paths">Package layout and runtime paths</h2><p>Installing and packaging live in <code>cmake/Packaging.cmake</code>. Only the <code>game</code> install component is packaged, so the install rules of fetched dependencies never add headers or static libraries.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Platform</th><th>Executable</th><th>Read-only game data</th></tr></thead><tbody><tr><td>Linux</td><td><code>bin/Player12</code></td><td><code>share/footballmanagement/assets</code></td></tr><tr><td>macOS</td><td><code>Player12.app/Contents/MacOS/...</code></td><td><code>Player12.app/Contents/Resources/assets</code></td></tr><tr><td>Windows</td><td><code>Player12.exe</code></td><td><code>assets</code> next to the executable</td></tr></tbody></table></div><p>Linux packages also ship <code>share/applications/footballmanagement.desktop</code> (generated from <code>packaging/linux/footballmanagement.desktop.in</code> with the version) and a scalable icon. Licence files go to <code>share/doc/footballmanagement</code> on Linux and to <code>licenses/</code> in the macOS and Windows zips: the repository's <code>LICENSE</code> file and README, and <code>third_party/</code> notices for fmt, spdlog, nlohmann/json, Dear ImGui, SDL3, SDL3_ttf, FreeType, HarfBuzz, PlutoSVG/PlutoVG, SQLite (public domain) and the Roboto font (Apache-2.0). The game's source code is licensed under the GNU GPL v3; include the repository's <code>LICENSE</code> with every release. Check the notices before tagging.</p><p>The game also carries the third-party licence texts as data in <code>assets/licenses/</code> (one file per component). The <em>About</em> screen (from the main menu, or the command palette in a career) shows the version, the commit and build details, and lists these components with their licences, so they are readable in any build, packaged or not.</p><p><code>RuntimePaths::assetRoot()</code> finds the game data once per process. It uses <code>FM_ASSET_ROOT</code> if set. Otherwise it takes the first directory holding <code>assets/db/schema.sql</code> among <code>&lt;exe&gt;/../share/footballmanagement</code>, <code>&lt;exe&gt;/../Resources</code> and <code>&lt;exe&gt;</code> (SDL's base path; inside a macOS bundle that is already <code>Contents/Resources</code>). The fallback is the source checkout baked in at configure time (<code>FM_SOURCE_DIR</code>), so development builds keep working from <code>build/</code>. Code reads data through <code>AssetPaths::*()</code> in the generated <code>global/paths.h</code>.</p><p>Writable files never go next to the executable. Saves, settings, logs, crash reports, <code>imgui.ini</code> and captures use <code>RuntimePaths::root()</code>, which is <code>SDL_GetPrefPath("FlavioMili", "FootballManagement")</code>:</p><ul><li>Linux: <code>$XDG_DATA_HOME/FlavioMili/FootballManagement</code> (default <code>~/.local/share/...</code>)</li><li>macOS: <code>~/Library/Application Support/FlavioMili/FootballManagement</code></li><li>Windows: <code>%APPDATA%\FlavioMili\FootballManagement</code></li></ul><h3 id="crash-reports-and-save-recovery">Crash reports and save recovery</h3><p>If the game dies on a fatal signal, an uncaught exception or <code>std::terminate</code>, it writes <code>crash-&lt;date&gt;.txt</code> to <code>&lt;user data&gt;/logs</code> with the version, the commit, the platform and the reason, and keeps the log of that session next to it (<code>crash-&lt;date&gt;.log</code>). At the next start a notice offers to open the folder; only the newest reports are kept. Ask testers for these two files when they report a crash.</p><p>When a save fails to load, the load screen offers to restore the newest numbered backup that loads; the damaged file is kept aside, never deleted.</p><h2 id="building-a-package-locally-linux">Building a package locally (Linux)</h2><p>Use a separate build tree:</p><pre><code class="language-sh">cmake -S . -B /tmp/fm-pkg -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+</code></pre>
+<h2 id="package-layout-and-runtime-paths">Package layout and runtime paths</h2>
+<p>Installing and packaging live in <code>cmake/Packaging.cmake</code>. Only the <code>game</code>
+install component is packaged, so the install rules of fetched dependencies
+never add headers or static libraries.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Executable</th>
+<th>Read-only game data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux</td>
+<td><code>bin/Player12</code></td>
+<td><code>share/footballmanagement/assets</code></td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>Player12.app/Contents/MacOS/...</code></td>
+<td><code>Player12.app/Contents/Resources/assets</code></td>
+</tr>
+<tr>
+<td>Windows</td>
+<td><code>Player12.exe</code></td>
+<td><code>assets</code> next to the executable</td>
+</tr>
+</tbody>
+</table></div>
+<p>Linux packages also ship <code>share/applications/footballmanagement.desktop</code>
+(generated from <code>packaging/linux/footballmanagement.desktop.in</code> with the
+version) and a scalable icon. Licence files go to
+<code>share/doc/footballmanagement</code> on Linux and to <code>licenses/</code> in the macOS and
+Windows zips: the repository's <code>LICENSE</code> file and README, and <code>third_party/</code>
+notices for fmt, spdlog, nlohmann/json, Dear ImGui, SDL3, SDL3_ttf,
+FreeType, HarfBuzz, PlutoSVG/PlutoVG, SQLite (public domain) and the Roboto
+font (Apache-2.0). The game's source code is licensed under the GNU GPL v3;
+include the repository's <code>LICENSE</code> with every release. Check the notices before
+tagging.</p>
+<p>The game also carries the third-party licence texts as data in
+<code>assets/licenses/</code> (one file per component). The <em>About</em> screen (from the
+main menu, or the command palette in a career) shows the version, the commit and build details, and lists
+these components with their licences, so they are readable in any build,
+packaged or not.</p>
+<p><code>RuntimePaths::assetRoot()</code> finds the game data once per process. It uses
+<code>FM_ASSET_ROOT</code> if set. Otherwise it takes the first directory holding
+<code>assets/db/schema.sql</code> among <code>&lt;exe&gt;/../share/footballmanagement</code>,
+<code>&lt;exe&gt;/../Resources</code> and <code>&lt;exe&gt;</code> (SDL's base path; inside a macOS bundle
+that is already <code>Contents/Resources</code>). The fallback is the source checkout
+baked in at configure time (<code>FM_SOURCE_DIR</code>), so development builds keep
+working from <code>build/</code>. Code reads data through <code>AssetPaths::*()</code> in the
+generated <code>global/paths.h</code>.</p>
+<p>Writable files never go next to the executable. Saves, settings, logs,
+crash reports, <code>imgui.ini</code> and captures use <code>RuntimePaths::root()</code>, which is
+<code>SDL_GetPrefPath("FlavioMili", "FootballManagement")</code>:</p>
+<ul>
+<li>Linux: <code>$XDG_DATA_HOME/FlavioMili/FootballManagement</code> (default
+  <code>~/.local/share/...</code>)</li>
+<li>macOS: <code>~/Library/Application Support/FlavioMili/FootballManagement</code></li>
+<li>Windows: <code>%APPDATA%\FlavioMili\FootballManagement</code></li>
+</ul>
+<h3 id="crash-reports-and-save-recovery">Crash reports and save recovery</h3>
+<p>If the game dies on a fatal signal, an uncaught exception or
+<code>std::terminate</code>, it writes <code>crash-&lt;date&gt;.txt</code> to <code>&lt;user data&gt;/logs</code> with
+the version, the commit, the platform and the reason, and keeps the log of
+that session next to it (<code>crash-&lt;date&gt;.log</code>). At the next start a notice
+offers to open the folder; only the newest reports are kept. Ask testers
+for these two files when they report a crash.</p>
+<p>When a save fails to load, the load screen offers to restore the newest
+numbered backup that loads; the damaged file is kept aside, never deleted.</p>
+<h2 id="building-a-package-locally-linux">Building a package locally (Linux)</h2>
+<p>Use a separate build tree:</p>
+<pre><code class="language-sh">cmake -S . -B /tmp/fm-pkg -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
   -DSDLTTF_VENDORED=ON -DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON \
   &quot;-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc&quot;
 cmake --build /tmp/fm-pkg --parallel 2 --target FootballManagement
 cpack --config /tmp/fm-pkg/CPackConfig.cmake -B /tmp/fm-pkg/dist
-</code></pre><h2 id="known-limitations">Known limitations</h2><ul><li><strong>macOS packages are not notarized or signed with a Developer ID</strong> (only ad-hoc signed). The first launch is blocked by Gatekeeper. On macOS 15, open the app once, then go to <em>System Settings &gt; Privacy &amp; Security</em> and click <em>Open Anyway</em>. Alternatively run <code>xattr -dr com.apple.quarantine Player12.app</code>. On older systems, right-click the app and choose <em>Open</em>. Real signing needs an Apple Developer account and <code>codesign</code>/<code>notarytool</code> secrets in the workflow.</li><li><strong>macOS needs 15.0 or later on Apple silicon.</strong> The static libc++ comes from Homebrew bottles built for the runner's macOS, so the deployment target is 15.0. There is no Intel or universal build: Homebrew's <code>libc++.a</code> is single-architecture.</li><li><strong>The macOS package has no application icon</strong> (it uses the generic one) and is a zip, not a DMG (<code>hdiutil</code> is unreliable on hosted runners).</li><li><strong>Linux packages need glibc 2.39 or later</strong> (the Ubuntu 24.04 baseline). libstdc++ is static, and SDL loads X11/Wayland/audio libraries at runtime from the host. The AppImage needs FUSE 2 to run directly. Without it, run it with <code>--appimage-extract-and-run</code>.</li><li><strong>Windows is experimental.</strong> The tests are not built on Windows because several test files use <code>unistd.h</code> and <code>setenv</code>/<code>unsetenv</code>. No Windows build has been checked yet. Possible problems include <code>std::filesystem::path</code> to <code>std::string</code> conversions (implicit only on POSIX) and warning flood: clang-cl treats the GCC-style <code>-Wall</code> as <code>-Weverything</code>. The GUI runs with the Windows subsystem (no console window), so check the log file in <code>%APPDATA%</code> (and any crash report there) for output.</li><li>On macOS, every build (including development builds) produces <code>build/src/Player12.app</code> instead of a plain executable. Pre-release versions such as <code>1.0.0-rc1</code> go into <code>CFBundleShortVersionString</code> as-is. That is not Apple's <code>x.y.z</code> format, which only matters for App Store submission.</li><li><code>linuxdeploy</code> is pinned to the <code>1-alpha-20251107-1</code> release. Homebrew <code>llvm@20</code> fixes the macOS compiler major; patch releases follow Homebrew.</li></ul></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="../index.html">All guides</a><a href="../contributing.html">Contribute</a><a href="../../LICENSE">Licence</a></div></div></footer></body></html>
+</code></pre>
+<h2 id="known-limitations">Known limitations</h2>
+<ul>
+<li><strong>macOS packages are not notarized or signed with a Developer ID</strong> (only
+  ad-hoc signed). The first launch is blocked by Gatekeeper. On macOS 15,
+  open the app once, then go to <em>System Settings &gt; Privacy &amp; Security</em> and
+  click <em>Open Anyway</em>. Alternatively run
+  <code>xattr -dr com.apple.quarantine Player12.app</code>. On older systems,
+  right-click the app and choose <em>Open</em>. Real signing needs an Apple
+  Developer account and <code>codesign</code>/<code>notarytool</code> secrets in the workflow.</li>
+<li><strong>macOS needs 15.0 or later on Apple silicon.</strong> The static libc++ comes
+  from Homebrew bottles built for the runner's macOS, so the deployment
+  target is 15.0. There is no Intel or universal build: Homebrew's
+  <code>libc++.a</code> is single-architecture.</li>
+<li><strong>The macOS package has no application icon</strong> (it uses the generic one) and
+  is a zip, not a DMG (<code>hdiutil</code> is unreliable on hosted runners).</li>
+<li><strong>Linux packages need glibc 2.39 or later</strong> (the Ubuntu 24.04 baseline).
+  libstdc++ is static, and SDL loads X11/Wayland/audio libraries at runtime
+  from the host. The AppImage needs FUSE 2 to run directly. Without it, run
+  it with <code>--appimage-extract-and-run</code>.</li>
+<li><strong>Windows is experimental.</strong> The tests are not built on Windows because
+  several test files use <code>unistd.h</code> and <code>setenv</code>/<code>unsetenv</code>. No Windows
+  build has been checked yet. Possible problems include
+  <code>std::filesystem::path</code> to <code>std::string</code> conversions (implicit only on
+  POSIX) and warning flood: clang-cl
+  treats the GCC-style <code>-Wall</code> as <code>-Weverything</code>. The GUI runs with the
+  Windows subsystem (no console window), so check the log file in
+  <code>%APPDATA%</code> (and any crash report there) for output.</li>
+<li>On macOS, every build (including development builds) produces
+  <code>build/src/Player12.app</code> instead of a plain executable. Pre-release
+  versions such as <code>1.0.0-rc1</code> go into <code>CFBundleShortVersionString</code> as-is. That
+  is not Apple's <code>x.y.z</code> format, which only matters for App Store submission.</li>
+<li><code>linuxdeploy</code> is pinned to the <code>1-alpha-20251107-1</code> release. Homebrew
+  <code>llvm@20</code> fixes the macOS compiler major; patch releases follow Homebrew.</li>
+</ul></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="../index.html">All guides</a><a href="../contributing.html">Contribute</a><a href="../../LICENSE">Licence</a></div></div></footer></body></html>

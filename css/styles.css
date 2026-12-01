@@ -1364,9 +1364,6 @@ dialog::backdrop {
   .pos text:not(.num) {
     display: none;
   }
-  .pos circle {
-    r: 26px;
-  }
   .pos .num {
     font-size: 22px;
     transform: translateY(3px);

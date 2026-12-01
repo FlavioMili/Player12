@@ -15,7 +15,11 @@
       content="A free, open-source football management game. Run a club, watch matches in 2D or 3D, build and share your own football worlds, and help shape the game."
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="media/game/match-3d.webp" />
+    <meta property="og:image" content="https://flaviomili.github.io/Player12/media/game/social-card.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:url" content="https://flaviomili.github.io/Player12/" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="preload" href="fonts/manrope-bold.woff" as="font" type="font/woff" crossorigin />
     <link rel="stylesheet" href="css/styles.css" />
@@ -163,24 +167,24 @@
           <h2>Swap the brains. Measure the difference.</h2>
           <p>
             Match behaviour is open C++ that you can read, change and test. A player's decisions (the brain) and his
-            physical model (the body) come in families that you can mix per team in the Match Sandbox.
+            physical model (the body) come in families. Each side picks one before kickoff, so two brains can play each other.
           </p>
         </div>
         <div class="brains-grid">
           <article class="brain">
             <h3>Aardvark</h3>
             <p class="kind">Brain and body</p>
-            <p>The original decision and contact models: the legacy behaviour every newer family is compared against.</p>
+            <p>The inherited decision-making, kept frozen so that every change can be measured against it.</p>
           </article>
           <article class="brain">
             <h3>Binturong</h3>
             <p class="kind">Brain and body</p>
-            <p>A contact model where players shield, stumble and contest the ball; the default for the sandbox and the balance lab.</p>
+            <p>The first rework, also frozen. Its body, where players shield, stumble and contest the ball, is the default in the sandbox and the balance lab.</p>
           </article>
           <article class="brain">
             <h3>Capybara</h3>
             <p class="kind">Brain</p>
-            <p>Each defender makes his own call to press, cover or hold, built step by step by a community contributor.</p>
+            <p>The brain redesign in active development: each defender makes his own call to press, cover or hold.</p>
           </article>
         </div>
         <div class="lab">

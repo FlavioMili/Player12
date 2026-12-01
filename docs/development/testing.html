@@ -1,12 +1,96 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tests and tools · Player12</title><meta name="description" content="Focused checks, balance experiments and benchmarks."><meta name="theme-color" content="#eceef1"><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../css/styles.css"><script src="../../js/theme.js"></script><script src="../../js/site.js" defer="defer"></script></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><nav class="container nav" aria-label="Main navigation"><a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a> <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button><div class="nav-links" id="navigation"><a href="../../index.html">The game</a><a href="../../gallery.html">Gallery</a><a href="../index.html" aria-current="page">Docs</a><a href="../../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/FootballManagement">Source code ↗</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="../user/installation.html">Install and run</a><a href="../user/getting-started.html">Your first career</a><a href="../user/world-editor.html">World editor</a><a href="../user/controls.html">Controls</a><a href="../user/files-and-troubleshooting.html">Files and troubleshooting</a><a href="../project/features.html">Feature tour</a><a href="../project/roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><h2>Develop</h2><a href="README.html">Developer guide</a><a href="../ARCHITECTURE.html">Architecture</a><a href="match-engine.html">Match engine</a><a href="player-behavior.html">Player behavior</a><a href="extending-and-modding.html">Extending and modding</a><a href="../data-format.html">World database format</a><a href="builds.html">Builds</a><a href="testing.html" aria-current="page">Tests and tools</a><a href="release.html">Release and packaging</a><a href="website.html">Website maintenance</a><a href="design-notes.html">Design history</a><h2>Contribute</h2><a href="../contributing.html">First contribution</a><a href="../contributors.html">Contributor credits</a><a href="../contributing/player-cameo.html">Your player cameo</a><a href="../ai-guidelines.html">AI guidelines</a><a href="../code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Develop / Tests and tools · <a href="../index.html">All guides</a> · <a href="https://github.com/FlavioMili/FootballManagement/edit/main/docs/development/testing.md">Improve this page ↗</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc"><ul><li><a href="#tests-and-tools">Tests and tools</a><ul><li><a href="#lanes-labels-and-shards">Lanes, labels and shards</a></li><li><a href="#shared-fixtures-testsupporttest_worldsh">Shared fixtures (test/support/test_worlds.h)</a></li><li><a href="#run-one-area-first">Run one area first</a></li><li><a href="#balance-lab">Balance lab</a></li><li><a href="#screenshots">Screenshots</a></li><li><a href="#performance-benchmarks">Performance benchmarks</a></li><li><a href="#historical-calibration-failures">Historical calibration failures</a></li></ul></li></ul></div></details><h1 id="tests-and-tools">Tests and tools</h1><p>Configure with tests (<code>release-tests</code> preset or <code>-DBUILD_TESTING=ON</code>):</p><p>Install the <a href="../user/installation.html">platform prerequisites</a> first. If you are already using a build directory such as <code>build</code>, use <code>ctest --test-dir build</code> instead of the preset; a preset always targets its own <code>build/</code> directory.</p><pre><code class="language-sh">cmake --preset release-tests
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Tests and tools · Player12</title><meta name="description" content="Focused checks, balance experiments and benchmarks."><meta name="theme-color" content="#ffffff"><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../css/styles.css"><script src="../../js/theme.js"></script><script src="../../js/site.js" defer></script></head><body><a class="skip-link" href="#main">Skip to content</a>
+<header class="site-header"><nav class="container nav" aria-label="Main navigation">
+<a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a>
+<a class="discord-link" href="https://discord.gg/mQA6ZhfWbm" aria-label="Join the Player12 Discord"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.88-.608 1.28a18.27 18.27 0 0 0-5.448 0 12.64 12.64 0 0 0-.617-1.28A19.74 19.74 0 0 0 3.87 4.38C.78 8.96-.06 13.43.36 17.83a19.9 19.9 0 0 0 5.993 3.03 14.3 14.3 0 0 0 1.226-1.994 12.85 12.85 0 0 1-1.93-.925c.162-.12.32-.246.472-.375 3.72 1.73 7.76 1.73 11.44 0 .154.13.313.255.475.375-.615.36-1.264.67-1.935.927.354.698.765 1.366 1.226 1.992a19.83 19.83 0 0 0 6.002-3.03c.498-5.102-.85-9.531-3.012-13.46ZM8.02 15.33c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Zm7.51 0c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Z"/></svg><span>Discord</span></a>
+<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
+<div class="nav-links" id="navigation"><a href="../../index.html">The game</a><a href="../../gallery.html">Gallery</a><a href="../index.html" aria-current="page">Docs</a><a href="../../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/Player12">GitHub</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="../user/installation.html">Install and run</a><a href="../user/getting-started.html">Your first career</a><a href="../user/world-editor.html">World editor</a><a href="../user/controls.html">Controls</a><a href="../user/files-and-troubleshooting.html">Files and troubleshooting</a><a href="../project/features.html">Feature tour</a><a href="../project/roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><h2>Develop</h2><a href="README.html">Developer guide</a><a href="../ARCHITECTURE.html">Architecture</a><a href="match-engine.html">Match engine</a><a href="player-behavior.html">Player behavior</a><a href="extending-and-modding.html">Extending and modding</a><a href="../data-format.html">World database format</a><a href="builds.html">Builds</a><a href="testing.html" aria-current="page">Tests and tools</a><a href="release.html">Release and packaging</a><a href="website.html">Website maintenance</a><a href="design-notes.html">Design history</a><h2>Contribute</h2><a href="../contributing.html">First contribution</a><a href="../contributors.html">Contributor credits</a><a href="../contributing/player-cameo.html">Your player cameo</a><a href="../ai-guidelines.html">AI guidelines</a><a href="../code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Develop / Tests and tools · <a href="../index.html">All guides</a> · <a href="https://github.com/FlavioMili/Player12/edit/main/docs/development/testing.md">Improve this page</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc">
+<ul>
+<li><a href="#tests-and-tools">Tests and tools</a><ul>
+<li><a href="#lanes-labels-and-shards">Lanes, labels and shards</a></li>
+<li><a href="#shared-fixtures-testsupporttest_worldsh">Shared fixtures (test/support/test_worlds.h)</a></li>
+<li><a href="#run-one-area-first">Run one area first</a></li>
+<li><a href="#balance-lab">Balance lab</a></li>
+<li><a href="#screenshots">Screenshots</a></li>
+<li><a href="#performance-benchmarks">Performance benchmarks</a></li>
+<li><a href="#historical-calibration-failures">Historical calibration failures</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</details><h1 id="tests-and-tools">Tests and tools</h1>
+<p>Configure with tests (<code>release-tests</code> preset or <code>-DBUILD_TESTING=ON</code>):</p>
+<p>Install the <a href="../user/installation.html">platform prerequisites</a> first. If you
+are already using a build directory such as <code>build</code>, use <code>ctest --test-dir build</code>
+instead of the preset; a preset always targets its own <code>build/</code> directory.</p>
+<pre><code class="language-sh">cmake --preset release-tests
 cmake --build --preset release-tests --parallel 4
 
 # The default lanes (unit + scenario); this is also what CI runs
 ctest --preset release-tests
-</code></pre><p>The default presets run the fast lanes; the slow lanes (fuzz, soak, monkey, playtest, adversarial, QA hunts, perf budgets) are excluded by them (<code>slow|fuzz</code>) and selected by label:</p><pre><code class="language-sh">ctest --preset release-tests            # unit + scenario
+</code></pre>
+<p>The default presets run the fast lanes; the slow lanes (fuzz, soak, monkey,
+playtest, adversarial, QA hunts, perf budgets) are excluded by them
+(<code>slow|fuzz</code>) and selected by label:</p>
+<pre><code class="language-sh">ctest --preset release-tests            # unit + scenario
 ctest --test-dir build -L fuzz          # the fuzz lane
 ctest --test-dir build -L slow          # every slow lane
-</code></pre><p>Tests run headless (SDL's dummy video driver) with fixed seeds and a scratch data directory under <code>/tmp/football-management-tests</code>, so they never touch your saves.</p><h2 id="lanes-labels-and-shards">Lanes, labels and shards</h2><p>Every test runs once. Each executable is compiled from distinct files (<code>core_unit_tests</code> holds the headless model tests, <code>unit_tests</code> the files that need the GUI library).</p><p>The default lanes do <strong>not</strong> register one CTest entry per GoogleTest case. <code>core_unit_tests</code> runs as 4 CTest entries (<code>shard0of4::core_unit_tests</code>, ...) and <code>unit_tests</code> as 2, each a single process running its share of the cases (<code>GTEST_TOTAL_SHARDS</code> / <code>GTEST_SHARD_INDEX</code>). A process builds or loads the shared worlds and checkpoints once and every test gets its own copy. The other GUI executables hold a handful of tests and keep one entry per case.</p><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Label</th><th>Contents</th></tr></thead><tbody><tr><td><code>unit</code></td><td>The default lane: the shards and the per-case GUI executables</td></tr><tr><td><code>slow</code></td><td>Opt-in lanes, never part of the default run: <code>fuzz</code>, <code>soak</code>, <code>monkey</code>, <code>playtest</code>, <code>adversarial</code>, <code>qa</code>, <code>perf</code> (run with <code>-L fuzz</code> or the <code>fuzz</code> test preset)</td></tr></tbody></table></div><p>Further labels select areas: <code>core</code> (headless), <code>gui</code>, <code>lab</code>, <code>audio</code>, <code>editor</code>, and <code>leak-check</code> (see below). <code>test/test_budgets.txt</code> lists the tests that are kept out of the shards and run one by one in the <code>fuzz</code> lane (with their own timeout); every line there is a test waiting to be made faster or replaced by targeted tests, so when you speed one up, delete its line.</p><p>To debug one test, configure with <code>-DFM_TEST_PER_CASE=ON</code>: every case is then registered separately (<code>ctest -R 'core::Holiday.Sacking'</code>). Without it, run the executable directly: <code>build/test/core_unit_tests --gtest_filter=Holiday.*</code>.</p><p>Tests share a process, so they must not leak global state. <code>fm_test_support</code> installs a listener in every executable that fingerprints the installed world, its league profiles and the nationality registry before and after each test: a test that leaves another world installed fails and the built-in world is put back (call <code>World::install(nullptr)</code>).</p><p>Debug and sanitizer builds are several times slower: configure with <code>-DFM_TEST_TIMEOUT_SCALE=10</code> (the <code>debug-sanitized</code> preset does) to scale every timeout.</p><p>The leak-check lane is the <code>core</code> label run under the sanitizer build (<code>ctest --preset debug-sanitized -L core</code>, as in CI); it is the same executable as the normal lane, not a second copy of the tests, so the default Release run does not repeat it.</p><h2 id="shared-fixtures-testsupporttest_worldsh">Shared fixtures (<code>test/support/test_worlds.h</code>)</h2><p>Generating a world or simulating weeks of a career is the main cost of the suite, so do not do it per test. Link is automatic (<code>fm_test_support</code>); include <code>"test_worlds.h"</code>:</p><pre><code class="language-cpp">// A copy of the generated world (GameData + in-memory connection).
+</code></pre>
+<p>Tests run headless (SDL's dummy video driver) with fixed seeds and a scratch
+data directory under <code>/tmp/football-management-tests</code>, so they never touch
+your saves.</p>
+<h2 id="lanes-labels-and-shards">Lanes, labels and shards</h2>
+<p>Every test runs once. Each executable is compiled from distinct files
+(<code>core_unit_tests</code> holds the headless model tests, <code>unit_tests</code> the files
+that need the GUI library).</p>
+<p>The default lanes do <strong>not</strong> register one CTest entry per GoogleTest case.
+<code>core_unit_tests</code> runs as 4 CTest entries (<code>shard0of4::core_unit_tests</code>, ...)
+and <code>unit_tests</code> as 2, each a single process running its share of the cases
+(<code>GTEST_TOTAL_SHARDS</code> / <code>GTEST_SHARD_INDEX</code>). A process builds or loads the
+shared worlds and checkpoints once and every test gets its own copy. The other
+GUI executables hold a handful of tests and keep one entry per case.</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Label</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>unit</code></td>
+<td>The default lane: the shards and the per-case GUI executables</td>
+</tr>
+<tr>
+<td><code>slow</code></td>
+<td>Opt-in lanes, never part of the default run: <code>fuzz</code>, <code>soak</code>, <code>monkey</code>, <code>playtest</code>, <code>adversarial</code>, <code>qa</code>, <code>perf</code> (run with <code>-L fuzz</code> or the <code>fuzz</code> test preset)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Further labels select areas: <code>core</code> (headless), <code>gui</code>, <code>lab</code>, <code>audio</code>,
+<code>editor</code>, and <code>leak-check</code> (see below). <code>test/test_budgets.txt</code> lists the
+tests that are kept out of the shards and run one by one in the <code>fuzz</code> lane
+(with their own timeout); every line there is a test waiting to be made faster
+or replaced by targeted tests, so when you speed one up, delete its line.</p>
+<p>To debug one test, configure with <code>-DFM_TEST_PER_CASE=ON</code>: every case is then
+registered separately (<code>ctest -R 'core::Holiday.Sacking'</code>). Without it, run the
+executable directly: <code>build/test/core_unit_tests --gtest_filter=Holiday.*</code>.</p>
+<p>Tests share a process, so they must not leak global state. <code>fm_test_support</code>
+installs a listener in every executable that fingerprints the installed world,
+its league profiles and the nationality registry before and after each test:
+a test that leaves another world installed fails and the built-in world is put
+back (call <code>World::install(nullptr)</code>).</p>
+<p>Debug and sanitizer builds are several times slower: configure with
+<code>-DFM_TEST_TIMEOUT_SCALE=10</code> (the <code>debug-sanitized</code> preset does) to scale
+every timeout.</p>
+<p>The leak-check lane is the <code>core</code> label run under the sanitizer build
+(<code>ctest --preset debug-sanitized -L core</code>, as in CI); it is the same
+executable as the normal lane, not a second copy of the tests, so the
+default Release run does not repeat it.</p>
+<h2 id="shared-fixtures-testsupporttest_worldsh">Shared fixtures (<code>test/support/test_worlds.h</code>)</h2>
+<p>Generating a world or simulating weeks of a career is the main cost of the
+suite, so do not do it per test. Link is automatic (<code>fm_test_support</code>);
+include <code>"test_worlds.h"</code>:</p>
+<pre><code class="language-cpp">// A copy of the generated world (GameData + in-memory connection).
 auto world = TestWorlds::defaultWorld();
 
 // A started career, club chosen, first day: independent of other tests.
@@ -20,14 +104,122 @@ auto match = TestWorlds::careerAtManagedFixture(slot, 3);
 // Any other state: the first caller runs `prepare`, everyone else loads it.
 auto custom = TestWorlds::career(slot, &quot;my-state-key&quot;,
                                  [](GameController&amp; c) { /* build state */ });
-</code></pre><p>How it works: the first process to need a state builds it (one real simulation) and stores a checkpoint save in a <code>fm-test-fixtures</code> folder next to the test executable (the build tree), keyed by the test executable's size and timestamp; later processes (a sharded process, or a per-case test process) copy the file into their own save slot and load it. A rebuilt executable never sees an older build's checkpoints. The calendar is deliberately not jumped: the model advances players, finances, the market and competitions day by day, so a state reached by a shortcut could never occur in a game. <code>defaultWorld()</code> also keeps a per-process template and clones it with a SQLite backup into a new in-memory connection.</p><p>Rules: give a different <code>key</code> to every different <code>prepare</code>; remove your slot with <code>RuntimePaths::removeSave(slot)</code> when done; keep the same seeds and the same assertions as the long version of the test.</p><h2 id="run-one-area-first">Run one area first</h2><pre><code class="language-sh">ctest --preset release-tests -N -R 'MatchScenarioTest'
+</code></pre>
+<p>How it works: the first process to need a state builds it (one real
+simulation) and stores a checkpoint save in a <code>fm-test-fixtures</code> folder next to the test executable (the build tree), keyed
+by the test executable's size and timestamp; later processes (a sharded process, or a
+per-case test process) copy the file into their own save slot and load it.
+A rebuilt executable never sees an older build's checkpoints. The calendar is
+deliberately not jumped: the model advances players, finances, the market and
+competitions day by day, so a state reached by a shortcut could never occur
+in a game. <code>defaultWorld()</code> also keeps a per-process template and clones it
+with a SQLite backup into a new in-memory connection.</p>
+<p>Rules: give a different <code>key</code> to every different <code>prepare</code>; remove your slot
+with <code>RuntimePaths::removeSave(slot)</code> when done; keep the same seeds and the
+same assertions as the long version of the test.</p>
+<h2 id="run-one-area-first">Run one area first</h2>
+<pre><code class="language-sh">ctest --preset release-tests -N -R 'MatchScenarioTest'
 ctest --preset release-tests -R '^core::MatchScenarioTest\.'
-</code></pre><p>CTest lists each GoogleTest case separately. Core cases have a <code>core::</code> prefix; the <code>unit_tests</code> cases (engine, Play, view models, game flow) have no prefix. Use <code>-N</code> to confirm that a filter selects actual tests before relying on its result.</p><p>The <a href="match-engine.html">engine guide</a> maps behaviors to tests. For larger code changes, also run the CI-style suite above and the relevant sanitizer checks from <a href="builds.html">Builds</a>. Preserve failing output in your PR description.</p><h2 id="balance-lab">Balance lab</h2><p><code>fm_lab</code>, built next to the game, is a headless balance lab. It plays large batches of matches or whole seasons and compares the results with real-world ranges:</p><pre><code class="language-sh">./build/release-tests/src/fm_lab matches --n 1000 --spread --threads 4
+</code></pre>
+<p>CTest lists each GoogleTest case separately. Core cases have a <code>core::</code> prefix;
+the <code>unit_tests</code> cases (engine, Play, view models, game flow) have no prefix. Use <code>-N</code> to confirm that a filter selects actual tests
+before relying on its result.</p>
+<p>The <a href="match-engine.html">engine guide</a> maps behaviors to tests. For larger code
+changes, also run the CI-style suite above and the relevant sanitizer checks
+from <a href="builds.html">Builds</a>. Preserve failing output in your PR description.</p>
+<h2 id="balance-lab">Balance lab</h2>
+<p><code>fm_lab</code>, built next to the game, is a headless balance lab. It plays large
+batches of matches or whole seasons and compares the results with real-world
+ranges:</p>
+<pre><code class="language-sh">./build/release-tests/src/fm_lab matches --n 1000 --spread --threads 4
 ./build/release-tests/src/fm_lab season --seasons 1 --threads 2
 ./build/release-tests/src/fm_lab tactics
-</code></pre><p><code>./build/release-tests/src/fm_lab --help</code> lists every option. The lab writes <code>report.md</code> and <code>metrics.json</code> to its output directory. Compare before/after results using the same seeds, ratings, count and fidelity; see <a href="extending-and-modding.html#validate-a-behavior-change">Extending and modding</a>.</p><p>For a change that should only alter float rounding, compare position traces from two builds tick by tick. <code>fm_lab trace</code> takes the <code>matches</code> options plus <code>--out FILE</code> and writes every player and the ball, in metres, at every fixed step for the first <code>--seconds</code> (default 10) of each match. <code>fm_lab drill "NAME" --trace FILE</code> does the same for one run of a drill. <code>fm_lab drill --pitch 40x30 "NAME" ...</code> plays a drill on a walled training pitch of that size instead of its own, and <code>--goal KIND</code> puts a goal of that kind at each end (see the Walled box drill and <a href="match-engine.html#training-pitches">match-engine.md</a>).</p><p><code>fm_lab session "NAME"</code> runs a training session headless (see <a href="match-engine.html#training-sessions">match-engine.md</a>) and prints each exercise's zones' outcomes, each change (arrivals, time, the largest jump of place and condition at the merge and the split) and the squad's condition; <code>--zone-brain "ZONE=B"</code> and <code>--zone-body "ZONE=B"</code> set a zone's versions, and <code>--carry-check</code> checks that a player's running state carries from one engine to another exactly. <code>match_sandbox --zone-round-trip</code> saves zones of the example session, loads and replays them, and says whether each replays identically.</p><h2 id="screenshots">Screenshots</h2><p>The screenshots in <code>docs/images</code> come from a real career, captured by the <code>showcase_captures</code> test (skipped unless <code>FM_SHOWCASE_DIR</code> is set):</p><pre><code class="language-sh">FM_SHOWCASE_DIR=/tmp/showcase ctest --preset release-tests -R showcase
-</code></pre><p>It writes PNG files at interface scale 2; the header of <a href="https://github.com/FlavioMili/FootballManagement/blob/main/test/test_showcase_captures.cpp">test/test_showcase_captures.cpp</a> explains the options.</p><h2 id="performance-benchmarks">Performance benchmarks</h2><p>For a change to database work or a hot simulation loop, measure its workload before and after the edit. Benchmarks are opt-in and are not part of normal CI.</p><pre><code class="language-sh">cmake --preset profile
+</code></pre>
+<p><code>./build/release-tests/src/fm_lab --help</code> lists every option. The lab writes
+<code>report.md</code> and <code>metrics.json</code> to its output directory. Compare before/after
+results using the same seeds, ratings, count and fidelity; see
+<a href="extending-and-modding.html#validate-a-behavior-change">Extending and modding</a>.</p>
+<p>For a change that should only alter float rounding, compare position traces
+from two builds tick by tick. <code>fm_lab trace</code> takes the <code>matches</code> options plus
+<code>--out FILE</code> and writes every player and the ball, in metres, at every fixed
+step for the first <code>--seconds</code> (default 10) of each match. <code>fm_lab drill
+"NAME" --trace FILE</code> does the same for one run of a drill. <code>fm_lab drill
+--pitch 40x30 "NAME" ...</code> plays a drill on a walled training pitch of that
+size instead of its own, and <code>--goal KIND</code> puts a goal of that kind at each
+end (see the Walled box drill and
+<a href="match-engine.html#training-pitches">match-engine.md</a>).</p>
+<p><code>fm_lab session "NAME"</code> runs a training session headless (see
+<a href="match-engine.html#training-sessions">match-engine.md</a>) and prints each
+exercise's zones' outcomes, each change (arrivals, time, the largest jump of
+place and condition at the merge and the split) and the squad's condition;
+<code>--zone-brain "ZONE=B"</code> and <code>--zone-body "ZONE=B"</code> set a zone's versions,
+and <code>--carry-check</code> checks that a player's running state carries from one
+engine to another exactly. <code>match_sandbox --zone-round-trip</code> saves zones of
+the example session, loads and replays them, and says whether each replays
+identically.</p>
+<h2 id="screenshots">Screenshots</h2>
+<p>The screenshots in <code>docs/images</code> come from a real career, captured by the
+<code>showcase_captures</code> test (skipped unless <code>FM_SHOWCASE_DIR</code> is set):</p>
+<pre><code class="language-sh">FM_SHOWCASE_DIR=/tmp/showcase ctest --preset release-tests -R showcase
+</code></pre>
+<p>It writes PNG files at interface scale 2; the header of
+<a href="https://github.com/FlavioMili/Player12/blob/main/test/test_showcase_captures.cpp">test/test_showcase_captures.cpp</a> explains
+the options.</p>
+<h2 id="performance-benchmarks">Performance benchmarks</h2>
+<p>For a change to database work or a hot simulation loop, measure its workload
+before and after the edit. Benchmarks are opt-in and are not part of normal CI.</p>
+<pre><code class="language-sh">cmake --preset profile
 cmake --build --preset profile --target db_benchmarks match_benchmarks --parallel 4
 ./build/profile/benchmarks/db_benchmarks
 ./build/profile/benchmarks/match_benchmarks
-</code></pre><p>The <code>profile</code> preset enables machine-local native optimizations; use comparable builds and hardware when reporting results. Benchmark target definitions are in <a href="https://github.com/FlavioMili/FootballManagement/blob/main/benchmarks/CMakeLists.txt">benchmarks/CMakeLists.txt</a>.</p><p>The ten-seed headless match unit test compares each completed match with the same seed advanced one fixed step at a time. It checks identical simulation-step counts, final debug snapshots and event types/player IDs, without an elapsed-time threshold or estimated match-duration range. Use the opt-in match benchmarks on comparable builds and hardware to measure performance changes.</p><h2 id="historical-calibration-failures">Historical calibration failures</h2><p>Verification on 2026-10-07 reproduced these failures with the original engine from revision <code>8b0aafb</code>, before the documentation/context-override changes:</p><div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table><thead><tr><th>Test</th><th>Observed mismatch</th></tr></thead><tbody><tr><td><code>MatchEngineTest.StrongerTeamHasStatisticalAdvantage</code></td><td>7.1875 goals/match exceeded the 5.5 calibration bound</td></tr><tr><td><code>MatchEngineTest.ConditionCanBeCarriedBetweenMatches</code></td><td>Both compared players finished at the 0.35 condition floor</td></tr><tr><td><code>TacticsTest.InPossessionShapeMovesTheSlotWithTheBallOnly</code></td><td>The observed in-possession width shift missed the expected threshold</td></tr></tbody></table></div><p>The condition and shape fixtures now compare controlled, equivalent scenarios. Goalkeeper timing, handling calibration and defensive-touch calibration address the stronger-team and season regressions without widening their expected ranges. Set-piece own goals retain their restart origin and contribute to set-piece totals; <code>SetPieceOwnGoalsKeepTheirRestartOrigin</code> covers that accounting path. That regression pins a replay containing an actual own goal, rather than requiring the rare incident to occur in an arbitrary batch of matches. The tight-marking comparison uses 64 paired matches with identical seeds for marked and unmarked opponents; its original 10% reduction requirement remains.</p><p>Run renderer checks through CTest so SDL's dummy driver and the fixed world seed match CI. A direct invocation can inherit a desktop video driver and open a visible window. Camera input fixtures dismiss the pre-match modal explicitly; highlight skipping must not determine whether input is blocked.</p><p>These historical observations are not permission to ignore new failures. Compare a behavior change with its base revision and include the evidence in the PR. Timing tests may skip unless their opt-in environment is enabled; a skipped case is not a test pass. Local success does not replace checks on the platform runners.</p></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="../index.html">All guides</a><a href="../contributing.html">Contribute</a><a href="../../LICENSE">Licence</a></div></div></footer></body></html>
+</code></pre>
+<p>The <code>profile</code> preset enables machine-local native optimizations; use comparable
+builds and hardware when reporting results. Benchmark target definitions are
+in <a href="https://github.com/FlavioMili/Player12/blob/main/benchmarks/CMakeLists.txt">benchmarks/CMakeLists.txt</a>.</p>
+<p>The ten-seed headless match unit test compares each completed match with the
+same seed advanced one fixed step at a time. It checks identical simulation-step
+counts, final debug snapshots and event types/player IDs, without an elapsed-time
+threshold or estimated match-duration range. Use the opt-in match benchmarks on
+comparable builds and hardware to measure performance changes.</p>
+<h2 id="historical-calibration-failures">Historical calibration failures</h2>
+<p>Verification on 2026-10-07 reproduced these failures with the original engine
+from revision <code>8b0aafb</code>, before the documentation/context-override changes:</p>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Scrollable data table"><table>
+<thead>
+<tr>
+<th>Test</th>
+<th>Observed mismatch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MatchEngineTest.StrongerTeamHasStatisticalAdvantage</code></td>
+<td>7.1875 goals/match exceeded the 5.5 calibration bound</td>
+</tr>
+<tr>
+<td><code>MatchEngineTest.ConditionCanBeCarriedBetweenMatches</code></td>
+<td>Both compared players finished at the 0.35 condition floor</td>
+</tr>
+<tr>
+<td><code>TacticsTest.InPossessionShapeMovesTheSlotWithTheBallOnly</code></td>
+<td>The observed in-possession width shift missed the expected threshold</td>
+</tr>
+</tbody>
+</table></div>
+<p>The condition and shape fixtures now compare controlled, equivalent scenarios.
+Goalkeeper timing, handling calibration and defensive-touch calibration address
+the stronger-team and season regressions without widening their expected ranges.
+Set-piece own goals retain their restart origin and contribute to set-piece
+totals; <code>SetPieceOwnGoalsKeepTheirRestartOrigin</code> covers that accounting path.
+That regression pins a replay containing an actual own goal, rather than
+requiring the rare incident to occur in an arbitrary batch of matches.
+The tight-marking comparison uses 64 paired matches with identical seeds for
+marked and unmarked opponents; its original 10% reduction requirement remains.</p>
+<p>Run renderer checks through CTest so SDL's dummy driver and the fixed world
+seed match CI. A direct invocation can inherit a desktop video driver and open
+a visible window. Camera input fixtures dismiss the pre-match modal explicitly;
+highlight skipping must not determine whether input is blocked.</p>
+<p>These historical observations are not permission to ignore new failures. Compare
+a behavior change with its base revision and include the evidence in the PR.
+Timing tests may skip unless their opt-in environment is enabled; a skipped case
+is not a test pass. Local success does not replace checks on the platform runners.</p></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="../index.html">All guides</a><a href="../contributing.html">Contribute</a><a href="../../LICENSE">Licence</a></div></div></footer></body></html>
