@@ -4,7 +4,7 @@ var searchData=
   ['ug_1',['UG',['../languages_8h.html#a15be38758ec16bd1229f53bd53c7084da1db208cbcff273e672b3acc7a3a37a3e',1,'languages.h']]],
   ['ukrainian_2',['Ukrainian',['../scout__expertise_8h.html#abcc854802601d1e9a2c8f007a226a121ae78a6fc14ad64f7a78386b20568ce95b',1,'scout_expertise.h']]],
   ['unassigned_3',['Unassigned',['../namespaceWorld.html#a263d5d3f76d6868c4964786fefd63221a3476bf9c3af766198bfbd4f065a51e69',1,'World']]],
-  ['unavailable_4',['unavailable',['../namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a084f4ca2c0fe703e46514a144b4d6ead',1,'PossessionClaim::UNAVAILABLE'],['../namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a453e6aa38d87b28ccae545967c53004f',1,'TransferNegotiation::Unavailable']]],
+  ['unavailable_4',['unavailable',['../namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a453e6aa38d87b28ccae545967c53004f',1,'TransferNegotiation::Unavailable'],['../namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a084f4ca2c0fe703e46514a144b4d6ead',1,'PossessionClaim::UNAVAILABLE']]],
   ['unavailableinlineup_5',['UnavailableInLineup',['../next__action_8h.html#a3cc52534e435d7761875f3148340664dad50298f0a9bd2bf6cc722bdbc2fd5cf5',1,'next_action.h']]],
   ['uncertain_6',['Uncertain',['../interactions_8h.html#a653f4d15e4fb690af74818ac08bb79b9a5fd6174f8e6640260a150af1a8d2b340',1,'interactions.h']]],
   ['uncontrolled_7',['UNCONTROLLED',['../match__possession_8h.html#a8f603b295033274c97031f60d4a01867a9ec3ff970bc29074471e9e53b200334a',1,'match_possession.h']]],

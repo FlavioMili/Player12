@@ -707,6 +707,7 @@ var hierarchy =
     [ "ScoutingSystem::Noise", "structScoutingSystem_1_1Noise.html", null ],
     [ "MatchRender3DTuning::Number", "structMatchRender3DTuning_1_1Number.html", null ],
     [ "MatchEngine::Obstacle", "structMatchEngine_1_1Obstacle.html", null ],
+    [ "OffBallFacingCapybara", "structOffBallFacingCapybara.html", null ],
     [ "BrainFlow::OffBallOption", "structBrainFlow_1_1OffBallOption.html", null ],
     [ "BrainFlow::OffBallRecord", "structBrainFlow_1_1OffBallRecord.html", null ],
     [ "NextActionFacts::Offer", "structNextActionFacts_1_1Offer.html", null ],
@@ -822,11 +823,14 @@ var hierarchy =
     [ "PossessionSnapshot", "structPossessionSnapshot.html", null ],
     [ "World::PossibleDuplicate", "structWorld_1_1PossibleDuplicate.html", null ],
     [ "GameController::PotentialEstimate", "structGameController_1_1PotentialEstimate.html", null ],
+    [ "PounceCallCapybara", "structPounceCallCapybara.html", null ],
     [ "PreciseMeetCapybara", "structPreciseMeetCapybara.html", null ],
     [ "PreContractDeal", "structPreContractDeal.html", null ],
     [ "PreseasonPlanner", "classPreseasonPlanner.html", null ],
     [ "PreseasonState", "structPreseasonState.html", null ],
     [ "Formation::Preset", "structFormation_1_1Preset.html", null ],
+    [ "PressSecondsCapybara", "structPressSecondsCapybara.html", null ],
+    [ "PressSqueezeCapybara", "structPressSqueezeCapybara.html", null ],
     [ "MatchRender2DTuning::Pressure", "structMatchRender2DTuning_1_1Pressure.html", null ],
     [ "Continental::Prizes", "structContinental_1_1Prizes.html", null ],
     [ "MatchTuning::Strike::Profile", "structMatchTuning_1_1Strike_1_1Profile.html", [
@@ -920,6 +924,7 @@ var hierarchy =
     [ "TimelineScene::Row", "structTimelineScene_1_1Row.html", null ],
     [ "YouthScene::Row", "structYouthScene_1_1Row.html", null ],
     [ "MatchTuning::Rules", "structMatchTuning_1_1Rules.html", null ],
+    [ "MatchEngine::RunAtTrack", "structMatchEngine_1_1RunAtTrack.html", null ],
     [ "std::runtime_error", null, [
       [ "DatabaseException", "classDatabaseException.html", [
         [ "Migrations::FutureVersionError", "classMigrations_1_1FutureVersionError.html", null ],

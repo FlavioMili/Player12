@@ -69,6 +69,7 @@ var match__engine_8h =
     [ "MatchEngine::ShoutState", "structMatchEngine_1_1ShoutState.html", "structMatchEngine_1_1ShoutState" ],
     [ "MatchEngine::SlotTactic", "structMatchEngine_1_1SlotTactic.html", "structMatchEngine_1_1SlotTactic" ],
     [ "MatchEngine::JitterTrack", "structMatchEngine_1_1JitterTrack.html", "structMatchEngine_1_1JitterTrack" ],
+    [ "MatchEngine::RunAtTrack", "structMatchEngine_1_1RunAtTrack.html", "structMatchEngine_1_1RunAtTrack" ],
     [ "MatchEngine::LooseBallContact", "structMatchEngine_1_1LooseBallContact.html", "structMatchEngine_1_1LooseBallContact" ],
     [ "MatchEngine::ControlledShot", "structMatchEngine_1_1ControlledShot.html", "structMatchEngine_1_1ControlledShot" ],
     [ "MatchEngine::PassOption", "structMatchEngine_1_1PassOption.html", "structMatchEngine_1_1PassOption" ],

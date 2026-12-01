@@ -20,5 +20,6 @@ var searchData=
   ['roleduty_17',['RoleDuty',['../tactics_8h.html#a0def41ff5c7c3157ef5c508203fce19c',1,'tactics.h']]],
   ['rolefamily_18',['RoleFamily',['../tactics_8h.html#a881873cd22e18431a091f4b42dea2593',1,'tactics.h']]],
   ['round_19',['Round',['../namespaceContinental.html#afae0a93505fc18e53ae33cd468800da8',1,'Continental']]],
-  ['runresult_20',['RunResult',['../classGameXgLegSweep.html#a1d92917188dd7a683dca801108d2b823',1,'GameXgLegSweep']]]
+  ['runatend_20',['RunAtEnd',['../classMatchEngine.html#a77c8597353ba605611137bf31e2c27eb',1,'MatchEngine']]],
+  ['runresult_21',['RunResult',['../classGameXgLegSweep.html#a1d92917188dd7a683dca801108d2b823',1,'GameXgLegSweep']]]
 ];
