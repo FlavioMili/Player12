@@ -391,6 +391,12 @@ Functions</h2></td></tr>
 <tr class="separator:ac9a808937d2750277343e0489e364b93"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a15d56d7bf343bede74a94761e58c56f5" id="r_a15d56d7bf343bede74a94761e58c56f5"><td class="memItemLeft" align="right" valign="top">DribbleTurnAhead&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__binturong__members_8h.html#a15d56d7bf343bede74a94761e58c56f5">dribbleTurnAheadBinturong</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;player, <a class="el" href="structPitchPoint.html">PitchPoint</a> from) const</td></tr>
 <tr class="separator:a15d56d7bf343bede74a94761e58c56f5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8af5ccc70eb16538feb4008b184d01f4" id="r_a8af5ccc70eb16538feb4008b184d01f4"><td class="memItemLeft" align="right" valign="top">PokeRead&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__binturong__members_8h.html#a8af5ccc70eb16538feb4008b184d01f4">pokeReadBinturong</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a595424e4771ea5c3ce2736cb35a41bff">owner</a>, <a class="el" href="structPitchPoint.html">PitchPoint</a> contact, <a class="el" href="structVector2F.html">Vector2F</a> aim) const</td></tr>
+<tr class="separator:a8af5ccc70eb16538feb4008b184d01f4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aaca582e480efbb56af9fe242bd9cc10e" id="r_aaca582e480efbb56af9fe242bd9cc10e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__binturong__members_8h.html#aaca582e480efbb56af9fe242bd9cc10e">stepInAngleOpenBinturong</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;carrier) const</td></tr>
+<tr class="separator:aaca582e480efbb56af9fe242bd9cc10e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a4d2ccf842bb59c2399a909a61f96989b" id="r_a4d2ccf842bb59c2399a909a61f96989b"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structTackleTouch.html">TackleTouch</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__binturong__members_8h.html#a4d2ccf842bb59c2399a909a61f96989b">stepInTouchBinturong</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a595424e4771ea5c3ce2736cb35a41bff">owner</a>, <a class="el" href="structPitchPoint.html">PitchPoint</a> contact, <a class="el" href="structPitchPoint.html">PitchPoint</a> bodyTarget) const</td></tr>
+<tr class="separator:a4d2ccf842bb59c2399a909a61f96989b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7f921872f28387b1eb19a02288311897" id="r_a7f921872f28387b1eb19a02288311897"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__binturong__members_8h.html#a7f921872f28387b1eb19a02288311897">tackleNudgeSpotBinturong</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;attacker, <a class="el" href="structPitchPoint.html">PitchPoint</a> contact) const</td></tr>
 <tr class="separator:a7f921872f28387b1eb19a02288311897"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -3445,6 +3451,41 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a8af5ccc70eb16538feb4008b184d01f4" name="a8af5ccc70eb16538feb4008b184d01f4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8af5ccc70eb16538feb4008b184d01f4">&#9670;&#160;</a></span>pokeReadBinturong()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structMatchEngine_1_1PokeRead.html">MatchEngine::PokeRead</a> MatchEngine::pokeReadBinturong </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>owner</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>contact</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
+          <td class="paramname"><em>aim</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Where a tackle's "win it" nudge sends a free ball met at <code>contact</code> (tackling plan step 3): out of the attacker's line to the defender's side, or, goal-side and face on, forward and to the side past him. </p>
+
+</div>
+</div>
 <a id="aa62bb12cd74a82e46a5e077a7487a992" name="aa62bb12cd74a82e46a5e077a7487a992"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa62bb12cd74a82e46a5e077a7487a992">&#9670;&#160;</a></span>predictedFacingBinturong()</h2>
 
@@ -4043,6 +4084,74 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="aaca582e480efbb56af9fe242bd9cc10e" name="aaca582e480efbb56af9fe242bd9cc10e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaca582e480efbb56af9fe242bd9cc10e">&#9670;&#160;</a></span>stepInAngleOpenBinturong()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchEngine::stepInAngleOpenBinturong </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>tackler</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>carrier</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a4d2ccf842bb59c2399a909a61f96989b" name="a4d2ccf842bb59c2399a909a61f96989b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4d2ccf842bb59c2399a909a61f96989b">&#9670;&#160;</a></span>stepInTouchBinturong()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="structTackleTouch.html">TackleTouch</a> &gt; MatchEngine::stepInTouchBinturong </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>tackler</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>owner</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>contact</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>bodyTarget</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a478a27e749c1451198620eb8688b89d4" name="a478a27e749c1451198620eb8688b89d4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a478a27e749c1451198620eb8688b89d4">&#9670;&#160;</a></span>stepJumpBinturong()</h2>
 
@@ -4553,7 +4662,6 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Where a tackle's "win it" nudge sends a free ball met at <code>contact</code> (tackling plan step 3): out of the attacker's line to the defender's side, or, goal-side and face on, forward and to the side past him. </p>
 
 </div>
 </div>

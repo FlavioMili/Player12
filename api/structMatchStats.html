@@ -251,6 +251,12 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a9430de4742063be6eb32c2755619cd82"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab56a7e00f7ca10dd653d5e847e0ecba0" id="r_ab56a7e00f7ca10dd653d5e847e0ecba0"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#ab56a7e00f7ca10dd653d5e847e0ecba0">blocksPoppedUp</a> = 0</td></tr>
 <tr class="separator:ab56a7e00f7ca10dd653d5e847e0ecba0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9ac417ab8ced67619ae891e6000facbd" id="r_a9ac417ab8ced67619ae891e6000facbd"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a9ac417ab8ced67619ae891e6000facbd">touchesShielded</a> = 0</td></tr>
+<tr class="separator:a9ac417ab8ced67619ae891e6000facbd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0810450568ac1f36bc5c3ab3563f9a1d" id="r_a0810450568ac1f36bc5c3ab3563f9a1d"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a0810450568ac1f36bc5c3ab3563f9a1d">stepInMoves</a> = 0</td></tr>
+<tr class="separator:a0810450568ac1f36bc5c3ab3563f9a1d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af00211b30edcbfd3a099e17ce0b53b3d" id="r_af00211b30edcbfd3a099e17ce0b53b3d"><td class="memItemLeft" align="right" valign="top">std::array&lt; int, static_cast&lt; std::size_t &gt;(<a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d">TackleTechnique::COUNT</a>)&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#af00211b30edcbfd3a099e17ce0b53b3d">tackleTouches</a> {}</td></tr>
+<tr class="separator:af00211b30edcbfd3a099e17ce0b53b3d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a06730e549ad786af8e2207767f494ac3" id="r_a06730e549ad786af8e2207767f494ac3"><td class="memItemLeft" align="right" valign="top">std::array&lt; int, static_cast&lt; std::size_t &gt;(<a class="el" href="match__engine_8h.html#ab8b493e059af180eb5a1c5fb41ebc389a4905ac9d6a22bdfc1ae096094ce6248d">ShotBodyPart::COUNT</a>)&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a06730e549ad786af8e2207767f494ac3">shotBlocksByPart</a> {}</td></tr>
 <tr class="separator:a06730e549ad786af8e2207767f494ac3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8b1d4ebec061d905ae319a7c2dc603a3" id="r_a8b1d4ebec061d905ae319a7c2dc603a3"><td class="memItemLeft" align="right" valign="top">std::array&lt; int, static_cast&lt; std::size_t &gt;(<a class="el" href="match__engine_8h.html#ab8b493e059af180eb5a1c5fb41ebc389a4905ac9d6a22bdfc1ae096094ce6248d">ShotBodyPart::COUNT</a>)&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchStats.html#a8b1d4ebec061d905ae319a7c2dc603a3">keeperBodyHitsByPart</a> {}</td></tr>
@@ -4140,6 +4146,49 @@ Static Public Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a0810450568ac1f36bc5c3ab3563f9a1d" name="a0810450568ac1f36bc5c3ab3563f9a1d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0810450568ac1f36bc5c3ab3563f9a1d">&#9670;&#160;</a></span>stepInMoves</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int MatchStats::stepInMoves = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af00211b30edcbfd3a099e17ce0b53b3d" name="af00211b30edcbfd3a099e17ce0b53b3d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af00211b30edcbfd3a099e17ce0b53b3d">&#9670;&#160;</a></span>tackleTouches</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::array&lt;int, static_cast&lt;std::size_t&gt;(<a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d">TackleTechnique::COUNT</a>)&gt; MatchStats::tackleTouches {}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9ac417ab8ced67619ae891e6000facbd" name="a9ac417ab8ced67619ae891e6000facbd"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ac417ab8ced67619ae891e6000facbd">&#9670;&#160;</a></span>touchesShielded</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int MatchStats::touchesShielded = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Feet touches a body was in the way of (shielding), contact checks; pressers starting a step-in; tackle touches by technique. </p>
 
 </div>
 </div>

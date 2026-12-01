@@ -175,6 +175,8 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchEngine_1_1PendingStrike.html">PendingStrike</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchEngine_1_1PokeRead.html">PokeRead</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchEngine_1_1RecorderLink.html">RecorderLink</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchEngine_1_1RestartLineUp.html">RestartLineUp</a></td></tr>
@@ -847,6 +849,10 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a3f363519083b01e15387dc3d218a40f6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a28ece931c5ca160cb955ac63426b5c7e" id="r_a28ece931c5ca160cb955ac63426b5c7e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="match__engine_8h.html#acf127105351500adc2ce5955c312f835">TackleIntent</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a28ece931c5ca160cb955ac63426b5c7e">chooseTackleIntent</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;attacker, <a class="el" href="structPitchPoint.html">PitchPoint</a> contact, bool freeBall)</td></tr>
 <tr class="separator:a28ece931c5ca160cb955ac63426b5c7e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1df5eb0f809478f2916c7d98685e8771" id="r_a1df5eb0f809478f2916c7d98685e8771"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structTackleTouch.html">TackleTouch</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a1df5eb0f809478f2916c7d98685e8771">chooseTackleTouch</a> (<a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a595424e4771ea5c3ce2736cb35a41bff">owner</a>, const <a class="el" href="structTouchMoment.html">TouchMoment</a> &amp;moment, bool contest)</td></tr>
+<tr class="separator:a1df5eb0f809478f2916c7d98685e8771"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6b9ad1b09bdc01cb08b0a1c75154ef29" id="r_a6b9ad1b09bdc01cb08b0a1c75154ef29"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a6b9ad1b09bdc01cb08b0a1c75154ef29">playTackleTouch</a> (<a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structTouchMoment.html">TouchMoment</a> &amp;moment, const <a class="el" href="structTackleTouch.html">TackleTouch</a> &amp;touch)</td></tr>
+<tr class="separator:a6b9ad1b09bdc01cb08b0a1c75154ef29"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abf1b779015eb436f993325230ea88d5c" id="r_abf1b779015eb436f993325230ea88d5c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#abf1b779015eb436f993325230ea88d5c">touchNow</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;player, const <a class="el" href="structTouchMoment.html">TouchMoment</a> &amp;moment)</td></tr>
 <tr class="separator:abf1b779015eb436f993325230ea88d5c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a016f5fb0ee371f10339d6166f2cbc983" id="r_a016f5fb0ee371f10339d6166f2cbc983"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a016f5fb0ee371f10339d6166f2cbc983">dribbleTouchNow</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;player, const <a class="el" href="structTouchMoment.html">TouchMoment</a> &amp;moment)</td></tr>
@@ -1855,6 +1861,16 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:aee5b60dab173f9331df70d97586166bf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a37896f793cbd5c82a42e9ed016f8d307" id="r_a37896f793cbd5c82a42e9ed016f8d307"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a37896f793cbd5c82a42e9ed016f8d307">ballInReach</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;player) const</td></tr>
 <tr class="separator:a37896f793cbd5c82a42e9ed016f8d307"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:abb1f310f4e6558c56c722a59998cfe6e" id="r_abb1f310f4e6558c56c722a59998cfe6e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#abb1f310f4e6558c56c722a59998cfe6e">touchShielded</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;toucher, <a class="el" href="structVector2F.html">Vector2F</a> ballAt) const</td></tr>
+<tr class="separator:abb1f310f4e6558c56c722a59998cfe6e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5f382dcdaec31a38802008842372881a" id="r_a5f382dcdaec31a38802008842372881a"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a5f382dcdaec31a38802008842372881a">touchShieldedBy</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;toucher, <a class="el" href="structVector2F.html">Vector2F</a> ballAt) const</td></tr>
+<tr class="separator:a5f382dcdaec31a38802008842372881a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a4d9a89e7837d7295f5c3c24a123016d4" id="r_a4d9a89e7837d7295f5c3c24a123016d4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structMatchEngine_1_1PokeRead.html">PokeRead</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a4d9a89e7837d7295f5c3c24a123016d4">pokeRead</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a595424e4771ea5c3ce2736cb35a41bff">owner</a>, <a class="el" href="structPitchPoint.html">PitchPoint</a> contact, <a class="el" href="structVector2F.html">Vector2F</a> aim) const</td></tr>
+<tr class="separator:a4d9a89e7837d7295f5c3c24a123016d4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a581fd0bd2f39243ab20a565d4a9bfb2e" id="r_a581fd0bd2f39243ab20a565d4a9bfb2e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a581fd0bd2f39243ab20a565d4a9bfb2e">stepInAngleOpen</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;carrier) const</td></tr>
+<tr class="separator:a581fd0bd2f39243ab20a565d4a9bfb2e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7335f6e602f3f3f4fad898df32bc67fa" id="r_a7335f6e602f3f3f4fad898df32bc67fa"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structTackleTouch.html">TackleTouch</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a7335f6e602f3f3f4fad898df32bc67fa">stepInTouch</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;tackler, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a595424e4771ea5c3ce2736cb35a41bff">owner</a>, <a class="el" href="structPitchPoint.html">PitchPoint</a> contact, <a class="el" href="structPitchPoint.html">PitchPoint</a> bodyTarget) const</td></tr>
+<tr class="separator:a7335f6e602f3f3f4fad898df32bc67fa"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afe64c97b09418a347a21d2d84d87bb70" id="r_afe64c97b09418a347a21d2d84d87bb70"><td class="memItemLeft" align="right" valign="top">std::pair&lt; float, float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#afe64c97b09418a347a21d2d84d87bb70">headLineRange</a> () const</td></tr>
 <tr class="separator:afe64c97b09418a347a21d2d84d87bb70"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a63d2368aa023caec610aad3e28f57887" id="r_a63d2368aa023caec610aad3e28f57887"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchEngine.html#a63d2368aa023caec610aad3e28f57887">lowestHeadLine</a> () const</td></tr>
@@ -6642,6 +6658,55 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Tackling plan step 5: what his tackle means to do. </p>
+
+</div>
+</div>
+<a id="a1df5eb0f809478f2916c7d98685e8771" name="a1df5eb0f809478f2916c7d98685e8771"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1df5eb0f809478f2916c7d98685e8771">&#9670;&#160;</a></span>chooseTackleTouch()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="structTackleTouch.html">TackleTouch</a> &gt; MatchEngine::chooseTackleTouch </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>tackler</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>owner</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTouchMoment.html">TouchMoment</a> &amp;&#160;</td>
+          <td class="paramname"><em>moment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>contest</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>A tackle on the carrier's ball (a contest on his recovering foot, or a free ball he lost behind a body or out of reach): the touch the tackler's option chose; none, the engine's own way (his intent). </p>
 
 </div>
 </div>
@@ -20974,6 +21039,91 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a6b9ad1b09bdc01cb08b0a1c75154ef29" name="a6b9ad1b09bdc01cb08b0a1c75154ef29"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6b9ad1b09bdc01cb08b0a1c75154ef29">&#9670;&#160;</a></span>playTackleTouch()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchEngine::playTackleTouch </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>tackler</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTouchMoment.html">TouchMoment</a> &amp;&#160;</td>
+          <td class="paramname"><em>moment</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structTackleTouch.html">TackleTouch</a> &amp;&#160;</td>
+          <td class="paramname"><em>touch</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Plays a tackle touch: his first touch weighted to its spot, as its technique. </p>
+
+</div>
+</div>
+<a id="a4d9a89e7837d7295f5c3c24a123016d4" name="a4d9a89e7837d7295f5c3c24a123016d4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4d9a89e7837d7295f5c3c24a123016d4">&#9670;&#160;</a></span>pokeRead()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structMatchEngine_1_1PokeRead.html">MatchEngine::PokeRead</a> MatchEngine::pokeRead </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>owner</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>contact</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
+          <td class="paramname"><em>aim</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="aa2d5cd21d22c6f81783b293b98759f53" name="aa2d5cd21d22c6f81783b293b98759f53"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa2d5cd21d22c6f81783b293b98759f53">&#9670;&#160;</a></span>possessionConsistent()</h2>
 
@@ -25596,6 +25746,92 @@ result" of a match the user may have been watching). </p>
 
 </div>
 </div>
+<a id="a581fd0bd2f39243ab20a565d4a9bfb2e" name="a581fd0bd2f39243ab20a565d4a9bfb2e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a581fd0bd2f39243ab20a565d4a9bfb2e">&#9670;&#160;</a></span>stepInAngleOpen()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchEngine::stepInAngleOpen </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>tackler</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>carrier</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Whether his angle on the carrier allows a step-in: from the side or a diagonal, not straight in front or behind. </p>
+
+</div>
+</div>
+<a id="a7335f6e602f3f3f4fad898df32bc67fa" name="a7335f6e602f3f3f4fad898df32bc67fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7335f6e602f3f3f4fad898df32bc67fa">&#9670;&#160;</a></span>stepInTouch()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="structTackleTouch.html">TackleTouch</a> &gt; MatchEngine::stepInTouch </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>tackler</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>owner</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>contact</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>bodyTarget</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>A step-in touch from <code>contact</code> as his body moves toward <code>bodyTarget</code>: to where his shadow from the carrier will be when the carrier's foot can next play it, if a touch gets it there in time and clear of the carrier's body. </p>
+
+</div>
+</div>
 <a id="ac37b4a65df1093a8512992131ce5af76" name="ac37b4a65df1093a8512992131ce5af76"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac37b4a65df1093a8512992131ce5af76">&#9670;&#160;</a></span>stepSeconds()</h2>
 
@@ -26870,6 +27106,80 @@ result" of a match the user may have been watching). </p>
 </table>
 </div><div class="memdoc">
 <p>First touch: whether he plays the ball now or lets it come closer (asked every ball sub-step it is in his reach). </p>
+
+</div>
+</div>
+<a id="abb1f310f4e6558c56c722a59998cfe6e" name="abb1f310f4e6558c56c722a59998cfe6e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#abb1f310f4e6558c56c722a59998cfe6e">&#9670;&#160;</a></span>touchShielded()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchEngine::touchShielded </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>toucher</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
+          <td class="paramname"><em>ballAt</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Whether another player's body is in the way of his foot to a ball at <code>ballAt</code> (shielding): the line from his centre to it passes through that body. Only a Binturong outfielder's feet are so blocked. </p>
+
+</div>
+</div>
+<a id="a5f382dcdaec31a38802008842372881a" name="a5f382dcdaec31a38802008842372881a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5f382dcdaec31a38802008842372881a">&#9670;&#160;</a></span>touchShieldedBy()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> * MatchEngine::touchShieldedBy </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>toucher</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
+          <td class="paramname"><em>ballAt</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The body in his foot's way to <code>ballAt</code>, if any (touchShielded). </p>
 
 </div>
 </div>

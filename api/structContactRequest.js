@@ -6,7 +6,9 @@ var structContactRequest =
       [ "CHEST_TOUCH", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9a2a3cf7444e4d1a7b8ecb1f5c05a98a0a", null ],
       [ "THIGH_TOUCH", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9aa98177af986707089bc57ddddc12dbd6", null ],
       [ "STRIKE", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9a5905b4eb58f29544f9c0ccd1a72548c2", null ],
-      [ "BLOCK", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9a4d34f53389ed7f28ca91fc31ea360a66", null ]
+      [ "BLOCK", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9a4d34f53389ed7f28ca91fc31ea360a66", null ],
+      [ "POKE", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9af0e166c6fa2443a133f77d263161b11f", null ],
+      [ "STEP_IN", "structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9a3d75bbdce5566bf8f2fa00d56db36812", null ]
     ] ],
     [ "aim", "structContactRequest.html#a7da2e333dfdbb65d20336c2ea7785005", null ],
     [ "kind", "structContactRequest.html#a29f1bb8b7035fcd0175d5a36adad35f5", null ],

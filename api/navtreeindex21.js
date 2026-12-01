@@ -1,5 +1,12 @@
 var NAVTREEINDEX21 =
 {
+"classNationalManagement.html#a10aa568581f8971d108d0af82c362043":[31,0,368,40],
+"classNationalManagement.html#a19cb09956b1c44532a054fc597a09678":[31,0,368,15],
+"classNationalManagement.html#a273fc84aee3fe81ca119c83991be1446":[31,0,368,10],
+"classNationalManagement.html#a3806541df2b82b6e79ca222aa4ed762d":[31,0,368,21],
+"classNationalManagement.html#a3933ce6867fcf93ac86c3a33d808bf5a":[31,0,368,18],
+"classNationalManagement.html#a508d744c327010fca9a0af95de6fe2e9":[31,0,368,2],
+"classNationalManagement.html#a57098ec906526e9f0559b8e7f45fb7c3":[31,0,368,3],
 "classNationalManagement.html#a58074a375c237b4ebcbcbf2f11fcfa88":[31,0,368,7],
 "classNationalManagement.html#a5d08b60a7467dc56d6629969b8993d80":[31,0,368,4],
 "classNationalManagement.html#a6048c1320e11b6037d8b1aaaf2909622":[31,0,368,25],
@@ -242,12 +249,5 @@ var NAVTREEINDEX21 =
 "classOppositionScene.html#ace22f973ca3b16d41af543e71462b070":[31,0,394,15],
 "classOppositionScene.html#af6163d2e9f2ede8534a5922c02b0d374":[31,0,394,12],
 "classOppositionScene.html#af70851c82f5c5d3e1b6b40e55b6d8532":[31,0,394,11],
-"classOppositionScene.html#af90271547ce92b9b476a5024b91f21b5":[31,0,394,0],
-"classPlayer.html":[31,0,406],
-"classPlayer.html#a0495a9d7249bd1de01d19c24a140f824":[31,0,406,12],
-"classPlayer.html#a0576f8dee6a1fca292ded0d4deafe181":[31,0,406,53],
-"classPlayer.html#a09a03d642e2aaba8413178eb5a4503ac":[31,0,406,9],
-"classPlayer.html#a12122f838d032c80bbfa77a8965e1248":[31,0,406,60],
-"classPlayer.html#a172d423394eead7ab2460490db4f11e3":[31,0,406,23],
-"classPlayer.html#a1d21f3f93d72c942bd35324ebbdf9b4e":[31,0,406,63]
+"classOppositionScene.html#af90271547ce92b9b476a5024b91f21b5":[31,0,394,0]
 };

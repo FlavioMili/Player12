@@ -816,6 +816,7 @@ var annotated_dup =
     [ "Supporters", "classSupporters.html", "classSupporters" ],
     [ "SwipeGesture", "classSwipeGesture.html", "classSwipeGesture" ],
     [ "SwipeTuning", "structSwipeTuning.html", "structSwipeTuning" ],
+    [ "TackleTouch", "structTackleTouch.html", "structTackleTouch" ],
     [ "TacticSnapshot", "structTacticSnapshot.html", "structTacticSnapshot" ],
     [ "TalkContext", "structTalkContext.html", "structTalkContext" ],
     [ "TalkListener", "structTalkListener.html", "structTalkListener" ],

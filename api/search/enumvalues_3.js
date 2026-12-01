@@ -54,7 +54,7 @@ var searchData=
   ['done_51',['done',['../classSwipeGesture.html#a9b27ffde6f7f20157f35d07523c04b22a2ba22e58ca17bb728d522bba36cf8350',1,'SwipeGesture::DONE'],['../classGameXgSweep.html#a1a76a11fd54427d75053bbab34d380aea2ba22e58ca17bb728d522bba36cf8350',1,'GameXgSweep::DONE']]],
   ['doubleup_52',['DoubleUp',['../tactics_8h.html#a0bf51efcb05fe2c083b0be582e9b647fadff51d70831a479de94e4a222cb179c5',1,'tactics.h']]],
   ['down_53',['DOWN',['../classMatchPlayController.html#ac4322f7813d8053209344d6652eaa7b9a1e77fc493d067ed4bd3e949bdf072e34',1,'MatchPlayController']]],
-  ['draw_54',['draw',['../namespaceUI.html#a260c913f03e3d1bee01d5c9ae8963aaea2b4807f24940ca2fe73284bc6e864d66',1,'UI::DRAW'],['../team_8h.html#ad36b64ef878fc7a7772c0e60297fc17ba2d03c2d5a7ec65ef4619e0582c272ec2',1,'Draw:&#160;team.h']]],
+  ['draw_54',['draw',['../team_8h.html#ad36b64ef878fc7a7772c0e60297fc17ba2d03c2d5a7ec65ef4619e0582c272ec2',1,'Draw:&#160;team.h'],['../namespaceUI.html#a260c913f03e3d1bee01d5c9ae8963aaea2b4807f24940ca2fe73284bc6e864d66',1,'UI::DRAW']]],
   ['dribble_55',['DRIBBLE',['../namespaceTrueView.html#a1a6b6445c7e4de815a8cef51ccf3a69ca6b9b5bbf34ad0dc874382f6bba546258',1,'TrueView']]],
   ['dribble_5ftouch_56',['DRIBBLE_TOUCH',['../structContactRequest.html#ab4b4f19dbe2f9270dd35297049738be9a6d3713cf1fc24045ea45d3b806991db4',1,'ContactRequest']]],
   ['dribbling_57',['DRIBBLING',['../match__derived__stats_8h.html#ae42178eb08665e5044f49811374c7086a7f9809f57fe134f104da8cc4230da225',1,'match_derived_stats.h']]],

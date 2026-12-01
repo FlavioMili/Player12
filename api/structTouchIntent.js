@@ -11,5 +11,6 @@ var structTouchIntent =
     [ "plannedSeconds", "structTouchIntent.html#a6bc223b2c3d0091a40865319b0cf0c78", null ],
     [ "pressure", "structTouchIntent.html#a9f9e3cde80d0b3f9fb7ab629ad39db54", null ],
     [ "surprise", "structTouchIntent.html#a460c1d7e87e70012bd62328d2c3d46bf", null ],
+    [ "tackle", "structTouchIntent.html#a84be500c560d5ec7ac2901492452028b", null ],
     [ "targetSpot", "structTouchIntent.html#a22d0cdf7d000fb5d7ca71c2480025be8", null ]
 ];

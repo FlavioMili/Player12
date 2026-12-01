@@ -14,6 +14,7 @@ var match__possession_8h =
       [ "KEEPER_NOT_READY", "match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fda91c6a3c9077fcfb58bacb22723bdbb19", null ],
       [ "OUT_OF_REACH", "match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fda4172bb93e90f21ceb71b71b75badcd95", null ],
       [ "BEHIND_REACH", "match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fdab9fc11fd6300a7941cea38642af6583a", null ],
+      [ "SHIELDED", "match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fdae99505283e09b84325a6646bdc991432", null ],
       [ "PHYSICAL_RECOVERY", "match__possession_8h.html#a41fc56f07b99d839e98c82eacda755fdaa496f1f51e6be8b4d67c01a506a587ec", null ]
     ] ],
     [ "PossessionId", "match__possession_8h.html#ae56ddc5d0be9c0684e4ad56c07ab4ea5", [

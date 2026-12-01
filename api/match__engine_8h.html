@@ -176,6 +176,8 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTouchlinePerson.html">TouchlinePerson</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTackleTouch.html">TackleTouch</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTouchIntent.html">TouchIntent</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTouchMoment.html">TouchMoment</a></td></tr>
@@ -352,6 +354,8 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchEngine_1_1BallRelease.html">MatchEngine::BallRelease</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchEngine_1_1PokeRead.html">MatchEngine::PokeRead</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="namespaces" name="namespaces"></a>
 Namespaces</h2></td></tr>
@@ -403,6 +407,12 @@ Enumerations</h2></td></tr>
 <br />
  }</td></tr>
 <tr class="separator:a1bcd68521faef1414d4770dbb0e44cb2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a61ac22430e7c7661f9af59f888fdac98" id="r_a61ac22430e7c7661f9af59f888fdac98"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98">TackleTechnique</a> : std::uint8_t { <a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98ac861cd34025f9002df5912d623326130">CONTROL</a>
+, <a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98af0e166c6fa2443a133f77d263161b11f">POKE</a>
+, <a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a3d75bbdce5566bf8f2fa00d56db36812">STEP_IN</a>
+, <a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d">COUNT</a>
+ }</td></tr>
+<tr class="separator:a61ac22430e7c7661f9af59f888fdac98"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a008ebff49ad7d4521366818b3a23d4c9" id="r_a008ebff49ad7d4521366818b3a23d4c9"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9">ContactJob</a> : std::uint8_t { <a class="el" href="match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9ac03211b47bf5b5f35eba61e0fcb5e7bf">ANGLE</a>
 , <a class="el" href="match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9ab3875e51f39f9f9e820de6f1c41d99cc">WEIGHT</a>
 , <a class="el" href="match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9a3e1b74251c07310c5f1b968145bf00dc">VERTICAL</a>
@@ -1171,6 +1181,35 @@ Variables</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="acf127105351500adc2ce5955c312f835aa09965d3782048b98c9c3423fb8040e9" name="acf127105351500adc2ce5955c312f835aa09965d3782048b98c9c3423fb8040e9"></a>BRAIN&#160;</td><td class="fielddoc"><p>Drills: no forcing; his brain chooses (tackling plan step 5). </p>
 </td></tr>
+</table>
+
+</div>
+</div>
+<a id="a61ac22430e7c7661f9af59f888fdac98" name="a61ac22430e7c7661f9af59f888fdac98"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a61ac22430e7c7661f9af59f888fdac98">&#9670;&#160;</a></span>TackleTechnique</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98">TackleTechnique</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>What a first touch tries to do (first-touch plan): send the ball to <code>targetSpot</code> (metres), arriving at <code>arrivalSpeed</code> m/s. How a tackler's foot plays the carrier's ball (tackle techniques plan, 2026-11-27): his first touch (control); a poke, hit to leave the carrier's reach before his foot recovers; a step-in, touched to where his body's shadow will be as he moves across the carrier. </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a61ac22430e7c7661f9af59f888fdac98ac861cd34025f9002df5912d623326130" name="a61ac22430e7c7661f9af59f888fdac98ac861cd34025f9002df5912d623326130"></a>CONTROL&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a61ac22430e7c7661f9af59f888fdac98af0e166c6fa2443a133f77d263161b11f" name="a61ac22430e7c7661f9af59f888fdac98af0e166c6fa2443a133f77d263161b11f"></a>POKE&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a61ac22430e7c7661f9af59f888fdac98a3d75bbdce5566bf8f2fa00d56db36812" name="a61ac22430e7c7661f9af59f888fdac98a3d75bbdce5566bf8f2fa00d56db36812"></a>STEP_IN&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d" name="a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d"></a>COUNT&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
 </div>

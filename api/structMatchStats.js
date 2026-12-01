@@ -248,6 +248,9 @@ var structMatchStats =
     [ "shotReactionBlocks", "structMatchStats.html#a631e436e6d7ecc31b2772a98634853c5", null ],
     [ "shotTorsoInsideAtStart", "structMatchStats.html#a016f24f3b79e7610ecc3670cae6bc708", null ],
     [ "shotTorsoPassThroughs", "structMatchStats.html#a21d9bf1e670e5c5c2cda462c69dec20f", null ],
+    [ "stepInMoves", "structMatchStats.html#a0810450568ac1f36bc5c3ab3563f9a1d", null ],
+    [ "tackleTouches", "structMatchStats.html#af00211b30edcbfd3a099e17ce0b53b3d", null ],
+    [ "touchesShielded", "structMatchStats.html#a9ac417ab8ced67619ae891e6000facbd", null ],
     [ "wayRoundRefreshes", "structMatchStats.html#a43efa4cfc072940fa4f43405392554eb", null ],
     [ "wayRoundsStarted", "structMatchStats.html#a34afc0e11f43807e1342805c3700a74d", null ]
 ];

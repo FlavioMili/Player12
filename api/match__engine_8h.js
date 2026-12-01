@@ -8,6 +8,7 @@ var match__engine_8h =
     [ "MatchPlayer", "structMatchPlayer.html", "structMatchPlayer" ],
     [ "WalkState", "structWalkState.html", "structWalkState" ],
     [ "TouchlinePerson", "structTouchlinePerson.html", "structTouchlinePerson" ],
+    [ "TackleTouch", "structTackleTouch.html", "structTackleTouch" ],
     [ "TouchIntent", "structTouchIntent.html", "structTouchIntent" ],
     [ "TouchMoment", "structTouchMoment.html", "structTouchMoment" ],
     [ "TouchResult", "structTouchResult.html", "structTouchResult" ],
@@ -96,6 +97,7 @@ var match__engine_8h =
     [ "MatchEngine::DribbleAim", "structMatchEngine_1_1DribbleAim.html", "structMatchEngine_1_1DribbleAim" ],
     [ "MatchEngine::DribbleTurnAhead", "structMatchEngine_1_1DribbleTurnAhead.html", "structMatchEngine_1_1DribbleTurnAhead" ],
     [ "MatchEngine::BallRelease", "structMatchEngine_1_1BallRelease.html", "structMatchEngine_1_1BallRelease" ],
+    [ "MatchEngine::PokeRead", "structMatchEngine_1_1PokeRead.html", "structMatchEngine_1_1PokeRead" ],
     [ "ContactJob", "match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9", [
       [ "ANGLE", "match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9ac03211b47bf5b5f35eba61e0fcb5e7bf", null ],
       [ "WEIGHT", "match__engine_8h.html#a008ebff49ad7d4521366818b3a23d4c9ab3875e51f39f9f9e820de6f1c41d99cc", null ],
@@ -236,6 +238,12 @@ var match__engine_8h =
       [ "CLEAR", "match__engine_8h.html#acf127105351500adc2ce5955c312f835a813461e0c58e7ad59a2fd83ca2237fec", null ],
       [ "PASS", "match__engine_8h.html#acf127105351500adc2ce5955c312f835a7a95bf926a0333f57705aeac07a362a2", null ],
       [ "BRAIN", "match__engine_8h.html#acf127105351500adc2ce5955c312f835aa09965d3782048b98c9c3423fb8040e9", null ]
+    ] ],
+    [ "TackleTechnique", "match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98", [
+      [ "CONTROL", "match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98ac861cd34025f9002df5912d623326130", null ],
+      [ "POKE", "match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98af0e166c6fa2443a133f77d263161b11f", null ],
+      [ "STEP_IN", "match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a3d75bbdce5566bf8f2fa00d56db36812", null ],
+      [ "COUNT", "match__engine_8h.html#a61ac22430e7c7661f9af59f888fdac98a4905ac9d6a22bdfc1ae096094ce6248d", null ]
     ] ],
     [ "WalkPhase", "match__engine_8h.html#a1bcd68521faef1414d4770dbb0e44cb2", [
       [ "NONE", "match__engine_8h.html#a1bcd68521faef1414d4770dbb0e44cb2ab50339a10e1de285ac99d4c3990b8693", null ],
