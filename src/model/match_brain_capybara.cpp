@@ -3236,7 +3236,8 @@ bool MatchEngine::looseChaserCapybara(const MatchPlayer& player,
 }
 
 bool MatchEngine::seesTeamMateGoingCapybara(CommitKindCapybara kind,
-                                            std::size_t index) const
+                                            std::size_t index,
+                                            std::size_t only) const
 {
   const std::vector<LooseCommitCapybara>& commits = commitsCapybara(kind);
   const MatchPlayer& player = players.at(index);
@@ -3264,8 +3265,9 @@ bool MatchEngine::seesTeamMateGoingCapybara(CommitKindCapybara kind,
   {
     const MatchPlayer& mate = players.at(other);
     const LooseCommitCapybara& theirs = commits.at(other);
-    if (other == index || mate.isHomeTeam != player.isHomeTeam ||
-        !theirs.committed || theirs.settled)
+    if (other == index || (only != SIZE_MAX && other != only) ||
+        mate.isHomeTeam != player.isHomeTeam || !theirs.committed ||
+        theirs.settled)
     {
       continue;
     }
@@ -3471,7 +3473,10 @@ bool MatchEngine::pressGoalSideMineCapybara(std::size_t index,
     return distance(who.position, PitchPoint{carrier.x + (line.x * share),
                                              carrier.y + (line.y * share)});
   };
-  return offLine(player) <= offLine(players.at(partner));
+  // An exact tie goes to the lower index, so both can't keep it.
+  const float mine = offLine(player);
+  const float theirs = offLine(players.at(partner));
+  return mine < theirs || (mine == theirs && index < partner);
 }
 
 bool MatchEngine::pressCallAtOnceCapybara(std::size_t index,
@@ -3481,7 +3486,7 @@ bool MatchEngine::pressCallAtOnceCapybara(std::size_t index,
   return distance(players.at(index).position, carrier) <= PRESS_CLOSE_METRES &&
          distance(players.at(partner).position, carrier) <=
              PRESS_CLOSE_METRES &&
-         seesTeamMateGoingCapybara(CommitKindCapybara::PRESS, index);
+         seesTeamMateGoingCapybara(CommitKindCapybara::PRESS, index, partner);
 }
 
 void MatchEngine::settleLooseCallCapybara(CommitKindCapybara kind,

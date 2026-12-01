@@ -255,9 +255,10 @@
                                          const MatchPlayer* teamPick) const;
   [[nodiscard]] bool looseStoodDownCapybara(const MatchPlayer& player) const;
   /** A team-mate also going whom he sees at once: in view as he looks at
-   * the ball, or alongside him. */
-  [[nodiscard]] bool seesTeamMateGoingCapybara(CommitKindCapybara kind,
-                                               std::size_t index) const;
+   * the ball, or alongside him. With `only`, that team-mate alone. */
+  [[nodiscard]] bool seesTeamMateGoingCapybara(
+      CommitKindCapybara kind, std::size_t index,
+      std::size_t only = SIZE_MAX) const;
   /** A player's index in players. */
   [[nodiscard]] std::size_t playerIndexCapybara(const MatchPlayer& player) const;
   /** Per player: his precise meeting time and point (the planner's path
