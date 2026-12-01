@@ -10,7 +10,7 @@ const scrub = s => s.replace(/"(?:\\.|[^"\\])*"/g, m => m.replace(/[^\n]/g, ' ')
 const cleanHeader = scrub(header);
 function declaration(name) {
   const start = cleanHeader.indexOf('struct ' + name + '\n');
-  if(start < 0) throw Error('Missing declaration: ' + name);
+  if(start < 0) throw new Error('Missing declaration: ' + name);
   return cleanHeader.slice(start, cleanHeader.indexOf('\n};', start) + 3);
 }
 const fields = text => [...text.matchAll(/^  (?!struct\b)(?:const\s+)?[\w:<>]+(?:\s*\*)?\s+(\w+)\s*(?:=|\{|;)/gm)].map(m => m[1]);
@@ -20,12 +20,12 @@ const context = fields(declaration('PossessionHistory'));
 const policyFields = ['footControlled','footControlSeparationSeconds','claimUncontrolledSeconds','claimUnrecoverableSeconds','passOffsidePlayers'];
 if(owned.length !== 48 || residual.length !== 44 || context.length !== 9 ||
    !policyFields.every(f => owned.includes(f)) || new Set([...owned,...residual]).size !== 92)
-  throw Error('Review possession inventory: expected 43 legacy facts plus five policy fields, 44 residual fields and nine history fields');
+  throw new Error('Review possession inventory: expected 43 legacy facts plus five policy fields, 44 residual fields and nine history fields');
 if(!/private:\s*friend class MatchEngine;\s*MatchPossessionState possession;/.test(declaration('MatchBall')) ||
    !/const MatchPossessionState& possessionState\(\) const/.test(declaration('MatchBall')) ||
    !/const MatchPossessionState& getPossessionState\(\) const/.test(cleanHeader) ||
    !/const PossessionHistory& getPossessionHistory\(\) const/.test(cleanHeader))
-  throw Error('Possession backing must be private, with const-only views');
+  throw new Error('Possession backing must be private, with const-only views');
 const physical = new Set(['position','z','velocity','velocityZ','spin','inGoalMouth']);
 const planning = new Set(['dribbleGoal','ownTouchCooldown','meetFor','meetRecovering','knockedOn',
   'plannedTouchIn','pushDirection','meetPace','meetPoint','meetSeconds','meetOut','meetPush','meetLegStart']);
@@ -46,7 +46,7 @@ const ownerFile = f => /^src\/model\/match_possession_(aardvark|binturong)\.cpp$
 const renderProjectionFile = f => f === 'src/gui/render/match_renderer_3d.cpp';
 const assignment = '(?:=(?!=)|[+*/&|^%-]=|\\+\\+|--)';
 const rawLegacy = new RegExp('(?<![\\w.>])(?:this->)?ball\\.('+owned.join('|')+')\\b','g');
-for(const full of files.sort()) {
+for(const full of files.sort((a,b)=>a<b?-1:a>b?1:0)) {
   const file=path.relative(repo,full).replaceAll('\\','/');
   const raw=fs.readFileSync(full,'utf8').split(/\r?\n/);
   const lines=scrub(raw.join('\n')).split('\n');let method='';
@@ -77,7 +77,7 @@ for(const full of files.sort()) {
       violations.push(row(field,'bare legacy history mutation'));
     if(/\bconst_cast\b/.test(line)&&/Possession|MatchBall|possession/.test(line))
       violations.push(row('cast','const possession access bypass'));
-    const localDeclaration=/\b(?!(?:else|return|if)\b)(?:const\s+)?[\w:<>]+\s*[&*]?\s+ball\s*=/.test(line);
+    const localDeclaration=/\b(?!(?:else|return|if)\b)(?:const\s+)?[\w:<>]+(?:\s*[&*])?\s+ball\s*=/.test(line);
     if(!localDeclaration && /(?<![\w.>])(?:this->)?ball\s*=(?!=)/.test(line)) {
       const r=[file,index+1,method,raw[index].trim()];aggregates.push(r);
       if(!ownerFile(file))violations.push([...r,'whole ball restore outside selected owner']);

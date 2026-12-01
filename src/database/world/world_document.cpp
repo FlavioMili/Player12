@@ -232,6 +232,30 @@ std::string normalise(std::string_view name)
 
 Document::Document() : Document(json::object()) {}
 
+Document::Document(const Document& other) : data(other.data) {}
+
+Document::Document(Document&& other) noexcept : data(std::move(other.data)) {}
+
+Document& Document::operator=(const Document& other)
+{
+  if (this != &other)
+  {
+    data = other.data;
+    invalidate();
+  }
+  return *this;
+}
+
+Document& Document::operator=(Document&& other) noexcept
+{
+  if (this != &other)
+  {
+    data = std::move(other.data);
+    invalidate();
+  }
+  return *this;
+}
+
 Document::Document(json root) : data(std::move(root))
 {
   if (!data.is_object())
@@ -349,6 +373,7 @@ void Document::setNames(bool first, json pool)
 
 const Document::Index& Document::index(Kind kind) const
 {
+  const std::scoped_lock lock(indexMutex);
   auto& cached = indexes.at(slot(kind));
   if (!cached)
   {
@@ -446,6 +471,7 @@ bool Document::remove(Kind kind, std::int64_t id)
 
 void Document::invalidate() const
 {
+  const std::scoped_lock lock(indexMutex);
   for (auto& cached : indexes)
   {
     cached.reset();

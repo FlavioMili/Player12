@@ -76,11 +76,11 @@ class WorldGuard
   {
     if (!committed) World::install(previous);
   }
-  void commit() const { committed = true; }
+  void commit() { committed = true; }
 
  private:
   std::shared_ptr<const World::Document> previous;
-  mutable bool committed = false;
+  bool committed = false;
 };
 }  // namespace
 
@@ -98,7 +98,7 @@ try
   // The new world is built aside, so a failure keeps the current career.
   // The chosen world is installed before generation and kept in the save;
   // a failure puts the running career's world back.
-  const WorldGuard world_guard(world);
+  WorldGuard world_guard(world);
   auto new_data = std::make_shared<GameData>();
   if (world_seed.has_value()) new_data->setWorldSeed(*world_seed);
   auto connection = SaveManager::createWorkingCopy();
@@ -202,7 +202,7 @@ bool GameController::loadGame(int slot)
   {
     auto connection = SaveManager::openWorkingCopy(path);
     // Saves made before world databases were built from the built-in world.
-    const WorldGuard world_guard(World::fromSave(connection->getRaw()));
+    WorldGuard world_guard(World::fromSave(connection->getRaw()));
     auto loaded_data = std::make_shared<GameData>();
     auto loaded_game = std::make_unique<Game>(loaded_data, connection);
     world_guard.commit();

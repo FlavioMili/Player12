@@ -188,12 +188,13 @@ TEST(PortableRng, DrawRngMatchesStandardMersenneTwister)
        {0ULL, 1ULL, 5489ULL, 2026ULL, 0xFFFFFFFFULL, 0x123456789ABCDEFULL})
   {
     DrawRng ours(seed);
-    std::mt19937 reference(static_cast<std::uint32_t>(seed));
+    std::mt19937 reference(
+        static_cast<std::uint32_t>(seed));  // NOSONAR: seeded, reproducible
     for (int draw = 0; draw < 2000; ++draw)
       ASSERT_EQ(ours(), reference()) << "seed " << seed << " draw " << draw;
   }
   DrawRng first(77);
-  std::mt19937 second(77);
+  std::mt19937 second(77);  // NOSONAR: seeded, reproducible
   std::vector<int> a(40);
   std::vector<int> b(40);
   for (int i = 0; i < 40; ++i)

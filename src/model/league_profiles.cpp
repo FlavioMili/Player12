@@ -42,12 +42,12 @@ Registry& registry()
 
 const Table& table()
 {
-  const Table* installed = registry().current.load(std::memory_order_acquire);
+  const Table* installed = registry().current.load();
   if (installed == nullptr)
   {
     // First use before any career: the built-in world provides them.
     (void)World::current();
-    installed = registry().current.load(std::memory_order_acquire);
+    installed = registry().current.load();
   }
   return *installed;
 }
@@ -64,7 +64,7 @@ void installLeagueProfiles(std::vector<LeagueProfile> profiles)
     added.index[added.profiles[i].league_id] =
         static_cast<std::uint16_t>(i + 1);
   }
-  shared.current.store(&added, std::memory_order_release);
+  shared.current.store(&added);
 }
 
 const LeagueProfile& leagueProfile(LeagueID league_id)

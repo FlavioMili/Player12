@@ -33,6 +33,6 @@ for(const [name,source,expected,owner] of fixtures){
   fs.writeFileSync(path.join(root,'src/model/unowned.cpp'),owner?'':`void MatchEngine::fixture() { ${source} }\n`);
   fs.writeFileSync(path.join(root,'src/model/match_possession_binturong.cpp'),owner?`void MatchEngine::fixture() { ${source} }\n`:'');
   const result=cp.spawnSync(process.execPath,[path.join(root,'scripts/check_possession_writers.cjs')],{encoding:'utf8'});
-  if(result.status!==expected)throw Error(name+': expected '+expected+', got '+result.status+'\n'+result.stdout+result.stderr);
+  if(result.status!==expected)throw new Error(name+': expected '+expected+', got '+result.status+'\n'+result.stdout+result.stderr);
 }
 console.log(`PASS: ${fixtures.length} owner/const-view/restore boundary fixtures`);

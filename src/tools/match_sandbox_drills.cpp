@@ -2810,7 +2810,7 @@ class FlagChaseDrill final : public CourseDrill
   float longest = DEFAULT_LEG_MAX;
   float leastTurn = 0.0F;
   float mostTurn = DEFAULT_TURN_MAX;
-  std::mt19937 random;
+  std::mt19937 random;  // NOSONAR: seeded, reproducible
   Vector2F heading{.x = 1.0F, .y = 0.0F};
   PitchPoint last;
   /** Turn into each leg (degrees), by flag. */
