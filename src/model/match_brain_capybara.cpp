@@ -544,20 +544,10 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
     return std::pair{seconds, asPoint(meet)};
   };
 
-  const auto estimatedArrivalTime = [&](const MatchPlayer& candidate)
+  // The planner's pursuit time without press eagerness or continuity (also used
+  // by step P1's diagnosis and step P3's detailed look).
+  const auto pressPursuitSeconds = [&](const MatchPlayer& candidate)
   {
-    if (!carrier && loosePoints > 0)
-    {
-      // A loose ball: when he can meet it, the one already after it a tick
-      // ahead (so a near tie does not swap who goes, step to step).
-      float arrival = interception(candidate).first;
-      if (possessionId == PossessionId::AARDVARK &&
-          candidate.intent == PlayerIntent::CLAIM_LOOSE_BALL)
-      {
-        arrival = std::max(0.0F, arrival - LOOSE_BALL_CONTINUITY_SECONDS);
-      }
-      return arrival;
-    }
     const Vector2F toTarget = pressurePosition - candidate.position;
     const float targetDistance = length(toTarget);
     if (targetDistance <= EPSILON)
@@ -574,9 +564,30 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
                      (velocityTowardTarget *
                       MatchTuning::Player::CURRENT_VELOCITY_PURSUIT_WEIGHT),
                  MatchTuning::Player::MINIMUM_PURSUIT_SPEED);
-    float arrivalTime =
-        std::max(0.0F, (targetDistance / pursuitSpeed) -
-                           pressEagernessCapybara(candidate, carrier));
+    return targetDistance / pursuitSpeed;
+  };
+
+  const auto estimatedArrivalTime = [&](const MatchPlayer& candidate)
+  {
+    if (!carrier && loosePoints > 0)
+    {
+      // A loose ball: when he can meet it, the one already after it a tick
+      // ahead (so a near tie does not swap who goes, step to step).
+      float arrival = interception(candidate).first;
+      if (possessionId == PossessionId::AARDVARK &&
+          candidate.intent == PlayerIntent::CLAIM_LOOSE_BALL)
+      {
+        arrival = std::max(0.0F, arrival - LOOSE_BALL_CONTINUITY_SECONDS);
+      }
+      return arrival;
+    }
+    const float pursuitSeconds = pressPursuitSeconds(candidate);
+    if (pursuitSeconds <= 0.0F)
+    {
+      return 0.0F;
+    }
+    float arrivalTime = std::max(
+        0.0F, pursuitSeconds - pressEagernessCapybara(candidate, carrier));
     if (candidate.intent == PlayerIntent::PRESS_BALL ||
         candidate.intent == PlayerIntent::CLAIM_LOOSE_BALL)
     {
@@ -688,25 +699,6 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
   // Step P1 (brain redesign plan section 28): each defender's own call on
   // pressing the carrier, in the shadow of the team's pick (the first
   // presser). Draws nothing, changes nothing.
-  // The planner's pursuit time without its press eagerness and continuity:
-  // the diagnosis, and step P3's detailed look.
-  const auto pressPursuitSeconds = [&](const MatchPlayer& candidate)
-  {
-    const Vector2F toTarget = pressurePosition - candidate.position;
-    const float targetDistance = length(toTarget);
-    if (targetDistance <= EPSILON)
-    {
-      return 0.0F;
-    }
-    const float toward = std::max(0.0F, ((candidate.velocity.x * toTarget.x) +
-                                         (candidate.velocity.y * toTarget.y)) /
-                                            targetDistance);
-    constexpr float WEIGHT =
-        MatchTuning::Player::CURRENT_VELOCITY_PURSUIT_WEIGHT;
-    const float speed = std::max(currentTopSpeed(candidate) + (toward * WEIGHT),
-                                 MatchTuning::Player::MINIMUM_PURSUIT_SPEED);
-    return targetDistance / speed;
-  };
   bool pressShadowRan = false;
   if (carrier != nullptr && carrier->isHomeTeam != planHome &&
       state == MatchState::PLAYING)
@@ -2158,8 +2150,8 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
         player.intent = chasing ? PlayerIntent::CLAIM_LOOSE_BALL
                                 : PlayerIntent::COVER_PRESS;
         player.isPressing = true;
-        job = planJob(chasing ? PlanBranch::LOOSE_BALL
-                              : PlanBranch::LOOSE_COVER);
+        job =
+            planJob(chasing ? PlanBranch::LOOSE_BALL : PlanBranch::LOOSE_COVER);
         // Run at where he can first meet it on its path (the stopgap pick
         // of where to meet it: the earliest).
         const auto [meetSeconds, meet] = interception(player);
@@ -2573,10 +2565,9 @@ float metresToSegment(Vector2F point, Vector2F start, Vector2F end)
   {
     return metresBetween(point, start);
   }
-  const float share = std::clamp(((point.x - start.x) * along.x +
-                                  (point.y - start.y) * along.y) /
-                                     squared,
-                                 0.0F, 1.0F);
+  const float share = std::clamp(
+      ((point.x - start.x) * along.x + (point.y - start.y) * along.y) / squared,
+      0.0F, 1.0F);
   return metresBetween(point, Vector2F{.x = start.x + (along.x * share),
                                        .y = start.y + (along.y * share)});
 }
@@ -2606,15 +2597,15 @@ float MatchEngine::roughSecondsCapybara(const MatchPlayer& player,
   const Vector2F from = asVector(player.position);
   const Vector2F toPoint{.x = at.x - from.x, .y = at.y - from.y};
   const float metres = length(toPoint);
-  const float run =
-      std::max(0.0F, metres - MatchTuning::Ball::OUTFIELD_CONTROL_RADIUS_METRES);
+  const float run = std::max(
+      0.0F, metres - MatchTuning::Ball::OUTFIELD_CONTROL_RADIUS_METRES);
   if (metres <= EPSILON)
   {
     return 0.0F;
   }
   const Vector2F way{.x = toPoint.x / metres, .y = toPoint.y / metres};
-  const float toward = std::max(
-      0.0F, (player.velocity.x * way.x) + (player.velocity.y * way.y));
+  const float toward =
+      std::max(0.0F, (player.velocity.x * way.x) + (player.velocity.y * way.y));
   const float speed = std::max(
       currentTopSpeed(player) +
           (toward * MatchTuning::Player::CURRENT_VELOCITY_PURSUIT_WEIGHT),
@@ -2623,8 +2614,8 @@ float MatchEngine::roughSecondsCapybara(const MatchPlayer& player,
       std::clamp((std::cos(player.facingAngle) * way.x) +
                      (std::sin(player.facingAngle) * way.y),
                  -1.0F, 1.0F);
-  const float turn = std::acos(facingCosine) /
-                     MatchTuning::Player::FACING_TURN_RATE_RADIANS;
+  const float turn =
+      std::acos(facingCosine) / MatchTuning::Player::FACING_TURN_RATE_RADIANS;
   return (run / speed) + turn;
 }
 
@@ -2647,6 +2638,39 @@ std::pair<std::size_t, float> MatchEngine::roughMeetCapybara(
           std::max(roughSecondsCapybara(player, rest.at), rest.seconds)};
 }
 
+namespace
+{
+// The `LOOSE_SHADOW_RIVALS` active outfielders closest to `at` (excluding
+// `player`, optionally restricted to `player`'s own side).
+std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closestRivalsCapybara(
+    std::span<const MatchPlayer> players, const MatchPlayer& player,
+    Vector2F at, bool teamMatesOnly)
+{
+  std::array<float, LOOSE_SHADOW_RIVALS> closestMetres{};
+  closestMetres.fill(std::numeric_limits<float>::max());
+  std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closest{};
+  for (const MatchPlayer& other : players)
+  {
+    if (&other == &player || !active(other) || other.isGoalkeeper ||
+        (teamMatesOnly && other.isHomeTeam != player.isHomeTeam))
+    {
+      continue;
+    }
+    float metres = metresBetween(asVector(other.position), at);
+    const MatchPlayer* who = &other;
+    for (std::size_t place = 0; place < LOOSE_SHADOW_RIVALS; ++place)
+    {
+      if (metres < closestMetres.at(place))
+      {
+        std::swap(metres, closestMetres.at(place));
+        std::swap(who, closest.at(place));
+      }
+    }
+  }
+  return closest;
+}
+}  // namespace
+
 MatchEngine::LooseCallResultCapybara MatchEngine::looseCallCapybara(
     const MatchPlayer& player, std::span<const LoosePathPointCapybara> path,
     const MatchPlayer* watch) const
@@ -2664,26 +2688,8 @@ MatchEngine::LooseCallResultCapybara MatchEngine::looseCallCapybara(
   }
   const LoosePathPointCapybara& first = path[earliest];
   // 1. Can he get there before the few players closest to it?
-  std::array<float, LOOSE_SHADOW_RIVALS> closestMetres{};
-  closestMetres.fill(std::numeric_limits<float>::max());
-  std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closest{};
-  for (const MatchPlayer& other : players)
-  {
-    if (&other == &player || !active(other) || other.isGoalkeeper)
-    {
-      continue;
-    }
-    float metres = metresBetween(asVector(other.position), first.at);
-    const MatchPlayer* who = &other;
-    for (std::size_t place = 0; place < LOOSE_SHADOW_RIVALS; ++place)
-    {
-      if (metres < closestMetres.at(place))
-      {
-        std::swap(metres, closestMetres.at(place));
-        std::swap(who, closest.at(place));
-      }
-    }
-  }
+  const std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closest =
+      closestRivalsCapybara(players, player, first.at, false);
   float bestRival = std::numeric_limits<float>::max();
   for (const MatchPlayer* rival : closest)
   {
@@ -2695,11 +2701,11 @@ MatchEngine::LooseCallResultCapybara MatchEngine::looseCallCapybara(
   const float mine = roughSecondsCapybara(player, first.at);
   if (std::min(mine, bestRival) <= first.seconds)
   {
-    return {.call = judgeLooseCallCapybara(mine, bestRival),
-            .laterPoint = false,
-            .meetIndex = earliest,
-            .watchConsidered =
-                std::ranges::find(closest, watch) != closest.end()};
+    return {
+        .call = judgeLooseCallCapybara(mine, bestRival),
+        .laterPoint = false,
+        .meetIndex = earliest,
+        .watchConsidered = std::ranges::find(closest, watch) != closest.end()};
   }
   // 2. Nobody gets there in time: his own earliest point, against the
   // players in contention (as close as him to it, or to the line from the
@@ -2739,8 +2745,8 @@ MatchEngine::LooseShadowOutcomeCapybara MatchEngine::shadowLooseBallCapybara(
   // A new loose ball (or the first; the planner runs every few steps): the
   // commitments start afresh.
   if (looseCommitsCapybara.size() != players.size() ||
-      stepCounter > looseShadowStepCapybara +
-                        MatchTuning::Timing::TACTICAL_REFRESH_STEPS)
+      stepCounter >
+          looseShadowStepCapybara + MatchTuning::Timing::TACTICAL_REFRESH_STEPS)
   {
     looseCommitsCapybara.assign(players.size(), {});
     looseCallsNowCapybara.assign(players.size(), LooseCallCapybara::NOT_MINE);
@@ -2837,8 +2843,8 @@ bool MatchEngine::looseChaserCapybara(const MatchPlayer& player,
   bool anyGoes = false;
   for (std::size_t index = 0; index < players.size(); ++index)
   {
-    anyGoes = anyGoes ||
-              (players.at(index).isHomeTeam == player.isHomeTeam && goes(index));
+    anyGoes = anyGoes || (players.at(index).isHomeTeam == player.isHomeTeam &&
+                          goes(index));
   }
   return anyGoes ? goes(playerIndexCapybara(player)) : &player == teamPick;
 }
@@ -2942,10 +2948,10 @@ void MatchEngine::looseCommitStageCapybara(
         commit = LooseCommitCapybara{
             .committed = true,
             .committedAt = now,
-            .lookUpAt = now + alongStatScale(player.derivedStat(
-                                                 DerivedStat::CONCENTRATION),
-                                             STAT_DELAY_AT_1,
-                                             STAT_DELAY_AT_99)};
+            .lookUpAt =
+                now +
+                alongStatScale(player.derivedStat(DerivedStat::CONCENTRATION),
+                               STAT_DELAY_AT_1, STAT_DELAY_AT_99)};
       }
       continue;
     }
@@ -3015,8 +3021,7 @@ void MatchEngine::lookUpLooseCapybara(
     {
       continue;
     }
-    const float metres =
-        distance(player.position, players.at(other).position);
+    const float metres = distance(player.position, players.at(other).position);
     if (metres < nearest)
     {
       nearest = metres;
@@ -3162,10 +3167,9 @@ void MatchEngine::noteLooseCommitCapybara(CommitKindCapybara kind,
     commit.byShape =
         std::abs(his.seconds - theirs.seconds) <= looseMargin(his.seconds);
     commit.shouldBeHis =
-        commit.byShape
-            ? distance(shapeSpotsCapybara.at(index), his.at) <=
-                  distance(shapeSpotsCapybara.at(partner), his.at)
-            : his.seconds < theirs.seconds;
+        commit.byShape ? distance(shapeSpotsCapybara.at(index), his.at) <=
+                             distance(shapeSpotsCapybara.at(partner), his.at)
+                       : his.seconds < theirs.seconds;
     commit.rightChance =
         alongStatScale(player.derivedStat(DerivedStat::DECISIONS),
                        RIGHT_CALL_AT_1, RIGHT_CALL_AT_99);
@@ -3216,27 +3220,8 @@ MatchEngine::LooseCallCapybara MatchEngine::pressCallCapybara(
   // Step P1, the rough look (as the loose ball's): can he get to the
   // carrier before the few team-mates nearest him? The carrier's own side
   // does not race him there, so only team-mates count.
-  std::array<float, LOOSE_SHADOW_RIVALS> closestMetres{};
-  closestMetres.fill(std::numeric_limits<float>::max());
-  std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closest{};
-  for (const MatchPlayer& other : players)
-  {
-    if (&other == &player || !active(other) || other.isGoalkeeper ||
-        other.isHomeTeam != player.isHomeTeam)
-    {
-      continue;
-    }
-    float metres = metresBetween(asVector(other.position), at);
-    const MatchPlayer* who = &other;
-    for (std::size_t place = 0; place < LOOSE_SHADOW_RIVALS; ++place)
-    {
-      if (metres < closestMetres.at(place))
-      {
-        std::swap(metres, closestMetres.at(place));
-        std::swap(who, closest.at(place));
-      }
-    }
-  }
+  const std::array<const MatchPlayer*, LOOSE_SHADOW_RIVALS> closest =
+      closestRivalsCapybara(players, player, at, true);
   float bestRival = std::numeric_limits<float>::max();
   for (const MatchPlayer* rival : closest)
   {
@@ -3454,21 +3439,21 @@ void MatchEngine::noteLooseCallCapybara(
       {"lower (waist height or under)",
        firstFrom([&path](std::size_t index)
                  { return path[index].height <= COMFORTABLE_CONTROL_METRES; })},
-      {"after the bounce",
-       firstFrom(
-           [&path](std::size_t index)
-           {
-             return path[index].height <= GROUNDED_METRES &&
-                    path[index - 1].height > GROUNDED_METRES;
-           })},
-      {"settled",
-       firstFrom(
-           [&path](std::size_t index)
-           {
-             return path[index].height <= GROUNDED_METRES &&
-                    metresBetween(path[index].at, path[index - 1].at) <=
-                        SETTLED_BALL_SPEED * TICK;
-           })},
+      {"after the bounce", firstFrom(
+                               [&path](std::size_t index)
+                               {
+                                 return path[index].height <= GROUNDED_METRES &&
+                                        path[index - 1].height >
+                                            GROUNDED_METRES;
+                               })},
+      {"settled", firstFrom(
+                      [&path](std::size_t index)
+                      {
+                        return path[index].height <= GROUNDED_METRES &&
+                               metresBetween(path[index].at,
+                                             path[index - 1].at) <=
+                                   SETTLED_BALL_SPEED * TICK;
+                      })},
   }};
   for (const auto& [name, index] : candidates)
   {
