@@ -530,8 +530,7 @@ bool MatchEngine::executeCommand(const MatchCommandRecord& command)
     case MatchCommandType::STRIKE_STILL_BALL:
     {
       MatchPlayer* shooter = drillPlayer(command.player);
-      if ((shooter == nullptr) ||
-          getPossessionAttachment() != shooter->player)
+      if ((shooter == nullptr) || getPossessionAttachment() != shooter->player)
       {
         return false;
       }
@@ -2372,10 +2371,9 @@ void MatchEngine::endRunAt(bool attackingHome, RunAtEnd end, float shotXG)
   const MatchPlayer& defender = players.at(track.defender);
   ++stats.runAts;
   stats.runAtSeconds += getSimulatedSeconds() - track.startSeconds;
-  stats.runAtGroundGiven +=
-      std::max(0.0F, track.defenderStartDepth -
-                         pitch.fromOwnGoalLine(defender.position,
-                                               defender.isHomeTeam));
+  stats.runAtGroundGiven += std::max(
+      0.0F, track.defenderStartDepth -
+                pitch.fromOwnGoalLine(defender.position, defender.isHomeTeam));
   stats.runAtStartXG += track.startXG;
   stats.runAtBestXG += track.bestXG;
   stats.runAtPast += track.gotPast ? 1 : 0;

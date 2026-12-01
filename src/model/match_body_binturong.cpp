@@ -3987,8 +3987,8 @@ TouchResult MatchEngine::firstTouchBinturong(const MatchPlayer& player,
   const float maxSpeed =
       intent.knockOn ? std::numeric_limits<float>::max()
       : ownBall      ? std::max(length(player.velocity), intent.arrivalSpeed) +
-                      MatchTuning::Dribble::LOOSE_MAX_SPEED_OVER_RUN
-                : knob[K::MAX_TOUCH_SPEED];
+                           MatchTuning::Dribble::LOOSE_MAX_SPEED_OVER_RUN
+                     : knob[K::MAX_TOUCH_SPEED];
   const float intendedSpeed =
       metres > EPSILON
           ? std::min(groundLaunchSpeed(metres, intent.arrivalSpeed), maxSpeed)
@@ -4338,7 +4338,7 @@ MatchEngine::Kick MatchEngine::kickPassBinturong(
                               ? StrikeKind::DRIVEN_PASS
                           : how == PassTechnique::CHIP ? StrikeKind::CHIP
                           : !lofted                    ? StrikeKind::GROUND_PASS
-                          : delivery                   ? StrikeKind::CROSS
+                          : delivery ? StrikeKind::CROSS
                                      : StrikeKind::LOFTED_PASS;
   const float passDistance = distance(ball.position, target);
   // The spin he means: what the brain asks for, else the kind's natural
@@ -4494,7 +4494,7 @@ MatchEngine::Kick MatchEngine::kickPassBinturong(
     // ball is struck at.
     const float arrivalMetres =
         (receiver == nullptr) ? 0.0F
-        : delivery            ? MatchTuning::Aerial::ARRIVAL_HEIGHT_METRES
+        : delivery ? MatchTuning::Aerial::ARRIVAL_HEIGHT_METRES
                    : MatchTuning::Passing::LOFTED_ARRIVAL_HEIGHT_METRES;
     float along = MatchTuning::Passing::LOFTED_BASE_SPEED +
                   (passDistance * MatchTuning::Passing::LOFTED_SPEED_PER_METRE);

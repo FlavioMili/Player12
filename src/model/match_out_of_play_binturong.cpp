@@ -1363,9 +1363,9 @@ void MatchEngine::updateDeadBallBinturong(float dt)
     {
       const float share =
           std::min(deadBall.seconds / deadBall.returnDuration, 1.0F);
-      ball.position = PitchPoint{
-          std::lerp(deadBall.returnFrom.x, deadBall.spot.x, share),
-          std::lerp(deadBall.returnFrom.y, deadBall.spot.y, share)};
+      ball.position =
+          PitchPoint{std::lerp(deadBall.returnFrom.x, deadBall.spot.x, share),
+                     std::lerp(deadBall.returnFrom.y, deadBall.spot.y, share)};
       constexpr float ARC_HEIGHT_METRES = 2.0F;
       ball.z = std::lerp(deadBall.returnHeight, 0.0F, share) +
                (4.0F * ARC_HEIGHT_METRES * share * (1.0F - share));

@@ -19,7 +19,7 @@
  * Functions that accept a stop token receive the worker's token.
  */
 template <class Function>
-  requires (!std::is_invocable_v<Function&, std::stop_token>)
+  requires(!std::is_invocable_v<Function&, std::stop_token>)
 auto launchBackgroundTask(std::jthread& worker, Function function)
 {
   std::packaged_task<std::invoke_result_t<Function&>()> task(
@@ -34,7 +34,8 @@ template <class Function>
 auto launchBackgroundTask(std::jthread& worker, Function function)
 {
   std::packaged_task<std::invoke_result_t<Function&, std::stop_token>(
-      std::stop_token)> task(std::move(function));
+      std::stop_token)>
+      task(std::move(function));
   auto result = task.get_future();
   worker = std::jthread(std::move(task));
   return result;

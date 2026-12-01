@@ -524,11 +524,10 @@ void BrainFlowScene::render()
       (SandboxPageUI::PANEL_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
   const float panel = std::min(PANEL_WIDTH * scale, available.x * PANEL_SHARE);
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-  ImGui::BeginChild("##brain_flow_controls",
-                    ImVec2(panel + gutter, available.y),
-                    ImGuiChildFlags_AlwaysUseWindowPadding,
-                    ImGuiWindowFlags_NoScrollbar |
-                        ImGuiWindowFlags_NoScrollWithMouse);
+  ImGui::BeginChild(
+      "##brain_flow_controls", ImVec2(panel + gutter, available.y),
+      ImGuiChildFlags_AlwaysUseWindowPadding,
+      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
   renderPanel(panel);
   ImGui::EndChild();
   ImGui::SameLine(0, SandboxPageUI::PANEL_GAP * scale);
@@ -1038,9 +1037,7 @@ void BrainFlowScene::renderFlow(float width, float height)
     return;
   }
   const auto renderStage = [this](const StageSpec& spec, const auto& body)
-  {
-    stage(spec, boldFont, collapseStages, body);
-  };
+  { stage(spec, boldFont, collapseStages, body); };
   renderStage(SITUATION, [this] { situationStage(); });
   renderStage(READING, readingStage);
   renderStage(GOAL, goalStage);
@@ -2057,13 +2054,14 @@ void BrainFlowScene::looseCommit(const BrainFlow::OffBallRecord& offBall) const
   text(commit.press ? "First to commit (step P3): he goes to press."
                     : "First to commit (step O6): he goes for it.",
        SandboxPageUI::CREAM);
-  text(std::format("He {} {:.2f} s, calls {:.2f} s later (Leadership): "
-                   "{:.2f} s in all.",
-                   commit.seesAtOnce ? "sees his team-mate at once (in view or "
-                                       "alongside):"
-                                     : "looks up after (Concentration)",
-                   commit.lookUpSeconds, commit.callSeconds,
-                   commit.lookUpSeconds + commit.callSeconds));
+  text(
+      std::format("He {} {:.2f} s, calls {:.2f} s later (Leadership): "
+                  "{:.2f} s in all.",
+                  commit.seesAtOnce ? "sees his team-mate at once (in view or "
+                                      "alongside):"
+                                    : "looks up after (Concentration)",
+                  commit.lookUpSeconds, commit.callSeconds,
+                  commit.lookUpSeconds + commit.callSeconds));
   if (commit.partner == 0)
   {
     muted(commit.press ? "No team-mate is going to press: no call needed."
@@ -2093,9 +2091,10 @@ void BrainFlowScene::looseCommit(const BrainFlow::OffBallRecord& offBall) const
                    callerTakesIt ? "mine" : "yours",
                    commit.rightChance * 100.0F),
        SandboxPageUI::LIME);
-  muted("A projection: the moment does not run on. Delays: 1 s at the stat's "
-        "1 to 0.1 s at 100; right call 50% at Decisions 1 to 100% at 100 "
-        "(estimates, to tune).");
+  muted(
+      "A projection: the moment does not run on. Delays: 1 s at the stat's "
+      "1 to 0.1 s at 100; right call 50% at Decisions 1 to 100% at 100 "
+      "(estimates, to tune).");
 }
 
 void BrainFlowScene::pressShadow(const BrainFlow::OffBallRecord& offBall)

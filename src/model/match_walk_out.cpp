@@ -242,7 +242,7 @@ void MatchEngine::startInTunnel()
   for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
   {
     wait(touchlineBodies[index], isOfficial(touchlinePeople[index].role) ? 0.0F
-                                 : touchlineBodies[index].isHomeTeam     ? -1.0F
+                                 : touchlineBodies[index].isHomeTeam ? -1.0F
                                                                      : 1.0F);
     if (index < touchlineStepStart.size())
     {

@@ -573,7 +573,7 @@ void MatchEngine::collidePlayers(float dt)
                     : 1.0F;
             ++stats.positioningKnocksByMotion[speedA < 0.5F || speedB < 0.5F ? 0
                                               : cosine >= 0.7071F            ? 1
-                                              : cosine > -0.7071F            ? 2
+                                              : cosine > -0.7071F ? 2
                                                                   : 3];
           }
           const bool chasing = player.intent == PlayerIntent::CLAIM_LOOSE_BALL;

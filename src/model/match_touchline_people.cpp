@@ -961,10 +961,9 @@ void MatchEngine::updateServer(MatchPlayer& body, const TouchlinePerson& person,
       (state == MatchState::SERVE && serveRemaining <= S::STEP_SECONDS) ||
       (afterGoal && goalCelebrationRemaining <= S::STEP_SECONDS);
   const bool centreRestart = pitch.laws.resetBetweenRestarts;
-  const bool steppingIn = centreRestart
-                              ? state == MatchState::SERVE &&
-                                    centreServeElapsed > 0.0F
-                              : serving;
+  const bool steppingIn =
+      centreRestart ? state == MatchState::SERVE && centreServeElapsed > 0.0F
+                    : serving;
   const Vector2F inward = serveInward();
   const float step = steppingIn ? S::STEP_METRES : 0.0F;
   const Vector2F spot{.x = person.seat.x + (inward.x * step),
