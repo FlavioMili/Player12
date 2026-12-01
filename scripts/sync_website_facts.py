@@ -5,7 +5,7 @@
 The showcase pages on the website branch mark each fact with an attribute,
 for example ``<span data-repo="clubs">440</span>``. This script replaces the
 text of every marked element with the current value, so the site never
-states a stale count, language list, contributor list or release. The text
+states a stale count, language list or release. The text
 already in the page is the fallback: a fact that cannot be read is left as
 it is.
 
@@ -15,8 +15,6 @@ Facts read from the source checkout:
   built-in world (``assets/world/default.fmdb``)
 * ``languages``: interface languages in ``assets/lang`` ("English, Italian
   and Turkish"); ``language-count``: how many
-* ``contributors``: the list in ``CONTRIBUTORS.md``, as ``<li>`` items
-  (marked on a list element)
 
 Facts read from GitHub when ``--repo`` is given (``GITHUB_TOKEN`` is used if
 set): ``release`` (the latest release's version, such as ``1.0.0``),
@@ -39,8 +37,7 @@ from pathlib import Path
 SHOWCASE_PAGES = ("index.html", "about.html", "contribute.html", "roadmap.html", "gallery.html")
 
 # An element marked with data-repo="key" (quoted or not, as a minifier may
-# leave it) and its text, which must not contain other elements except for
-# list items of the contributors list.
+# leave it) and its text, which must not contain other elements.
 MARKED = re.compile(
     r"(<(?P<tag>[a-z][a-z0-9]*)\b(?P<attrs>[^>]*?\bdata-repo=[\"']?(?P<key>[a-z-]+)[\"']?[^>]*)>)"
     r"(?P<body>.*?)(?P<closing></(?P=tag)>)",
@@ -75,26 +72,6 @@ def language_facts(source: Path) -> dict[str, str]:
     return {"languages": spoken_list(names), "language-count": str(len(names))}
 
 
-BULLET = re.compile(r"^- (?:\[(?P<label>[^\]]+)\]\((?P<url>https?://[^)\s]+)\)|(?P<plain>.+?))\s*$")
-
-
-def contributor_items(source: Path) -> list[str]:
-    """The bullets of CONTRIBUTORS.md before its first sub-heading."""
-    items = []
-    for line in (source / "CONTRIBUTORS.md").read_text(encoding="utf-8").splitlines():
-        if line.startswith("## "):
-            break
-        match = BULLET.match(line)
-        if not match:
-            continue
-        if match["label"]:
-            items.append(
-                f'<li><a href="{html.escape(match["url"])}">{html.escape(match["label"])}</a></li>'
-            )
-        else:
-            items.append(f"<li>{html.escape(match['plain'])}</li>")
-    return items
-
 
 def release_facts(repo: str) -> dict[str, str]:
     request = urllib.request.Request(
@@ -120,7 +97,7 @@ def release_facts(repo: str) -> dict[str, str]:
     return {key: value for key, value in facts.items() if value}
 
 
-def fill(page: str, facts: dict[str, str], contributors: list[str]) -> tuple[str, int]:
+def fill(page: str, facts: dict[str, str]) -> tuple[str, int]:
     count = 0
 
     def replace(match: re.Match[str]) -> str:
@@ -132,9 +109,6 @@ def fill(page: str, facts: dict[str, str], contributors: list[str]) -> tuple[str
             url = html.escape(facts[key])
             new_opening = HREF.sub(f'href="{url}"', opening, count=1)
             return new_opening + match["body"] + closing
-        if key == "contributors" and contributors:
-            count += 1
-            return opening + "".join(contributors) + closing
         if key in facts and "<" not in match["body"]:
             count += 1
             return opening + html.escape(facts[key]) + closing
@@ -153,7 +127,6 @@ def main() -> int:
     facts = world_facts(args.source) | language_facts(args.source)
     if args.repo:
         facts |= release_facts(args.repo)
-    contributors = contributor_items(args.source)
 
     total = 0
     for name in SHOWCASE_PAGES:
@@ -161,12 +134,12 @@ def main() -> int:
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
-        updated, count = fill(text, facts, contributors)
+        updated, count = fill(text, facts)
         total += count
         if updated != text:
             path.write_text(updated, encoding="utf-8")
     shown = ", ".join(f"{key}={value}" for key, value in sorted(facts.items()))
-    print(f"Filled {total} marked facts ({shown}; {len(contributors)} contributors)")
+    print(f"Filled {total} marked facts ({shown})")
     return 0
 
 

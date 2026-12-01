@@ -25,7 +25,6 @@ import markdown
 REPOSITORY = "https://github.com/FlavioMili/Player12"
 GUIDES = [
     ("CONTRIBUTING.md", "docs/contributing.html", "Contribute", "First contribution", "Choose a small change, set up and open your first pull request."),
-    ("CONTRIBUTORS.md", "docs/contributors.html", "Contribute", "Contributor credits", "Meet the contributors and add your name or handle."),
     ("docs/contributing/player-cameo.md", "docs/contributing/player-cameo.html", "Contribute", "Your player cameo", "Add a fictional player with your name at your favorite club."),
     ("AI_GUIDELINES.md", "docs/ai-guidelines.html", "Contribute", "AI guidelines", "Declare assistance and review the work you submit."),
     ("CODE_OF_CONDUCT.md", "docs/code-of-conduct.html", "Contribute", "Code of conduct", "A welcoming space for issues, contributions and reviews."),
