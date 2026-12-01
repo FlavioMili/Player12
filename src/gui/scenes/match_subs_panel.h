@@ -101,6 +101,8 @@ class MatchSubsPanel
     const Player* player = nullptr;
     PlayerID id = 0;
     Vector2F spot{};
+    /** The position the slot asks for (GK for the goalkeeper). */
+    PlayerRole slot = PlayerRole::UNKNOWN;
     float condition = 1.0F;
     float rating = 0.0F;
     int yellow_cards = 0;

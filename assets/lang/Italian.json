@@ -5021,5 +5021,7 @@
   "WORLD_KEPT_BOTH": "Tenuti entrambi.",
   "WORLD_SUMMARY_TOTAL_ADDED": "{0} aggiunti (vedi Revisione unione)",
   "WORLD_SUMMARY_TOTAL_MERGED": "{0} uniti automaticamente (identici in entrambi i mondi, rivedibili)",
-  "WORLD_SUMMARY_DECIDE": "Conflitti e possibili duplicati attendono la tua decisione."
+  "WORLD_SUMMARY_DECIDE": "Conflitti e possibili duplicati attendono la tua decisione.",
+  "LINEUP_OUT_OF_POSITION": "Fuori ruolo: gioca %s, ruolo naturale %s",
+  "LINEUP_SLOT_RATING": "Valutazione prevista qui %.0f (%.0f nel suo ruolo)"
 }

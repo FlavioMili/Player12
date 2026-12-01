@@ -37,7 +37,8 @@ constexpr float NAME_LABEL_WIDTH = 104.0f;
 constexpr float GOALKEEPER_X = 0.05f;
 constexpr int PITCH_STRIPES = 10;
 
-void renderPlayerTooltip(const Player& player, const StatsConfig& statsConfig)
+void renderPlayerTooltip(const Player& player, const StatsConfig& statsConfig,
+                         PlayerRole slot = PlayerRole::UNKNOWN)
 {
   if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort)) return;
   ImGui::BeginTooltip();
@@ -46,6 +47,7 @@ void renderPlayerTooltip(const Player& player, const StatsConfig& statsConfig)
                      RoleUtils::shortName(player.getRole()), LOC("PLAYER_AGE"),
                      player.getAge(), LOC("MAIN_GAME_OVR"),
                      player.getOverall(statsConfig));
+  PlayerUI::outOfPositionLines(player, slot, statsConfig);
   ImGui::TextColored(Theme::palette().faint, "%s", LOC("LINEUP_TOKEN_HINT"));
   ImGui::EndTooltip();
 }
@@ -325,7 +327,13 @@ void LineupScene::renderPlayerToken(const Player& player, ImVec2 center,
                     pitchMin.y + newY * pitchSize.y);
     formation_index = -1;
   }
-  renderPlayerTooltip(player, statsConfig);
+  // The slot follows the token while it is dragged.
+  const PlayerRole slot =
+      PlayerUI::slotRole({(center.x - pitchMin.x) / pitchSize.x,
+                          (center.y - pitchMin.y) / pitchSize.y},
+                         goalkeeper);
+  const bool outOfPosition = PlayerUI::outOfPosition(player, slot);
+  renderPlayerTooltip(player, statsConfig, slot);
 
   if (ImGui::BeginDragDropTarget())
   {
@@ -389,11 +397,14 @@ void LineupScene::renderPlayerToken(const Player& player, ImVec2 center,
         IM_COL32(16, 20, 26, 255), overall.c_str());
   }
   Theme::ScopedText caption(Theme::Text::CAPTION);
-  const std::string role = RoleUtils::shortName(player.getRole());
+  // The slot's position; out of position it turns amber and names his own.
+  const std::string role = PlayerUI::slotLabel(player, slot);
   const ImVec2 roleSize = ImGui::CalcTextSize(role.c_str());
   drawList->AddText(ImVec2(center.x - roleSize.x * 0.5f,
                            center.y - radius - roleSize.y - 1.0f),
-                    IM_COL32(255, 255, 255, 220), role.c_str());
+                    outOfPosition ? Theme::toU32(palette.warning)
+                                  : IM_COL32(255, 255, 255, 220),
+                    role.c_str());
   const std::string& surname = player.getLastName();
   const float labelWidth = NAME_LABEL_WIDTH * Theme::scale();
   const ImVec2 nameSize = ImGui::CalcTextSize(surname.c_str());
