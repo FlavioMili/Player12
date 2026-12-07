@@ -64,10 +64,14 @@ jobs:
           key: ccache-linux-full-${{ github.sha }}
           restore-keys: ccache-linux-full-
 
+      # The fuzz-lane budgets in test/test_budgets.txt are measured on a
+      # developer machine; the 4-vCPU runner running four of them at once is
+      # about two to three times slower, so scale every timeout.
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON
+          -DFM_TEST_TIMEOUT_SCALE=3
           -DCMAKE_C_COMPILER_LAUNCHER=ccache
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
