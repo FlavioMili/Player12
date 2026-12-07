@@ -247,10 +247,9 @@ MatchViewport MatchScene::playViewport2D(const MatchViewport& fitted,
     play_follow.y += (focus.y - play_follow.y) * blend;
   }
   MatchViewport zoomed = fitted;
-  const float maxZoom =
-      std::min((viewMax.x - viewMin.x) / fitted.width,
-               (viewMax.y - viewMin.y) / fitted.height) /
-      PLAY_ZOOM_2D;
+  const float maxZoom = std::min((viewMax.x - viewMin.x) / fitted.width,
+                                 (viewMax.y - viewMin.y) / fitted.height) /
+                        PLAY_ZOOM_2D;
   const float wheelSteps = sandbox ? pending_zoom_steps : 0.0F;
   play_zoom_2d = std::clamp(play_zoom_2d * std::pow(1.15F, wheelSteps),
                             std::min(0.5F, maxZoom), maxZoom);
@@ -259,8 +258,8 @@ MatchViewport MatchScene::playViewport2D(const MatchViewport& fitted,
   const float centreX = (viewMin.x + viewMax.x) * 0.5F;
   const float centreY = (viewMin.y + viewMax.y) * 0.5F;
   // Follow the action within any space left around the whole pitch.
-  const auto place = [](float centre, float span, float follow, float low,
-                        float high)
+  const auto place =
+      [](float centre, float span, float follow, float low, float high)
   {
     const float origin = centre - (follow * span);
     return std::clamp(origin, low, std::max(low, high - span));

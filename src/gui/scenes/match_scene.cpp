@@ -2328,8 +2328,7 @@ bool MatchScene::sandboxTrueView() const
 }
 
 MatchViewport MatchScene::watchViewport2D(const MatchViewport& fitted,
-                                          ImVec2 viewSize,
-                                          float wheelSteps)
+                                          ImVec2 viewSize, float wheelSteps)
 {
   const float maxZoom =
       std::min(viewSize.x / fitted.width, viewSize.y / fitted.height);

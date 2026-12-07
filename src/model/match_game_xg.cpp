@@ -347,8 +347,8 @@ float GameXgLegTable::value(Kind kind, float rating, float distanceMetres,
   };
   const std::size_t r = ratingAt.first;
   const float low = plane(r);
-  return low + ((plane(std::min(r + 1, ratings.size() - 1)) - low) *
-                ratingAt.second);
+  return low +
+         ((plane(std::min(r + 1, ratings.size() - 1)) - low) * ratingAt.second);
 }
 
 std::string GameXgLegTable::toJson() const
