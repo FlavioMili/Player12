@@ -66,26 +66,31 @@ fuzz 60 core::ManagerCareerFlow.ResignedManagerLosesControlAndTimeRuns
 fuzz 60 inbox_ui::InboxUiTest.FiltersSurviveASceneChangeAndAReload
 fuzz 60 core::NationalTeamsTest.CycleRunsQualifiersAndFinals
 fuzz 60 MatchEngineTest.AggregateScoreDecidesWhetherExtraTimeIsPlayed
+# Months of play built from a new game (CI release: 110-330 s each). The
+# two October checks share one starting world, so they move together.
+fuzz 1000 core::WorldSimulationTest.InboxStaysQuietThroughTheFirstMonths
+fuzz 1000 core::InteractionsCareerTest.ASeasonStartStaysCalmAndConsistent
+fuzz 800 core::Holiday.NoSackingJustBelowTheDismissalThresholds
+fuzz 450 core::Holiday.AssistantRunsTheClubUntilADate
+fuzz 400 core::MatchSchedulerTest.ContinueReportsMatchdayProgress
 
 # Heavy in sanitizer builds (ASan/UBSan run these many times slower): season
 # simulations (over 1.5 s in Release) and tests that check their own run time.
 # Sanitizer builds leave them out of the default lanes and register them one
 # by one under `heavy;slow`; other builds run them in the shards as usual.
+heavy core::Awards.CareerAwardsAugustAndSurvivesSaveLoad
 heavy core::CombinePerformance.FifteenThousandPlayersUnderOneSecond
 heavy core::ContinentalTest.ExtraTimeResultCountsForTheManager
 heavy core::DelegationTest.CareersFromBeforeTheChecklistSkipIt
 heavy core::EconomyCalibrationTest.MedianClubsBreakEvenInEveryLeague
-heavy core::Holiday.AssistantRunsTheClubUntilADate
 heavy core::Holiday.DayLimitAndOpenEndedHolidays
 heavy core::Holiday.NextMatchStopsOnTheFixtureDay
-heavy core::Holiday.NoSackingJustBelowTheDismissalThresholds
 heavy core::Holiday.SackingEndsTheHoliday
 heavy core::KnockoutPipelineTest.CupTiesArePlayedToAWinnerByTheEngine
 heavy core::ManagerCareerFlow.PoachingPaysTheFormerClub
 heavy core::ManagerCareerFlow.SackedManagerIsPaidOffAndFindsANewClub
 heavy core::MatchInsightsTest.TrackingCostIsSmall
 heavy core::MatchSchedulerTest.BatchResultsDoNotDependOnTheThreadCount
-heavy core::MatchSchedulerTest.ContinueReportsMatchdayProgress
 heavy core::MatchSchedulerTest.ControllerShutsDownCleanlyAfterParallelMatchdays
 heavy core::MatchSchedulerTest.ParallelMatchdaysMatchSequentialMatchdays
 heavy core::MatchSchedulerTest.SchedulerKeepsTheFixtureVenue
