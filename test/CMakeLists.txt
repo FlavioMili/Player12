@@ -133,6 +133,8 @@ add_library(fm_test_support OBJECT
   support/test_worlds.cpp
   support/test_state_guard.cpp)
 target_include_directories(fm_test_support PUBLIC support)
+target_compile_definitions(fm_test_support PUBLIC
+  FM_TEST_TIMEOUT_SCALE=${FM_TEST_TIMEOUT_SCALE})
 target_link_libraries(fm_test_support PUBLIC fm_core GTest::gtest)
 
 set(FM_TEST_MATCH_SEED 424242)
