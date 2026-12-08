@@ -220,6 +220,7 @@ add_executable(core_unit_tests
   test_mentoring.cpp
   test_holiday.cpp
   test_season_end.cpp
+  test_club_stature.cpp
   test_crash_report.cpp
   test_tactics.cpp
   test_news_feed.cpp
