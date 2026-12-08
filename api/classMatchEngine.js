@@ -683,7 +683,7 @@ var classMatchEngine =
     [ "placeTaker", "classMatchEngine.html#af3a1e633c0db8643fbefc23b42b8cebd", null ],
     [ "planGoalkeeperDive", "classMatchEngine.html#aabb7fd312d8e858f893cf61391d58047", null ],
     [ "planOvertake", "classMatchEngine.html#ad6eef6131a597ba50b1062d4c504bb4e", null ],
-    [ "planPenaltyDiveBinturong", "classMatchEngine.html#a19eceef5768422201d293294bf9c13ad", null ],
+    [ "planPenaltyDiveBinturong", "classMatchEngine.html#af25d9b2320112c01e143c8015ba0943d", null ],
     [ "planWayRound", "classMatchEngine.html#a6231ba475dce64b79d9ff2236701347c", null ],
     [ "playBlock", "classMatchEngine.html#a451d5c4c61258cc7d27eeefdec435ab2", null ],
     [ "playControlledPass", "classMatchEngine.html#ae46d0973f02fb163be4c4221b288cc63", null ],

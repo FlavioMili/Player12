@@ -174,7 +174,7 @@ $(document).ready(function(){initNavTree('squad__status_8h_source.html',''); ini
 <div class="foldopen" id="foldopen00108" data-start="{" data-end="}">
 <div class="line"><a id="l00108" name="l00108"></a><span class="lineno"><a class="line" href="classSquadStatusBook.html#ac9c5a600655baa6e38948830f8662ae6">  108</a></span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classSquadStatusBook.html#ac9c5a600655baa6e38948830f8662ae6">prune</a>(TeamOf&amp;&amp; team_of)</div>
 <div class="line"><a id="l00109" name="l00109"></a><span class="lineno">  109</span>  {</div>
-<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    std::erase_if(<a class="code hl_variable" href="classSquadStatusBook.html#a5aa107b9089ad83bb755e43c62b7db10">entries</a>, [<span class="keyword">this</span>, &amp;team_of](<span class="keyword">const</span> <span class="keyword">auto</span>&amp; entry)</div>
+<div class="line"><a id="l00110" name="l00110"></a><span class="lineno">  110</span>    std::erase_if(<a class="code hl_variable" href="classSquadStatusBook.html#a5aa107b9089ad83bb755e43c62b7db10">entries</a>, [&amp;team_of](<span class="keyword">const</span> <span class="keyword">auto</span>&amp; entry)</div>
 <div class="line"><a id="l00111" name="l00111"></a><span class="lineno">  111</span>                  { <span class="keywordflow">return</span> team_of(entry.first) != entry.second.team_id; });</div>
 <div class="line"><a id="l00112" name="l00112"></a><span class="lineno">  112</span>  }</div>
 </div>

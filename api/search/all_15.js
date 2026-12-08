@@ -688,7 +688,7 @@ var searchData=
   ['loosecallsnowcapybara_685',['looseCallsNowCapybara',['../match__brain__capybara__members_8h.html#a1696db47d2f4fdf30f2e3818b4ac3845',1,'match_brain_capybara_members.h']]],
   ['loosecallsright_686',['looseCallsRight',['../structMatchStats.html#a1d649bdcf42afce9597e5e93a3b70c87',1,'MatchStats']]],
   ['loosechasercapybara_687',['looseChaserCapybara',['../match__brain__capybara__members_8h.html#a2d17f02b37f39a4c5e9a4c2038482d29',1,'match_brain_capybara.cpp']]],
-  ['loosecommit_688',['looseCommit',['../classBrainFlowScene.html#a8b8182516c17384630a9daf8869152b8',1,'BrainFlowScene']]],
+  ['loosecommit_688',['looseCommit',['../classBrainFlowScene.html#a75737401a8f5f42f6fc497eeabec037f',1,'BrainFlowScene']]],
   ['loosecommitcapybara_689',['LooseCommitCapybara',['../structLooseCommitCapybara.html',1,'']]],
   ['loosecommitscapybara_690',['looseCommitsCapybara',['../match__brain__capybara__members_8h.html#a0b7363a59c2b8a670acefdd9419cdd02',1,'match_brain_capybara_members.h']]],
   ['loosecommitstagecapybara_691',['looseCommitStageCapybara',['../match__brain__capybara__members_8h.html#a294b9225746a0cc848f357c458a90ad0',1,'match_brain_capybara.cpp']]],

@@ -245,9 +245,9 @@ var NAVTREEINDEX2 =
 "classBrainFlowScene.html#a71aa0fdba05ff560f81ebd8f01dffca2":[31,0,78,32],
 "classBrainFlowScene.html#a7216fec2c849b167415e995cc32d2920":[31,0,78,47],
 "classBrainFlowScene.html#a74d006629b2acaa2454e48eb7cdeeee1":[31,0,78,53],
+"classBrainFlowScene.html#a75737401a8f5f42f6fc497eeabec037f":[31,0,78,12],
 "classBrainFlowScene.html#a773dab80a99ef19bf93ad99896a48374":[31,0,78,35],
 "classBrainFlowScene.html#a77c7210027d431364c8af19d84533ecc":[31,0,78,52],
 "classBrainFlowScene.html#a7de29fd1963d7373cc02920f2a423237":[31,0,78,9],
-"classBrainFlowScene.html#a7fec892ea274f75836891d0bfb8280c1":[31,0,78,57],
-"classBrainFlowScene.html#a810219b890c552092430a1e7a536c8b9":[31,0,78,40]
+"classBrainFlowScene.html#a7fec892ea274f75836891d0bfb8280c1":[31,0,78,57]
 };

@@ -12,7 +12,7 @@ var classBrainFlowScene =
     [ "getID", "classBrainFlowScene.html#a7de29fd1963d7373cc02920f2a423237", null ],
     [ "judgementStage", "classBrainFlowScene.html#a81ba911cf64d30014e53202b55fc9283", null ],
     [ "layerOn", "classBrainFlowScene.html#a884885f242fcc755b115aaa4ccd4233f", null ],
-    [ "looseCommit", "classBrainFlowScene.html#a8b8182516c17384630a9daf8869152b8", null ],
+    [ "looseCommit", "classBrainFlowScene.html#a75737401a8f5f42f6fc497eeabec037f", null ],
     [ "looseShadow", "classBrainFlowScene.html#a2503890e0f2cbb02430b75eeea5c2506", null ],
     [ "measuresStage", "classBrainFlowScene.html#acb6f2b8ece5b08a6bbf1bf17fdc677e8", null ],
     [ "nameOf", "classBrainFlowScene.html#a29631df1448f2827b2d19fc04ad7f881", null ],
