@@ -22,10 +22,9 @@ from urllib.parse import quote, unquote, urlsplit
 
 import markdown
 
-REPOSITORY = "https://github.com/FlavioMili/FootballManagement"
+REPOSITORY = "https://github.com/FlavioMili/Player12"
 GUIDES = [
     ("CONTRIBUTING.md", "docs/contributing.html", "Contribute", "First contribution", "Choose a small change, set up and open your first pull request."),
-    ("CONTRIBUTORS.md", "docs/contributors.html", "Contribute", "Contributor credits", "Meet the contributors and add your name or handle."),
     ("docs/contributing/player-cameo.md", "docs/contributing/player-cameo.html", "Contribute", "Your player cameo", "Add a fictional player with your name at your favorite club."),
     ("AI_GUIDELINES.md", "docs/ai-guidelines.html", "Contribute", "AI guidelines", "Declare assistance and review the work you submit."),
     ("CODE_OF_CONDUCT.md", "docs/code-of-conduct.html", "Contribute", "Code of conduct", "A welcoming space for issues, contributions and reviews."),
@@ -62,14 +61,15 @@ def navigation(site: Path, current: Path, name: str) -> str:
     return f'''<a class="skip-link" href="#main">Skip to content</a>
 <header class="site-header"><nav class="container nav" aria-label="Main navigation">
 <a class="brand" href="{url('index.html')}"><span class="brand-mark" aria-hidden="true">{html.escape(initials)}</span><span>{html.escape(name)}</span></a>
+<a class="discord-link" href="https://discord.gg/mQA6ZhfWbm" aria-label="Join the Player12 Discord"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.88-.608 1.28a18.27 18.27 0 0 0-5.448 0 12.64 12.64 0 0 0-.617-1.28A19.74 19.74 0 0 0 3.87 4.38C.78 8.96-.06 13.43.36 17.83a19.9 19.9 0 0 0 5.993 3.03 14.3 14.3 0 0 0 1.226-1.994 12.85 12.85 0 0 1-1.93-.925c.162-.12.32-.246.472-.375 3.72 1.73 7.76 1.73 11.44 0 .154.13.313.255.475.375-.615.36-1.264.67-1.935.927.354.698.765 1.366 1.226 1.992a19.83 19.83 0 0 0 6.002-3.03c.498-5.102-.85-9.531-3.012-13.46ZM8.02 15.33c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Zm7.51 0c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Z"/></svg><span>Discord</span></a>
 <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
-<div class="nav-links" id="navigation"><a href="{url('index.html')}">The game</a><a href="{url('gallery.html')}">Gallery</a><a href="{url('docs/index.html')}" aria-current="page">Docs</a><a href="{url('contribute.html')}">Contribute</a><a class="nav-source" href="{REPOSITORY}">Source code ↗</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header>'''
+<div class="nav-links" id="navigation"><a href="{url('index.html')}">The game</a><a href="{url('gallery.html')}">Gallery</a><a href="{url('docs/index.html')}" aria-current="page">Docs</a><a href="{url('contribute.html')}">Contribute</a><a class="nav-source" href="{REPOSITORY}">GitHub</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header>'''
 
 
 def document(site: Path, path: Path, title: str, description: str, body: str, name: str) -> str:
     def url(target: str) -> str:
         return relative(site / target, path)
-    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)} · {html.escape(name)}</title><meta name="description" content="{html.escape(description, quote=True)}"><meta name="theme-color" content="#eceef1"><link rel="icon" href="{url('favicon.svg')}" type="image/svg+xml"><link rel="stylesheet" href="{url('css/styles.css')}"><script src="{url('js/theme.js')}"></script><script src="{url('js/site.js')}" defer></script></head><body>{navigation(site, path, name)}<main id="main">{body}</main><footer class="site-footer"><div class="container footer-content"><p>{html.escape(name)} · Open source under GNU GPL v3</p><div class="footer-links"><a href="{url('docs/index.html')}">All guides</a><a href="{url('docs/contributing.html')}">Contribute</a><a href="{url('LICENSE')}">Licence</a></div></div></footer></body></html>'''
+    return f'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{html.escape(title)} · {html.escape(name)}</title><meta name="description" content="{html.escape(description, quote=True)}"><meta name="theme-color" content="#ffffff"><link rel="icon" href="{url('favicon.svg')}" type="image/svg+xml"><link rel="stylesheet" href="{url('css/styles.css')}"><script src="{url('js/theme.js')}"></script><script src="{url('js/site.js')}" defer></script></head><body>{navigation(site, path, name)}<main id="main">{body}</main><footer class="site-footer"><div class="container footer-content"><p>{html.escape(name)} · Open source under GNU GPL v3</p><div class="footer-links"><a href="{url('docs/index.html')}">All guides</a><a href="{url('docs/contributing.html')}">Contribute</a><a href="{url('LICENSE')}">Licence</a></div></div></footer></body></html>'''
 
 
 class RewriteLinks(HTMLParser):
@@ -258,13 +258,13 @@ def build(root: Path, site: Path) -> None:
         content, outline = guide_content(source, root, output, site, mapping)
         navigation_links = sidebar(site, output, destination)
         edit_url = f"{REPOSITORY}/edit/main/{quote(source_name, safe='/')}"
-        body = f'<div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation">{navigation_links}</aside><article class="doc-article"><p class="doc-meta">{group} / {html.escape(title)} · <a href="{relative(index, output)}">All guides</a> · <a href="{edit_url}">Improve this page ↗</a></p><details class="doc-outline"><summary>On this page</summary>{outline}</details>{content}</article></div>'
+        body = f'<div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation">{navigation_links}</aside><article class="doc-article"><p class="doc-meta">{group} / {html.escape(title)} · <a href="{relative(index, output)}">All guides</a> · <a href="{edit_url}">Improve this page</a></p><details class="doc-outline"><summary>On this page</summary>{outline}</details>{content}</article></div>'
         write_site_text(
             site, destination, document(site, output, title, description, body, name)
         )
-    cards = "".join(f'<a class="doc-card" data-search="{html.escape((group + " " + title + " " + description).lower(), quote=True)}" href="{relative(site / destination, site / "docs/index.html")}"><h2>{html.escape(title)}</h2><p>{html.escape(description)}</p><span>{group} ↗</span></a>' for _, destination, group, title, description in GUIDES)
-    api = '<p><a class="text-link" href="../api/index.html">Browse the generated C++ API reference ↗</a></p>' if (site / "api/index.html").is_file() else ""
-    body = f'<div class="container"><header class="page-intro"><p class="eyebrow">Play. Understand. Make it yours.</p><h1>A guide for<br>your next step.</h1><p>Start a career, find your first contribution or follow a decision through the match engine. These guides come from the maintained project documentation.</p></header><section class="section" style="padding-top:0"><label for="docs-search">Find a guide</label><br><input class="search-field" id="docs-search" type="search" placeholder="Try match, player, build or contribute" autocomplete="off"><p class="search-count" id="search-count" aria-live="polite">{len(GUIDES)} guides</p><div class="doc-cards">{cards}</div>{api}</section></div>'
+    cards = "".join(f'<a class="doc-card" data-search="{html.escape((group + " " + title + " " + description).lower(), quote=True)}" href="{relative(site / destination, site / "docs/index.html")}"><h2>{html.escape(title)}</h2><p>{html.escape(description)}</p><span>{group}</span></a>' for _, destination, group, title, description in GUIDES)
+    api = '<p><a class="text-link" href="../api/index.html">Browse the generated C++ API reference</a></p>' if (site / "api/index.html").is_file() else ""
+    body = f'<div class="container"><header class="page-intro"><h1>Guides for playing, modding and building the game.</h1><p>Start a career, find your first contribution or follow a decision through the match engine. These guides come from the maintained project documentation.</p></header><section class="section" style="padding-top:0"><label for="docs-search">Find a guide</label><br><input class="search-field" id="docs-search" type="search" placeholder="Try match, player, build or contribute" autocomplete="off"><p class="search-count" id="search-count" aria-live="polite">{len(GUIDES)} guides</p><div class="doc-cards">{cards}</div>{api}</section></div>'
     write_site_text(
         site,
         "docs/index.html",
