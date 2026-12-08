@@ -1,5 +1,6 @@
 var NAVTREEINDEX38 =
 {
+"languages_8h.html#a15be38758ec16bd1229f53bd53c7084daa25496ebf095e4198da4088449c83ac6":[32,0,1,3,8,0,115],
 "languages_8h.html#a15be38758ec16bd1229f53bd53c7084daa57b8491d1d8fc1014dd54bcf83b130a":[32,0,1,3,8,0,117],
 "languages_8h.html#a15be38758ec16bd1229f53bd53c7084daa5c8c3544bc49ebacde4ffe04bf34de0":[32,0,1,3,8,0,101],
 "languages_8h.html#a15be38758ec16bd1229f53bd53c7084daa7bdee32cb21f0abbf9f878cb06cfe16":[32,0,1,3,8,0,90],
@@ -248,6 +249,5 @@ var NAVTREEINDEX38 =
 "manager__career_8h.html#a5800ef10bd1343c8f0860ddb0123461da7fc56270e7a70fa81a5935b72eacbe29":[32,0,1,5,55,17,3],
 "manager__career_8h.html#a5800ef10bd1343c8f0860ddb0123461da9d5ed678fe57bcca610140957afab571":[32,0,1,5,55,17,2],
 "manager__career_8h.html#a5800ef10bd1343c8f0860ddb0123461daabd900517e55dce0437dac136a8568d7":[32,0,1,5,55,17,4],
-"manager__career_8h.html#a585e0c855b6abbd3adad355bae1ca6fc":[32,0,1,5,55,31],
-"manager__career_8h.html#a5d6d2c1e0ac61fb7264957053b4e0fc8":[32,0,1,5,55,38]
+"manager__career_8h.html#a585e0c855b6abbd3adad355bae1ca6fc":[32,0,1,5,55,31]
 };

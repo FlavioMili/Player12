@@ -1,5 +1,6 @@
 var NAVTREEINDEX32 =
 {
+"classXgMapScene.html#a992d486b91e1def271a37551ad13d7da":[31,0,627,66],
 "classXgMapScene.html#a9bb6b60ef7c49475bf45518566939b1d":[31,0,627,22],
 "classXgMapScene.html#a9bf45f0f08545369dc2efeeaad7cd66e":[31,0,627,9],
 "classXgMapScene.html#a9d15d2ee9968ccd240028367a6c377af":[31,0,627,55],
@@ -248,6 +249,5 @@ var NAVTREEINDEX32 =
 "club__economy_8cpp.html#a66352421cdaf01a4057fe01e9ef803a8":[32,0,1,5,12,3],
 "club__economy_8cpp.html#a709159ef950aba856bb767290ef246ab":[32,0,1,5,12,18],
 "club__economy_8cpp.html#a74bc516379b767eb6e170d4bb3383883":[32,0,1,5,12,4],
-"club__economy_8cpp.html#a7e02210046065ddb4bc41d53a863fdcd":[32,0,1,5,12,7],
-"club__economy_8cpp.html#a85e17d2a334e106498ec7b927304ada5":[32,0,1,5,12,12]
+"club__economy_8cpp.html#a7e02210046065ddb4bc41d53a863fdcd":[32,0,1,5,12,7]
 };

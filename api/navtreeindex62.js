@@ -1,5 +1,14 @@
 var NAVTREEINDEX62 =
 {
+"squad__planner_8h.html#a3666a3a2f6bc63f8dcb636e3d37126d3":[32,0,1,5,197,14],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408":[32,0,1,5,197,8],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a034ba5710292a2a6996139848b42183a":[32,0,1,5,197,8,0],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a349c309210b2f7de8bcb5911454e9e46":[32,0,1,5,197,8,1],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a4905ac9d6a22bdfc1ae096094ce6248d":[32,0,1,5,197,8,7],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a5588cb8830fdb8ac7159b7cf5d1e611e":[32,0,1,5,197,8,6],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408ab4028b7639dfa264c6bfdafcefc603a7":[32,0,1,5,197,8,3],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408acdbccf06631f22cd5a783dae4bdb619b":[32,0,1,5,197,8,2],
+"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408ae7c770a61dbdf81ca922ae0260e327c1":[32,0,1,5,197,8,5],
 "squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408aed763140fd17ac989240574987fdc504":[32,0,1,5,197,8,4],
 "squad__planner_8h.html#a7614ee0053f27b05b14a391e3d702495":[32,0,1,5,197,7],
 "squad__planner_8h.html#a7614ee0053f27b05b14a391e3d702495a2aee0be2678ee90fd327cc186826438e":[32,0,1,5,197,7,0],
@@ -240,14 +249,5 @@ var NAVTREEINDEX62 =
 "structAcademyRatings.html#a252e08238f53ca3b6a25de48aed697ce":[31,0,51,0],
 "structAcademyRatings.html#a29db355f159f7326092b0d6c90116de9":[31,0,51,3],
 "structAcademyRatings.html#a724644a5f1bfab9608cd1466e309ce31":[31,0,51,1],
-"structAcademyRatings.html#aafef8a544972c9f87954c15f96102c0c":[31,0,51,2],
-"structAdviceInputs.html":[31,0,52],
-"structAdviceInputs.html#a279c3b7eb35d86fcb5d3e106f90f8183":[31,0,52,2],
-"structAdviceInputs.html#a3aedd13e19daf84b4e4ba37537d20dc5":[31,0,52,4],
-"structAdviceInputs.html#a42fe6171a9df4e8f94318e4a6c81c8b6":[31,0,52,7],
-"structAdviceInputs.html#a4f337576b33255a0da41bedb084ff02b":[31,0,52,0],
-"structAdviceInputs.html#a52dbb24807e829d1e8d2a8f40d24f4c3":[31,0,52,10],
-"structAdviceInputs.html#a6324588abb331daf33b5d786a66825a1":[31,0,52,5],
-"structAdviceInputs.html#a69e4f6ff6323998c8453a697c092db16":[31,0,52,9],
-"structAdviceInputs.html#a6e4cbda2aa8a4baf629089a179db5171":[31,0,52,3]
+"structAcademyRatings.html#aafef8a544972c9f87954c15f96102c0c":[31,0,51,2]
 };

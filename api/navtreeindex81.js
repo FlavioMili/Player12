@@ -1,5 +1,14 @@
 var NAVTREEINDEX81 =
 {
+"structMatchPlayer.html#a93a6b3aa08176e4d4b1302cece65ad48":[31,0,305,36],
+"structMatchPlayer.html#a981d51daaec69fce52695b7342ec19ac":[31,0,305,106],
+"structMatchPlayer.html#a995d1f018879b6da6bf9d4154b69854a":[31,0,305,21],
+"structMatchPlayer.html#a9acbd79efd35f10b3e6f2a3a4c969c52":[31,0,305,98],
+"structMatchPlayer.html#a9b40f906836b3f986c21d7f64c341332":[31,0,305,104],
+"structMatchPlayer.html#a9e1658a3ceed81cf76b195f91acb3ae7":[31,0,305,35],
+"structMatchPlayer.html#a9e9168bcf066013c559788a9558deca0":[31,0,305,95],
+"structMatchPlayer.html#aa00f53e5c688a5e6656d73868d219913":[31,0,305,76],
+"structMatchPlayer.html#aa5e9afab402f289066b8e5a2dcff7777":[31,0,305,41],
 "structMatchPlayer.html#aa669d7af49e5c60fbd3b406ae0178c5b":[31,0,305,86],
 "structMatchPlayer.html#aa72dd2abd5535c5b9342be0c7a42a8e0":[31,0,305,64],
 "structMatchPlayer.html#aa7870d1a4e719a2eb55970b79284bb43":[31,0,305,31],
@@ -240,14 +249,5 @@ var NAVTREEINDEX81 =
 "structMatchRender2DTuning_1_1Token.html#a655881341280adb2b925b81906b02531":[31,0,312,9,20],
 "structMatchRender2DTuning_1_1Token.html#a6ad875a85f824b9bfa133a7a63d42387":[31,0,312,9,11],
 "structMatchRender2DTuning_1_1Token.html#a71d1dbd9746381a7b1559855c0c4af0a":[31,0,312,9,3],
-"structMatchRender2DTuning_1_1Token.html#a7c2a2fe15f9a13d89647360319c954c9":[31,0,312,9,12],
-"structMatchRender2DTuning_1_1Token.html#a8210ba38cb32e52647ffd9ef27359878":[31,0,312,9,8],
-"structMatchRender2DTuning_1_1Token.html#a9893536ea0d99a804ec470100165dc06":[31,0,312,9,6],
-"structMatchRender2DTuning_1_1Token.html#a9a64eac19c63756fff1e7d72542db6b5":[31,0,312,9,18],
-"structMatchRender2DTuning_1_1Token.html#ab113ef861322da758af33d50d85d4b0b":[31,0,312,9,7],
-"structMatchRender2DTuning_1_1Token.html#aea740395dc61ad9351ebeea6cac18f27":[31,0,312,9,13],
-"structMatchRender2DTuning_1_1Token.html#aedb49e5d4a805ca3130c71b334b683da":[31,0,312,9,4],
-"structMatchRender2DTuning_1_1Token.html#af4c4e87bc0203de866bc7a343ebba8fd":[31,0,312,9,1],
-"structMatchRender2DTuning_1_1Token.html#af86b0f00d63750643800ccb4aeb2c327":[31,0,312,9,19],
-"structMatchRender2DTuning_1_1Token.html#afcc892d1c2d74c4107c1c371211e825d":[31,0,312,9,21]
+"structMatchRender2DTuning_1_1Token.html#a7c2a2fe15f9a13d89647360319c954c9":[31,0,312,9,12]
 };

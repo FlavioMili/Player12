@@ -1,5 +1,6 @@
 var NAVTREEINDEX34 =
 {
+"draw__ceremony_8h_source.html":[32,0,1,5,27],
 "draw__ceremony__dialog_8cpp.html":[32,0,1,4,1,17],
 "draw__ceremony__dialog_8h.html":[32,0,1,4,1,18],
 "draw__ceremony__dialog_8h_source.html":[32,0,1,4,1,18],
@@ -248,6 +249,5 @@ var NAVTREEINDEX34 =
 "global_8h.html#ae29a32dd2def5003ea2a46f11ae8ad41":[32,0,1,3,5,5],
 "global_8h.html#ae5ca3a6fc23f7d89ab8926acb991f017":[32,0,1,3,5,12],
 "global_8h_source.html":[32,0,1,3,5],
-"globals.html":[32,1,0,0],
 "globals.html":[32,1,0]
 };

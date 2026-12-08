@@ -1,7 +1,7 @@
 var NAVTREEINDEX21 =
 {
-"classMigrations_1_1FutureVersionError.html#add4bc2943ffc2d33d151f8a5215bceb7":[31,0,23,1,0],
 "classMigrations_1_1FutureVersionError.html#add4bc2943ffc2d33d151f8a5215bceb7":[29,0,51,1,0],
+"classMigrations_1_1FutureVersionError.html#add4bc2943ffc2d33d151f8a5215bceb7":[31,0,23,1,0],
 "classNameRegistry.html":[31,0,364],
 "classNameRegistry.html#a2b3ea67d4e50c45b73180deb1ee49096":[31,0,364,1],
 "classNameRegistry.html#a31e2950c61494195bd6915997902f966":[31,0,364,4],

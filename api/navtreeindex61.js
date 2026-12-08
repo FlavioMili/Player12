@@ -1,5 +1,14 @@
 var NAVTREEINDEX61 =
 {
+"save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67ad15305d7a4e34e02489c74a5ef542f36":[32,0,1,2,13,8,0],
+"save__manager_8h_source.html":[32,0,1,2,13],
+"scout__expertise_8cpp.html":[32,0,1,5,182],
+"scout__expertise_8cpp.html#a074749a75619479b9c3315356487b703":[32,0,1,5,182,3],
+"scout__expertise_8cpp.html#a11b53cc83021e6888cf7b11ed145d611":[32,0,1,5,182,4],
+"scout__expertise_8cpp.html#a606f67e797193b69c81836d25fee0a15":[32,0,1,5,182,5],
+"scout__expertise_8cpp.html#a9a4823f765516f87098486697141d7c4":[32,0,1,5,182,1],
+"scout__expertise_8cpp.html#aa4897a1d3ab8c5fca7cb6ac3f4300d62":[32,0,1,5,182,6],
+"scout__expertise_8cpp.html#ae3c53c6189ef170ea828d75d16d93f4e":[32,0,1,5,182,2],
 "scout__expertise_8cpp.html#af8a7ccbef5b1864975bf73f1d9daa57b":[32,0,1,5,182,0],
 "scout__expertise_8h.html":[32,0,1,5,183],
 "scout__expertise_8h.html#a04174ca4da503499eaef4a2784de97df":[32,0,1,5,183,25],
@@ -240,14 +249,5 @@ var NAVTREEINDEX61 =
 "squad__numbers_8h_source.html":[32,0,1,5,195],
 "squad__planner_8cpp.html":[32,0,1,5,196],
 "squad__planner_8h.html":[32,0,1,5,197],
-"squad__planner_8h.html#a356c57ba5df2e9d6043336b7fd9c2833":[32,0,1,5,197,13],
-"squad__planner_8h.html#a3666a3a2f6bc63f8dcb636e3d37126d3":[32,0,1,5,197,14],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408":[32,0,1,5,197,8],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a034ba5710292a2a6996139848b42183a":[32,0,1,5,197,8,0],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a349c309210b2f7de8bcb5911454e9e46":[32,0,1,5,197,8,1],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a4905ac9d6a22bdfc1ae096094ce6248d":[32,0,1,5,197,8,7],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a5588cb8830fdb8ac7159b7cf5d1e611e":[32,0,1,5,197,8,6],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408ab4028b7639dfa264c6bfdafcefc603a7":[32,0,1,5,197,8,3],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408acdbccf06631f22cd5a783dae4bdb619b":[32,0,1,5,197,8,2],
-"squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408ae7c770a61dbdf81ca922ae0260e327c1":[32,0,1,5,197,8,5]
+"squad__planner_8h.html#a356c57ba5df2e9d6043336b7fd9c2833":[32,0,1,5,197,13]
 };

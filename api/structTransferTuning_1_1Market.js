@@ -1,5 +1,7 @@
 var structTransferTuning_1_1Market =
 [
+    [ "injuryAvoidChance", "structTransferTuning_1_1Market.html#a45cb3c75db66e2970f71817c4e2a7d5c", null ],
+    [ "injuryDiscount", "structTransferTuning_1_1Market.html#a6ad04db6564cd82f0a94bb6d73ac202f", null ],
     [ "perDay", "structTransferTuning_1_1Market.html#aad2d4f54be3ab1e0bfb6ac8b7acf5609", null ],
     [ "AI_BUY_ATTEMPTS", "structTransferTuning_1_1Market.html#a602828ef81ad1cb0d09e1d51474c38a5", null ],
     [ "AI_BUY_SAMPLE", "structTransferTuning_1_1Market.html#a651a1b8a246c766cd3bc097859f4d2dd", null ],
@@ -15,6 +17,13 @@ var structTransferTuning_1_1Market =
     [ "DEPTH_LEVEL_MARGIN", "structTransferTuning_1_1Market.html#a968f911661fbc9a31f75c1be601bc857", null ],
     [ "FEE_ROUTE_CHANCE", "structTransferTuning_1_1Market.html#a5507060f0569864740e0aeb8b5713e47", null ],
     [ "FREE_AGENT_MONTHLY_WAGE_FACTOR", "structTransferTuning_1_1Market.html#ae630e2d0d2e8bf57886ab154dbb9a425", null ],
+    [ "INJURY_CLUB_CAUTION", "structTransferTuning_1_1Market.html#aca2048907181eb90277d874c97b3f75a", null ],
+    [ "INJURY_DISCOUNT_PER_DAY", "structTransferTuning_1_1Market.html#a29af126e71af993718cd9bcfd8243bb4", null ],
+    [ "INJURY_FULL_AVOID_DAYS", "structTransferTuning_1_1Market.html#a2840ddc2aa393b7b30ed88ae4d75ca46", null ],
+    [ "INJURY_IGNORE_DAYS", "structTransferTuning_1_1Market.html#a96488e28a0dee56018329ffc426a797f", null ],
+    [ "INJURY_MAX_AVOID", "structTransferTuning_1_1Market.html#a460de768681b77729ab7320c8648def9", null ],
+    [ "INJURY_MAX_DISCOUNT", "structTransferTuning_1_1Market.html#ac1d6b8b4a3e23f064d3d0e29e11f9ff3", null ],
+    [ "INJURY_MIN_AVOID", "structTransferTuning_1_1Market.html#ac61d17e4af6817c7b6519e36c8d90d27", null ],
     [ "JULY_FREE_AGENT_WEIGHT", "structTransferTuning_1_1Market.html#a32c968d58c8c65e1742c85728790dbc4", null ],
     [ "LATE_WINDOW_DAYS", "structTransferTuning_1_1Market.html#a6e513f2f9c12e9247ac204e3fe02bbc4", null ],
     [ "LATE_WINDOW_WEIGHT", "structTransferTuning_1_1Market.html#a8a9c37d67020350b513bb497e44dd4dc", null ],

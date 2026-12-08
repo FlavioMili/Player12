@@ -244,10 +244,10 @@ var NAVTREEINDEX20 =
 "classMentoringSystem.html#ad99f84313e8feb8665f09797331baef8":[31,0,360,12],
 "classMentoringSystem.html#adcfcf238720724feaf9a5bfd732cd42e":[31,0,360,6],
 "classMentoringSystem.html#ae7a28955c1876c1df2d4d7e4044abf84":[31,0,360,9],
-"classMigrations_1_1FutureVersionError.html":[31,0,23,1],
 "classMigrations_1_1FutureVersionError.html":[29,0,51,1],
-"classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[29,0,51,1,2],
+"classMigrations_1_1FutureVersionError.html":[31,0,23,1],
 "classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[31,0,23,1,2],
+"classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[29,0,51,1,2],
 "classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[31,0,23,1,1],
 "classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[29,0,51,1,1]
 };

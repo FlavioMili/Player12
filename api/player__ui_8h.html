@@ -99,7 +99,8 @@ $(document).ready(function(){initNavTree('player__ui_8h.html',''); initResizable
   <div class="headertitle"><div class="title">player_ui.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &lt;imgui.h&gt;</code><br />
+<div class="textblock"><code>#include &lt;fmt/printf.h&gt;</code><br />
+<code>#include &lt;imgui.h&gt;</code><br />
 <code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;format&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
@@ -109,6 +110,8 @@ $(document).ready(function(){initNavTree('player__ui_8h.html',''); initResizable
 <code>#include &quot;<a class="el" href="format_8h_source.html">gui/widgets/format.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="theme_8h_source.html">gui/widgets/theme.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="widgets_8h_source.html">gui/widgets/widgets.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="lineup_8h_source.html">model/lineup.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="match_8h_source.html">model/match.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="player_8h_source.html">model/player.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="role__utils_8h_source.html">model/role_utils.h</a>&quot;</code><br />
 </div>
@@ -124,6 +127,18 @@ Functions</h2></td></tr>
 <tr class="memitem:a4220e51c1fd5d974d14eb549f2acac6b" id="r_a4220e51c1fd5d974d14eb549f2acac6b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a4220e51c1fd5d974d14eb549f2acac6b">PlayerUI::detailPanel</a> (const char *<a class="el" href="world__combine_8cpp.html#adc55dd69222e8df5ce95f8ee48a09716">id</a>, const <a class="el" href="classPlayer.html">Player</a> *player, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;statsConfig, const <a class="el" href="classPlayer.html">Player</a> *comparison=nullptr, float <a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a48083b65ac9a863566dc3e3fff09a5b4">height</a>=0.0f)</td></tr>
 <tr class="memdesc:a4220e51c1fd5d974d14eb549f2acac6b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compact player card used beside tables (squad, lineup, subs).  <br /></td></tr>
 <tr class="separator:a4220e51c1fd5d974d14eb549f2acac6b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5658683569c42ddf258bddd35ca1a1eb" id="r_a5658683569c42ddf258bddd35ca1a1eb"><td class="memItemLeft" align="right" valign="top"><a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a5658683569c42ddf258bddd35ca1a1eb">PlayerUI::slotRole</a> (<a class="el" href="structVector2F.html">Vector2F</a> position, bool goalkeeper)</td></tr>
+<tr class="memdesc:a5658683569c42ddf258bddd35ca1a1eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The position the lineup slot at <code>position</code> asks for (a goalkeeper slot asks for a keeper).  <br /></td></tr>
+<tr class="separator:a5658683569c42ddf258bddd35ca1a1eb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:abee5ca516c691a13f6230ca95e72f714" id="r_abee5ca516c691a13f6230ca95e72f714"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#abee5ca516c691a13f6230ca95e72f714">PlayerUI::outOfPosition</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;player, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> slot)</td></tr>
+<tr class="memdesc:abee5ca516c691a13f6230ca95e72f714"><td class="mdescLeft">&#160;</td><td class="mdescRight">True when <code>player</code> fills a slot asking for another position.  <br /></td></tr>
+<tr class="separator:abee5ca516c691a13f6230ca95e72f714"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a4325ca9d6b34010a20525b9555b7c416" id="r_a4325ca9d6b34010a20525b9555b7c416"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a4325ca9d6b34010a20525b9555b7c416">PlayerUI::slotLabel</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;player, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> slot)</td></tr>
+<tr class="memdesc:a4325ca9d6b34010a20525b9555b7c416"><td class="mdescLeft">&#160;</td><td class="mdescRight">Position label of a lineup slot: the slot's position, followed by the player's natural one when he is out of position ("RB (LW)").  <br /></td></tr>
+<tr class="separator:a4325ca9d6b34010a20525b9555b7c416"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa06c951b1e8fbaeb9c831efb6858d10d" id="r_aa06c951b1e8fbaeb9c831efb6858d10d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#aa06c951b1e8fbaeb9c831efb6858d10d">PlayerUI::outOfPositionLines</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;player, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> slot, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;statsConfig)</td></tr>
+<tr class="memdesc:aa06c951b1e8fbaeb9c831efb6858d10d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tooltip lines for a player out of position: what he plays, his natural position and the rating expected of him in the slot (the matchday picker's estimate). Nothing when he plays his own position.  <br /></td></tr>
+<tr class="separator:aa06c951b1e8fbaeb9c831efb6858d10d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 </div><!-- contents -->
 </div><!-- doc-content -->

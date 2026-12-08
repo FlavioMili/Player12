@@ -120,6 +120,7 @@ var classTransferMarket =
     [ "tryPreContractClub", "classTransferMarket.html#a59fdbbfec01ef83c968120d320956509", null ],
     [ "updateIncomingOffer", "classTransferMarket.html#a26432bbf96ff014a5488b1bd6bcc92f3", null ],
     [ "wageRoom", "classTransferMarket.html#acff18474bc83ae7f2cae5e457867ac09", null ],
+    [ "walksAwayFromInjury", "classTransferMarket.html#a7dbcf944a0b526a85e2ef2c8ffd8494e", null ],
     [ "wouldJoin", "classTransferMarket.html#a3966d6a11a813ad2efd3d023c4f5ec3f", null ],
     [ "active_loans", "classTransferMarket.html#a180b99d2effe7da0269baa91e23eb6f3", null ],
     [ "competitions", "classTransferMarket.html#a9bbf8d2299a434da15b08fda5426818c", null ],

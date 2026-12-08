@@ -1,5 +1,6 @@
 var NAVTREEINDEX54 =
 {
+"namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a0506be1265b3d099b4c8415608c6fdf3":[29,0,61,7,17],
 "namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a2ac9e5790771f403f29325a77d9e4a2a":[29,0,61,7,5],
 "namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a4652c1e0327ad75fd82cbc5e7bf322bf":[29,0,61,7,15],
 "namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a502c93d08e9f71b6837e45b6ff4884ff":[29,0,61,7,12],
@@ -45,6 +46,10 @@ var NAVTREEINDEX54 =
 "namespacePlayerRig.html#af6b02bbed143a02df3c3e6d560613ec0":[29,0,61,20],
 "namespacePlayerUI.html":[29,0,62],
 "namespacePlayerUI.html#a4220e51c1fd5d974d14eb549f2acac6b":[29,0,62,0],
+"namespacePlayerUI.html#a4325ca9d6b34010a20525b9555b7c416":[29,0,62,3],
+"namespacePlayerUI.html#a5658683569c42ddf258bddd35ca1a1eb":[29,0,62,4],
+"namespacePlayerUI.html#aa06c951b1e8fbaeb9c831efb6858d10d":[29,0,62,2],
+"namespacePlayerUI.html#abee5ca516c691a13f6230ca95e72f714":[29,0,62,1],
 "namespacePlayerView.html":[29,0,63],
 "namespacePlayerView.html#a1a840cde319e6540b4f8b92783105063":[29,0,63,4],
 "namespacePlayerView.html#a1ad09a03892ed7588ce9368b35128111":[29,0,63,7],
@@ -244,10 +249,5 @@ var NAVTREEINDEX54 =
 "namespaceSaveFormat.html#aea7161dadcd3cdc3f538dd94ef49b8e5":[29,0,83,2],
 "namespaceScenarioExport.html":[29,0,84],
 "namespaceScenarioExport.html#a9d9fc72826e67382a81ce7c282052b82":[29,0,84,1],
-"namespaceScenarioExport.html#ae57ba6e446b45b64b1ec7b2bdf0e2537":[29,0,84,0],
-"namespaceScoutExpertiseModel.html":[29,0,85],
-"namespaceScoutExpertiseModel.html#a04174ca4da503499eaef4a2784de97df":[29,0,85,8],
-"namespaceScoutExpertiseModel.html#a0ebea4fe19e6c38af56f564325e45ea7":[29,0,85,12],
-"namespaceScoutExpertiseModel.html#a10f30a0ba34e5e18f2e7f6a76d63fd30":[29,0,85,7],
-"namespaceScoutExpertiseModel.html#a138132e837e4ba60c62313a2f41e79fe":[29,0,85,1]
+"namespaceScenarioExport.html#ae57ba6e446b45b64b1ec7b2bdf0e2537":[29,0,84,0]
 };

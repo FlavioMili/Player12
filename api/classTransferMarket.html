@@ -331,6 +331,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a01536a31be8dca1930a3f192b7a5be2e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a800f5a11aa89de91349a4a28cc5671cb" id="r_a800f5a11aa89de91349a4a28cc5671cb"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a800f5a11aa89de91349a4a28cc5671cb">aiBuy</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> club_id, const <a class="el" href="structTransferMarket_1_1AiNeed.html">AiNeed</a> &amp;need, std::int64_t wage_room, const std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, <a class="el" href="structTransferListing.html">TransferListing</a> &gt; &amp;listings, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, <a class="el" href="classWorldRng.html">WorldRng</a> &amp;rng)</td></tr>
 <tr class="separator:a800f5a11aa89de91349a4a28cc5671cb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7dbcf944a0b526a85e2ef2c8ffd8494e" id="r_a7dbcf944a0b526a85e2ef2c8ffd8494e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a7dbcf944a0b526a85e2ef2c8ffd8494e">walksAwayFromInjury</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> buyer, const <a class="el" href="classPlayer.html">Player</a> &amp;player) const</td></tr>
+<tr class="separator:a7dbcf944a0b526a85e2ef2c8ffd8494e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4e02a361d13d7fc0705efd58e1883abf" id="r_a4e02a361d13d7fc0705efd58e1883abf"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::pair&lt; double, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a4e02a361d13d7fc0705efd58e1883abf">aiBuyCandidates</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> club_id, const <a class="el" href="structTransferMarket_1_1AiNeed.html">AiNeed</a> &amp;need, const std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, <a class="el" href="structTransferListing.html">TransferListing</a> &gt; &amp;listings, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, <a class="el" href="classWorldRng.html">WorldRng</a> &amp;rng) const</td></tr>
 <tr class="separator:a4e02a361d13d7fc0705efd58e1883abf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a768943ef3a50f959f89bf632b21be63a" id="r_a768943ef3a50f959f89bf632b21be63a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a768943ef3a50f959f89bf632b21be63a">tryAiBuyCandidate</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> club_id, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, std::int64_t budget, std::int64_t wage_room, const std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, <a class="el" href="structTransferListing.html">TransferListing</a> &gt; &amp;listings, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
@@ -4292,6 +4294,43 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Weekly wages a club can still commit (budget less payroll and the wages of its agreed pre-contracts). </p>
+
+</div>
+</div>
+<a id="a7dbcf944a0b526a85e2ef2c8ffd8494e" name="a7dbcf944a0b526a85e2ef2c8ffd8494e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7dbcf944a0b526a85e2ef2c8ffd8494e">&#9670;&#160;</a></span>walksAwayFromInjury()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarket::walksAwayFromInjury </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>buyer</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Whether <code>buyer</code> passes on <code>player</code> because of his injury: a draw fixed per buyer, player and injury, so a club does not change its mind every day while different clubs judge the same injury differently. </p>
 
 </div>
 </div>

@@ -1,5 +1,10 @@
 var NAVTREEINDEX57 =
 {
+"namespaceTransferNegotiation.html#af6a19d5ad371a59aecd20c814df1f38a":[29,0,111,33],
+"namespaceTransferNegotiation.html#affe89e2019e51407b16644875a25792b":[29,0,111,22],
+"namespaceTransferTermsEditor.html":[29,0,112],
+"namespaceTransferTermsEditor.html#a0010e32aeda26451614da41c2e2fa16b":[29,0,112,17],
+"namespaceTransferTermsEditor.html#a10b1c218430ce38e65c281a20164920e":[29,0,112,0],
 "namespaceTransferTermsEditor.html#a19e170fce7a14af18509724de20e0a6d":[29,0,112,4],
 "namespaceTransferTermsEditor.html#a26f1fbeb8ff07a92c6a5eaaec8812737":[29,0,112,3],
 "namespaceTransferTermsEditor.html#a2ee50fa806b9b0137457c93b8eb96204":[29,0,112,14],
@@ -244,10 +249,5 @@ var NAVTREEINDEX57 =
 "namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5a63d5049791d9d79d86e9a108b0a999ca":[29,0,116,21,5],
 "namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5a9dffbf69ffba8bc38bc4e01abf4b1675":[29,0,116,21,2],
 "namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5aa0faef0851b4294c06f2b94bb1cb2044":[29,0,116,21,0],
-"namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5ab2ee912b91d69b435159c7c3f6df7f5f":[29,0,116,21,1],
-"namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5adfe6076e1d429c24edcbb2686bb39567":[29,0,116,21,3],
-"namespaceWorld.html#a987cea561d97a5de10c9bf69ea31a91f":[29,0,116,35],
-"namespaceWorld.html#aa2c8467dc2c6d489497bef5e0114d532":[29,0,116,42],
-"namespaceWorld.html#aa393a44464bfc418d144114cce48a029":[29,0,116,57],
-"namespaceWorld.html#ab30ef484726a5217f8b4bf7031d9b350":[29,0,116,85]
+"namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5ab2ee912b91d69b435159c7c3f6df7f5f":[29,0,116,21,1]
 };

@@ -1,5 +1,15 @@
 var NAVTREEINDEX103 =
 {
+"structSeasonReviewModel_1_1EventNames.html#a7f50f9260eef2137fc3b72ff4d4ac42a":[31,0,38,0,5],
+"structSeasonReviewModel_1_1EventNames.html#a81764a06d24a0adfecfa729d81812b6b":[29,0,90,0,0],
+"structSeasonReviewModel_1_1EventNames.html#a81764a06d24a0adfecfa729d81812b6b":[31,0,38,0,0],
+"structSeasonReviewModel_1_1EventNames.html#aed3a6f852a33fe49f5554e37091bf4ef":[29,0,90,0,3],
+"structSeasonReviewModel_1_1EventNames.html#aed3a6f852a33fe49f5554e37091bf4ef":[31,0,38,0,3],
+"structSeasonReviewModel_1_1EventNames.html#af54f2dd73f9e78b05858547abf112e8f":[29,0,90,0,4],
+"structSeasonReviewModel_1_1EventNames.html#af54f2dd73f9e78b05858547abf112e8f":[31,0,38,0,4],
+"structSeasonReviewModel_1_1EventNames.html#afffe841a9645e86a921d56bb0bc5b091":[31,0,38,0,2],
+"structSeasonReviewModel_1_1EventNames.html#afffe841a9645e86a921d56bb0bc5b091":[29,0,90,0,2],
+"structSeasonVerdictInputs.html":[31,0,492],
 "structSeasonVerdictInputs.html#a060c7b07c2ffe48f47357816e95cbcf2":[31,0,492,1],
 "structSeasonVerdictInputs.html#a0e4f6432d00e1c3c9d0d11fc617d781c":[31,0,492,11],
 "structSeasonVerdictInputs.html#a27e9c811f0b0259dccdb57d4ada1c728":[31,0,492,0],
@@ -239,15 +249,5 @@ var NAVTREEINDEX103 =
 "structSquadComparisonRow.html":[31,0,523],
 "structSquadComparisonRow.html#a181ac4664a4e4dd0f6bb0361b832c89c":[31,0,523,3],
 "structSquadComparisonRow.html#a349852bc8e9116e1e21e8b654d8f6148":[31,0,523,4],
-"structSquadComparisonRow.html#a3a92eeb0ffcb61fa8d0d24dbd8d24adc":[31,0,523,7],
-"structSquadComparisonRow.html#a3f4f239d1a608101ae8d77f700e7679f":[31,0,523,8],
-"structSquadComparisonRow.html#a6540d6e07d6c825c035818e417a6a7ac":[31,0,523,6],
-"structSquadComparisonRow.html#a7668dede64c8fede5e374c1a03856d1a":[31,0,523,1],
-"structSquadComparisonRow.html#a77d3ebf193856d9ca9bd00f449d7d25a":[31,0,523,5],
-"structSquadComparisonRow.html#aa8288b7fb52268d0b6e59341b47425cb":[31,0,523,0],
-"structSquadComparisonRow.html#ad4c281cbe4e2f23ec047214468cda5e7":[31,0,523,2],
-"structSquadNumbers_1_1Entry.html":[29,0,94,0],
-"structSquadNumbers_1_1Entry.html":[31,0,39,0],
-"structSquadNumbers_1_1Entry.html#a0d955e99225bb4c2a5988a6d61a3d24d":[31,0,39,0,1],
-"structSquadNumbers_1_1Entry.html#a0d955e99225bb4c2a5988a6d61a3d24d":[29,0,94,0,1]
+"structSquadComparisonRow.html#a3a92eeb0ffcb61fa8d0d24dbd8d24adc":[31,0,523,7]
 };

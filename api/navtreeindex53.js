@@ -1,5 +1,6 @@
 var NAVTREEINDEX53 =
 {
+"namespaceMatchEngineInternal.html#a2f38f0dde8b46b004656fb48683ce6f1":[29,0,42,15],
 "namespaceMatchEngineInternal.html#a31de89c783bdbfbf02b9b66e7f055673":[29,0,42,25],
 "namespaceMatchEngineInternal.html#a31e5ab5f62a5e15f6f7b0e173fadaf8a":[29,0,42,24],
 "namespaceMatchEngineInternal.html#a320d5e6b5e55e9375b643cca86978573":[29,0,42,38],
@@ -248,6 +249,5 @@ var NAVTREEINDEX53 =
 "namespacePlayerAgent.html#afc38c18f068c8d1fd2f130b8eaebcdbe":[29,0,60,3],
 "namespacePlayerRig.html":[29,0,61],
 "namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8":[29,0,61,7],
-"namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a04dd53a8e6c2306e9bbf944c1d6047f2":[29,0,61,7,8],
-"namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a0506be1265b3d099b4c8415608c6fdf3":[29,0,61,7,17]
+"namespacePlayerRig.html#a03d6fa85e3be60b2cfbf681db5a6ccd8a04dd53a8e6c2306e9bbf944c1d6047f2":[29,0,61,7,8]
 };

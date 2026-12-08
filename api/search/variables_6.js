@@ -342,7 +342,7 @@ var searchData=
   ['forward_5frole_5fbonus_339',['FORWARD_ROLE_BONUS',['../structMatchTuning_1_1Passing.html#a2b9ab6c92c69c2b04916ac48c140d312',1,'MatchTuning::Passing']]],
   ['forward_5fshort_5foption_5fdepth_5fmetres_340',['FORWARD_SHORT_OPTION_DEPTH_METRES',['../structMatchTuning_1_1Shape.html#aa0b0ec2598d22333d04bb5e3d281ab37',1,'MatchTuning::Shape']]],
   ['forward_5fshort_5foption_5flateral_5fseparation_5fmetres_341',['FORWARD_SHORT_OPTION_LATERAL_SEPARATION_METRES',['../structMatchTuning_1_1Shape.html#ae5241ccf164787968836f8da319124fc',1,'MatchTuning::Shape']]],
-  ['foul_342',['foul',['../structMatchDuelDetail.html#aad08b6cd43289c6efe26facf1a97b0bc',1,'MatchDuelDetail::foul'],['../structMatchTuning_1_1Rating.html#a2765c7ab44a8b760d00b3bea78a7ab21',1,'MatchTuning::Rating::FOUL']]],
+  ['foul_342',['foul',['../structMatchTuning_1_1Rating.html#a2765c7ab44a8b760d00b3bea78a7ab21',1,'MatchTuning::Rating::FOUL'],['../structMatchDuelDetail.html#aad08b6cd43289c6efe26facf1a97b0bc',1,'MatchDuelDetail::foul']]],
   ['fouledteamhome_343',['fouledTeamHome',['../structMatchEngine_1_1PendingAdvantage.html#ab96787e3983dc02ec24ef22344a3917f',1,'MatchEngine::PendingAdvantage']]],
   ['foulpropensity_344',['foulPropensity',['../structMatchActionRecord.html#ae82bb79681866b33cc847ef2f4da4e11',1,'MatchActionRecord']]],
   ['foulroll_345',['foulRoll',['../structMatchDuelDetail.html#a83d25ec616fb30a34f64efff5b0fc9b2',1,'MatchDuelDetail']]],

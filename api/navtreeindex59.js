@@ -1,5 +1,10 @@
 var NAVTREEINDEX59 =
 {
+"national__teams_8h.html#a1f04a8e9dee6a7690a9290abb67ae7fb":[32,0,1,5,161,21],
+"national__teams_8h.html#a2832f70c5de2f33da1813f5f0d75f680":[32,0,1,5,161,22],
+"national__teams_8h.html#a2b39cdd766bfab0dc477a9ed1353cbbc":[32,0,1,5,161,25],
+"national__teams_8h.html#a33f25495272d717da0a7433f0423f60f":[32,0,1,5,161,17],
+"national__teams_8h.html#a381ebd102f26e5dfeb19d8aa9aa8d1d3":[32,0,1,5,161,18],
 "national__teams_8h.html#a3921d546cbf3f93bed2b6e96a7af8dc1":[32,0,1,5,161,11],
 "national__teams_8h.html#a3921d546cbf3f93bed2b6e96a7af8dc1a3e6b2cf5d55e5d03ab8c240729e12654":[32,0,1,5,161,11,1],
 "national__teams_8h.html#a3921d546cbf3f93bed2b6e96a7af8dc1aa53cdac22f3432f61a35534f456db5b3":[32,0,1,5,161,11,4],
@@ -244,10 +249,5 @@ var NAVTREEINDEX59 =
 "player__agent_8cpp.html#a79e3ae4763e71dea7d38ac377ea2301e":[32,0,1,5,172,7],
 "player__agent_8cpp.html#a8b336827692ad6de019a298d6802c96d":[32,0,1,5,172,5],
 "player__agent_8cpp.html#ac41cc8bb405b4f0699f261943eadf17a":[32,0,1,5,172,0],
-"player__agent_8cpp.html#add8479d8b722bb70b26a4ef3806da2b5":[32,0,1,5,172,2],
-"player__agent_8cpp.html#af502a65a14a4ca851b38b6683996bcef":[32,0,1,5,172,6],
-"player__agent_8cpp.html#afc38c18f068c8d1fd2f130b8eaebcdbe":[32,0,1,5,172,1],
-"player__agent_8h.html":[32,0,1,5,173],
-"player__agent_8h.html#a32fd283ddcd0ab1a3578e6408820eea4":[32,0,1,5,173,6],
-"player__agent_8h.html#a54e533687b3ed5f29608166f557a1b2b":[32,0,1,5,173,5]
+"player__agent_8cpp.html#add8479d8b722bb70b26a4ef3806da2b5":[32,0,1,5,172,2]
 };
