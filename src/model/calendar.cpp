@@ -972,7 +972,7 @@ void Calendar::generateSeasonFixtures(const class GameData& gamedata,
 
     std::ranges::sort(team_ids);
     std::mt19937 rng(Competitions::mixSeed(season_year, league_id, 1));
-    PortableRandom::shuffle(rng, std::span(team_ids));
+    PortableRandom::shuffle(rng, std::span(team_ids));  // NOSONAR: seeded
     if (team_ids.size() % 2 != 0)
     {
       team_ids.push_back(FREE_AGENTS_TEAM_ID);  // Bye for round robin
@@ -1106,7 +1106,7 @@ void Calendar::generateSeasonFixtures(const class GameData& gamedata,
           season_year,
           (static_cast<uint32_t>(plan.id) << 8U) | static_cast<uint32_t>(round),
           ROUND_DAY_SALT));
-      PortableRandom::shuffle(day_rng, std::span(order));
+      PortableRandom::shuffle(day_rng, std::span(order));  // NOSONAR: seeded
       std::vector<size_t> options(pairs.size(), 0);
       for (size_t pair = 0; pair < pairs.size(); ++pair)
         for (const RoundDay& day : days)
@@ -1384,7 +1384,7 @@ void Calendar::generateFriendlies(const class GameData& gamedata,
     std::vector<TeamID> leftovers;
     for (auto& [region, team_ids] : regions)
     {
-      PortableRandom::shuffle(rng, std::span(team_ids));
+      PortableRandom::shuffle(rng, std::span(team_ids));  // NOSONAR: seeded
       size_t i = 0;
       for (; i + 1 < team_ids.size(); i += 2) add(team_ids[i], team_ids[i + 1]);
       if (i < team_ids.size()) leftovers.push_back(team_ids[i]);
