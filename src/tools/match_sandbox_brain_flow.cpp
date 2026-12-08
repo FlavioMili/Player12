@@ -2044,13 +2044,13 @@ void BrainFlowScene::offBallStage()
   muted("The line on the pitch: from him to the target his job sets.");
 }
 
-void BrainFlowScene::looseCommit(const BrainFlow::OffBallRecord& offBall) const
+void BrainFlowScene::looseCommit(const BrainFlow::OffBallRecord& record) const
 {
-  if (!offBall.commit)
+  if (!record.commit)
   {
     return;
   }
-  const BrainFlow::OffBallRecord::CommitCall& commit = *offBall.commit;
+  const BrainFlow::OffBallRecord::CommitCall& commit = *record.commit;
   text(commit.press ? "First to commit (step P3): he goes to press."
                     : "First to commit (step O6): he goes for it.",
        SandboxPageUI::CREAM);

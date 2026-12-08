@@ -408,7 +408,7 @@ void RosterScene::renderTable()
       if (UI::cell(mask, 2))
         ImGui::TextColored(groupColor(row.group), "%s", row.role.c_str());
       if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
-      if (UI::cell(mask, 4)) UI::ratingChip(row.overall);
+      if (UI::cell(mask, 4)) UI::ratingChip(static_cast<double>(row.overall));
       if (UI::cell(mask, 5))
         ImGui::TextColored(conditionColor(row.condition), "%.0f%%",
                            static_cast<double>(row.condition));

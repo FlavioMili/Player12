@@ -153,7 +153,11 @@ TEST(Awards, TeamOfSeasonFillsTheFormationWithFallbacks)
   std::vector<AwardCandidate> pool;
   PlayerID id = 1;
   for (const PlayerRole role : {GK, RB, CB, CB, CB, CM, CDM, CAM, RW, ST, LM})
-    pool.push_back(candidate(id++, role, 26, 2500, 7.0f + 0.01f * id));
+  {
+    pool.push_back(
+        candidate(id, role, 26, 2500, 7.0f + 0.01f * static_cast<float>(id)));
+    ++id;
+  }
   // No natural left back: the spare centre back covers it.
   const auto team = Awards::teamOfSeason(pool, 1000);
   for (const auto& slot : team) ASSERT_TRUE(slot.has_value());

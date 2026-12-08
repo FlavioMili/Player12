@@ -371,7 +371,7 @@ void Supporters::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
       "INSERT INTO SupporterMood (id, team_id, mood, updated_day, reasons) "
       "VALUES (1, ?, ?, ?, ?);");
   sqlite3_bind_int(stmt, 1, team_id);
-  sqlite3_bind_double(stmt, 2, current.index);
+  sqlite3_bind_double(stmt, 2, static_cast<double>(current.index));
   sqlite3_bind_int(stmt, 3, updated_day);
   sqlite3_bind_text(stmt, 4, reasons.c_str(), -1, SQLITE_TRANSIENT);
   db.executeStep(stmt);

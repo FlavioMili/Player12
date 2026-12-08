@@ -299,7 +299,8 @@ void attributeBar(const char* label, float value, float labelWidth,
   text[std::min(static_cast<std::size_t>(formatted.size), text.size() - 1)] =
       '\0';
   barRow(label, value / maxValue, labelWidth,
-         Theme::ratingColor(value / maxValue * 100.0f), text.data(), width);
+         Theme::ratingColor(static_cast<double>(value / maxValue * 100.0f)),
+         text.data(), width);
 }
 
 void meter(const char* label, float fraction, float labelWidth,

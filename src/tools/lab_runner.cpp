@@ -414,8 +414,10 @@ void extractEngine(MatchSample& sample, const MatchEngine& engine)
   sample.collision_knocks_small_jolt = stats.collisionKnocksSmallJolt;
   sample.collision_big_hits = stats.collisionBigHits;
   sample.collision_falls_losing_ball = stats.collisionFallsLosingBall;
-  sample.collision_down_seconds = stats.collisionDownSeconds;
-  sample.collision_down_play_seconds = stats.collisionDownPlaySeconds;
+  sample.collision_down_seconds =
+      static_cast<double>(stats.collisionDownSeconds);
+  sample.collision_down_play_seconds =
+      static_cast<double>(stats.collisionDownPlaySeconds);
   sample.collision_get_ups_for_ball = stats.collisionGetUpsForBall;
   sample.collision_get_ups_in_stoppage = stats.collisionGetUpsInStoppage;
   sample.collision_get_ups_gingerly = stats.collisionGetUpsGingerly;
@@ -586,7 +588,8 @@ void extractEngine(MatchSample& sample, const MatchEngine& engine)
       ++sample.finishers;
       const float fuel = player.stamina;
       sample.end_fuel_sum += static_cast<double>(fuel);
-      sample.end_fuel_square_sum += static_cast<double>(fuel) * fuel;
+      sample.end_fuel_square_sum +=
+          static_cast<double>(fuel) * static_cast<double>(fuel);
       sample.end_fuel_min = std::min(sample.end_fuel_min, fuel);
       if (fuel <= engine.fuelFloor(player.isHomeTeam) + 0.005F)
       {
@@ -1183,9 +1186,9 @@ std::map<std::string, Estimate> matchMetrics(
                         [](const MatchSample& s)
                         {
                           int reacted = 0;
-                          for (const int count : s.shot_leg_outcomes)
+                          for (const int outcomeCount : s.shot_leg_outcomes)
                           {
-                            reacted += count;
+                            reacted += outcomeCount;
                           }
                           return s.shot_leg_chances - reacted;
                         }),
@@ -1715,9 +1718,9 @@ std::map<std::string, Estimate> matchMetrics(
         [](const MatchSample& s)
         {
           double total = 0.0;
-          for (const int count : s.collision_chase_knocks_with)
+          for (const int knockCount : s.collision_chase_knocks_with)
           {
-            total += count;
+            total += knockCount;
           }
           return total;
         });
@@ -1979,19 +1982,20 @@ std::map<std::string, Estimate> matchMetrics(
       n,
       [&](std::span<const std::size_t> indices)
       {
-        double count = 0.0, sum = 0.0, squares = 0.0;
+        double finisherCount = 0.0, sum = 0.0, squares = 0.0;
         for (const std::size_t i : indices)
         {
-          count += valid[i]->finishers;
+          finisherCount += valid[i]->finishers;
           sum += valid[i]->end_fuel_sum;
           squares += valid[i]->end_fuel_square_sum;
         }
-        if (count < 2.0)
+        if (finisherCount < 2.0)
         {
           return std::nan("");
         }
-        const double mean = sum / count;
-        return std::sqrt(std::max(0.0, (squares / count) - (mean * mean)));
+        const double mean = sum / finisherCount;
+        return std::sqrt(
+            std::max(0.0, (squares / finisherCount) - (mean * mean)));
       },
       0xF0E1ULL);
   metrics["end_fuel_min_mean"] =
@@ -2652,7 +2656,8 @@ TextTable perSideTable(std::span<const MatchSample> samples)
       side.onTarget += sample.on_target[s];
       side.xg += sample.xg[s];
       side.possession +=
-          s == 0 ? sample.home_possession : 100.0 - sample.home_possession;
+          s == 0 ? static_cast<double>(sample.home_possession)
+                 : 100.0 - static_cast<double>(sample.home_possession);
       side.passes += sample.passes_attempted[s];
       side.completed += sample.passes_completed[s];
       side.fouls += sample.fouls[s];

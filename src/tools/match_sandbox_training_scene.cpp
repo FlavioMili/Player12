@@ -328,7 +328,9 @@ void TrainingSessionScene::renderResults(TrainingDrill& drill)
     {
       ImGui::TableNextColumn();
       ImGui::TextUnformatted(
-          row.cells[resultMetrics.at(static_cast<std::size_t>(slot))].c_str());
+          row.cells[static_cast<std::size_t>(
+                        resultMetrics.at(static_cast<std::size_t>(slot)))]
+              .c_str());
     }
   }
   ImGui::EndTable();
@@ -386,8 +388,9 @@ void TrainingSessionScene::renderMetricChoice(
   ImGui::TextUnformatted(slot == 0 ? "First metric" : "Second metric");
   ImGui::SetNextItemWidth(-1);
   if (SandboxPageUI::beginCombo(
-          "##metric",
-          columns[resultMetrics.at(static_cast<std::size_t>(slot))].name))
+          "##metric", columns[static_cast<std::size_t>(resultMetrics.at(
+                                  static_cast<std::size_t>(slot)))]
+                          .name))
   {
     for (int metric = 0; metric < int(columns.size()); ++metric)
     {
@@ -396,14 +399,16 @@ void TrainingSessionScene::renderMetricChoice(
         continue;
       }
       if (ImGui::Selectable(
-              columns[metric].name,
+              columns[static_cast<std::size_t>(metric)].name,
               metric == resultMetrics.at(static_cast<std::size_t>(slot))))
       {
         resultMetrics.at(static_cast<std::size_t>(slot)) = metric;
       }
-      if ((columns[metric].tooltip != nullptr) && ImGui::IsItemHovered())
+      if ((columns[static_cast<std::size_t>(metric)].tooltip != nullptr) &&
+          ImGui::IsItemHovered())
       {
-        SandboxText::tooltipText(columns[metric].tooltip);
+        SandboxText::tooltipText(
+            columns[static_cast<std::size_t>(metric)].tooltip);
       }
     }
     ImGui::EndCombo();
@@ -442,11 +447,12 @@ void TrainingSessionScene::renderResultHeaders(
   ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch);
   for (int slot = 0; slot < metricCount; ++slot)
   {
-    ImGui::TableSetupColumn(
-        columns[resultMetrics.at(static_cast<std::size_t>(slot))].name,
-        ImGuiTableColumnFlags_PreferSortDescending |
-            ImGuiTableColumnFlags_WidthFixed,
-        METRIC_COLUMN_WIDTH * scale);
+    ImGui::TableSetupColumn(columns[static_cast<std::size_t>(resultMetrics.at(
+                                        static_cast<std::size_t>(slot)))]
+                                .name,
+                            ImGuiTableColumnFlags_PreferSortDescending |
+                                ImGuiTableColumnFlags_WidthFixed,
+                            METRIC_COLUMN_WIDTH * scale);
   }
   ImGui::PushFont(boldFont, HEADER_FONT_SIZE);
   ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
@@ -459,9 +465,9 @@ void TrainingSessionScene::renderResultHeaders(
     ImGui::TableHeader(ImGui::TableGetColumnName(column));
     if (column >= 2 && ImGui::IsItemHovered())
     {
-      if (const char* tip =
-              columns[resultMetrics.at(static_cast<std::size_t>(column - 2))]
-                  .tooltip)
+      if (const char* tip = columns[static_cast<std::size_t>(resultMetrics.at(
+                                        static_cast<std::size_t>(column - 2)))]
+                                .tooltip)
       {
         SandboxText::tooltipText(tip);
       }

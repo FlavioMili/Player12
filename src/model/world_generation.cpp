@@ -917,8 +917,9 @@ std::vector<Player> generateSquad(const Team& team,
     players.push_back(makePlayer(rng, next_player_id++, team.getId(),
                                  squad_slot.role, age, target, *economy.profile,
                                  stats_config, generationRegistry(), surnames));
-    wage_indices.push_back(ClubEconomy::wageIndex(target, age) *
-                           static_cast<double>(rng.uniform(0.85f, 1.15f)));
+    wage_indices.push_back(
+        ClubEconomy::wageIndex(static_cast<double>(target), age) *
+        static_cast<double>(rng.uniform(0.85f, 1.15f)));
   }
 
   // Scale wages so the payroll matches the league's player wage share of the

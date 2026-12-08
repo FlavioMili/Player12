@@ -438,7 +438,7 @@ void bindYouthRecord(sqlite3_stmt* row, const YouthRecord& youth)
   sqlite3_bind_int(row, 6, youth.appearances);
   sqlite3_bind_int(row, 7, youth.minutes);
   sqlite3_bind_int(row, 8, youth.goals);
-  sqlite3_bind_double(row, 9, youth.rating_total);
+  sqlite3_bind_double(row, 9, static_cast<double>(youth.rating_total));
   const std::string progress = encodeProgress(youth.progress);
   sqlite3_bind_text(row, 10, progress.c_str(), -1, SQLITE_TRANSIENT);
 }

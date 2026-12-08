@@ -325,12 +325,12 @@ void ShotMap::addShot(ShotMapCell& cell, const MeasureRun& run)
   cell.goals += goal ? 1 : 0;
   cell.onTarget += metricOf(run, "On target", 0.0) > FLAG_SET ? 1 : 0;
   cell.xg += xg;
-  const auto line =
-      static_cast<float>(metricOf(run, "Shot from goal line (m)", run.x));
-  const auto side =
-      static_cast<float>(metricOf(run, "Shot off centre (m)", run.by));
-  cell.shotLine += line;
-  cell.shotSide += side;
+  const auto line = static_cast<float>(
+      metricOf(run, "Shot from goal line (m)", static_cast<double>(run.x)));
+  const auto side = static_cast<float>(
+      metricOf(run, "Shot off centre (m)", static_cast<double>(run.by)));
+  cell.shotLine += static_cast<double>(line);
+  cell.shotSide += static_cast<double>(side);
   if (taken.size() < MAX_SCATTER)
   {
     taken.push_back({.line = line, .side = side, .goal = goal});
@@ -626,10 +626,10 @@ bool ShotMapScene::shotsMoved() const
       [](const ShotMapCell& cell)
       {
         return cell.shots > 0 &&
-               (std::abs((cell.shotLine / cell.shots) - cell.line) >
-                    MOVED_SHOT_METRES ||
-                std::abs((cell.shotSide / cell.shots) - cell.side) >
-                    MOVED_SHOT_METRES);
+               (std::abs((cell.shotLine / cell.shots) -
+                         static_cast<double>(cell.line)) > MOVED_SHOT_METRES ||
+                std::abs((cell.shotSide / cell.shots) -
+                         static_cast<double>(cell.side)) > MOVED_SHOT_METRES);
       });
 }
 
@@ -650,7 +650,8 @@ void ShotMapScene::renderPanel(float width)
     {
       ImGui::SameLine(0, SandboxPageUI::PANEL_GAP * scale);
     }
-    if (Page::button(tabs.at(i), panelTab == i, scale, boldFont))
+    if (Page::button(tabs.at(static_cast<std::size_t>(i)), panelTab == i, scale,
+                     boldFont))
     {
       panelTab = i;
     }
@@ -712,7 +713,8 @@ void ShotMapScene::renderResults(ImVec2 area)
     {
       ImGui::SameLine(0, SandboxPageUI::PANEL_GAP * scale);
     }
-    if (Page::button(tabs.at(i), resultTab == i, scale, boldFont))
+    if (Page::button(tabs.at(static_cast<std::size_t>(i)), resultTab == i,
+                     scale, boldFont))
     {
       resultTab = i;
     }

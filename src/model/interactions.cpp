@@ -2108,7 +2108,7 @@ void InteractionSystem::save(
             {
               const auto& [player_id, rel] = entry;
               sqlite3_bind_int(row, 1, static_cast<int>(player_id));
-              sqlite3_bind_double(row, 2, rel.trust);
+              sqlite3_bind_double(row, 2, static_cast<double>(rel.trust));
               for (std::size_t group = 0; group < rel.last_talk.size(); ++group)
                 sqlite3_bind_int(row, 3 + static_cast<int>(group),
                                  rel.last_talk[group]);
@@ -2136,8 +2136,9 @@ void InteractionSystem::save(
               sqlite3_bind_int(row, 6, promise.made_day);
               sqlite3_bind_int(row, 7, promise.deadline_day);
               sqlite3_bind_int(row, 8, promise.resolved_day);
-              sqlite3_bind_double(row, 9, promise.target);
-              sqlite3_bind_double(row, 10, promise.baseline);
+              sqlite3_bind_double(row, 9, static_cast<double>(promise.target));
+              sqlite3_bind_double(row, 10,
+                                  static_cast<double>(promise.baseline));
               sqlite3_bind_int64(row, 11, promise.team_minutes);
               sqlite3_bind_int64(row, 12, promise.player_minutes);
               sqlite3_bind_int(row, 13, promise.matches);

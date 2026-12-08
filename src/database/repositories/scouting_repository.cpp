@@ -240,7 +240,8 @@ void ScoutingRepository::save(const ScoutingState& state) const
             {
               const auto& [player_id, entry] = item;
               sqlite3_bind_int64(insert, 1, player_id);
-              sqlite3_bind_double(insert, 2, entry.knowledge);
+              sqlite3_bind_double(insert, 2,
+                                  static_cast<double>(entry.knowledge));
               sqlite3_bind_int(insert, 3, entry.judging_ability);
               sqlite3_bind_int(insert, 4, entry.judging_potential);
               sqlite3_bind_int(insert, 5, entry.last_report_day);
@@ -269,39 +270,43 @@ void ScoutingRepository::save(const ScoutingState& state) const
               sqlite3_bind_int(insert, 11, assignment.finished ? 1 : 0);
             });
 
-  insertAll(*db_conn,
-            "INSERT INTO ScoutReports (id, game_date, player_id, "
-            "assignment_id, scout_id, scout_name, knowledge, confidence, "
-            "overall, potential_low, potential_high, estimated_fee, grade, "
-            "reasons, overall_low, overall_high, seen) VALUES (?, ?, ?, ?, ?, "
-            "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-            state.reports,
-            [](sqlite3_stmt* insert, const ScoutReport& report)
-            {
-              const int reasons = (report.fits_need ? REASON_FITS : 0) |
-                                  (report.affordable ? REASON_AFFORDABLE : 0) |
-                                  (report.available ? REASON_AVAILABLE : 0);
-              sqlite3_bind_int64(insert, 1, report.id);
-              sqlite3_bind_int(insert, 2, dateToInt(report.date));
-              sqlite3_bind_int64(insert, 3, report.player_id);
-              sqlite3_bind_int64(insert, 4, report.assignment_id);
-              sqlite3_bind_int64(insert, 5, report.scout_id);
-              sqlite3_bind_text(insert, 6, report.scout_name.c_str(), -1,
-                                SQLITE_TRANSIENT);
-              sqlite3_bind_int(insert, 7, report.knowledge);
-              sqlite3_bind_int(insert, 8, report.confidence);
-              sqlite3_bind_double(insert, 9, report.overall);
-              sqlite3_bind_double(insert, 10, report.potential_low);
-              sqlite3_bind_double(insert, 11, report.potential_high);
-              sqlite3_bind_int64(insert, 12, report.estimated_fee);
-              sqlite3_bind_int(
-                  insert, 13,
-                  static_cast<int>(std::to_underlying(report.grade)));
-              sqlite3_bind_int(insert, 14, reasons);
-              sqlite3_bind_double(insert, 15, report.overall_low);
-              sqlite3_bind_double(insert, 16, report.overall_high);
-              sqlite3_bind_int(insert, 17, report.seen ? 1 : 0);
-            });
+  insertAll(
+      *db_conn,
+      "INSERT INTO ScoutReports (id, game_date, player_id, "
+      "assignment_id, scout_id, scout_name, knowledge, confidence, "
+      "overall, potential_low, potential_high, estimated_fee, grade, "
+      "reasons, overall_low, overall_high, seen) VALUES (?, ?, ?, ?, ?, "
+      "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+      state.reports,
+      [](sqlite3_stmt* insert, const ScoutReport& report)
+      {
+        const int reasons = (report.fits_need ? REASON_FITS : 0) |
+                            (report.affordable ? REASON_AFFORDABLE : 0) |
+                            (report.available ? REASON_AVAILABLE : 0);
+        sqlite3_bind_int64(insert, 1, report.id);
+        sqlite3_bind_int(insert, 2, dateToInt(report.date));
+        sqlite3_bind_int64(insert, 3, report.player_id);
+        sqlite3_bind_int64(insert, 4, report.assignment_id);
+        sqlite3_bind_int64(insert, 5, report.scout_id);
+        sqlite3_bind_text(insert, 6, report.scout_name.c_str(), -1,
+                          SQLITE_TRANSIENT);
+        sqlite3_bind_int(insert, 7, report.knowledge);
+        sqlite3_bind_int(insert, 8, report.confidence);
+        sqlite3_bind_double(insert, 9, static_cast<double>(report.overall));
+        sqlite3_bind_double(insert, 10,
+                            static_cast<double>(report.potential_low));
+        sqlite3_bind_double(insert, 11,
+                            static_cast<double>(report.potential_high));
+        sqlite3_bind_int64(insert, 12, report.estimated_fee);
+        sqlite3_bind_int(insert, 13,
+                         static_cast<int>(std::to_underlying(report.grade)));
+        sqlite3_bind_int(insert, 14, reasons);
+        sqlite3_bind_double(insert, 15,
+                            static_cast<double>(report.overall_low));
+        sqlite3_bind_double(insert, 16,
+                            static_cast<double>(report.overall_high));
+        sqlite3_bind_int(insert, 17, report.seen ? 1 : 0);
+      });
 
   insertAll(*db_conn,
             "INSERT INTO RecruitmentFocus (id, role, min_age, max_age, "

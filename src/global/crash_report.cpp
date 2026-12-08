@@ -52,7 +52,9 @@ constexpr std::size_t PATH_CAPACITY = 4096;
 constexpr std::size_t HEADER_CAPACITY = 2048;
 constexpr std::size_t NAME_CAPACITY = 64;
 constexpr std::size_t KEPT_REPORTS = 10;
+#if __has_include(<execinfo.h>)
 constexpr int BACKTRACE_FRAMES = 64;
+#endif
 constexpr const char* PENDING_FILE = "crash.pending";
 constexpr std::string_view REPORT_PREFIX = "crash-";
 

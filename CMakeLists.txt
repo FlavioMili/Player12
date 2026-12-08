@@ -112,12 +112,16 @@ endif()
 # -----------------------------
 include(FetchContent)
 
+# Every dependency is declared SYSTEM so that FM_WARNING_FLAGS do not report
+# warnings from their headers and macros (fmt, SQLite) in our translation units.
+
 # fmt
 FetchContent_Declare(
   fmt
   GIT_REPOSITORY https://github.com/fmtlib/fmt.git
   GIT_TAG        11.2.0
   GIT_SHALLOW    TRUE
+  SYSTEM
 )
 FetchContent_MakeAvailable(fmt)
 
@@ -131,6 +135,7 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/gabime/spdlog.git
   GIT_TAG        v1.15.3
   GIT_SHALLOW    TRUE
+  SYSTEM
 )
 FetchContent_MakeAvailable(spdlog)
 
@@ -140,6 +145,7 @@ FetchContent_Declare(
   GIT_REPOSITORY https://github.com/nlohmann/json.git
   GIT_TAG        v3.11.3
   GIT_SHALLOW    TRUE
+  SYSTEM
 )
 FetchContent_MakeAvailable(json)
 
@@ -151,6 +157,7 @@ if(NOT SQLite3_FOUND)
     sqlite3
     GIT_REPOSITORY https://github.com/sjinks/sqlite3-cmake.git
     GIT_TAG        v3.45.1
+    SYSTEM
   )
   FetchContent_MakeAvailable(sqlite3)
   if(NOT TARGET SQLite3::SQLite3)
@@ -177,6 +184,7 @@ else()
     GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
     GIT_TAG        fa2c02bb6e21974a89ea9824bc53c9932abe5f9c # release-3.4.16
     GIT_SHALLOW    TRUE
+    SYSTEM
   )
   FetchContent_MakeAvailable(SDL3)
 
@@ -186,6 +194,7 @@ else()
     GIT_REPOSITORY https://github.com/libsdl-org/SDL_ttf.git
     GIT_TAG        a1ce3670aec736ecbf0936c43f2f0cc53aa61e5b # release-3.2.2
     GIT_SHALLOW    TRUE
+    SYSTEM
   )
   FetchContent_MakeAvailable(SDL3_ttf)
   if(APPLE AND TARGET harfbuzz)
@@ -208,6 +217,7 @@ FetchContent_Declare(
   imgui
   GIT_REPOSITORY https://github.com/ocornut/imgui.git
   GIT_TAG        e8602501bb900fc7c965e65b88fef30b2c80aff1
+  SYSTEM
 )
 FetchContent_MakeAvailable(imgui)
 
@@ -217,6 +227,7 @@ if(BUILD_UI_AUTOMATION)
     imgui_test_engine
     GIT_REPOSITORY https://github.com/ocornut/imgui_test_engine.git
     GIT_TAG        cf4b9749fad4cfdf2096a27f9a688ea71c47fe49
+    SYSTEM
   )
   FetchContent_MakeAvailable(imgui_test_engine)
 endif()
@@ -229,6 +240,7 @@ if(BUILD_TESTING)
     GIT_REPOSITORY https://github.com/google/googletest.git
     GIT_TAG        v1.14.0
     GIT_SHALLOW    TRUE
+    SYSTEM
   )
   FetchContent_MakeAvailable(googletest)
 endif()
@@ -240,11 +252,41 @@ if(BUILD_BENCHMARKS)
     GIT_REPOSITORY https://github.com/google/benchmark.git
     GIT_TAG        v1.8.3
     GIT_SHALLOW    TRUE
+    SYSTEM
   )
   set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "Disable benchmark tests" FORCE)
   set(BENCHMARK_ENABLE_INSTALL OFF CACHE BOOL "Disable benchmark install" FORCE)
   FetchContent_MakeAvailable(benchmark)
 endif()
+# -----------------------------
+# Third-party diagnostics
+# -----------------------------
+# The vendored libraries' own sources are not ours to fix: compile them quietly.
+function(fm_silence_warnings directory)
+  get_property(targets DIRECTORY "${directory}" PROPERTY BUILDSYSTEM_TARGETS)
+  foreach(target IN LISTS targets)
+    get_target_property(type ${target} TYPE)
+    if(type MATCHES "STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY")
+      target_compile_options(${target} PRIVATE $<IF:$<BOOL:${MSVC}>,/w,-w>)
+    endif()
+  endforeach()
+  get_property(subdirectories DIRECTORY "${directory}" PROPERTY SUBDIRECTORIES)
+  foreach(subdirectory IN LISTS subdirectories)
+    fm_silence_warnings("${subdirectory}")
+  endforeach()
+endfunction()
+foreach(dependency IN ITEMS sdl3_ttf sqlite3)
+  if(DEFINED ${dependency}_SOURCE_DIR AND
+     EXISTS "${${dependency}_SOURCE_DIR}/CMakeLists.txt")
+    fm_silence_warnings("${${dependency}_SOURCE_DIR}")
+  endif()
+endforeach()
+
+# The Windows CRT marks standard C functions (getenv, fopen) as deprecated.
+if(MSVC)
+  add_compile_definitions(_CRT_SECURE_NO_WARNINGS)
+endif()
+
 # -----------------------------
 # Subdirectories
 # -----------------------------

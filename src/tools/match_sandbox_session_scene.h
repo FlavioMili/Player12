@@ -56,7 +56,7 @@ class ZoneSessionScene : public GUIScene
   /** The picked zone's debugger and inspector (they follow the pick). */
   EngineDebugger debugger;
   DebugInspector inspector;
-  std::size_t debuggedZone = static_cast<std::size_t>(-1);
+  [[maybe_unused]] std::size_t debuggedZone = static_cast<std::size_t>(-1);
   const DrillRun* debuggedRun = nullptr;
   void renderZoneTools(float width);
   void renderViewControls(float scale);

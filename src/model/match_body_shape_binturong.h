@@ -158,13 +158,13 @@ inline LegPose legPoseOf(float heightMetres, Vector2F velocity, Vector2F facing,
 
   // Each leg: where its foot is along the axis and how far it is lifted;
   // a passing swing leg folds (knee ahead, heel up behind).
-  struct Foot
+  struct FootPose
   {
     float along = 0.0F;
     float rise = 0.0F;
     bool folded = false;
   };
-  std::array<Foot, 2> feet{};
+  std::array<FootPose, 2> feet{};
   const std::size_t lead = rolls[1] < 0.5F ? 0 : 1;
   const std::size_t other = 1 - lead;
   const float point = rolls[2];
@@ -225,7 +225,7 @@ inline LegPose legPoseOf(float heightMetres, Vector2F velocity, Vector2F facing,
             : -1.0F;
     const float side = (sideSign * runningApart) +
                        (symmetric(rolls[4 + index]) * S::NOISE_SIDEWAYS);
-    const Foot& foot = feet[index];
+    const FootPose& foot = feet[index];
     LegPose::Leg& leg = pose.legs[index];
     leg.hip = {
         .x = across.x * hipSide, .y = across.y * hipSide, .z = hipHeight};

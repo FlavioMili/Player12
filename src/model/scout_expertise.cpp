@@ -146,6 +146,9 @@ SpokenLanguage nativeLanguage(Language nationality)
   switch (nationality)
   {
     case Language::EN:
+    case Language::WA:
+    case Language::SC:
+    case Language::NI:
     case Language::IE:
     case Language::US:
     case Language::GH:

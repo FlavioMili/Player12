@@ -332,19 +332,24 @@ void MentoringSystem::save(
   for (const MentoringGroup& group : all)
     for (const MenteeState& state : group.mentees)
       mentees.emplace_back(group.id, state);
-  insertAll(db,
-            "INSERT INTO MentoringMentees (group_id, player_id, "
-            "professionalism_shift, temperament_shift, "
-            "professionalism_pending, temperament_pending) VALUES (?, ?, ?, "
-            "?, ?, ?);",
-            mentees,
-            [](sqlite3_stmt* row, const auto& entry)
-            {
-              sqlite3_bind_int64(row, 1, entry.first);
-              sqlite3_bind_int64(row, 2, entry.second.player_id);
-              sqlite3_bind_double(row, 3, entry.second.professionalism_shift);
-              sqlite3_bind_double(row, 4, entry.second.temperament_shift);
-              sqlite3_bind_double(row, 5, entry.second.professionalism_pending);
-              sqlite3_bind_double(row, 6, entry.second.temperament_pending);
-            });
+  insertAll(
+      db,
+      "INSERT INTO MentoringMentees (group_id, player_id, "
+      "professionalism_shift, temperament_shift, "
+      "professionalism_pending, temperament_pending) VALUES (?, ?, ?, "
+      "?, ?, ?);",
+      mentees,
+      [](sqlite3_stmt* row, const auto& entry)
+      {
+        sqlite3_bind_int64(row, 1, entry.first);
+        sqlite3_bind_int64(row, 2, entry.second.player_id);
+        sqlite3_bind_double(
+            row, 3, static_cast<double>(entry.second.professionalism_shift));
+        sqlite3_bind_double(
+            row, 4, static_cast<double>(entry.second.temperament_shift));
+        sqlite3_bind_double(
+            row, 5, static_cast<double>(entry.second.professionalism_pending));
+        sqlite3_bind_double(
+            row, 6, static_cast<double>(entry.second.temperament_pending));
+      });
 }

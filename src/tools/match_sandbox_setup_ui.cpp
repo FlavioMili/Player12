@@ -376,13 +376,15 @@ void SandboxSetupUI::render(float scale, ImFont* setup_regular_font,
     ImGui::PushID(side);
     ui.begin(c, side == 0 ? LIGHT : MID,
              side == 0 ? "HOME ENGINES" : "AWAY ENGINES");
-    ui.version(c, 0, "Brain", "Player decisions", sandboxBrains().at(side),
+    ui.version(c, 0, "Brain", "Player decisions",
+               sandboxBrains().at(static_cast<std::size_t>(side)),
                BrainId::AARDVARK, BrainId::BINTURONG, BrainId::CAPYBARA);
     ui.version(c, 1, "Body", "Movement and ball contact",
-               sandboxBodies().at(side), BodyId::AARDVARK, BodyId::BINTURONG);
+               sandboxBodies().at(static_cast<std::size_t>(side)),
+               BodyId::AARDVARK, BodyId::BINTURONG);
     ui.version(c, 2, "Manager", "Touchline decisions",
-               sandboxManagers().at(side), ManagerId::AARDVARK,
-               ManagerId::BINTURONG);
+               sandboxManagers().at(static_cast<std::size_t>(side)),
+               ManagerId::AARDVARK, ManagerId::BINTURONG);
     ui.end(c);
     ImGui::PopID();
   }

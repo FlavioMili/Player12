@@ -814,7 +814,7 @@ bool SessionRun::step(const DrillRun::CoachWhistle& coachWhistle)
     // The change: everyone walks; it ends when all are at their places or
     // at the time limit.
     regroup->step();
-    elapsed += MatchTuning::Timing::FIXED_STEP_SECONDS;
+    elapsed += static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
     bool allThere = true;
     for (const Mover& mover : movers)
     {
@@ -854,7 +854,7 @@ bool SessionRun::step(const DrillRun::CoachWhistle& coachWhistle)
   }
   if (!restartStoppage)
   {
-    elapsed += MatchTuning::Timing::FIXED_STEP_SECONDS;
+    elapsed += static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
   }
   if (running)
   {
@@ -1028,7 +1028,8 @@ std::vector<std::string> runCarryCheck(const StatsConfig& config)
   first->seed = ORIGINAL_SEED;
   second->seed = CARRIED_SEED;
   DrillRun original(*first, config, false, {}, picks);
-  constexpr double STEP = MatchTuning::Timing::FIXED_STEP_SECONDS;
+  constexpr double STEP =
+      static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
   constexpr double CARRY_CHECK_SECONDS = 30.0;
   for (std::size_t tick = 0;
        static_cast<double>(tick) * STEP < CARRY_CHECK_SECONDS; ++tick)

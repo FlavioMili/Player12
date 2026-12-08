@@ -753,21 +753,25 @@ void WorldSimulation::updateWeeklyMorale(Team& team)
     }
     // A status given by the manager sets the minutes the player expects; a
     // status well below his standing in the squad hurts on its own.
-    const std::optional<SquadStatus> status =
-        team.getId() == board.team_id
-            ? squad_statuses.get(player.getId(), team.getId())
-            : std::nullopt;
     const SquadStatus deserved =
         SquadStatusModel::deserved(rank, player.getAge());
-    const float expected = expectedShare(
-        status ? SquadStatusModel::toSquadRole(
-                     SquadStatusModel::expectation(*status, deserved))
-               : roleForRank(rank),
-        player.getAge());
+    auto role = roleForRank(rank);
+    float status_offset = 0.0f;
+    if (team.getId() == board.team_id)
+    {
+      if (const std::optional<SquadStatus> status =
+              squad_statuses.get(player.getId(), team.getId()))
+      {
+        role = SquadStatusModel::toSquadRole(
+            SquadStatusModel::expectation(*status, deserved));
+        status_offset =
+            SquadStatusModel::moraleOffset(*status, deserved, ambition);
+      }
+    }
+    const float expected = expectedShare(role, player.getAge());
     const float playing_term =
         std::min(5.0f, (dynamics.playing_share - expected) * 40.0f * ambition) +
-        (status ? SquadStatusModel::moraleOffset(*status, deserved, ambition)
-                : 0.0f);
+        status_offset;
 
     float wage_term = 0.0f;
     if (const double fair =

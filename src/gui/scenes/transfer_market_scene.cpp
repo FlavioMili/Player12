@@ -184,14 +184,14 @@ void estimateChip(float overall, bool ranged, const std::string& text)
 {
   if (!ranged)
   {
-    UI::ratingChip(overall);
+    UI::ratingChip(static_cast<double>(overall));
     return;
   }
   const ImVec2 textSize = ImGui::CalcTextSize(text.c_str());
   const float padX = 6.0f * scale();
   const ImVec2 size(textSize.x + 2.0f * padX, textSize.y + 2.0f * scale());
   const ImVec2 start = ImGui::GetCursorScreenPos();
-  const ImVec4 color = Theme::ratingColor(overall);
+  const ImVec4 color = Theme::ratingColor(static_cast<double>(overall));
   ImDrawList* drawList = ImGui::GetWindowDrawList();
   drawList->AddRect(start, ImVec2(start.x + size.x, start.y + size.y),
                     Theme::toU32(color, 0.55f), 4.0f * scale());
@@ -1857,7 +1857,7 @@ bool TransferMarketScene::renderSquadRow(const SquadRow& row)
   ImGui::TableNextColumn();
   ImGui::Text("%d", player.age);
   ImGui::TableNextColumn();
-  UI::ratingChip(player.overall);
+  UI::ratingChip(static_cast<double>(player.overall));
   ImGui::TableNextColumn();
   UI::textRight(player.value_text.c_str());
   ImGui::TableNextColumn();
@@ -2341,7 +2341,8 @@ void TransferMarketScene::renderLoanTermsColumn()
           {{{LOC("TRANSFER_CHIP_NONE"), 0},
             {LOC("TRANSFER_CHIP_OPTION_VALUE"),
              scaledAmount(loan_dialog.value,
-                          TransferTuning::Loan::OPTION_VALUE_MULTIPLE)}}};
+                          static_cast<double>(
+                              TransferTuning::Loan::OPTION_VALUE_MULTIPLE))}}};
       UI::moneyInput("##option_fee", option,
                      {.maximum = std::numeric_limits<uint32_t>::max(),
                       .chips = optionChips}))

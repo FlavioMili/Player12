@@ -387,7 +387,7 @@ double International::selectionScore(const Player& player, uint16_t caps,
   constexpr double CAPS_CAP = 50.0;
   constexpr double CAPS_WEIGHT = 1.0 / 25.0;
   double score = player.getOverall(config);
-  if (const double form = player.getForm(); form > 0.0)
+  if (const double form = static_cast<double>(player.getForm()); form > 0.0)
     score += (form - FORM_PIVOT) * FORM_WEIGHT;
   score +=
       (static_cast<double>(player.getDynamics().condition) - CONDITION_PIVOT) *

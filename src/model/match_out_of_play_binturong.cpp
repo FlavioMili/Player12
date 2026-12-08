@@ -744,7 +744,6 @@ float apartMetres(Point3 a, Point3 b)
 // corner.
 std::array<Point3, 3> nearestOnFrameParts(const MatchPitch& pitch, Point3 at)
 {
-  using P = MatchTuning::Pitch;
   const float HALF = pitch.goal.halfWidth + (0.5F * pitch.goal.post);
   const float BAR = pitch.goal.crossbar + (0.5F * pitch.goal.post);
   const float MIDDLE = 0.5F * pitch.width;
@@ -2041,7 +2040,9 @@ void MatchEngine::completeRestartBinturong()
     const double now = getSimulatedSeconds();
     if (!penaltyStrikeAt)
     {
-      penaltyStrikeAt = now + MatchTuning::KeeperDive::PENALTY_RUN_UP_SECONDS;
+      penaltyStrikeAt =
+          now +
+          static_cast<double>(MatchTuning::KeeperDive::PENALTY_RUN_UP_SECONDS);
       if (MatchPlayer* keeper = findGoalkeeper(!taker->isHomeTeam))
       {
         planPenaltyDiveBinturong(*keeper, *penaltyStrikeAt);

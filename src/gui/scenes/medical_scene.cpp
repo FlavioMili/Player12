@@ -150,7 +150,7 @@ void conditionBar(float value)
       ImVec2(start.x, y),
       ImVec2(start.x + barWidth * std::clamp(value / 100.0f, 0.0f, 1.0f),
              y + barHeight),
-      Theme::toU32(Theme::ratingColor(value)), barHeight);
+      Theme::toU32(Theme::ratingColor(static_cast<double>(value))), barHeight);
   const std::string label = std::format("{:.0f}", value);
   drawList->AddText(ImVec2(start.x + barWidth + 6.0f * Theme::scale(), start.y),
                     Theme::toU32(Theme::palette().text), label.c_str());
@@ -323,7 +323,9 @@ void MedicalScene::renderContent()
       "MEDICAL_TILE_SHARPNESS", {std::format("{:.0f}", average_sharpness)});
   tiles.next();
   UI::statTile("condition", LOC("MEDICAL_TILE_CONDITION"), condition.c_str(),
-               sharpness.c_str(), Theme::ratingColor(average_condition), tile);
+               sharpness.c_str(),
+               Theme::ratingColor(static_cast<double>(average_condition)),
+               tile);
   const std::string risky = std::to_string(high_risk);
   tiles.next();
   UI::statTile("risk", LOC("MEDICAL_TILE_HIGH_RISK"), risky.c_str(),
@@ -507,11 +509,13 @@ void MedicalScene::renderStaff(float width)
   const float labelWidth = 110.0f * Theme::scale();
   const std::string conditionText = std::format("{:.0f}", average_condition);
   UI::meter(LOC("MEDICAL_COL_CONDITION"), average_condition / 100.0f,
-            labelWidth, Theme::ratingColor(average_condition),
+            labelWidth,
+            Theme::ratingColor(static_cast<double>(average_condition)),
             conditionText.c_str());
   const std::string sharpnessText = std::format("{:.0f}", average_sharpness);
   UI::meter(LOC("MEDICAL_COL_SHARPNESS"), average_sharpness / 100.0f,
-            labelWidth, Theme::ratingColor(average_sharpness),
+            labelWidth,
+            Theme::ratingColor(static_cast<double>(average_sharpness)),
             sharpnessText.c_str());
   ImGui::PushTextWrapPos(0.0f);
   ImGui::TextColored(palette.faint, "%s", LOC("MEDICAL_FITNESS_NOTE"));

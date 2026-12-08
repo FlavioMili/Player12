@@ -99,8 +99,9 @@ void beginFixed(const char* id, const char* title, ImVec2 size, ImFont* bold,
 std::string abbreviation(const std::string& name)
 {
   std::string result;
-  for (unsigned char letter : name)
+  for (const char character : name)
   {
+    const auto letter = static_cast<unsigned char>(character);
     if ((std::isalpha(letter) != 0) && letter < 128)
     {
       result += static_cast<char>(std::toupper(letter));
@@ -117,8 +118,9 @@ std::string roleCode(const char* label)
 {
   std::string out;
   bool first = true;
-  for (const unsigned char letter : std::string_view(label))
+  for (const char character : std::string_view(label))
   {
+    const auto letter = static_cast<unsigned char>(character);
     if (std::isalpha(letter) != 0)
     {
       if (first)
@@ -158,7 +160,7 @@ void cellText(const std::string& value, ImVec2 a, ImVec2 b,
       break;
     }
     c += count;
-    const auto* glyph = baked->FindGlyph(code);
+    const auto* glyph = baked->FindGlyph(static_cast<ImWchar>(code));
     if (glyph->Visible)
     {
       lo.x = std::min(lo.x, x + (glyph->X0 * factor));
@@ -233,7 +235,8 @@ void MatchScene::renderSandboxOverview(float width)
     {
       ImGui::SameLine(0, 4 * s());
     }
-    if (action(tabs[tab], sandbox_bold, sandbox_tab == tab, tabWidth, 12))
+    if (action(tabs[static_cast<std::size_t>(tab)], sandbox_bold,
+               sandbox_tab == tab, tabWidth, 12))
     {
       sandbox_tab = tab;
       if (tab == 2 && managed_is_home)
@@ -332,21 +335,21 @@ void MatchScene::renderSandboxOverview(float width)
                                     event.addedMinute > 0) +
             "  " + event.description;
         const auto at = ImGui::GetCursorScreenPos();
-        const float width = ImGui::GetContentRegionAvail().x;
+        const float rowWidth = ImGui::GetContentRegionAvail().x;
         ImGui::Dummy(
-            ImVec2(width, rowHeight - ImGui::GetStyle().ItemSpacing.y));
+            ImVec2(rowWidth, rowHeight - ImGui::GetStyle().ItemSpacing.y));
         auto* draw = ImGui::GetWindowDrawList();
         draw->PushClipRect(
-            at, ImVec2(at.x + width, at.y + rowHeight - (12 * s())), true);
+            at, ImVec2(at.x + rowWidth, at.y + rowHeight - (12 * s())), true);
         draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), at, Page::CREAM,
-                      text.c_str(), nullptr, width);
+                      text.c_str(), nullptr, rowWidth);
         draw->PopClipRect();
         if (ImGui::IsItemHovered())
         {
           ImGui::SetTooltip("%s", text.c_str());
         }
         draw->AddLine(ImVec2(at.x, at.y + rowHeight - (6 * s())),
-                      ImVec2(at.x + width, at.y + rowHeight - (6 * s())),
+                      ImVec2(at.x + rowWidth, at.y + rowHeight - (6 * s())),
                       Page::RULE);
       }
     }
@@ -1010,11 +1013,11 @@ void MatchScene::renderSandboxMatch()
                awaySize = ImGui::CalcTextSize(awayText.c_str());
     auto* draw = ImGui::GetWindowDrawList();
     const ImVec2 at(origin.x + (12 * s()), origin.y + (12 * s()));
-    const float swatch = 12 * s(), gap = 6 * s(),
+    const float swatch = 12 * s(), spacing = 6 * s(),
                 height = homeSize.y + (12 * s());
     draw->AddRectFilled(at,
                         ImVec2(at.x + homeSize.x + awaySize.x + (2 * swatch) +
-                                   (3 * gap) + (16 * s()),
+                                   (3 * spacing) + (16 * s()),
                                at.y + height),
                         Page::DARK);
     float x = at.x + (8 * s());
@@ -1024,11 +1027,11 @@ void MatchScene::renderSandboxMatch()
       draw->AddRectFilled(ImVec2(x, y), ImVec2(x + swatch, y + swatch),
                           teamColor(home));
       draw->AddRect(ImVec2(x, y), ImVec2(x + swatch, y + swatch), Page::CREAM);
-      x += swatch + gap;
+      x += swatch + spacing;
     };
     kit(true);
     draw->AddText(ImVec2(x, at.y + (6 * s())), Page::CREAM, homeText.c_str());
-    x += homeSize.x + gap;
+    x += homeSize.x + spacing;
     kit(false);
     draw->AddText(ImVec2(x, at.y + (6 * s())), Page::CREAM, awayText.c_str());
     ImGui::PopFont();

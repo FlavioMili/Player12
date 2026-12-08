@@ -766,7 +766,7 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
         MatchTuning::Timing::FIXED_STEP_SECONDS /
         static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
     const BallMotion saved = ballMotion();
-    for (float seconds = TICK; seconds <= A::CHALLENGE_PATH_SECONDS;
+    for (float seconds = TICK; seconds <= A::CHALLENGE_PATH_SECONDS;  // NOSONAR
          seconds += TICK)
     {
       integrateBall(TICK);
@@ -2392,9 +2392,9 @@ void MatchEngine::refreshTacticalTargetsCapybara(float dt, bool planHome)
               (STAT_99_RATING - STAT_1_RATING),
           0.0F, 1.0F);
       using H = MatchTuning::KeeperHands;
-      const double reaction =
+      const double reaction = static_cast<double>(
           H::REACTION_SECONDS_POOR +
-          ((H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes);
+          ((H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes));
       // The situation "I'm the keeper" (step O4): his frame. Sweep a ball
       // going into his own goal (open once he has reacted to it), take a
       // team-mate's pass to him (open when it is his: the receive target
@@ -3337,9 +3337,9 @@ void MatchEngine::looseCommitStageCapybara(
             .committed = true,
             .committedAt = now,
             .lookUpAt =
-                now +
-                alongStatScale(player.derivedStat(DerivedStat::CONCENTRATION),
-                               STAT_DELAY_AT_1, STAT_DELAY_AT_99)};
+                now + static_cast<double>(alongStatScale(
+                          player.derivedStat(DerivedStat::CONCENTRATION),
+                          STAT_DELAY_AT_1, STAT_DELAY_AT_99))};
       }
       continue;
     }
@@ -3438,9 +3438,9 @@ void MatchEngine::lookUpLooseCapybara(
   commit.answerRight = right;
   // Both on the carrier and seeing each other, the call is at once (step
   // P6); else his Leadership's delay.
-  commit.callAt =
-      now + alongStatScale(player.derivedStat(DerivedStat::LEADERSHIP),
-                           STAT_DELAY_AT_1, STAT_DELAY_AT_99);
+  commit.callAt = now + static_cast<double>(alongStatScale(
+                            player.derivedStat(DerivedStat::LEADERSHIP),
+                            STAT_DELAY_AT_1, STAT_DELAY_AT_99));
   if (kind == CommitKindCapybara::PRESS &&
       pressCallAtOnceCapybara(index, partner, collect))
   {
@@ -4223,7 +4223,7 @@ void MatchEngine::planOvertakeCapybara(std::size_t slot)
   // under the clearance) before he gets there. He goes round, on the
   // shorter side that still wins the race and that nobody else is about to
   // run into; else he carries on (and bumps).
-  const auto metresAt = [this](PitchPoint point) { return asVector(point); };
+  const auto metresAt = [](PitchPoint point) { return asVector(point); };
   const auto lengthOf = [](Vector2F v)
   { return std::sqrt((v.x * v.x) + (v.y * v.y)); };
   const auto clearanceFor = [](const MatchPlayer& a, const MatchPlayer& b)
@@ -7704,18 +7704,19 @@ MatchEngine::BallAction MatchEngine::chooseBallActionCapybara(
     // The same comparisons as the branches below, in the same order.
     const float fromOwnGoal =
         pitch.fromOwnGoalLine(carrier.position, carrier.isHomeTeam);
-    const auto winner =
-        [fromOwnGoal](float pass, float shot, float carry, float shield)
+    const auto winner = [fromOwnGoal](float passValue, float shotValue,
+                                      float carryValue, float shieldValue)
     {
-      if (shot >= pass && shot >= carry && shot >= shield)
+      if (shotValue >= passValue && shotValue >= carryValue &&
+          shotValue >= shieldValue)
       {
         return ScenarioAction::SHOT;
       }
-      if (carry >= pass && carry >= shield)
+      if (carryValue >= passValue && carryValue >= shieldValue)
       {
         return ScenarioAction::CARRY;
       }
-      if (shield >= pass)
+      if (shieldValue >= passValue)
       {
         return fromOwnGoal < MatchTuning::Defending::CLEARANCE_WITHIN_METRES
                    ? ScenarioAction::CLEAR
@@ -9484,7 +9485,8 @@ float MatchEngine::pushMetresCapybara(const MatchPlayer& player,
   // touchlines.
   constexpr float EDGE_END_METRES = 1.05F;
   constexpr float EDGE_SIDE_METRES = 0.68F;
-  for (float along = shortest; along <= longest + EPSILON; along += STEP_METRES)
+  for (float along = shortest; along <= longest + EPSILON;  // NOSONAR
+       along += STEP_METRES)
   {
     const Vector2F point{.x = start.x + (direction.x * along),
                          .y = start.y + (direction.y * along)};

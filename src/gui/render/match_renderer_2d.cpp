@@ -1292,9 +1292,9 @@ void MatchRenderer2D::State::drawStadium()
                       0, edge);
   }
   const float line = std::max(1.0F, S::TECHNICAL_LINE_METRES * ppm);
-  const auto dashed = [&](float x0, float y0, float x1, float y1)
+  const auto dashed = [&](float fromX, float fromY, float toX, float toY)
   {
-    const float metres = std::hypot(x1 - x0, y1 - y0);
+    const float metres = std::hypot(toX - fromX, toY - fromY);
     const int dashes = std::max(
         1, static_cast<int>(metres / (2.0F * S::TECHNICAL_DASH_METRES)));
     for (int dash = 0; dash < dashes; ++dash)
@@ -1303,9 +1303,10 @@ void MatchRenderer2D::State::drawStadium()
           static_cast<float>(2 * dash) / static_cast<float>((2 * dashes) - 1);
       const float b = static_cast<float>((2 * dash) + 1) /
                       static_cast<float>((2 * dashes) - 1);
-      drawList->AddLine(screen(x0 + ((x1 - x0) * a), y0 + ((y1 - y0) * a)),
-                        screen(x0 + ((x1 - x0) * b), y0 + ((y1 - y0) * b)),
-                        S::TECHNICAL_LINE_COLOR, line);
+      drawList->AddLine(
+          screen(fromX + ((toX - fromX) * a), fromY + ((toY - fromY) * a)),
+          screen(fromX + ((toX - fromX) * b), fromY + ((toY - fromY) * b)),
+          S::TECHNICAL_LINE_COLOR, line);
     }
   };
   for (const MatchGround::Match::Rect& area :

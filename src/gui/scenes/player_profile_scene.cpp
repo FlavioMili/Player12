@@ -120,7 +120,7 @@ void rangeBar(const char* label, float estimate, float low, float high,
   const ImVec2 barMax(barMin.x + barWidth, barMin.y + barHeight);
   const auto at = [&](float value)
   { return barMin.x + barWidth * std::clamp(value / 100.0f, 0.0f, 1.0f); };
-  const ImVec4 color = Theme::ratingColor(estimate);
+  const ImVec4 color = Theme::ratingColor(static_cast<double>(estimate));
   drawList->AddRectFilled(barMin, barMax, Theme::toU32(palette.raised),
                           barHeight * 0.5f);
   drawList->AddRectFilled(ImVec2(at(low), barMin.y), ImVec2(at(high), barMax.y),
@@ -471,7 +471,8 @@ void PlayerProfileScene::renderHeader()
   UI::sectionLabel(overallLabel);
   {
     Theme::ScopedText display(Theme::Text::DISPLAY);
-    ImGui::TextColored(Theme::ratingColor(row.overall), "%s", overall.c_str());
+    ImGui::TextColored(Theme::ratingColor(static_cast<double>(row.overall)),
+                       "%s", overall.c_str());
   }
   if (scouted && !overall_range.empty())
   {

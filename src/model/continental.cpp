@@ -736,9 +736,9 @@ Round Continental::roundOf(uint8_t stage)
 
 uint8_t Continental::legOf(uint8_t stage)
 {
-  return roundOf(stage) == Round::LeaguePhase
-             ? 1
-             : static_cast<uint8_t>((stage - KNOCKOUT_STAGE_BASE) % 2 + 1);
+  return static_cast<uint8_t>(roundOf(stage) == Round::LeaguePhase
+                                  ? 1
+                                  : (stage - KNOCKOUT_STAGE_BASE) % 2 + 1);
 }
 
 const char* Continental::roundKey(Round round)

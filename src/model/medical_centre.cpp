@@ -433,8 +433,8 @@ void MedicalDesk::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
       if (log.days[slot] == 0) continue;
       sqlite3_bind_int64(stmt, 1, player_id);
       sqlite3_bind_int(stmt, 2, log.days[slot]);
-      sqlite3_bind_double(stmt, 3, log.load[slot]);
-      sqlite3_bind_double(stmt, 4, log.ratio[slot]);
+      sqlite3_bind_double(stmt, 3, static_cast<double>(log.load[slot]));
+      sqlite3_bind_double(stmt, 4, static_cast<double>(log.ratio[slot]));
       db.executeStep(stmt);
       sqlite3_reset(stmt);
     }

@@ -134,12 +134,11 @@ std::optional<std::size_t> MatchDetail::indexOf(PlayerID player) const
 
 std::vector<std::uint8_t> MatchDetail::encode() const
 {
-  std::vector<std::uint8_t> out;
+  std::vector<std::uint8_t> out{DETAIL_VERSION,
+                                static_cast<std::uint8_t>(T::GRID_COLUMNS),
+                                static_cast<std::uint8_t>(T::GRID_ROWS),
+                                static_cast<std::uint8_t>(T::BUCKETS)};
   out.reserve(64 + players.size() * 48 + links.size() * 3);
-  out.push_back(DETAIL_VERSION);
-  out.push_back(static_cast<std::uint8_t>(T::GRID_COLUMNS));
-  out.push_back(static_cast<std::uint8_t>(T::GRID_ROWS));
-  out.push_back(static_cast<std::uint8_t>(T::BUCKETS));
   putVarint(out, players.size());
   for (const DetailPlayer& line : players)
   {

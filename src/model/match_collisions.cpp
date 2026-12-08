@@ -304,11 +304,11 @@ void MatchEngine::collidePlayers(float dt)
     // Then the touchline's bodies (touchline plan stage 2) a player could
     // reach this step: their slots follow the players'.
     constexpr std::size_t MOST = 64;
-    std::array<MatchPlayer*, MOST> bodies{};
+    std::array<MatchPlayer*, MOST> colliders{};
     std::array<std::size_t, MOST> touchlineIndex{};
     for (std::size_t index = 0; index < playerCount; ++index)
     {
-      bodies[index] = &players[index];
+      colliders[index] = &players[index];
     }
     std::size_t count = playerCount;
     for (std::size_t index = 0; index < touchlineBodies.size() && count < MOST;
@@ -336,7 +336,7 @@ void MatchEngine::collidePlayers(float dt)
       {
         continue;
       }
-      bodies[count] = &touchlineBodies[index];
+      colliders[count] = &touchlineBodies[index];
       touchlineIndex[count] = index;
       ++count;
     }
@@ -345,7 +345,7 @@ void MatchEngine::collidePlayers(float dt)
     std::array<Path, MOST> paths{};
     for (std::size_t index = 0; index < count; ++index)
     {
-      const MatchPlayer& player = *bodies[index];
+      const MatchPlayer& player = *colliders[index];
       Path& path = paths[index];
       if (onLine(index))
       {
@@ -483,7 +483,7 @@ void MatchEngine::collidePlayers(float dt)
       const bool bothPlayers = !onLine(firstIndex) && !onLine(secondIndex);
       for (std::size_t side = 0; side < 2; ++side)
       {
-        MatchPlayer& player = *bodies[indices[side]];
+        MatchPlayer& player = *colliders[indices[side]];
         CollisionSide& entry = record.sides[side];
         entry.player = (player.player != nullptr) ? player.player->getId() : 0;
         entry.jolt = jolts[side];
@@ -511,7 +511,8 @@ void MatchEngine::collidePlayers(float dt)
                                      .y = otherAfter.y - jolts[otherSide].y};
           ++stats.collisionKnocksBySituation[knockSituation(
               indices[side], indices[otherSide], before, otherBefore,
-              scaled(add(oneAt, twoAt), 0.5F), getSimulatedSeconds() + now)];
+              scaled(add(oneAt, twoAt), 0.5F),
+              getSimulatedSeconds() + static_cast<double>(now))];
           ++stats.collisionKnocksByIntent[static_cast<std::size_t>(
               player.intent)];
           // A chase for a loose ball in it: what the other was doing.
@@ -602,7 +603,8 @@ void MatchEngine::collidePlayers(float dt)
       {
         players[indices[side]].lastContactSlot =
             static_cast<std::int8_t>(indices[1 - side]);
-        players[indices[side]].lastContactAt = getSimulatedSeconds() + now;
+        players[indices[side]].lastContactAt =
+            getSimulatedSeconds() + static_cast<double>(now);
       }
       lastCollisions.push_back(record);
       ++stats.collisions;
@@ -625,7 +627,7 @@ void MatchEngine::collidePlayers(float dt)
       {
         continue;
       }
-      MatchPlayer& player = *bodies[index];
+      MatchPlayer& player = *colliders[index];
       const PitchPoint end = asPoint(at(index, dt));
       player.position = moveBody(player.position, end);
       player.velocity = paths[index].velocity;
@@ -651,8 +653,8 @@ void MatchEngine::collidePlayers(float dt)
         {
           continue;
         }
-        MatchPlayer& one = *bodies[first];
-        MatchPlayer& two = *bodies[second];
+        MatchPlayer& one = *colliders[first];
+        MatchPlayer& two = *colliders[second];
         const Vector2F gap = two.position - one.position;
         const float apart = length(gap);
         const float overlap = MatchTuning::Body::DIAMETER_METRES - apart;
@@ -696,7 +698,7 @@ struct LyingBody
   float half = 0.0F;
 };
 
-LyingBody lyingBody(const MatchPitch& pitch, const MatchPlayer& player)
+LyingBody lyingBody(const MatchPitch& /*pitch*/, const MatchPlayer& player)
 {
   const Vector2F along{.x = std::cos(player.lyingAngle),
                        .y = std::sin(player.lyingAngle)};

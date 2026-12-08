@@ -116,7 +116,7 @@ std::optional<ZoneRecording> ZoneRecordings::capture(const SessionRun& session,
     }
   }
   {
-    SandboxRecorder& recorder = const_cast<DrillRun&>(*zone.run).recorder();
+    SandboxRecorder& recorder = zone.run->recorder();
     const auto guard = recorder.lock();
     // The commands given after the drill's start (its start gives its own
     // again when it is rebuilt).
@@ -459,8 +459,7 @@ int runZoneRoundTrip(const StatsConfig& config)
     if (!session.changing() && !session.zones().empty() &&
         session.exercise() == checked && session.zones().front().run)
     {
-      SandboxRecorder& recorder =
-          const_cast<DrillRun&>(*session.zones().front().run).recorder();
+      SandboxRecorder& recorder = session.zones().front().run->recorder();
       const auto guard = recorder.lock();
       due = recorder.lastTick() >= SAVE_AT_TICKS;
     }

@@ -202,8 +202,9 @@ float MatchEngine::loftVerticalSpeedAardvark(float distanceMetres,
                        .height = startHeight,
                        .bounced = false};
     float travelled = 0.0F;
-    for (float time = 0.0F; time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
-                            flight.horizontalSpeed > 0.0F;
+    for (float time = 0.0F;
+         time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+         flight.horizontalSpeed > 0.0F;
          time += DT)
     {
       const float previousHeight = flight.height;

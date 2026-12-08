@@ -45,6 +45,20 @@ using namespace MatchEngineInternal;
 
 namespace
 {
+/** Stable sort of the first `count` of a small fixed array. std::sort's
+ * large-range path trips GCC's -Warray-bounds on arrays this short. */
+template <typename T, std::size_t N, typename Less>
+void insertionSort(std::array<T, N>& items, std::size_t count, Less less)
+{
+  for (std::size_t index = 1; index < count; ++index)
+  {
+    for (std::size_t at = index; at > 0 && less(items[at], items[at - 1]); --at)
+    {
+      std::swap(items[at], items[at - 1]);
+    }
+  }
+}
+
 // Arriving: a player at full effort slows at this share of his braking, the
 // average deceleration of a maximal stop from a sprint (about 4.2-5 m/s^2 in
 // team-sport athletes, Harper et al. 2020), against braking peaks of 6-8.
@@ -1328,7 +1342,6 @@ void MatchEngine::stumbleBinturong(MatchPlayer& player, float dt)
 void MatchEngine::fallenBinturong(MatchPlayer& player, float dt)
 {
   using C = MatchTuning::Collision;
-  using Pitch = MatchTuning::Pitch;
   player.downSeconds += dt;
   stats.collisionDownSeconds += dt;
   if (state == MatchState::PLAYING)
@@ -1445,7 +1458,6 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsBinturong(
     const std::uint8_t* slots, std::size_t count, float dt, bool walking)
 {
   using P = MatchTuning::Player;
-  using Pitch = MatchTuning::Pitch;
   constexpr float PI = std::numbers::pi_v<float>;
   // Positions are metres and facing angles true angles.
   planHeaderTurnBinturong();
@@ -1538,7 +1550,7 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsBinturong(
         static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
     const BallMotion saved = ballMotion();
     for (float seconds = TICK;
-         seconds <= MatchTuning::Aerial::JUMP_LOOKAHEAD_SECONDS;
+         seconds <= MatchTuning::Aerial::JUMP_LOOKAHEAD_SECONDS;  // NOSONAR
          seconds += TICK)
     {
       integrateBall(TICK);
@@ -3134,12 +3146,12 @@ void MatchEngine::reportContactBinturong(const MatchPlayer& player,
     StrikeContactStats::ByKind& tally =
         strikeContacts.byKind[static_cast<std::size_t>(request.strike)];
     ++tally.strikes;
-    tally.angleDifficulty += contact.angleDifficulty;
-    tally.weightDifficulty += contact.weightDifficulty;
+    tally.angleDifficulty += static_cast<double>(contact.angleDifficulty);
+    tally.weightDifficulty += static_cast<double>(contact.weightDifficulty);
     for (std::size_t index = 0; index < CONTACT_FACTOR_COUNT; ++index)
     {
       const float value = contact.factors[index].value;
-      tally.factorSum[index] += value;
+      tally.factorSum[index] += static_cast<double>(value);
       if (value >= 0.5F)
       {
         ++tally.factorMarked[index];
@@ -3154,10 +3166,12 @@ void MatchEngine::reportContactBinturong(const MatchPlayer& player,
     {
       ++tally.weightFailed;
     }
-    tally.angleErrorSum += std::abs(outcome.achievedTurn - contact.turn);
-    tally.weightErrorSum += outcome.actualSpeed - contact.intendedSpeed;
-    tally.elevationErrorSum +=
-        outcome.achievedElevation - contact.intendedElevation;
+    tally.angleErrorSum +=
+        static_cast<double>(std::abs(outcome.achievedTurn - contact.turn));
+    tally.weightErrorSum +=
+        static_cast<double>(outcome.actualSpeed - contact.intendedSpeed);
+    tally.elevationErrorSum += static_cast<double>(outcome.achievedElevation -
+                                                   contact.intendedElevation);
   }
 
   if (!wantsDetail())
@@ -4090,8 +4104,9 @@ std::pair<float, float> MatchEngine::fullPowerLoftBinturong(
     float x = 0.0F;
     float y = 0.0F;
     float heading = 0.0F;
-    for (float time = 0.0F; time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
-                            flight.horizontalSpeed > 0.0F;
+    for (float time = 0.0F;
+         time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+         flight.horizontalSpeed > 0.0F;
          time += DT)
     {
       const float previousHeight = flight.height;
@@ -4176,8 +4191,9 @@ MatchEngine::LoftFlight MatchEngine::flyLoftBinturong(float along, float up,
   float x = 0.0F;
   float y = 0.0F;
   float heading = 0.0F;
-  for (float time = 0.0F; time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
-                          flight.horizontalSpeed > 0.0F;
+  for (float time = 0.0F;
+       time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+       flight.horizontalSpeed > 0.0F;
        time += DT)
   {
     const float previousHeight = flight.height;
@@ -4624,8 +4640,9 @@ GoalLineCrossing predictGoalLineCrossing(const MatchEngine& engine,
   float x = 0.0F;
   float y = 0.0F;
   Vector2F way = heading;
-  for (float time = 0.0F; time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
-                          flight.horizontalSpeed > 0.0F;
+  for (float time = 0.0F;
+       time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+       flight.horizontalSpeed > 0.0F;
        time += DT)
   {
     const float previousHeight = flight.height;
@@ -4999,8 +5016,9 @@ void MatchEngine::diveGoalkeeperBinturong(MatchPlayer& keeper, float dt)
   using H = MatchTuning::KeeperHands;
   const double reacted =
       getPossessionState().pathSince +
-      (H::REACTION_SECONDS_POOR +
-       (H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes);
+      (static_cast<double>(
+          H::REACTION_SECONDS_POOR +
+          (H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes));
   if (now < reacted)
   {
     return;
@@ -5112,7 +5130,8 @@ void MatchEngine::planKeeperDiveBinturong(
   const float stretchSeconds =
       fullStretch * std::clamp(sideways / std::max(fullReach, EPSILON),
                                D::SHORTEST_STRETCH_SHARE, 1.0F);
-  dive.spareSeconds = static_cast<float>(ballThere - (from + stretchSeconds));
+  dive.spareSeconds = static_cast<float>(
+      ballThere - (from + static_cast<double>(stretchSeconds)));
   if (!forced || smotherBallThere)
   {
     const float rushed =
@@ -5231,8 +5250,8 @@ void MatchEngine::planKeeperDiveBinturong(
   dive.dropMetres = 0.0F;
   dive.fallSeconds = 0.0F;
   {
-    const KeeperDivePose pose =
-        keeperDivePoseBinturong(keeper, dive, from + stretchSeconds);
+    const KeeperDivePose pose = keeperDivePoseBinturong(
+        keeper, dive, from + static_cast<double>(stretchSeconds));
     const float torso = MatchTuning::Body::RADIUS_METRES;
     float drop =
         std::min({pose.hip.z - torso, pose.neck.z - torso, pose.top.z - torso,
@@ -5309,7 +5328,8 @@ void MatchEngine::planKeeperSmotherBinturong(MatchPlayer& keeper,
   }
   const float seconds =
       std::min(secondsFor(std::hypot(aim.x, aim.y)), fullStretch);
-  dive.spareSeconds = static_cast<float>(ballThere - (from + seconds));
+  dive.spareSeconds =
+      static_cast<float>(ballThere - (from + static_cast<double>(seconds)));
   // The miss, as his dive's (Reflexes; bigger when rushed), over the ground.
   const float rushed =
       std::clamp(1.0F - (dive.spareSeconds / K::RUSHED_SECONDS), 0.0F, 1.0F);
@@ -6008,10 +6028,12 @@ std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
                                      0.0F, 1.0F));
   // (A team-mate's pass: no leg; getting out of its way is his brain's,
   // later. Pass block plan.)
-  if (!legs.reacted && now >= getPossessionState().pathSince + reaction)
+  if (!legs.reacted &&
+      now >= getPossessionState().pathSince + static_cast<double>(reaction))
   {
     legs.reacted = true;
-    legs.legFrom = getPossessionState().pathSince + reaction;
+    legs.legFrom =
+        getPossessionState().pathSince + static_cast<double>(reaction);
     if (canPutLegOut)
     {
       planShotBlockBinturong(player, legs, start, end);
@@ -6098,10 +6120,12 @@ std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
     const float handReaction =
         H::REACTION_SECONDS_POOR +
         ((H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes);
-    if (!hands.reacted && now >= getPossessionState().pathSince + handReaction)
+    if (!hands.reacted && now >= getPossessionState().pathSince +
+                                     static_cast<double>(handReaction))
     {
       hands.reacted = true;
-      hands.from = getPossessionState().pathSince + handReaction;
+      hands.from =
+          getPossessionState().pathSince + static_cast<double>(handReaction);
       planKeeperHandsBinturong(player, hands, start, end,
                                {.x = base.x, .y = base.y});
     }
@@ -6162,10 +6186,9 @@ std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
   // The first surface along its path that it is coming into, against that
   // surface's own motion (a ball on its way out of one meets nothing
   // there).
-  std::sort(candidates.begin(),
-            candidates.begin() + static_cast<std::ptrdiff_t>(candidateCount),
-            [](const Candidate& a, const Candidate& b)
-            { return a.share < b.share; });
+  insertionSort(candidates, candidateCount,
+                [](const Candidate& a, const Candidate& b)
+                { return a.share < b.share; });
   const auto unit = [](Point3F v, Point3F fallback)
   {
     const float size = std::hypot(v.x, v.y, v.z);
@@ -6401,7 +6424,7 @@ std::optional<ShotBodyHit> MatchEngine::diveMeetsBallBinturong(
       met[count++] = {*share, index};
     }
   }
-  std::sort(met.begin(), met.begin() + static_cast<std::ptrdiff_t>(count));
+  insertionSort(met, count, [](const auto& a, const auto& b) { return a < b; });
   const Point3F ballVelocity =
       substepStretchSeconds > EPSILON
           ? Point3F{.x = (to.x - from.x) / substepStretchSeconds,
@@ -6509,10 +6532,10 @@ void MatchEngine::checkShotThroughTorsoBinturong(const MatchPlayer& player,
   for (int index = 0; index <= SAMPLES; ++index)
   {
     const float share = static_cast<float>(index) / SAMPLES;
-    const Point3F ball = along3(from, to, share);
-    const float x = ball.x - (first.x + (last.x - first.x) * share);
-    const float y = ball.y - (first.y + (last.y - first.y) * share);
-    if (ball.z < bottom || ball.z > top || std::hypot(x, y) > inside)
+    const Point3F ballAt = along3(from, to, share);
+    const float x = ballAt.x - (first.x + (last.x - first.x) * share);
+    const float y = ballAt.y - (first.y + (last.y - first.y) * share);
+    if (ballAt.z < bottom || ballAt.z > top || std::hypot(x, y) > inside)
     {
       continue;
     }
@@ -6953,8 +6976,8 @@ void MatchEngine::planShotBlockBinturong(const MatchPlayer& player,
   // Time to spare: the ball at its line's nearest point, less his leg
   // getting there; the less, the bigger his miss.
   const float needSeconds = legOutSeconds * outFrom(aim) / K::REACH_METRES;
-  legs.spareSeconds =
-      static_cast<float>(legs.ballThere - (legs.legFrom + needSeconds));
+  legs.spareSeconds = static_cast<float>(
+      legs.ballThere - (legs.legFrom + static_cast<double>(needSeconds)));
   const float rushed =
       std::clamp(1.0F - (legs.spareSeconds / K::RUSHED_SECONDS), 0.0F, 1.0F);
   legs.errorRadius =
@@ -7421,7 +7444,6 @@ bool MatchEngine::considerSmotherBinturong(MatchPlayer& keeper)
   // he still beats the attacker.
   using S = MatchTuning::KeeperSmother;
   using D = MatchTuning::KeeperDive;
-  using H = MatchTuning::KeeperHands;
   GoalkeeperControl& control = keepers[keeper.isHomeTeam ? 0 : 1];
   if (!keeper.isGoalkeeper || !active(keeper) || keeper.fallen ||
       keeper.airborne() || control.dive.active ||
@@ -7484,7 +7506,8 @@ bool MatchEngine::considerSmotherBinturong(MatchPlayer& keeper)
   std::optional<float> footFirst;
   std::optional<std::pair<float, Point3F>> diveFirst;
   Vector2F ballWay{};
-  for (float seconds = S::LOOK_STEP_SECONDS; seconds <= S::LOOK_SECONDS;
+  for (float seconds = S::LOOK_STEP_SECONDS;
+       seconds <= S::LOOK_SECONDS;  // NOSONAR
        seconds += S::LOOK_STEP_SECONDS)
   {
     integrateBall(S::LOOK_STEP_SECONDS);
@@ -7637,7 +7660,7 @@ std::optional<PitchPoint> MatchEngine::ownGoalThreatBinturong(
   std::optional<PitchPoint> meet;
   std::optional<PitchPoint> crossing;
   for (float seconds = G::OWN_GOAL_LOOK_STEP_SECONDS;
-       seconds <= G::OWN_GOAL_LOOK_SECONDS;
+       seconds <= G::OWN_GOAL_LOOK_SECONDS;  // NOSONAR
        seconds += G::OWN_GOAL_LOOK_STEP_SECONDS)
   {
     const PitchPoint before = ball.position;
@@ -7807,7 +7830,8 @@ void MatchEngine::planKeeperHandsBinturong(const MatchPlayer& player,
   hands.spareSeconds = static_cast<float>(
       ballThere -
       (hands.from +
-       seconds(hands.near, keeperHandReachBinturong(player, hands.near, aim))));
+       static_cast<double>(seconds(
+           hands.near, keeperHandReachBinturong(player, hands.near, aim)))));
   const float rushed =
       std::clamp(1.0F - (hands.spareSeconds / K::RUSHED_SECONDS), 0.0F, 1.0F);
   hands.errorRadius = (H::MISS_METRES_POOR +
@@ -8334,8 +8358,9 @@ float MatchEngine::landingPaceBinturong(float metres, float elevation,
                        .bounced = false,
                        .spin = {}};
     float gone = 0.0F;
-    for (float time = 0.0F; time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
-                            flight.horizontalSpeed > 0.0F && !flight.bounced;
+    for (float time = 0.0F;
+         time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+         flight.horizontalSpeed > 0.0F && !flight.bounced;
          time += DT)
     {
       gone += stepFlight(flight, DT);
@@ -9254,7 +9279,7 @@ void MatchEngine::planDribbleMeetBinturong(MatchPlayer& owner)
     atTop = std::pair{meet, 0.0F};
   }
   for (float elapsed = F::CHASE_STEP_SECONDS;
-       !atPace && elapsed <= F::CHASE_HORIZON_SECONDS + EPSILON;
+       !atPace && elapsed <= F::CHASE_HORIZON_SECONDS + EPSILON;  // NOSONAR
        elapsed += F::CHASE_STEP_SECONDS)
   {
     for (int step = 0; step < SUBSTEPS && flight.horizontalSpeed > 0.0F; ++step)
@@ -9320,11 +9345,11 @@ void MatchEngine::planDribbleMeetBinturong(MatchPlayer& owner)
   std::optional<float> pushed;
   if (out && aim.speed >= R::LOOSE_START_SPEED && intentPush)
   {
-    if (const std::optional<float> seconds =
+    if (const std::optional<float> touchSeconds =
             chooseTouchSeconds(owner, aim.speed, toEnd))
     {
-      pushed = choosePushMetres(owner, meet, *out, 0.0F, aim.speed, *seconds,
-                                toGoal);
+      pushed = choosePushMetres(owner, meet, *out, 0.0F, aim.speed,
+                                *touchSeconds, toGoal);
     }
   }
   ball.meetPush =
@@ -9788,7 +9813,7 @@ bool MatchEngine::turnedToPassBinturong(const MatchPlayer& player) const
   {
     return true;
   }
-  const auto metric = [this](float angle)
+  const auto metric = [](float angle)
   { return normalized({.x = std::cos(angle), .y = std::sin(angle)}); };
   const Vector2F body = metric(player.facingAngle);
   const Vector2F want = metric(*wanted);

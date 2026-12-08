@@ -851,7 +851,7 @@ void MainGameScene::renderKeyPlayersCard(float width, float height)
       ImGui::TableNextColumn();
       ImGui::TextColored(palette.muted, "%s", player.role.c_str());
       ImGui::TableNextColumn();
-      UI::ratingChip(player.overall);
+      UI::ratingChip(static_cast<double>(player.overall));
     }
     ImGui::EndTable();
   }

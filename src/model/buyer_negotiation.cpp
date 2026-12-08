@@ -537,11 +537,11 @@ double termsRefusalChance(PlayerStance stance)
     case WantsBiggerClub:
       return 0.0;
     case Open:
-      return B::TERMS_REFUSAL_OPEN;
+      return static_cast<double>(B::TERMS_REFUSAL_OPEN);
     case HappyHere:
-      return B::TERMS_REFUSAL_HAPPY;
+      return static_cast<double>(B::TERMS_REFUSAL_HAPPY);
     case Reluctant:
-      return B::TERMS_REFUSAL_RELUCTANT;
+      return static_cast<double>(B::TERMS_REFUSAL_RELUCTANT);
   }
   return 0.0;
 }

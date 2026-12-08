@@ -599,9 +599,10 @@ std::int64_t ScoutingSystem::estimatedValue(const Player& player,
 {
   // The market value model applied to the estimates, so neither the true
   // ability nor the true potential leaks into the value.
-  return static_cast<std::int64_t>(std::llround(
-      Player::valueFor(estimated_overall, estimated_potential, player.getAge(),
-                       static_cast<double>(player.getContractYears()))));
+  return static_cast<std::int64_t>(std::llround(Player::valueFor(
+      static_cast<double>(estimated_overall),
+      static_cast<double>(estimated_potential), player.getAge(),
+      static_cast<double>(player.getContractYears()))));
 }
 
 std::int64_t ScoutingSystem::estimatedFee(const Player& player,

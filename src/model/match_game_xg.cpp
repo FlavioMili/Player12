@@ -172,7 +172,8 @@ std::string GameXgTable::toJson() const
   nlohmann::json grid = nlohmann::json::array();
   for (const float value : values)
   {
-    grid.push_back(std::round(value * STORED_SCALE) / STORED_SCALE);
+    grid.push_back(std::round(static_cast<double>(value) * STORED_SCALE) /
+                   STORED_SCALE);
   }
   json["values"] = std::move(grid);
   nlohmann::json raw = nlohmann::json::array();
@@ -371,7 +372,8 @@ std::string GameXgLegTable::toJson() const
   nlohmann::json grid = nlohmann::json::array();
   for (const float value : values)
   {
-    grid.push_back(std::round(value * STORED_SCALE) / STORED_SCALE);
+    grid.push_back(std::round(static_cast<double>(value) * STORED_SCALE) /
+                   STORED_SCALE);
   }
   json["values"] = std::move(grid);
   json["shots"] = shots;

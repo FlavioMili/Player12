@@ -414,7 +414,6 @@ void MatchEngine::playControlledPass(MatchPlayer& carrier,
                                      MatchInputAction action)
 {
   using C = MatchTuning::Control;
-  using Pitch = MatchTuning::Pitch;
   const Vector2F aim = controlledAim(carrier);
   const bool through = action == MatchInputAction::THROUGH_BALL;
   const bool lofted = action == MatchInputAction::LOFTED_PASS;

@@ -1212,7 +1212,8 @@ void TechniqueBenchScene::renderResultTabs(float scale)
     {
       ImGui::SameLine(0, SandboxPageUI::PANEL_GAP * scale);
     }
-    if (Page::button(tabs.at(tab), view == tab, scale, boldFont))
+    if (Page::button(tabs.at(static_cast<std::size_t>(tab)), view == tab, scale,
+                     boldFont))
     {
       view = tab;
     }
@@ -1333,9 +1334,10 @@ void drawChartAxes(ImDrawList& draw, const ChartFrame& frame,
   {
     const std::string label = std::format("{:g}", skill);
     const ImVec2 labelSize = ImGui::CalcTextSize(label.c_str());
-    draw.AddText(ImVec2(frame.sx(skill) - (labelSize.x * CENTRE),
-                        frame.bottom + (SKILL_LABEL_GAP * scale)),
-                 TEXT_MUTED, label.c_str());
+    draw.AddText(
+        ImVec2(frame.sx(static_cast<double>(skill)) - (labelSize.x * CENTRE),
+               frame.bottom + (SKILL_LABEL_GAP * scale)),
+        TEXT_MUTED, label.c_str());
   }
   const ImVec2 axisSize = ImGui::CalcTextSize(axis.c_str());
   draw.AddText(ImVec2((frame.left + frame.right - axisSize.x) * CENTRE,
@@ -1472,7 +1474,7 @@ std::optional<ImVec2> TechniqueBenchScene::drawCurve(ImDrawList& draw,
     {
       continue;
     }
-    const ImVec2 at(frame.sx(skill), frame.sy(*value));
+    const ImVec2 at(frame.sx(static_cast<double>(skill)), frame.sy(*value));
     if (before && curve.faint)
     {
       dashedLine(draw, *before, at, withAlpha(colour, FAINT_ALPHA),
@@ -1582,8 +1584,8 @@ void TechniqueBenchScene::renderChart(ImVec2 size)
   }
   ChartFrame frame;
   frame.scale = scale;
-  frame.xMin = skills.front();
-  frame.xMax = skills.back();
+  frame.xMin = static_cast<double>(skills.front());
+  frame.xMax = static_cast<double>(skills.back());
   if (frame.xMax - frame.xMin < SAME_SKILL)
   {
     frame.xMin -= 1.0;
@@ -1652,9 +1654,10 @@ void TechniqueBenchScene::renderChart(ImVec2 size)
   if ((hover.test != nullptr) && hovering)
   {
     // A crosshair at the skill, and every number at the point.
-    draw.AddLine(ImVec2(frame.sx(hover.skill), frame.top),
-                 ImVec2(frame.sx(hover.skill), frame.bottom),
-                 IM_COL32(255, 255, 255, 60), 1.0F * scale);
+    draw.AddLine(
+        ImVec2(frame.sx(static_cast<double>(hover.skill)), frame.top),
+        ImVec2(frame.sx(static_cast<double>(hover.skill)), frame.bottom),
+        IM_COL32(255, 255, 255, 60), 1.0F * scale);
     chartTooltip(hover, clicked);
   }
 

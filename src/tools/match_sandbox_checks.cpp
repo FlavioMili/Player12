@@ -339,7 +339,7 @@ bool checkDrillSprint(const Team& home, const Team& away,
       "\nDrill sprint: 31.5 m in {:.1f} s ({}), same twice: {}, rewinds "
       "exactly: {}\n",
       static_cast<double>(first.first) *
-          MatchTuning::Timing::FIXED_STEP_SECONDS,
+          static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS),
       runner->getName(), first == second ? "yes" : "NO",
       rewound ? "yes" : "NO");
   return first.first > 0 && first == second && rewound;
@@ -723,7 +723,7 @@ struct HandshakeDerivedStats
         const float value = derivedPhysicalValue(stat, rating);
         valuesOk = valuesOk && value >= info.minValue && value <= info.maxValue;
       }
-      sums.at(index) += rating;
+      sums.at(index) += static_cast<double>(rating);
     }
     const float reach = player.derivedStat(DerivedStat::JUMPING_REACH);
     const float metres =
@@ -1125,9 +1125,10 @@ class FirstTouchTracker
     {
       ++setup->outcomes[1].started;
     }
-    setup->contactGapSum += ball.touchContactGap;
-    setup->angleErrorSum += std::abs(ball.touchAngleError);
-    setup->weightErrorSum += std::abs(ball.touchWeightError);
+    setup->contactGapSum += static_cast<double>(ball.touchContactGap);
+    setup->angleErrorSum += static_cast<double>(std::abs(ball.touchAngleError));
+    setup->weightErrorSum +=
+        static_cast<double>(std::abs(ball.touchWeightError));
     setup->angleFailed += ball.touchAngleFailed ? 1 : 0;
     setup->weightFailed += ball.touchWeightFailed ? 1 : 0;
     if (ball.touchKind == TouchIntent::Kind::INTO_STRIDE)
@@ -1182,7 +1183,7 @@ void runFirstTouchMatch(const std::vector<const Team*>& clubs,
                         const StatsConfig& config, TouchSetup& setup, int match)
 {
   const std::size_t pair = (static_cast<std::size_t>(match) * 2) % clubs.size();
-  const auto seed = static_cast<std::uint32_t>(TOUCH_SEED + match);
+  const std::uint32_t seed = TOUCH_SEED + static_cast<std::uint32_t>(match);
   auto engine =
       makeEngine(*clubs[pair], *clubs[(pair + 1) % clubs.size()], config, seed);
   for (const bool home : {true, false})
@@ -1461,7 +1462,7 @@ void runRestartMatch(const std::vector<const Team*>& clubs,
                      RestartTotals& totals)
 {
   const std::size_t pair = (static_cast<std::size_t>(match) * 2) % clubs.size();
-  const auto seed = static_cast<std::uint32_t>(TOUCH_SEED + match);
+  const std::uint32_t seed = TOUCH_SEED + static_cast<std::uint32_t>(match);
   auto engine =
       makeEngine(*clubs[pair], *clubs[(pair + 1) % clubs.size()], config, seed);
   for (const bool home : {true, false})
@@ -1530,8 +1531,9 @@ bool reportRestartVersion(OutOfPlayId version, const RestartTotals& totals)
       version == OutOfPlayId::AARDVARK ? "Aardvark" : "Binturong",
       totals.finished, RESTART_MATCHES, byRestart, all.kicked,
       100.0 * all.turned / kicked, 100.0 * all.outOfTime / kicked,
-      all.secondsSum / kicked, totals.longest, all.gapSum / kicked, all.gapMax,
-      all.outsideComfort, all.inDeadZone, good ? "" : "  <- FAIL");
+      static_cast<double>(all.secondsSum) / kicked, totals.longest,
+      static_cast<double>(all.gapSum) / kicked, all.gapMax, all.outsideComfort,
+      all.inDeadZone, good ? "" : "  <- FAIL");
   return good;
 }
 }  // namespace
@@ -2533,11 +2535,13 @@ class CollisionTrace
     if (m.givingWayTo >= 0)
     {
       yielding = std::format(" · GIVING WAY to {} (held to {:.1f} m/s)",
-                             nameOf(m.givingWayTo), m.giveWaySpeed);
+                             nameOf(static_cast<std::size_t>(m.givingWayTo)),
+                             m.giveWaySpeed);
     }
     else if (m.rightOver >= 0)
     {
-      yielding = std::format(" · right of way over {}", nameOf(m.rightOver));
+      yielding = std::format(" · right of way over {}",
+                             nameOf(static_cast<std::size_t>(m.rightOver)));
     }
     return std::format(
         "{:.1f} m/s course {:.0f} · {} · target {:.1f} m{} · {}{}{}", speed,
@@ -2548,11 +2552,14 @@ class CollisionTrace
                           std::hypot(heading.x - here.x, heading.y - here.y))
             : std::string(),
         m.roundOf >= 0
-            ? std::format("going round {} on his {}", nameOf(m.roundOf),
+            ? std::format("going round {} on his {}",
+                          nameOf(static_cast<std::size_t>(m.roundOf)),
                           m.roundSide > 0 ? "left" : "right")
             : std::string("not going round"),
-        m.blockedBy >= 0 ? std::format(" (blocked by {})", nameOf(m.blockedBy))
-                         : std::string(),
+        m.blockedBy >= 0
+            ? std::format(" (blocked by {})",
+                          nameOf(static_cast<std::size_t>(m.blockedBy)))
+            : std::string(),
         yielding);
   }
 
@@ -2642,7 +2649,7 @@ int runMatchTrace(GameController& controller, double seconds, int cases,
          engine->getState() != MatchState::FULL_TIME)
   {
     engine->advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
-    now += MatchTuning::Timing::FIXED_STEP_SECONDS;
+    now += static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
     shown += trace.step(now);
   }
   std::println("\n{} cases in {:.0f} s", shown, now);

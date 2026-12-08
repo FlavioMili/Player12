@@ -1008,7 +1008,7 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               sqlite3_bind_int(row, 6, record.team_id);
               sqlite3_bind_int(row, 7, record.opponent_id);
               bindText(row, 8, record.name);
-              sqlite3_bind_double(row, 9, record.value);
+              sqlite3_bind_double(row, 9, static_cast<double>(record.value));
               sqlite3_bind_int(row, 10, record.count);
               sqlite3_bind_int(row, 11, record.slot);
               bindText(row, 12,
@@ -1035,7 +1035,8 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
                 sqlite3_bind_int(row, 7, tally.goals);
                 sqlite3_bind_int(row, 8, tally.assists);
                 sqlite3_bind_int(row, 9, tally.clean_sheets);
-                sqlite3_bind_double(row, 10, tally.rating_total);
+                sqlite3_bind_double(row, 10,
+                                    static_cast<double>(tally.rating_total));
                 sqlite3_bind_int(row, 11, tally.rated);
               });
   };
@@ -1055,8 +1056,9 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
                 sqlite3_bind_int(row, 2, club.team_id);
                 sqlite3_bind_int(row, 3, static_cast<int>(club.league_id));
                 sqlite3_bind_int(row, 4, club.matches);
-                sqlite3_bind_double(row, 5, club.points);
-                sqlite3_bind_double(row, 6, club.expected_points);
+                sqlite3_bind_double(row, 5, static_cast<double>(club.points));
+                sqlite3_bind_double(row, 6,
+                                    static_cast<double>(club.expected_points));
                 sqlite3_bind_int(row, 7, club.goals_for);
                 sqlite3_bind_int(row, 8, club.goals_against);
               });
@@ -1077,6 +1079,6 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
         sqlite3_bind_int(row, 4, goal.team_id);
         sqlite3_bind_int(row, 5, goal.opponent_id);
         sqlite3_bind_int(row, 6, goal.minute);
-        sqlite3_bind_double(row, 7, goal.score);
+        sqlite3_bind_double(row, 7, static_cast<double>(goal.score));
       });
 }

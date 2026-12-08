@@ -467,10 +467,10 @@ void ReservesScene::renderTable(const char* id, const std::vector<Row>& rows,
             ImGui::TextUnformatted(row.ability.c_str());
             break;
           case Cell::POTENTIAL:
-            ImGui::TextColored(
-                Theme::ratingColor(0.5f * (view.estimate.potential_low +
-                                           view.estimate.potential_high)),
-                "%s", row.potential.c_str());
+            ImGui::TextColored(Theme::ratingColor(static_cast<double>(
+                                   0.5f * (view.estimate.potential_low +
+                                           view.estimate.potential_high))),
+                               "%s", row.potential.c_str());
             break;
           case Cell::CONTRACT:
             ImGui::TextColored(

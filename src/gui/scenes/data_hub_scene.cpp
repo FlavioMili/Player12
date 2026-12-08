@@ -922,7 +922,7 @@ void DataHubScene::renderPlayers()
       {
         if (s.rated_matches > 0)
         {
-          UI::ratingChip(s.average_rating);
+          UI::ratingChip(static_cast<double>(s.average_rating));
         }
         else
         {

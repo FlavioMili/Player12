@@ -565,7 +565,7 @@ void ScoutingScene::renderReports()
       if (ImGui::IsItemHovered())
         ImGui::SetTooltip("%s", LOC(scoutGradeKey(report.grade)));
       ImGui::TableNextColumn();
-      UI::ratingChip(report.overall);
+      UI::ratingChip(static_cast<double>(report.overall));
       ImGui::TableNextColumn();
       ImGui::TextUnformatted(line.potential_text.c_str());
       ImGui::TableNextColumn();
@@ -747,7 +747,7 @@ void ScoutingScene::renderPlayerTable(const char* id,
       if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
       if (UI::cell(mask, 4))
       {
-        UI::ratingChip(row.overall);
+        UI::ratingChip(static_cast<double>(row.overall));
         if (ImGui::IsItemHovered())
           ImGui::SetTooltip("%s", fmt::sprintf(LOC("SCOUTING_ESTIMATE_HINT"),
                                                line.ability_range.c_str())
@@ -828,7 +828,7 @@ void ScoutingScene::renderComparison()
     ImGui::TableNextColumn();
     if (row.own_best_id != 0)
     {
-      UI::ratingChip(row.own_best_overall);
+      UI::ratingChip(static_cast<double>(row.own_best_overall));
       ImGui::SameLine();
       if (UI::link(line.own_name.c_str(), "own"))
         Navigation::openPlayer(guiView, row.own_best_id);
@@ -840,7 +840,7 @@ void ScoutingScene::renderComparison()
     ImGui::TableNextColumn();
     if (row.candidate_id != 0)
     {
-      UI::ratingChip(row.candidate_overall);
+      UI::ratingChip(static_cast<double>(row.candidate_overall));
       ImGui::SameLine();
       if (UI::link(line.candidate_name.c_str(), "candidate"))
         Navigation::openPlayer(guiView, row.candidate_id);

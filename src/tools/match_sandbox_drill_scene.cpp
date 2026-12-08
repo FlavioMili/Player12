@@ -428,9 +428,9 @@ void DrillScene::renderPanel(float width)
       status = "Finished";
     }
     ImGui::TextUnformatted(
-        std::format(
-            "{} / {:.1f} s", status,
-            static_cast<double>(run->engine().getTimedDrillSteps()) * STEP)
+        std::format("{} / {:.1f} s", status,
+                    static_cast<double>(run->engine().getTimedDrillSteps()) *
+                        static_cast<double>(STEP))
             .c_str());
     ImGui::PushTextWrapPos(0.0F);
     // A line that starts PASS or FAIL (after OUTCOME, if it is one) is

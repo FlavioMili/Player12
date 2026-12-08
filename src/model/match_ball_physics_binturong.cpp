@@ -302,7 +302,7 @@ float MatchEngine::curlAngleBinturong(float distanceMetres, float along,
                      .spin = spin};
   CurlPath path;
   for (float time = 0.0F;
-       time < 2.0F * MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
+       time < 2.0F * MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
        flight.horizontalSpeed > 0.0F && path.out() < distanceMetres;
        time += DT)
   {
@@ -331,8 +331,9 @@ float MatchEngine::loftVerticalSpeedBinturong(float distanceMetres,
                        .bounced = false,
                        .spin = spin};
     CurlPath path;
-    for (float time = 0.0F; time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&
-                            flight.horizontalSpeed > 0.0F;
+    for (float time = 0.0F;
+         time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+         flight.horizontalSpeed > 0.0F;
          time += DT)
     {
       const float previousHeight = flight.height;

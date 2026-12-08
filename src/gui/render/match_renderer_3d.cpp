@@ -4034,17 +4034,17 @@ void MatchRenderer3D::State::addKit(const MatchRenderSnapshot& snapshot)
     }
     const auto ring = [&](float radius, float height)
     {
-      std::array<Vec3, SIDES> points{};
+      std::array<Vec3, SIDES> corners{};
       for (std::size_t side = 0; side < SIDES; ++side)
       {
         const float angle = TWO_PI * static_cast<float>(side) / SIDES;
-        points[side] =
+        corners[side] =
             base +
             Vec3{.x = std::cos(angle), .y = std::sin(angle), .z = 0.0F} *
                 radius +
             UP * height;
       }
-      return points;
+      return corners;
     };
     const float shoulder = shape.height - shape.radius;
     addPrism(ring(shape.radius, 0.0F), ring(shape.radius, shoulder),

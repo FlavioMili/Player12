@@ -60,7 +60,7 @@ void MatchEngine::observePlanJitter(bool scheduled)
       MovementJitterStats::ByIntent& bucket =
           side.byIntent[static_cast<std::size_t>(player.intent)];
       ++bucket.refreshes;
-      bucket.targetMoveMetres += moved;
+      bucket.targetMoveMetres += static_cast<double>(moved);
       if (moved > MOVE_METRES)
       {
         ++bucket.moves;
@@ -83,7 +83,7 @@ void MatchEngine::observePlanJitter(bool scheduled)
     else
     {
       ++side.eventRefreshes;
-      side.eventTargetMoveMetres += moved;
+      side.eventTargetMoveMetres += static_cast<double>(moved);
     }
     if (switched)
     {
@@ -132,7 +132,7 @@ void MatchEngine::observeRunJitter(float dt)
       continue;
     }
     MovementJitterStats& side = movementJitter[player.isHomeTeam ? 0 : 1];
-    side.playerSeconds += dt;
+    side.playerSeconds += static_cast<double>(dt);
     // Speed surging: rising then falling (or back) while running.
     constexpr float SURGE_SPEED = 2.0F;
     constexpr float SURGE_ACCELERATION = 0.5F;
@@ -142,8 +142,8 @@ void MatchEngine::observeRunJitter(float dt)
     if (speedNow > SURGE_SPEED)
     {
       auto& job = side.byIntent[static_cast<std::size_t>(player.intent)];
-      side.runningSeconds += dt;
-      job.runningSeconds += dt;
+      side.runningSeconds += static_cast<double>(dt);
+      job.runningSeconds += static_cast<double>(dt);
       if (std::abs(speedChange) > SURGE_ACCELERATION * dt)
       {
         const std::int8_t trend = speedChange > 0.0F ? 1 : -1;
@@ -159,12 +159,14 @@ void MatchEngine::observeRunJitter(float dt)
     {
       track.speedTrend = 0;
     }
-    track.windowPath += length(player.position - track.lastPosition);
+    track.windowPath +=
+        static_cast<double>(length(player.position - track.lastPosition));
     track.lastPosition = player.position;
     if (windowEnds)
     {
       side.pathMetres += track.windowPath;
-      side.netMetres += length(player.position - track.windowStart);
+      side.netMetres +=
+          static_cast<double>(length(player.position - track.windowStart));
       track.windowStart = player.position;
       track.windowPath = 0.0;
     }

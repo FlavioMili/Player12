@@ -4967,7 +4967,7 @@ class MatchEngine
   /** A Binturong keeper's blind penalty guess (goalkeeper plan step 9),
    * made as the taker sets off for a strike at `strikeAt` (simulated s):
    * a side, low or high, pushed off around the strike; or he stays. */
-  void planPenaltyDiveBinturong(MatchPlayer& keeper, double strikeAt);
+  void planPenaltyDiveBinturong(MatchPlayer& keeper, double strikeSeconds);
   /** An in-match penalty's strike, once the taker has set off (step 9). */
   std::optional<double> penaltyStrikeAt;
   /** Where each keeper (index 0 home) goes to claim a high ball, when he

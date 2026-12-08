@@ -61,7 +61,7 @@ constexpr int DEFAULT_TACTIC_SEEDS = 200;
 constexpr float DEFAULT_RATING = 65.0F;
 constexpr float SPREAD_MIN_RATING = 55.0F;
 constexpr float SPREAD_MAX_RATING = 80.0F;
-constexpr int PRIORITY_INCREMENT = 10;
+[[maybe_unused]] constexpr int PRIORITY_INCREMENT = 10;
 constexpr double TWO_POW_32 = 4294967296.0;
 constexpr std::uint64_t SPREAD_SALT = 0x5EED5EEDULL;
 
@@ -1082,11 +1082,12 @@ int runDrillMode(int argc, char** argv)
     {
       // A goal at each end of the --pitch training pitch (plan section 19).
       std::optional<GoalKind> kind;
-      for (int index = 0; index <= static_cast<int>(GoalKind::POP_UP); ++index)
+      for (int kindIndex = 0; kindIndex <= static_cast<int>(GoalKind::POP_UP);
+           ++kindIndex)
       {
-        if (value == goalKindName(static_cast<GoalKind>(index)))
+        if (value == goalKindName(static_cast<GoalKind>(kindIndex)))
         {
-          kind = static_cast<GoalKind>(index);
+          kind = static_cast<GoalKind>(kindIndex);
         }
       }
       if (!kind)
@@ -1396,7 +1397,7 @@ int main(int argc, char** argv)
 
 #if !defined(_WIN32)
   // Batch runs share the machine: stay below interactive work.
-  (void)nice(PRIORITY_INCREMENT);
+  [[maybe_unused]] const int niceness = nice(PRIORITY_INCREMENT);
 #endif
 
   try

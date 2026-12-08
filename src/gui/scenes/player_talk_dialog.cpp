@@ -288,7 +288,8 @@ void PlayerTalkDialog::renderHeader() const
   const float labelWidth = std::min(scaled(METER_LABEL_WIDTH),
                                     ImGui::GetContentRegionAvail().x * 0.4f);
   UI::meter(LOC("TALK_MORALE"), morale / 100.0f, labelWidth,
-            Theme::ratingColor(morale), morale_text.c_str());
+            Theme::ratingColor(static_cast<double>(morale)),
+            morale_text.c_str());
   UI::meter(LOC("TALK_TRUST"), (trust + 100.0f) / 200.0f, labelWidth,
             trust >= 0.0f ? palette.info : palette.warning, trust_text.c_str());
 
