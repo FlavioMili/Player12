@@ -27,6 +27,10 @@
 #include "model/player.h"
 #include "model/team.h"
 
+#ifndef FM_TEST_TIMEOUT_SCALE
+#define FM_TEST_TIMEOUT_SCALE 1
+#endif
+
 namespace
 {
 StatsConfig createStatsConfig()
@@ -373,8 +377,7 @@ CalibrationTotals runCalibration(const Team& home, const Team& away,
     engine.simulateToEnd(fidelity);
     accumulate(totals, engine);
   }
-  totals.seconds =
-      static_cast<double>(std::clock() - started) / CLOCKS_PER_SEC;
+  totals.seconds = static_cast<double>(std::clock() - started) / CLOCKS_PER_SEC;
   return totals;
 }
 
@@ -621,7 +624,8 @@ TEST(MatchEngineCalibration, HeadlessSeasonMatchesRealisticBands)
   // The stronger side wins most games wherever it plays.
   EXPECT_GT(strongHome.homeWins, strongHome.awayWins * 2);
   EXPECT_GT(weakHome.awayWins, weakHome.homeWins * 2);
-  EXPECT_LT(equal.seconds / equal.matches, 0.2) << "a match must stay fast";
+  EXPECT_LT(equal.seconds / equal.matches, 0.2 * FM_TEST_TIMEOUT_SCALE)
+      << "a match must stay fast";
 }
 
 // A weaker league is not a shooting gallery: poorer finishing makes games
