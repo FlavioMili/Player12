@@ -157,7 +157,7 @@ void addTies(Calendar& calendar, const GameData& gamedata,
              const GameDateValue& date, LeagueID cup_id, uint8_t stage,
              const GameDateValue& after)
 {
-  PortableRandom::shuffle(rng, std::span(participants));
+  PortableRandom::shuffle(rng, std::span(participants));  // NOSONAR: seeded
   struct Tie
   {
     TeamID home_id;
@@ -441,7 +441,7 @@ void Competitions::scheduleCupFirstRounds(Calendar& calendar,
       std::vector<TeamID> teams =
           gamedata.getLeagues().at(*league).getTeamIDs();
       std::ranges::sort(teams);
-      PortableRandom::shuffle(rng, std::span(teams));
+      PortableRandom::shuffle(rng, std::span(teams));  // NOSONAR: seeded
       const size_t wanted = first_round_ties * 2 - participants.size();
       teams.resize(std::min(wanted, teams.size()));
       participants.insert(participants.end(), teams.begin(), teams.end());

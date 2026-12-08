@@ -784,7 +784,7 @@ void NationalTeams::planQualifiers(uint16_t season_year, uint16_t finals_year,
           nations.begin() + static_cast<std::ptrdiff_t>(first),
           nations.begin() + static_cast<std::ptrdiff_t>(
                                 std::min(first + group_count, nations.size())));
-      PortableRandom::shuffle(rng, std::span(pot));
+      PortableRandom::shuffle(rng, std::span(pot));  // NOSONAR: seeded
       for (size_t i = 0; i < pot.size(); ++i)
         drawn[i].members.push_back(pot[i]);
     }
@@ -822,7 +822,7 @@ void NationalTeams::planNationsLeague(uint16_t season_year,
   std::mt19937 rng(Competitions::mixSeed(season_year, 0x4E4C, GROUP_DRAW_SALT));
   for (Group& group : drawn)
   {
-    PortableRandom::shuffle(rng, std::span(group.members));
+    PortableRandom::shuffle(rng, std::span(group.members));  // NOSONAR: seeded
     scheduleGroup(group, slots, false);
     groups.push_back(group);
   }
@@ -970,7 +970,7 @@ void NationalTeams::announceWindow(const GameDateValue& today,
     const auto pairUp =
         [&](std::vector<Language>& nations, std::vector<Language>* rest)
     {
-      PortableRandom::shuffle(rng, std::span(nations));
+      PortableRandom::shuffle(rng, std::span(nations));  // NOSONAR: seeded
       size_t i = 0;
       for (; i + 1 < nations.size(); i += 2)
       {
