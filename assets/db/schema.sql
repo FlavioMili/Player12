@@ -404,7 +404,8 @@ CREATE TABLE IF NOT EXISTS PlayerTraining (
   acute REAL NOT NULL DEFAULT 0,    -- 7-day load
   chronic REAL NOT NULL DEFAULT 0,  -- 28-day load
   pending REAL NOT NULL DEFAULT 0,  -- load of the current day
-  trend REAL NOT NULL DEFAULT 0     -- smoothed weekly overall change
+  trend REAL NOT NULL DEFAULT 0,    -- smoothed weekly overall change
+  history TEXT NOT NULL DEFAULT ''  -- monthly overall, comma separated
 );
 
 -- Transfer market: every completed move, oldest first (append-only)

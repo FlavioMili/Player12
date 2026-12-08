@@ -53,7 +53,9 @@ class TrainingScene : public ManagementScene
     float trend = 0.0f;
     TrainingFocus focus = TrainingFocus::None;
     bool injured = false;
-    bool veteran = false; /*!< Old enough to decline at the season end. */
+    bool veteran = false;       /*!< Old enough to decline at the season end. */
+    std::vector<float> history; /*!< Monthly overall, ending today. */
+    std::string history_text;   /*!< "First → now", for the tooltip. */
     std::string condition_text;
     std::string ratio_text;
   };

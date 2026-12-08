@@ -83,6 +83,17 @@ std::string encodeTactic(const TacticSnapshot& tactic)
   return text;
 }
 
+std::string encodeHistory(const std::vector<float>& history)
+{
+  std::string text;
+  for (const float overall : history)
+  {
+    if (!text.empty()) text += ',';
+    text += std::format("{:.2f}", overall);
+  }
+  return text;
+}
+
 TacticSnapshot decodeTactic(const std::string& text)
 {
   TacticSnapshot tactic;
@@ -146,7 +157,7 @@ TrainingRepository::loadPlayers() const
 {
   std::unordered_map<PlayerID, PlayerTrainingState> players;
   sqlite3_stmt* stmt = db_conn->prepareStatement(
-      "SELECT player_id, focus, acute, chronic, pending, trend FROM "
+      "SELECT player_id, focus, acute, chronic, pending, trend, history FROM "
       "PlayerTraining;");
   while (sqlite3_step(stmt) == SQLITE_ROW)
   {
@@ -158,6 +169,7 @@ TrainingRepository::loadPlayers() const
     state.chronic = static_cast<float>(sqlite3_column_double(stmt, 3));
     state.pending = static_cast<float>(sqlite3_column_double(stmt, 4));
     state.trend = static_cast<float>(sqlite3_column_double(stmt, 5));
+    state.history = parseNumbers(columnText(stmt, 6));
     players.try_emplace(static_cast<PlayerID>(sqlite3_column_int64(stmt, 0)),
                         state);
   }
@@ -263,12 +275,13 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
     double chronic = 0.0;
     double pending = 0.0;
     double trend = 0.0;
+    std::string history;
     bool seen = false;
   };
   std::unordered_map<PlayerID, StoredPlayer> stored_players;
   stored_players.reserve(registry.players().size());
   select = db_conn->prepareStatement(
-      "SELECT player_id, focus, acute, chronic, pending, trend FROM "
+      "SELECT player_id, focus, acute, chronic, pending, trend, history FROM "
       "PlayerTraining;");
   while (sqlite3_step(select) == SQLITE_ROW)
   {
@@ -277,15 +290,16 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
         StoredPlayer{
             sqlite3_column_int(select, 1), sqlite3_column_double(select, 2),
             sqlite3_column_double(select, 3), sqlite3_column_double(select, 4),
-            sqlite3_column_double(select, 5), false});
+            sqlite3_column_double(select, 5), columnText(select, 6), false});
   }
   sqlite3_finalize(select);
 
   sqlite3_stmt* player_stmt = db_conn->prepareStatement(
       "INSERT OR REPLACE INTO PlayerTraining (player_id, focus, acute, "
-      "chronic, pending, trend) VALUES (?, ?, ?, ?, ?, ?);");
+      "chronic, pending, trend, history) VALUES (?, ?, ?, ?, ?, ?, ?);");
   for (const auto& [player_id, state] : registry.players())
   {
+    const std::string history = encodeHistory(state.history);
     if (const auto found = stored_players.find(player_id);
         found != stored_players.end())
     {
@@ -295,7 +309,8 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
           row.acute == static_cast<double>(state.acute) &&
           row.chronic == static_cast<double>(state.chronic) &&
           row.pending == static_cast<double>(state.pending) &&
-          row.trend == static_cast<double>(state.trend))
+          row.trend == static_cast<double>(state.trend) &&
+          row.history == history)
         continue;
     }
     sqlite3_bind_int64(player_stmt, 1, player_id);
@@ -305,6 +320,7 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
     sqlite3_bind_double(player_stmt, 4, static_cast<double>(state.chronic));
     sqlite3_bind_double(player_stmt, 5, static_cast<double>(state.pending));
     sqlite3_bind_double(player_stmt, 6, static_cast<double>(state.trend));
+    sqlite3_bind_text(player_stmt, 7, history.c_str(), -1, SQLITE_TRANSIENT);
     db_conn->executeStep(player_stmt);
     sqlite3_reset(player_stmt);
   }

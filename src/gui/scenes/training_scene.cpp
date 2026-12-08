@@ -43,6 +43,7 @@ enum Column : int
   WORKLOAD,
   RISK,
   TREND,
+  PROGRESS,
   FOCUS,
   COLUMN_COUNT
 };
@@ -61,6 +62,8 @@ const std::array<UI::Column, COLUMN_COUNT>& playerColumns()
       {"TRAINING_COL_WORKLOAD", 76.0f, 3, ImGuiTableColumnFlags_None, WORKLOAD},
       {"TRAINING_COL_RISK", 84.0f, 2, ImGuiTableColumnFlags_None, RISK},
       {"TRAINING_COL_TREND", 52.0f, 3, ImGuiTableColumnFlags_None, TREND},
+      {"TRAINING_COL_PROGRESS", 96.0f, 3, ImGuiTableColumnFlags_NoSort,
+       PROGRESS},
       {"TRAINING_COL_FOCUS", 180.0f, 0, ImGuiTableColumnFlags_None, FOCUS},
   }};
   return columns;
@@ -197,6 +200,11 @@ void TrainingScene::refresh()
     row.risk = workload.risk;
     row.trend = workload.trend;
     row.focus = workload.focus;
+    row.history = workload.history;
+    row.history.push_back(
+        static_cast<float>(player.getOverall(controller.getStatsConfig())));
+    row.history_text =
+        std::format("{:.1f} → {:.1f}", row.history.front(), row.history.back());
     row.injured = !player.isAvailable();
     row.veteran = row.age >= VETERAN_AGE && row.trend < TREND_UP;
     row.condition_text = std::format("{:.0f}", row.condition);
@@ -652,6 +660,27 @@ void TrainingScene::renderPlayers()
           ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
                                ImGui::GetStyle().FramePadding.y);
           trendArrow(row.trend, row.veteran);
+        }
+        if (UI::cell(mask, PROGRESS))
+        {
+          ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
+                               ImGui::GetStyle().FramePadding.y);
+          // One point is only today: nothing to compare with yet.
+          if (row.history.size() >= 2)
+          {
+            UI::sparkline("##progress", row.history,
+                          ImVec2(ImGui::GetContentRegionAvail().x,
+                                 ImGui::GetTextLineHeight()),
+                          row.history.back() >= row.history.front()
+                              ? palette.positive
+                              : palette.negative);
+            if (ImGui::IsItemHovered())
+              ImGui::SetTooltip("%s", row.history_text.c_str());
+          }
+          else
+          {
+            ImGui::TextColored(palette.faint, "–");
+          }
         }
         ImGui::TableNextColumn();
         if (enumCombo("##focus", row.focus, TRAINING_FOCUS_COUNT,
