@@ -144,8 +144,8 @@ outside `/usr/lib` or `/System/Library`. CMake builds
 ad-hoc signs the bundle as the last install step and zips it (`cpack` ZIP).
 The job verifies the signature after extracting the zip.
 
-**Windows** (`windows-2022`, Visual Studio generator with the ClangCL
-toolset): builds the game and `fm_lab` with `BUILD_TESTING=OFF`, packs a
+**Windows** (`windows-2022`, Ninja with Visual Studio's clang-cl and
+ccache): builds the game and `fm_lab` with `BUILD_TESTING=OFF`, packs a
 zip. The executable embeds `packaging/windows/footballmanagement.manifest`,
 which sets the UTF-8 code page so that paths and names with non-ASCII
 characters work through the narrow Windows APIs. The game and fetched
