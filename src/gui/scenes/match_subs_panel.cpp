@@ -21,6 +21,7 @@
 
 #include "controller/game_controller.h"
 #include "global/language_manager.h"
+#include "gui/player_ui.h"
 #include "gui/scenes/match_scene_tuning.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
@@ -331,6 +332,7 @@ void MatchSubsPanel::collectMarkers(const TouchlineContext& context)
                         ? base
                         : Vector2F{.x = 1.0F - base.x, .y = 1.0F - base.y};
     }
+    marker.slot = PlayerUI::slotRole(marker.spot, marker.goalkeeper);
     marker.condition = player.stamina;
     marker.rating = player.statsIndex < stats.size()
                         ? stats[player.statsIndex].rating
@@ -576,6 +578,8 @@ void MatchSubsPanel::renderPitch(const TouchlineContext& context, float width)
                          static_cast<double>(marker.condition * 100.0F),
                          LOC("STATS_COL_RATING"),
                          static_cast<double>(marker.rating));
+      PlayerUI::outOfPositionLines(*marker.player, marker.slot,
+                                   context.controller.getStatsConfig());
       if (marker.injured)
       {
         ImGui::TextColored(palette.negative, "%s", LOC("SUBSTITUTION_INJURED"));
@@ -605,11 +609,18 @@ void MatchSubsPanel::renderPitch(const TouchlineContext& context, float width)
     }
     {
       Theme::ScopedText caption(Theme::Text::CAPTION);
-      const char* code = RoleUtils::shortName(marker.player->getRole());
+      // The slot's position; an amber ring marks a player out of position
+      // (the tooltip names his own).
+      const char* code = RoleUtils::shortName(marker.slot);
       const ImVec2 codeSize = ImGui::CalcTextSize(code);
       drawList->AddText(ImVec2(centre.x - (codeSize.x * 0.5F),
                                centre.y - (codeSize.y * 0.5F)),
                         kitText, code);
+      if (PlayerUI::outOfPosition(*marker.player, marker.slot))
+      {
+        drawList->AddCircle(centre, radius - scaled(1.5F),
+                            Theme::toU32(palette.warning), 0, scaled(2.0F));
+      }
       // Rating beside the shirt.
       std::array<char, 8> rating{};
       const auto formatted = std::format_to_n(
@@ -705,7 +716,9 @@ void MatchSubsPanel::renderBench(const TouchlineContext& context,
   {
     if (marker.id == selected_out)
     {
-      position = marker.player->getRole();
+      // The substitute takes the slot, whatever the outgoing player's own
+      // position.
+      position = marker.slot;
     }
   }
   const bool showFit = position != PlayerRole::UNKNOWN;

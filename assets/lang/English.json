@@ -5021,5 +5021,7 @@
   "WORLD_KEPT_BOTH": "Kept both.",
   "WORLD_SUMMARY_TOTAL_ADDED": "{0} added (see Combine review)",
   "WORLD_SUMMARY_TOTAL_MERGED": "{0} merged automatically (identical in both worlds, reviewable)",
-  "WORLD_SUMMARY_DECIDE": "Conflicts and possible duplicates wait for your decision."
+  "WORLD_SUMMARY_DECIDE": "Conflicts and possible duplicates wait for your decision.",
+  "LINEUP_OUT_OF_POSITION": "Out of position: playing %s, natural %s",
+  "LINEUP_SLOT_RATING": "Expected rating here %.0f (%.0f in his own position)"
 }

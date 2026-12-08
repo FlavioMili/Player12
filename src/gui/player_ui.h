@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <fmt/printf.h>
 #include <imgui.h>
 
 #include <algorithm>
@@ -20,6 +21,8 @@
 #include "gui/widgets/format.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
+#include "model/lineup.h"
+#include "model/match.h"
 #include "model/player.h"
 #include "model/role_utils.h"
 
@@ -129,5 +132,55 @@ inline void detailPanel(const char* id, const Player* player,
                        "%s", deltaText.c_str());
   }
   UI::endCard();
+}
+
+/**
+ * @brief The position the lineup slot at @p position asks for (a goalkeeper
+ * slot asks for a keeper).
+ */
+inline PlayerRole slotRole(Vector2F position, bool goalkeeper)
+{
+  return goalkeeper ? PlayerRole::GK : Lineup::roleAt(position);
+}
+
+/** @brief True when @p player fills a slot asking for another position. */
+inline bool outOfPosition(const Player& player, PlayerRole slot)
+{
+  return slot != PlayerRole::UNKNOWN && player.getRole() != slot;
+}
+
+/**
+ * @brief Position label of a lineup slot: the slot's position, followed by
+ * the player's natural one when he is out of position ("RB (LW)").
+ */
+inline std::string slotLabel(const Player& player, PlayerRole slot)
+{
+  if (!outOfPosition(player, slot))
+    return RoleUtils::shortName(player.getRole());
+  return std::format("{} ({})", RoleUtils::shortName(slot),
+                     RoleUtils::shortName(player.getRole()));
+}
+
+/**
+ * @brief Tooltip lines for a player out of position: what he plays, his
+ * natural position and the rating expected of him in the slot (the matchday
+ * picker's estimate). Nothing when he plays his own position.
+ */
+inline void outOfPositionLines(const Player& player, PlayerRole slot,
+                               const StatsConfig& statsConfig)
+{
+  if (!outOfPosition(player, slot)) return;
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::TextColored(
+      palette.warning, "%s",
+      fmt::sprintf(LOC("LINEUP_OUT_OF_POSITION"), RoleUtils::shortName(slot),
+                   RoleUtils::shortName(player.getRole()))
+          .c_str());
+  ImGui::TextColored(palette.muted, "%s",
+                     fmt::sprintf(LOC("LINEUP_SLOT_RATING"),
+                                  static_cast<double>(MatchdaySquad::slotScore(
+                                      player, slot, statsConfig)),
+                                  player.getOverall(statsConfig))
+                         .c_str());
 }
 }  // namespace PlayerUI
