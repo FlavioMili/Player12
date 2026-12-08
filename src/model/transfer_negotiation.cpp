@@ -524,7 +524,9 @@ ContractResponse evaluateContract(const PlayerContext& context,
         static_cast<double>(offer.weekly_wage) +
         bonus_delta / (TransferTuning::Contract::WEEKS_PER_YEAR * offer.years) +
         yearlyRiseWorth(offer.weekly_wage, offer.yearly_rise, offer.years) +
-        static_cast<double>(offer.appearance_bonus) *
+        (static_cast<double>(offer.appearance_bonus) +
+         static_cast<double>(offer.goal_bonus) *
+             static_cast<double>(context.goal_rate)) *
             static_cast<double>(
                 appearanceRate(static_cast<SquadRole>(effective)));
     const auto wanted = static_cast<double>(demand.weekly_wage);
@@ -546,6 +548,33 @@ ContractResponse evaluateContract(const PlayerContext& context,
   }
   if (response.accepted) reasons.push_back(Reason::TermsAccepted);
   return response;
+}
+
+float goalRate(PlayerRole role)
+{
+  using enum PlayerRole;
+  switch (role)
+  {
+    case ST:
+      return 0.40f;
+    case LW:
+    case RW:
+    case CAM:
+      return 0.22f;
+    case LM:
+    case RM:
+    case CM:
+      return 0.10f;
+    case CB:
+    case LB:
+    case RB:
+    case CDM:
+      return 0.04f;
+    case GK:
+    case UNKNOWN:
+      break;
+  }
+  return 0.0f;
 }
 
 float appearanceRate(SquadRole role)

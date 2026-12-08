@@ -4246,6 +4246,7 @@
   "CONTRACT_FIELD_UNTIL": "Contract until 30 June",
   "CONTRACT_FIELD_RISE": "Yearly wage rise",
   "CONTRACT_FIELD_APPEARANCE": "Appearance bonus (per game)",
+  "CONTRACT_FIELD_GOAL": "Goal bonus (per goal)",
   "CONTRACT_RENEWED_TOAST": "%s signs a new contract",
   "AGENT_FIELD_PACKAGE": "Or as a package",
   "AGENT_PACKAGE_VALUE": "%s/wk, +%d%% a year, %s a game",

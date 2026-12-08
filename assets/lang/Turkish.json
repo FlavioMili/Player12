@@ -4114,6 +4114,7 @@
   "CONTRACT_FIELD_UNTIL": "30 Haziran'a kadar sözleşme",
   "CONTRACT_FIELD_RISE": "Yıllık maaş artışı",
   "CONTRACT_FIELD_APPEARANCE": "Maç başı bonus",
+  "CONTRACT_FIELD_GOAL": "Gol başı bonus",
   "CONTRACT_RENEWED_TOAST": "%s yeni sözleşme imzaladı",
   "AGENT_FIELD_PACKAGE": "Ya da paket olarak",
   "AGENT_PACKAGE_VALUE": "haftada %s, yılda %%+%d, maç başı %s",

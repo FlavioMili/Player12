@@ -209,12 +209,18 @@ struct ContractOffer
   std::uint8_t yearly_rise = 0;
   /** Paid to the player for every competitive appearance. */
   std::uint32_t appearance_bonus = 0;
+  /** Paid to the player for every competitive goal. */
+  std::uint32_t goal_bonus = 0;
   /** Fee paid to his agent on signing; none = the standard fee. */
   std::optional<std::uint32_t> agent_fee;
 };
 
 /** Competitive appearances per week of a player in @p role. */
 float appearanceRate(SquadRole role);
+
+/** Goals a player of @p role scores per appearance, for pricing a goal
+ * bonus. */
+float goalRate(PlayerRole role);
 
 /** Weekly worth of a yearly rise of @p percent over @p years on @p wage
  * (the average uplift over the contract). */
@@ -235,6 +241,7 @@ struct PlayerContext
   std::uint8_t new_club_reputation = 50;
   SquadRole current_role{};   /*!< Role at the current club. */
   SquadRole projected_role{}; /*!< Role by ability rank at the new club. */
+  float goal_rate = 0.0f;     /*!< Expected goals per appearance. */
 };
 
 /**

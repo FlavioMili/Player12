@@ -234,6 +234,17 @@ TEST(TransferNegotiationTest, PlayerWeighsWageStatureAndPlayingTime)
   bonus.signing_bonus = 1'000U * 52U * offer.years;
   EXPECT_TRUE(evaluateContract(context, bonus, 0).accepted);
 
+  // So can a goal bonus, but only for a player who scores.
+  ContractOffer scorer = offer;
+  scorer.weekly_wage = offer.weekly_wage - 1'000;
+  scorer.goal_bonus = 20'000;
+  PlayerContext striker = context;
+  striker.goal_rate = goalRate(PlayerRole::ST);
+  EXPECT_TRUE(evaluateContract(striker, scorer, 0).accepted);
+  PlayerContext keeper = context;
+  keeper.goal_rate = goalRate(PlayerRole::GK);
+  EXPECT_FALSE(evaluateContract(keeper, scorer, 0).accepted);
+
   // Stepping down: ambitious players ask more, or refuse a much smaller club.
   PlayerContext stepping_down = context;
   stepping_down.ambition = 80;
