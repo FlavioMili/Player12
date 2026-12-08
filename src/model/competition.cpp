@@ -13,6 +13,7 @@
 #include <cmath>
 #include <map>
 #include <optional>
+#include <span>
 #include <string_view>
 #include <tuple>
 #include <unordered_set>
@@ -156,7 +157,7 @@ void addTies(Calendar& calendar, const GameData& gamedata,
              const GameDateValue& date, LeagueID cup_id, uint8_t stage,
              const GameDateValue& after)
 {
-  std::ranges::shuffle(participants, rng);
+  PortableRandom::shuffle(rng, std::span(participants));
   struct Tie
   {
     TeamID home_id;
@@ -440,7 +441,7 @@ void Competitions::scheduleCupFirstRounds(Calendar& calendar,
       std::vector<TeamID> teams =
           gamedata.getLeagues().at(*league).getTeamIDs();
       std::ranges::sort(teams);
-      std::ranges::shuffle(teams, rng);
+      PortableRandom::shuffle(rng, std::span(teams));
       const size_t wanted = first_round_ties * 2 - participants.size();
       teams.resize(std::min(wanted, teams.size()));
       participants.insert(participants.end(), teams.begin(), teams.end());

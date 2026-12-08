@@ -14,6 +14,7 @@
 #include <cmath>
 #include <nlohmann/json.hpp>
 #include <random>
+#include <span>
 #include <utility>
 
 #include "database/database_connection.h"
@@ -783,7 +784,7 @@ void NationalTeams::planQualifiers(uint16_t season_year, uint16_t finals_year,
           nations.begin() + static_cast<std::ptrdiff_t>(first),
           nations.begin() + static_cast<std::ptrdiff_t>(
                                 std::min(first + group_count, nations.size())));
-      std::ranges::shuffle(pot, rng);
+      PortableRandom::shuffle(rng, std::span(pot));
       for (size_t i = 0; i < pot.size(); ++i)
         drawn[i].members.push_back(pot[i]);
     }
@@ -821,7 +822,7 @@ void NationalTeams::planNationsLeague(uint16_t season_year,
   std::mt19937 rng(Competitions::mixSeed(season_year, 0x4E4C, GROUP_DRAW_SALT));
   for (Group& group : drawn)
   {
-    std::ranges::shuffle(group.members, rng);
+    PortableRandom::shuffle(rng, std::span(group.members));
     scheduleGroup(group, slots, false);
     groups.push_back(group);
   }
@@ -969,7 +970,7 @@ void NationalTeams::announceWindow(const GameDateValue& today,
     const auto pairUp =
         [&](std::vector<Language>& nations, std::vector<Language>* rest)
     {
-      std::ranges::shuffle(nations, rng);
+      PortableRandom::shuffle(rng, std::span(nations));
       size_t i = 0;
       for (; i + 1 < nations.size(); i += 2)
       {
@@ -1307,7 +1308,11 @@ void NationalTeams::drawFinals(Finals& entry, const GameDateValue& today,
                     [](const auto& a, const auto& b)
                     {
                       if (a.points != b.points) return a.points > b.points;
-                      return a.goalDifference() > b.goalDifference();
+                      if (a.goalDifference() != b.goalDifference())
+                        return a.goalDifference() > b.goalDifference();
+                      if (a.goals_for != b.goals_for)
+                        return a.goals_for > b.goals_for;
+                      return a.nation < b.nation;
                     });
   for (const auto& row : runners_up)
     if (qualified.size() < entry.size) qualified.push_back(row.nation);
