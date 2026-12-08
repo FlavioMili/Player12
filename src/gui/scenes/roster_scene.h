@@ -72,6 +72,8 @@ class RosterScene : public ManagementScene
   void renderTable();
   void renderDetails();
   void renderNumberEditor(const Player& player);
+  /** The U21 and U18 buttons; true once the player has left the squad. */
+  bool renderSquadMoves(const Player& player);
   void applyFilter();
   void applySort();
   [[nodiscard]] const Player* selectedPlayer() const;

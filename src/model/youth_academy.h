@@ -281,6 +281,8 @@ inline constexpr int DECISION_DAYS = 30;
 inline constexpr int U18_MAX_AGE = 18;
 /** Oldest age of a regular U21 player (season age). */
 inline constexpr int U21_MAX_AGE = 21;
+/** Oldest first-team player the screens offer an over-age U21 place. */
+inline constexpr int OVERAGE_CANDIDATE_AGE = 24;
 /** Over-age players a U21 squad may hold: three outfield players and a
  * goalkeeper, as in the professional development leagues. [RR] */
 inline constexpr std::size_t U21_OVERAGE_OUTFIELD = 3;

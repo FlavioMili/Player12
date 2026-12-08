@@ -1186,8 +1186,14 @@ TEST(YouthPersistenceTest, ControllerActionsSurviveSaveAndLoad)
   const auto eligible = controller->getYouthEligibleFirstTeam();
   ASSERT_FALSE(eligible.empty());
   const PlayerID moved = eligible.front().id;
+  const float morale_before =
+      controller->getGameData()->getPlayer(moved)->get().getDynamics().morale;
   ASSERT_EQ(controller->moveToYouthSquad(moved), YouthActionResult::Ok);
   EXPECT_TRUE(controller->isAcademyPlayer(moved));
+  // Leaving the first team costs morale.
+  EXPECT_LT(
+      controller->getGameData()->getPlayer(moved)->get().getDynamics().morale,
+      morale_before);
   const auto squad = controller->getYouthPlayers(YouthStatus::Squad);
   for (const auto& view : squad)
   {

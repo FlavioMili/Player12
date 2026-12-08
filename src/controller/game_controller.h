@@ -1540,6 +1540,8 @@ class GameController
   /** The managed club, only once one has been selected. */
   std::optional<std::reference_wrapper<Team>> managedClub();
   std::optional<std::reference_wrapper<const Team>> managedClub() const;
+  /** True for a first-team player (not in a U18 or U21 squad). */
+  bool isSeniorPlayer(PlayerID player_id) const;
   /** Copies the opposition plan into the managed club's tactics, which
    * carry it into every match engine (live or simulated). */
   void syncOppositionOrders();

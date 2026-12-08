@@ -1647,6 +1647,7 @@ YouthActionResult YouthAcademy::demote(TeamID team_id, PlayerID player_id)
   const auto player = gamedata->getPlayer(player_id);
   if (!player) return UnknownPlayer;
   if (player->get().getTeamId() != team_id) return NotAllowed;
+  if (loan_check && loan_check(player_id)) return NotAllowed;
   if (player->get().getAge() > YouthModel::U18_MAX_AGE) return TooOld;
   auto [found, inserted] = records.try_emplace(player_id);
   YouthRecord& youth = found->second;

@@ -26,6 +26,7 @@
 #include "gui/widgets/widgets.h"
 #include "model/role_utils.h"
 #include "model/squad_numbers.h"
+#include "model/youth_academy.h"
 
 namespace
 {
@@ -480,7 +481,36 @@ void RosterScene::renderDetails()
     showToast(LOC(listed ? "PROFILE_UNLISTED_TOAST" : "PROFILE_LISTED_TOAST"));
     loadRoster();
   }
+  if (renderSquadMoves(*player)) return;
   renderNumberEditor(*player);
+}
+
+bool RosterScene::renderSquadMoves(const Player& player)
+{
+  GameController& controller = guiView->getController();
+  const PlayerID player_id = player.getId();
+  const std::string name = player.getName();
+  // The same players the U21 and academy screens offer.
+  const bool to_reserves =
+      player.getAge() <= YouthModel::OVERAGE_CANDIDATE_AGE &&
+      UI::secondaryButton(LOC("YOUTH_TO_U21"), ImVec2(-FLT_MIN, 0.0f));
+  const bool to_youth =
+      player.getAge() <= YouthModel::U18_MAX_AGE &&
+      UI::secondaryButton(LOC("YOUTH_DEMOTE"), ImVec2(-FLT_MIN, 0.0f));
+  if (!to_reserves && !to_youth) return false;
+  const YouthActionResult result = to_reserves
+                                       ? controller.moveToReserves(player_id)
+                                       : controller.moveToYouthSquad(player_id);
+  if (result != YouthActionResult::Ok)
+  {
+    showToast(LOC(YouthModel::actionResultKey(result)), true);
+    return false;
+  }
+  showToast(formatLocalized(
+      to_reserves ? "U21_TOAST_SENT_DOWN" : "YOUTH_TOAST_DEMOTED", {name}));
+  // He has left the list, so the panel has nobody to show.
+  loadRoster();
+  return true;
 }
 
 void RosterScene::renderNumberEditor(const Player& player)
