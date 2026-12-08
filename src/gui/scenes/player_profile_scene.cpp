@@ -28,6 +28,7 @@
 #include "gui/scenes/scouting_scene.h"
 #include "gui/scenes/transfer_market_scene.h"
 #include "gui/view_models/competition_view.h"
+#include "gui/widgets/face.h"
 #include "gui/widgets/format.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
@@ -41,6 +42,9 @@ namespace
 {
 constexpr float THREE_COLUMN_MIN_WIDTH = 900.0f;
 constexpr float HEADER_HEIGHT = 112.0f;
+constexpr float FACE_SIZE = 84.0f;
+/** Narrower headers leave the face out. */
+constexpr float FACE_MIN_WIDTH = 820.0f;
 constexpr float BIO_KEY_WIDTH = 130.0f;
 constexpr float ATTRIBUTE_LABEL_WIDTH = 118.0f;
 constexpr const char* LIST_CONFIRM_ID = "##confirm_transfer_list";
@@ -422,6 +426,16 @@ void PlayerProfileScene::renderHeader()
   }
   const float blockX =
       rightEdge - overallWidth - valueWidth - Theme::Space::XL * Theme::scale();
+
+  if (const Player* shown = player();
+      shown != nullptr && rightEdge - startX >= FACE_MIN_WIDTH * Theme::scale())
+  {
+    UI::playerFace(PlayerFace::generate(guiView->getController().getWorldSeed(),
+                                        shown->getId(), shown->getNationality(),
+                                        shown->getAge()),
+                   FACE_SIZE * Theme::scale());
+    ImGui::SameLine(0.0f, Theme::Space::L * Theme::scale());
+  }
 
   ImGui::BeginGroup();
   {

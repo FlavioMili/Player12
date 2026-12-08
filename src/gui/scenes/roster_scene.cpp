@@ -459,9 +459,9 @@ void RosterScene::renderDetails()
 {
   const Player* player = selectedPlayer();
   // The card fits its content; the page scrolls, not the panel.
-  PlayerUI::detailPanel("RosterPlayerDetails", player,
-                        guiView->getController().getStatsConfig(), nullptr,
-                        -1.0f);
+  PlayerUI::detailPanel(
+      "RosterPlayerDetails", player, guiView->getController().getStatsConfig(),
+      guiView->getController().getWorldSeed(), nullptr, -1.0f);
   if (player == nullptr) return;
   if (UI::primaryButton(LOC("ROSTER_OPEN_PROFILE"), ImVec2(-FLT_MIN, 0.0f)))
     Navigation::openPlayer(guiView, player->getId());
