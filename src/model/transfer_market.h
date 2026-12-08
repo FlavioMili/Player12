@@ -566,6 +566,10 @@ class TransferMarket
   bool aiBuy(TeamID club_id, const AiNeed& need, std::int64_t wage_room,
              const std::unordered_map<PlayerID, TransferListing>& listings,
              const GameDateValue& date, TeamID managed_team_id, WorldRng& rng);
+  /** Whether @p buyer passes on @p player because of his injury: a draw
+   * fixed per buyer, player and injury, so a club does not change its mind
+   * every day while different clubs judge the same injury differently. */
+  bool walksAwayFromInjury(TeamID buyer, const Player& player) const;
   std::vector<std::pair<double, PlayerID>> aiBuyCandidates(
       TeamID club_id, const AiNeed& need,
       const std::unordered_map<PlayerID, TransferListing>& listings,

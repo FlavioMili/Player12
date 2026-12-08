@@ -59,6 +59,7 @@ constexpr std::uint8_t BIGGER_BORROWER_EXTRA_SHARE = 25;
 constexpr std::uint64_t SELLER_RESOLVE_KEY = 0x5E11E4;
 constexpr std::uint64_t CLAUSE_SEED_KEY = 0xC1A05E;
 constexpr std::uint64_t CLAUSE_SIZE_KEY = 0xC1A05F;
+constexpr std::uint64_t INJURY_AVOID_KEY = 0x1A7E1D;
 /** Release clauses of a new world: share of the eligible players (ambitious,
  * up to CLAUSE_MAX_AGE, at a modest club) and their size in multiples of
  * the market value. */
@@ -1617,6 +1618,9 @@ bool TransferMarket::placeSurplusLoan(TeamID club_id, PlayerID player_id,
   const int parent_reputation =
       gamedata->getTeam(club_id)->get().getReputation();
   const Player& player = gamedata->getPlayer(player_id)->get();
+  // A loan is for playing time: the parent mostly waits until he is fit
+  // (one draw per injury, not one per borrower sounded out).
+  if (walksAwayFromInjury(club_id, player)) return false;
   const SquadRole role = world.squadRole(player_id);
   int tries = 0;
   for (int draw = 0; draw < 3 * M::LOAN_PLACEMENT_TRIES; ++draw)
@@ -1807,7 +1811,8 @@ std::optional<PlayerID> TransferMarket::bestLoanCandidate(
     if (overall < best_overall ||
         (best.has_value() && overall == best_overall && player_id > *best) ||
         !canBeTraded(player_id) ||
-        (parent != managed_team_id && !keepsAiKeepers(parent, player_id)))
+        (parent != managed_team_id && !keepsAiKeepers(parent, player_id)) ||
+        walksAwayFromInjury(club_id, p))
       continue;
     const auto parent_team = gamedata->getTeam(parent);
     const int gap = parent_team ? parent_team->get().getReputation() -
@@ -1823,6 +1828,30 @@ std::optional<PlayerID> TransferMarket::bestLoanCandidate(
     best_overall = overall;
   }
   return best;
+}
+
+bool TransferMarket::walksAwayFromInjury(TeamID buyer,
+                                         const Player& player) const
+{
+  const PlayerDynamics& dynamics = player.getDynamics();
+  const double chance =
+      TransferTuning::Market::injuryAvoidChance(dynamics.injury_days);
+  if (chance <= 0.0) return false;
+  // Two draws, both fixed for this injury: how the market as a whole reads
+  // it (most long layoffs scare everyone off, otherwise the hundreds of
+  // clubs sounding him out would always find one gambler), then whether
+  // this club, unlike the others, still stays clear.
+  const std::uint64_t seed = gamedata->getWorldSeed();
+  const auto injury = static_cast<std::uint64_t>(
+      static_cast<std::uint32_t>(dynamics.last_injury_day));
+  if (WorldRng::hashUniform(seed, RngDomain::Transfers, player.getId(),
+                            mixHash(injury, INJURY_AVOID_KEY)) < chance)
+    return true;
+  return WorldRng::hashUniform(
+             seed, RngDomain::Transfers, player.getId(),
+             mixHash(mixHash(injury, static_cast<std::uint64_t>(buyer)),
+                     INJURY_AVOID_KEY)) <
+         chance * TransferTuning::Market::INJURY_CLUB_CAUTION;
 }
 
 bool TransferMarket::aiBuy(
@@ -1861,7 +1890,8 @@ std::vector<std::pair<double, PlayerID>> TransferMarket::aiBuyCandidates(
            positionGroup(player.getRole()) == need.group &&
            canBeTraded(player.getId()) &&
            keepsAiKeepers(owner, player.getId()) &&
-           player.getOverall(config) >= static_cast<double>(need.min_overall);
+           player.getOverall(config) >= static_cast<double>(need.min_overall) &&
+           !walksAwayFromInjury(club_id, player);
   };
 
   // Listed players plus a sample of other clubs' players.
@@ -2109,6 +2139,7 @@ void TransferMarket::runAiApproach(TeamID club_id, const GameDateValue& date,
         player.getTransferStatus() == TransferStatus::Listed ||
         !canBeTraded(player_id) || isNotForSale(player_id, date) ||
         talksClosed(player_id, club_id, date) ||
+        walksAwayFromInjury(club_id, player) ||
         std::ranges::any_of(
             incoming,
             [&](const IncomingOffer& offer)
@@ -2132,8 +2163,12 @@ void TransferMarket::runAiApproach(TeamID club_id, const GameDateValue& date,
   const SaleContext sale = saleContext(*best, club_id, date, 0);
   const Valuation valuation = valueForSale(sale);
   const std::int64_t budget = spendableBudget(club_id, date);
-  const double willing = static_cast<double>(valuation.asking_fee) *
-                         static_cast<double>(rng.uniform(1.0f, 1.15f));
+  // A club still chasing an injured player prices in the time he misses.
+  const double willing =
+      static_cast<double>(valuation.asking_fee) *
+      static_cast<double>(rng.uniform(1.0f, 1.15f)) *
+      (1.0 - TransferTuning::Market::injuryDiscount(
+                 gamedata->getPlayer(*best)->get().getDynamics().injury_days));
   // A release clause within reach is simply paid: the club cannot refuse.
   if (sale.release_clause > 0 &&
       static_cast<double>(sale.release_clause) <= willing &&
