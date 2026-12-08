@@ -1,81 +1,16 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Install and run · Player12</title><meta name="description" content="Dependencies, commands and setup for each desktop platform."><meta name="theme-color" content="#ffffff"><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../css/styles.css"><script src="../../js/theme.js"></script><script src="../../js/site.js" defer></script></head><body><a class="skip-link" href="#main">Skip to content</a>
-<header class="site-header"><nav class="container nav" aria-label="Main navigation">
-<a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a>
-<a class="discord-link" href="https://discord.gg/mQA6ZhfWbm" aria-label="Join the Player12 Discord"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.88-.608 1.28a18.27 18.27 0 0 0-5.448 0 12.64 12.64 0 0 0-.617-1.28A19.74 19.74 0 0 0 3.87 4.38C.78 8.96-.06 13.43.36 17.83a19.9 19.9 0 0 0 5.993 3.03 14.3 14.3 0 0 0 1.226-1.994 12.85 12.85 0 0 1-1.93-.925c.162-.12.32-.246.472-.375 3.72 1.73 7.76 1.73 11.44 0 .154.13.313.255.475.375-.615.36-1.264.67-1.935.927.354.698.765 1.366 1.226 1.992a19.83 19.83 0 0 0 6.002-3.03c.498-5.102-.85-9.531-3.012-13.46ZM8.02 15.33c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Zm7.51 0c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Z"/></svg><span>Discord</span></a>
-<button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
-<div class="nav-links" id="navigation"><a href="../../index.html">The game</a><a href="../../gallery.html">Gallery</a><a href="../index.html" aria-current="page">Docs</a><a href="../../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/Player12">GitHub</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="installation.html" aria-current="page">Install and run</a><a href="getting-started.html">Your first career</a><a href="world-editor.html">World editor</a><a href="controls.html">Controls</a><a href="files-and-troubleshooting.html">Files and troubleshooting</a><a href="../project/features.html">Feature tour</a><a href="../project/roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><h2>Develop</h2><a href="../development/README.html">Developer guide</a><a href="../ARCHITECTURE.html">Architecture</a><a href="../development/match-engine.html">Match engine</a><a href="../development/player-behavior.html">Player behavior</a><a href="../development/extending-and-modding.html">Extending and modding</a><a href="../data-format.html">World database format</a><a href="../development/builds.html">Builds</a><a href="../development/testing.html">Tests and tools</a><a href="../development/release.html">Release and packaging</a><a href="../development/website.html">Website maintenance</a><a href="../development/design-notes.html">Design history</a><h2>Contribute</h2><a href="../contributing.html">First contribution</a><a href="../contributing/player-cameo.html">Your player cameo</a><a href="../ai-guidelines.html">AI guidelines</a><a href="../code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Play / Install and run · <a href="../index.html">All guides</a> · <a href="https://github.com/FlavioMili/Player12/edit/main/docs/user/installation.md">Improve this page</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc">
-<ul>
-<li><a href="#install-and-run">Install and run</a><ul>
-<li><a href="#download-and-play">Download and play</a></li>
-<li><a href="#build-from-source">Build from source</a><ul>
-<li><a href="#linux">Linux</a></li>
-<li><a href="#macos">macOS</a></li>
-<li><a href="#windows">Windows</a></li>
-<li><a href="#other-build-options">Other build options</a></li>
-</ul>
-</li>
-<li><a href="#running">Running</a></li>
-</ul>
-</li>
-</ul>
-</div>
-</details><h1 id="install-and-run">Install and run</h1>
-<h2 id="download-and-play">Download and play</h2>
-<p>Download the package for your system from
-<a href="https://github.com/FlavioMili/FootballManagement/releases">GitHub Releases</a>.
-Release publication requires the Linux, macOS and Windows package checks to pass.</p>
-<ul>
-<li><strong>Windows 10/11, 64-bit:</strong> extract the whole <code>Player12-*-windows-x86_64.zip</code>
-  folder and double-click <code>Player12.exe</code>. Keep <code>assets/</code> and <code>licenses/</code> beside
-  it. No compiler or separate VC++ redistributable is needed.</li>
-<li><strong>Linux, 64-bit:</strong> mark the AppImage executable and run it, or extract the
-  tarball and run <code>bin/Player12</code>.</li>
-<li><strong>macOS 15+, Apple silicon:</strong> extract the ARM64 ZIP and open <code>Player12.app</code>.
-  The app is ad-hoc signed; if Gatekeeper blocks the first launch, open it once
-  and use <em>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</em>.</li>
-</ul>
-<p>If there is no release yet, a successful
-<a href="https://github.com/FlavioMili/FootballManagement/actions">Actions build</a>
-provides <code>package-&lt;platform&gt;</code> artifacts while they are retained. Sign in to
-GitHub to download an artifact, extract it, then extract the game ZIP inside.</p>
-<h2 id="build-from-source">Build from source</h2>
-<p>The game builds with CMake 3.29 or newer and a C++23 compiler. The first
-configure needs Git and network access: SDL3, SDL3_ttf, Dear ImGui, fmt,
-spdlog and nlohmann/json (and GoogleTest when tests are enabled) are fetched
-at pinned versions. SQLite comes from the system if CMake finds it and is
-fetched otherwise.</p>
-<p>CI builds Linux with GCC 14, macOS with Homebrew LLVM and Windows with
-Visual Studio 2022 and clang-cl. All three platform packages must pass CI; Windows has had less
-manual playtesting than Linux.</p>
-<h3 id="linux">Linux</h3>
-<p>SDL is built from source, so you need its build dependencies. On Ubuntu
-24.04 or Debian:</p>
-<pre><code class="language-sh">sudo apt install git g++-14 ninja-build pkg-config \
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Install and run · Player12</title><meta name="description" content="Dependencies, commands and setup for each desktop platform."><meta name="theme-color" content="#ffffff"><link rel="icon" href="../../favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../../css/styles.css"><script src="../../js/theme.js"></script><script src="../../js/site.js" defer="defer"></script></head><body><a class="skip-link" href="#main">Skip to content</a><header class="site-header"><nav class="container nav" aria-label="Main navigation"><a class="brand" href="../../index.html"><span class="brand-mark" aria-hidden="true">12</span><span>Player12</span></a> <a class="discord-link" href="https://discord.gg/mQA6ZhfWbm" aria-label="Join the Player12 Discord"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515c-.21.375-.444.88-.608 1.28a18.27 18.27 0 0 0-5.448 0 12.64 12.64 0 0 0-.617-1.28A19.74 19.74 0 0 0 3.87 4.38C.78 8.96-.06 13.43.36 17.83a19.9 19.9 0 0 0 5.993 3.03 14.3 14.3 0 0 0 1.226-1.994 12.85 12.85 0 0 1-1.93-.925c.162-.12.32-.246.472-.375 3.72 1.73 7.76 1.73 11.44 0 .154.13.313.255.475.375-.615.36-1.264.67-1.935.927.354.698.765 1.366 1.226 1.992a19.83 19.83 0 0 0 6.002-3.03c.498-5.102-.85-9.531-3.012-13.46ZM8.02 15.33c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Zm7.51 0c-1.117 0-2.033-1.026-2.033-2.287 0-1.262.896-2.29 2.033-2.29 1.136 0 2.052 1.038 2.032 2.29 0 1.261-.896 2.287-2.032 2.287Z"/></svg><span>Discord</span></a> <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button><div class="nav-links" id="navigation"><a href="../../index.html">The game</a><a href="../../gallery.html">Gallery</a><a href="../index.html" aria-current="page">Docs</a><a href="../../contribute.html">Contribute</a><a class="nav-source" href="https://github.com/FlavioMili/Player12">GitHub</a><button class="theme-toggle" type="button" aria-label="Switch to dark theme"><span aria-hidden="true">☾</span></button></div></nav></header><main id="main"><div class="container doc-layout"><aside class="doc-sidebar" aria-label="Documentation navigation"><h2>Play</h2><a href="installation.html" aria-current="page">Install and run</a><a href="getting-started.html">Your first career</a><a href="world-editor.html">World editor</a><a href="controls.html">Controls</a><a href="files-and-troubleshooting.html">Files and troubleshooting</a><a href="../project/features.html">Feature tour</a><a href="../project/roadmap.html">Roadmap</a><a href="../changelog.html">Changelog</a><h2>Develop</h2><a href="../development/README.html">Developer guide</a><a href="../ARCHITECTURE.html">Architecture</a><a href="../development/match-engine.html">Match engine</a><a href="../development/player-behavior.html">Player behavior</a><a href="../development/extending-and-modding.html">Extending and modding</a><a href="../data-format.html">World database format</a><a href="../development/builds.html">Builds</a><a href="../development/testing.html">Tests and tools</a><a href="../development/release.html">Release and packaging</a><a href="../development/website.html">Website maintenance</a><a href="../development/design-notes.html">Design history</a><h2>Contribute</h2><a href="../contributing.html">First contribution</a><a href="../contributing/player-cameo.html">Your player cameo</a><a href="../ai-guidelines.html">AI guidelines</a><a href="../code-of-conduct.html">Code of conduct</a></aside><article class="doc-article"><p class="doc-meta">Play / Install and run · <a href="../index.html">All guides</a> · <a href="https://github.com/FlavioMili/Player12/edit/main/docs/user/installation.md">Improve this page</a></p><details class="doc-outline"><summary>On this page</summary><div class="toc"><ul><li><a href="#install-and-run">Install and run</a><ul><li><a href="#download-and-play">Download and play</a></li><li><a href="#build-from-source">Build from source</a><ul><li><a href="#linux">Linux</a></li><li><a href="#macos">macOS</a></li><li><a href="#windows">Windows</a></li><li><a href="#other-build-options">Other build options</a></li></ul></li><li><a href="#running">Running</a></li></ul></li></ul></div></details><h1 id="install-and-run">Install and run</h1><h2 id="download-and-play">Download and play</h2><p>Download the package for your system from <a href="https://github.com/FlavioMili/FootballManagement/releases">GitHub Releases</a>. Release publication requires the Linux, macOS and Windows package checks to pass.</p><ul><li><strong>Windows 10/11, 64-bit:</strong> extract the whole <code>Player12-*-windows-x86_64.zip</code> folder and double-click <code>Player12.exe</code>. Keep <code>assets/</code> and <code>licenses/</code> beside it. No compiler or separate VC++ redistributable is needed.</li><li><strong>Linux, 64-bit:</strong> mark the AppImage executable and run it, or extract the tarball and run <code>bin/Player12</code>.</li><li><strong>macOS 15+, Apple silicon:</strong> extract the ARM64 ZIP and open <code>Player12.app</code>. The app is ad-hoc signed; if Gatekeeper blocks the first launch, open it once and use <em>System Settings &gt; Privacy &amp; Security &gt; Open Anyway</em>.</li></ul><p>If there is no release yet, a successful <a href="https://github.com/FlavioMili/FootballManagement/actions">Actions build</a> provides <code>package-&lt;platform&gt;</code> artifacts while they are retained. Sign in to GitHub to download an artifact, extract it, then extract the game ZIP inside.</p><h2 id="build-from-source">Build from source</h2><p>The game builds with CMake 3.29 or newer and a C++23 compiler. The first configure needs Git and network access: SDL3, SDL3_ttf, Dear ImGui, fmt, spdlog and nlohmann/json (and GoogleTest when tests are enabled) are fetched at pinned versions. SQLite comes from the system if CMake finds it and is fetched otherwise.</p><p>CI builds Linux with GCC 14, macOS with Homebrew LLVM and Windows with Visual Studio 2022 and clang-cl. All three platform packages must pass CI; Windows has had less manual playtesting than Linux.</p><h3 id="linux">Linux</h3><p>SDL is built from source, so you need its build dependencies. On Ubuntu 24.04 or Debian:</p><pre><code class="language-sh">sudo apt install git g++-14 ninja-build pkg-config \
   libfreetype-dev libharfbuzz-dev libsqlite3-dev \
   libasound2-dev libpulse-dev libpipewire-0.3-dev \
   libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev \
   libxi-dev libxss-dev libxtst-dev libxkbcommon-dev \
   libdrm-dev libgbm-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev \
   libwayland-dev libdecor-0-dev libdbus-1-dev libudev-dev
-</code></pre>
-<p>Ubuntu 24.04 ships CMake 3.28, which is too old: install a newer one, for
-example with <code>pip install cmake</code> or from <a href="https://cmake.org">cmake.org</a>.
-It also defaults to GCC 13, so select GCC 14 before the first configure.
-Any newer GCC works too. The complete package list CI uses is in
-<a href="https://github.com/FlavioMili/Player12/blob/main/.github/workflows/build.yml"><code>.github/workflows/build.yml</code></a>.</p>
-<pre><code class="language-sh">git clone https://github.com/FlavioMili/FootballManagement
+</code></pre><p>Ubuntu 24.04 ships CMake 3.28, which is too old: install a newer one, for example with <code>pip install cmake</code> or from <a href="https://cmake.org">cmake.org</a>. It also defaults to GCC 13, so select GCC 14 before the first configure. Any newer GCC works too. The complete package list CI uses is in <a href="https://github.com/FlavioMili/Player12/blob/main/.github/workflows/build.yml"><code>.github/workflows/build.yml</code></a>.</p><pre><code class="language-sh">git clone https://github.com/FlavioMili/FootballManagement
 cd FootballManagement
 CC=gcc-14 CXX=g++-14 cmake --preset release
 cmake --build --preset release --parallel 4
 ./build/release/src/Player12
-</code></pre>
-<p>If CMake cannot find FreeType or HarfBuzz, add <code>-DSDLTTF_VENDORED=ON</code> to the
-configure command to build them as well.</p>
-<h3 id="macos">macOS</h3>
-<p>macOS 15 on Apple silicon is the supported setup. AppleClang's standard
-library is missing parts of C++23 that the game uses, so build with
-Homebrew's LLVM and link its libc++ statically, as CI does:</p>
-<pre><code class="language-sh">git clone https://github.com/FlavioMili/FootballManagement.git
+</code></pre><p>If CMake cannot find FreeType or HarfBuzz, add <code>-DSDLTTF_VENDORED=ON</code> to the configure command to build them as well.</p><h3 id="macos">macOS</h3><p>macOS 15 on Apple silicon is the supported setup. AppleClang's standard library is missing parts of C++23 that the game uses, so build with Homebrew's LLVM and link its libc++ statically, as CI does:</p><pre><code class="language-sh">git clone https://github.com/FlavioMili/FootballManagement.git
 cd FootballManagement
 brew install cmake ninja llvm
 LLVM=&quot;$(brew --prefix llvm)&quot;
@@ -85,41 +20,14 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
   &quot;-DCMAKE_EXE_LINKER_FLAGS=-nostdlib++ $LLVM/lib/c++/libc++.a $LLVM/lib/c++/libc++abi.a&quot;
 cmake --build build --parallel 4
 open build/src/Player12.app
-</code></pre>
-<h3 id="windows">Windows</h3>
-<p>Install Visual Studio 2022 with the <em>Desktop development with C++</em> workload
-and its <em>C++ Clang tools for Windows</em> component (clang-cl), CMake 3.29 or
-newer and Git.
-From a Developer PowerShell:</p>
-<pre><code class="language-powershell">git clone https://github.com/FlavioMili/FootballManagement
+</code></pre><h3 id="windows">Windows</h3><p>Install Visual Studio 2022 with the <em>Desktop development with C++</em> workload and its <em>C++ Clang tools for Windows</em> component (clang-cl), CMake 3.29 or newer and Git. From a Developer PowerShell:</p><pre><code class="language-powershell">git clone https://github.com/FlavioMili/FootballManagement
 cd FootballManagement
 cmake -S . -B build -G &quot;Visual Studio 17 2022&quot; -A x64 -T ClangCL `
   -DBUILD_TESTING=OFF -DSDLTTF_VENDORED=ON
 cmake --build build --config Release --target FootballManagement
 .\build\src\Release\Player12.exe
-</code></pre>
-<p>The test suites use POSIX APIs, so tests are not built on Windows.</p>
-<h3 id="other-build-options">Other build options</h3>
-<p>The presets in <a href="https://github.com/FlavioMili/Player12/blob/main/CMakePresets.json"><code>CMakePresets.json</code></a> are <code>release</code>,
-<code>release-tests</code>, <code>debug-sanitized</code> (AddressSanitizer and UBSan), <code>profile</code>
-and <code>clang-tidy</code>; their build trees go to <code>build/&lt;preset&gt;</code>. A plain
-build directory works as well (<code>cmake -S . -B build -G Ninja</code>). See
-<a href="../development/builds.html">docs/development/builds.md</a> for the details and
-<a href="../development/release.html">docs/development/release.md</a> for packaging.</p>
-<h2 id="running">Running</h2>
-<p>Start the executable from the build tree (see the commands above). A
-development build reads the game data from the source checkout, so it runs
-from any working directory; <code>FM_ASSET_ROOT</code> points it at another directory
-containing <code>assets/</code>. Installed packages use the data next to the executable.</p>
-<p>To install a Linux build for your user (including all game assets):</p>
-<pre><code class="language-sh">cmake --preset release
+</code></pre><p>The test suites use POSIX APIs, so tests are not built on Windows.</p><h3 id="other-build-options">Other build options</h3><p>The presets in <a href="https://github.com/FlavioMili/Player12/blob/main/CMakePresets.json"><code>CMakePresets.json</code></a> are <code>release</code>, <code>release-tests</code>, <code>debug-sanitized</code> (AddressSanitizer and UBSan), <code>profile</code> and <code>clang-tidy</code>; their build trees go to <code>build/&lt;preset&gt;</code>. A plain build directory works as well (<code>cmake -S . -B build -G Ninja</code>). See <a href="../development/builds.html">docs/development/builds.md</a> for the details and <a href="../development/release.html">docs/development/release.md</a> for packaging.</p><h2 id="running">Running</h2><p>Start the executable from the build tree (see the commands above). A development build reads the game data from the source checkout, so it runs from any working directory; <code>FM_ASSET_ROOT</code> points it at another directory containing <code>assets/</code>. Installed packages use the data next to the executable.</p><p>To install a Linux build for your user (including all game assets):</p><pre><code class="language-sh">cmake --preset release
 cmake --build --preset release --parallel 2
 cmake --install build/release --component game --prefix &quot;$HOME/.local&quot;
 &quot;$HOME/.local/bin/Player12&quot;
-</code></pre>
-<p>For a Makefiles build, <code>make -C build install</code> also installs the game and
-assets, using the prefix chosen with <code>-DCMAKE_INSTALL_PREFIX=...</code> when
-configuring. Saves and settings go to your user data directory, so the
-installation directory does not need to be writable during play.</p>
-<p><code>FM_WORLD_SEED</code> fixes the seed of a new world, which helps when you report a
-bug.</p></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="../index.html">All guides</a><a href="../contributing.html">Contribute</a><a href="../../LICENSE">Licence</a></div></div></footer></body></html>
+</code></pre><p>For a Makefiles build, <code>make -C build install</code> also installs the game and assets, using the prefix chosen with <code>-DCMAKE_INSTALL_PREFIX=...</code> when configuring. Saves and settings go to your user data directory, so the installation directory does not need to be writable during play.</p><p><code>FM_WORLD_SEED</code> fixes the seed of a new world, which helps when you report a bug.</p></article></div></main><footer class="site-footer"><div class="container footer-content"><p>Player12 · Open source under GNU GPL v3</p><div class="footer-links"><a href="../index.html">All guides</a><a href="../contributing.html">Contribute</a><a href="../../LICENSE">Licence</a></div></div></footer></body></html>

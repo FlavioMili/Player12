@@ -1,5 +1,1 @@
-(() => {
-  try {
-    if (localStorage.getItem("fm-site-theme") === "dark") document.documentElement.dataset.theme = "dark";
-  } catch {}
-})();
+(()=>{try{"dark"===localStorage.getItem("fm-site-theme")&&(document.documentElement.dataset.theme="dark")}catch{}})();
