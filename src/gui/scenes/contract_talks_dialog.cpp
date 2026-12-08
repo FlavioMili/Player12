@@ -360,7 +360,7 @@ void ContractTalksDialog::renderTerms()
   }
 
   // Keepers do not score, so there is nothing to offer them.
-  if (TransferNegotiation::goalRate(player_role) > 0.0f)
+  if (player_role != PlayerRole::GK)
   {
     formLabel(LOC("CONTRACT_FIELD_GOAL"));
     std::int64_t goal = offer.goal_bonus;

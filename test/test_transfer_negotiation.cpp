@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <array>
 #include <numeric>
 #include <utility>
 
@@ -238,12 +239,17 @@ TEST(TransferNegotiationTest, PlayerWeighsWageStatureAndPlayingTime)
   ContractOffer scorer = offer;
   scorer.weekly_wage = offer.weekly_wage - 1'000;
   scorer.goal_bonus = 20'000;
+  const std::array<PlayerSeasonStats, 1> prolific = {
+      {{.appearances = 30, .goals = 15}}};
+  const std::array<PlayerSeasonStats, 1> blunt = {{{.appearances = 90}}};
+  EXPECT_FLOAT_EQ(careerGoalRate({}), 0.1f);
+  EXPECT_FLOAT_EQ(careerGoalRate(prolific), 0.4f);
   PlayerContext striker = context;
-  striker.goal_rate = goalRate(PlayerRole::ST);
+  striker.goal_rate = careerGoalRate(prolific);
   EXPECT_TRUE(evaluateContract(striker, scorer, 0).accepted);
-  PlayerContext keeper = context;
-  keeper.goal_rate = goalRate(PlayerRole::GK);
-  EXPECT_FALSE(evaluateContract(keeper, scorer, 0).accepted);
+  PlayerContext stopper = context;
+  stopper.goal_rate = careerGoalRate(blunt);
+  EXPECT_FALSE(evaluateContract(stopper, scorer, 0).accepted);
 
   // Stepping down: ambitious players ask more, or refuse a much smaller club.
   PlayerContext stepping_down = context;

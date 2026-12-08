@@ -18,6 +18,7 @@
 
 #include "global/types.h"
 #include "model/gamedate.h"
+#include "model/season_history.h"
 
 enum class SquadRole : std::uint8_t;  // model/world_simulation.h
 
@@ -218,9 +219,9 @@ struct ContractOffer
 /** Competitive appearances per week of a player in @p role. */
 float appearanceRate(SquadRole role);
 
-/** Goals a player of @p role scores per appearance, for pricing a goal
- * bonus. */
-float goalRate(PlayerRole role);
+/** Expected goals per appearance from a player's career, for pricing a goal
+ * bonus: (goals + 1) / (appearances + 10), so a short career says little. */
+float careerGoalRate(std::span<const PlayerSeasonStats> career);
 
 /** Weekly worth of a yearly rise of @p percent over @p years on @p wage
  * (the average uplift over the contract). */

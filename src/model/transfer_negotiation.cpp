@@ -550,31 +550,16 @@ ContractResponse evaluateContract(const PlayerContext& context,
   return response;
 }
 
-float goalRate(PlayerRole role)
+float careerGoalRate(std::span<const PlayerSeasonStats> career)
 {
-  using enum PlayerRole;
-  switch (role)
+  unsigned goals = 1;
+  unsigned appearances = 10;
+  for (const PlayerSeasonStats& stats : career)
   {
-    case ST:
-      return 0.40f;
-    case LW:
-    case RW:
-    case CAM:
-      return 0.22f;
-    case LM:
-    case RM:
-    case CM:
-      return 0.10f;
-    case CB:
-    case LB:
-    case RB:
-    case CDM:
-      return 0.04f;
-    case GK:
-    case UNKNOWN:
-      break;
+    goals += stats.goals;
+    appearances += stats.appearances;
   }
-  return 0.0f;
+  return static_cast<float>(goals) / static_cast<float>(appearances);
 }
 
 float appearanceRate(SquadRole role)

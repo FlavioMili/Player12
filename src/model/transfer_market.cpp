@@ -454,7 +454,6 @@ PlayerContext TransferMarket::playerContext(PlayerID player_id, TeamID club_id,
   if (!player) return context;
   const Player& p = player->get();
   context.age = p.getAge();
-  context.goal_rate = TransferNegotiation::goalRate(p.getRole());
   const LoanDeal* loan = findLoan(player_id);
   context.current_wage = loan ? loan->full_wage : p.getWage();
   // A renewal is priced on what players of his level earn at the club, not
