@@ -2102,8 +2102,11 @@ void MatchSandboxScene::renderRecordingDetail(float detailWidth)
   else
   {
     const auto& r = *recording_preview;
-    UI::textWrapped(
-        "{}", recording_files[recording_index].filename().string().c_str());
+    UI::textWrapped("{}",
+                    recording_files[static_cast<std::size_t>(recording_index)]
+                        .filename()
+                        .string()
+                        .c_str());
     ImGui::PushFont(sidebar_font, SCORE_FONT_SIZE);
     UI::textWrapped("{} {:d} - {:d} {}", r.setup.sides[0].name.c_str(),
                     r.homeScore, r.awayScore, r.setup.sides[1].name.c_str());
@@ -2116,13 +2119,14 @@ void MatchSandboxScene::renderRecordingDetail(float detailWidth)
         r.details.empty() ? "without full detail" : "with full detail");
     if (Page::button("Open", true, scale, sidebar_font))
     {
-      loadRecording(recording_files[recording_index]);
+      loadRecording(recording_files[static_cast<std::size_t>(recording_index)]);
     }
     ImGui::SameLine(0, SandboxPageUI::PANEL_GAP * scale);
     if (Page::button("Replay with", false, scale, sidebar_font))
     {
-      loadRecording(recording_files[recording_index], sandboxBrains(),
-                    sandboxBodies(), sandboxHandshake(), sandboxPossession());
+      loadRecording(recording_files[static_cast<std::size_t>(recording_index)],
+                    sandboxBrains(), sandboxBodies(), sandboxHandshake(),
+                    sandboxPossession());
     }
     UI::textWrapped(
         "Open uses the recorded engine selections. Replay with uses the "

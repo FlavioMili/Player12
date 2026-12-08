@@ -387,7 +387,8 @@ void DrillMeasureScene::renderPanel(float width)
     {
       ImGui::SameLine(0, BUTTON_GAP * scale);
     }
-    if (Page::button(tabs.at(tab), panelTab == tab, scale, boldFont))
+    if (Page::button(tabs.at(static_cast<std::size_t>(tab)), panelTab == tab,
+                     scale, boldFont))
     {
       panelTab = tab;
     }
@@ -462,7 +463,8 @@ void DrillMeasureScene::renderResults(ImVec2 size)
   ImGui::TextUnformatted("Result");
   ImGui::SetNextItemWidth(
       std::min(MAX_PANEL_WIDTH * scale, ImGui::GetContentRegionAvail().x));
-  if (SandboxPageUI::beginCombo("##metric", names[metric].c_str()))
+  if (SandboxPageUI::beginCombo(
+          "##metric", names[static_cast<std::size_t>(metric)].c_str()))
   {
     for (std::size_t index = 0; index < names.size(); ++index)
     {
@@ -475,7 +477,7 @@ void DrillMeasureScene::renderResults(ImVec2 size)
   }
   if (ImGui::IsItemHovered())
   {
-    SandboxText::tooltipText(names[metric].c_str());
+    SandboxText::tooltipText(names[static_cast<std::size_t>(metric)].c_str());
   }
   SandboxText::wrappedText(
       "Mean of the repeats; error bars span one standard deviation either "
@@ -487,7 +489,8 @@ void DrillMeasureScene::renderResults(ImVec2 size)
     {
       ImGui::SameLine(0, BUTTON_GAP * scale);
     }
-    if (Page::button(views.at(view), resultView == view, scale, boldFont))
+    if (Page::button(views.at(static_cast<std::size_t>(view)),
+                     resultView == view, scale, boldFont))
     {
       resultView = view;
     }
@@ -720,7 +723,7 @@ class MeasureChart
   {
     if (!choiceX)
     {
-      return value;
+      return static_cast<double>(value);
     }
     const auto found = std::ranges::find(spec->sweep.values, value);
     return static_cast<double>(found - spec->sweep.values.begin());

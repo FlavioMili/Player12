@@ -208,7 +208,8 @@ void MatchEngine::updateTouchBinturong(MatchPlayer& carrier, float dt)
     constexpr int SUBSTEPS = MatchTuning::Timing::BALL_SUBSTEPS;
     constexpr float SUBSTEP = PossessionClaim::SAMPLE_SECONDS / SUBSTEPS;
     for (float seconds = PossessionClaim::SAMPLE_SECONDS;
-         seconds <= PossessionClaim::RECOVERY_HORIZON_SECONDS + 1e-5F;
+         seconds <=  // NOSONAR
+         PossessionClaim::RECOVERY_HORIZON_SECONDS + 1e-5F;
          seconds += PossessionClaim::SAMPLE_SECONDS)
     {
       for (int step = 0; step < SUBSTEPS; ++step)

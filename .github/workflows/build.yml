@@ -287,6 +287,9 @@ jobs:
   windows:
     name: Windows x86_64 (clang-cl, portable ZIP)
     runs-on: windows-2022
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.ccache
+      CCACHE_BASEDIR: ${{ github.workspace }}
     defaults:
       run:
         shell: bash
@@ -308,20 +311,55 @@ jobs:
             build/_deps/*-src
           key: fetchcontent-sources-v2-${{ github.repository }}-windows-${{ hashFiles('CMakeLists.txt') }}
 
-      # The unit tests use POSIX headers (unistd.h, setenv), so Windows builds
-      # the game and the balance lab only.
-      - name: Configure
+      # Ninja with Visual Studio's own clang-cl: unlike the Visual Studio
+      # generator it accepts a compiler launcher (ccache) and compiles the
+      # files of one target in parallel.
+      - name: Install ccache
+        run: choco install ccache --no-progress -y
+
+      - name: Set up the MSVC environment
+        shell: pwsh
         run: |
-          # shellcheck disable=SC2086 # FM_PACKAGE_OPTIONS is a flag list
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -T ClangCL \
-            -DBUILD_TESTING=OFF \
-            -DFM_VERSION="$FM_VERSION" \
-            $FM_PACKAGE_OPTIONS
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          Import-Module "$vs\Common7\Tools\Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments "-arch=x64 -host_arch=x64"
+          Get-ChildItem env: |
+            Where-Object { $before[$_.Name] -cne $_.Value } |
+            ForEach-Object { "$($_.Name)=$($_.Value)" >> $env:GITHUB_ENV }
+          $clang = "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe" -replace '\\', '/'
+          "FM_CLANG_CL=$clang" >> $env:GITHUB_ENV
+
+      - name: Cache ccache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-windows-clangcl-${{ github.sha }}
+          restore-keys: ccache-windows-clangcl-
+
+      # The unit tests use POSIX headers (unistd.h, setenv), so Windows builds
+      # the game and the balance lab only. PowerShell keeps Git Bash's own
+      # link.exe out of the toolchain search.
+      - name: Configure
+        shell: pwsh
+        run: >
+          cmake -S . -B build -G Ninja
+          "-DCMAKE_BUILD_TYPE=$env:CMAKE_BUILD_TYPE"
+          "-DCMAKE_C_COMPILER=$env:FM_CLANG_CL"
+          "-DCMAKE_CXX_COMPILER=$env:FM_CLANG_CL"
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+          -DBUILD_TESTING=OFF
+          "-DFM_VERSION=$env:FM_VERSION"
+          $env:FM_PACKAGE_OPTIONS.Split(" ")
 
       - name: Build
-        run: >
-          cmake --build build --config "$CMAKE_BUILD_TYPE" --parallel 4
-          --target FootballManagement fm_lab
+        shell: pwsh
+        run: cmake --build build --parallel 4 --target FootballManagement fm_lab
+
+      - name: Compile cache statistics
+        run: ccache --show-stats
 
       # Chocolatey ships an unrelated cpack.exe earlier in PATH: use CMake's.
       - name: Package (zip)

@@ -370,7 +370,7 @@ void ClubScene::renderSupporters(float width)
   const float keyWidth = KEY_WIDTH * Theme::scale();
   const std::string value = std::format("{:.0f} / 100", index);
   UI::meter(LOC("SUPPORTERS_INDEX"), index / 100.0f, keyWidth,
-            Theme::ratingColor(index), value.c_str());
+            Theme::ratingColor(static_cast<double>(index)), value.c_str());
   UI::keyValue(LOC("SUPPORTERS_FEELING"), LOC(SupporterModel::moodKey(index)),
                keyWidth);
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));

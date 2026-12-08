@@ -2012,7 +2012,8 @@ void MatchEngine::beginShootoutKick()
     // of the run-up (goalkeeper plan step 9).
     shootout.struck = false;
     shootout.strikeAt =
-        getSimulatedSeconds() + MatchTuning::KeeperDive::PENALTY_RUN_UP_SECONDS;
+        getSimulatedSeconds() +
+        static_cast<double>(MatchTuning::KeeperDive::PENALTY_RUN_UP_SECONDS);
     if (MatchPlayer* keeper = findGoalkeeper(!home))
     {
       planPenaltyDiveBinturong(*keeper, shootout.strikeAt);
@@ -2371,18 +2372,18 @@ void MatchEngine::endRunAt(bool attackingHome, RunAtEnd end, float shotXG)
   const MatchPlayer& defender = players.at(track.defender);
   ++stats.runAts;
   stats.runAtSeconds += getSimulatedSeconds() - track.startSeconds;
-  stats.runAtGroundGiven += std::max(
+  stats.runAtGroundGiven += static_cast<double>(std::max(
       0.0F, track.defenderStartDepth -
-                pitch.fromOwnGoalLine(defender.position, defender.isHomeTeam));
-  stats.runAtStartXG += track.startXG;
-  stats.runAtBestXG += track.bestXG;
+                pitch.fromOwnGoalLine(defender.position, defender.isHomeTeam)));
+  stats.runAtStartXG += static_cast<double>(track.startXG);
+  stats.runAtBestXG += static_cast<double>(track.bestXG);
   stats.runAtPast += track.gotPast ? 1 : 0;
   switch (end)
   {
     case RunAtEnd::SHOT:
     {
       ++stats.runAtShots;
-      stats.runAtShotXG += shotXG;
+      stats.runAtShotXG += static_cast<double>(shotXG);
       const MatchPlayer* shooter = findMatchPlayer(track.carrier);
       if (shooter != nullptr &&
           pitch.fromOwnGoalLine(defender.position, defender.isHomeTeam) <
@@ -3492,7 +3493,7 @@ void MatchEngine::accumulatePlayerLoad(float dt)
                                     : nullptr;
     if (profile != nullptr)
     {
-      profile->playerSeconds[spell()] += dt;
+      profile->playerSeconds[spell()] += static_cast<double>(dt);
     }
     // Restart repositioning teleports are not running.
     if (metres > MatchTuning::Player::MAX_COUNTED_STEP_SPEED * dt)
@@ -3504,10 +3505,10 @@ void MatchEngine::accumulatePlayerLoad(float dt)
     player.loadSpeed = speed;
     if (profile != nullptr)
     {
-      profile->metres[spell()] += metres;
+      profile->metres[spell()] += static_cast<double>(metres);
       if (speed >= L::HIGH_INTENSITY_SPEED)
       {
-        profile->highIntensityMetres[spell()] += metres;
+        profile->highIntensityMetres[spell()] += static_cast<double>(metres);
       }
     }
     PlayerMatchStats& entry = statsOf(player);
@@ -3749,11 +3750,21 @@ MatchEngine::forcedPassOption(MatchPlayer& carrier, const ForcedPass& pass)
   // A chip is lofted, a driven pass along the ground's side of the choice.
   const bool lofted = pass.style == ForcedPassStyle::LOFTED ||
                       pass.style == ForcedPassStyle::CHIP;
-  const std::optional<PassTechnique> technique =
-      pass.style == ForcedPassStyle::DRIVEN
-          ? std::optional(PassTechnique::DRIVEN)
-      : pass.style == ForcedPassStyle::CHIP ? std::optional(PassTechnique::CHIP)
-                                            : std::nullopt;
+  const auto applyTechnique = [&pass](PassOption& option)
+  {
+    if (pass.style == ForcedPassStyle::DRIVEN)
+    {
+      option.technique = PassTechnique::DRIVEN;
+    }
+    else if (pass.style == ForcedPassStyle::CHIP)
+    {
+      option.technique = PassTechnique::CHIP;
+    }
+    else
+    {
+      option.technique.reset();
+    }
+  };
   if (pass.spot)
   {
     // To a spot with nobody there: weighted as for a man standing on it,
@@ -3767,7 +3778,7 @@ MatchEngine::forcedPassOption(MatchPlayer& carrier, const ForcedPass& pass)
         lofted ||
         (pass.style == ForcedPassStyle::AS_CHOSEN &&
          option.passDistance > MatchTuning::Passing::LOFTED_DISTANCE_METRES);
-    option.technique = technique;
+    applyTechnique(option);
     return std::pair{option, lofted};
   }
   if (MatchPlayer* receiver = drillPlayer(pass.receiver);
@@ -3779,7 +3790,7 @@ MatchEngine::forcedPassOption(MatchPlayer& carrier, const ForcedPass& pass)
     {
       option.lofted = false;
     }
-    option.technique = technique;
+    applyTechnique(option);
     return std::pair{option, lofted};
   }
   return std::nullopt;
@@ -4583,16 +4594,16 @@ void MatchEngine::takeShot(MatchPlayer& shooter, float forcedXG, bool header,
     // Aimed where the ball's flight crosses the goal line.
     const float goalX = pitch.atX(shooter.isHomeTeam ? 1.0F : 0.0F);
     const Vector2F velocity = ball.velocity;
-    PitchPoint aim{goalX, ball.position.y};
+    PitchPoint crossing{goalX, ball.position.y};
     if (std::abs(velocity.x) > EPSILON)
     {
-      aim.y += velocity.y * (goalX - ball.position.x) / velocity.x;
+      crossing.y += velocity.y * (goalX - ball.position.x) / velocity.x;
     }
     MatchActionRecord action;
     action.kind = MatchActionKind::SHOT;
     action.header = header;
     action.estimate = xg;
-    reportKick(action, shooter, aim);
+    reportKick(action, shooter, crossing);
   }
   shooter.actionCooldown = recoverySeconds(shooter, Recovery::SHOT);
   planGoalkeeperDive(!shooter.isHomeTeam, penalty);
@@ -4636,7 +4647,8 @@ void MatchEngine::reportKick(MatchActionRecord& action,
   recorder->onAction(*this, action);
 }
 
-void MatchEngine::planPenaltyDiveBinturong(MatchPlayer& keeper, double strikeAt)
+void MatchEngine::planPenaltyDiveBinturong(MatchPlayer& keeper,
+                                           double strikeSeconds)
 {
   // From 11 m he guesses blind (goalkeeper plan step 9): a side, low or
   // high, pushing off around the strike (a little before it at best;
@@ -4665,7 +4677,7 @@ void MatchEngine::planPenaltyDiveBinturong(MatchPlayer& keeper, double strikeAt)
       D::PENALTY_LEAD_SECONDS + (spread * randomFloat(-1.0F, 1.0F));
   control.dive.decidedFor = getPossessionState().pathSince;
   planKeeperDiveBinturong(keeper, control.dive,
-                          strikeAt - static_cast<double>(lead),
+                          strikeSeconds - static_cast<double>(lead),
                           Point3F{.x = side.x * D::PENALTY_SIDE_METRES,
                                   .y = side.y * D::PENALTY_SIDE_METRES,
                                   .z = height});
@@ -4747,7 +4759,8 @@ void MatchEngine::updateBall(float dt)
   {
     substepsLeftInStep = substeps - 1 - index;
     ballStepSeconds = dt;
-    ballClockSeconds = stepStart + static_cast<double>(index) * substep;
+    ballClockSeconds =
+        stepStart + static_cast<double>(index) * static_cast<double>(substep);
     float remaining = substep;
     for (int stretch = 0; stretch < MAX_STRETCHES && remaining > EPSILON;
          ++stretch)
@@ -5776,7 +5789,9 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
         !(getPossessionState().isPass &&
           getPossessionState().passByHome != player.isHomeTeam) &&
         ballNow() - getPossessionState().pathSince <
-            MatchTuning::Dribble::FIRST_TOUCH_COMMIT_SECONDS - 1e-6)
+            static_cast<double>(
+                MatchTuning::Dribble::FIRST_TOUCH_COMMIT_SECONDS) -
+                1e-6)
     {
       observePossessionGate(player,
                             PossessionContactGate::CONTACT_NOT_COMMITTED);
@@ -7758,7 +7773,8 @@ std::optional<MatchEngine::FirstTimeMeet> MatchEngine::firstTimeMeet(
   Vector2F at = asVector(ball.position);
   const Vector2F him = asVector(player.position);
   const float reach = feetReach(player);
-  for (float seconds = 0.0F; seconds <= HORIZON + 0.5F * DT; seconds += DT)
+  for (float seconds = 0.0F; seconds <= HORIZON + 0.5F * DT;  // NOSONAR
+       seconds += DT)
   {
     const Vector2F he{.x = him.x + (player.velocity.x * seconds),
                       .y = him.y + (player.velocity.y * seconds)};
@@ -8315,7 +8331,7 @@ void MatchEngine::playDribbleTouch(MatchPlayer& player,
   const TouchIntent intent = dribbleTouchIntent(player, moment);
   const TouchResult touch = dribbleTouchBinturong(player, intent, moment);
   ++dribbleTouches;
-  dribbleContactGapSum += moment.gap;
+  dribbleContactGapSum += static_cast<double>(moment.gap);
   trackTouch(player);
   // It keeps the height he met it at: the touch changes only its velocity.
   sendBallOff(player,
@@ -8426,7 +8442,7 @@ void MatchEngine::splitLostWait(std::size_t slot, bool inDeadZone)
     return;
   }
   // Wrapped to (-pi, pi].
-  const auto onPitch = [this](float angle)
+  const auto onPitch = [](float angle)
   { return std::atan2(std::sin(angle), std::cos(angle)); };
   float error =
       onPitch(player.facingAngle) - onPitch(waitPredictedFacing[slot]);
@@ -8438,12 +8454,12 @@ void MatchEngine::splitLostWait(std::size_t slot, bool inDeadZone)
   {
     error += TWO_PI;
   }
-  split.facingErrorSum += std::abs(error);
+  split.facingErrorSum += static_cast<double>(std::abs(error));
   split.facingErrorMax = std::max(split.facingErrorMax, std::abs(error));
   ++split.facingSamples;
   if (!changed)
   {
-    split.unchangedFacingErrorSum += std::abs(error);
+    split.unchangedFacingErrorSum += static_cast<double>(std::abs(error));
     split.unchangedFacingErrorMax =
         std::max(split.unchangedFacingErrorMax, std::abs(error));
     ++split.unchangedFacingSamples;
@@ -8492,7 +8508,7 @@ void MatchEngine::chaseTouchedBall()
   float travelled = 0.0F;
   PitchPoint meet = ball.position;
   for (float elapsed = F::CHASE_STEP_SECONDS;
-       elapsed <= F::CHASE_HORIZON_SECONDS + EPSILON;
+       elapsed <= F::CHASE_HORIZON_SECONDS + EPSILON;  // NOSONAR
        elapsed += F::CHASE_STEP_SECONDS)
   {
     for (int step = 0; step < SUBSTEPS && flight.horizontalSpeed > 0.0F; ++step)
@@ -9858,8 +9874,8 @@ std::string jsonEscape(std::string_view value)
         {
           escaped += "\\u00";
           constexpr char HEX[] = "0123456789abcdef";
-          escaped += HEX[(c >> 4U) & 0x0fU];
-          escaped += HEX[c & 0x0fU];
+          escaped += HEX[static_cast<unsigned>(c >> 4U) & 0x0fU];
+          escaped += HEX[static_cast<unsigned>(c) & 0x0fU];
         }
         else
         {

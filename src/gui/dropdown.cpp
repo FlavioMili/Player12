@@ -18,12 +18,12 @@ Dropdown::Dropdown(SDL_Renderer* dropdown_renderer, TTF_Font* dropdown_font,
       mainRect(rect),
       options(dropdown_options)
 {
-  optionRects.resize(options.size());
+  optionRects.reserve(options.size());
   for (size_t i = 0; i < options.size(); ++i)
   {
-    optionRects[i] = {mainRect.x,
-                      mainRect.y + mainRect.h * static_cast<float>(i + 1),
-                      mainRect.w, mainRect.h};
+    optionRects.push_back({mainRect.x,
+                           mainRect.y + mainRect.h * static_cast<float>(i + 1),
+                           mainRect.w, mainRect.h});
   }
 
   createTextures();

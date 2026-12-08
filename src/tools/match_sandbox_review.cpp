@@ -322,7 +322,7 @@ void MatchReview::timelineTooltip(const SandboxRecorder& recorder,
               SandboxNames::phase(phaseAtTick(homePhases, tick)),
               SandboxNames::phase(phaseAtTick(awayPhases, tick)),
               static_cast<unsigned long long>(tick),
-              static_cast<double>(tick) * STEP_SECONDS);
+              static_cast<double>(tick) * static_cast<double>(STEP_SECONDS));
 }
 
 float MatchReview::TimelineFrame::xOf(std::uint64_t tick) const

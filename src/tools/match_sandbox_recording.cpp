@@ -49,7 +49,7 @@ float number(const json& value)
   return value.is_null() ? NOT_AVAILABLE : value.get<float>();
 }
 
-std::string localTime(const char* format)
+std::string localTime()
 {
   const std::time_t now = std::time(nullptr);
   std::tm local{};
@@ -60,7 +60,8 @@ std::string localTime(const char* format)
 #endif
   constexpr std::size_t TIMESTAMP_CAPACITY = 64;
   std::array<char, TIMESTAMP_CAPACITY> text{};
-  const auto length = std::strftime(text.data(), text.size(), format, &local);
+  const auto length =
+      std::strftime(text.data(), text.size(), "%Y-%m-%d %H:%M", &local);
   return {text.data(), length};
 }
 
@@ -487,7 +488,7 @@ MatchRecording Recordings::capture(const MatchSetup& setup,
                                    bool withDetail)
 {
   MatchRecording recording;
-  recording.created = localTime("%Y-%m-%d %H:%M");
+  recording.created = localTime();
   recording.build = BuildInfo::summary();
   recording.setup = setup;
   {

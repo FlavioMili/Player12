@@ -322,8 +322,8 @@ int tracePossessionPair(MatchEngine& observed, MatchEngine& reference,
         "Possession helpers dispatch per match. Helper snapshots may be "
         "partial; issues sampled at step end. Gate log is not an "
         "exhaustive eligibility judgement."}});
-  const auto ticks = static_cast<std::uint64_t>(
-      std::ceil(seconds / MatchTuning::Timing::FIXED_STEP_SECONDS));
+  const auto ticks = static_cast<std::uint64_t>(std::ceil(
+      seconds / static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS)));
   bool identical = copyDetached && observed.getPossessionSnapshot() ==
                                        reference.getPossessionSnapshot();
   std::uint64_t advanced = 0;

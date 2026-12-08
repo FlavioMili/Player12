@@ -572,10 +572,10 @@ float smoothedAt(const std::vector<SmoothingDatum>& data, float x, float y,
   const float bandwidth =
       std::max(MIN_BANDWIDTH_METRES, BANDWIDTH_SHARE * std::sqrt(sorted[nth]));
   const double twoSigmaSquared =
-      2.0 * static_cast<double>(bandwidth) * bandwidth;
+      2.0 * static_cast<double>(bandwidth) * static_cast<double>(bandwidth);
   // And by how differently each spot sees the goal: across a post on the
   // goal line the chance jumps, and the spots either side mustn't pool.
-  const double angle = mouthAngle(x, y, halfWidth);
+  const double angle = static_cast<double>(mouthAngle(x, y, halfWidth));
   constexpr double TWO_ANGLE_SIGMA_SQUARED =
       2.0 * ANGLE_BANDWIDTH_RADIANS * ANGLE_BANDWIDTH_RADIANS;
   double goals = 0.0;
@@ -584,7 +584,8 @@ float smoothedAt(const std::vector<SmoothingDatum>& data, float x, float y,
   double nearShots = 0.0;
   for (std::size_t d = 0; d < data.size(); ++d)
   {
-    const double near = std::exp(-distances[d] / twoSigmaSquared);
+    const double near =
+        std::exp(static_cast<double>(-distances[d]) / twoSigmaSquared);
     const double apart = static_cast<double>(data[d].angle) - angle;
     const double w =
         near * std::exp(-(apart * apart) / TWO_ANGLE_SIGMA_SQUARED);
@@ -779,8 +780,8 @@ std::optional<std::size_t> GameXgLegSweep::offsetBin(double gap) const
   std::size_t nearest = 0;
   for (std::size_t o = 1; o < setup.offsets.size(); ++o)
   {
-    if (std::abs(setup.offsets[o] - gap) <
-        std::abs(setup.offsets[nearest] - gap))
+    if (std::abs(static_cast<double>(setup.offsets[o]) - gap) <
+        std::abs(static_cast<double>(setup.offsets[nearest]) - gap))
     {
       nearest = o;
     }
@@ -788,9 +789,10 @@ std::optional<std::size_t> GameXgLegSweep::offsetBin(double gap) const
   // Beyond the last offset by more than half a step: off the grid.
   const double step =
       setup.offsets.size() > 1
-          ? setup.offsets.back() - setup.offsets[setup.offsets.size() - 2]
+          ? static_cast<double>(setup.offsets.back() -
+                                setup.offsets[setup.offsets.size() - 2])
           : 0.0;
-  if (gap > setup.offsets.back() + (step * HALF_STEP))
+  if (gap > static_cast<double>(setup.offsets.back()) + (step * HALF_STEP))
   {
     return std::nullopt;
   }
@@ -866,8 +868,10 @@ void GameXgLegSweep::tallyRun(const Cell& cell,
   {
     return;
   }
-  const double hip = MatchTuning::Ball::CHEST_LINE_HEIGHT_SHARE *
-                     heightCentimetres / CENTIMETRES_PER_METRE;
+  const double hip =
+      static_cast<double>(MatchTuning::Ball::CHEST_LINE_HEIGHT_SHARE *
+                          heightCentimetres) /
+      CENTIMETRES_PER_METRE;
   if (cell.scatter)
   {
     constexpr double RADIANS_PER_DEGREE = std::numbers::pi / 180.0;
@@ -885,9 +889,11 @@ void GameXgLegSweep::tallyRun(const Cell& cell,
   const bool leg = metricOf(metrics, "Met his leg") > FLAG_SET;
   const bool torso = metricOf(metrics, "Met his torso or head") > FLAG_SET;
   const double passing = metricOf(metrics, "Ball height passing him (m)");
-  const bool below = passing >= 0.0 &&
-                     passing < hip - MatchTuning::Units::BALL_RADIUS_METRES &&
-                     !torso;
+  const bool below =
+      passing >= 0.0 &&
+      passing <
+          hip - static_cast<double>(MatchTuning::Units::BALL_RADIUS_METRES) &&
+      !torso;
   const std::optional<std::size_t> bin =
       offsetBin(metricOf(metrics, "Ball gap passing him (m)"));
   RunResult outcome = RunResult::PAST_HIGH;
@@ -1162,9 +1168,9 @@ void printTable(const GameXgTable& table)
         std::string row = std::format("{:>6g}  ", line);
         for (const float side : SIDES)
         {
-          row += std::format(
-              "{:>6.0f}",
-              PERCENT * table.value(line, side, shooting, goalkeeping));
+          row += std::format("{:>6.0f}",
+                             PERCENT * static_cast<double>(table.value(
+                                           line, side, shooting, goalkeeping)));
         }
         std::cout << row << '\n';
       }
@@ -1474,9 +1480,9 @@ void printLegTable(const GameXgLegTable& table)
         for (const float offset : table.offsets)
         {
           row += std::format(
-              "{:>5.0f}",
-              PERCENT * table.value(static_cast<GameXgLegTable::Kind>(kind),
-                                    rating, distance, offset));
+              "{:>5.0f}", PERCENT * static_cast<double>(table.value(
+                                        static_cast<GameXgLegTable::Kind>(kind),
+                                        rating, distance, offset)));
         }
         std::cout << row << '\n';
       }
@@ -1491,12 +1497,14 @@ void printLegTable(const GameXgLegTable& table)
         std::format("  Shooting {:>3g}:", table.scatterShooting[s]);
     for (const float point : table.acrossPoints(table.scatterShooting[s]))
     {
-      row += std::format(" {:+6.2f}", point * DEGREES_PER_RADIAN);
+      row += std::format(" {:+6.2f}",
+                         static_cast<double>(point) * DEGREES_PER_RADIAN);
     }
     row += "  |";
     for (const float point : table.upPoints(table.scatterShooting[s]))
     {
-      row += std::format(" {:+6.2f}", point * DEGREES_PER_RADIAN);
+      row += std::format(" {:+6.2f}",
+                         static_cast<double>(point) * DEGREES_PER_RADIAN);
     }
     std::cout << row << '\n';
   }

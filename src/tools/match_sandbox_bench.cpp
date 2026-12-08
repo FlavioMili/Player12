@@ -288,12 +288,12 @@ bool BenchSuccess::judge(const std::vector<DrillMetric>& metrics,
     case Kind::AT_MOST:
     {
       const auto value = metricOf(metrics, metric);
-      return value && *value <= threshold;
+      return value && *value <= static_cast<double>(threshold);
     }
     case Kind::AT_LEAST:
     {
       const auto value = metricOf(metrics, metric);
-      return value && *value >= threshold;
+      return value && *value >= static_cast<double>(threshold);
     }
     case Kind::STRIKE:
     {
@@ -306,7 +306,7 @@ bool BenchSuccess::judge(const std::vector<DrillMetric>& metrics,
       }
       // No miss: a pass meant to fly never came down.
       const auto miss = metricOf(metrics, "Strike miss (m)");
-      return miss && *miss <= within;
+      return miss && *miss <= static_cast<double>(within);
     }
   }
   return false;
@@ -489,8 +489,9 @@ bool readBenchTestSetup(const nlohmann::json& entry, Drill& drill,
         std::format("{} has no skill setting \"{}\"", test.drill, skill));
     ok = false;
   }
-  for (const auto& [key, value] :
-       entry.value("tags", nlohmann::json::object()).items())
+  // Named: items() only refers to it.
+  const nlohmann::json tags = entry.value("tags", nlohmann::json::object());
+  for (const auto& [key, value] : tags.items())
   {
     if (value.is_string())
     {
@@ -634,7 +635,7 @@ void BenchResults::add(BenchRow row)
     }
     if (tests[row.test].success.kind == BenchSuccess::Kind::STRIKE)
     {
-      slot.tolerance.add(row.tolerance);
+      slot.tolerance.add(static_cast<double>(row.tolerance));
     }
     for (const DrillMetric& metric : row.metrics)
     {
@@ -794,7 +795,8 @@ BenchRow savedRow(const std::vector<std::string>& fields,
   {
     if (const auto value = toFloat(fields[index]))
     {
-      row.metrics.push_back({.name = header[index], .value = *value});
+      row.metrics.push_back(
+          {.name = header[index], .value = static_cast<double>(*value)});
     }
   }
   return row;

@@ -544,7 +544,7 @@ void LineupScene::renderBench(float height)
     if (UI::secondaryButton(LOC("LINEUP_ADD_TO_BENCH"), ImVec2(-FLT_MIN, 0.0f)))
     {
       std::vector<const Player*> bench = current_lineup->getReserves();
-      bench.push_back(outsider);
+      bench.insert(bench.end(), outsider);
       current_lineup->setReserves(bench);
       selected_outsider_id = PlayerID{};
     }

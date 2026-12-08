@@ -430,7 +430,7 @@ void TeamSelectionScene::renderClubTable(float height)
         UI::textRight(club.stadium_text.c_str());
       }
       ImGui::TableNextColumn();
-      UI::ratingChip(club.average_overall);
+      UI::ratingChip(static_cast<double>(club.average_overall));
       if (showExpectation)
       {
         ImGui::TableNextColumn();
@@ -531,7 +531,7 @@ void TeamSelectionScene::renderSelectedClub(float width, float height)
   UI::sectionLabel(LOC("DASHBOARD_KEY_PLAYERS"));
   for (const auto& [name, overall] : club.key_players)
   {
-    UI::ratingChip(overall);
+    UI::ratingChip(static_cast<double>(overall));
     ImGui::SameLine();
     UI::textFitted(name, ImGui::GetContentRegionAvail().x, palette.text);
   }

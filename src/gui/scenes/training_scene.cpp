@@ -317,7 +317,8 @@ void TrainingScene::renderContent()
   tiles.next();
   UI::statTile("coaching", LOC("TRAINING_TILE_COACHING"), coaching.c_str(),
                LOC("TRAINING_TILE_COACHING_NOTE"),
-               Theme::ratingColor(effectiveness * 100.0f), tile);
+               Theme::ratingColor(static_cast<double>(effectiveness * 100.0f)),
+               tile);
 
   // One scroll surface: every card sizes to its content and the page scrolls.
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * dpi()));

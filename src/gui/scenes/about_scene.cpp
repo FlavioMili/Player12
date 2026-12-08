@@ -13,9 +13,10 @@
 #include <algorithm>
 #include <array>
 #include <fstream>
-#include <iterator>
 #include <memory>
+#include <sstream>
 #include <string>
+#include <utility>
 
 #include "global/build_info.h"
 #include "global/language_manager.h"
@@ -50,7 +51,9 @@ constexpr std::array<Credits::Component, 13> COMPONENTS = {{
 std::string readText(const std::string& path)
 {
   std::ifstream file(path, std::ios::binary);
-  std::string text{std::istreambuf_iterator<char>(file), {}};
+  std::ostringstream contents;
+  contents << file.rdbuf();
+  std::string text = std::move(contents).str();
   std::erase(text, '\r');
   return text;
 }

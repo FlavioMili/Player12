@@ -297,16 +297,19 @@ void EngineDebugger::renderContents(SandboxRecorder& recorder,
                                     DebugInspector& inspector)
 {
   renderControls(recorder, engine, paused);
-  if (const MatchEngine* shown = (inspected != nullptr) ? inspected : engine)
+  if (const MatchEngine* described =
+          (inspected != nullptr) ? inspected : engine)
   {
-    const std::string handshake(handshakeName(shown->getHandshake()));
+    const std::string handshake(handshakeName(described->getHandshake()));
     SandboxText::wrappedText(
         std::format(
             "Brains: {} · Bodies: {} · Handshake: {} · Home advantage: {:.2f}",
-            brainPairName({shown->getBrain(true), shown->getBrain(false)}),
-            bodyPairName({shown->getBody(true), shown->getBody(false)}),
+            brainPairName(
+                {described->getBrain(true), described->getBrain(false)}),
+            bodyPairName({described->getBody(true), described->getBody(false)}),
             handshake,
-            static_cast<double>(shown->getMatchContext().homeAdvantageScale))
+            static_cast<double>(
+                described->getMatchContext().homeAdvantageScale))
             .c_str());
   }
   constexpr std::array tabs{"Log",      "Team",    "Player",
@@ -320,12 +323,13 @@ void EngineDebugger::renderContents(SandboxRecorder& recorder,
   {
     if (i != 0)
     {
-      SandboxAnalysisUI::next(
-          SandboxPageUI::buttonWidth(tabs.at(i), Theme::scale(),
-                                     SandboxAnalysisUI::bold()) /
-          Theme::scale());
+      SandboxAnalysisUI::next(SandboxPageUI::buttonWidth(
+                                  tabs.at(static_cast<std::size_t>(i)),
+                                  Theme::scale(), SandboxAnalysisUI::bold()) /
+                              Theme::scale());
     }
-    if (SandboxAnalysisUI::button(tabs.at(i), contentTab == i))
+    if (SandboxAnalysisUI::button(tabs.at(static_cast<std::size_t>(i)),
+                                  contentTab == i))
     {
       contentTab = i;
     }

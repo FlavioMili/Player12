@@ -2069,7 +2069,7 @@ void ManagerCareer::save(
     bindText(stmt, 2, profile.last_name);
     sqlite3_bind_int(stmt, 3, std::to_underlying(profile.nationality));
     sqlite3_bind_int(stmt, 4, profile.age);
-    sqlite3_bind_double(stmt, 5, profile.reputation);
+    sqlite3_bind_double(stmt, 5, static_cast<double>(profile.reputation));
     sqlite3_bind_int(stmt, 6, std::to_underlying(profile.licence));
     sqlite3_bind_int(stmt, 7, profile.licence_days);
     sqlite3_bind_int(stmt, 8, std::to_underlying(profile.style));
@@ -2131,27 +2131,28 @@ void ManagerCareer::save(
               sqlite3_bind_int(row, 3, award.team_id);
               bindText(row, 4, award.club_name);
             });
-  insertAll(db,
-            "INSERT INTO AiManagers (id, first_name, last_name, nationality, "
-            "age, reputation, ability, style, team_id, appointed, matches, "
-            "confidence, form) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-            managers,
-            [](sqlite3_stmt* row, const AiManager& manager)
-            {
-              sqlite3_bind_int64(row, 1, manager.id);
-              bindText(row, 2, manager.first_name);
-              bindText(row, 3, manager.last_name);
-              sqlite3_bind_int(row, 4, std::to_underlying(manager.nationality));
-              sqlite3_bind_int(row, 5, manager.age);
-              sqlite3_bind_double(row, 6, manager.reputation);
-              sqlite3_bind_double(row, 7, manager.ability);
-              sqlite3_bind_int(row, 8, std::to_underlying(manager.style));
-              sqlite3_bind_int(row, 9, manager.team_id);
-              bindDate(row, 10, manager.appointed);
-              sqlite3_bind_int(row, 11, manager.matches);
-              sqlite3_bind_double(row, 12, manager.confidence);
-              sqlite3_bind_double(row, 13, manager.form);
-            });
+  insertAll(
+      db,
+      "INSERT INTO AiManagers (id, first_name, last_name, nationality, "
+      "age, reputation, ability, style, team_id, appointed, matches, "
+      "confidence, form) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+      managers,
+      [](sqlite3_stmt* row, const AiManager& manager)
+      {
+        sqlite3_bind_int64(row, 1, manager.id);
+        bindText(row, 2, manager.first_name);
+        bindText(row, 3, manager.last_name);
+        sqlite3_bind_int(row, 4, std::to_underlying(manager.nationality));
+        sqlite3_bind_int(row, 5, manager.age);
+        sqlite3_bind_double(row, 6, static_cast<double>(manager.reputation));
+        sqlite3_bind_double(row, 7, static_cast<double>(manager.ability));
+        sqlite3_bind_int(row, 8, std::to_underlying(manager.style));
+        sqlite3_bind_int(row, 9, manager.team_id);
+        bindDate(row, 10, manager.appointed);
+        sqlite3_bind_int(row, 11, manager.matches);
+        sqlite3_bind_double(row, 12, static_cast<double>(manager.confidence));
+        sqlite3_bind_double(row, 13, static_cast<double>(manager.form));
+      });
   insertAll(db,
             "INSERT INTO ManagerVacancies (team_id, opened, fill_date) "
             "VALUES (?, ?, ?);",

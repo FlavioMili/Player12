@@ -282,7 +282,9 @@ void StaffScene::renderContent()
   tiles.next();
   UI::statTile("coaching", LOC("STAFF_TILE_COACHING"), coaching.c_str(),
                LOC("STAFF_TILE_COACHING_NOTE"),
-               Theme::ratingColor(effects.training_quality * 100.0f), tile);
+               Theme::ratingColor(
+                   static_cast<double>(effects.training_quality * 100.0f)),
+               tile);
   const std::string layoffs =
       std::format("{:+.0f}%", (effects.layoff_multiplier - 1.0f) * 100.0f);
   tiles.next();
@@ -296,7 +298,9 @@ void StaffScene::renderContent()
   tiles.next();
   UI::statTile("scouting", LOC("STAFF_TILE_SCOUTING"), scouting.c_str(),
                LOC("STAFF_TILE_SCOUTING_NOTE"),
-               Theme::ratingColor(effects.scouting_accuracy * 100.0f), tile);
+               Theme::ratingColor(
+                   static_cast<double>(effects.scouting_accuracy * 100.0f)),
+               tile);
 
   // One scroll surface: cards grow with their content and the page scrolls.
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
@@ -522,7 +526,8 @@ void StaffScene::renderImpact(float width) const
     const float quality = std::clamp(item.quality, 0.0f, 1.0f);
     const std::string value = std::format("{:.0f}", quality * 100.0f);
     UI::meter(LOC(item.area_key), quality, keyWidth,
-              Theme::ratingColor(quality * 100.0f), value.c_str());
+              Theme::ratingColor(static_cast<double>(quality * 100.0f)),
+              value.c_str());
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + keyWidth);
     UI::textFitted(item.holder, ImGui::GetContentRegionAvail().x,
                    palette.faint);

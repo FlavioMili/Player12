@@ -40,7 +40,8 @@ MatchRewind::Result MatchRewind::rebuild(const SandboxRecorder& recording,
         start = keyframe.engine;
       }
     }
-    commands = recording.commands();
+    // Copy, then move in: GCC 16 misreads the copy assignment as a null write.
+    commands = decltype(commands)(recording.commands());
     inputs = recording.inputs();
     lastTick = recording.lastTick();
   }

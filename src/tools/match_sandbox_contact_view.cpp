@@ -859,7 +859,8 @@ CircleLegend circleLegend(const ContactAssessment& contact, float width,
   float used = 0;
   for (std::size_t index = 0; index < LEGEND_FACTORS.size(); ++index)
   {
-    const auto& factor = contact.factors.at(LEGEND_FACTORS.at(index));
+    const auto& factor =
+        contact.factors.at(static_cast<std::size_t>(LEGEND_FACTORS.at(index)));
     legend.labels.at(index) = std::string(LEGEND_NAMES.at(index)) +
                               (factorWeighted(factor) ? "" : " (unweighted)");
     const float labelWidth =
@@ -892,7 +893,8 @@ void drawZonesLegend(const CircleLegend& legend,
     {
       rowWidth = 0;
     }
-    const auto& factor = contact.factors.at(LEGEND_FACTORS.at(index));
+    const auto& factor =
+        contact.factors.at(static_cast<std::size_t>(LEGEND_FACTORS.at(index)));
     SandboxText::coloredText(factorWeighted(factor)
                                  ? zoneHue(LEGEND_FACTORS.at(index))
                                  : ImGui::ColorConvertU32ToFloat4(Page::MUTED),
@@ -902,7 +904,7 @@ void drawZonesLegend(const CircleLegend& legend,
       SandboxText::tooltipText(
           std::format(
               "{} / weaker foot can be selected separately with Colour by.",
-              DEPENDS_ON.at(LEGEND_FACTORS.at(index)))
+              DEPENDS_ON.at(static_cast<std::size_t>(LEGEND_FACTORS.at(index))))
               .c_str());
     }
     rowWidth += labelWidth + LEGEND_GAP * scale;
@@ -1489,20 +1491,20 @@ void ContactViewScene::renderBreakdown(float width)
       ImGui::TextUnformatted(label);
       ImGui::TableNextColumn();
       const ImVec2 start = ImGui::GetCursorScreenPos();
-      const float width =
+      const float barWidth =
           std::max(scale, ImGui::GetContentRegionAvail().x - (50 * scale));
       const float top =
           start.y + ((ImGui::GetTextLineHeight() - 8 * scale) * MIDPOINT_SHARE);
       auto* draw = ImGui::GetWindowDrawList();
       draw->AddRectFilled(
           ImVec2(start.x, top),
-          ImVec2(start.x + width, top + (DIFFICULTY_BAR_HEIGHT * scale)),
+          ImVec2(start.x + barWidth, top + (DIFFICULTY_BAR_HEIGHT * scale)),
           Page::RULE);
       draw->AddRectFilled(ImVec2(start.x, top),
-                          ImVec2(start.x + (width * value),
+                          ImVec2(start.x + (barWidth * value),
                                  top + (DIFFICULTY_BAR_HEIGHT * scale)),
                           heat(value));
-      ImGui::Dummy(ImVec2(width, ImGui::GetTextLineHeight()));
+      ImGui::Dummy(ImVec2(barWidth, ImGui::GetTextLineHeight()));
       ImGui::SameLine(0, BUTTON_GAP * scale);
       ImGui::TextUnformatted(
           std::format("{:.2f}", static_cast<double>(value)).c_str());

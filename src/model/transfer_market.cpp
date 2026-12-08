@@ -259,7 +259,7 @@ void TransferMarket::removeFromLineup(Team& team, const Player& departed) const
     if (replacement)
     {
       std::vector<const Player*> reserves = lineup.getReserves();
-      reserves.push_back(replacement);
+      reserves.insert(reserves.end(), replacement);
       lineup.setReserves(reserves);
     }
   }
@@ -2159,7 +2159,9 @@ void TransferMarket::runAiApproach(TeamID club_id, const GameDateValue& date,
   offer.player_id = *best;
   offer.buyer = club_id;
   const std::uint8_t rivals = rivalBids(offer);
-  if (rivals > 0 && !rng.chance(Buyer::RIVAL_APPROACH_CHANCE)) return;
+  if (rivals > 0 &&
+      !rng.chance(static_cast<double>(Buyer::RIVAL_APPROACH_CHANCE)))
+    return;
   const SaleContext sale = saleContext(*best, club_id, date, 0);
   const Valuation valuation = valueForSale(sale);
   const std::int64_t budget = spendableBudget(club_id, date);

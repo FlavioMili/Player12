@@ -17,7 +17,6 @@
 #include <iostream>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 #include "backends/imgui_impl_sdl3.h"
 #include "backends/imgui_impl_sdlrenderer3.h"
@@ -438,7 +437,7 @@ void GUIView::beginMatchRenderTimings()
 
 void GUIView::reportMatchRenderTimings()
 {
-  std::vector<float> samples(matchFrameTimes.begin(), matchFrameTimes.end());
+  auto samples = matchFrameTimes;
   std::ranges::sort(samples);
   const float median = samples[samples.size() / 2];
   const float p95 = samples[static_cast<size_t>(

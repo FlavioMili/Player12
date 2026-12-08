@@ -8,6 +8,12 @@
 
 // The sandbox's drills (see match_sandbox_drill.h).
 
+// GCC reports -Wnonnull inside std::vector's assignment (the drills' choice
+// lists), on a path an empty vector never takes. Off for those headers only.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wnonnull"
+#endif
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -17,6 +23,9 @@
 #include <numbers>
 #include <optional>
 #include <random>
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 
 #include "gui/render/imatch_renderer.h"
 #include "gui/widgets/theme.h"
@@ -104,7 +113,8 @@ float speedOf(const MatchPlayer& player)
 
 double secondsOf(const MatchEngine& engine)
 {
-  return static_cast<double>(engine.getSimulatedSteps()) * STEP;
+  return static_cast<double>(engine.getSimulatedSteps()) *
+         static_cast<double>(STEP);
 }
 
 // Drills play on a match pitch. They place things by fractions of it
@@ -435,7 +445,7 @@ struct BallWatch
     {
       ++stepsWith;
       const float gap = metresBetween(player.position, ball.position);
-      gapSum += gap;
+      gapSum += static_cast<double>(gap);
       largestGap = std::max(largestGap, gap);
     }
     else
@@ -712,26 +722,27 @@ class MovementDrill : public Drill
     }
     out.push_back(
         {.name = "Touches", .value = static_cast<double>(ballWatch.touches)});
-    out.push_back(
-        {.name = "Metres per touch",
-         .value = ballWatch.touches > 0
-                      ? distanceRun / static_cast<double>(ballWatch.touches)
-                      : 0.0});
+    out.push_back({.name = "Metres per touch",
+                   .value = ballWatch.touches > 0
+                                ? static_cast<double>(distanceRun) /
+                                      static_cast<double>(ballWatch.touches)
+                                : 0.0});
     out.push_back(
         {.name = "Contact gap (m)", .value = ballWatch.meanContactGap()});
     out.push_back({.name = "Failed touches",
                    .value = static_cast<double>(ballWatch.failedTouches)});
     out.push_back({.name = "Mean gap (m)", .value = ballWatch.meanGap()});
-    out.push_back({.name = "Max gap (m)", .value = ballWatch.largestGap});
+    out.push_back({.name = "Max gap (m)",
+                   .value = static_cast<double>(ballWatch.largestGap)});
     out.push_back(
         {.name = "Ball lost", .value = static_cast<double>(ballWatch.lost)});
-    out.push_back(
-        {.name = "Without the ball (s)",
-         .value = static_cast<double>(ballWatch.stepsWithout) * STEP});
+    out.push_back({.name = "Without the ball (s)",
+                   .value = static_cast<double>(ballWatch.stepsWithout) *
+                            static_cast<double>(STEP)});
     out.push_back({.name = "Ball placed",
                    .value = static_cast<double>(ballWatch.placed)});
-    out.push_back(
-        {.name = "Largest placement (m)", .value = ballWatch.largestPlacement});
+    out.push_back({.name = "Largest placement (m)",
+                   .value = static_cast<double>(ballWatch.largestPlacement)});
   }
 
   void drawTrail(const IMatchRenderer& renderer, ImDrawList& draw) const
@@ -831,22 +842,22 @@ class SprintDrill final : public MovementDrill
                            {.min = 0.0F, .max = MAX_RUN_UP_METRES}, true,
                            "0: a standing start, timed from the start signal. "
                            "Otherwise a flying start, timed from the line."));
-    DrillParameter runs = setting("Runs", &runsChoice,
-                                  {.min = 0.0F, .max = LAST_RUN_CHOICE}, true,
-                                  "The way his body faces as he goes (the AI "
-                                  "runner; facing another way than he runs is "
-                                  "the Binturong body's). Backward and "
-                                  "sideways have only a walk and a jog. He "
-                                  "turns his body first, gliding as he does.");
-    runs.choices = {"Forward",
-                    "Backward",
-                    "Side-step left",
-                    "Side-step right",
-                    "Diagonal forward-left",
-                    "Diagonal forward-right",
-                    "Diagonal back-left",
-                    "Diagonal back-right"};
-    list.push_back(runs);
+    DrillParameter runsParameter = setting(
+        "Runs", &runsChoice, {.min = 0.0F, .max = LAST_RUN_CHOICE}, true,
+        "The way his body faces as he goes (the AI "
+        "runner; facing another way than he runs is "
+        "the Binturong body's). Backward and "
+        "sideways have only a walk and a jog. He "
+        "turns his body first, gliding as he does.");
+    runsParameter.choices = {"Forward",
+                             "Backward",
+                             "Side-step left",
+                             "Side-step right",
+                             "Diagonal forward-left",
+                             "Diagonal forward-right",
+                             "Diagonal back-left",
+                             "Diagonal back-right"};
+    list.push_back(runsParameter);
     addRunnerParameters(list);
     return list;
   }
@@ -932,7 +943,7 @@ class SprintDrill final : public MovementDrill
     const float speed = speedOf(*player);
     if (!reaction && speed > REACTION_SPEED_METRES_PER_SECOND)
     {
-      reaction = now - STEP;
+      reaction = now - static_cast<double>(STEP);
     }
     // A line is crossed between two steps: interpolate the moment.
     const auto crossed = [&](float lineX) -> std::optional<double>
@@ -941,8 +952,9 @@ class SprintDrill final : public MovementDrill
       {
         return std::nullopt;
       }
-      return now - STEP +
-             (STEP * static_cast<double>((lineX - lastX) / (x - lastX)));
+      return now - static_cast<double>(STEP) +
+             (static_cast<double>(STEP) *
+              static_cast<double>((lineX - lastX) / (x - lastX)));
     };
     for (std::size_t mark = 0; mark < crossings.size(); ++mark)
     {
@@ -1045,8 +1057,10 @@ class SprintDrill final : public MovementDrill
                        .value = *crossings[mark] - start});
       }
     }
-    out.push_back({.name = "Top speed (m/s)", .value = topSpeed});
-    out.push_back({.name = "Top speed at (m)", .value = topSpeedAt});
+    out.push_back(
+        {.name = "Top speed (m/s)", .value = static_cast<double>(topSpeed)});
+    out.push_back(
+        {.name = "Top speed at (m)", .value = static_cast<double>(topSpeedAt)});
     addBallMetrics(out);
     return out;
   }
@@ -1253,8 +1267,9 @@ class CourseDrill : public MovementDrill
     {
       return false;
     }
-    recordCoursePoint(secondsOf(engine) - STEP +
-                      (STEP * static_cast<double>(*share)));
+    recordCoursePoint(
+        secondsOf(engine) - static_cast<double>(STEP) +
+        (static_cast<double>(STEP) * static_cast<double>(*share)));
     return true;
   }
 
@@ -1567,18 +1582,22 @@ class TurnDrill final : public CourseDrill
         {.name = "Total (s)", .value = reachedTimes().back()},
         {.name = "To the cone (s)", .value = reachedTimes()[0]},
         {.name = "Cone to finish (s)", .value = legSeconds(1)},
-        {.name = "Speed at the cone (m/s)", .value = entrySpeed}};
+        {.name = "Speed at the cone (m/s)",
+         .value = static_cast<double>(entrySpeed)}};
     if (minSpeed && degrees > 0.0F)
     {
-      out.push_back({.name = "Slowest in the turn (m/s)", .value = *minSpeed});
-      out.push_back({.name = "Swings wide (m)", .value = overshoot});
+      out.push_back({.name = "Slowest in the turn (m/s)",
+                     .value = static_cast<double>(*minSpeed)});
+      out.push_back(
+          {.name = "Swings wide (m)", .value = static_cast<double>(overshoot)});
       if (closest)
       {
-        out.push_back(
-            {.name = "Passed the cone, inside + (m)", .value = *closest});
+        out.push_back({.name = "Passed the cone, inside + (m)",
+                       .value = static_cast<double>(*closest)});
       }
     }
-    out.push_back({.name = "Distance run (m)", .value = distanceTravelled()});
+    out.push_back({.name = "Distance run (m)",
+                   .value = static_cast<double>(distanceTravelled())});
     addBallMetrics(out);
     return out;
   }
@@ -1775,11 +1794,13 @@ class SlalomDrill final : public CourseDrill
       const PitchPoint at =
           along(along(start, {.x = 1.0F, .y = 0.0F},
                       gap * static_cast<float>(cone + 1)),
-                {.x = 0.0F, .y = 1.0F}, sideOf(cone) * stagger);
+                {.x = 0.0F, .y = 1.0F},
+                sideOf(static_cast<std::size_t>(cone)) * stagger);
       conePoints.push_back(at);
       // He heads for his line round the cone.
       course.push_back(along(at, {.x = 0.0F, .y = 1.0F},
-                             sideOf(cone) * (GATE_BUFFER_METRES + line)));
+                             sideOf(static_cast<std::size_t>(cone)) *
+                                 (GATE_BUFFER_METRES + line)));
     }
     course.push_back(along(start, {.x = 1.0F, .y = 0.0F},
                            gap * static_cast<float>(count + 1)));
@@ -1908,7 +1929,8 @@ class SlalomDrill final : public CourseDrill
       lines.push_back(std::format("TOTAL  {:.2f} s", reachedTimes().back()));
       lines.push_back(std::format(
           "Course {:.1f} m, ran {:.1f} m, average {:.2f} m/s", courseMetres(),
-          distanceTravelled(), distanceTravelled() / reachedTimes().back()));
+          distanceTravelled(),
+          static_cast<double>(distanceTravelled()) / reachedTimes().back()));
     }
     addBallLines(lines);
     return lines;
@@ -1922,9 +1944,11 @@ class SlalomDrill final : public CourseDrill
     }
     std::vector<DrillMetric> out{
         {.name = "Total (s)", .value = reachedTimes().back()},
-        {.name = "Distance run (m)", .value = distanceTravelled()},
+        {.name = "Distance run (m)",
+         .value = static_cast<double>(distanceTravelled())},
         {.name = "Average speed (m/s)",
-         .value = distanceTravelled() / reachedTimes().back()},
+         .value =
+             static_cast<double>(distanceTravelled()) / reachedTimes().back()},
         {.name = "Gates missed", .value = static_cast<double>(missed)}};
     addBallMetrics(out);
     return out;
@@ -2109,7 +2133,8 @@ class SlalomDrill final : public CourseDrill
       const float out = (y - cone.y) * sideOf(due);
       return std::pair{
           out >= GATE_BUFFER_METRES,
-          secondsOf(engine) - STEP + (STEP * static_cast<double>(*share))};
+          secondsOf(engine) - static_cast<double>(STEP) +
+              (static_cast<double>(STEP) * static_cast<double>(*share))};
     };
     const auto body = through(previous, player.position);
     const auto ball = runUsesBall()
@@ -2175,8 +2200,9 @@ class SlalomDrill final : public CourseDrill
             {.from = previous, .to = player.position},
             {.point = coursePoints().back(), .direction = finishDirection()}))
     {
-      recordCoursePoint(secondsOf(engine) - STEP +
-                        (STEP * static_cast<double>(*share)));
+      recordCoursePoint(
+          secondsOf(engine) - static_cast<double>(STEP) +
+          (static_cast<double>(STEP) * static_cast<double>(*share)));
     }
   }
 
@@ -2295,7 +2321,8 @@ class RepeatedSprintsDrill final : public MovementDrill
               {.from = previous, .to = player->position},
               {.point = to, .direction = directionBetween(from, to)}))
       {
-        crossedAt = now - STEP + (STEP * static_cast<double>(*share));
+        crossedAt = now - static_cast<double>(STEP) +
+                    (static_cast<double>(STEP) * static_cast<double>(*share));
         current.seconds = *crossedAt - signal;
         done.push_back(current);
         // Recovery: ease back onto the line just crossed.
@@ -2303,15 +2330,15 @@ class RepeatedSprintsDrill final : public MovementDrill
       }
     }
     else if (static_cast<int>(done.size()) < repCount &&
-             now >= *crossedAt + rest)
+             now >= *crossedAt + static_cast<double>(rest))
     {
       startRep(engine);
     }
     previous = player->position;
     const bool over = static_cast<int>(done.size()) >= repCount && crossedAt &&
                       now > *crossedAt + FINISH_DELAY_SECONDS;
-    return !over &&
-           now < static_cast<double>(repCount) * (rest + REP_TIMEOUT_SECONDS);
+    return !over && now < static_cast<double>(repCount) *
+                              (static_cast<double>(rest + REP_TIMEOUT_SECONDS));
   }
 
   void drawOverlay(const IMatchRenderer& renderer,
@@ -2398,9 +2425,11 @@ class RepeatedSprintsDrill final : public MovementDrill
         {.name = "Last - first (s)",
          .value = done.back().seconds - done.front().seconds},
         {.name = "Reserve at last start (%)",
-         .value = done.back().reserve * PERCENT_SCALE_DOUBLE},
+         .value =
+             static_cast<double>(done.back().reserve) * PERCENT_SCALE_DOUBLE},
         {.name = "Condition at last start (%)",
-         .value = done.back().condition * PERCENT_SCALE_DOUBLE}};
+         .value = static_cast<double>(done.back().condition) *
+                  PERCENT_SCALE_DOUBLE}};
     addBallMetrics(out);
     return out;
   }
@@ -2643,11 +2672,11 @@ class FlagChaseDrill final : public CourseDrill
         reachedTimes().size() > 5 ? reachedTimes().size() - 5 : 0;
     for (std::size_t index = from; index < reachedTimes().size(); ++index)
     {
-      lines.push_back(
-          std::format("  leg {:>2}: {:.1f} m, turn {:>3.0f}° · {:.2f} s "
-                      "({:.2f} m/s)",
-                      index + 1, legMetres(index), turns[index],
-                      legSeconds(index), legMetres(index) / legSeconds(index)));
+      lines.push_back(std::format(
+          "  leg {:>2}: {:.1f} m, turn {:>3.0f}° · {:.2f} s "
+          "({:.2f} m/s)",
+          index + 1, legMetres(index), turns[index], legSeconds(index),
+          static_cast<double>(legMetres(index)) / legSeconds(index)));
     }
     if (courseFinished())
     {
@@ -2664,7 +2693,7 @@ class FlagChaseDrill final : public CourseDrill
     {
       const auto bucket = static_cast<std::size_t>(std::clamp(
           static_cast<int>(turns[index] / TURN_BUCKET_DEGREES), 0, 3));
-      metres.at(bucket) += legMetres(index);
+      metres.at(bucket) += static_cast<double>(legMetres(index));
       seconds.at(bucket) += legSeconds(index);
       ++count.at(bucket);
     }
@@ -2711,8 +2740,10 @@ class FlagChaseDrill final : public CourseDrill
     const double total = reachedTimes().back();
     std::vector<DrillMetric> out{
         {.name = "Total (s)", .value = total},
-        {.name = "Distance run (m)", .value = distanceTravelled()},
-        {.name = "Average speed (m/s)", .value = distanceTravelled() / total}};
+        {.name = "Distance run (m)",
+         .value = static_cast<double>(distanceTravelled())},
+        {.name = "Average speed (m/s)",
+         .value = static_cast<double>(distanceTravelled()) / total}};
     // Average leg speed by the turn into the leg (the first leg left out).
     std::array<double, 4> metres{};
     std::array<double, 4> seconds{};
@@ -2720,7 +2751,7 @@ class FlagChaseDrill final : public CourseDrill
     {
       const auto bucket = static_cast<std::size_t>(std::clamp(
           static_cast<int>(turns[index] / TURN_BUCKET_DEGREES), 0, 3));
-      metres.at(bucket) += legMetres(index);
+      metres.at(bucket) += static_cast<double>(legMetres(index));
       seconds.at(bucket) += legSeconds(index);
     }
     for (std::size_t bucket = 0; bucket < 4; ++bucket)
@@ -2866,35 +2897,35 @@ class TurnAndRunDrill final : public MovementDrill
   std::vector<DrillParameter> parameters() override
   {
     std::vector<DrillParameter> list;
-    DrillParameter first = setting("First", &firstChoice,
-                                   {.min = 0.0F, .max = FIRST_CHOICE_MAX}, true,
-                                   "How he moves down the track on the first "
-                                   "leg.");
-    first.choices = {"Forward",
-                     "Backward",
-                     "Side-step left",
-                     "Side-step right",
-                     "Diagonal forward-left",
-                     "Diagonal forward-right",
-                     "Diagonal back-left",
-                     "Diagonal back-right"};
-    list.push_back(first);
+    DrillParameter firstParameter = setting(
+        "First", &firstChoice, {.min = 0.0F, .max = FIRST_CHOICE_MAX}, true,
+        "How he moves down the track on the first "
+        "leg.");
+    firstParameter.choices = {"Forward",
+                              "Backward",
+                              "Side-step left",
+                              "Side-step right",
+                              "Diagonal forward-left",
+                              "Diagonal forward-right",
+                              "Diagonal back-left",
+                              "Diagonal back-right"};
+    list.push_back(firstParameter);
     list.push_back(
         setting("First leg (m)", &switchSetting,
                 {.min = SWITCH_SETTING_MIN, .max = SWITCH_SETTING_MAX}, true,
                 "From the start to the line where he changes."));
-    DrillParameter then =
+    DrillParameter thenParameter =
         setting("Then", &thenChoice, {.min = 0.0F, .max = THEN_CHOICE_MAX},
                 true, "How he moves after the line.");
-    then.choices = {"Forward",
-                    "Backward",
-                    "Side-step left",
-                    "Side-step right",
-                    "Diagonal forward-left",
-                    "Diagonal forward-right",
-                    "Diagonal back-left",
-                    "Diagonal back-right"};
-    list.push_back(then);
+    thenParameter.choices = {"Forward",
+                             "Backward",
+                             "Side-step left",
+                             "Side-step right",
+                             "Diagonal forward-left",
+                             "Diagonal forward-right",
+                             "Diagonal back-left",
+                             "Diagonal back-right"};
+    list.push_back(thenParameter);
     DrillParameter heads = setting("Second leg heads", &headsChoice,
                                    {.min = 0.0F, .max = 1.0F}, true,
                                    "On down the track: the same way, his body "
@@ -2974,7 +3005,10 @@ class TurnAndRunDrill final : public MovementDrill
     const double now = secondsOf(engine);
     const float speed = speedOf(*player);
     const auto at = [&](std::optional<float> share)
-    { return now - STEP + (STEP * static_cast<double>(*share)); };
+    {
+      return now - static_cast<double>(STEP) +
+             (static_cast<double>(STEP) * static_cast<double>(*share));
+    };
     if (!switchedAt)
     {
       if (const auto share = crossingShare(
@@ -3077,11 +3111,13 @@ class TurnAndRunDrill final : public MovementDrill
     std::vector<DrillMetric> out{
         {.name = "Finish (s)", .value = *finishTime},
         {.name = "At the line (s)", .value = *switchedAt},
-        {.name = "Speed at the line (m/s)", .value = switchSpeed},
+        {.name = "Speed at the line (m/s)",
+         .value = static_cast<double>(switchSpeed)},
         {.name = "Settled after (s)", .value = *settledAt - *switchedAt},
-        {.name = "Settled after (m)", .value = settleMetres},
+        {.name = "Settled after (m)",
+         .value = static_cast<double>(settleMetres)},
         {.name = "Slowest in the change (m/s)",
-         .value = slowest.value_or(switchSpeed)}};
+         .value = static_cast<double>(slowest.value_or(switchSpeed))}};
     addBallMetrics(out);
     return out;
   }
@@ -3238,12 +3274,13 @@ class OvertakeDrill final : public Drill
         setting("Leader is", &teamChoice, {.min = 0.0F, .max = 1.0F}, true);
     team.choices = {"An opponent", "A team-mate"};
     list.push_back(team);
-    DrillParameter third = setting("Third runner", &thirdChoice,
-                                   {.min = 0.0F, .max = THIRD_CHOICE_MAX}, true,
-                                   "Alongside the leader, as fast as him, "
-                                   "blocking that side.");
-    third.choices = {"None", "On his left", "On his right"};
-    list.push_back(third);
+    DrillParameter thirdParameter =
+        setting("Third runner", &thirdChoice,
+                {.min = 0.0F, .max = THIRD_CHOICE_MAX}, true,
+                "Alongside the leader, as fast as him, "
+                "blocking that side.");
+    thirdParameter.choices = {"None", "On his left", "On his right"};
+    list.push_back(thirdParameter);
     return list;
   }
 
@@ -3356,7 +3393,8 @@ class OvertakeDrill final : public Drill
               {.from = from, .to = to},
               {.point = finishLine, .direction = {.x = 1.0F, .y = 0.0F}}))
       {
-        time = now - STEP + (STEP * static_cast<double>(*share));
+        time = now - static_cast<double>(STEP) +
+               (static_cast<double>(STEP) * static_cast<double>(*share));
       }
     };
     crossed(previousChaser, chaser->position, chaserTime);
@@ -3438,10 +3476,12 @@ class OvertakeDrill final : public Drill
         {.name = "Leader (s)", .value = *leaderTime},
         {.name = "Chaser first",
          .value = *chaserTime < *leaderTime ? 1.0 : 0.0},
-        {.name = "Closest to leader (m)", .value = closest}};
+        {.name = "Closest to leader (m)",
+         .value = static_cast<double>(closest)}};
     if (thirdId != 0)
     {
-      out.push_back({.name = "Closest to third (m)", .value = closestThird});
+      out.push_back({.name = "Closest to third (m)",
+                     .value = static_cast<double>(closestThird)});
     }
     return out;
   }
@@ -3591,10 +3631,11 @@ class LooseBallDrill final : public Drill
         "Team-mate off its line (m)", &mateOffsetSetting,
         {.min = MATE_OFFSET_SETTING_MIN, .max = MATE_OFFSET_SETTING_MAX},
         false));
-    DrillParameter rival = setting(
+    DrillParameter rivalParameter = setting(
         "Opponent", &rivalChoice, {.min = 0.0F, .max = RIVAL_CHOICE_MAX}, true);
-    rival.choices = {"None", "Level with the team-mate", "Beside the chaser"};
-    list.push_back(rival);
+    rivalParameter.choices = {"None", "Level with the team-mate",
+                              "Beside the chaser"};
+    list.push_back(rivalParameter);
     DrillParameter bystander =
         setting("Bystander", &bystanderChoice,
                 {.min = 0.0F, .max = BYSTANDER_CHOICE_MAX}, true,
@@ -3805,7 +3846,8 @@ class LooseBallDrill final : public Drill
     if (wonAt)
     {
       lines.push_back(std::format("OUTCOME  won by {} at {:.1f} s",
-                                  WHO.at(winner), *wonAt));
+                                  WHO.at(static_cast<std::size_t>(winner)),
+                                  *wonAt));
     }
     return lines;
   }
@@ -3830,8 +3872,8 @@ class LooseBallDrill final : public Drill
     }
     if (bystanderId != 0)
     {
-      out.push_back(
-          {.name = "Closest to bystander (m)", .value = closestBystander});
+      out.push_back({.name = "Closest to bystander (m)",
+                     .value = static_cast<double>(closestBystander)});
       out.push_back({.name = "Went round (+1 left, -1 right)",
                      .value = static_cast<double>(wentRound)});
     }
@@ -4222,8 +4264,10 @@ class TackleDrill final : public Drill
         rolledWon()));
     if (endAt)
     {
-      lines.push_back(std::format("OUTCOME  {} at {:.1f} s",
-                                  WHAT.at(static_cast<int>(outcome)), *endAt));
+      lines.push_back(std::format(
+          "OUTCOME  {} at {:.1f} s",
+          WHAT.at(static_cast<std::size_t>(static_cast<int>(outcome))),
+          *endAt));
     }
     return lines;
   }
@@ -4239,18 +4283,26 @@ class TackleDrill final : public Drill
          .value = outcome == Outcome::WON ? 1.0 : 0.0},
         {.name = "Attacker kept it",
          .value = outcome == Outcome::KEPT ? 1.0 : 0.0},
-        {.name = "Largest gap (m)", .value = largestGap},
-        {.name = "Ball from attacker at the end (m)", .value = endGap},
+        {.name = "Largest gap (m)", .value = static_cast<double>(largestGap)},
+        {.name = "Ball from attacker at the end (m)",
+         .value = static_cast<double>(endGap)},
         {.name = "Ball from free-ball tackle at the end (m)",
-         .value = travelled},
+         .value = static_cast<double>(travelled)},
         {.name = "Nudged", .value = nudgeEnd ? 1.0 : 0.0},
         {.name = "Nudge length (m)",
-         .value = nudgeEnd ? metresBetween(*nudgeFrom, *nudgeEnd) : 0.0},
+         .value = nudgeEnd ? static_cast<double>(
+                                 metresBetween(*nudgeFrom, *nudgeEnd))
+                           : 0.0},
         {.name = "Nudge aimed (m)",
-         .value = nudgeEnd ? metresBetween(*nudgeFrom, nudgeAim) : 0.0},
+         .value = nudgeEnd
+                      ? static_cast<double>(metresBetween(*nudgeFrom, nudgeAim))
+                      : 0.0},
         {.name = "Nudge off its aim (m)",
-         .value = nudgeEnd ? metresBetween(nudgeAim, *nudgeEnd) : 0.0},
-        {.name = "Nudge: ball from attacker (m)", .value = nudgeAttackerGap},
+         .value = nudgeEnd
+                      ? static_cast<double>(metresBetween(nudgeAim, *nudgeEnd))
+                      : 0.0},
+        {.name = "Nudge: ball from attacker (m)",
+         .value = static_cast<double>(nudgeAttackerGap)},
         {.name = "Free-ball tackles", .value = static_cast<double>(freeBall())},
         {.name = "Free-ball tackles won",
          .value = static_cast<double>(freeBallWon())},
@@ -4770,7 +4822,8 @@ class CollisionDrill final : public Drill
     const auto release = [&](std::size_t which, const std::optional<float>& at,
                              PlayerID id, PitchPoint meet, Vector2F direction)
     {
-      if (released.at(which) || !at || now + RELEASE_TOLERANCE_SECONDS < *at)
+      if (released.at(which) || !at ||
+          now + RELEASE_TOLERANCE_SECONDS < static_cast<double>(*at))
       {
         return;
       }
@@ -4793,7 +4846,8 @@ class CollisionDrill final : public Drill
       if (!first)
       {
         first = hit;
-        firstAt = now - STEP + hit.atSeconds;
+        firstAt = now - static_cast<double>(STEP) +
+                  static_cast<double>(hit.atSeconds);
       }
     }
   }
@@ -4819,7 +4873,8 @@ class CollisionDrill final : public Drill
           .after = now - *ballFedAt};
     }
     ballSpeedBefore = length2(ballNow.velocity);
-    if (ballDelay > 0.0F && first && !ballFedAt && now >= firstAt + ballDelay)
+    if (ballDelay > 0.0F && first && !ballFedAt &&
+        now >= firstAt + static_cast<double>(ballDelay))
     {
       const MatchPlayer* target = firstFallen({playerA, playerB});
       ballFedAt = now;
@@ -4978,25 +5033,31 @@ class CollisionDrill final : public Drill
     {
       const MatchEngine::CollisionSide& side = sideOf(*first, id);
       const std::string who = id == aId ? "A " : "B ";
+      out.push_back({.name = who + "speed before (m/s)",
+                     .value = static_cast<double>(speedBefore(side))});
+      out.push_back({.name = who + "speed after (m/s)",
+                     .value = static_cast<double>(length2(side.after))});
+      out.push_back({.name = who + "jolt (m/s)",
+                     .value = static_cast<double>(length2(side.jolt))});
       out.push_back(
-          {.name = who + "speed before (m/s)", .value = speedBefore(side)});
+          {.name = who + "ends up (%)",
+           .value = static_cast<double>(side.endsUp) * PERCENT_SCALE_DOUBLE});
       out.push_back(
-          {.name = who + "speed after (m/s)", .value = length2(side.after)});
-      out.push_back({.name = who + "jolt (m/s)", .value = length2(side.jolt)});
-      out.push_back({.name = who + "ends up (%)",
-                     .value = side.endsUp * PERCENT_SCALE_DOUBLE});
-      out.push_back({.name = who + "sudden (%)",
-                     .value = side.sudden * PERCENT_SCALE_DOUBLE});
-      out.push_back({.name = who + "score (%)",
-                     .value = side.score * PERCENT_SCALE_DOUBLE});
+          {.name = who + "sudden (%)",
+           .value = static_cast<double>(side.sudden) * PERCENT_SCALE_DOUBLE});
+      out.push_back(
+          {.name = who + "score (%)",
+           .value = static_cast<double>(side.score) * PERCENT_SCALE_DOUBLE});
       out.push_back(
           {.name = who + "stumbled", .value = side.outcome == 1 ? 1.0 : 0.0});
       out.push_back(
           {.name = who + "fell", .value = side.outcome == 2 ? 1.0 : 0.0});
       out.push_back(
           {.name = who + "slipped", .value = side.slipped ? 1.0 : 0.0});
-      out.push_back({.name = who + "pause (s)", .value = side.pause});
-      out.push_back({.name = who + "stumble (s)", .value = side.stumble});
+      out.push_back({.name = who + "pause (s)",
+                     .value = static_cast<double>(side.pause)});
+      out.push_back({.name = who + "stumble (s)",
+                     .value = static_cast<double>(side.stumble)});
       out.push_back(
           {.name = who + "big hit", .value = side.bigHit ? 1.0 : 0.0});
       out.push_back(
@@ -5011,10 +5072,12 @@ class CollisionDrill final : public Drill
         {.name = "Run-ins", .value = static_cast<double>(hits.size())});
     out.push_back(
         {.name = "Ball off the fallen", .value = ballOff ? 1.0 : 0.0});
-    out.push_back({.name = "Ball speed in (m/s)",
-                   .value = ballOff ? ballOff->before : 0.0});
-    out.push_back({.name = "Ball speed off (m/s)",
-                   .value = ballOff ? ballOff->speed : 0.0});
+    out.push_back(
+        {.name = "Ball speed in (m/s)",
+         .value = ballOff ? static_cast<double>(ballOff->before) : 0.0});
+    out.push_back(
+        {.name = "Ball speed off (m/s)",
+         .value = ballOff ? static_cast<double>(ballOff->speed) : 0.0});
     return out;
   }
 
@@ -5596,19 +5659,21 @@ class ShotDrill final : public Drill
     if (shot)
     {
       out.push_back({.name = "Goal", .value = is("goal")});
-      out.push_back({.name = "xG", .value = shot->xg});
+      out.push_back({.name = "xG", .value = static_cast<double>(shot->xg)});
       out.push_back({.name = "On target", .value = shot->onTarget ? 1.0 : 0.0});
       out.push_back({.name = "Saved", .value = is("saved")});
       out.push_back({.name = "Off target", .value = is("off target")});
       out.push_back({.name = "Woodwork", .value = is("woodwork")});
       out.push_back({.name = "Blocked", .value = is("blocked")});
-      out.push_back({.name = "Shot from goal line (m)",
-                     .value = PITCH.mirrorX(shot->from.x)});
-      out.push_back({.name = "Shot off centre (m)",
-                     .value = shot->from.y - PITCH.atY(PITCH_MIDPOINT_SHARE)});
-      out.push_back({.name = "Seconds to shoot", .value = shot->at});
       out.push_back(
-          {.name = "Facing off goal (deg)", .value = shot->facingOffDegrees});
+          {.name = "Shot from goal line (m)",
+           .value = static_cast<double>(PITCH.mirrorX(shot->from.x))});
+      out.push_back({.name = "Shot off centre (m)",
+                     .value = static_cast<double>(
+                         shot->from.y - PITCH.atY(PITCH_MIDPOINT_SHARE))});
+      out.push_back({.name = "Seconds to shoot", .value = shot->at});
+      out.push_back({.name = "Facing off goal (deg)",
+                     .value = static_cast<double>(shot->facingOffDegrees)});
     }
     else
     {
@@ -5656,7 +5721,7 @@ class ShotDrill final : public Drill
     if (shot)
     {
       ++t.shots;
-      t.xg += shot->xg;
+      t.xg += static_cast<double>(shot->xg);
     }
     if (result == "goal")
     {
@@ -5991,18 +6056,21 @@ class StillShotDrill final : public Drill
     if (shot)
     {
       out.push_back({.name = "Goal", .value = is("goal")});
-      out.push_back({.name = "xG", .value = shot->xg});
+      out.push_back({.name = "xG", .value = static_cast<double>(shot->xg)});
       out.push_back({.name = "On target", .value = shot->onTarget ? 1.0 : 0.0});
       out.push_back({.name = "Saved", .value = is("saved")});
       out.push_back({.name = "Off target", .value = is("off target")});
       out.push_back({.name = "Woodwork", .value = hitWoodwork ? 1.0 : 0.0});
       // Checks that the strike was the only touch: both should be 0.
-      out.push_back({.name = "Ball moved before strike (m)",
-                     .value = metresBetween(spot, strikeFrom)});
       out.push_back(
-          {.name = "Ball speed before strike (m/s)", .value = speedBefore});
-      out.push_back({.name = "Shot speed (m/s)", .value = strikeSpeed});
-      out.push_back({.name = "Facing off goal (deg)", .value = facingOff});
+          {.name = "Ball moved before strike (m)",
+           .value = static_cast<double>(metresBetween(spot, strikeFrom))});
+      out.push_back({.name = "Ball speed before strike (m/s)",
+                     .value = static_cast<double>(speedBefore)});
+      out.push_back({.name = "Shot speed (m/s)",
+                     .value = static_cast<double>(strikeSpeed)});
+      out.push_back({.name = "Facing off goal (deg)",
+                     .value = static_cast<double>(facingOff)});
     }
     return out;
   }
@@ -6687,7 +6755,8 @@ class ShotBlockDrill final : public Drill
     {
       const float share = *lastAlong / (*lastAlong - alongNow);
       passingHeight = lastHeight + ((ball.z - lastHeight) * share);
-      passingMark = projected(lastLook + ((now - lastLook) * share));
+      passingMark =
+          projected(lastLook + ((now - lastLook) * static_cast<double>(share)));
       passingGap = gapFromPath(passingMark);
       // How far he actually is from where he was carried on to (at
       // this look), and his pace now.
@@ -6784,13 +6853,14 @@ class ShotBlockDrill final : public Drill
     std::vector<std::string> lines;
     static constexpr std::array<const char*, 3> MOVES{
         "standing", "sidestepping", "sprinting"};
-    lines.push_back(std::format(
-        "Defender {:.1f} m out, {:+.2f} m off the line, {} · Def "
-        "{:.0f}, Tackling {:.0f}, "
-        "{:.0f} cm",
-        distance, offLine,
-        MOVES.at(std::clamp(static_cast<int>(std::round(moving)), 0, 2)),
-        defending, tackling, height));
+    lines.push_back(
+        std::format("Defender {:.1f} m out, {:+.2f} m off the line, {} · Def "
+                    "{:.0f}, Tackling {:.0f}, "
+                    "{:.0f} cm",
+                    distance, offLine,
+                    MOVES.at(static_cast<std::size_t>(std::clamp(
+                        static_cast<int>(std::round(moving)), 0, 2))),
+                    defending, tackling, height));
     if (shotAt)
     {
       lines.push_back(
@@ -6911,10 +6981,13 @@ class ShotBlockDrill final : public Drill
     const bool leg = legs && legs->blocking;
     const bool reacted = legs && legs->reacted;
     return {
-        {.name = "Line gap (m)", .value = reacted ? legs->lineGap : 0.0},
-        {.name = "Ball height (m)", .value = reacted ? legs->lineHeight : 0.0},
-        {.name = "Speed (m/s)", .value = speedAtShot},
-        {.name = "Off the line at strike (m)", .value = offLineAtShot},
+        {.name = "Line gap (m)",
+         .value = reacted ? static_cast<double>(legs->lineGap) : 0.0},
+        {.name = "Ball height (m)",
+         .value = reacted ? static_cast<double>(legs->lineHeight) : 0.0},
+        {.name = "Speed (m/s)", .value = static_cast<double>(speedAtShot)},
+        {.name = "Off the line at strike (m)",
+         .value = static_cast<double>(offLineAtShot)},
         {.name = "View: him along (m)",
          .value = inShotFrame(defenderAtShot).first},
         {.name = "View: him across (m)",
@@ -6933,13 +7006,16 @@ class ShotBlockDrill final : public Drill
          .value = inShotFrame(passingMark).first},
         {.name = "View: projected across (m)",
          .value = inShotFrame(passingMark).second},
-        {.name = "Closest ball (m)", .value = closest},
+        {.name = "Closest ball (m)", .value = static_cast<double>(closest)},
         {.name = "Reacted",
          .value = static_cast<double>(legs && legs->reacted)},
         {.name = "Leg out", .value = static_cast<double>(leg)},
-        {.name = "Leg out share", .value = leg ? legs->outShare : 0.0},
-        {.name = "Miss (m)", .value = leg ? legs->error : 0.0},
-        {.name = "Spare (s)", .value = leg ? legs->spareSeconds : 0.0},
+        {.name = "Leg out share",
+         .value = leg ? static_cast<double>(legs->outShare) : 0.0},
+        {.name = "Miss (m)",
+         .value = leg ? static_cast<double>(legs->error) : 0.0},
+        {.name = "Spare (s)",
+         .value = leg ? static_cast<double>(legs->spareSeconds) : 0.0},
         {.name = "Reaction (s)",
          .value = reacted ? legs->legFrom - legs->pathFor : 0.0},
         {.name = "Ball to him (s)",
@@ -6967,12 +7043,18 @@ class ShotBlockDrill final : public Drill
          .value = static_cast<double>(afterBlock == "his")},
         {.name = "Shooter's ball after",
          .value = static_cast<double>(afterBlock == "shooter's")},
-        {.name = "Off him (m/s)", .value = blocked ? offSpeed : 0.0},
-        {.name = "Turned (deg)", .value = blocked ? offTurn : 0.0},
-        {.name = "Rising (m/s)", .value = blocked ? offUp : 0.0},
-        {.name = "Sidespin (rad/s)", .value = blocked ? offSpin.side : 0.0},
-        {.name = "Topspin (rad/s)", .value = blocked ? offSpin.top : 0.0},
-        {.name = "Surface facing up", .value = blocked ? offNormalUp : 0.0},
+        {.name = "Off him (m/s)",
+         .value = blocked ? static_cast<double>(offSpeed) : 0.0},
+        {.name = "Turned (deg)",
+         .value = blocked ? static_cast<double>(offTurn) : 0.0},
+        {.name = "Rising (m/s)",
+         .value = blocked ? static_cast<double>(offUp) : 0.0},
+        {.name = "Sidespin (rad/s)",
+         .value = blocked ? static_cast<double>(offSpin.side) : 0.0},
+        {.name = "Topspin (rad/s)",
+         .value = blocked ? static_cast<double>(offSpin.top) : 0.0},
+        {.name = "Surface facing up",
+         .value = blocked ? static_cast<double>(offNormalUp) : 0.0},
         {.name = "Part hit",
          .value = blocked ? static_cast<double>(offPart) : -1.0},
         {.name = "Goal", .value = static_cast<double>(outcome == "goal")},
@@ -7740,32 +7822,39 @@ class FirstTouchDrill final : public Drill
     if (touch && touch->inTouch)
     {
       out.push_back({.name = "Angle error (deg)",
-                     .value = touch->angleError * HALF_TURN_DEGREES / PI});
+                     .value = static_cast<double>(touch->angleError *
+                                                  HALF_TURN_DEGREES / PI)});
+      out.push_back({.name = "Abs angle error (deg)",
+                     .value = static_cast<double>(std::abs(touch->angleError) *
+                                                  HALF_TURN_DEGREES / PI)});
+      out.push_back({.name = "Weight error (m/s)",
+                     .value = static_cast<double>(touch->weightError)});
       out.push_back(
-          {.name = "Abs angle error (deg)",
-           .value = std::abs(touch->angleError) * HALF_TURN_DEGREES / PI});
-      out.push_back(
-          {.name = "Weight error (m/s)", .value = touch->weightError});
-      out.push_back({.name = "Abs weight error (m/s)",
-                     .value = std::abs(touch->weightError)});
-      out.push_back(
-          {.name = "Angle difficulty", .value = touch->angleDifficulty});
-      out.push_back(
-          {.name = "Weight difficulty", .value = touch->weightDifficulty});
+          {.name = "Abs weight error (m/s)",
+           .value = static_cast<double>(std::abs(touch->weightError))});
+      out.push_back({.name = "Angle difficulty",
+                     .value = static_cast<double>(touch->angleDifficulty)});
+      out.push_back({.name = "Weight difficulty",
+                     .value = static_cast<double>(touch->weightDifficulty)});
       out.push_back(
           {.name = "Angle failed", .value = flag(touch->angleFailed)});
       out.push_back(
           {.name = "Weight failed", .value = flag(touch->weightFailed)});
-      out.push_back({.name = "Turn (deg)",
-                     .value = touch->turn * HALF_TURN_DEGREES / PI});
-      out.push_back({.name = "Turn outward", .value = flag(touch->outward)});
-      out.push_back({.name = "Pace change (m/s)", .value = touch->paceChange});
-      out.push_back({.name = "Contact gap (m)", .value = touch->contactGap});
-      out.push_back({.name = "Ball height (m)", .value = touch->height});
-      out.push_back({.name = "Into stride", .value = flag(touch->intoStride)});
       out.push_back(
-          {.name = "Facing vs ball (deg)", .value = touch->facingVsBall});
-      out.push_back({.name = "His speed (m/s)", .value = touch->speed});
+          {.name = "Turn (deg)",
+           .value = static_cast<double>(touch->turn * HALF_TURN_DEGREES / PI)});
+      out.push_back({.name = "Turn outward", .value = flag(touch->outward)});
+      out.push_back({.name = "Pace change (m/s)",
+                     .value = static_cast<double>(touch->paceChange)});
+      out.push_back({.name = "Contact gap (m)",
+                     .value = static_cast<double>(touch->contactGap)});
+      out.push_back({.name = "Ball height (m)",
+                     .value = static_cast<double>(touch->height)});
+      out.push_back({.name = "Into stride", .value = flag(touch->intoStride)});
+      out.push_back({.name = "Facing vs ball (deg)",
+                     .value = static_cast<double>(touch->facingVsBall)});
+      out.push_back({.name = "His speed (m/s)",
+                     .value = static_cast<double>(touch->speed)});
     }
     if (touch)
     {
@@ -7814,7 +7903,7 @@ class FirstTouchDrill final : public Drill
     float travelled = 0.0F;
     float seconds = 0.0F;
     while (travelled < metres && flight.horizontalSpeed > 0.0F &&
-           seconds < TIME_LIMIT)
+           static_cast<double>(seconds) < TIME_LIMIT)
     {
       travelled += engine.stepFlight(flight, DT);
       seconds += DT;
@@ -7999,15 +8088,18 @@ struct PassFlight
   /** Its numbers (Measure mode, the technique bench). */
   void addMetrics(StrikeKind kind, std::vector<DrillMetric>& out) const
   {
-    out.push_back({.name = "Strike to target (m)", .value = distance});
+    out.push_back({.name = "Strike to target (m)",
+                   .value = static_cast<double>(distance)});
     if (const auto off = miss(kind))
     {
-      out.push_back({.name = "Strike miss (m)", .value = *off});
+      out.push_back(
+          {.name = "Strike miss (m)", .value = static_cast<double>(*off)});
     }
     out.push_back({.name = "Landed", .value = landing ? 1.0 : 0.0});
     if (landing)
     {
-      out.push_back({.name = "Landing miss (m)", .value = landingMiss});
+      out.push_back({.name = "Landing miss (m)",
+                     .value = static_cast<double>(landingMiss)});
     }
   }
 
@@ -8740,51 +8832,62 @@ class PassDrill final : public Drill
         {.name = "Intercepted", .value = flag(outcome == "intercepted")});
     out.push_back(
         {.name = "Out of play", .value = flag(outcome == "out of play")});
-    out.push_back({.name = "Miss at target (m)", .value = closest});
-    out.push_back({.name = "Height at target (m)", .value = closestHeight});
-    out.push_back({.name = "Speed at target (m/s)", .value = closestSpeed});
+    out.push_back(
+        {.name = "Miss at target (m)", .value = static_cast<double>(closest)});
+    out.push_back({.name = "Height at target (m)",
+                   .value = static_cast<double>(closestHeight)});
+    out.push_back({.name = "Speed at target (m/s)",
+                   .value = static_cast<double>(closestSpeed)});
     if (!hasReceiver)
     {
       flight.addMetrics(pass->kind, out);
     }
-    out.push_back({.name = "Launch speed (m/s)", .value = pass->speed});
-    out.push_back({.name = "Launch lift (m/s)", .value = pass->lift});
-    out.push_back({.name = "Passer speed (m/s)", .value = pass->passerSpeed});
+    out.push_back({.name = "Launch speed (m/s)",
+                   .value = static_cast<double>(pass->speed)});
+    out.push_back({.name = "Launch lift (m/s)",
+                   .value = static_cast<double>(pass->lift)});
+    out.push_back({.name = "Passer speed (m/s)",
+                   .value = static_cast<double>(pass->passerSpeed)});
     // Turning to pass: how far round he got, in how long, at what cost.
     out.push_back({.name = "Body off the pass at strike (deg)",
-                   .value = pass->bodyAngle});
+                   .value = static_cast<double>(pass->bodyAngle)});
     if (pass->held)
     {
       out.push_back({.name = "Body off the pass at decision (deg)",
-                     .value = pass->held->bodyAngle});
+                     .value = static_cast<double>(pass->held->bodyAngle)});
       out.push_back({.name = "Turned (deg)",
-                     .value = pass->held->bodyAngle - pass->bodyAngle});
+                     .value = static_cast<double>(pass->held->bodyAngle -
+                                                  pass->bodyAngle)});
       out.push_back({.name = "Decision to strike (s)",
                      .value = pass->at - pass->held->at});
       out.push_back({.name = "Passer speed at decision (m/s)",
-                     .value = pass->held->speed});
+                     .value = static_cast<double>(pass->held->speed)});
       out.push_back({.name = "Speed lost (m/s)",
-                     .value = pass->held->speed - pass->passerSpeed});
+                     .value = static_cast<double>(pass->held->speed -
+                                                  pass->passerSpeed)});
     }
-    out.push_back({.name = "Angle difficulty", .value = pass->angleDifficulty});
-    out.push_back(
-        {.name = "Weight difficulty", .value = pass->weightDifficulty});
+    out.push_back({.name = "Angle difficulty",
+                   .value = static_cast<double>(pass->angleDifficulty)});
+    out.push_back({.name = "Weight difficulty",
+                   .value = static_cast<double>(pass->weightDifficulty)});
     if (pass->carriedOut)
     {
       out.push_back({.name = "Angle failed", .value = flag(pass->angleFailed)});
       out.push_back(
           {.name = "Weight failed", .value = flag(pass->weightFailed)});
       out.push_back({.name = "Abs angle error (deg)",
-                     .value = pass->angleError * DEGREES});
-      out.push_back({.name = "Weight error (m/s)", .value = pass->weightError});
-      out.push_back({.name = "Elevation error (deg, + higher)",
-                     .value = pass->elevationError * DEGREES});
+                     .value = static_cast<double>(pass->angleError * DEGREES)});
+      out.push_back({.name = "Weight error (m/s)",
+                     .value = static_cast<double>(pass->weightError)});
+      out.push_back(
+          {.name = "Elevation error (deg, + higher)",
+           .value = static_cast<double>(pass->elevationError * DEGREES)});
     }
     for (std::size_t index = 0; index < CONTACT_FACTOR_COUNT; ++index)
     {
       out.push_back(
           {.name = "Condition: " + std::string(CONTACT_FACTOR_LABELS.at(index)),
-           .value = pass->factors.at(index)});
+           .value = static_cast<double>(pass->factors.at(index))});
     }
     return out;
   }
@@ -9406,32 +9509,40 @@ class FirstTimePassDrill final : public Drill
         {.name = "Kind (0 ground, 1 lofted, 2 cross, 3 shot, 7 driven, 8 chip)",
          .value = static_cast<double>(pass->kind)});
     out.push_back({.name = "Feed to pass (s)", .value = pass->at - fedAt});
-    out.push_back({.name = "Incoming pace (m/s)", .value = pass->incoming});
-    out.push_back({.name = "Turned (deg)", .value = pass->redirect});
+    out.push_back({.name = "Incoming pace (m/s)",
+                   .value = static_cast<double>(pass->incoming)});
     out.push_back(
-        {.name = "Body off the pass (deg)", .value = pass->bodyAngle});
-    out.push_back({.name = "Player speed (m/s)", .value = pass->playerSpeed});
-    out.push_back({.name = "Miss at target (m)", .value = closest});
-    out.push_back({.name = "Speed at target (m/s)", .value = closestSpeed});
+        {.name = "Turned (deg)", .value = static_cast<double>(pass->redirect)});
+    out.push_back({.name = "Body off the pass (deg)",
+                   .value = static_cast<double>(pass->bodyAngle)});
+    out.push_back({.name = "Player speed (m/s)",
+                   .value = static_cast<double>(pass->playerSpeed)});
+    out.push_back(
+        {.name = "Miss at target (m)", .value = static_cast<double>(closest)});
+    out.push_back({.name = "Speed at target (m/s)",
+                   .value = static_cast<double>(closestSpeed)});
     flight.addMetrics(pass->kind, out);
-    out.push_back({.name = "Launch speed (m/s)", .value = pass->speed});
-    out.push_back({.name = "Angle difficulty", .value = pass->angleDifficulty});
-    out.push_back(
-        {.name = "Weight difficulty", .value = pass->weightDifficulty});
+    out.push_back({.name = "Launch speed (m/s)",
+                   .value = static_cast<double>(pass->speed)});
+    out.push_back({.name = "Angle difficulty",
+                   .value = static_cast<double>(pass->angleDifficulty)});
+    out.push_back({.name = "Weight difficulty",
+                   .value = static_cast<double>(pass->weightDifficulty)});
     if (pass->carriedOut)
     {
       out.push_back({.name = "Angle failed", .value = flag(pass->angleFailed)});
       out.push_back(
           {.name = "Weight failed", .value = flag(pass->weightFailed)});
       out.push_back({.name = "Abs angle error (deg)",
-                     .value = pass->angleError * DEGREES});
-      out.push_back({.name = "Weight error (m/s)", .value = pass->weightError});
+                     .value = static_cast<double>(pass->angleError * DEGREES)});
+      out.push_back({.name = "Weight error (m/s)",
+                     .value = static_cast<double>(pass->weightError)});
     }
     for (std::size_t index = 0; index < CONTACT_FACTOR_COUNT; ++index)
     {
       out.push_back(
           {.name = "Condition: " + std::string(CONTACT_FACTOR_LABELS.at(index)),
-           .value = pass->factors.at(index)});
+           .value = static_cast<double>(pass->factors.at(index))});
     }
     return out;
   }
@@ -9859,20 +9970,24 @@ class PassTargetDrill : public Drill
     }
     const auto flag = [](bool value) { return value ? 1.0 : 0.0; };
     constexpr float DEGREES = HALF_TURN_DEGREES / PI;
-    out.push_back({.name = "Launch speed (m/s)", .value = strike->speed});
-    out.push_back({.name = "Launch lift (m/s)", .value = strike->lift});
-    out.push_back(
-        {.name = "Angle difficulty", .value = strike->angleDifficulty});
-    out.push_back(
-        {.name = "Weight difficulty", .value = strike->weightDifficulty});
+    out.push_back({.name = "Launch speed (m/s)",
+                   .value = static_cast<double>(strike->speed)});
+    out.push_back({.name = "Launch lift (m/s)",
+                   .value = static_cast<double>(strike->lift)});
+    out.push_back({.name = "Angle difficulty",
+                   .value = static_cast<double>(strike->angleDifficulty)});
+    out.push_back({.name = "Weight difficulty",
+                   .value = static_cast<double>(strike->weightDifficulty)});
     out.push_back({.name = "Angle failed", .value = flag(strike->angleFailed)});
     out.push_back(
         {.name = "Weight failed", .value = flag(strike->weightFailed)});
     out.push_back({.name = "Abs angle error (deg)",
-                   .value = strike->angleError * DEGREES});
-    out.push_back({.name = "Weight error (m/s)", .value = strike->weightError});
-    out.push_back({.name = "Elevation error (deg, + higher)",
-                   .value = strike->elevationError * DEGREES});
+                   .value = static_cast<double>(strike->angleError * DEGREES)});
+    out.push_back({.name = "Weight error (m/s)",
+                   .value = static_cast<double>(strike->weightError)});
+    out.push_back(
+        {.name = "Elevation error (deg, + higher)",
+         .value = static_cast<double>(strike->elevationError * DEGREES)});
   }
 
  private:
@@ -10160,26 +10275,28 @@ class CorridorPassDrill : public PassTargetDrill
         {.name = "Left the corridor", .value = flag(leftAfter.has_value())});
     out.push_back(
         {.name = "Stopped short", .value = flag(shortBy.has_value())});
-    out.push_back({.name = "Widest off the line (m)", .value = widest});
+    out.push_back({.name = "Widest off the line (m)",
+                   .value = static_cast<double>(widest)});
     out.push_back({.name = "Miss from the target (cm)",
-                   .value = closest * PERCENT_SCALE});
+                   .value = static_cast<double>(closest * PERCENT_SCALE)});
     if (leftAfter)
     {
-      out.push_back(
-          {.name = "Left the corridor after (m)", .value = *leftAfter});
+      out.push_back({.name = "Left the corridor after (m)",
+                     .value = static_cast<double>(*leftAfter)});
     }
     if (shortBy)
     {
-      out.push_back({.name = "Short of the target (m)", .value = *shortBy});
+      out.push_back({.name = "Short of the target (m)",
+                     .value = static_cast<double>(*shortBy)});
     }
     if (atTarget)
     {
       out.push_back({.name = "Off the line at the target (m, + right)",
-                     .value = atTarget->x});
+                     .value = static_cast<double>(atTarget->x)});
       out.push_back({.name = "Abs off the line at the target (m)",
-                     .value = std::abs(atTarget->x)});
-      out.push_back(
-          {.name = "Speed at the target (m/s)", .value = atTarget->y});
+                     .value = static_cast<double>(std::abs(atTarget->x))});
+      out.push_back({.name = "Speed at the target (m/s)",
+                     .value = static_cast<double>(atTarget->y)});
     }
     strikeMetrics(out);
     return out;
@@ -10493,20 +10610,25 @@ class BullseyePassDrill : public PassTargetDrill
     out.push_back({.name = "Landed", .value = flag(landing.has_value())});
     if (landing)
     {
-      out.push_back({.name = "Miss (m)", .value = landing->miss});
-      out.push_back({.name = "Long (m, - short)", .value = landing->longer});
-      out.push_back({.name = "Right (m, - left)", .value = landing->right});
+      out.push_back(
+          {.name = "Miss (m)", .value = static_cast<double>(landing->miss)});
+      out.push_back({.name = "Long (m, - short)",
+                     .value = static_cast<double>(landing->longer)});
+      out.push_back({.name = "Right (m, - left)",
+                     .value = static_cast<double>(landing->right)});
       out.push_back(
           {.name = "Score", .value = static_cast<double>(landing->score)});
       out.push_back(
           {.name = "On the target", .value = flag(landing->score > 0)});
-      out.push_back({.name = "Flight (s)", .value = landing->flight});
-      out.push_back(
-          {.name = "Speed at landing (m/s)", .value = landing->speed});
+      out.push_back({.name = "Flight (s)",
+                     .value = static_cast<double>(landing->flight)});
+      out.push_back({.name = "Speed at landing (m/s)",
+                     .value = static_cast<double>(landing->speed)});
     }
-    out.push_back({.name = "Peak height (m)", .value = peak});
+    out.push_back(
+        {.name = "Peak height (m)", .value = static_cast<double>(peak)});
     out.push_back({.name = "Height 4 m out (m, 0 already down)",
-                   .value = clearHeight.value_or(0.0F)});
+                   .value = static_cast<double>(clearHeight.value_or(0.0F))});
     strikeMetrics(out);
     return out;
   }
@@ -10556,12 +10678,12 @@ class BullseyePassDrill : public PassTargetDrill
     if (!clearHeight && !landing)
     {
       const float from = lineMetres(strikeOrigin()).x;
-      const float before = lineMetres(was.position).x - from;
+      const float beforeMetres = lineMetres(was.position).x - from;
       const float after = lineMetres(previous.position).x - from;
-      if (before < CLEAR_METRES && after >= CLEAR_METRES)
+      if (beforeMetres < CLEAR_METRES && after >= CLEAR_METRES)
       {
-        const float share =
-            (CLEAR_METRES - before) / std::max(after - before, 1e-6F);
+        const float share = (CLEAR_METRES - beforeMetres) /
+                            std::max(after - beforeMetres, 1e-6F);
         clearHeight = was.height + ((previous.height - was.height) * share);
       }
     }
@@ -10591,7 +10713,8 @@ class BullseyePassDrill : public PassTargetDrill
     const int ring = static_cast<int>(std::floor(down.miss / ringWidth));
     const int rings = static_cast<int>(ringCount);
     down.score = ring < rings ? rings - ring : 0;
-    down.flight = static_cast<float>(now - STEP - strikeTime) + fall;
+    down.flight =
+        static_cast<float>(now - static_cast<double>(STEP) - strikeTime) + fall;
     down.speed = std::hypot(was.velocity.x, was.velocity.y);
     landing = down;
     return down.score > 0
@@ -10860,8 +10983,8 @@ class KeeperThrowDrill final : public BullseyePassDrill
     std::vector<DrillMetric> out = BullseyePassDrill::metrics();
     if (const auto carry = landingCarryMetres())
     {
-      out.push_back(
-          {.name = "Carry (m, from where he let it go)", .value = *carry});
+      out.push_back({.name = "Carry (m, from where he let it go)",
+                     .value = static_cast<double>(*carry)});
     }
     return out;
   }
@@ -11598,56 +11721,70 @@ class ShotTargetDrill final : public Drill
     const auto flag = [](bool value) { return value ? 1.0 : 0.0; };
     constexpr float DEGREES = HALF_TURN_DEGREES / PI;
     std::vector<DrillMetric> out{
-        {.name = "Launch speed (m/s)", .value = strike->speed},
-        {.name = "Launch lift (m/s)", .value = strike->lift},
-        {.name = "Speed at the line (m/s)", .value = strike->lineSpeed},
+        {.name = "Launch speed (m/s)",
+         .value = static_cast<double>(strike->speed)},
+        {.name = "Launch lift (m/s)",
+         .value = static_cast<double>(strike->lift)},
+        {.name = "Speed at the line (m/s)",
+         .value = static_cast<double>(strike->lineSpeed)},
         {.name = "Seconds to the line", .value = strike->lineSeconds},
         {.name = "On target", .value = flag(outcome == "on target")},
         {.name = "Wide", .value = flag(outcome == "wide")},
         {.name = "Over", .value = flag(outcome == "over")},
         {.name = "Short", .value = flag(outcome == "short")},
-        {.name = "Miss across (m)", .value = strike->crossingY - aimAcross},
+        {.name = "Miss across (m)",
+         .value = static_cast<double>(strike->crossingY - aimAcross)},
         {.name = "Abs miss across (m)",
-         .value = std::abs(strike->crossingY - aimAcross)},
+         .value = static_cast<double>(std::abs(strike->crossingY - aimAcross))},
         {.name = "Miss height (m, + higher)",
-         .value = strike->crossingZ - aimHeight},
+         .value = static_cast<double>(strike->crossingZ - aimHeight)},
         {.name = "Power asked (condition)",
-         .value = strike->factors.at(POWER_ASKED_FACTOR)},
+         .value = static_cast<double>(strike->factors.at(POWER_ASKED_FACTOR))},
         {.name = "Saved", .value = flag(outcome == "saved")},
-        {.name = "Height over the keeper (m)", .value = strike->overKeeper},
+        {.name = "Height over the keeper (m)",
+         .value = static_cast<double>(strike->overKeeper)},
         {.name = "Sidespin (rev/s)",
-         .value = strike->spin.side / (FULL_TURN_RADIANS)},
+         .value = static_cast<double>(strike->spin.side / (FULL_TURN_RADIANS))},
         {.name = "Topspin (rev/s, - backspin)",
-         .value = strike->spin.top / (FULL_TURN_RADIANS)},
+         .value = static_cast<double>(strike->spin.top / (FULL_TURN_RADIANS))},
         {.name = "First time", .value = flag(strike->firstTime)},
-        {.name = "Ball in (m/s)", .value = strike->incoming},
-        {.name = "Turned (deg)", .value = strike->redirect},
+        {.name = "Ball in (m/s)",
+         .value = static_cast<double>(strike->incoming)},
+        {.name = "Turned (deg)",
+         .value = static_cast<double>(strike->redirect)},
         {.name = "Body off the shot at order (deg)",
-         .value = orderedAt ? orderedAt->body : 0.0F},
+         .value = orderedAt ? static_cast<double>(orderedAt->body)
+                            : static_cast<double>(0.0F)},
         {.name = "Body off the shot at strike (deg)",
-         .value = strike->bodyAngle},
+         .value = static_cast<double>(strike->bodyAngle)},
         {.name = "Order to strike (s)",
          .value = orderedAt ? strike->at - orderedAt->at : 0.0},
         {.name = "Speed at order (m/s)",
-         .value = orderedAt ? orderedAt->speed : 0.0F},
+         .value = orderedAt ? static_cast<double>(orderedAt->speed)
+                            : static_cast<double>(0.0F)},
         {.name = "Speed lost (m/s)",
-         .value = orderedAt ? orderedAt->speed - strike->shooterSpeed : 0.0F},
-        {.name = "Angle difficulty", .value = strike->angleDifficulty},
-        {.name = "Weight difficulty", .value = strike->weightDifficulty},
+         .value = orderedAt ? static_cast<double>(orderedAt->speed -
+                                                  strike->shooterSpeed)
+                            : static_cast<double>(0.0F)},
+        {.name = "Angle difficulty",
+         .value = static_cast<double>(strike->angleDifficulty)},
+        {.name = "Weight difficulty",
+         .value = static_cast<double>(strike->weightDifficulty)},
         {.name = "Angle failed", .value = flag(strike->angleFailed)},
         {.name = "Weight failed", .value = flag(strike->weightFailed)},
         {.name = "Abs angle error (deg)",
-         .value = strike->angleError * DEGREES},
-        {.name = "Weight error (m/s)", .value = strike->weightError},
+         .value = static_cast<double>(strike->angleError * DEGREES)},
+        {.name = "Weight error (m/s)",
+         .value = static_cast<double>(strike->weightError)},
         {.name = "Elevation error (deg, + higher)",
-         .value = strike->elevationError * DEGREES},
+         .value = static_cast<double>(strike->elevationError * DEGREES)},
     };
     // Every condition's value (0-1).
     for (std::size_t index = 0; index < CONTACT_FACTOR_COUNT; ++index)
     {
       out.push_back(
           {.name = "Condition: " + std::string(CONTACT_FACTOR_LABELS.at(index)),
-           .value = strike->factors.at(index)});
+           .value = static_cast<double>(strike->factors.at(index))});
     }
     return out;
   }
@@ -12413,7 +12550,8 @@ class HeaderTargetDrill final : public Drill
     }
     const bool his = (engine.getPossessionAttachment() != nullptr) &&
                      engine.getPossessionAttachment()->getId() == playerId;
-    if (runIn > 0.0F && !running && now >= fedAt + runDelay)
+    if (runIn > 0.0F && !running &&
+        now >= fedAt + static_cast<double>(runDelay))
     {
       // Off he goes, flat out up the pitch through his spot.
       running = true;
@@ -12618,8 +12756,10 @@ class HeaderTargetDrill final : public Drill
     const auto flag = [](bool value) { return value ? 1.0 : 0.0; };
     std::vector<DrillMetric> out{
         {.name = "Headed", .value = flag(header.has_value() || cushioned)},
-        {.name = "Jumping reach (m)", .value = jumpingReach},
-        {.name = "Heading rating", .value = headingRating * PERCENT_SCALE}};
+        {.name = "Jumping reach (m)",
+         .value = static_cast<double>(jumpingReach)},
+        {.name = "Heading rating",
+         .value = static_cast<double>(headingRating * PERCENT_SCALE)}};
     if (aim() == ForcedHeaderAim::KEEP)
     {
       out.push_back(
@@ -12631,27 +12771,33 @@ class HeaderTargetDrill final : public Drill
     }
     const State& at = header ? header->meet : meet;
     const PitchPoint who = header ? header->meetPlayer : meetPlayer;
-    out.push_back({.name = "Meet height (m)", .value = at.height});
-    out.push_back({.name = "Meet over standing head (m)",
-                   .value = at.height - (heightCm / 100.0F)});
-    out.push_back({.name = "Meet under Jumping reach (m)",
-                   .value = jumpingReach - at.height});
     out.push_back(
-        {.name = "Meet gap (m)", .value = metresBetween(who, at.position)});
-    out.push_back({.name = "Pace in (m/s)", .value = paceOf(at)});
+        {.name = "Meet height (m)", .value = static_cast<double>(at.height)});
+    out.push_back(
+        {.name = "Meet over standing head (m)",
+         .value = static_cast<double>(at.height - (heightCm / 100.0F))});
+    out.push_back({.name = "Meet under Jumping reach (m)",
+                   .value = static_cast<double>(jumpingReach - at.height)});
+    out.push_back(
+        {.name = "Meet gap (m)",
+         .value = static_cast<double>(metresBetween(who, at.position))});
+    out.push_back(
+        {.name = "Pace in (m/s)", .value = static_cast<double>(paceOf(at))});
     if (!header)
     {
       return out;
     }
     constexpr float DEGREES = HALF_TURN_DEGREES / PI;
     out.push_back({.name = "Top of head", .value = flag(header->topOfHead)});
-    out.push_back(
-        {.name = "Body off its line (deg)", .value = header->bodyOff});
+    out.push_back({.name = "Body off its line (deg)",
+                   .value = static_cast<double>(header->bodyOff)});
     out.push_back({.name = "Jumped", .value = flag(tookOff.has_value())});
     out.push_back(
         {.name = "Running jump", .value = flag(tookOff && tookOffRunning)});
-    out.push_back({.name = "Feet at meet (m)", .value = header->feet});
-    out.push_back({.name = "Speed at meet (m/s)", .value = header->runSpeed});
+    out.push_back({.name = "Feet at meet (m)",
+                   .value = static_cast<double>(header->feet)});
+    out.push_back({.name = "Speed at meet (m/s)",
+                   .value = static_cast<double>(header->runSpeed)});
     if (tookOff)
     {
       out.push_back(
@@ -12659,30 +12805,38 @@ class HeaderTargetDrill final : public Drill
     }
     out.push_back({.name = "Feed to header (s)", .value = header->at - fedAt});
     out.push_back({.name = "Pace off (m/s)",
-                   .value = std::hypot(header->speed, header->lift)});
-    out.push_back({.name = "Launch speed (m/s)", .value = header->speed});
-    out.push_back({.name = "Launch lift (m/s)", .value = header->lift});
+                   .value = static_cast<double>(
+                       std::hypot(header->speed, header->lift))});
+    out.push_back({.name = "Launch speed (m/s)",
+                   .value = static_cast<double>(header->speed)});
+    out.push_back({.name = "Launch lift (m/s)",
+                   .value = static_cast<double>(header->lift)});
     out.push_back({.name = "Elevation off (deg)",
-                   .value = std::atan2(header->lift, header->speed) * DEGREES});
-    out.push_back({.name = "Turned (deg)", .value = header->turned});
-    out.push_back({.name = "Peak after (m)", .value = peakAfter});
+                   .value = static_cast<double>(
+                       std::atan2(header->lift, header->speed) * DEGREES)});
     out.push_back(
-        {.name = "Angle difficulty", .value = header->angleDifficulty});
+        {.name = "Turned (deg)", .value = static_cast<double>(header->turned)});
     out.push_back(
-        {.name = "Weight difficulty", .value = header->weightDifficulty});
+        {.name = "Peak after (m)", .value = static_cast<double>(peakAfter)});
+    out.push_back({.name = "Angle difficulty",
+                   .value = static_cast<double>(header->angleDifficulty)});
+    out.push_back({.name = "Weight difficulty",
+                   .value = static_cast<double>(header->weightDifficulty)});
     out.push_back({.name = "Angle failed", .value = flag(header->angleFailed)});
     out.push_back(
         {.name = "Weight failed", .value = flag(header->weightFailed)});
     out.push_back({.name = "Abs angle error (deg)",
-                   .value = header->angleError * DEGREES});
-    out.push_back({.name = "Weight error (m/s)", .value = header->weightError});
-    out.push_back({.name = "Elevation error (deg, + higher)",
-                   .value = header->elevationError * DEGREES});
+                   .value = static_cast<double>(header->angleError * DEGREES)});
+    out.push_back({.name = "Weight error (m/s)",
+                   .value = static_cast<double>(header->weightError)});
+    out.push_back(
+        {.name = "Elevation error (deg, + higher)",
+         .value = static_cast<double>(header->elevationError * DEGREES)});
     for (std::size_t index = 0; index < CONTACT_FACTOR_COUNT; ++index)
     {
       out.push_back(
           {.name = "Condition: " + std::string(CONTACT_FACTOR_LABELS.at(index)),
-           .value = header->factors.at(index)});
+           .value = static_cast<double>(header->factors.at(index))});
     }
     if (aim() == ForcedHeaderAim::SPOT)
     {
@@ -12690,14 +12844,17 @@ class HeaderTargetDrill final : public Drill
       if (flight.landingPoint())
       {
         const Vector2F offset = lineOffset(*flight.landingPoint());
-        out.push_back({.name = "Long (m, - short)", .value = offset.x});
-        out.push_back({.name = "Right (m, - left)", .value = offset.y});
+        out.push_back({.name = "Long (m, - short)",
+                       .value = static_cast<double>(offset.x)});
+        out.push_back({.name = "Right (m, - left)",
+                       .value = static_cast<double>(offset.y)});
       }
     }
     if (aim() == ForcedHeaderAim::KEEP && dropped)
     {
       out.push_back({.name = "Drops from him (m)",
-                     .value = metresBetween(header->meetPlayer, *dropped)});
+                     .value = static_cast<double>(
+                         metresBetween(header->meetPlayer, *dropped))});
       out.push_back(
           {.name = "Drops after (s)", .value = droppedAt - header->at});
     }
@@ -12713,9 +12870,11 @@ class HeaderTargetDrill final : public Drill
       out.push_back({.name = "Wide", .value = flag(where == "wide")});
       out.push_back({.name = "Over", .value = flag(where == "over")});
       out.push_back(
-          {.name = "Miss across (m)", .value = header->crossingY - aimAcross});
-      out.push_back({.name = "Miss height (m, + higher)",
-                     .value = header->crossingZ - aimHeight});
+          {.name = "Miss across (m)",
+           .value = static_cast<double>(header->crossingY - aimAcross)});
+      out.push_back(
+          {.name = "Miss height (m, + higher)",
+           .value = static_cast<double>(header->crossingZ - aimHeight)});
     }
     return out;
   }
@@ -13295,7 +13454,7 @@ class BodyControlDrill final : public Drill
                          .bounced = false,
                          .spin = ball.spin};
       float gone = 0.0F;
-      for (float time = 0.0F; time < MAX_DROP_PREDICTION_SECONDS &&
+      for (float time = 0.0F; time < MAX_DROP_PREDICTION_SECONDS &&  // NOSONAR
                               flight.height > 0.0F && !flight.bounced;
            time += DT)
       {
@@ -13452,19 +13611,27 @@ class BodyControlDrill final : public Drill
     }
     constexpr float DEGREES = HALF_TURN_DEGREES / PI;
     const float paceOff = std::hypot(met->speed, met->lift);
-    out.push_back({.name = "Meet height (m)", .value = met->height});
-    out.push_back({.name = "Meet gap (m)", .value = met->gap});
-    out.push_back({.name = "Pace in (m/s)", .value = met->paceIn});
-    out.push_back({.name = "Pace off (m/s)", .value = paceOff});
+    out.push_back(
+        {.name = "Meet height (m)", .value = static_cast<double>(met->height)});
+    out.push_back(
+        {.name = "Meet gap (m)", .value = static_cast<double>(met->gap)});
+    out.push_back(
+        {.name = "Pace in (m/s)", .value = static_cast<double>(met->paceIn)});
+    out.push_back(
+        {.name = "Pace off (m/s)", .value = static_cast<double>(paceOff)});
     out.push_back({.name = "Pace kept",
                    .value = met->paceIn > MIN_REPORTED_CONTACT_SPEED
-                                ? paceOff / met->paceIn
-                                : 0.0F});
+                                ? static_cast<double>(paceOff / met->paceIn)
+                                : static_cast<double>(0.0F)});
     out.push_back({.name = "Elevation off (deg)",
-                   .value = std::atan2(met->lift, met->speed) * DEGREES});
-    out.push_back({.name = "Off straight back (deg)", .value = met->offBack});
-    out.push_back({.name = "Lands from contact (m)", .value = met->landsFrom});
-    out.push_back({.name = "Lands after (s)", .value = met->landsAfter});
+                   .value = static_cast<double>(
+                       std::atan2(met->lift, met->speed) * DEGREES)});
+    out.push_back({.name = "Off straight back (deg)",
+                   .value = static_cast<double>(met->offBack)});
+    out.push_back({.name = "Lands from contact (m)",
+                   .value = static_cast<double>(met->landsFrom)});
+    out.push_back({.name = "Lands after (s)",
+                   .value = static_cast<double>(met->landsAfter)});
     if (collectedAt)
     {
       out.push_back(
@@ -13862,17 +14029,20 @@ class LooseHighBallDrill final : public Drill
             {.name = "Headed", .value = flag(contact->headed)},
             {.name = "Duel", .value = flag(contact->duel)},
             {.name = "Contact at (s)", .value = contact->at},
-            {.name = "Contact height (m)", .value = contact->height},
+            {.name = "Contact height (m)",
+             .value = static_cast<double>(contact->height)},
             {.name = "Home jumped", .value = flag(jumped.at(0))},
             {.name = "Away jumped", .value = flag(jumped.at(1))},
             {.name = "Home running jump",
              .value = flag(jumped.at(0) && running.at(0))},
             {.name = "Away running jump",
              .value = flag(jumped.at(1) && running.at(1))},
-            {.name = "Home gap at contact (m)", .value = contact->gap.at(0)},
-            {.name = "Away gap at contact (m)", .value = contact->gap.at(1)},
-            {.name = "Home ran (m)", .value = ran.at(0)},
-            {.name = "Away ran (m)", .value = ran.at(1)}};
+            {.name = "Home gap at contact (m)",
+             .value = static_cast<double>(contact->gap.at(0))},
+            {.name = "Away gap at contact (m)",
+             .value = static_cast<double>(contact->gap.at(1))},
+            {.name = "Home ran (m)", .value = static_cast<double>(ran.at(0))},
+            {.name = "Away ran (m)", .value = static_cast<double>(ran.at(1))}};
   }
 
  private:
@@ -14212,11 +14382,11 @@ class WalledBoxDrill final : public Drill
         continue;
       }
       ++shots;
-      shotXG += event.xg;
+      shotXG += static_cast<double>(event.xg);
       const float goalX = event.isHomeTeam ? box.length : 0.0F;
-      shotDistance +=
+      shotDistance += static_cast<double>(
           std::hypot(event.position.x - goalX,
-                     event.position.y - (PITCH_MIDPOINT_SHARE * box.width));
+                     event.position.y - (PITCH_MIDPOINT_SHARE * box.width)));
     }
   }
 
@@ -14281,7 +14451,7 @@ class WalledBoxDrill final : public Drill
                       ? std::string("?")
                       : std::string(matchEventTypeName(events.back().type));
     }
-    return elapsed < secondsSetting && going;
+    return elapsed < static_cast<double>(secondsSetting) && going;
   }
 
   [[nodiscard]] std::vector<std::string> report() const override
@@ -14311,8 +14481,8 @@ class WalledBoxDrill final : public Drill
         stoppedBy.empty() ? std::string("Play never stopped")
                           : std::format("Play stopped by a {}", stoppedBy)};
     // The headline once the run is over.
-    if (!stoppedBy.empty() ||
-        elapsed >= secondsSetting - END_TIME_TOLERANCE_SECONDS)
+    if (!stoppedBy.empty() || elapsed >= static_cast<double>(secondsSetting) -
+                                             END_TIME_TOLERANCE_SECONDS)
     {
       lines.push_back(std::format(
           "OUTCOME  {} wall bounces, {} shots, {} goals, {} serves, {}",
@@ -14325,7 +14495,8 @@ class WalledBoxDrill final : public Drill
 
   [[nodiscard]] std::vector<DrillMetric> metrics() const override
   {
-    if (elapsed < secondsSetting - END_TIME_TOLERANCE_SECONDS)
+    if (elapsed <
+        static_cast<double>(secondsSetting) - END_TIME_TOLERANCE_SECONDS)
     {
       return {};
     }
@@ -14349,7 +14520,7 @@ class WalledBoxDrill final : public Drill
         {.name = "Shot xG", .value = shotXG},
         {.name = "Shot distance (m)",
          .value = shots == 0 ? 0.0 : shotDistance / shots},
-        {.name = "Nearest wall (m)", .value = nearestWall},
+        {.name = "Nearest wall (m)", .value = static_cast<double>(nearestWall)},
         {.name = "Ball outside (ticks)", .value = static_cast<double>(ballOut)},
         {.name = "Players outside (ticks)",
          .value = static_cast<double>(playersOut)}};
@@ -14627,7 +14798,8 @@ class SmallSidedGameDrill final : public Drill
 
   bool afterStep(MatchEngine& engine) override
   {
-    elapsed = static_cast<double>(engine.getTimedDrillSteps()) * STEP;
+    elapsed = static_cast<double>(engine.getTimedDrillSteps()) *
+              static_cast<double>(STEP);
     homeGoals = engine.getHomeScore();
     awayGoals = engine.getAwayScore();
     const MatchStats& stats = engine.getStats();
@@ -14706,7 +14878,7 @@ class SmallSidedGameDrill final : public Drill
                       ? std::string("?")
                       : std::string(matchEventTypeName(events.back().type));
     }
-    return elapsed < secondsSetting && going;
+    return elapsed < static_cast<double>(secondsSetting) && going;
   }
 
   [[nodiscard]] std::vector<std::string> report() const override
@@ -14781,8 +14953,8 @@ class SmallSidedGameDrill final : public Drill
     {
       lines.push_back("WATCH  the players' intents: " + intentDescription());
     }
-    if (!stoppedBy.empty() ||
-        elapsed >= secondsSetting - END_TIME_TOLERANCE_SECONDS)
+    if (!stoppedBy.empty() || elapsed >= static_cast<double>(secondsSetting) -
+                                             END_TIME_TOLERANCE_SECONDS)
     {
       lines.push_back(std::format(
           "OUTCOME  {}-{}, {} shots, {} changes of side, {} passes", homeGoals,
@@ -14793,7 +14965,8 @@ class SmallSidedGameDrill final : public Drill
 
   [[nodiscard]] std::vector<DrillMetric> metrics() const override
   {
-    if (elapsed < secondsSetting - END_TIME_TOLERANCE_SECONDS)
+    if (elapsed <
+        static_cast<double>(secondsSetting) - END_TIME_TOLERANCE_SECONDS)
     {
       return {};
     }
@@ -14926,7 +15099,7 @@ class SmallSidedGameDrill final : public Drill
         {
           sum += rungDistance(player->position, PitchPoint{cx, cy});
         }
-        spreadSum += sum / static_cast<float>(mine.size());
+        spreadSum += static_cast<double>(sum / static_cast<float>(mine.size()));
         ++spreadSamples;
       }
     }

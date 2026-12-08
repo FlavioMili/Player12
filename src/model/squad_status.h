@@ -107,7 +107,7 @@ class SquadStatusBook
   template <typename TeamOf>
   void prune(TeamOf&& team_of)
   {
-    std::erase_if(entries, [this, &team_of](const auto& entry)
+    std::erase_if(entries, [&team_of](const auto& entry)
                   { return team_of(entry.first) != entry.second.team_id; });
   }
 

@@ -362,8 +362,9 @@ void SquadPlannerScene::renderGroup(const Group& group)
         ImGui::TextColored(row.ageing ? palette.warning : palette.text, "%s",
                            row.age.c_str());
       if (UI::cell(mask, 3))
-        ImGui::TextColored(Theme::ratingColor(row.overall_value), "%s",
-                           row.overall.c_str());
+        ImGui::TextColored(
+            Theme::ratingColor(static_cast<double>(row.overall_value)), "%s",
+            row.overall.c_str());
       if (UI::cell(mask, 4))
         ImGui::TextColored(row.expiring ? palette.warning : palette.text, "%s",
                            row.contract.c_str());

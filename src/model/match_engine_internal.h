@@ -38,12 +38,16 @@ constexpr float EPSILON = 0.00001F;
 constexpr float TWO_PI = 2.0F * std::numbers::pi_v<float>;
 /** Share of the drag-free horizontal travel a lofted ball really covers. */
 constexpr float AIR_TRAVEL_SHARE = 0.88F;
-constexpr double HIGHLIGHT_LEAD = MatchTuning::Playback::HIGHLIGHT_LEAD_SECONDS;
-constexpr double HIGHLIGHT_TAIL = MatchTuning::Playback::HIGHLIGHT_TAIL_SECONDS;
-constexpr double HIGHLIGHT_MERGE_GAP = MatchTuning::Playback::MERGE_GAP_SECONDS;
+constexpr double HIGHLIGHT_LEAD =
+    static_cast<double>(MatchTuning::Playback::HIGHLIGHT_LEAD_SECONDS);
+constexpr double HIGHLIGHT_TAIL =
+    static_cast<double>(MatchTuning::Playback::HIGHLIGHT_TAIL_SECONDS);
+constexpr double HIGHLIGHT_MERGE_GAP =
+    static_cast<double>(MatchTuning::Playback::MERGE_GAP_SECONDS);
 constexpr double PREDICTION_HORIZON =
-    MatchTuning::Playback::PREDICTION_HORIZON_SECONDS;
-constexpr double STEP_SECONDS = MatchTuning::Timing::FIXED_STEP_SECONDS;
+    static_cast<double>(MatchTuning::Playback::PREDICTION_HORIZON_SECONDS);
+constexpr double STEP_SECONDS =
+    static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
 constexpr auto RUN_TIMING_EPOCH_STEPS =
     static_cast<std::uint32_t>(MatchTuning::Passing::RUN_TIMING_EPOCH_SECONDS /
                                MatchTuning::Timing::FIXED_STEP_SECONDS);
@@ -422,7 +426,6 @@ inline Vector2F routeViaTunnel(const MatchPitch& pitch, Vector2F at,
  */
 inline Vector2F nearestExit(const MatchPitch& pitch, Vector2F at)
 {
-  const MatchGround::Layout& G = pitch.ground;
   const float out = MatchTuning::Body::RADIUS_METRES + 0.3F;
   const std::array<std::pair<float, Vector2F>, 4> exits{{
       {at.y, {.x = at.x, .y = -out}},

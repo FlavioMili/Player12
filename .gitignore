@@ -33,3 +33,4 @@ node_modules/
 /.codex/
 /.aws/
 .env
+build-ninja/
