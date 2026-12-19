@@ -68,7 +68,7 @@ var searchData=
   ['targetstatuskey_65',['targetStatusKey',['../namespaceBoardModel.html#a195a9e007065cd75d22a456a17dd102a',1,'BoardModel']]],
   ['targettable_66',['targetTable',['../namespaceLab.html#a7e9ed7436f0572aa8191b0c5f1472811',1,'Lab']]],
   ['taskforsection_67',['taskForSection',['../namespaceGuidanceUI.html#afa689d883df097b2b9009b729b1cfc4b',1,'GuidanceUI']]],
-  ['team_68',['team',['../classTeam.html#a4a3fad7f3361650d11e1e8e56b374264',1,'Team::Team()'],['../classSupporters.html#ae6d5a32bb3db44e42024f7c892a9f2c2',1,'Supporters::team()']]],
+  ['team_68',['team',['../classSupporters.html#ae6d5a32bb3db44e42024f7c892a9f2c2',1,'Supporters::team()'],['../classTeam.html#a4a3fad7f3361650d11e1e8e56b374264',1,'Team::Team()']]],
   ['teamcolor_69',['teamColor',['../classMatchScene.html#ac5da1795042a94e24a0ae01a7d0fe6ab',1,'MatchScene']]],
   ['teamedge_70',['teamEdge',['../classMatchEngine.html#a11bbc103217e3037fb3ada4dd485fe8a',1,'MatchEngine']]],
   ['teamlevel_71',['teamLevel',['../namespaceWorldGeneration.html#a69053f8567e5b1e40e22164e4e29f9f4',1,'WorldGeneration']]],

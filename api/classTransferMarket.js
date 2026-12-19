@@ -71,7 +71,7 @@ var classTransferMarket =
     [ "onDayAdvanced", "classTransferMarket.html#a8917b870a3851af2fb9db72f9f6e097b", null ],
     [ "onSaved", "classTransferMarket.html#a31049415805e752cd35c97fc61320a7e", null ],
     [ "pay", "classTransferMarket.html#a917bde3a6e81dd1a488ab466a390402a", null ],
-    [ "payAppearanceFees", "classTransferMarket.html#a78cc90cc6caa933c6a6db25b53583c8f", null ],
+    [ "payContractFees", "classTransferMarket.html#aee7aede4eb5ab911edc881a1f13895d7", null ],
     [ "payDueInstalments", "classTransferMarket.html#aa08b3bc40fa59d015492403982350ffa", null ],
     [ "payLoanWageShares", "classTransferMarket.html#a04cfb68f71e243dbeb444fc8ed15f3cf", null ],
     [ "payReleaseClause", "classTransferMarket.html#a8275ec7344ddad2e7627155e8b1484d5", null ],

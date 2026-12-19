@@ -198,7 +198,7 @@ var searchData=
   ['anglemissabsoluterange_195',['angleMissAbsoluteRange',['../structContactProfile.html#a1cb14ed018645b101083f4a9e183be08',1,'ContactProfile']]],
   ['anglemissbase_196',['angleMissBase',['../structContactProfile.html#a9fe45178cd332b3ba8f0d97a671a53f4',1,'ContactProfile']]],
   ['anglemissrange_197',['angleMissRange',['../structContactProfile.html#a4df4c5818d8e40faacc7edc03624c05d',1,'ContactProfile']]],
-  ['angles_198',['angles',['../structStretchMap.html#a2d9078f9b63baa4f73f545a70cb5220b',1,'StretchMap::angles'],['../structStretchMap.html#af309878130249bb5bfcc8d168e1dcb0a',1,'StretchMap::ANGLES']]],
+  ['angles_198',['angles',['../structStretchMap.html#af309878130249bb5bfcc8d168e1dcb0a',1,'StretchMap::ANGLES'],['../structStretchMap.html#a2d9078f9b63baa4f73f545a70cb5220b',1,'StretchMap::angles']]],
   ['angleweight_199',['angleWeight',['../structContactFactor.html#a7a6f1612289bfa4288b9d5db8f998421',1,'ContactFactor']]],
   ['ankle_200',['ankle',['../structLegPose_1_1Leg.html#a637695d720ca1fcc519acfe2cd08c542',1,'LegPose::Leg']]],
   ['ankle_5fhalf_5fwidth_201',['ANKLE_HALF_WIDTH',['../structMatchRender3DTuning_1_1Player.html#a9de9d24059ba6b4775825a069161bb95',1,'MatchRender3DTuning::Player']]],

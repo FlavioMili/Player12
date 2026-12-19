@@ -1,5 +1,7 @@
 var NAVTREEINDEX85 =
 {
+"structMatchRenderSnapshot.html#a0d4eede2fad5d47e7ab3d614ef7bc549":[31,0,320,12],
+"structMatchRenderSnapshot.html#a163f18724c6f1f7d703065ac18c77f6b":[31,0,320,11],
 "structMatchRenderSnapshot.html#a2a779fdc91f1bd4bb66a39550b62cc64":[31,0,320,27],
 "structMatchRenderSnapshot.html#a379b3c0e040e0d9b782e96af45aef05b":[31,0,320,5],
 "structMatchRenderSnapshot.html#a39c101716c4bc40b29feed675559fecd":[31,0,320,9],
@@ -247,7 +249,5 @@ var NAVTREEINDEX85 =
 "structMatchRenderer3D_1_1State.html#aa4a984d6e1fc08cd540ff5c5a76ab2ac":[31,0,317,0,0],
 "structMatchRenderer3D_1_1State.html#aa6f098ac6d4554d1cf0d7281a322807f":[31,0,317,0,35],
 "structMatchRenderer3D_1_1State.html#aab108f27e946a9844c9368521f94488a":[31,0,317,0,77],
-"structMatchRenderer3D_1_1State.html#aabb95f2fb9ad71b8bd87109d7a8c6965":[31,0,317,0,68],
-"structMatchRenderer3D_1_1State.html#aaffe73f976fa7f79482efbfa4990a60b":[31,0,317,0,19],
-"structMatchRenderer3D_1_1State.html#ab18bbdc8b3a919d6ef0a8e36e7e3591e":[31,0,317,0,115]
+"structMatchRenderer3D_1_1State.html#aabb95f2fb9ad71b8bd87109d7a8c6965":[31,0,317,0,68]
 };

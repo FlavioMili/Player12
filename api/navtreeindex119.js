@@ -1,5 +1,14 @@
 var NAVTREEINDEX119 =
 {
+"youth__academy_8h.html#a2c0ab4484cddc774e853987fae5cfe0a":[32,0,1,5,237,34],
+"youth__academy_8h.html#a2e9271aaec58be8bf3fbe78ae195ee55":[32,0,1,5,237,26],
+"youth__academy_8h.html#a2fbe5924a806fefdeed77fee0c504714":[32,0,1,5,237,56],
+"youth__academy_8h.html#a3949eb060d9e7530a794f34fdff4e20b":[32,0,1,5,237,30],
+"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061":[32,0,1,5,237,20],
+"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a0e2017ff1fd991136e20c381deac64bd":[32,0,1,5,237,20,2],
+"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a1c00575179a926dd90c89843fbe99efc":[32,0,1,5,237,20,1],
+"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a1ec7585118bb452d1937a3dcc9e2a8ec":[32,0,1,5,237,20,6],
+"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a90fa91d8481e586d720afc2e7d236435":[32,0,1,5,237,20,5],
 "youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061aa60852f204ed8028c1c58808b746d115":[32,0,1,5,237,20,0],
 "youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061ab160ef5818c6bebb2ef51dedde4ed3fd":[32,0,1,5,237,20,4],
 "youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061afa89fcc81e9dcfd52671c968fe4e6ddf":[32,0,1,5,237,20,3],

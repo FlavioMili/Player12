@@ -21,7 +21,8 @@ var transfer__market_8h =
       [ "LoanUnplayedFee", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fafc169ae30271c11c9dcb8f2eb88f88a7", null ],
       [ "WageRise", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fa46a30c4fde4b2a73ae3ce78915b20b68", null ],
       [ "AppearanceFee", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fa5c3d6eefd16d0ccdce8aef16fd2df996", null ],
-      [ "AgentFee", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fad6d13c839ff42f5e098de356b2cb294a", null ]
+      [ "AgentFee", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fad6d13c839ff42f5e098de356b2cb294a", null ],
+      [ "GoalFee", "transfer__market_8h.html#a7a05699291aa9f682bfc408b9180ea1fad2880d06ac155ad58842d521a72b115a", null ]
     ] ],
     [ "OfferStatus", "transfer__market_8h.html#a02b4337b1e39bca22f39591b37228eb6", [
       [ "AwaitingClub", "transfer__market_8h.html#a02b4337b1e39bca22f39591b37228eb6a1f6a534499b06c5b6a0476f824b097bc", null ],

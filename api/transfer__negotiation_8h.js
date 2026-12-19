@@ -80,6 +80,7 @@ var transfer__negotiation_8h =
     [ "aiOfferTerms", "transfer__negotiation_8h.html#a09dbeaea699677e5a1209bc03fd1f2f0", null ],
     [ "appearanceRate", "transfer__negotiation_8h.html#affe89e2019e51407b16644875a25792b", null ],
     [ "canSignPreContract", "transfer__negotiation_8h.html#ac23e1018fdccec93ca22ce52575ec570", null ],
+    [ "careerGoalRate", "transfer__negotiation_8h.html#a85f29d0276d90b20b8b0f86a348008a2", null ],
     [ "contractDemand", "transfer__negotiation_8h.html#a1e859fa873babe538538792ba064df0c", null ],
     [ "contractEndDate", "transfer__negotiation_8h.html#a460dceead17a80b1e5f0ff985608368b", null ],
     [ "demandedOffer", "transfer__negotiation_8h.html#a1f25c7440d0e25481e83292d1e1087be", null ],

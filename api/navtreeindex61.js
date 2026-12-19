@@ -1,5 +1,7 @@
 var NAVTREEINDEX61 =
 {
+"runtime__editor__validation_8cpp.html#aa7b36871a10bfa589f989605012dc460":[32,0,1,5,182,2],
+"runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136":[32,0,1,5,182,4],
 "runtime__editor__validation_8h.html":[32,0,1,5,183],
 "runtime__editor__validation_8h.html#a93cca6fcc4188cc2fe249ebcd643a1be":[32,0,1,5,183,0],
 "runtime__editor__validation_8h_source.html":[32,0,1,5,183],
@@ -247,7 +249,5 @@ var NAVTREEINDEX61 =
 "season__review_8h_source.html":[32,0,1,5,193],
 "season__review__dialog_8cpp.html":[32,0,1,4,1,94],
 "season__review__dialog_8h.html":[32,0,1,4,1,95],
-"season__review__dialog_8h_source.html":[32,0,1,4,1,95],
-"set__pieces__dialog_8cpp.html":[32,0,1,4,1,96],
-"set__pieces__dialog_8h.html":[32,0,1,4,1,97]
+"season__review__dialog_8h_source.html":[32,0,1,4,1,95]
 };

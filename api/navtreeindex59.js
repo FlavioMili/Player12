@@ -1,5 +1,7 @@
 var NAVTREEINDEX59 =
 {
+"national__job_8h.html#a5a588de5a4c2e14f9cfa461da9c206b4":[32,0,1,5,161,18],
+"national__job_8h.html#a75eec258a185fec2526280a91134e5e9":[32,0,1,5,161,16],
 "national__job_8h.html#a85e27015bc99f80cf1847ac30b01c82a":[32,0,1,5,161,10],
 "national__job_8h.html#a85e27015bc99f80cf1847ac30b01c82aa2d2baf9b4bd79c0c987395bd157d46fc":[32,0,1,5,161,10,2],
 "national__job_8h.html#a85e27015bc99f80cf1847ac30b01c82aa434c3dfbe8885301c10413b96de4bec3":[32,0,1,5,161,10,8],
@@ -247,7 +249,5 @@ var NAVTREEINDEX59 =
 "opposition__report_8h.html":[32,0,1,5,171],
 "opposition__report_8h.html#a03f83fdd775b3790e79b1685d1604dcd":[32,0,1,5,171,21],
 "opposition__report_8h.html#a11d5cbe3c92eb74d12c022aea28470bb":[32,0,1,5,171,10],
-"opposition__report_8h.html#a2413ca0622ec51722000caadb9eb9cad":[32,0,1,5,171,17],
-"opposition__report_8h.html#a30c45877971573855b4e77d3d4eb9e49":[32,0,1,5,171,12],
-"opposition__report_8h.html#a3a385d33d15429805bb5b415f4b14e4c":[32,0,1,5,171,14]
+"opposition__report_8h.html#a2413ca0622ec51722000caadb9eb9cad":[32,0,1,5,171,17]
 };

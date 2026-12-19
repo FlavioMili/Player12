@@ -363,8 +363,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:ada9043bbac9dcccf920f91ad04cebb08"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a474326fd07e42f070b969ad5cc2fb4ab" id="r_a474326fd07e42f070b969ad5cc2fb4ab"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a474326fd07e42f070b969ad5cc2fb4ab">applyWageRises</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date)</td></tr>
 <tr class="separator:a474326fd07e42f070b969ad5cc2fb4ab"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a78cc90cc6caa933c6a6db25b53583c8f" id="r_a78cc90cc6caa933c6a6db25b53583c8f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a78cc90cc6caa933c6a6db25b53583c8f">payAppearanceFees</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date)</td></tr>
-<tr class="separator:a78cc90cc6caa933c6a6db25b53583c8f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aee7aede4eb5ab911edc881a1f13895d7" id="r_aee7aede4eb5ab911edc881a1f13895d7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#aee7aede4eb5ab911edc881a1f13895d7">payContractFees</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date)</td></tr>
+<tr class="separator:aee7aede4eb5ab911edc881a1f13895d7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aeae963f9960866cac339cfe941e1302b" id="r_aeae963f9960866cac339cfe941e1302b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#aeae963f9960866cac339cfe941e1302b">addContractExtras</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> club_id, const <a class="el" href="structTransferNegotiation_1_1ContractOffer.html">TransferNegotiation::ContractOffer</a> &amp;contract, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;<a class="el" href="synth_8cpp.html#a96c2ad5611cd5302c6e5cf2a9a4bf73b">start</a>)</td></tr>
 <tr class="separator:aeae963f9960866cac339cfe941e1302b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8aa13d2bdce9fc9e63262f7a890f5f7f" id="r_a8aa13d2bdce9fc9e63262f7a890f5f7f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a8aa13d2bdce9fc9e63262f7a890f5f7f">settleLoanClause</a> (const <a class="el" href="structLoanDeal.html">LoanDeal</a> &amp;loan, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, bool charge)</td></tr>
@@ -2604,8 +2604,8 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a78cc90cc6caa933c6a6db25b53583c8f" name="a78cc90cc6caa933c6a6db25b53583c8f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a78cc90cc6caa933c6a6db25b53583c8f">&#9670;&#160;</a></span>payAppearanceFees()</h2>
+<a id="aee7aede4eb5ab911edc881a1f13895d7" name="aee7aede4eb5ab911edc881a1f13895d7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aee7aede4eb5ab911edc881a1f13895d7">&#9670;&#160;</a></span>payContractFees()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2614,7 +2614,7 @@ Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">void TransferMarket::payAppearanceFees </td>
+          <td class="memname">void TransferMarket::payContractFees </td>
           <td>(</td>
           <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
           <td class="paramname"><em>date</em></td><td>)</td>
@@ -2627,6 +2627,7 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+<p>Weekly: appearance and goal fees of the players' contracts. </p>
 
 </div>
 </div>

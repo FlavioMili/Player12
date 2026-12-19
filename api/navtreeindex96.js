@@ -1,5 +1,7 @@
 var NAVTREEINDEX96 =
 {
+"structMigrations_1_1MigrationReport.html#a00936a25a236ac93bec064eba60c54af":[29,0,52,4,3],
+"structMigrations_1_1MigrationReport.html#a00936a25a236ac93bec064eba60c54af":[31,0,24,4,3],
 "structMigrations_1_1MigrationReport.html#a07b110a3bd36ab3f6d43b67b10316bd3":[29,0,52,4,2],
 "structMigrations_1_1MigrationReport.html#a07b110a3bd36ab3f6d43b67b10316bd3":[31,0,24,4,2],
 "structMigrations_1_1MigrationReport.html#a162e951e3efb1ad08ff598d75733b834":[29,0,52,4,1],
@@ -247,7 +249,5 @@ var NAVTREEINDEX96 =
 "structNextActionFacts_1_1Report.html#a9f8131bee6d1bfdb8e297d37e98eed85":[31,0,383,2,0],
 "structNextStepsCard_1_1Row.html":[31,0,384,0],
 "structNextStepsCard_1_1Row.html#a5f0ae9a868dc1acd3a0cbb64b80ff288":[31,0,384,0,1],
-"structNextStepsCard_1_1Row.html#a75c3765cc16114f6b83eb171699318e5":[31,0,384,0,0],
-"structNextStepsCard_1_1Row.html#afd5de1f09565ddca46d5dba33854d208":[31,0,384,0,2],
-"structNumberFormat_1_1Locale.html":[29,0,57,0]
+"structNextStepsCard_1_1Row.html#a75c3765cc16114f6b83eb171699318e5":[31,0,384,0,0]
 };

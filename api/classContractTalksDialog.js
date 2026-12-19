@@ -35,6 +35,7 @@ var classContractTalksDialog =
     [ "over_budget", "classContractTalksDialog.html#a4bc3a1834c999af300bef1971ba139aa", null ],
     [ "player", "classContractTalksDialog.html#a275a7bfe54360acac10dd55ef730dd1b", null ],
     [ "player_id", "classContractTalksDialog.html#aded302f2948b9e67297bdf5c3984ada8", null ],
+    [ "player_role", "classContractTalksDialog.html#a2a7fa19c8200ff383ff6a908621c88a8", null ],
     [ "projected", "classContractTalksDialog.html#a913237df224ba62727e62a057aa3003c", null ],
     [ "promise_index", "classContractTalksDialog.html#a67c785acadc9881b73d576707baad4ba", null ],
     [ "response", "classContractTalksDialog.html#aadb2dbd1f01546a7f9060db713e8e8fa", null ],
