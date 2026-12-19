@@ -49,6 +49,7 @@ var classWorldSimulation =
     [ "onMatchPlayed", "classWorldSimulation.html#ac5c094db35bc0043929e23ac75174b36", null ],
     [ "onSaved", "classWorldSimulation.html#a2ae1beb4b0c05e8d0a011d09188dac65", null ],
     [ "onSeasonEnd", "classWorldSimulation.html#a61c683407eb57a6b3dbfb884d5c24bed", null ],
+    [ "onSeasonHonours", "classWorldSimulation.html#aadfd343ea3bdc794760541bcc947d0f9", null ],
     [ "onSeasonStart", "classWorldSimulation.html#a9fe836e5985cca3727c565f3705b04d9", null ],
     [ "onTransferBid", "classWorldSimulation.html#a4e87ee1c0575b0a72b94442c7d67c8ea", null ],
     [ "onTransferCompleted", "classWorldSimulation.html#ae88eef6359ae449ae7c7a7237b4bd7d0", null ],

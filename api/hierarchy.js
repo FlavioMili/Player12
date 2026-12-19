@@ -443,6 +443,7 @@ var hierarchy =
     [ "HolidayResult", "structHolidayResult.html", null ],
     [ "HolidaySummary", "structHolidaySummary.html", null ],
     [ "NationalTeams::Honour", "structNationalTeams_1_1Honour.html", null ],
+    [ "ClubStature::Honours", "structClubStature_1_1Honours.html", null ],
     [ "MatchRender3DTuning::Hud", "structMatchRender3DTuning_1_1Hud.html", null ],
     [ "IMatchRenderer", "classIMatchRenderer.html", [
       [ "MatchRenderer2D", "classMatchRenderer2D.html", null ],

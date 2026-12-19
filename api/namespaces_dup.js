@@ -100,6 +100,7 @@ var namespaces_dup =
       [ "seasonWageBudget", "namespaceClubEconomy.html#a709159ef950aba856bb767290ef246ab", null ],
       [ "wageIndex", "namespaceClubEconomy.html#a9ebd64ef9b924b516ca97c21524158cf", null ]
     ] ],
+    [ "ClubStature", "namespaceClubStature.html", "namespaceClubStature" ],
     [ "Competitions", "namespaceCompetitions.html", "namespaceCompetitions" ],
     [ "CompetitionView", "namespaceCompetitionView.html", "namespaceCompetitionView" ],
     [ "Continental", "namespaceContinental.html", "namespaceContinental" ],

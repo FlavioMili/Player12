@@ -124,6 +124,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ac5c094db35bc0043929e23ac75174b36"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a61c683407eb57a6b3dbfb884d5c24bed" id="r_a61c683407eb57a6b3dbfb884d5c24bed"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a61c683407eb57a6b3dbfb884d5c24bed">onSeasonEnd</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
 <tr class="separator:a61c683407eb57a6b3dbfb884d5c24bed"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aadfd343ea3bdc794760541bcc947d0f9" id="r_aadfd343ea3bdc794760541bcc947d0f9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#aadfd343ea3bdc794760541bcc947d0f9">onSeasonHonours</a> (std::span&lt; const <a class="el" href="structSeasonHistoryEntry.html">SeasonHistoryEntry</a> &gt; finished)</td></tr>
+<tr class="separator:aadfd343ea3bdc794760541bcc947d0f9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9fe836e5985cca3727c565f3705b04d9" id="r_a9fe836e5985cca3727c565f3705b04d9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a9fe836e5985cca3727c565f3705b04d9">onSeasonStart</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
 <tr class="separator:a9fe836e5985cca3727c565f3705b04d9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2d9241efbd0cebfa7f93fd7de8309ae9" id="r_a2d9241efbd0cebfa7f93fd7de8309ae9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a2d9241efbd0cebfa7f93fd7de8309ae9">onManagedTeamSelected</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id, const std::vector&lt; <a class="el" href="structUpcomingFixture.html">UpcomingFixture</a> &gt; &amp;schedule)</td></tr>
@@ -1651,6 +1653,25 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="aadfd343ea3bdc794760541bcc947d0f9" name="aadfd343ea3bdc794760541bcc947d0f9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aadfd343ea3bdc794760541bcc947d0f9">&#9670;&#160;</a></span>onSeasonHonours()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void WorldSimulation::onSeasonHonours </td>
+          <td>(</td>
+          <td class="paramtype">std::span&lt; const <a class="el" href="structSeasonHistoryEntry.html">SeasonHistoryEntry</a> &gt;&#160;</td>
+          <td class="paramname"><em>finished</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Budgets, ticket prices, season counters and the board objective. Once per season, after the competitions have closed: trophies, promotion and relegation move club reputations. </p>
+
+</div>
+</div>
 <a id="a9fe836e5985cca3727c565f3705b04d9" name="a9fe836e5985cca3727c565f3705b04d9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9fe836e5985cca3727c565f3705b04d9">&#9670;&#160;</a></span>onSeasonStart()</h2>
 
@@ -1676,7 +1697,6 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Budgets, ticket prices, season counters and the board objective. </p>
 
 </div>
 </div>

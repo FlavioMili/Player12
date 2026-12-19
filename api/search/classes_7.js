@@ -24,5 +24,6 @@ var searchData=
   ['holidayresult_21',['HolidayResult',['../structHolidayResult.html',1,'']]],
   ['holidaysummary_22',['HolidaySummary',['../structHolidaySummary.html',1,'']]],
   ['honour_23',['Honour',['../structNationalTeams_1_1Honour.html',1,'NationalTeams']]],
-  ['hud_24',['Hud',['../structMatchRender3DTuning_1_1Hud.html',1,'MatchRender3DTuning']]]
+  ['honours_24',['Honours',['../structClubStature_1_1Honours.html',1,'ClubStature']]],
+  ['hud_25',['Hud',['../structMatchRender3DTuning_1_1Hud.html',1,'MatchRender3DTuning']]]
 ];

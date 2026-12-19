@@ -28,6 +28,9 @@ var annotated_dup =
       [ "RejectionEffect", "structBuyerNegotiation_1_1RejectionEffect.html", "structBuyerNegotiation_1_1RejectionEffect" ],
       [ "StanceFacts", "structBuyerNegotiation_1_1StanceFacts.html", "structBuyerNegotiation_1_1StanceFacts" ]
     ] ],
+    [ "ClubStature", "namespaceClubStature.html", [
+      [ "Honours", "structClubStature_1_1Honours.html", "structClubStature_1_1Honours" ]
+    ] ],
     [ "Competitions", "namespaceCompetitions.html", [
       [ "CupDraw", "structCompetitions_1_1CupDraw.html", "structCompetitions_1_1CupDraw" ],
       [ "CupRound", "structCompetitions_1_1CupRound.html", "structCompetitions_1_1CupRound" ],

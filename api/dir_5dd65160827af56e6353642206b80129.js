@@ -14,6 +14,8 @@ var dir_5dd65160827af56e6353642206b80129 =
     [ "club_article.h", "club__article_8h.html", "club__article_8h" ],
     [ "club_economy.cpp", "club__economy_8cpp.html", "club__economy_8cpp" ],
     [ "club_economy.h", "club__economy_8h.html", "club__economy_8h" ],
+    [ "club_stature.cpp", "club__stature_8cpp.html", "club__stature_8cpp" ],
+    [ "club_stature.h", "club__stature_8h.html", "club__stature_8h" ],
     [ "competition.cpp", "competition_8cpp.html", null ],
     [ "competition.h", "competition_8h.html", "competition_8h" ],
     [ "competition_manager.cpp", "competition__manager_8cpp.html", null ],
