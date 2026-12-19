@@ -53,8 +53,8 @@ var NAVTREEINDEX69 =
 "structGUIConstants_1_1Resolution.html":[31,0,14,0],
 "structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[29,0,27,0,1],
 "structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[31,0,14,0,1],
-"structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[29,0,27,0,0],
 "structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[31,0,14,0,0],
+"structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[29,0,27,0,0],
 "structGameController_1_1AcademyOverview.html":[31,0,179,0],
 "structGameController_1_1AcademyOverview.html#a0c6666ca9b6843040d2d2c0828e3d7f3":[31,0,179,0,8],
 "structGameController_1_1AcademyOverview.html#a16760bdf87fc1c3572a360d6434546a7":[31,0,179,0,2],
@@ -175,11 +175,12 @@ var NAVTREEINDEX69 =
 "structGameController_1_1NextFixture.html#acf428194ce7687ebcecb53f3e2dedba6":[31,0,179,11,3],
 "structGameController_1_1NextFixture.html#aee9a0492465f1fdec2c3090e22f7a21f":[31,0,179,11,0],
 "structGameController_1_1PlayerWorkload.html":[31,0,179,12],
-"structGameController_1_1PlayerWorkload.html#a25b1a9bc5e481deb8f72904952fe59c3":[31,0,179,12,5],
+"structGameController_1_1PlayerWorkload.html#a25b1a9bc5e481deb8f72904952fe59c3":[31,0,179,12,6],
 "structGameController_1_1PlayerWorkload.html#a4a357253323bce232e7154f7156246bd":[31,0,179,12,1],
-"structGameController_1_1PlayerWorkload.html#a62ce524225f2a49919b61c174260e337":[31,0,179,12,4],
+"structGameController_1_1PlayerWorkload.html#a62ce524225f2a49919b61c174260e337":[31,0,179,12,5],
 "structGameController_1_1PlayerWorkload.html#a6cee19b2f375085399fb6863425409aa":[31,0,179,12,0],
-"structGameController_1_1PlayerWorkload.html#aecf2f4c283135cd81e096c6b62818660":[31,0,179,12,3],
+"structGameController_1_1PlayerWorkload.html#ab26baac64b3c9efd359e040faa490cbe":[31,0,179,12,3],
+"structGameController_1_1PlayerWorkload.html#aecf2f4c283135cd81e096c6b62818660":[31,0,179,12,4],
 "structGameController_1_1PlayerWorkload.html#af010edc503034c6520d498f920ca8138":[31,0,179,12,2],
 "structGameController_1_1PotentialEstimate.html":[31,0,179,13],
 "structGameController_1_1PotentialEstimate.html#a83d964c4a3c4a5377d95c9c8f05677e7":[31,0,179,13,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX69 =
 "structGameController_1_1YouthPlayerView.html":[31,0,179,20],
 "structGameController_1_1YouthPlayerView.html#a15d4fb064ae20d67ea376338b574adf0":[31,0,179,20,12],
 "structGameController_1_1YouthPlayerView.html#a37e619014959cc5b6fdf3748908be187":[31,0,179,20,4],
-"structGameController_1_1YouthPlayerView.html#a3cc5b621d08cdbb6c4757af5558f7275":[31,0,179,20,1],
-"structGameController_1_1YouthPlayerView.html#a422ba2714e745894a62699446b7fdb4a":[31,0,179,20,17]
+"structGameController_1_1YouthPlayerView.html#a3cc5b621d08cdbb6c4757af5558f7275":[31,0,179,20,1]
 };

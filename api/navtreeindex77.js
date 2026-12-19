@@ -1,5 +1,6 @@
 var NAVTREEINDEX77 =
 {
+"structManagerScene_1_1AwardRow.html#a3e5cf8ef78beb744701066cab3ffe939":[31,0,274,0,1],
 "structManagerScene_1_1AwardRow.html#a69379e048a7c81acca2b0b5bdbb6c35a":[31,0,274,0,0],
 "structManagerScene_1_1AwardRow.html#a87afa616133d410f62f395a814767822":[31,0,274,0,2],
 "structManagerScene_1_1NationalOfferRow.html":[31,0,274,1],
@@ -247,7 +248,6 @@ var NAVTREEINDEX77 =
 "structMatchCameraInput.html#ae6a1d6428991bd8db9ce34bf83edaa25":[31,0,289,1],
 "structMatchCameraInput.html#ae829bc0e0ce7d7c2b1048aabfdb62343":[31,0,289,6],
 "structMatchCameraInput.html#aee2abfd8923973e8e5ae722ae265c364":[31,0,289,12],
-"structMatchChanges_1_1PlannedSubstitution.html":[31,0,20,0],
 "structMatchChanges_1_1PlannedSubstitution.html":[29,0,39,0],
-"structMatchChanges_1_1PlannedSubstitution.html#a6215e369982cf05c35846a67b1cbe59a":[31,0,20,0,0]
+"structMatchChanges_1_1PlannedSubstitution.html":[31,0,20,0]
 };

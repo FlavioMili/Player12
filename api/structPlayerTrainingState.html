@@ -94,7 +94,9 @@ $(document).ready(function(){initNavTree('structPlayerTrainingState.html',''); i
 
 <div class="header">
   <div class="summary">
+<a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pub-attribs">Public Attributes</a> &#124;
+<a href="#pub-static-attribs">Static Public Attributes</a> &#124;
 <a href="structPlayerTrainingState-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">PlayerTrainingState Struct Reference</div></div>
 </div><!--header-->
@@ -105,6 +107,11 @@ $(document).ready(function(){initNavTree('structPlayerTrainingState.html',''); i
 
 <p><code>#include &lt;<a class="el" href="training_8h_source.html">training.h</a>&gt;</code></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
+Public Member Functions</h2></td></tr>
+<tr class="memitem:a6df6bf63411a6a4dbdb7e8464005e41b" id="r_a6df6bf63411a6a4dbdb7e8464005e41b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPlayerTrainingState.html#a6df6bf63411a6a4dbdb7e8464005e41b">recordMonth</a> (float overall)</td></tr>
+<tr class="separator:a6df6bf63411a6a4dbdb7e8464005e41b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a702d27fe76edc607d3c72cba00d03a48" id="r_a702d27fe76edc607d3c72cba00d03a48"><td class="memItemLeft" align="right" valign="top"><a class="el" href="training_8h.html#a9a4e3a7d02610ffdee695682fff65a61">TrainingFocus</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPlayerTrainingState.html#a702d27fe76edc607d3c72cba00d03a48">focus</a> = <a class="el" href="training_8h.html#a9a4e3a7d02610ffdee695682fff65a61a6adf97f83acf6453d4a6a4b1070f3754">TrainingFocus::None</a></td></tr>
@@ -117,11 +124,45 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a8efdc1675420f3ca5fee228b6e3db182"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a043f39adf227a06a05a4f9887bfe9b86" id="r_a043f39adf227a06a05a4f9887bfe9b86"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPlayerTrainingState.html#a043f39adf227a06a05a4f9887bfe9b86">trend</a> = 0.0f</td></tr>
 <tr class="separator:a043f39adf227a06a05a4f9887bfe9b86"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab0e4845f43765416dd741d9454e267b5" id="r_ab0e4845f43765416dd741d9454e267b5"><td class="memItemLeft" align="right" valign="top">std::vector&lt; float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPlayerTrainingState.html#ab0e4845f43765416dd741d9454e267b5">history</a></td></tr>
+<tr class="separator:ab0e4845f43765416dd741d9454e267b5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:a0f1869d65162b687907d317e3296b0aa" id="r_a0f1869d65162b687907d317e3296b0aa"><td class="memItemLeft" align="right" valign="top">static constexpr std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPlayerTrainingState.html#a0f1869d65162b687907d317e3296b0aa">HISTORY_LIMIT</a> = 24</td></tr>
+<tr class="separator:a0f1869d65162b687907d317e3296b0aa"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Individual focus and workload history of a player. </p>
 <p>Loads are in session units (a normal endurance session = 1.0, a full match = 1.8) averaged per day; acute and chronic are exponentially weighted over 7 and 28 days. </p>
-</div><h2 class="groupheader">Member Data Documentation</h2>
+</div><h2 class="groupheader">Member Function Documentation</h2>
+<a id="a6df6bf63411a6a4dbdb7e8464005e41b" name="a6df6bf63411a6a4dbdb7e8464005e41b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6df6bf63411a6a4dbdb7e8464005e41b">&#9670;&#160;</a></span>recordMonth()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void PlayerTrainingState::recordMonth </td>
+          <td>(</td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>overall</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<h2 class="groupheader">Member Data Documentation</h2>
 <a id="a32b149604bf205e37893347d57734a1b" name="a32b149604bf205e37893347d57734a1b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a32b149604bf205e37893347d57734a1b">&#9670;&#160;</a></span>acute</h2>
 
@@ -161,6 +202,44 @@ Public Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab0e4845f43765416dd741d9454e267b5" name="ab0e4845f43765416dd741d9454e267b5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab0e4845f43765416dd741d9454e267b5">&#9670;&#160;</a></span>history</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;float&gt; PlayerTrainingState::history</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Managed club only: overall at each month's start, oldest first. </p>
+
+</div>
+</div>
+<a id="a0f1869d65162b687907d317e3296b0aa" name="a0f1869d65162b687907d317e3296b0aa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0f1869d65162b687907d317e3296b0aa">&#9670;&#160;</a></span>HISTORY_LIMIT</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::size_t PlayerTrainingState::HISTORY_LIMIT = 24</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Months of history kept. </p>
 
 </div>
 </div>

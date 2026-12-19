@@ -1,5 +1,6 @@
 var NAVTREEINDEX70 =
 {
+"structGameController_1_1YouthPlayerView.html#a422ba2714e745894a62699446b7fdb4a":[31,0,179,20,17],
 "structGameController_1_1YouthPlayerView.html#a4f6ef5ac5d23a9a0d93738b03e591763":[31,0,179,20,6],
 "structGameController_1_1YouthPlayerView.html#a54ebcecedb863e51250feb31206d21df":[31,0,179,20,13],
 "structGameController_1_1YouthPlayerView.html#a653b9557d1faf81b2cf9c9ce0b247860":[31,0,179,20,8],
@@ -118,10 +119,10 @@ var NAVTREEINDEX70 =
 "structGame_1_1CupRun.html#a0007599b5bb0e149a74ddd8184f5715b":[31,0,178,0,1],
 "structGame_1_1CupRun.html#a0a0d884e5f58a58899c9aa6955c706cd":[31,0,178,0,2],
 "structGame_1_1CupRun.html#a5bebb4e47cfb2d506979569504446a80":[31,0,178,0,0],
-"structGlossary_1_1Term.html":[31,0,13,0],
 "structGlossary_1_1Term.html":[29,0,26,0],
-"structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[29,0,26,0,0],
+"structGlossary_1_1Term.html":[31,0,13,0],
 "structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[31,0,13,0,0],
+"structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[29,0,26,0,0],
 "structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[29,0,26,0,1],
 "structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[31,0,13,0,1],
 "structGoalCandidate.html":[31,0,192],
@@ -248,6 +249,5 @@ var NAVTREEINDEX70 =
 "structHolidaySummary.html#aaecb1d6ddfa7785bf1e17e20322b709b":[31,0,213,19],
 "structHolidaySummary.html#ab74b3c4e9cf714b3270f81fbe8501a7c":[31,0,213,12],
 "structHolidaySummary.html#ab7827cfa73795911c03f092527d914d4":[31,0,213,11],
-"structHolidaySummary.html#aca3b97b5ec3a9a2f21704fc4045eb840":[31,0,213,8],
-"structHolidaySummary.html#acf31514e51317dd1f4235dd2a7108d29":[31,0,213,4]
+"structHolidaySummary.html#aca3b97b5ec3a9a2f21704fc4045eb840":[31,0,213,8]
 };

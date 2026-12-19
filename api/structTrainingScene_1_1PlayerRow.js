@@ -4,6 +4,8 @@ var structTrainingScene_1_1PlayerRow =
     [ "condition", "structTrainingScene_1_1PlayerRow.html#ac9aeab05ca650e477af0d452074f2dc9", null ],
     [ "condition_text", "structTrainingScene_1_1PlayerRow.html#ac3b8c1319d5be346e62628269bf0e97f", null ],
     [ "focus", "structTrainingScene_1_1PlayerRow.html#a07496ce7c411ff4aed706ee5e3209849", null ],
+    [ "history", "structTrainingScene_1_1PlayerRow.html#a876a589035c147b7d8eebf6995cf69c5", null ],
+    [ "history_text", "structTrainingScene_1_1PlayerRow.html#abceb103fdf55e4ae14e251d8c15e839a", null ],
     [ "id", "structTrainingScene_1_1PlayerRow.html#aa6d8b9b2823f5b01d1940853bbc640aa", null ],
     [ "injured", "structTrainingScene_1_1PlayerRow.html#a1fdfa574755bc439da1d1af232dcd553", null ],
     [ "name", "structTrainingScene_1_1PlayerRow.html#ab83e1e270ed9c4383cac4edf30b6de7e", null ],

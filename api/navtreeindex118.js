@@ -1,5 +1,11 @@
 var NAVTREEINDEX118 =
 {
+"world__library_8cpp.html#a0c6bd00efbec9da35a929f75253bb616":[32,0,1,2,2,13,1],
+"world__library_8cpp.html#a6d9a4650e270869b37c4872c30fc3f67":[32,0,1,2,2,13,2],
+"world__library_8cpp.html#aad0c98cc3db35d33dcce8e07ec21c53a":[32,0,1,2,2,13,3],
+"world__library_8cpp.html#ab07bbd24c7f05c30757a46d14b0e1a8a":[32,0,1,2,2,13,4],
+"world__library_8cpp.html#ac01f00f3d8ae1cfe8381d9c529918661":[32,0,1,2,2,13,5],
+"world__library_8cpp.html#ad1d6c6cfe60069f12b8ea8837515f502":[32,0,1,2,2,13,6],
 "world__library_8cpp.html#af285509219357a3457adaf8a5ff97b40":[32,0,1,2,2,13,0],
 "world__library_8h.html":[32,0,1,2,2,14],
 "world__library_8h.html#a0c6bd00efbec9da35a929f75253bb616":[32,0,1,2,2,14,3],
@@ -243,11 +249,5 @@ var NAVTREEINDEX118 =
 "youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a0e2017ff1fd991136e20c381deac64bd":[32,0,1,5,237,20,2],
 "youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a1c00575179a926dd90c89843fbe99efc":[32,0,1,5,237,20,1],
 "youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a1ec7585118bb452d1937a3dcc9e2a8ec":[32,0,1,5,237,20,6],
-"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a90fa91d8481e586d720afc2e7d236435":[32,0,1,5,237,20,5],
-"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061aa60852f204ed8028c1c58808b746d115":[32,0,1,5,237,20,0],
-"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061ab160ef5818c6bebb2ef51dedde4ed3fd":[32,0,1,5,237,20,4],
-"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061afa89fcc81e9dcfd52671c968fe4e6ddf":[32,0,1,5,237,20,3],
-"youth__academy_8h.html#a3cd07819dd2d8a46315d61b80af008ed":[32,0,1,5,237,48],
-"youth__academy_8h.html#a3e4fd2c4a1c1ed75cae1ea3c0d5cc722":[32,0,1,5,237,25],
-"youth__academy_8h.html#a455adf01a30df12f3490c3bd568e89cd":[32,0,1,5,237,59]
+"youth__academy_8h.html#a39bfc9866bbf3cdf41c63e6c0dfcd061a90fa91d8481e586d720afc2e7d236435":[32,0,1,5,237,20,5]
 };

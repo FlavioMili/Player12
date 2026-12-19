@@ -1,5 +1,6 @@
 var NAVTREEINDEX79 =
 {
+"structMatchEngine_1_1EnduranceLanes.html#a0638ab3a54fabc9cbf67f8b1898f5df7":[31,0,297,15,0],
 "structMatchEngine_1_1EnduranceLanes.html#a65d130d3fac855feac73f1cf62261e60":[31,0,297,15,8],
 "structMatchEngine_1_1EnduranceLanes.html#a6aa3781ecf8f7574efde0e7c90a6b8ce":[31,0,297,15,3],
 "structMatchEngine_1_1EnduranceLanes.html#a7e0607f61a6f4329956c9be1c9340346":[31,0,297,15,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX79 =
 "structMatchEngine_1_1Shootout.html#af47000dd6fb11350b5f2e0611730b6a6":[31,0,297,41,5],
 "structMatchEngine_1_1Shootout.html#af7d0c48a52f0e328613f8080461955e9":[31,0,297,41,11],
 "structMatchEngine_1_1ShotAim.html":[31,0,297,42],
-"structMatchEngine_1_1ShotAim.html#a039f3535b19488bde1a2bd195ce3b341":[31,0,297,42,1],
-"structMatchEngine_1_1ShotAim.html#a7e4b81a600192859b0c1a7f0320fe2b1":[31,0,297,42,2]
+"structMatchEngine_1_1ShotAim.html#a039f3535b19488bde1a2bd195ce3b341":[31,0,297,42,1]
 };

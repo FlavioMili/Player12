@@ -1,5 +1,6 @@
 var NAVTREEINDEX84 =
 {
+"structMatchRender3DTuning_1_1Player.html#ae77a0ff278e1aa2e000d5625754d80a8":[31,0,314,24,23],
 "structMatchRender3DTuning_1_1Player.html#aea991a85062181ce25bf3c6e5e5c0062":[31,0,314,24,7],
 "structMatchRender3DTuning_1_1Player.html#aeec69f00b6b36f8d56e3326cc18f4feb":[31,0,314,24,47],
 "structMatchRender3DTuning_1_1Player.html#af196d052b24afc8241fcbf8b4a6f341f":[31,0,314,24,69],
@@ -248,6 +249,5 @@ var NAVTREEINDEX84 =
 "structMatchRenderSnapshot.html#a09a3ca38c2c8afb0f3be8fac1265dd20":[31,0,320,7],
 "structMatchRenderSnapshot.html#a0acc267386272e6ff9e6ec18df7dc4f2":[31,0,320,16],
 "structMatchRenderSnapshot.html#a0d4eede2fad5d47e7ab3d614ef7bc549":[31,0,320,12],
-"structMatchRenderSnapshot.html#a163f18724c6f1f7d703065ac18c77f6b":[31,0,320,11],
-"structMatchRenderSnapshot.html#a2a779fdc91f1bd4bb66a39550b62cc64":[31,0,320,27]
+"structMatchRenderSnapshot.html#a163f18724c6f1f7d703065ac18c77f6b":[31,0,320,11]
 };
