@@ -15,9 +15,11 @@
 #include <format>
 #include <string>
 
+#include "database/datagenerator.h"
 #include "global/language_manager.h"
 #include "global/stats_config.h"
 #include "gui/view_models/player_view.h"
+#include "gui/widgets/face.h"
 #include "gui/widgets/format.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
@@ -28,16 +30,20 @@
 
 namespace PlayerUI
 {
+/** Side of the face on the compact card, at 100% scale. */
+inline constexpr float FACE_SIZE = 48.0f;
+
 /**
  * @brief Compact player card used beside tables (squad, lineup, subs).
  * @param id Stable ImGui id.
  * @param player Player to show, or nullptr for a prompt.
  * @param statsConfig Rating weights.
+ * @param worldSeed Seed of the career, for the generated face.
  * @param comparison Optional player to compare against (shows deltas).
  * @param height Card height (0 = fill, negative = fit the content).
  */
 inline void detailPanel(const char* id, const Player* player,
-                        const StatsConfig& statsConfig,
+                        const StatsConfig& statsConfig, std::uint64_t worldSeed,
                         const Player* comparison = nullptr, float height = 0.0f)
 {
   const Theme::Palette& palette = Theme::palette();
@@ -58,6 +64,13 @@ inline void detailPanel(const char* id, const Player* player,
   }
 
   const double overall = player->getOverall(statsConfig);
+  UI::playerFace(
+      PlayerFace::generate(
+          worldSeed, player->getId(), player->getNationality(),
+          player->getAge(),
+          DataGenerator::skinTone(player->getId(), player->getNationality())),
+      FACE_SIZE * dpi);
+  ImGui::SameLine();
   UI::ratingChip(overall);
   ImGui::SameLine();
   {

@@ -560,7 +560,7 @@ void LineupScene::renderBench(float height)
   }
   UI::sectionLabel(LOC("LINEUP_COMPARISON"));
   PlayerUI::detailPanel("LineupComparison", benchPlayer, statsConfig,
-                        pitchPlayer);
+                        guiView->getController().getWorldSeed(), pitchPlayer);
 }
 
 const Player* LineupScene::selectedPitchPlayer() const

@@ -281,6 +281,7 @@ set(FM_CORE_SOURCES
     model/records.h
     model/records.cpp
     model/player.cpp
+    model/player_face.cpp
     model/role_utils.h
     model/role_utils.cpp
     model/season_agenda.h
@@ -608,6 +609,7 @@ set(FM_UI_SOURCES
     gui/widgets/text.h
     gui/widgets/text.cpp
     gui/widgets/theme.h
+    gui/widgets/face.cpp
     gui/widgets/theme.cpp
     gui/widgets/widgets.h
     gui/widgets/widgets.cpp
