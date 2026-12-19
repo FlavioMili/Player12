@@ -19,9 +19,10 @@ namespace
 using PlayerFace::HairTexture;
 using PlayerFace::Look;
 
-constexpr std::array<std::uint32_t, 8> SKIN = {0xF6D7C3, 0xEDC3A6, 0xDFAE8B,
-                                               0xC99470, 0xAC7854, 0x8D5B3C,
-                                               0x6E442D, 0x503021};
+/** The tones of the 3D match, lightest first. */
+constexpr std::array<std::uint32_t, 8> SKIN = {0xF4D2B8, 0xE8BE9A, 0xD6A67E,
+                                               0xBE8A62, 0xA06E4A, 0x80563A,
+                                               0x64422C, 0x4A3224};
 /** Black, dark brown, brown, light brown, blond, red. */
 constexpr std::array<std::uint32_t, 6> HAIR = {0x17120F, 0x35241A, 0x5A3A22,
                                                0x8A6239, 0xC9A35C, 0x9C4A24};
@@ -33,7 +34,6 @@ constexpr std::array<std::uint32_t, 6> EYES = {0x2E1C12, 0x52331F, 0x7A5A2E,
 /** Relative weights of one look, index-matched to the palettes above. */
 struct Palette
 {
-  std::array<int, SKIN.size()> skin;
   std::array<int, HAIR.size()> hair;
   std::array<int, EYES.size()> eyes;
   std::array<int, 3> texture; /*!< Straight, wavy, coiled. */
@@ -42,52 +42,27 @@ struct Palette
 constexpr std::array<Palette, static_cast<std::size_t>(Look::COUNT)> PALETTES =
     {{
         // Northern Europe
-        {{35, 40, 17, 2, 2, 2, 1, 1},
-         {5, 20, 25, 22, 22, 6},
-         {5, 15, 12, 15, 40, 13},
-         {65, 32, 3}},
+        {{5, 20, 25, 22, 22, 6}, {5, 15, 12, 15, 40, 13}, {65, 32, 3}},
         // Southern Europe
-        {{6, 25, 40, 22, 5, 1, 1, 0},
-         {35, 40, 17, 5, 2, 1},
-         {35, 30, 17, 9, 7, 2},
-         {45, 50, 5}},
+        {{35, 40, 17, 5, 2, 1}, {35, 30, 17, 9, 7, 2}, {45, 50, 5}},
         // Mixed western Europe and North America
-        {{18, 27, 18, 8, 7, 9, 8, 5},
-         {25, 28, 22, 12, 10, 3},
-         {25, 23, 13, 12, 22, 5},
-         {50, 28, 22}},
+        {{25, 28, 22, 12, 10, 3}, {25, 23, 13, 12, 22, 5}, {50, 28, 22}},
         // Middle East and North Africa
-        {{1, 8, 28, 34, 20, 7, 2, 0},
-         {60, 30, 8, 1, 1, 0},
-         {48, 32, 13, 4, 2, 1},
-         {35, 50, 15}},
+        {{60, 30, 8, 1, 1, 0}, {48, 32, 13, 4, 2, 1}, {35, 50, 15}},
         // South Asia
-        {{0, 2, 10, 28, 32, 20, 8, 0},
-         {75, 22, 3, 0, 0, 0},
-         {65, 28, 6, 1, 0, 0},
-         {60, 38, 2}},
+        {{75, 22, 3, 0, 0, 0}, {65, 28, 6, 1, 0, 0}, {60, 38, 2}},
         // East Asia
-        {{15, 38, 33, 11, 3, 0, 0, 0},
-         {75, 21, 4, 0, 0, 0},
-         {62, 34, 4, 0, 0, 0},
-         {92, 8, 0}},
+        {{75, 21, 4, 0, 0, 0}, {62, 34, 4, 0, 0, 0}, {92, 8, 0}},
         // Sub-Saharan Africa
-        {{0, 0, 0, 3, 14, 30, 31, 22},
-         {88, 12, 0, 0, 0, 0},
-         {70, 27, 3, 0, 0, 0},
-         {0, 3, 97}},
+        {{88, 12, 0, 0, 0, 0}, {70, 27, 3, 0, 0, 0}, {0, 3, 97}},
         // Latin America and the Caribbean
-        {{6, 16, 23, 22, 14, 9, 6, 4},
-         {48, 33, 13, 4, 2, 0},
-         {45, 33, 13, 5, 3, 1},
-         {42, 36, 22}},
+        {{48, 33, 13, 4, 2, 0}, {45, 33, 13, 5, 3, 1}, {42, 36, 22}},
     }};
 
 /** One stream per trait, so adding a trait never changes the others. */
 enum class Trait : std::uint64_t
 {
-  Skin = 0,
-  Hair,
+  Hair = 0,
   Eyes,
   Texture,
   Style,
@@ -254,7 +229,7 @@ Look lookFor(Language nationality)
 }
 
 Spec generate(std::uint64_t world_seed, PlayerID player_id,
-              Language nationality, int age)
+              Language nationality, int age, std::uint8_t skin_tone)
 {
   const auto roll = [world_seed, player_id](Trait trait)
   {
@@ -267,7 +242,7 @@ Spec generate(std::uint64_t world_seed, PlayerID player_id,
   const auto years = static_cast<float>(age);
 
   Spec spec;
-  spec.skin = SKIN[pick(palette.skin, roll(Trait::Skin))];
+  spec.skin = SKIN[std::min<std::size_t>(skin_tone, SKIN.size() - 1)];
   spec.eyes = EYES[pick(palette.eyes, roll(Trait::Eyes))];
   spec.texture =
       static_cast<HairTexture>(pick(palette.texture, roll(Trait::Texture)));

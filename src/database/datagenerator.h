@@ -100,6 +100,10 @@ class DataGenerator
    */
   static const std::unordered_map<PlayerID, std::uint8_t>& playerSkinTones();
 
+  /** @brief The tone every view draws a player with: his authored one, else
+   * the default of his nationality. */
+  static std::uint8_t skinTone(PlayerID id, Language nationality);
+
   /**
    * @brief Loads the predefined players and completes every club's squad
    * with generated players (see WorldGeneration). Club profiles must be

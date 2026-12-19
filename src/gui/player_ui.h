@@ -15,6 +15,7 @@
 #include <format>
 #include <string>
 
+#include "database/datagenerator.h"
 #include "global/language_manager.h"
 #include "global/stats_config.h"
 #include "gui/view_models/player_view.h"
@@ -64,8 +65,10 @@ inline void detailPanel(const char* id, const Player* player,
 
   const double overall = player->getOverall(statsConfig);
   UI::playerFace(
-      PlayerFace::generate(worldSeed, player->getId(), player->getNationality(),
-                           player->getAge()),
+      PlayerFace::generate(
+          worldSeed, player->getId(), player->getNationality(),
+          player->getAge(),
+          DataGenerator::skinTone(player->getId(), player->getNationality())),
       FACE_SIZE * dpi);
   ImGui::SameLine();
   UI::ratingChip(overall);

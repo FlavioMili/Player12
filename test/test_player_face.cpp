@@ -14,8 +14,8 @@
 
 TEST(PlayerFace, TheSamePlayerKeepsHisFaceAsHeAges)
 {
-  const auto young = PlayerFace::generate(7, 42, Language::IT, 18);
-  const auto old = PlayerFace::generate(7, 42, Language::IT, 39);
+  const auto young = PlayerFace::generate(7, 42, Language::IT, 18, 2);
+  const auto old = PlayerFace::generate(7, 42, Language::IT, 39, 2);
 
   EXPECT_EQ(young.skin, old.skin);
   EXPECT_EQ(young.eyes, old.eyes);
@@ -38,14 +38,18 @@ TEST(PlayerFace, FacesVaryBetweenPlayersAndFollowThePeople)
   EXPECT_EQ(PlayerFace::lookFor(Language::NG), PlayerFace::Look::Africa);
   EXPECT_EQ(PlayerFace::lookFor(Language::TR), PlayerFace::Look::MiddleEast);
 
-  std::set<std::uint32_t> skins;
+  // Skin comes from the tone shared with the 3D match, not from the people.
+  EXPECT_NE(PlayerFace::generate(7, 1, Language::FR, 25, 0).skin,
+            PlayerFace::generate(7, 1, Language::FR, 25, 7).skin);
+
+  std::set<std::uint32_t> hairs;
   std::set<float> widths;
   for (PlayerID id = 1; id <= 200; ++id)
   {
-    const auto face = PlayerFace::generate(7, id, Language::FR, 25);
-    skins.insert(face.skin);
+    const auto face = PlayerFace::generate(7, id, Language::FR, 25, 2);
+    hairs.insert(face.hair);
     widths.insert(face.head_width);
   }
-  EXPECT_GT(skins.size(), 4U);
+  EXPECT_GT(hairs.size(), 3U);
   EXPECT_GT(widths.size(), 150U);
 }

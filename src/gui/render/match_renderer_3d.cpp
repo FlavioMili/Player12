@@ -395,17 +395,18 @@ Tuning::Gait::Shape gaitShape(float speed)
 }
 
 /** Skin, hair, boots and build, derived deterministically from the id. */
-PlayerLook lookFor(std::uint32_t playerId)
+PlayerLook lookFor(std::uint32_t playerId, const Player* player)
 {
   const std::uint32_t looks = cosmeticHash(playerId + 17U);
   PlayerLook look;
   look.seed = looks;
-  std::size_t tone = looks % SKIN_TONES.size();
-  // A real skin tone from the data pack overrides the deterministic roll.
-  const auto& skinTones = DataGenerator::playerSkinTones();
-  if (const auto found = skinTones.find(static_cast<PlayerID>(playerId));
-      found != skinTones.end())
-    tone = std::min<std::size_t>(found->second, SKIN_TONES.size() - 1);
+  // Staff have no player and keep a roll of their own.
+  const std::size_t tone =
+      player != nullptr ? std::min<std::size_t>(
+                              DataGenerator::skinTone(player->getId(),
+                                                      player->getNationality()),
+                              SKIN_TONES.size() - 1)
+                        : looks % SKIN_TONES.size();
   look.skin = SKIN_TONES[tone];
   // Fair hair and red hair only with fairer skin.
   const std::size_t hairChoices =
@@ -2189,7 +2190,8 @@ void MatchRenderer3D::State::updateMotion(const MatchRenderPlayer& player,
       }
     }
     slot.looks =
-        lookFor((player.player != nullptr) ? player.player->getId() : 0U);
+        lookFor((player.player != nullptr) ? player.player->getId() : 0U,
+                player.player);
   }
   const float scale =
       P::SCALE * playerHeightMetres(player) / P::REFERENCE_HEIGHT_METRES;
@@ -4143,7 +4145,8 @@ void MatchRenderer3D::State::addTouchlinePerson(
       (person.player != nullptr)
           ? person.player->getId()
           : T::STAFF_LOOK_SEED + (static_cast<std::uint32_t>(index) * 7U) +
-                (person.isHomeTeam ? 0U : 1U));
+                (person.isHomeTeam ? 0U : 1U),
+      person.player);
   const KitColors& kit = kitList[person.isHomeTeam ? 0U : 2U];
   ImU32 top = T::TRACKSUIT_COLOR;
   ImU32 legs = T::TRACKSUIT_COLOR;

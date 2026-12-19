@@ -19,6 +19,7 @@
 #include <map>
 #include <utility>
 
+#include "database/datagenerator.h"
 #include "database/gamedata.h"
 #include "global/global.h"
 #include "global/language_manager.h"
@@ -430,10 +431,12 @@ void PlayerProfileScene::renderHeader()
   if (const Player* shown = player();
       shown != nullptr && rightEdge - startX >= FACE_MIN_WIDTH * Theme::scale())
   {
-    UI::playerFace(PlayerFace::generate(guiView->getController().getWorldSeed(),
-                                        shown->getId(), shown->getNationality(),
-                                        shown->getAge()),
-                   FACE_SIZE * Theme::scale());
+    UI::playerFace(
+        PlayerFace::generate(
+            guiView->getController().getWorldSeed(), shown->getId(),
+            shown->getNationality(), shown->getAge(),
+            DataGenerator::skinTone(shown->getId(), shown->getNationality())),
+        FACE_SIZE * Theme::scale());
     ImGui::SameLine(0.0f, Theme::Space::L * Theme::scale());
   }
 

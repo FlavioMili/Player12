@@ -16,10 +16,10 @@
 /**
  * @namespace PlayerFace
  * @brief Generated faces: a pure function of the world seed, the player, his
- * people and his age. Nothing is stored and no simulation stream is used.
- * His people also picks his name pool, so face and name go together; it
- * sets only colouring and hair texture, while shape varies over one range
- * for everybody.
+ * people, his age and his skin tone (0 lightest .. 7 darkest). Nothing is
+ * stored and no simulation stream is used. His people also picks his name pool,
+ * so face and name go together; it sets only hair and eye colour and hair
+ * texture, while shape varies over one range for everybody.
  */
 namespace PlayerFace
 {
@@ -89,5 +89,5 @@ struct Spec
 Look lookFor(Language nationality);
 
 Spec generate(std::uint64_t world_seed, PlayerID player_id,
-              Language nationality, int age);
+              Language nationality, int age, std::uint8_t skin_tone);
 }  // namespace PlayerFace

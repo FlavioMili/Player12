@@ -462,6 +462,14 @@ DataGenerator::playerSkinTones()
       });
 }
 
+std::uint8_t DataGenerator::skinTone(PlayerID id, Language nationality)
+{
+  const auto& tones = playerSkinTones();
+  const auto found = tones.find(id);
+  return found != tones.end() ? found->second
+                              : defaultSkinTone(nationality, id);
+}
+
 std::vector<Player> DataGenerator::generatePlayers(const GameData& gamedata,
                                                    std::stop_token stop)
 {
