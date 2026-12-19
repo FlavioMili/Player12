@@ -18,6 +18,7 @@
 
 #include "global/types.h"
 #include "model/gamedate.h"
+#include "model/season_history.h"
 
 enum class SquadRole : std::uint8_t;  // model/world_simulation.h
 
@@ -209,12 +210,18 @@ struct ContractOffer
   std::uint8_t yearly_rise = 0;
   /** Paid to the player for every competitive appearance. */
   std::uint32_t appearance_bonus = 0;
+  /** Paid to the player for every competitive goal. */
+  std::uint32_t goal_bonus = 0;
   /** Fee paid to his agent on signing; none = the standard fee. */
   std::optional<std::uint32_t> agent_fee;
 };
 
 /** Competitive appearances per week of a player in @p role. */
 float appearanceRate(SquadRole role);
+
+/** Expected goals per appearance from a player's career, for pricing a goal
+ * bonus: (goals + 1) / (appearances + 10), so a short career says little. */
+float careerGoalRate(std::span<const PlayerSeasonStats> career);
 
 /** Weekly worth of a yearly rise of @p percent over @p years on @p wage
  * (the average uplift over the contract). */
@@ -235,6 +242,7 @@ struct PlayerContext
   std::uint8_t new_club_reputation = 50;
   SquadRole current_role{};   /*!< Role at the current club. */
   SquadRole projected_role{}; /*!< Role by ability rank at the new club. */
+  float goal_rate = 0.0f;     /*!< Expected goals per appearance. */
 };
 
 /**

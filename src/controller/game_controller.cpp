@@ -2455,9 +2455,13 @@ GameController::ContractTalkResult GameController::proposeContract(
 
   const std::uint32_t fee =
       *kind == ContractKind::Transfer ? talk.agreed.fee : 0;
+  // Only the manager's offers carry a goal bonus, so only they need the rate.
+  TransferNegotiation::PlayerContext context =
+      market.playerContext(player_id, managed, *kind);
+  context.goal_rate = TransferNegotiation::careerGoalRate(
+      game->getCompetitions().getPlayerCareer(player_id));
   const PlayerAgent::Reply reply =
-      PlayerAgent::respond(market.playerContext(player_id, managed, *kind),
-                           offer, talk.player_rounds, fee);
+      PlayerAgent::respond(context, offer, talk.player_rounds, fee);
   result.response = reply.response;
   result.agent_line = reply.line_key;
   if (!result.response.accepted)

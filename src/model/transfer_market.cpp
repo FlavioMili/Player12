@@ -1079,7 +1079,7 @@ void TransferMarket::onDayAdvanced(const GameDateValue& date,
   payDueInstalments(date, managed_team_id);
   applyWageRises(date);
   if (week_end) checkAddOns(date, managed_team_id);
-  if (week_end) payAppearanceFees(date);
+  if (week_end) payContractFees(date);
   if (date.day == 1) checkPromises(date, managed_team_id);
   expireOffers(date);
   postNewsDigest(date, managed_team_id);
@@ -2315,7 +2315,8 @@ bool TransferMarket::renewContract(PlayerID player_id,
                 {
                   return obligation.player_id == player_id &&
                          (obligation.kind == ObligationKind::WageRise ||
-                          obligation.kind == ObligationKind::AppearanceFee);
+                          obligation.kind == ObligationKind::AppearanceFee ||
+                          obligation.kind == ObligationKind::GoalFee);
                 });
   player->setWage(offer.weekly_wage);
   player->setContractYears(offer.years);
@@ -2484,7 +2485,8 @@ void TransferMarket::addContractExtras(PlayerID player_id, TeamID club_id,
   const auto extra = [](ObligationKind kind)
   {
     return kind == ObligationKind::WageRise ||
-           kind == ObligationKind::AppearanceFee;
+           kind == ObligationKind::AppearanceFee ||
+           kind == ObligationKind::GoalFee;
   };
   std::erase_if(pending_obligations,
                 [player_id, club_id, &extra,
@@ -2496,7 +2498,9 @@ void TransferMarket::addContractExtras(PlayerID player_id, TeamID club_id,
                           (obligation.kind == ObligationKind::WageRise &&
                            contract.yearly_rise > 0) ||
                           (obligation.kind == ObligationKind::AppearanceFee &&
-                           contract.appearance_bonus > 0));
+                           contract.appearance_bonus > 0) ||
+                          (obligation.kind == ObligationKind::GoalFee &&
+                           contract.goal_bonus > 0));
                 });
   if (contract.yearly_rise > 0 && contract.years > 1)
   {
@@ -2522,6 +2526,19 @@ void TransferMarket::addContractExtras(PlayerID player_id, TeamID club_id,
     bonus.due = start;
     bonus.baseline =
         careerCount(player_id, club_id, ObligationKind::AppearanceBonus);
+    pending_obligations.push_back(bonus);
+  }
+  if (contract.goal_bonus > 0)
+  {
+    TransferObligation bonus;
+    bonus.id = next_id++;
+    bonus.kind = ObligationKind::GoalFee;
+    bonus.player_id = player_id;
+    bonus.payer = club_id;
+    bonus.payee = FREE_AGENTS_TEAM_ID;
+    bonus.amount = contract.goal_bonus;
+    bonus.due = start;
+    bonus.baseline = careerCount(player_id, club_id, ObligationKind::GoalBonus);
     pending_obligations.push_back(bonus);
   }
 }
@@ -2570,12 +2587,13 @@ void TransferMarket::applyWageRises(const GameDateValue& date)
   }
 }
 
-void TransferMarket::payAppearanceFees(const GameDateValue& date)
+void TransferMarket::payContractFees(const GameDateValue& date)
 {
   for (auto it = pending_obligations.begin(); it != pending_obligations.end();)
   {
     TransferObligation& obligation = *it;
-    if (obligation.kind != ObligationKind::AppearanceFee)
+    if (obligation.kind != ObligationKind::AppearanceFee &&
+        obligation.kind != ObligationKind::GoalFee)
     {
       ++it;
       continue;
@@ -2599,7 +2617,9 @@ void TransferMarket::payAppearanceFees(const GameDateValue& date)
     }
     if (const std::uint16_t count =
             careerCount(obligation.player_id, obligation.payer,
-                        ObligationKind::AppearanceBonus);
+                        obligation.kind == ObligationKind::GoalFee
+                            ? ObligationKind::GoalBonus
+                            : ObligationKind::AppearanceBonus);
         count > obligation.baseline)
     {
       const std::int64_t owed =

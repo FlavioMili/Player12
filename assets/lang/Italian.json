@@ -4247,6 +4247,7 @@
   "CONTRACT_FIELD_UNTIL": "Contratto fino al 30 giugno",
   "CONTRACT_FIELD_RISE": "Aumento annuo dell'ingaggio",
   "CONTRACT_FIELD_APPEARANCE": "Bonus presenza (a partita)",
+  "CONTRACT_FIELD_GOAL": "Bonus gol (a rete)",
   "CONTRACT_RENEWED_TOAST": "%s firma un nuovo contratto",
   "AGENT_FIELD_PACKAGE": "Oppure come pacchetto",
   "AGENT_PACKAGE_VALUE": "%s/sett., +%d%% annuo, %s a partita",

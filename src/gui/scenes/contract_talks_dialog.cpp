@@ -93,6 +93,7 @@ bool ContractTalksDialog::open(GameController& controller, PlayerID id)
   const Player& p = who->get();
   kind = *talk;
   player_id = id;
+  player_role = who->get().getRole();
   player = p.getName();
   const bool renewal = kind == ContractKind::Renewal;
   current_years = renewal ? p.getContractYears() : 0;
@@ -356,6 +357,22 @@ void ContractTalksDialog::renderTerms()
   {
     offer.appearance_bonus = toMoney(appearance);
     changed = true;
+  }
+
+  // Keepers do not score, so there is nothing to offer them.
+  if (player_role != PlayerRole::GK)
+  {
+    formLabel(LOC("CONTRACT_FIELD_GOAL"));
+    std::int64_t goal = offer.goal_bonus;
+    if (const std::array<UI::MoneyChip, 1> goal_chips =
+            {{{LOC("TRANSFER_CHIP_NONE"), 0}}};
+        UI::moneyInput("##contract_goal", goal,
+                       {.maximum = std::numeric_limits<std::uint32_t>::max(),
+                        .chips = goal_chips}))
+    {
+      offer.goal_bonus = toMoney(goal);
+      changed = true;
+    }
   }
 
   formLabel(LOC("TRANSFER_FIELD_RELEASE_CLAUSE"));
