@@ -13,6 +13,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -125,6 +126,9 @@ class WorldSimulation
   void onSeasonEnd(const GameDateValue& date, TeamID managed_team_id);
 
   /** Budgets, ticket prices, season counters and the board objective. */
+  /** Once per season, after the competitions have closed: trophies,
+   * promotion and relegation move club reputations. */
+  void onSeasonHonours(std::span<const SeasonHistoryEntry> finished);
   void onSeasonStart(const GameDateValue& date, TeamID managed_team_id);
 
   /**

@@ -983,7 +983,8 @@ class GameController
     float chronic = 0.0f; /*!< 28-day load per day. */
     float ratio = 1.0f;   /*!< Acute:chronic. */
     WorkloadRisk risk = WorkloadRisk::Low;
-    float trend = 0.0f; /*!< Smoothed weekly overall change. */
+    float trend = 0.0f;         /*!< Smoothed weekly overall change. */
+    std::vector<float> history; /*!< Monthly overall, oldest first. */
   };
   /** Focus, workload and development trend of a player. */
   PlayerWorkload getPlayerWorkload(PlayerID player_id) const;
@@ -1540,6 +1541,8 @@ class GameController
   /** The managed club, only once one has been selected. */
   std::optional<std::reference_wrapper<Team>> managedClub();
   std::optional<std::reference_wrapper<const Team>> managedClub() const;
+  /** True for a first-team player (not in a U18 or U21 squad). */
+  bool isSeniorPlayer(PlayerID player_id) const;
   /** Copies the opposition plan into the managed club's tactics, which
    * carry it into every match engine (live or simulated). */
   void syncOppositionOrders();

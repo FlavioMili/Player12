@@ -19,8 +19,6 @@
 
 namespace
 {
-/** Oldest first-team player offered for an over-age U21 place. */
-constexpr int OVERAGE_CANDIDATE_AGE = 24;
 /** Youngest U18 player offered a move up to the U21s. */
 constexpr int U18_CANDIDATE_AGE = 17;
 constexpr size_t CALL_UP_FIXTURES = 5;
@@ -60,7 +58,7 @@ GameController::getReserveCandidates() const
   for (const auto& player_ref : gamedata->getPlayersForTeam(team_id))
   {
     const Player& player = player_ref.get();
-    if (player.getAge() > OVERAGE_CANDIDATE_AGE ||
+    if (player.getAge() > YouthModel::OVERAGE_CANDIDATE_AGE ||
         academy.isAcademyPlayer(player.getId()) ||
         game->getTransfers().findLoan(player.getId()))
       continue;
@@ -119,8 +117,13 @@ YouthActionResult GameController::moveToReserves(PlayerID player_id)
 {
   const auto team = managedClub();
   if (!team || !game) return YouthActionResult::NoClub;
-  return game->getWorld().getYouth().moveToReserves(team->get().getId(),
-                                                    player_id);
+  const bool senior = isSeniorPlayer(player_id);
+  WorldSimulation& world = game->getWorld();
+  const YouthActionResult result =
+      world.getYouth().moveToReserves(team->get().getId(), player_id);
+  if (result == YouthActionResult::Ok && senior)
+    world.getInteractions().onDemoted(player_id);
+  return result;
 }
 
 YouthActionResult GameController::promoteReservePlayer(PlayerID player_id)

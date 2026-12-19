@@ -15,6 +15,7 @@
 #include <limits>
 #include <numbers>
 #include <random>
+#include <span>
 #include <vector>
 
 #include "model/world_rng.h"
@@ -139,6 +140,17 @@ TEST(PortableRng, StandardEngineDistributionGoldenValues)
   const std::uint64_t prime = PortableRandom::below(wide, 1'000'003);
   EXPECT_EQ(small, 6U);
   EXPECT_EQ(prime, 854435U);
+}
+
+TEST(PortableRng, ShuffleGoldenOrder)
+{
+  // The order behind every draw and calendar: it must not depend on the
+  // standard library.
+  std::mt19937 engine(2026U);  // NOSONAR: seeded
+  std::vector values = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+  PortableRandom::shuffle(engine, std::span(values));  // NOSONAR: seeded
+  const std::vector expected = {8, 5, 10, 7, 0, 4, 2, 9, 1, 3, 11, 6};
+  EXPECT_EQ(values, expected);
 }
 
 TEST(PortableRng, DistributionsHaveTheRightShape)

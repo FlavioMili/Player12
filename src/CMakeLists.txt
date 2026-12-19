@@ -122,6 +122,7 @@ set(FM_CORE_SOURCES
     model/calendar.cpp
     model/club_economy.h
     model/club_economy.cpp
+    model/club_stature.cpp
     model/competition.h
     model/competition.cpp
     model/competition_manager.h

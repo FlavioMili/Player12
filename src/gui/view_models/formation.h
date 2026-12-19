@@ -42,8 +42,12 @@ struct Preset
   std::array<Slot, 10> slots;
 };
 
-/** @brief 4-4-2, 4-3-3, 4-2-3-1, 3-5-2 and 5-3-2. */
-extern const std::array<Preset, 5> PRESETS;
+/**
+ * @brief 4-4-2, 4-3-3, 4-2-3-1, 3-5-2 and 5-3-2, then 4-1-4-1, 4-4-1-1,
+ * 4-3-1-2, 4-1-2-1-2 (diamond), 4-2-2-2, 4-3-2-1, 3-4-3, 3-4-2-1 and 5-4-1.
+ * Each slot sits in the band Lineup::roleAt reads as its role.
+ */
+extern const std::array<Preset, 14> PRESETS;
 
 /**
  * @brief How well a player's natural role suits a slot role, in [0, 1].

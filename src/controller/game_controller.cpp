@@ -2455,9 +2455,13 @@ GameController::ContractTalkResult GameController::proposeContract(
 
   const std::uint32_t fee =
       *kind == ContractKind::Transfer ? talk.agreed.fee : 0;
+  // Only the manager's offers carry a goal bonus, so only they need the rate.
+  TransferNegotiation::PlayerContext context =
+      market.playerContext(player_id, managed, *kind);
+  context.goal_rate = TransferNegotiation::careerGoalRate(
+      game->getCompetitions().getPlayerCareer(player_id));
   const PlayerAgent::Reply reply =
-      PlayerAgent::respond(market.playerContext(player_id, managed, *kind),
-                           offer, talk.player_rounds, fee);
+      PlayerAgent::respond(context, offer, talk.player_rounds, fee);
   result.response = reply.response;
   result.agent_line = reply.line_key;
   if (!result.response.accepted)
@@ -3609,6 +3613,7 @@ GameController::PlayerWorkload GameController::getPlayerWorkload(
   workload.risk = TrainingModel::workloadRisk(
       *state, player->get().getDynamics().condition);
   workload.trend = state->trend;
+  workload.history = state->history;
   return workload;
 }
 
@@ -4000,7 +4005,20 @@ YouthActionResult GameController::moveToYouthSquad(PlayerID player_id)
 {
   const auto team = managedClub();
   if (!team || !game) return YouthActionResult::NoClub;
-  return game->getWorld().getYouth().demote(team->get().getId(), player_id);
+  const bool senior = isSeniorPlayer(player_id);
+  WorldSimulation& world = game->getWorld();
+  const YouthActionResult result =
+      world.getYouth().demote(team->get().getId(), player_id);
+  if (result == YouthActionResult::Ok && senior)
+    world.getInteractions().onDemoted(player_id);
+  return result;
+}
+
+bool GameController::isSeniorPlayer(PlayerID player_id) const
+{
+  if (!game || !gamedata) return false;
+  const auto player = gamedata->getPlayer(player_id);
+  return player && !player->get().isAcademyPlayer();
 }
 
 // ========== Honours: awards, records, hall of fame ==========

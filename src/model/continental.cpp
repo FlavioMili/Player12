@@ -18,6 +18,7 @@
 #include <nlohmann/json.hpp>
 #include <numeric>
 #include <set>
+#include <span>
 #include <utility>
 
 #include "database/database_connection.h"
@@ -156,7 +157,7 @@ void preparePairingCandidates(const DrawState& state, const DrawSlot& slot,
       candidates.push_back(j);
     }
   }
-  std::ranges::shuffle(candidates, rng);
+  PortableRandom::shuffle(rng, std::span(candidates));  // NOSONAR: seeded
   cursor = 0;
 }
 
@@ -239,7 +240,7 @@ std::vector<size_t> matchdayOptions(
       list.push_back(edge);
     }
   }
-  std::ranges::shuffle(list, rng);
+  PortableRandom::shuffle(rng, std::span(list));  // NOSONAR: seeded
   return list;
 }
 
@@ -1796,7 +1797,7 @@ void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
     for (int attempt = 0; attempt < ASSOCIATION_TRIES && best_clashes > 0;
          ++attempt)
     {
-      std::ranges::shuffle(unseeded, rng);
+      PortableRandom::shuffle(rng, std::span(unseeded));  // NOSONAR: seeded
       size_t clashes = 0;
       for (size_t i = 0; i < seeded.size() && i < unseeded.size(); ++i)
         if (association(seeded[i]) == association(unseeded[i])) ++clashes;
@@ -1812,7 +1813,7 @@ void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
   else
   {
     // Open draw; the club that finished higher plays the second leg at home.
-    std::ranges::shuffle(seeded, rng);
+    PortableRandom::shuffle(rng, std::span(seeded));  // NOSONAR: seeded
     for (size_t i = 0; i + 1 < seeded.size(); i += 2)
     {
       TeamID first = seeded[i];

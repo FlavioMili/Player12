@@ -694,6 +694,7 @@ void Game::endSeason()
     if (entry.season == current_season) finished.push_back(entry);
   // Title, promotion or relegation first, then the board's verdict.
   judgeSeason(finished);
+  world.onSeasonHonours(finished);
   const BoardState board = world.getBoardState();
   const bool managing = managed_team_id != FREE_AGENTS_TEAM_ID &&
                         board.team_id == managed_team_id;

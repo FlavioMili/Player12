@@ -465,6 +465,12 @@ class InteractionSystem
   float onBidRejected(const GameDateValue& date, PlayerID player_id,
                       const std::string& buyer_name, float morale_delta,
                       float trust_delta, bool transfer_request, Inbox& inbox);
+  /**
+   * The club moved a first-team player down to its U21 or U18 squad: morale
+   * and trust fall, most for ambitious senior players. Returns the morale
+   * change applied.
+   */
+  float onDemoted(PlayerID player_id);
   /** Moves a player's trust by @p delta (decision moments); returns the
    * change applied after clamping. */
   float adjustTrust(PlayerID player_id, float delta);

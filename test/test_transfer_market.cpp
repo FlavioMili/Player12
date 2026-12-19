@@ -2108,8 +2108,9 @@ TEST_F(TransferMarketTest, ReleaseClausesArePaidByTheClubAndByAiClubs)
   EXPECT_EQ(data->getPlayer(sale.player)->get().getTeamId(), sale.borrower);
   EXPECT_EQ(market.history().back().fee, 1'000'000u);
   EXPECT_TRUE(inboxHas(*controller, "INBOX_RELEASE_CLAUSE_PAID_TITLE"));
-  EXPECT_EQ(market.releaseClause(sale.player), 0u)
-      << "a new contract, no clause";
+  // The new contract may carry a clause of its own.
+  EXPECT_NE(market.releaseClause(sale.player), 1'000'000u)
+      << "the paid clause is gone";
 }
 
 TEST_F(TransferMarketTest, RenewalsExtendTheContractAndPayItsExtras)

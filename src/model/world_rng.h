@@ -123,8 +123,8 @@ class WorldRng
  *
  * Produces exactly the sequence of std::mt19937 for the same seed, but is a
  * project type with the same behaviour on every standard library. It is a
- * uniform random bit generator, so it works with std::ranges::shuffle and
- * with the PortableRandom helpers. It is not meant for security purposes.
+ * uniform random bit generator for the PortableRandom helpers. It is not
+ * meant for security purposes.
  */
 class DrawRng
 {
@@ -248,6 +248,18 @@ std::uint64_t below(Engine& engine, std::uint64_t count)
   std::uint64_t value = bits64(engine);
   while (value < threshold) value = bits64(engine);
   return value % count;
+}
+
+/** Fisher-Yates shuffle. Use instead of std::shuffle, whose order for a
+ * given engine state differs between standard libraries. */
+template <FullRangeEngine Engine, typename T>
+void shuffle(Engine& engine, std::span<T> values)
+{
+  for (std::size_t i = values.size(); i > 1; --i)
+  {
+    const auto j = static_cast<std::size_t>(below(engine, i));
+    std::swap(values[i - 1], values[j]);
+  }
 }
 
 /** Uniform integer in [lo, hi] (inclusive). */

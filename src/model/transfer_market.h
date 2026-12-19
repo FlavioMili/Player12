@@ -80,7 +80,9 @@ enum class ObligationKind : std::uint8_t
    * @c baseline (raised as they are paid). */
   AppearanceFee,
   /** Agent fee of a pre-contract, paid when it is executed. */
-  AgentFee
+  AgentFee,
+  /** Contract: @c amount for each goal for the payer beyond @c baseline. */
+  GoalFee
 };
 
 /** A scheduled or conditional payment between two clubs. */
@@ -609,7 +611,8 @@ class TransferMarket
       const std::vector<const TransferRecord*>& deals) const;
   /** Yearly rises due on @p date and weekly appearance money. */
   void applyWageRises(const GameDateValue& date);
-  void payAppearanceFees(const GameDateValue& date);
+  /** Weekly: appearance and goal fees of the players' contracts. */
+  void payContractFees(const GameDateValue& date);
   /** Contract extras (rise, appearance money) of @p contract for the
    * player at @p club_id from @p start; old clubs' extras lapse. */
   void addContractExtras(PlayerID player_id, TeamID club_id,

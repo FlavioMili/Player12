@@ -72,6 +72,7 @@ class ContractTalksDialog
   bool open_requested = false;
   bool visible = false;
   PlayerID player_id = 0;
+  PlayerRole player_role = PlayerRole::UNKNOWN;
   std::string player;
   TransferNegotiation::ContractKind kind =
       TransferNegotiation::ContractKind::Transfer;

@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <memory>
+#include <optional>
 
 #include "controller/game_controller.h"
 #include "global/logger.h"
@@ -175,7 +176,20 @@ TEST(PlayModeUiTest, PlayMovePassSwitchAndHandBack)
   const SlotCleanup slot{uniqueSlot(0)};
   GameController controller;
   controller.newGame(slot.slot, WORLD_SEED);
-  controller.selectManagedTeam(controller.getTeams().front().get().getId());
+  // Manage a club that plays on the first match day: every day simulated to
+  // reach the fixture counts against the test's time budget, and the season's
+  // draw decides which day a club plays.
+  TeamID earliest_team = 0;
+  std::optional<GameDateValue> earliest_date;
+  for (const auto& team : controller.getTeams())
+    for (const Match& match : controller.getTeamFixtures(team.get().getId()))
+      if (!earliest_date || match.getDate() < *earliest_date)
+      {
+        earliest_date = match.getDate();
+        earliest_team = team.get().getId();
+      }
+  ASSERT_TRUE(earliest_date);
+  controller.selectManagedTeam(earliest_team);
   controller.advanceToNextManagedFixture(60);
   const auto fixture = controller.getNextManagedFixture();
   if (!fixture)
