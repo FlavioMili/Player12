@@ -24,6 +24,7 @@
 #include "model/transfer_windows.h"
 #include "model/world_rng.h"
 #include "model/world_simulation.h"
+#include "model/youth_academy.h"
 
 namespace
 {
@@ -46,6 +47,12 @@ constexpr std::int32_t PROMISE_HISTORY_DAYS = 365;
 constexpr float KEPT_MORALE = 6.0f;
 constexpr float KEPT_TRUST = 12.0f;
 constexpr float BROKEN_MORALE = 12.0f;
+/** Morale and trust an averagely ambitious senior loses on a demotion, and
+ * the share of it felt by younger players. [P] */
+constexpr float DEMOTION_MORALE = 10.0f;
+constexpr float DEMOTION_TRUST = 6.0f;
+constexpr float DEMOTION_PROSPECT_WEIGHT = 0.5f;
+constexpr float DEMOTION_YOUTH_WEIGHT = 0.25f;
 constexpr float BROKEN_TRUST = 20.0f;
 constexpr float BROKEN_REQUEST_TRUST = -30.0f;
 constexpr std::uint8_t BROKEN_REQUEST_AMBITION = 65;
@@ -1748,6 +1755,30 @@ float InteractionSystem::adjustTrust(PlayerID player_id, float delta)
   const float before = rel.trust;
   rel.trust = clampTrust(rel.trust + delta);
   return rel.trust - before;
+}
+
+float InteractionSystem::onDemoted(PlayerID player_id)
+{
+  auto& players = gamedata->getPlayers();
+  const auto found = players.find(player_id);
+  if (found == players.end()) return 0.0f;
+  Player& player = found->second;
+  const PlayerTraits& traits = player.getTraits();
+  // A teenager expects spells in the youth sides; a senior does not.
+  float seniority = 1.0f;
+  if (player.getAge() <= YouthModel::U18_MAX_AGE)
+    seniority = DEMOTION_YOUTH_WEIGHT;
+  else if (player.getAge() <= YouthModel::U21_MAX_AGE)
+    seniority = DEMOTION_PROSPECT_WEIGHT;
+  const float ambition = static_cast<float>(traits.ambition) / 50.0f;
+  PlayerDynamics& dynamics = player.mutableDynamics();
+  const float before = dynamics.morale;
+  dynamics.morale =
+      clampMorale(before - DEMOTION_MORALE * ambition * seniority *
+                               temperamentScale(traits));
+  PlayerRelation& rel = relationFor(player_id);
+  rel.trust = clampTrust(rel.trust - DEMOTION_TRUST * seniority);
+  return dynamics.morale - before;
 }
 
 float InteractionSystem::onBidRejected(const GameDateValue& date,

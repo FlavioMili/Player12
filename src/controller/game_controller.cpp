@@ -4000,7 +4000,20 @@ YouthActionResult GameController::moveToYouthSquad(PlayerID player_id)
 {
   const auto team = managedClub();
   if (!team || !game) return YouthActionResult::NoClub;
-  return game->getWorld().getYouth().demote(team->get().getId(), player_id);
+  const bool senior = isSeniorPlayer(player_id);
+  WorldSimulation& world = game->getWorld();
+  const YouthActionResult result =
+      world.getYouth().demote(team->get().getId(), player_id);
+  if (result == YouthActionResult::Ok && senior)
+    world.getInteractions().onDemoted(player_id);
+  return result;
+}
+
+bool GameController::isSeniorPlayer(PlayerID player_id) const
+{
+  if (!game || !gamedata) return false;
+  const auto player = gamedata->getPlayer(player_id);
+  return player && !player->get().isAcademyPlayer();
 }
 
 // ========== Honours: awards, records, hall of fame ==========
