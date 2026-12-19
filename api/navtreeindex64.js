@@ -1,5 +1,6 @@
 var NAVTREEINDEX64 =
 {
+"structBenchTest.html#a4de62fd5b6284c750d02d7f94d3e05c2":[31,0,75,9],
 "structBenchTest.html#a53d2bbb457ddcae738764069538d5843":[31,0,75,3],
 "structBenchTest.html#a7f7aab79c605447929c397dc3053a202":[31,0,75,1],
 "structBenchTest.html#a7faa8d5c47eac599c7880144c4ebca9f":[31,0,75,5],
@@ -248,6 +249,5 @@ var NAVTREEINDEX64 =
 "structButton.html":[31,0,80],
 "structButton.html#a30b76ab312dc7f66e67596ae20540ec2":[31,0,80,5],
 "structButton.html#a38e200731f4c2d5a043cee9332c761c8":[31,0,80,1],
-"structButton.html#a48e8b887ae158e6298338117d2841b04":[31,0,80,7],
-"structButton.html#a7c393b63851f6641fa4b5eb33d86bc54":[31,0,80,9]
+"structButton.html#a48e8b887ae158e6298338117d2841b04":[31,0,80,7]
 };

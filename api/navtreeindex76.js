@@ -1,5 +1,6 @@
 var NAVTREEINDEX76 =
 {
+"structLeagueEconomy.html#a9525e7b08ac4171bda2b2add19b0fece":[31,0,245,1],
 "structLeagueEconomy.html#a9dac9a5bc8a28489ddfa5fb41c400c8e":[31,0,245,0],
 "structLeagueEconomy.html#ae141d407dc59de8460cde872b60739e1":[31,0,245,3],
 "structLeagueMatchStyle.html":[31,0,246],
@@ -248,6 +249,5 @@ var NAVTREEINDEX76 =
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa1fd72e016e8fbf2cf1f0c918dcd9bad3":[31,0,273,4,0,2],
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa2919bace3a09a7700313ddaa94bfada9":[31,0,273,4,0,1],
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa30f418f68f28d77053b8841ece944c88":[31,0,273,4,0,7],
-"structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa56f42b6ee901984e6f62ba5ef8aa97ec":[31,0,273,4,0,8],
-"structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa81d5ea6ab36d1c18c1fcc69ab82d4d8d":[31,0,273,4,0,5]
+"structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa56f42b6ee901984e6f62ba5ef8aa97ec":[31,0,273,4,0,8]
 };

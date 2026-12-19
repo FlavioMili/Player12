@@ -1,6 +1,6 @@
 var NAVTREEINDEX35 =
 {
-"globals.html":[32,1,0,0],
+"globals.html":[32,1,0],
 "globals_b.html":[32,1,0,1],
 "globals_c.html":[32,1,0,2],
 "globals_d.html":[32,1,0,3],

@@ -1,5 +1,6 @@
 var NAVTREEINDEX57 =
 {
+"namespaceTransferNegotiation.html#af18c1169d0c21942a15eaa33bfcf31bf":[29,0,111,37],
 "namespaceTransferNegotiation.html#af6a19d5ad371a59aecd20c814df1f38a":[29,0,111,33],
 "namespaceTransferNegotiation.html#affe89e2019e51407b16644875a25792b":[29,0,111,22],
 "namespaceTransferTermsEditor.html":[29,0,112],
@@ -248,6 +249,5 @@ var NAVTREEINDEX57 =
 "namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5a4ee29ca12c7d126654bd0e5275de6135":[29,0,116,21,7],
 "namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5a63d5049791d9d79d86e9a108b0a999ca":[29,0,116,21,5],
 "namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5a9dffbf69ffba8bc38bc4e01abf4b1675":[29,0,116,21,2],
-"namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5aa0faef0851b4294c06f2b94bb1cb2044":[29,0,116,21,0],
-"namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5ab2ee912b91d69b435159c7c3f6df7f5f":[29,0,116,21,1]
+"namespaceWorld.html#a96ae327e1bce11bf377d164fd4152fa5aa0faef0851b4294c06f2b94bb1cb2044":[29,0,116,21,0]
 };

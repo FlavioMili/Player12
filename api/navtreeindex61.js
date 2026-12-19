@@ -1,5 +1,6 @@
 var NAVTREEINDEX61 =
 {
+"save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67ac512b685438f41daa7386329a3b8f8d3":[32,0,1,2,13,8,1],
 "save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67ad15305d7a4e34e02489c74a5ef542f36":[32,0,1,2,13,8,0],
 "save__manager_8h_source.html":[32,0,1,2,13],
 "scout__expertise_8cpp.html":[32,0,1,5,182],
@@ -248,6 +249,5 @@ var NAVTREEINDEX61 =
 "squad__numbers_8h.html#af994df1f45182efe2b1edd8e8376d8b0":[32,0,1,5,195,5],
 "squad__numbers_8h_source.html":[32,0,1,5,195],
 "squad__planner_8cpp.html":[32,0,1,5,196],
-"squad__planner_8h.html":[32,0,1,5,197],
-"squad__planner_8h.html#a356c57ba5df2e9d6043336b7fd9c2833":[32,0,1,5,197,13]
+"squad__planner_8h.html":[32,0,1,5,197]
 };

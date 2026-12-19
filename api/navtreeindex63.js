@@ -1,5 +1,6 @@
 var NAVTREEINDEX63 =
 {
+"structAcademyRatings.html#aafef8a544972c9f87954c15f96102c0c":[31,0,51,2],
 "structAdviceInputs.html":[31,0,52],
 "structAdviceInputs.html#a279c3b7eb35d86fcb5d3e106f90f8183":[31,0,52,2],
 "structAdviceInputs.html#a3aedd13e19daf84b4e4ba37537d20dc5":[31,0,52,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX63 =
 "structBenchTest.html#a11f94d749df4ea166484360bb9d62ebe":[31,0,75,2],
 "structBenchTest.html#a1e13a7ec8daaa6293e655954db36c21d":[31,0,75,8],
 "structBenchTest.html#a2a92fd81d45db1e94c860c7ac92c6613":[31,0,75,4],
-"structBenchTest.html#a367b2faeaa61156cf2bc41e6d3c7121e":[31,0,75,0],
-"structBenchTest.html#a4de62fd5b6284c750d02d7f94d3e05c2":[31,0,75,9]
+"structBenchTest.html#a367b2faeaa61156cf2bc41e6d3c7121e":[31,0,75,0]
 };

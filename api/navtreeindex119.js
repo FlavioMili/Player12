@@ -1,5 +1,7 @@
 var NAVTREEINDEX119 =
 {
+"youth__academy_8h.html#aec36927d7064c9f8a379a3fb4c991275":[32,0,1,5,235,39],
+"youth__academy_8h.html#aecc76c1a00b3abebb5f0012c03e59707":[32,0,1,5,235,32],
 "youth__academy_8h.html#af6a90776d11e8d83a0e3eb4eba13b65e":[32,0,1,5,235,27],
 "youth__academy_8h.html#af75b7f442583f69443dfdc71ed2083a1":[32,0,1,5,235,40],
 "youth__academy_8h.html#af7f73daeacbc451c2306d146f2a97862":[32,0,1,5,235,17],

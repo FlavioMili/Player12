@@ -1,5 +1,6 @@
 var NAVTREEINDEX107 =
 {
+"structTouchIntent.html#af12dbbf54a398d6c1ef88cb86a9c9935":[31,0,581,2],
 "structTouchKnobInfo.html":[31,0,582],
 "structTouchKnobInfo.html#a16c48a8ec86e1294731dc4b869073d5d":[31,0,582,3],
 "structTouchKnobInfo.html#a3cbcb6809dde686d852ea6017c04d78b":[31,0,582,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX107 =
 "structTransferMarketScene_1_1ReleaseDialog.html#ae90d1b101a1bca8b36cc2f423fe4f82d":[31,0,604,8,1],
 "structTransferMarketScene_1_1SortState.html":[31,0,604,9],
 "structTransferMarketScene_1_1SortState.html#a1fb0ad7df0eabc24e50c12b8b3c7f1f8":[31,0,604,9,0],
-"structTransferMarketScene_1_1SortState.html#a2f48b624c6c852013bd90c6d9409b0c0":[31,0,604,9,1],
-"structTransferMarketScene_1_1SquadRow.html":[31,0,604,10]
+"structTransferMarketScene_1_1SortState.html#a2f48b624c6c852013bd90c6d9409b0c0":[31,0,604,9,1]
 };

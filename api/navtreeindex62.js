@@ -1,5 +1,6 @@
 var NAVTREEINDEX62 =
 {
+"squad__planner_8h.html#a356c57ba5df2e9d6043336b7fd9c2833":[32,0,1,5,197,13],
 "squad__planner_8h.html#a3666a3a2f6bc63f8dcb636e3d37126d3":[32,0,1,5,197,14],
 "squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408":[32,0,1,5,197,8],
 "squad__planner_8h.html#a54a302ffe3a25407ad38fe85aef18408a034ba5710292a2a6996139848b42183a":[32,0,1,5,197,8,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX62 =
 "structAcademyRatings.html":[31,0,51],
 "structAcademyRatings.html#a252e08238f53ca3b6a25de48aed697ce":[31,0,51,0],
 "structAcademyRatings.html#a29db355f159f7326092b0d6c90116de9":[31,0,51,3],
-"structAcademyRatings.html#a724644a5f1bfab9608cd1466e309ce31":[31,0,51,1],
-"structAcademyRatings.html#aafef8a544972c9f87954c15f96102c0c":[31,0,51,2]
+"structAcademyRatings.html#a724644a5f1bfab9608cd1466e309ce31":[31,0,51,1]
 };

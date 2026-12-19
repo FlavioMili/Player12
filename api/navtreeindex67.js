@@ -1,5 +1,6 @@
 var NAVTREEINDEX67 =
 {
+"structContactSituation.html#ae2ee9db03df8a708b4b2835902c3b23c":[31,0,113,8],
 "structContactSituation.html#ae99b0b5991cb5276e4f6e24121d74880":[31,0,113,6],
 "structContactSituation.html#aec6c93beb71b435a624b3fb363e520f0":[31,0,113,1],
 "structContactViewScene_1_1CircleFrame.html":[31,0,114,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX67 =
 "structDerivedRecipe.html#ac4ff9898567a2fc3bc28d1bf7c122806":[31,0,132,5],
 "structDerivedRecipe.html#adf3c2e955d694992cb8cb809b50d7534":[31,0,132,1],
 "structDerivedStatInfo.html":[31,0,133],
-"structDerivedStatInfo.html#a1e496faf3848d51588eeecc165cd7c97":[31,0,133,4],
-"structDerivedStatInfo.html#a3b845a918c74b3fe68731d9fbb8d4802":[31,0,133,0]
+"structDerivedStatInfo.html#a1e496faf3848d51588eeecc165cd7c97":[31,0,133,4]
 };

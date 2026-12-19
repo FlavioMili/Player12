@@ -1,5 +1,6 @@
 var NAVTREEINDEX68 =
 {
+"structDerivedStatInfo.html#a3b845a918c74b3fe68731d9fbb8d4802":[31,0,133,0],
 "structDerivedStatInfo.html#a42dfada0707e605bf891327ed611bf0f":[31,0,133,10],
 "structDerivedStatInfo.html#a5046c5648c3d534df5e186418a4c259b":[31,0,133,7],
 "structDerivedStatInfo.html#a584b66b57520489954dc34501f829600":[31,0,133,2],
@@ -248,6 +249,5 @@ var NAVTREEINDEX68 =
 "structFormation_1_1Slot.html":[29,0,23,1],
 "structFormation_1_1Slot.html":[31,0,11,1],
 "structFormation_1_1Slot.html#a8d5f9b7b744bd3289e07bac5ef5f3d6b":[31,0,11,1,1],
-"structFormation_1_1Slot.html#a8d5f9b7b744bd3289e07bac5ef5f3d6b":[29,0,23,1,1],
-"structFormation_1_1Slot.html#ad129e77502eae0c8902d13bb59a9a3a2":[31,0,11,1,0]
+"structFormation_1_1Slot.html#a8d5f9b7b744bd3289e07bac5ef5f3d6b":[29,0,23,1,1]
 };

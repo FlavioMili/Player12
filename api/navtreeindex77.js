@@ -1,5 +1,6 @@
 var NAVTREEINDEX77 =
 {
+"structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa81d5ea6ab36d1c18c1fcc69ab82d4d8d":[31,0,273,4,0,5],
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa8b0cc71515061353df53c6cb1b47b402":[31,0,273,4,0,4],
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affa9670c67e7ef6010cd1de0df28be28cd6":[31,0,273,4,0,3],
 "structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535affab50339a10e1de285ac99d4c3990b8693":[31,0,273,4,0,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX77 =
 "structMatchChanges_1_1Suggestion.html#aa5fe377be43c283d8e795c20487a463f":[29,0,38,5,3],
 "structMatchChanges_1_1Suggestion.html#aa5fe377be43c283d8e795c20487a463f":[31,0,19,5,3],
 "structMatchChanges_1_1Suggestion.html#ac0b2899b97ef293f3a48dd3df29e25e3":[31,0,19,5,0],
-"structMatchChanges_1_1Suggestion.html#ac0b2899b97ef293f3a48dd3df29e25e3":[29,0,38,5,0],
-"structMatchChanges_1_1TacticPreset.html":[29,0,38,6]
+"structMatchChanges_1_1Suggestion.html#ac0b2899b97ef293f3a48dd3df29e25e3":[29,0,38,5,0]
 };

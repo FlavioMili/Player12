@@ -1,5 +1,6 @@
 var NAVTREEINDEX60 =
 {
+"player__agent_8cpp.html#add8479d8b722bb70b26a4ef3806da2b5":[32,0,1,5,172,2],
 "player__agent_8cpp.html#af502a65a14a4ca851b38b6683996bcef":[32,0,1,5,172,6],
 "player__agent_8cpp.html#afc38c18f068c8d1fd2f130b8eaebcdbe":[32,0,1,5,172,1],
 "player__agent_8h.html":[32,0,1,5,173],
@@ -248,6 +249,5 @@ var NAVTREEINDEX60 =
 "save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67a3733623948d8e638975aa6d56edb8157":[32,0,1,2,13,8,5],
 "save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67a60a68dfedb68cdafb90f0f68a14cfd5a":[32,0,1,2,13,8,4],
 "save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67a6c25e6a6da95b3d583c6ec4c3f82ed4d":[32,0,1,2,13,8,2],
-"save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67a9030e39f00132d583da4122532e509e9":[32,0,1,2,13,8,3],
-"save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67ac512b685438f41daa7386329a3b8f8d3":[32,0,1,2,13,8,1]
+"save__manager_8h.html#abf1f0af75cd8512c6f166b46bc234e67a9030e39f00132d583da4122532e509e9":[32,0,1,2,13,8,3]
 };

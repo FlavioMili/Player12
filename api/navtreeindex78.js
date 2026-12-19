@@ -1,5 +1,6 @@
 var NAVTREEINDEX78 =
 {
+"structMatchChanges_1_1TacticPreset.html":[29,0,38,6],
 "structMatchChanges_1_1TacticPreset.html":[31,0,19,6],
 "structMatchChanges_1_1TacticPreset.html#a6968c72ea2b564ed6437b124e53cfd8a":[31,0,19,6,1],
 "structMatchChanges_1_1TacticPreset.html#a6968c72ea2b564ed6437b124e53cfd8a":[29,0,38,6,1],
@@ -248,6 +249,5 @@ var NAVTREEINDEX78 =
 "structMatchEngine_1_1FitnessLanes.html#a3dcaa78f53a091292ebf7a3b8a35fb56":[31,0,296,18,16],
 "structMatchEngine_1_1FitnessLanes.html#a463ccb1dabaf35434df522cb8543bf01":[31,0,296,18,10],
 "structMatchEngine_1_1FitnessLanes.html#a4fb7f75aea17c4e8c254a29cb966582b":[31,0,296,18,11],
-"structMatchEngine_1_1FitnessLanes.html#a6f515dd673ec238b39617d174a4d74a8":[31,0,296,18,5],
-"structMatchEngine_1_1FitnessLanes.html#a7beef5136229f786442f6d7c0c05679c":[31,0,296,18,14]
+"structMatchEngine_1_1FitnessLanes.html#a6f515dd673ec238b39617d174a4d74a8":[31,0,296,18,5]
 };

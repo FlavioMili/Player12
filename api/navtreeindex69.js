@@ -1,5 +1,6 @@
 var NAVTREEINDEX69 =
 {
+"structFormation_1_1Slot.html#ad129e77502eae0c8902d13bb59a9a3a2":[31,0,11,1,0],
 "structFormation_1_1Slot.html#ad129e77502eae0c8902d13bb59a9a3a2":[29,0,23,1,0],
 "structFriendlySlot.html":[31,0,175],
 "structFriendlySlot.html#a172d2b1479c08e962b2eeb99b017c0db":[31,0,175,3],
@@ -248,6 +249,5 @@ var NAVTREEINDEX69 =
 "structGameDateValue.html#ae6429e04e2ca5595bdc88351226386e6":[31,0,181,15],
 "structGameXgBand.html":[31,0,183],
 "structGameXgBand.html#a0c30acdf072932af03432286d14be1a5":[31,0,183,0],
-"structGameXgBand.html#acd15a6d70cfe81eb21f2f094ea158575":[31,0,183,2],
-"structGameXgBand.html#af1d484e553e6d298993dfae9ef6edeb8":[31,0,183,1]
+"structGameXgBand.html#acd15a6d70cfe81eb21f2f094ea158575":[31,0,183,2]
 };

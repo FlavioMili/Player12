@@ -1,5 +1,6 @@
 var NAVTREEINDEX65 =
 {
+"structButton.html#a7c393b63851f6641fa4b5eb33d86bc54":[31,0,80,9],
 "structButton.html#a7e814150eeb57e6088aaed9eaec2c457":[31,0,80,3],
 "structButton.html#aab1976b8de49338081e3919f2f7f1c82":[31,0,80,8],
 "structButton.html#ab6dc3c0e4bec992d166ef7daad62879a":[31,0,80,6],
@@ -248,6 +249,5 @@ var NAVTREEINDEX65 =
 "structCompetitionView_1_1FixtureRow.html#aae2344a7494e1bbfe27da3cc85953b01":[29,0,11,0,9],
 "structCompetitionView_1_1FixtureRow.html#aae2344a7494e1bbfe27da3cc85953b01":[31,0,4,0,9],
 "structCompetitionView_1_1FixtureRow.html#abd3bec1cdb4270870ee2d1d2725ec927":[31,0,4,0,3],
-"structCompetitionView_1_1FixtureRow.html#abd3bec1cdb4270870ee2d1d2725ec927":[29,0,11,0,3],
-"structCompetitionView_1_1FixtureRow.html#adfdeff184ddc7d2977a80f26fe12590a":[29,0,11,0,4]
+"structCompetitionView_1_1FixtureRow.html#abd3bec1cdb4270870ee2d1d2725ec927":[29,0,11,0,3]
 };

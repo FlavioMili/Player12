@@ -36,6 +36,7 @@ var world__rng_8h =
     [ "normal", "world__rng_8h.html#ab1841bc2e4f9dbc0fa5a221adced7b6c", null ],
     [ "poisson", "world__rng_8h.html#ab605e26fe9ec3f1701f60863c8709509", null ],
     [ "poissonFromUnit", "world__rng_8h.html#a3c99372333bdc77595c7d55b623ac6bf", null ],
+    [ "shuffle", "world__rng_8h.html#af5e816077f23ffdc96f59daac1d04b7e", null ],
     [ "standardNormal", "world__rng_8h.html#a8a20059fcd9831b252ba4b39c60e0721", null ],
     [ "uniformInt", "world__rng_8h.html#a3b4c98319b6fa78fb19280ecbf0af5e8", null ],
     [ "uniformReal", "world__rng_8h.html#a163c18b86d55ec9f4172b6fe6c9fc651", null ],

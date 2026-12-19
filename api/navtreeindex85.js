@@ -1,5 +1,6 @@
 var NAVTREEINDEX85 =
 {
+"structMatchRenderTouchlinePerson.html#a9d0e24cf81c3abe4b1fd4a84d33da3c8":[31,0,320,0],
 "structMatchRenderTouchlinePerson.html#a9d0e24cf81c3abe4b1fd4a84d33da3c8a11a755d598c0c417f9a36758c3da7481":[31,0,320,0,1],
 "structMatchRenderTouchlinePerson.html#a9d0e24cf81c3abe4b1fd4a84d33da3c8a5f075ae3e1f9d0382bb8c4632991f96f":[31,0,320,0,2],
 "structMatchRenderTouchlinePerson.html#a9d0e24cf81c3abe4b1fd4a84d33da3c8a6adf97f83acf6453d4a6a4b1070f3754":[31,0,320,0,0],
@@ -248,6 +249,5 @@ var NAVTREEINDEX85 =
 "structMatchRenderer3D_1_1State.html#afbd85d01b528eb84db1c0eb018aaed1a":[31,0,316,0,4],
 "structMatchRenderer3D_1_1State.html#aff691a37705cfc7ad6c05c6a644756a8":[31,0,316,0,102],
 "structMatchReport.html":[31,0,322],
-"structMatchReport.html#a02bbfd57126342d9f1e7b3f4c53cda0b":[31,0,322,12],
-"structMatchReport.html#a0b6bb40ec7186023a6b07d80be706191":[31,0,322,6]
+"structMatchReport.html#a02bbfd57126342d9f1e7b3f4c53cda0b":[31,0,322,12]
 };

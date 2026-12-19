@@ -1,5 +1,6 @@
 var NAVTREEINDEX70 =
 {
+"structGameXgBand.html#af1d484e553e6d298993dfae9ef6edeb8":[31,0,183,1],
 "structGameXgLegSweepSpec.html":[31,0,185],
 "structGameXgLegSweepSpec.html#a0d73deb1567517e10869fd54a32cd610":[31,0,185,15],
 "structGameXgLegSweepSpec.html#a173e7a104d69f74e15bac926f7973f1d":[31,0,185,8],
@@ -248,6 +249,5 @@ var NAVTREEINDEX70 =
 "structInboxScene_1_1Decision_1_1Option.html#ab5b06f75611ed6f0b1056159e6bdea3d":[31,0,217,0,0,1],
 "structInboxScene_1_1Thread.html":[31,0,217,1],
 "structInboxScene_1_1Thread.html#a56159c07644d96932bf79efa84704d3c":[31,0,217,1,6],
-"structInboxScene_1_1Thread.html#a65ab5792fef928caa2d2c572e7052a27":[31,0,217,1,0],
-"structInboxScene_1_1Thread.html#a68f598c110a6c573e405df601730e2ce":[31,0,217,1,3]
+"structInboxScene_1_1Thread.html#a65ab5792fef928caa2d2c572e7052a27":[31,0,217,1,0]
 };
