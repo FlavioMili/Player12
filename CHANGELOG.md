@@ -6,7 +6,40 @@ numbers follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## v1.1.0 (unreleased)
+
+A large content update: shareable world databases, a new match brain, player
+faces, deeper squad management and a third language.
+
 ### Added
+
+**Your club and squad**
+- Every player has a generated face, drawn with the same skin tone in his
+  profile and on the 3D pitch (#97).
+- The training screen charts each squad player's progress over time (#95).
+- Nine more formation presets (#90).
+- The line-up shows each slot's position and marks players who are out of
+  position (#88).
+- Move players between squads from the squad screen; a demotion costs morale
+  (#91).
+- Player contracts can include goal bonuses (#100).
+- Trophies, promotion and relegation now raise or lower a club's stature
+  (#99).
+- Larger built-in name pools, so fewer players share a name (#96).
+- Turkish translation, contributed by EmirhanSalman06.
+- Contextual in-game editing: change what you see without leaving the
+  screen, with safe replacement of the running data.
+
+**Match engine** (contributed by mossynest)
+- Swappable match engine parts (brains and bodies), so two decision-making
+  models can play each other, with a match sandbox and a headless balance
+  lab (`fm_lab`) to measure a change over many matches.
+- Capybara, a new brain in development: each defender decides for himself
+  when to press, cover or hold, faces the ball, and the press hands off
+  between players.
+- Shielding and new tackle techniques (poke and step-in); a pass that goes
+  loose is a loose ball for both sides.
+- A stadium touchline in the 3D view.
 
 **World databases** (#78)
 - Every new career asks which world to play in before you pick a club: the
@@ -36,8 +69,12 @@ numbers follow [Semantic Versioning](https://semver.org/).
   New default careers generate leagues and clubs in id order (previously the
   order of files on disk), so a given seed can produce a slightly different
   world than before.
+- AI clubs take injuries into account before signing or loaning a player
+  (#104).
+- Cup draws and calendars are identical on every platform, so the same seed
+  gives the same career on Linux, macOS and Windows (#103).
 
-## v1.0.0 (unreleased)
+## v1.0.0 (2026-10-09)
 
 First public release. Everything below is new compared to the earlier
 development snapshots, so most of it is listed under *Added*.

@@ -4,7 +4,7 @@ Three workflows in `.github/workflows/` build the game:
 
 | Workflow      | Trigger                          | What it does                                                        |
 |---------------|----------------------------------|---------------------------------------------------------------------|
-| `ci.yml`      | push to any branch, pull request | Runs `build.yml` (artifacts kept 3 days) plus Linux ASan/UBSan; successful main pushes publish development pre-releases |
+| `ci.yml`      | push to any branch, pull request | Runs `build.yml` (artifacts kept 3 days) plus Linux ASan/UBSan; successful main pushes replace the `nightly` pre-release |
 | `release.yml` | tag `v*`, manual run             | Builds and smoke-tests packages, then publishes a GitHub Release with checksums    |
 | `build.yml`   | called by the two above          | Release build, headless tests, packaging, package smoke test        |
 
@@ -18,13 +18,14 @@ packages already produced by CI. Publication waits for all platform package
 jobs and the sanitizer job. Pushes to other branches and pull requests keep
 workflow artifacts only.
 
-For source commit `0123456789abcdef...` with project version `1.0.0`, packages
-report `1.0.0-dev.sha0123456789ab`. The GitHub release tag is `dev-<full commit
-SHA>`, so each pushed main revision has a separate download page. A rerun
-updates the same release's assets. When one push contains multiple commits,
-the release belongs to that push's head commit.
+For source commit `0123456789abcdef...` with project version `1.1.0`, packages
+report `1.1.0-dev.sha0123456789ab`. There is one development release, tagged
+`nightly`: each successful main push deletes it and publishes it again at its
+own commit, so the releases page lists the official versions plus the current
+main build. A run whose commit is already behind `main` leaves the newer
+nightly in place.
 
-Each pre-release includes the Linux tarball and AppImage, macOS ARM64 ZIP,
+The nightly includes the Linux tarball and AppImage, macOS ARM64 ZIP,
 Windows ZIP, and `SHA256SUMS.txt`. It is explicitly excluded from GitHub's
 Latest designation; official `v*` releases continue through `release.yml`.
 Main runs use separate concurrency groups for each source commit, so a newer

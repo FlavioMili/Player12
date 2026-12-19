@@ -35,6 +35,15 @@ class WebsiteFactsTests(unittest.TestCase):
             '<a class="button" href="https://example.org/v2" data-repo="release-url">Download</a>',
         )
 
+    def test_download_keys_set_the_link(self):
+        page = '<a href="https://example.org/releases" data-repo="download-windows">Windows</a>'
+        filled, count = fill(page, {"download-windows": "https://example.org/w.zip"})
+        self.assertEqual(count, 1)
+        self.assertEqual(
+            filled,
+            '<a href="https://example.org/w.zip" data-repo="download-windows">Windows</a>',
+        )
+
     def test_values_are_escaped(self):
         filled, _ = fill('<b data-repo="languages">x</b>', {"languages": "<i>"})
         self.assertEqual(filled, '<b data-repo="languages">&lt;i&gt;</b>')

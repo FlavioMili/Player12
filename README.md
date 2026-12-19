@@ -12,9 +12,8 @@ Build your squad, develop young players, negotiate transfers,
 balance the books and earn your next job. Watch your tactics unfold in **2D
 or 3D**, or take control of your team on the pitch with a keyboard or gamepad.
 
-Built in C++23 with SDL3, Dear ImGui and SQLite for Linux and macOS, with an
-experimental Windows build. Version 1.0 is being prepared for release. See the [changelog](CHANGELOG.md)
-for release details and known limitations.
+Built in C++23 with SDL3, Dear ImGui and SQLite for Windows, macOS and Linux.
+See the [changelog](CHANGELOG.md) for release details and known limitations.
 
 ![Your club's home dashboard](docs/images/home.png)
 
@@ -44,7 +43,21 @@ for release details and known limitations.
 Explore the [full feature tour and more screenshots](docs/project/features.md)
 or the [roadmap](docs/project/roadmap.md).
 
-## Quickstart
+## Download
+
+Get the latest version from the
+**[releases page](https://github.com/FlavioMili/Player12/releases/latest)**.
+It is free, with no account needed:
+
+| System | Package | First launch |
+|--------|---------|--------------|
+| Windows 10/11, 64-bit | `Player12-*-windows-x86_64.zip` | Extract and run `Player12.exe`. If SmartScreen appears, choose *More info* > *Run anyway*. |
+| macOS 15+, Apple silicon | `Player12-*-macos-arm64.zip` | Extract and open `Player12.app`. If it is blocked, use *System Settings > Privacy & Security > Open Anyway*. |
+| Linux, x86-64 | `Player12-*-linux-x86_64.AppImage` | `chmod +x` the AppImage and run it, or use the `.tar.gz`. |
+
+The `nightly` pre-release is the current `main` build, for testers.
+
+## Build from source
 
 On Linux, install the [build prerequisites](docs/user/installation.md#linux)
 first: Git, CMake 3.29+, Ninja, a C++23 compiler and SDL's system dependencies.
