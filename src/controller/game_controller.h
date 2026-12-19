@@ -983,7 +983,8 @@ class GameController
     float chronic = 0.0f; /*!< 28-day load per day. */
     float ratio = 1.0f;   /*!< Acute:chronic. */
     WorkloadRisk risk = WorkloadRisk::Low;
-    float trend = 0.0f; /*!< Smoothed weekly overall change. */
+    float trend = 0.0f;         /*!< Smoothed weekly overall change. */
+    std::vector<float> history; /*!< Monthly overall, oldest first. */
   };
   /** Focus, workload and development trend of a player. */
   PlayerWorkload getPlayerWorkload(PlayerID player_id) const;

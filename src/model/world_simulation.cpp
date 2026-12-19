@@ -813,6 +813,14 @@ void WorldSimulation::updateWeeklyMorale(Team& team)
 void WorldSimulation::processMonthly(const GameDateValue& date,
                                      TeamID managed_team_id)
 {
+  if (managed_team_id != FREE_AGENTS_TEAM_ID)
+  {
+    const StatsConfig& config = gamedata->getStatsConfig();
+    for (const auto& player : gamedata->getPlayersForTeam(managed_team_id))
+      gamedata->getTraining()
+          .player(player.get().getId())
+          .recordMonth(static_cast<float>(player.get().getOverall(config)));
+  }
   const auto economies = buildLeagueEconomies(*gamedata);
   // July is the rollover month: the parachutes of a season are paid from
   // August to June.
@@ -1785,7 +1793,9 @@ void WorldSimulation::onTransferCompleted(const GameDateValue& date,
   PlayerDynamics& dynamics = player.mutableDynamics();
   dynamics.transfer_interest_weeks = 0;
   dynamics.playing_share = 0.0f;
-  gamedata->getTraining().player(player_id).focus = TrainingFocus::None;
+  PlayerTrainingState& training = gamedata->getTraining().player(player_id);
+  training.focus = TrainingFocus::None;
+  training.history.clear();  // Charts cover his time at this club.
   dynamics.morale = std::max(dynamics.morale, 65.0f);  // New start. [P]
   interactions.onTransferCompleted(date, player_id, from_team_id, to_team_id,
                                    managed_team_id, inbox);

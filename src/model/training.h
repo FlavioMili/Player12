@@ -185,6 +185,16 @@ struct PlayerTrainingState
   float chronic = 0.0f;
   float pending = 0.0f; /*!< Load of the current day. */
   float trend = 0.0f;   /*!< Smoothed weekly change of the overall rating. */
+  /** Managed club only: overall at each month's start, oldest first. */
+  std::vector<float> history;
+
+  /** Months of history kept. */
+  static constexpr std::size_t HISTORY_LIMIT = 24;
+  void recordMonth(float overall)
+  {
+    history.push_back(overall);
+    if (history.size() > HISTORY_LIMIT) history.erase(history.begin());
+  }
 };
 
 /** @brief Injury risk band from workload and freshness. */

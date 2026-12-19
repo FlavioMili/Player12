@@ -1071,6 +1071,7 @@
   "TRAINING_COL_CONDITION": "Condition",
   "TRAINING_COL_WORKLOAD": "Workload",
   "TRAINING_COL_RISK": "Risk",
+  "TRAINING_COL_PROGRESS": "Progress",
   "TRAINING_COL_TREND": "Trend",
   "TRAINING_COL_FOCUS": "Focus",
   "TRAINING_INJURED": "Injured",

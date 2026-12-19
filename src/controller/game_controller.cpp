@@ -3609,6 +3609,7 @@ GameController::PlayerWorkload GameController::getPlayerWorkload(
   workload.risk = TrainingModel::workloadRisk(
       *state, player->get().getDynamics().condition);
   workload.trend = state->trend;
+  workload.history = state->history;
   return workload;
 }
 

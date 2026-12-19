@@ -313,6 +313,16 @@ TEST(TrainingModelTest, FamiliarityReactsToTacticChanges)
             0.0f);
 }
 
+TEST(TrainingModelTest, ProgressHistoryKeepsTheLatestMonths)
+{
+  PlayerTrainingState state;
+  for (int month = 0; month < 30; ++month)
+    state.recordMonth(static_cast<float>(month));
+  ASSERT_EQ(state.history.size(), PlayerTrainingState::HISTORY_LIMIT);
+  EXPECT_EQ(state.history.front(), 6.0f);
+  EXPECT_EQ(state.history.back(), 29.0f);
+}
+
 TEST(TrainingModelTest, AssistantAdviceReflectsTheSquad)
 {
   AdviceInputs fine;
@@ -463,6 +473,8 @@ TEST(TrainingWorldTest, PlansFocusAndWorkloadSurviveSaveAndLoad)
   ASSERT_TRUE(
       controller->setPlayerTrainingFocus(player_id, TrainingFocus::Playmaking));
   for (int day = 0; day < 5; ++day) controller->advanceDay();
+  controller->getGameData()->getTraining().player(player_id).recordMonth(
+      61.25f);
   const TeamTrainingPlan saved = *controller->getTrainingPlan();
   const auto saved_workload = controller->getPlayerWorkload(player_id);
   EXPECT_EQ(saved.preset, TrainingPreset::Custom);
@@ -486,4 +498,6 @@ TEST(TrainingWorldTest, PlansFocusAndWorkloadSurviveSaveAndLoad)
   EXPECT_FLOAT_EQ(workload.acute, saved_workload.acute);
   EXPECT_FLOAT_EQ(workload.chronic, saved_workload.chronic);
   EXPECT_FLOAT_EQ(workload.trend, saved_workload.trend);
+  ASSERT_FALSE(workload.history.empty());
+  EXPECT_FLOAT_EQ(workload.history.back(), 61.25f);
 }
