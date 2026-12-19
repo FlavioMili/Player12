@@ -124,6 +124,9 @@ Static Public Member Functions</h2></td></tr>
 <tr class="memitem:ac00469c443ba9ac788f807cdeafc3099" id="r_ac00469c443ba9ac788f807cdeafc3099"><td class="memItemLeft" align="right" valign="top">static const std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, std::uint8_t &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDataGenerator.html#ac00469c443ba9ac788f807cdeafc3099">playerSkinTones</a> ()</td></tr>
 <tr class="memdesc:ac00469c443ba9ac788f807cdeafc3099"><td class="mdescLeft">&#160;</td><td class="mdescRight">Skin tone (0 lightest .. 7 darkest) of every authored player of the installed world: the "skin" field, else a plausible tone for the nationality. Generated players get a deterministic tone from their id.  <br /></td></tr>
 <tr class="separator:ac00469c443ba9ac788f807cdeafc3099"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad5f5b8df3fb31a8f982693df65bcb5e1" id="r_ad5f5b8df3fb31a8f982693df65bcb5e1"><td class="memItemLeft" align="right" valign="top">static std::uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDataGenerator.html#ad5f5b8df3fb31a8f982693df65bcb5e1">skinTone</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> <a class="el" href="world__combine_8cpp.html#adc55dd69222e8df5ce95f8ee48a09716">id</a>, <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> nationality)</td></tr>
+<tr class="memdesc:ad5f5b8df3fb31a8f982693df65bcb5e1"><td class="mdescLeft">&#160;</td><td class="mdescRight">The tone every view draws a player with: his authored one, else the default of his nationality.  <br /></td></tr>
+<tr class="separator:ad5f5b8df3fb31a8f982693df65bcb5e1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8c1912d75375fc4b2c2a77ed98ec2536" id="r_a8c1912d75375fc4b2c2a77ed98ec2536"><td class="memItemLeft" align="right" valign="top">static std::vector&lt; <a class="el" href="classPlayer.html">Player</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDataGenerator.html#a8c1912d75375fc4b2c2a77ed98ec2536">generatePlayers</a> (const class <a class="el" href="classGameData.html">GameData</a> &amp;gamedata, std::stop_token stop={})</td></tr>
 <tr class="memdesc:a8c1912d75375fc4b2c2a77ed98ec2536"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads the predefined players and completes every club's squad with generated players (see <a class="el" href="namespaceWorldGeneration.html" title="Creation of clubs and players with realistic structure.">WorldGeneration</a>). Club profiles must be assigned first; generation is deterministic for the world seed.  <br /></td></tr>
 <tr class="separator:a8c1912d75375fc4b2c2a77ed98ec2536"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -333,6 +336,44 @@ Static Public Member Functions</h2></td></tr>
 
 <p>Skin tone (0 lightest .. 7 darkest) of every authored player of the installed world: the "skin" field, else a plausible tone for the nationality. Generated players get a deterministic tone from their id. </p>
 <dl class="section return"><dt>Returns</dt><dd>Skin tones keyed by player id, built once per world. </dd></dl>
+
+</div>
+</div>
+<a id="ad5f5b8df3fb31a8f982693df65bcb5e1" name="ad5f5b8df3fb31a8f982693df65bcb5e1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad5f5b8df3fb31a8f982693df65bcb5e1">&#9670;&#160;</a></span>skinTone()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint8_t DataGenerator::skinTone </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>&#160;</td>
+          <td class="paramname"><em>nationality</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The tone every view draws a player with: his authored one, else the default of his nationality. </p>
 
 </div>
 </div>

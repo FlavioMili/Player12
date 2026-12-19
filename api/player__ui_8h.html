@@ -95,7 +95,8 @@ $(document).ready(function(){initNavTree('player__ui_8h.html',''); initResizable
 <div class="header">
   <div class="summary">
 <a href="#namespaces">Namespaces</a> &#124;
-<a href="#func-members">Functions</a>  </div>
+<a href="#func-members">Functions</a> &#124;
+<a href="#var-members">Variables</a>  </div>
   <div class="headertitle"><div class="title">player_ui.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
@@ -104,9 +105,11 @@ $(document).ready(function(){initNavTree('player__ui_8h.html',''); initResizable
 <code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;format&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
+<code>#include &quot;<a class="el" href="datagenerator_8h_source.html">database/datagenerator.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="language__manager_8h_source.html">global/language_manager.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="stats__config_8h_source.html">global/stats_config.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="player__view_8h_source.html">gui/view_models/player_view.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="face_8h_source.html">gui/widgets/face.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="format_8h_source.html">gui/widgets/format.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="theme_8h_source.html">gui/widgets/theme.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="widgets_8h_source.html">gui/widgets/widgets.h</a>&quot;</code><br />
@@ -124,9 +127,9 @@ Namespaces</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a4220e51c1fd5d974d14eb549f2acac6b" id="r_a4220e51c1fd5d974d14eb549f2acac6b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a4220e51c1fd5d974d14eb549f2acac6b">PlayerUI::detailPanel</a> (const char *<a class="el" href="world__combine_8cpp.html#adc55dd69222e8df5ce95f8ee48a09716">id</a>, const <a class="el" href="classPlayer.html">Player</a> *player, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;statsConfig, const <a class="el" href="classPlayer.html">Player</a> *comparison=nullptr, float <a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a48083b65ac9a863566dc3e3fff09a5b4">height</a>=0.0f)</td></tr>
-<tr class="memdesc:a4220e51c1fd5d974d14eb549f2acac6b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compact player card used beside tables (squad, lineup, subs).  <br /></td></tr>
-<tr class="separator:a4220e51c1fd5d974d14eb549f2acac6b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a99a28f7314bfeb46e8e1df35db191548" id="r_a99a28f7314bfeb46e8e1df35db191548"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a99a28f7314bfeb46e8e1df35db191548">PlayerUI::detailPanel</a> (const char *<a class="el" href="world__combine_8cpp.html#adc55dd69222e8df5ce95f8ee48a09716">id</a>, const <a class="el" href="classPlayer.html">Player</a> *player, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;statsConfig, std::uint64_t worldSeed, const <a class="el" href="classPlayer.html">Player</a> *comparison=nullptr, float <a class="el" href="match__sandbox__true__view__shapes_8cpp.html#a48083b65ac9a863566dc3e3fff09a5b4">height</a>=0.0f)</td></tr>
+<tr class="memdesc:a99a28f7314bfeb46e8e1df35db191548"><td class="mdescLeft">&#160;</td><td class="mdescRight">Compact player card used beside tables (squad, lineup, subs).  <br /></td></tr>
+<tr class="separator:a99a28f7314bfeb46e8e1df35db191548"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5658683569c42ddf258bddd35ca1a1eb" id="r_a5658683569c42ddf258bddd35ca1a1eb"><td class="memItemLeft" align="right" valign="top"><a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a5658683569c42ddf258bddd35ca1a1eb">PlayerUI::slotRole</a> (<a class="el" href="structVector2F.html">Vector2F</a> position, bool goalkeeper)</td></tr>
 <tr class="memdesc:a5658683569c42ddf258bddd35ca1a1eb"><td class="mdescLeft">&#160;</td><td class="mdescRight">The position the lineup slot at <code>position</code> asks for (a goalkeeper slot asks for a keeper).  <br /></td></tr>
 <tr class="separator:a5658683569c42ddf258bddd35ca1a1eb"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -139,6 +142,11 @@ Functions</h2></td></tr>
 <tr class="memitem:aa06c951b1e8fbaeb9c831efb6858d10d" id="r_aa06c951b1e8fbaeb9c831efb6858d10d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#aa06c951b1e8fbaeb9c831efb6858d10d">PlayerUI::outOfPositionLines</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;player, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> slot, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;statsConfig)</td></tr>
 <tr class="memdesc:aa06c951b1e8fbaeb9c831efb6858d10d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tooltip lines for a player out of position: what he plays, his natural position and the rating expected of him in the slot (the matchday picker's estimate). Nothing when he plays his own position.  <br /></td></tr>
 <tr class="separator:aa06c951b1e8fbaeb9c831efb6858d10d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="var-members" name="var-members"></a>
+Variables</h2></td></tr>
+<tr class="memitem:a742faf7b23a6edafd9213b4936686c4b" id="r_a742faf7b23a6edafd9213b4936686c4b"><td class="memItemLeft" align="right" valign="top">constexpr float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespacePlayerUI.html#a742faf7b23a6edafd9213b4936686c4b">PlayerUI::FACE_SIZE</a> = 48.0f</td></tr>
+<tr class="separator:a742faf7b23a6edafd9213b4936686c4b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 </div><!-- contents -->
 </div><!-- doc-content -->

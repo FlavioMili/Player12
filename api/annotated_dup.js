@@ -159,6 +159,9 @@ var annotated_dup =
       [ "Demands", "structPlayerAgent_1_1Demands.html", "structPlayerAgent_1_1Demands" ],
       [ "Reply", "structPlayerAgent_1_1Reply.html", "structPlayerAgent_1_1Reply" ]
     ] ],
+    [ "PlayerFace", "namespacePlayerFace.html", [
+      [ "Spec", "structPlayerFace_1_1Spec.html", "structPlayerFace_1_1Spec" ]
+    ] ],
     [ "PlayerRig", "namespacePlayerRig.html", [
       [ "ActionInput", "structPlayerRig_1_1ActionInput.html", "structPlayerRig_1_1ActionInput" ],
       [ "FootState", "structPlayerRig_1_1FootState.html", "structPlayerRig_1_1FootState" ],

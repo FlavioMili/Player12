@@ -88,6 +88,7 @@ var namespaceUI =
     [ "moneyPreview", "namespaceUI.html#a4caba0673ed5bebf154a82d02e98a34f", null ],
     [ "pageHeader", "namespaceUI.html#a683d2dc9147f109df7d5deec65bb2408", null ],
     [ "parseMoney", "namespaceUI.html#a248d1fb302155c82318f7ad41b9d9d64", null ],
+    [ "playerFace", "namespaceUI.html#a418d0027f5b12684f9378104fd893a7c", null ],
     [ "primaryButton", "namespaceUI.html#ade05cfb9bf2ebb85903eb463e21851b1", null ],
     [ "ratingChip", "namespaceUI.html#a515deb0c4b879aa9f919b9ed2f8695c7", null ],
     [ "sameLineIfFits", "namespaceUI.html#a727951c86dbda17c30b4d144f5156a1d", null ],

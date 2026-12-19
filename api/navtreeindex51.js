@@ -1,5 +1,11 @@
 var NAVTREEINDEX51 =
 {
+"namespaceClubStature.html#a7ee9674f1287ae1ec33ff726883c01cb":[29,0,10,10],
+"namespaceClubStature.html#a821bd91f10e69ed79ebb0da7b0c4a6e1":[29,0,10,5],
+"namespaceClubStature.html#a9d3cb84dff1dcdee3c23d207c924d50e":[29,0,10,6],
+"namespaceClubStature.html#aaa42002582b3cd346780199e7f031f44":[29,0,10,8],
+"namespaceClubStature.html#aaeaab33c63319f850aa2e011cabd6324":[29,0,10,1],
+"namespaceClubStature.html#ab974d305fc3ebfdbdfb79be757ccc941":[29,0,10,3],
 "namespaceCompetitionView.html":[29,0,12],
 "namespaceCompetitionView.html#a4b6d0726d6e1ef6797edf0fa7a04cce4":[29,0,12,4],
 "namespaceCompetitionView.html#a78cfaa5c0f665fd9952435a96cc08e31":[29,0,12,10],
@@ -243,11 +249,5 @@ var NAVTREEINDEX51 =
 "namespaceInput_1_1Ids.html#a5f082a683feabb8e21be9d91ca9827f8":[29,0,32,0,14],
 "namespaceInput_1_1Ids.html#a6308eeef81b35e5f59c7b7d2ef2fbc73":[29,0,32,0,11],
 "namespaceInput_1_1Ids.html#a6d1ea2d1a6e74d332d32d33a9569f62f":[29,0,32,0,2],
-"namespaceInput_1_1Ids.html#a6f7f681587ce3b395ca5b1e1564fc657":[29,0,32,0,19],
-"namespaceInput_1_1Ids.html#a745d58fe42f4bde79d05cb3fbacc59d6":[29,0,32,0,3],
-"namespaceInput_1_1Ids.html#a7958d2390df700bf766e9c913d6d4c67":[29,0,32,0,6],
-"namespaceInput_1_1Ids.html#a797636cf569056ea270b46743d62fc90":[29,0,32,0,30],
-"namespaceInput_1_1Ids.html#a7a5cf1fbbd406e807def6d787bc8eb4b":[29,0,32,0,38],
-"namespaceInput_1_1Ids.html#a89f142b39932dbec4c4616b1ecbc033c":[29,0,32,0,24],
-"namespaceInput_1_1Ids.html#a8a654ed9d4649ea36dbe50b20f9743b2":[29,0,32,0,28]
+"namespaceInput_1_1Ids.html#a6f7f681587ce3b395ca5b1e1564fc657":[29,0,32,0,19]
 };

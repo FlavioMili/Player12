@@ -1050,6 +1050,7 @@ var hierarchy =
     [ "TransferMarketScene::SortState", "structTransferMarketScene_1_1SortState.html", null ],
     [ "Audio::SoundCommand", "structAudio_1_1SoundCommand.html", null ],
     [ "MatchGround::Span", "structMatchGround_1_1Span.html", null ],
+    [ "PlayerFace::Spec", "structPlayerFace_1_1Spec.html", null ],
     [ "SpeedBand", "structSpeedBand.html", null ],
     [ "SpeedBandInputs", "structSpeedBandInputs.html", null ],
     [ "SpeedBandTops", "structSpeedBandTops.html", null ],

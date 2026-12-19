@@ -80,7 +80,7 @@ var searchData=
   ['deservesprofessional_77',['deservesProfessional',['../classYouthAcademy.html#a52d46c51c1896d8acab67b6165bbe373',1,'YouthAcademy']]],
   ['desiredrig_78',['desiredRig',['../classMatchCamera3D.html#a560fdd1a20704e0bbd7132c43aad1f72',1,'MatchCamera3D']]],
   ['detail_79',['detail',['../classDetailSession.html#ae5dc5a3f54e65aa437e9948c17a45c34',1,'DetailSession']]],
-  ['detailpanel_80',['detailPanel',['../namespacePlayerUI.html#a4220e51c1fd5d974d14eb549f2acac6b',1,'PlayerUI']]],
+  ['detailpanel_80',['detailPanel',['../namespacePlayerUI.html#a99a28f7314bfeb46e8e1df35db191548',1,'PlayerUI']]],
   ['detectformation_81',['detectFormation',['../namespaceMatchChanges.html#a7e5d6b45c9f4917e7adabb5e342b0f97',1,'MatchChanges']]],
   ['detectkick_82',['detectKick',['../structMatchRenderer2D_1_1State.html#a4d42e4762c42aad23b2b1adade4dc1b0',1,'MatchRenderer2D::State']]],
   ['detectkicks_83',['detectKicks',['../classMatchAudio.html#a431db5102061618799c0902342f99d20',1,'MatchAudio']]],

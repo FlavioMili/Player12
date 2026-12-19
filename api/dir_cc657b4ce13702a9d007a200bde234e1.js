@@ -2,6 +2,8 @@ var dir_cc657b4ce13702a9d007a200bde234e1 =
 [
     [ "editor_form.cpp", "editor__form_8cpp.html", "editor__form_8cpp" ],
     [ "editor_form.h", "editor__form_8h.html", "editor__form_8h" ],
+    [ "face.cpp", "face_8cpp.html", "face_8cpp" ],
+    [ "face.h", "face_8h.html", "face_8h" ],
     [ "file_dialog.cpp", "file__dialog_8cpp.html", "file__dialog_8cpp" ],
     [ "file_dialog.h", "file__dialog_8h.html", "file__dialog_8h" ],
     [ "format.cpp", "format_8cpp.html", "format_8cpp" ],

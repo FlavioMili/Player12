@@ -176,6 +176,8 @@ var dir_5dd65160827af56e6353642206b80129 =
     [ "player.h", "player_8h.html", "player_8h" ],
     [ "player_agent.cpp", "player__agent_8cpp.html", "player__agent_8cpp" ],
     [ "player_agent.h", "player__agent_8h.html", "player__agent_8h" ],
+    [ "player_face.cpp", "player__face_8cpp.html", "player__face_8cpp" ],
+    [ "player_face.h", "player__face_8h.html", "player__face_8h" ],
     [ "preseason.cpp", "preseason_8cpp.html", "preseason_8cpp" ],
     [ "preseason.h", "preseason_8h.html", "preseason_8h" ],
     [ "records.cpp", "records_8cpp.html", "records_8cpp" ],
