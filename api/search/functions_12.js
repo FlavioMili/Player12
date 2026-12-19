@@ -650,7 +650,7 @@ var searchData=
   ['swapplayers_647',['swapPlayers',['../classLineup.html#a47102645a88aa387ae39e0566d9ba23c',1,'Lineup']]],
   ['swappositions_648',['swapPositions',['../classMatchSubsPanel.html#a91070b3778f68110fe67afead9ba6db3',1,'MatchSubsPanel']]],
   ['swingatnothing_649',['swingAtNothing',['../classMatchEngine.html#a4e5770d5c8904307f4fe9f3c7ab397bd',1,'MatchEngine']]],
-  ['swipegesture_650',['swipegesture',['../classGUIView.html#a5f5f90dd70632bf4f22bec5f259b0a79',1,'GUIView::swipeGesture()'],['../classSwipeGesture.html#a17c08831957a6b03ac3cb07ab7e4fe27',1,'SwipeGesture::SwipeGesture(const SwipeTuning &amp;settings)'],['../classSwipeGesture.html#ae962caa7b0cdf9abca0c6bbca3703bad',1,'SwipeGesture::SwipeGesture()=default']]],
+  ['swipegesture_650',['swipegesture',['../classSwipeGesture.html#a17c08831957a6b03ac3cb07ab7e4fe27',1,'SwipeGesture::SwipeGesture(const SwipeTuning &amp;settings)'],['../classSwipeGesture.html#ae962caa7b0cdf9abca0c6bbca3703bad',1,'SwipeGesture::SwipeGesture()=default'],['../classGUIView.html#a5f5f90dd70632bf4f22bec5f259b0a79',1,'GUIView::swipeGesture()']]],
   ['switchseconds_651',['switchSeconds',['../classMatchEngine.html#a88795571fd42f94c9d5f8b4d32775e2e',1,'MatchEngine']]],
   ['switchto_652',['switchTo',['../classMatchPlayController.html#a7245f81cd330aa8af94ec3a35f5f9c4a',1,'MatchPlayController']]],
   ['sx_653',['sx',['../structChartFrame.html#a4ff6cc4c9f74d9e04e1f5bfa2777c6c0',1,'ChartFrame']]],

@@ -1,5 +1,9 @@
 var NAVTREEINDEX70 =
 {
+"structGameController_1_1YouthPlayerView.html#a4f6ef5ac5d23a9a0d93738b03e591763":[31,0,179,20,6],
+"structGameController_1_1YouthPlayerView.html#a54ebcecedb863e51250feb31206d21df":[31,0,179,20,13],
+"structGameController_1_1YouthPlayerView.html#a653b9557d1faf81b2cf9c9ce0b247860":[31,0,179,20,8],
+"structGameController_1_1YouthPlayerView.html#a6bea70d2bc6575fefa6d3f39b92b5ec9":[31,0,179,20,14],
 "structGameController_1_1YouthPlayerView.html#a79d3a89171d50c674f1cee94c68fb227":[31,0,179,20,15],
 "structGameController_1_1YouthPlayerView.html#a7b195a541e8e78cfac346795e49dc1de":[31,0,179,20,7],
 "structGameController_1_1YouthPlayerView.html#a7ca971687a03028f0c1bd0623e7aa28a":[31,0,179,20,18],
@@ -114,8 +118,8 @@ var NAVTREEINDEX70 =
 "structGame_1_1CupRun.html#a0007599b5bb0e149a74ddd8184f5715b":[31,0,178,0,1],
 "structGame_1_1CupRun.html#a0a0d884e5f58a58899c9aa6955c706cd":[31,0,178,0,2],
 "structGame_1_1CupRun.html#a5bebb4e47cfb2d506979569504446a80":[31,0,178,0,0],
-"structGlossary_1_1Term.html":[29,0,26,0],
 "structGlossary_1_1Term.html":[31,0,13,0],
+"structGlossary_1_1Term.html":[29,0,26,0],
 "structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[29,0,26,0,0],
 "structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[31,0,13,0,0],
 "structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[29,0,26,0,1],
@@ -245,9 +249,5 @@ var NAVTREEINDEX70 =
 "structHolidaySummary.html#ab74b3c4e9cf714b3270f81fbe8501a7c":[31,0,213,12],
 "structHolidaySummary.html#ab7827cfa73795911c03f092527d914d4":[31,0,213,11],
 "structHolidaySummary.html#aca3b97b5ec3a9a2f21704fc4045eb840":[31,0,213,8],
-"structHolidaySummary.html#acf31514e51317dd1f4235dd2a7108d29":[31,0,213,4],
-"structHolidaySummary.html#ada225e41859ebf7df86817e7ba71694c":[31,0,213,9],
-"structHolidaySummary.html#af9fdaaac0d337bf316199f133fc9dfae":[31,0,213,16],
-"structHolidaySummary.html#afb72de89925e8014d9a6cf47a3ad3276":[31,0,213,0],
-"structInboxDilemmaCard_1_1EffectLine.html":[29,0,30,0]
+"structHolidaySummary.html#acf31514e51317dd1f4235dd2a7108d29":[31,0,213,4]
 };

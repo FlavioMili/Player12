@@ -1,5 +1,8 @@
 var NAVTREEINDEX45 =
 {
+"match__player__rig_8h.html#a162ebd1acd775c5431589ad1e84c482a":[32,0,1,4,0,7,18],
+"match__player__rig_8h.html#a21ce69738d77c92df5f4a3542e88087d":[32,0,1,4,0,7,13],
+"match__player__rig_8h.html#a31e1263b6b205d169bd59e9d8a73c84f":[32,0,1,4,0,7,14],
 "match__player__rig_8h.html#a3b0f2b33465a0d91a5b987a01b7ee1be":[32,0,1,4,0,7,19],
 "match__player__rig_8h.html#a6e8245cb8a5abc662412e82cbbe42e89":[32,0,1,4,0,7,16],
 "match__player__rig_8h.html#a91b87d583818b1747ae02ef2fe8b7208":[32,0,1,4,0,7,22],
@@ -246,8 +249,5 @@ var NAVTREEINDEX45 =
 "match__referee__aardvark__members_8h.html#a64b5124d528560b878c8603cc2031950":[32,0,1,5,137,4],
 "match__referee__aardvark__members_8h_source.html":[32,0,1,5,137],
 "match__referee__binturong_8cpp.html":[32,0,1,5,138],
-"match__referee__binturong__members_8h.html":[32,0,1,5,139],
-"match__referee__binturong__members_8h.html#a0a627b265d62b9567b5b3cec4a438399":[32,0,1,5,139,2],
-"match__referee__binturong__members_8h.html#ab423f30d5f3ffc3b308037128fd265f2":[32,0,1,5,139,4],
-"match__referee__binturong__members_8h.html#ab9206e0fa39734d8c675c236e8f64c4c":[32,0,1,5,139,1]
+"match__referee__binturong__members_8h.html":[32,0,1,5,139]
 };

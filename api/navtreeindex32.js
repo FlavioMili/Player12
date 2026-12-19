@@ -1,5 +1,8 @@
 var NAVTREEINDEX32 =
 {
+"classXgMapScene.html#a7b9d47e9522edcf756dd033f85005659":[31,0,628,24],
+"classXgMapScene.html#a874ad356243c83928cf4bcf44d1829c3":[31,0,628,43],
+"classXgMapScene.html#a89b2b18b037c85694a638fc162043c85":[31,0,628,4],
 "classXgMapScene.html#a902618a0833501b2162edfbd60775870":[31,0,628,38],
 "classXgMapScene.html#a992d486b91e1def271a37551ad13d7da":[31,0,628,66],
 "classXgMapScene.html#a9bb6b60ef7c49475bf45518566939b1d":[31,0,628,22],
@@ -246,8 +249,5 @@ var NAVTREEINDEX32 =
 "club__economy_8cpp.html#a3a8efa8bd6fbbb8b9472998f86d499c4":[32,0,1,5,12,15],
 "club__economy_8cpp.html#a47223f0dc37a2d2554d43c7c952dbc81":[32,0,1,5,12,14],
 "club__economy_8cpp.html#a473ed7affa527df11a3668a0e62c5fb2":[32,0,1,5,12,10],
-"club__economy_8cpp.html#a5ab128f71d7d8da1fc82faf2b1e63e54":[32,0,1,5,12,0],
-"club__economy_8cpp.html#a66352421cdaf01a4057fe01e9ef803a8":[32,0,1,5,12,3],
-"club__economy_8cpp.html#a709159ef950aba856bb767290ef246ab":[32,0,1,5,12,18],
-"club__economy_8cpp.html#a74bc516379b767eb6e170d4bb3383883":[32,0,1,5,12,4]
+"club__economy_8cpp.html#a5ab128f71d7d8da1fc82faf2b1e63e54":[32,0,1,5,12,0]
 };

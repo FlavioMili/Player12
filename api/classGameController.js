@@ -331,6 +331,7 @@ var classGameController =
     [ "isInboxDecisionPending", "classGameController.html#a378ac7b936f29ec522374a531a150b16", null ],
     [ "isPlayerAvailable", "classGameController.html#a03ae45a2631c3c001855f1fb010e19a4", null ],
     [ "isPlayerListed", "classGameController.html#ad9c437e34cac2b51e30a266ce8fd6246", null ],
+    [ "isSeniorPlayer", "classGameController.html#a759bfff7ab466b6333e9e4a31aed51a0", null ],
     [ "isShortlisted", "classGameController.html#ac07faefcc26a6d20ea7b73daa4fb4a17", null ],
     [ "isTransferEmbargoed", "classGameController.html#a0a8ba1fc56016a0619bc44da2a91eabd", null ],
     [ "isTransferWindowOpen", "classGameController.html#a534b33d84dea837b6b80d1894fcfc989", null ],

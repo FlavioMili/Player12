@@ -85,6 +85,7 @@ var youth__academy_8h =
     [ "INTAKE_DAY", "youth__academy_8h.html#aae411d4db3d622a3766146f1957597d4", null ],
     [ "INTAKE_MONTH", "youth__academy_8h.html#a3cd07819dd2d8a46315d61b80af008ed", null ],
     [ "MINOR_CONTRACT_YEARS", "youth__academy_8h.html#a4cf489828ce8aeac27b9a0f446c5d86e", null ],
+    [ "OVERAGE_CANDIDATE_AGE", "youth__academy_8h.html#a6f6bcd7266f78353563599cbb8e45371", null ],
     [ "PREVIEW_DAY", "youth__academy_8h.html#a26572b3756ab05865191e1e54cd2b5cc", null ],
     [ "PREVIEW_MONTH", "youth__academy_8h.html#afc45c1242c7af2566c345285db82f574", null ],
     [ "PRO_POLICY_AGE", "youth__academy_8h.html#af85245cf0cbe55279b3e27c78d307545", null ],

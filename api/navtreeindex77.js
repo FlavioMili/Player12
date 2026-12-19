@@ -1,5 +1,9 @@
 var NAVTREEINDEX77 =
 {
+"structManagerScene_1_1AwardRow.html#a69379e048a7c81acca2b0b5bdbb6c35a":[31,0,274,0,0],
+"structManagerScene_1_1AwardRow.html#a87afa616133d410f62f395a814767822":[31,0,274,0,2],
+"structManagerScene_1_1NationalOfferRow.html":[31,0,274,1],
+"structManagerScene_1_1NationalOfferRow.html#a1050e46c07614bf69e714048830bc2c2":[31,0,274,1,3],
 "structManagerScene_1_1NationalOfferRow.html#a3332f93c589a47733655a0f9edfc75ea":[31,0,274,1,1],
 "structManagerScene_1_1NationalOfferRow.html#a6da45d587445d1d8028ea939b23bf720":[31,0,274,1,0],
 "structManagerScene_1_1NationalOfferRow.html#adf24060291d0e9255c0b2e7c7e703c1e":[31,0,274,1,2],
@@ -245,9 +249,5 @@ var NAVTREEINDEX77 =
 "structMatchCameraInput.html#aee2abfd8923973e8e5ae722ae265c364":[31,0,289,12],
 "structMatchChanges_1_1PlannedSubstitution.html":[31,0,20,0],
 "structMatchChanges_1_1PlannedSubstitution.html":[29,0,39,0],
-"structMatchChanges_1_1PlannedSubstitution.html#a6215e369982cf05c35846a67b1cbe59a":[31,0,20,0,0],
-"structMatchChanges_1_1PlannedSubstitution.html#a6215e369982cf05c35846a67b1cbe59a":[29,0,39,0,0],
-"structMatchChanges_1_1PlannedSubstitution.html#aeb7da120483cae8d91c734c15eec44a8":[29,0,39,0,1],
-"structMatchChanges_1_1PlannedSubstitution.html#aeb7da120483cae8d91c734c15eec44a8":[31,0,20,0,1],
-"structMatchChanges_1_1ShoutInfo.html":[31,0,20,1]
+"structMatchChanges_1_1PlannedSubstitution.html#a6215e369982cf05c35846a67b1cbe59a":[31,0,20,0,0]
 };

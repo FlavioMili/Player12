@@ -1,5 +1,9 @@
 var NAVTREEINDEX63 =
 {
+"stories_8h.html#aac6801c23c9984cac4794a1683a61d1a":[32,0,1,5,209,21],
+"stories_8h.html#abc7828313f68d2f649b57ee7a63c714a":[32,0,1,5,209,14],
+"stories_8h.html#abd6143a2a7c0267c80869fb3d153751b":[32,0,1,5,209,16],
+"stories_8h.html#ac55877f70cbcf728a62915e61818676a":[32,0,1,5,209,34],
 "stories_8h.html#ae8fc5ec958770d095b5670dfa83a38f6":[32,0,1,5,209,30],
 "stories_8h.html#aebdd26d8da3ec6602e69a89482c36aa6":[32,0,1,5,209,26],
 "stories_8h.html#aec2fad776d8b4c577488e50cd292afc1":[32,0,1,5,209,25],
@@ -245,9 +249,5 @@ var NAVTREEINDEX63 =
 "structBenchRunner_1_1Job.html":[31,0,72,0],
 "structBenchRunner_1_1Job.html#a738742938ecb2f01fd7678df6f86fe26":[31,0,72,0,1],
 "structBenchRunner_1_1Job.html#a7bdb5c35483c5ae70b101c4f663cec2f":[31,0,72,0,0],
-"structBenchRunner_1_1Job.html#ade08a0124c0fc0a51da6dfa36e80ab55":[31,0,72,0,2],
-"structBenchSpec.html":[31,0,73],
-"structBenchSpec.html#a2b9f6aad5fbbfb280a03a5ef6bb39391":[31,0,73,4],
-"structBenchSpec.html#a2f3672f952c6b5656bac97f731b9e984":[31,0,73,5],
-"structBenchSpec.html#a7f258f2d13c5cbc9a7cfe6dae6ef005b":[31,0,73,2]
+"structBenchRunner_1_1Job.html#ade08a0124c0fc0a51da6dfa36e80ab55":[31,0,72,0,2]
 };

@@ -1,5 +1,8 @@
 var NAVTREEINDEX56 =
 {
+"namespaceStories.html#a33d9aeb4171fa83c585bde4aaf2688c7":[29,0,101,30],
+"namespaceStories.html#a44b8fd2864f73475b533f4b079bb2534":[29,0,101,7],
+"namespaceStories.html#a4c38c8c87c71e9d355b04c7be885938e":[29,0,101,8],
 "namespaceStories.html#a4e198b83b58a2c1213e11d450695dade":[29,0,101,24],
 "namespaceStories.html#a509d87b6a9be3963435af132a6ba0360":[29,0,101,29],
 "namespaceStories.html#a599de8324f21d54d985aa45355efd4a4":[29,0,101,31],
@@ -246,8 +249,5 @@ var NAVTREEINDEX56 =
 "namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a8342181f4a611ab840450b347523b9f3":[29,0,112,17,23],
 "namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a87cba79717bf19f6dd295343b522bac6":[29,0,112,17,17],
 "namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a8844770da92a14498769814de17e31bb":[29,0,112,17,13],
-"namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a8b2727cf56136bdd057ab6fec9b634e9":[29,0,112,17,14],
-"namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a9ba166ad8bf53dfacfeb01d9aa9a9493":[29,0,112,17,9],
-"namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50aa089bd7fad5972c7763c321e4a8c5743":[29,0,112,17,7],
-"namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50aab3c1340df51028ec8500a61b7de8bf6":[29,0,112,17,22]
+"namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a8b2727cf56136bdd057ab6fec9b634e9":[29,0,112,17,14]
 };

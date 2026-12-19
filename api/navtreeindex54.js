@@ -1,5 +1,8 @@
 var NAVTREEINDEX54 =
 {
+"namespaceOppositionRules.html#ab1c12d8ff77fba38afd3a22a73ddf7d8":[29,0,58,8],
+"namespaceOppositionRules.html#ac3fcf603270b519e95e35433d1a0c617":[29,0,58,4],
+"namespaceOppositionRules.html#ae3aeff7d3fcdc2f1aaf83b9cce94423e":[29,0,58,10],
 "namespaceOppositionRules.html#af125c4e38043b6ecfd5d872badd9b291":[29,0,58,1],
 "namespaceOppositionRules.html#afdbd7b371ebceb0a60ab000389716fb0":[29,0,58,7],
 "namespacePitchKit.html":[29,0,59],
@@ -246,8 +249,5 @@ var NAVTREEINDEX54 =
 "namespaceSandboxPageUI.html#aa4a351872fb0f9e54a30f33441dc2861":[29,0,79,23],
 "namespaceSandboxPageUI.html#aab4c1ed9364629fb3e60b0921cee7c0e":[29,0,79,29],
 "namespaceSandboxPageUI.html#ad40ea540a9bfe683ab04aeeb99328cbf":[29,0,79,7],
-"namespaceSandboxPageUI.html#ae0ef8e6eb5f602d19a9fc6a8b6a0d7f8":[29,0,79,17],
-"namespaceSandboxPageUI.html#ae3498dfd5326bd9ee18bbc6488a1b905":[29,0,79,4],
-"namespaceSandboxPageUI.html#aece1a977a8e76e3922b0aca1a0c5b7cf":[29,0,79,25],
-"namespaceSandboxPageUI.html#af13dfc00dbc0def7af9f1bd20348c734":[29,0,79,2]
+"namespaceSandboxPageUI.html#ae0ef8e6eb5f602d19a9fc6a8b6a0d7f8":[29,0,79,17]
 };

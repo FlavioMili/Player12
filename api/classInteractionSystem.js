@@ -21,6 +21,7 @@ var classInteractionSystem =
     [ "moraleTargetOffset", "classInteractionSystem.html#aa3187920d5775e05dc5433aedc2b7cac", null ],
     [ "onBidRejected", "classInteractionSystem.html#adee26984d0a9d94d715aba714114374f", null ],
     [ "onDayAdvanced", "classInteractionSystem.html#a811211c622e728d6b07cf25204da1437", null ],
+    [ "onDemoted", "classInteractionSystem.html#a7ce475d32810bb0ca630cbe7376194d5", null ],
     [ "onMatchPlayed", "classInteractionSystem.html#a8e21ae92e89caec42f542ed3f76f7bb0", null ],
     [ "onTransferCompleted", "classInteractionSystem.html#a6778462cbd0bcf8689fa22ad89ec4b1d", null ],
     [ "onWeek", "classInteractionSystem.html#a5c84d3b9044af2fb850ffff891fd4a49", null ],

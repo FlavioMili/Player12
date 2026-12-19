@@ -1,5 +1,9 @@
 var NAVTREEINDEX69 =
 {
+"structFinanceSummary.html#a360ab998cd207f45dccf66a486978383":[31,0,169,1],
+"structFinanceSummary.html#abf7ecc93fcc6fc4b764edd6d9714506c":[31,0,169,0],
+"structFinanceSummary.html#ac2fdfdd5756de95c52fb6ab176393f08":[31,0,169,3],
+"structFinanceTransaction.html":[31,0,170],
 "structFinanceTransaction.html#a4a836893db3d9c41dd44986de7908b0c":[31,0,170,0],
 "structFinanceTransaction.html#a8eae4c0444ac78ddd16ae766a99bcaee":[31,0,170,1],
 "structFinanceTransaction.html#abc5e8b444b1ed39ea2b4fa56cc462f49":[31,0,170,2],
@@ -47,8 +51,8 @@ var NAVTREEINDEX69 =
 "structFriendlySuggestion.html#ae02e2996ac26d2630812d94857a52e73":[31,0,177,2],
 "structGUIConstants_1_1Resolution.html":[29,0,27,0],
 "structGUIConstants_1_1Resolution.html":[31,0,14,0],
-"structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[31,0,14,0,1],
 "structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[29,0,27,0,1],
+"structGUIConstants_1_1Resolution.html#a5c7c35d4ae64010fc467201bdd4b33fd":[31,0,14,0,1],
 "structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[29,0,27,0,0],
 "structGUIConstants_1_1Resolution.html#abb8f094e918d16883175c1f16fa18cee":[31,0,14,0,0],
 "structGameController_1_1AcademyOverview.html":[31,0,179,0],
@@ -245,9 +249,5 @@ var NAVTREEINDEX69 =
 "structGameController_1_1YouthPlayerView.html#a15d4fb064ae20d67ea376338b574adf0":[31,0,179,20,12],
 "structGameController_1_1YouthPlayerView.html#a37e619014959cc5b6fdf3748908be187":[31,0,179,20,4],
 "structGameController_1_1YouthPlayerView.html#a3cc5b621d08cdbb6c4757af5558f7275":[31,0,179,20,1],
-"structGameController_1_1YouthPlayerView.html#a422ba2714e745894a62699446b7fdb4a":[31,0,179,20,17],
-"structGameController_1_1YouthPlayerView.html#a4f6ef5ac5d23a9a0d93738b03e591763":[31,0,179,20,6],
-"structGameController_1_1YouthPlayerView.html#a54ebcecedb863e51250feb31206d21df":[31,0,179,20,13],
-"structGameController_1_1YouthPlayerView.html#a653b9557d1faf81b2cf9c9ce0b247860":[31,0,179,20,8],
-"structGameController_1_1YouthPlayerView.html#a6bea70d2bc6575fefa6d3f39b92b5ec9":[31,0,179,20,14]
+"structGameController_1_1YouthPlayerView.html#a422ba2714e745894a62699446b7fdb4a":[31,0,179,20,17]
 };

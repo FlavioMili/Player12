@@ -15,6 +15,7 @@ var classRosterScene =
     [ "renderDetails", "classRosterScene.html#a04eb62b3052826d758cc8bc26c34ae12", null ],
     [ "renderFilters", "classRosterScene.html#ae985dfd9815a2b187fa0204d9cd7f332", null ],
     [ "renderNumberEditor", "classRosterScene.html#a8ba05b721a64c76561be9efe547a8b3c", null ],
+    [ "renderSquadMoves", "classRosterScene.html#a52e2d475663606f4160addb8e54bd01f", null ],
     [ "renderSummary", "classRosterScene.html#a32f94c26459d0edd14fe56eb7fa8026d", null ],
     [ "renderTable", "classRosterScene.html#ae989604d897ec41dfe1380fffc6bb0e5", null ],
     [ "selectedPlayer", "classRosterScene.html#a85c4364bec0f336e3f15d03b133b906e", null ],

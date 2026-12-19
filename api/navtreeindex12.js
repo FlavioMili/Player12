@@ -1,5 +1,7 @@
 var NAVTREEINDEX12 =
 {
+"classMainGameScene.html#a8a7bd1db9f842878c2c3122a71347062":[31,0,265,18],
+"classMainGameScene.html#a8d9498d24dc90d11bd48a5b74dc10853":[31,0,265,9],
 "classMainGameScene.html#a8f14d936ed15a758a1286588ab520d39":[31,0,265,65],
 "classMainGameScene.html#a8fb2be8dda9d501f14c5f3f9e9a38bcb":[31,0,265,27],
 "classMainGameScene.html#a93786593b0bd901f65ffb300db470957":[31,0,265,87],
@@ -247,7 +249,5 @@ var NAVTREEINDEX12 =
 "classManagerScene.html#a41067ce37bc36b30281a9266d2a49f22":[31,0,274,32],
 "classManagerScene.html#a44f17de2c6357a68f92d30f5f0fbe7cf":[31,0,274,48],
 "classManagerScene.html#a4808306b9e194d0f999055389dea063f":[31,0,274,17],
-"classManagerScene.html#a52fe88d2b218275a6a8fb0deac6372a4":[31,0,274,60],
-"classManagerScene.html#a53b1d356d53deeaa86f394e232a2af94":[31,0,274,12],
-"classManagerScene.html#a58f8467f388bc9631a10c9c48a3310c3":[31,0,274,25]
+"classManagerScene.html#a52fe88d2b218275a6a8fb0deac6372a4":[31,0,274,60]
 };

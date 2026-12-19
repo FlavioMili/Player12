@@ -907,6 +907,7 @@ var namespaces_dup =
       [ "INTAKE_DAY", "namespaceYouthModel.html#aae411d4db3d622a3766146f1957597d4", null ],
       [ "INTAKE_MONTH", "namespaceYouthModel.html#a3cd07819dd2d8a46315d61b80af008ed", null ],
       [ "MINOR_CONTRACT_YEARS", "namespaceYouthModel.html#a4cf489828ce8aeac27b9a0f446c5d86e", null ],
+      [ "OVERAGE_CANDIDATE_AGE", "namespaceYouthModel.html#a6f6bcd7266f78353563599cbb8e45371", null ],
       [ "PREVIEW_DAY", "namespaceYouthModel.html#a26572b3756ab05865191e1e54cd2b5cc", null ],
       [ "PREVIEW_MONTH", "namespaceYouthModel.html#afc45c1242c7af2566c345285db82f574", null ],
       [ "PRO_POLICY_AGE", "namespaceYouthModel.html#af85245cf0cbe55279b3e27c78d307545", null ],

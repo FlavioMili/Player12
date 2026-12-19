@@ -1,5 +1,8 @@
 var NAVTREEINDEX36 =
 {
+"inbox_8h.html#aefbfe5315c710b2b30ed3cd277a43c2b":[32,0,1,5,44,5],
+"inbox_8h.html#af44a91c57174ec2af7e590584c96add6":[32,0,1,5,44,7],
+"inbox_8h_source.html":[32,0,1,5,44],
 "inbox__dilemma__card_8cpp.html":[32,0,1,4,1,25],
 "inbox__dilemma__card_8cpp.html#a182eb11e25c77e3fff53b65636526082":[32,0,1,4,1,25,1],
 "inbox__dilemma__card_8cpp.html#a5179326032dbb67ee7212c0bbe313533":[32,0,1,4,1,25,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX36 =
 "interactions_8h.html#a80275232ac57b41a4328631ddbb7e748ae9bb5320b3890b6747c91b5a71ae5a01":[32,0,1,5,48,23,1],
 "interactions_8h.html#a80275232ac57b41a4328631ddbb7e748affb9356ff2b7da85c75c92fa7ea03b8b":[32,0,1,5,48,23,2],
 "interactions_8h.html#a86d2c99859d68faf22be3a210490fcbf":[32,0,1,5,48,37],
-"interactions_8h.html#a8c2335c34c01fca4cac1c2643e524149":[32,0,1,5,48,53],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ff":[32,0,1,5,48,22],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa16c6ab354e641f71b4685a074dc1037f":[32,0,1,5,48,22,9],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa1baaab105c9e7179012e0ebaa580bf46":[32,0,1,5,48,22,2]
+"interactions_8h.html#a8c2335c34c01fca4cac1c2643e524149":[32,0,1,5,48,53]
 };

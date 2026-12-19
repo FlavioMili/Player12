@@ -1,5 +1,9 @@
 var NAVTREEINDEX64 =
 {
+"structBenchSpec.html":[31,0,73],
+"structBenchSpec.html#a2b9f6aad5fbbfb280a03a5ef6bb39391":[31,0,73,4],
+"structBenchSpec.html#a2f3672f952c6b5656bac97f731b9e984":[31,0,73,5],
+"structBenchSpec.html#a7f258f2d13c5cbc9a7cfe6dae6ef005b":[31,0,73,2],
 "structBenchSpec.html#a85776a85bfa94e0078da0ccddd0efaa2":[31,0,73,6],
 "structBenchSpec.html#a8f0e6252b54a1bd3a057bd60973d6de7":[31,0,73,1],
 "structBenchSpec.html#ae2611ed5849a966533a407dbb14a7784":[31,0,73,3],
@@ -245,9 +249,5 @@ var NAVTREEINDEX64 =
 "structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab45e93ee0485d6890ebbe702e4910738":[31,0,1,4,1,1],
 "structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab6fbbab8e126fdbd43672211cd407361":[31,0,1,4,1,4],
 "structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab6fbbab8e126fdbd43672211cd407361":[29,0,3,4,1,4],
-"structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab8aff404f71b6e468e781f599fd62de8":[31,0,1,4,1,3],
-"structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab8aff404f71b6e468e781f599fd62de8":[29,0,3,4,1,3],
-"structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#aecdc27b58184c151b56d8824a91b0474":[31,0,1,4,1,2],
-"structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#aecdc27b58184c151b56d8824a91b0474":[29,0,3,4,1,2],
-"structBrainFlow_1_1Option.html":[31,0,1,5]
+"structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab8aff404f71b6e468e781f599fd62de8":[31,0,1,4,1,3]
 };

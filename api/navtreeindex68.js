@@ -1,5 +1,9 @@
 var NAVTREEINDEX68 =
 {
+"structDebugInspector_1_1PlayerTotals.html#a484067d0c328cc67ed3f95f9223aee18":[31,0,127,2,2],
+"structDebugInspector_1_1PlayerTotals.html#a5959521c307014eab2aaf9c2012dfe43":[31,0,127,2,0],
+"structDebugInspector_1_1PlayerTotals.html#a654c4351151077327352f73c0d56b5cd":[31,0,127,2,1],
+"structDebugInspector_1_1PlayerTotals.html#aac803f234d2d9831e2cfdf25337c46a8":[31,0,127,2,4],
 "structDebugInspector_1_1PlayerTotals.html#ac1e03d49313efd39e23a482a76fc9e4e":[31,0,127,2,5],
 "structDecisionFrame_1_1Term.html":[31,0,9,1],
 "structDecisionFrame_1_1Term.html":[29,0,17,1],
@@ -245,9 +249,5 @@ var NAVTREEINDEX68 =
 "structFileDialog_1_1Slot.html#a5f88f8b3d0c812a3eb00b1f168d1699e":[31,0,166,0,2],
 "structFileDialog_1_1Slot.html#ade65b4c1615f95e7c7a221c8d1646021":[31,0,166,0,0],
 "structFinanceSummary.html":[31,0,169],
-"structFinanceSummary.html#a03e0b24aaf1159b8dc39068956dca024":[31,0,169,2],
-"structFinanceSummary.html#a360ab998cd207f45dccf66a486978383":[31,0,169,1],
-"structFinanceSummary.html#abf7ecc93fcc6fc4b764edd6d9714506c":[31,0,169,0],
-"structFinanceSummary.html#ac2fdfdd5756de95c52fb6ab176393f08":[31,0,169,3],
-"structFinanceTransaction.html":[31,0,170]
+"structFinanceSummary.html#a03e0b24aaf1159b8dc39068956dca024":[31,0,169,2]
 };

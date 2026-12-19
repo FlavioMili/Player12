@@ -128,6 +128,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a6778462cbd0bcf8689fa22ad89ec4b1d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adee26984d0a9d94d715aba714114374f" id="r_adee26984d0a9d94d715aba714114374f"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInteractionSystem.html#adee26984d0a9d94d715aba714114374f">onBidRejected</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, const std::string &amp;buyer_name, float morale_delta, float trust_delta, bool transfer_request, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:adee26984d0a9d94d715aba714114374f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7ce475d32810bb0ca630cbe7376194d5" id="r_a7ce475d32810bb0ca630cbe7376194d5"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInteractionSystem.html#a7ce475d32810bb0ca630cbe7376194d5">onDemoted</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
+<tr class="separator:a7ce475d32810bb0ca630cbe7376194d5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abeca78f504231894024d97f2e930833f" id="r_abeca78f504231894024d97f2e930833f"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInteractionSystem.html#abeca78f504231894024d97f2e930833f">adjustTrust</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, float delta)</td></tr>
 <tr class="separator:abeca78f504231894024d97f2e930833f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa3187920d5775e05dc5433aedc2b7cac" id="r_aa3187920d5775e05dc5433aedc2b7cac"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInteractionSystem.html#aa3187920d5775e05dc5433aedc2b7cac">moraleTargetOffset</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id) const</td></tr>
@@ -987,6 +989,25 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Daily promise evaluation (exactly once per day) and weekly requests. </p>
+
+</div>
+</div>
+<a id="a7ce475d32810bb0ca630cbe7376194d5" name="a7ce475d32810bb0ca630cbe7376194d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7ce475d32810bb0ca630cbe7376194d5">&#9670;&#160;</a></span>onDemoted()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">float InteractionSystem::onDemoted </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The club moved a first-team player down to its U21 or U18 squad: morale and trust fall, most for ambitious senior players. Returns the morale change applied. </p>
 
 </div>
 </div>
