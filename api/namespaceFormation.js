@@ -8,5 +8,5 @@ var namespaceFormation =
     [ "detectPreset", "namespaceFormation.html#a2165e631cd13746d028be7eb23d6e685", null ],
     [ "roleFit", "namespaceFormation.html#ae13d3c7e8946d3cd01580511626dfe9d", null ],
     [ "unavailableStarters", "namespaceFormation.html#a2dbed252d872121b335fb8fcd2e94b82", null ],
-    [ "PRESETS", "namespaceFormation.html#a10f0c17a6d58cae61cf2e1cfad9d972c", null ]
+    [ "PRESETS", "namespaceFormation.html#a8f900c480df518b8e7585e8113687da4", null ]
 ];
