@@ -417,7 +417,7 @@ std::array<BrainId, 2> brainPair(const Arguments& arguments)
 }
 
 /** --formation F (both sides) or HOME,AWAY: the game's formation presets
- * (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2); none given, the lab's 4-4-2. */
+ * (Formation::PRESETS); none given, the lab's 4-4-2. */
 std::array<std::optional<Lab::FormationSlots>, 2> formationPair(
     const Arguments& arguments)
 {
@@ -442,9 +442,14 @@ std::array<std::optional<Lab::FormationSlots>, 2> formationPair(
       }
       return slots;
     }
-    throw UsageError(std::format(
-        "--formation: unknown '{}' (4-4-2, 4-3-3, 4-2-3-1, 3-5-2, 5-3-2)",
-        name));
+    std::string known;
+    for (const Formation::Preset& preset : Formation::PRESETS)
+    {
+      known += known.empty() ? "" : ", ";
+      known += preset.name;
+    }
+    throw UsageError(
+        std::format("--formation: unknown '{}' ({})", name, known));
   };
   const std::size_t comma = text->find(',');
   if (comma == std::string::npos)
