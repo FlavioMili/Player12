@@ -23,6 +23,7 @@
 #include "database/repositories/training_repository.h"
 #include "database/repositories/world_state_repository.h"
 #include "global/global.h"
+#include "model/club_stature.h"
 #include "model/competition.h"
 #include "model/injury.h"
 #include "model/manager_career.h"
@@ -1947,6 +1948,22 @@ void WorldSimulation::awardPrizeMoney(const GameDateValue& date,
       // known (Game::endSeason); its review quotes this money.
       if (team.getId() == managed_team_id) season_prize_money = merit[position];
     }
+  }
+}
+
+void WorldSimulation::onSeasonHonours(
+    std::span<const SeasonHistoryEntry> finished)
+{
+  const auto honours = ClubStature::collect(finished);
+  for (auto& [team_id, team] : gamedata->getTeams())
+  {
+    if (team_id == FREE_AGENTS_TEAM_ID) continue;
+    const auto found = honours.find(team_id);
+    ClubProfile profile = team.getProfile();
+    profile.reputation = ClubStature::apply(
+        profile.reputation,
+        found == honours.end() ? ClubStature::Honours{} : found->second);
+    team.setProfile(profile);
   }
 }
 
