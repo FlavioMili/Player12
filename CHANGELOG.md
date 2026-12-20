@@ -6,7 +6,7 @@ numbers follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-## v1.1.0 (unreleased)
+## v1.1.0 (2026-12-20)
 
 A large content update: shareable world databases, a new match brain, player
 faces, deeper squad management and a third language.
