@@ -831,6 +831,10 @@ const char* sectionName(NavSection section)
       return "news";
     case TIMELINE:
       return "timeline";
+    case BOARD_REQUESTS:
+      return "board_requests";
+    case REGISTRATION:
+      return "registration";
     case NONE:
       return "none";
   }
@@ -900,13 +904,17 @@ SceneID sectionScene(NavSection section)
       return SceneID::NEWS;
     case NavSection::TIMELINE:
       return SceneID::TIMELINE;
+    case NavSection::BOARD_REQUESTS:
+      return SceneID::BOARD_REQUESTS;
+    case NavSection::REGISTRATION:
+      return SceneID::REGISTRATION;
     case NavSection::NONE:
       break;
   }
   return SceneID::GAME_MENU;
 }
 
-constexpr std::array<NavSection, 27> ALL_SECTIONS = {
+constexpr std::array<NavSection, 29> ALL_SECTIONS = {
     NavSection::HOME,          NavSection::INBOX,
     NavSection::CLUB,          NavSection::SQUAD,
     NavSection::LINEUP,        NavSection::TACTICS,
@@ -920,7 +928,8 @@ constexpr std::array<NavSection, 27> ALL_SECTIONS = {
     NavSection::DATA_HUB,      NavSection::OPPOSITION,
     NavSection::INTERNATIONAL, NavSection::AWARDS,
     NavSection::RECORDS,       NavSection::PLANNING,
-    NavSection::RESERVES};
+    NavSection::RESERVES,      NavSection::REGISTRATION,
+    NavSection::BOARD_REQUESTS};
 
 void openSection(Tester& player, NavSection section)
 {

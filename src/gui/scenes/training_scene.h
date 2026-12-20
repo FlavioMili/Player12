@@ -14,6 +14,7 @@
 
 #include "controller/game_controller.h"
 #include "gui/scenes/management_scene.h"
+#include "gui/scenes/skill_training_dialog.h"
 #include "model/training.h"
 
 /**
@@ -58,6 +59,8 @@ class TrainingScene : public ManagementScene
     std::string history_text;   /*!< "First → now", for the tooltip. */
     std::string condition_text;
     std::string ratio_text;
+    std::string teaching;      /*!< Progress; empty when not learning. */
+    std::string teaching_help; /*!< "Learn a position: Right back". */
   };
 
   /** @brief One day of the coming week, pre-formatted. */
@@ -91,6 +94,7 @@ class TrainingScene : public ManagementScene
   std::vector<PlayerRow> rows;
   std::vector<DayCell> week;
   std::vector<AdviceLine> advice;
+  SkillTrainingDialog skill_dialog;
   float average_condition = 0.0f;
   float familiarity = 0.0f;
   float effectiveness = 0.0f;

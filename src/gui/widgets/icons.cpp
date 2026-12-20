@@ -207,6 +207,15 @@ void drawIcon(ImDrawList* drawList, Icon icon, ImVec2 c, float s, ImU32 color)
                         color, t * 0.8f);
       break;
     }
+    case Icon::MANAGER:
+    {
+      // Head and shoulders.
+      drawList->AddCircle(ImVec2(c.x, c.y - 0.22f * s), 0.2f * s, color, 0, t);
+      drawList->PathArcTo(ImVec2(c.x, c.y + 0.45f * s), 0.38f * s, PI,
+                          2.0f * PI);
+      drawList->PathStroke(color, ImDrawFlags_Closed, t);
+      break;
+    }
     case Icon::EDIT:
     {
       const std::array<ImVec2, 5> pencil = {

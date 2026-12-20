@@ -61,11 +61,31 @@ enum class StaffAttribute : std::uint8_t
   SportsScience,    /*!< Load management and injury prevention. */
   JudgingAbility,   /*!< Assessing current ability. */
   JudgingPotential, /*!< Assessing potential. */
+  SetPieces,        /*!< Rehearsing set pieces, attacking and defending. */
   COUNT
 };
 
 inline constexpr std::size_t STAFF_ATTRIBUTE_COUNT =
     static_cast<std::size_t>(std::to_underlying(StaffAttribute::COUNT));
+
+/**
+ * @brief Areas of the training ground a coach can lead or specialise in
+ * (bit positions in StaffMember::lead_areas are persisted).
+ */
+enum class CoachingArea : std::uint8_t
+{
+  Tactics = 0,
+  Fitness,
+  Attacking,
+  Defending,
+  Goalkeeping,
+  SetPieces,
+  Youth,
+  COUNT
+};
+
+inline constexpr std::size_t COACHING_AREA_COUNT =
+    static_cast<std::size_t>(std::to_underlying(CoachingArea::COUNT));
 
 /**
  * @struct StaffMember
@@ -86,6 +106,28 @@ struct StaffMember
   std::array<std::uint8_t, STAFF_ATTRIBUTE_COUNT> attributes{};
   std::uint32_t wage = 0; /*!< Weekly. */
   std::uint8_t contract_years = 0;
+  /** CoachingArea bits this coach leads by the manager's choice. */
+  std::uint8_t lead_areas = 0;
+  /** Duty bits he handles by the manager's choice. */
+  std::uint16_t duties = 0;
+  /** Rejected contract proposals of the current talks. */
+  std::uint8_t talk_rounds = 0;
+  std::int32_t talk_day = 0; /*!< Day ordinal of the last proposal. */
+
+  bool leads(CoachingArea area) const
+  {
+    const auto bit = 1U << std::to_underlying(area);
+    return (lead_areas & bit) != 0U;
+  }
+
+  /** Forgets the tasks and talks of the club he is leaving (or joining). */
+  void resetPost()
+  {
+    lead_areas = 0;
+    duties = 0;
+    talk_rounds = 0;
+    talk_day = 0;
+  }
 
   std::string name() const { return first_name + " " + last_name; }
   std::uint8_t attribute(StaffAttribute which) const
@@ -95,11 +137,29 @@ struct StaffMember
 };
 
 /**
+ * @struct StaffApproach
+ * @brief Another club wants a member of the managed club's staff.
+ *
+ * The manager can match the terms or let him go; without an answer by the
+ * deadline he leaves.
+ */
+struct StaffApproach
+{
+  StaffID staff_id = 0;
+  TeamID club_id = 0; /*!< The club that wants him. */
+  std::uint32_t wage = 0;
+  std::uint8_t years = 2;
+  std::int64_t compensation = 0;
+  std::int32_t deadline = 0; /*!< Day ordinal. */
+};
+
+/**
  * @struct StaffEffects
  * @brief What a club's staff does for the squad (all bounded).
  *
- * Coaching qualities are 0-1 per area (the best specialist, else 80% of the
- * assistant manager, else an untrained baseline of 0.25).
+ * Coaching qualities are 0-1 per area: the coach the manager put in charge,
+ * else the best specialist, else 80% of the assistant manager, else an
+ * untrained baseline of 0.25.
  */
 struct StaffEffects
 {
@@ -109,6 +169,7 @@ struct StaffEffects
   float coaching_tactical = 0.25f;
   float coaching_goalkeeping = 0.25f;
   float coaching_youth = 0.25f;
+  float coaching_set_pieces = 0.25f;
   /** Mean coaching quality (0-1), shown as training effectiveness. */
   float training_quality = 0.25f;
   /** Injury hazard multiplier (0.88-1.08). */
@@ -185,6 +246,10 @@ class StaffRoster
     cache_valid = false;
   }
 
+  /** Other clubs' pending approaches for the managed club's staff. */
+  const std::vector<StaffApproach>& getApproaches() const { return approaches; }
+  std::vector<StaffApproach>& mutableApproaches() { return approaches; }
+
   /** Replaces the roster with persisted members. */
   void restore(std::vector<StaffMember> loaded);
 
@@ -192,6 +257,7 @@ class StaffRoster
   void rebuildCache() const;
 
   std::unordered_map<StaffID, StaffMember> members;
+  std::vector<StaffApproach> approaches;
   mutable std::mutex cache_mutex;
   mutable std::unordered_map<TeamID, StaffEffects> effects_cache;
   mutable bool cache_valid = false;
@@ -222,6 +288,15 @@ std::array<StaffAttribute, 2> keyAttributes(StaffRole role);
 
 /** Effects of a club's staff. */
 StaffEffects computeEffects(std::span<const StaffMember* const> staff);
+
+/** Quality level (1-100) typical of the staff of a club. */
+float typicalLevel(std::uint8_t reputation);
+
+/**
+ * Gives members without one a set-piece rating (new members and saves from
+ * before it existed). Drawn per member id, so the order never matters.
+ */
+void completeProfiles(GameData& gamedata);
 
 /** Weekly wage a member asks for on the market. */
 std::uint32_t marketWage(const StaffMember& member);

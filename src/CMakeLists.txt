@@ -22,6 +22,11 @@ set(FM_CORE_SOURCES
     controller/game_controller_squad.cpp
     controller/game_controller_career.cpp
     controller/game_controller_season.cpp
+    controller/game_controller_board.cpp
+    controller/game_controller_contracts.cpp
+    controller/game_controller_staff.cpp
+    controller/game_controller_habits.cpp
+    controller/game_controller_registration.cpp
 
     database/database_connection.h
     database/database_connection.cpp
@@ -118,6 +123,16 @@ set(FM_CORE_SOURCES
     model/awards.cpp
     model/board.h
     model/board.cpp
+    model/board_requests.h
+    model/board_requests.cpp
+    model/manager_contracts.h
+    model/manager_contracts.cpp
+    model/staff_careers.h
+    model/staff_careers.cpp
+    model/player_habits.h
+    model/player_habits.cpp
+    model/squad_registration.h
+    model/squad_registration.cpp
     model/calendar.h
     model/calendar.cpp
     model/club_economy.h
@@ -551,6 +566,8 @@ set(FM_UI_SOURCES
     gui/scenes/season_review_dialog.cpp
     gui/scenes/mentoring_dialog.h
     gui/scenes/mentoring_dialog.cpp
+    gui/scenes/skill_training_dialog.h
+    gui/scenes/skill_training_dialog.cpp
     gui/scenes/draw_ceremony_dialog.h
     gui/scenes/draw_ceremony_dialog.cpp
     gui/scenes/news_scene.h
@@ -569,6 +586,12 @@ set(FM_UI_SOURCES
     gui/scenes/training_scene.cpp
     gui/scenes/staff_scene.h
     gui/scenes/staff_scene.cpp
+    gui/scenes/board_requests_scene.h
+    gui/scenes/board_requests_scene.cpp
+    gui/scenes/licence_course_card.h
+    gui/scenes/licence_course_card.cpp
+    gui/scenes/registration_scene.h
+    gui/scenes/registration_scene.cpp
     gui/scenes/youth_scene.h
     gui/scenes/youth_scene.cpp
     gui/scenes/reserves_scene.h

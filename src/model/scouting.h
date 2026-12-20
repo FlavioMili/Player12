@@ -54,7 +54,9 @@ constexpr float PLAYER_ASSIGNMENT_DAILY_GAIN = 7.0f;
 constexpr float COVERAGE_OBSERVATION_GAIN = 20.0f;
 constexpr int COVERAGE_PLAYERS_PER_DAY = 5;
 constexpr float REPORT_KNOWLEDGE = 40.0f; /*!< Coverage report threshold. */
-constexpr int REPORT_COOLDOWN_DAYS = 60;  /*!< One report per player. */
+/** Knowledge at which a shortlisted player counts as assessed. */
+constexpr float ASSESSED_KNOWLEDGE = 60.0f;
+constexpr int REPORT_COOLDOWN_DAYS = 60; /*!< One report per player. */
 constexpr int MAX_REPORTS_PER_ASSIGNMENT_DAY = 2;
 
 constexpr float ATTRIBUTE_SD_FLOOR = 0.8f;
@@ -104,7 +106,8 @@ enum class ScoutTargetKind : std::uint8_t
   League,     /*!< target_id: LeagueID. */
   Country,    /*!< target_id: top LeagueID; covers its divisions and cup. */
   FreeAgents, /*!< target_id unused. */
-  Region      /*!< target_id: Continent; every country on it. */
+  Region,     /*!< target_id: Continent; every country on it. */
+  Competition /*!< target_id: continental competition; its entrants. */
 };
 
 /** @brief Why an assignment could not be started. */
@@ -116,7 +119,26 @@ enum class ScoutAssignError : std::uint8_t
   ScoutBusy,
   InvalidTarget,
   InvalidDuration,
-  InsufficientFunds
+  InsufficientFunds,
+  InvalidBrief /*!< The age limits exclude everybody. */
+};
+
+/**
+ * @struct ScoutBrief
+ * @brief What a scout looks for on one trip. Zero limits mean "no limit".
+ *
+ * Players outside the brief are neither watched nor reported. A trip with a
+ * brief follows it instead of the club's recruitment focuses.
+ */
+struct ScoutBrief
+{
+  PlayerRole role = PlayerRole::UNKNOWN; /*!< UNKNOWN = any position. */
+  std::uint8_t min_age = 0;
+  std::uint8_t max_age = 0;
+  std::int64_t max_fee = 0; /*!< Against the estimated fee. */
+
+  bool operator==(const ScoutBrief&) const = default;
+  bool empty() const { return *this == ScoutBrief{}; }
 };
 
 /**
@@ -136,6 +158,7 @@ struct ScoutAssignment
   std::uint16_t players_observed = 0;
   std::uint16_t reports_filed = 0;
   bool finished = false;
+  ScoutBrief brief;
 };
 
 /** @brief Recommendation grade of a report (values are persisted). */
@@ -196,6 +219,20 @@ enum class ShortlistFlag : std::uint8_t
   Injured = 0x04
 };
 
+/** @brief Where a shortlisted player is in the workflow (persisted). */
+enum class ShortlistStage : std::uint8_t
+{
+  New = 0,  /*!< Not watched enough yet. */
+  Scouting, /*!< A scout is following him. */
+  Assessed, /*!< Known well enough to decide. */
+  Target,   /*!< The manager wants him. */
+  Passed,   /*!< The manager decided against him: no more alerts. */
+  COUNT
+};
+
+inline constexpr std::size_t SHORTLIST_STAGE_COUNT =
+    static_cast<std::size_t>(std::to_underlying(ShortlistStage::COUNT));
+
 /**
  * @struct ShortlistEntry
  * @brief A tracked player with the last status alerts were based on.
@@ -206,6 +243,7 @@ struct ShortlistEntry
   GameDateValue added;
   TeamID last_team = 0;
   std::uint8_t last_flags = 0;
+  ShortlistStage stage = ShortlistStage::New;
 };
 
 /**
@@ -386,6 +424,7 @@ class ScoutingSystem
       static_cast<std::size_t>(std::to_underlying(PlayerRole::UNKNOWN));
   using ScoutProvider = std::function<std::vector<ScoutProfile>(TeamID)>;
   using BudgetProvider = std::function<std::int64_t(TeamID)>;
+  using CompetitionProvider = std::function<std::vector<TeamID>(LeagueID)>;
 
   explicit ScoutingSystem(std::shared_ptr<GameData> gamedata);
 
@@ -401,6 +440,10 @@ class ScoutingSystem
    * the club's spare cash (ClubEconomy::availableTransferBudget) is used.
    */
   void setBudgetProvider(BudgetProvider provider);
+
+  /** Sets the source of the clubs entered in a continental competition.
+   * Without it scouts cannot be sent to competitions. */
+  void setCompetitionProvider(CompetitionProvider provider);
 
   /**
    * The club's scouts: its Scout staff (judging ability and potential from
@@ -485,10 +528,12 @@ class ScoutingSystem
   std::int64_t assignmentCost(ScoutTargetKind kind, std::uint32_t target_id,
                               std::uint16_t days) const;
 
-  /** Starts an assignment and books its cost on @p date. */
+  /** Starts an assignment and books its cost on @p date. The brief is
+   * ignored when a single player is watched. */
   ScoutAssignError startAssignment(const GameDateValue& date,
                                    std::uint32_t scout_id, ScoutTargetKind kind,
-                                   std::uint32_t target_id, std::uint16_t days);
+                                   std::uint32_t target_id, std::uint16_t days,
+                                   const ScoutBrief& brief = {});
 
   /** Recalls a scout; travel is booked in advance, so nothing is refunded. */
   bool cancelAssignment(std::uint32_t assignment_id);
@@ -523,6 +568,9 @@ class ScoutingSystem
   bool isShortlisted(PlayerID player_id) const;
   bool addToShortlist(const GameDateValue& date, PlayerID player_id);
   bool removeFromShortlist(PlayerID player_id);
+  /** The manager's decision on a shortlisted player (Target, Passed, or New
+   * to put him back into the queue); false for the automatic stages. */
+  bool decideShortlisted(PlayerID player_id, ShortlistStage stage);
 
   /** Own depth per position against the best shortlisted estimate. */
   std::vector<SquadComparisonRow> compareWithSquad() const;
@@ -600,9 +648,13 @@ class ScoutingSystem
                    const GameDateValue& date, std::int32_t ordinal,
                    Inbox& inbox);
   std::vector<PlayerID> coverage(const ScoutAssignment& assignment) const;
+  bool withinBrief(const ScoutBrief& brief, PlayerID player_id) const;
+  /** Stage a player not decided on yet is in. */
+  ShortlistStage automaticStage(PlayerID player_id) const;
   const ScoutReport& fileReport(const GameDateValue& date, const Player& player,
                                 const ScoutProfile& scout, std::int32_t ordinal,
-                                std::uint32_t assignment_id);
+                                std::uint32_t assignment_id,
+                                bool briefed = false);
   void finishAssignment(ScoutAssignment& assignment, const GameDateValue& date,
                         Inbox& inbox);
   void finishPlayerAssignment(ScoutAssignment& assignment,
@@ -620,6 +672,7 @@ class ScoutingSystem
   std::shared_ptr<GameData> gamedata;
   ScoutProvider scout_provider;
   BudgetProvider budget_provider;
+  CompetitionProvider competition_provider;
   /** Cache lookups call one another while building summaries and estimates. */
   mutable std::recursive_mutex cache_mutex;
   mutable std::vector<ScoutProfile> scouts; /*!< Cache of the provider. */
@@ -634,6 +687,9 @@ const char* scoutGradeKey(ScoutGrade grade);
 
 /** Language key of a target kind ("SCOUT_TARGET_PLAYER"...). */
 const char* scoutTargetKindKey(ScoutTargetKind kind);
+
+/** Language key of a shortlist stage ("SCOUT_STAGE_NEW"...). */
+const char* shortlistStageKey(ShortlistStage stage);
 
 /** Language key of an assignment error ("SCOUT_ERROR_BUSY"...). */
 const char* scoutAssignErrorKey(ScoutAssignError error);

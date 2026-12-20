@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <utility>
@@ -20,6 +21,7 @@
 #include "database/gamedata.h"
 #include "global/global.h"
 #include "global/nationality.h"
+#include "model/calendar.h"
 #include "model/competition.h"
 #include "model/inbox.h"
 #include "model/season_history.h"
@@ -71,8 +73,34 @@ constexpr int AI_RETIREMENT_AGE = 70;
 constexpr float SACKED_REPUTATION_HIT = 3.0f;
 constexpr float RESIGNED_REPUTATION_HIT = 1.5f;
 
-/** Licence ladder: days of head coaching needed for the next level. */
-constexpr std::array<std::uint16_t, 4> LICENCE_DAYS = {60, 180, 365, 540};
+/** Contracts of computer managers run for one to this many seasons. */
+constexpr int AI_CONTRACT_MAX_YEARS = 3;
+/** The board opens renewal talks when this many weeks are left. */
+constexpr int RENEWAL_REVIEW_WEEKS = 26;
+/** Row of the human's contract (computer managers have ids from 1). */
+constexpr std::uint32_t HUMAN_CONTRACT_ID = 0;
+
+/** Share of vacancies whose board also considers coaches in a job. */
+constexpr double POACH_CHANCE = 0.12;
+constexpr std::uint16_t POACH_MIN_MATCHES = 20;
+constexpr float POACH_MIN_CONFIDENCE = 58.0f;
+/** A coach only leaves for a club this much more reputable. */
+constexpr float POACH_STEP = 5.0f;
+/** The release clause may take at most this part of the club's cash. */
+constexpr std::int64_t POACH_CASH_DIVISOR = 4;
+
+/** Monthly chance of an approach while employed: overachieving, doing what
+ * was asked, and the extra in the last year of a contract. */
+constexpr double APPROACH_OVERACHIEVING = 0.35;
+constexpr double APPROACH_VALUED = 0.12;
+constexpr double APPROACH_FINAL_YEAR = 0.15;
+constexpr float VALUED_CONFIDENCE = 55.0f;
+
+constexpr std::uint64_t CONTRACT_SALT = 0x434F'4E54ULL;
+constexpr std::uint64_t POACH_SALT = 0x504F'4352ULL;
+
+/** Days of head coaching that still add experience for the next licence. */
+constexpr int MAX_LICENCE_EXPERIENCE = 999;
 
 /** Sacking season: in-season hazard multiplier by calendar month. [S] */
 constexpr std::array<float, 13> MONTH_FACTOR = {0.0f, 1.2f, 1.0f, 1.0f, 0.9f,
@@ -274,6 +302,38 @@ ManagerProfile readManagerProfile(sqlite3_stmt* stmt)
   profile.career_earnings = sqlite3_column_int64(stmt, 15);
   profile.seasons_managed = columnAs<std::uint16_t>(stmt, 16);
   return profile;
+}
+
+/** Eight columns starting at @p first, in the order of bindTerms(). */
+ManagerContractTerms readTerms(sqlite3_stmt* stmt, int first)
+{
+  ManagerContractTerms terms;
+  const auto objective = sqlite3_column_int64(stmt, first);
+  terms.objective =
+      objective >= 0 &&
+              objective <= std::to_underlying(BoardObjective::AvoidRelegation)
+          ? static_cast<BoardObjective>(objective)
+          : BoardObjective::MidTable;
+  terms.objective_position = columnAs<std::uint8_t>(stmt, first + 1);
+  terms.objective_season = columnAs<std::uint16_t>(stmt, first + 2);
+  terms.objective_bonus = sqlite3_column_int64(stmt, first + 3);
+  terms.win_bonus = sqlite3_column_int64(stmt, first + 4);
+  terms.trophy_bonus = sqlite3_column_int64(stmt, first + 5);
+  terms.severance_weeks = columnAs<std::uint8_t>(stmt, first + 6);
+  terms.unpaid_wins = columnAs<std::uint16_t>(stmt, first + 7);
+  return terms;
+}
+
+void bindTerms(sqlite3_stmt* stmt, int first, const ManagerContractTerms& terms)
+{
+  sqlite3_bind_int(stmt, first, std::to_underlying(terms.objective));
+  sqlite3_bind_int(stmt, first + 1, terms.objective_position);
+  sqlite3_bind_int(stmt, first + 2, terms.objective_season);
+  sqlite3_bind_int64(stmt, first + 3, terms.objective_bonus);
+  sqlite3_bind_int64(stmt, first + 4, terms.win_bonus);
+  sqlite3_bind_int64(stmt, first + 5, terms.trophy_bonus);
+  sqlite3_bind_int(stmt, first + 6, terms.severance_weeks);
+  sqlite3_bind_int(stmt, first + 7, terms.unpaid_wins);
 }
 
 JobOffer readJobOffer(sqlite3_stmt* stmt)
@@ -807,7 +867,13 @@ ManagerContract ManagerCareer::initialContract(TeamID team_id,
                                    leagueTier(team_id));
   contract.start = date;
   contract.expires = seasonEnd(date, 3);
-  contract.release_compensation = contract.weekly_wage * 52 * 3 / 2;
+  contract.release_compensation =
+      ManagerContractModel::standardRelease(contract.weekly_wage, 3);
+  contract.terms = ManagerContractModel::standardTerms(contract.weekly_wage);
+  int league_size = 0;
+  if (const int expected = expectedFinish(team_id, league_size); expected > 0)
+    ManagerContractModel::setObjective(contract.terms, expected, league_size,
+                                       SeasonCalendar::seasonStartYear(date));
   return contract;
 }
 
@@ -819,6 +885,7 @@ ManagerContract ManagerCareer::contractFor(const JobOffer& offer,
   contract.start = date;
   contract.expires = seasonEnd(date, offer.years);
   contract.release_compensation = offer.release_compensation;
+  contract.terms = offer.terms;
   return contract;
 }
 
@@ -889,6 +956,7 @@ void ManagerCareer::ensureClubManagers(const GameDateValue& date,
       continue;
     managers.push_back(generateManager(team_id, clubReputation(team_id), date));
   }
+  completeContracts(date);
   topUpFreePool(date);
 }
 
@@ -1100,6 +1168,11 @@ bool ManagerCareer::makeOffer(TeamID team_id, const GameDateValue& date,
   offer.rounds_left = NEGOTIATION_ROUNDS;
   offer.unsolicited = unsolicited;
   offer.compensation = isEmployed() ? profile.contract.release_compensation : 0;
+  offer.terms = ManagerContractModel::standardTerms(offer.weekly_wage);
+  int league_size = 0;
+  if (const int expected = expectedFinish(team_id, league_size); expected > 0)
+    ManagerContractModel::setObjective(offer.terms, expected, league_size,
+                                       SeasonCalendar::seasonStartYear(date));
   offers.push_back(offer);
 
   if (auto application =
@@ -1125,22 +1198,34 @@ OfferReply ManagerCareer::negotiate(std::uint32_t offer_id,
                                     const GameDateValue& date)
 {
   const auto offer = std::ranges::find(offers, offer_id, &JobOffer::id);
+  if (offer == offers.end()) return OfferReply::Withdrawn;
+  ContractDemand demand;
+  demand.weekly_wage = std::max<std::int64_t>(weekly_wage, 0);
+  demand.years = std::clamp<std::uint8_t>(
+      years, 1, static_cast<std::uint8_t>(MAX_CONTRACT_YEARS));
+  demand.objective_bonus = offer->terms.objective_bonus;
+  demand.release_compensation =
+      ManagerContractModel::standardRelease(demand.weekly_wage, demand.years);
+  return negotiate(offer_id, demand, date);
+}
+
+OfferReply ManagerCareer::negotiate(std::uint32_t offer_id,
+                                    const ContractDemand& demand,
+                                    const GameDateValue& date)
+{
+  const auto offer = std::ranges::find(offers, offer_id, &JobOffer::id);
   if (offer == offers.end() || offer->expires < date)
     return OfferReply::Withdrawn;
-  years = static_cast<std::uint8_t>(
-      std::clamp<int>(years, 1, static_cast<int>(MAX_CONTRACT_YEARS)));
-  weekly_wage = std::max<std::int64_t>(weekly_wage, 0);
-  if (weekly_wage <= offer->max_wage && years <= offer->max_years)
-  {
-    offer->weekly_wage = std::max(weekly_wage, offer->weekly_wage / 2);
-    offer->years = years;
-    offer->release_compensation = offer->weekly_wage * 52 * years / 2;
-    offer->rounds_left = 0;
-    return OfferReply::Accepted;
-  }
-  // Outrageous demands end the talks at once.
-  const int cost = weekly_wage > offer->max_wage * 8 / 5 ? 2 : 1;
-  if (offer->rounds_left <= cost)
+  ContractTalk talk;
+  talk.weekly_wage = offer->weekly_wage;
+  talk.years = offer->years;
+  talk.release_compensation = offer->release_compensation;
+  talk.objective_bonus = offer->terms.objective_bonus;
+  talk.max_wage = offer->max_wage;
+  talk.max_years = offer->max_years;
+  talk.rounds_left = offer->rounds_left;
+  const OfferReply reply = ManagerContractModel::answerDemand(talk, demand);
+  if (reply == OfferReply::Withdrawn)
   {
     const TeamID team_id = offer->team_id;
     offers.erase(offer);
@@ -1150,13 +1235,13 @@ OfferReply ManagerCareer::negotiate(std::uint32_t offer_id,
       application->stage = ApplicationStage::Rejected;
     return OfferReply::Withdrawn;
   }
-  offer->rounds_left = static_cast<std::uint8_t>(offer->rounds_left - cost);
-  offer->weekly_wage =
-      std::min(offer->max_wage, (offer->weekly_wage + weekly_wage) / 2);
-  offer->weekly_wage = offer->weekly_wage / 100 * 100;
-  offer->years = std::min(years, offer->max_years);
-  offer->release_compensation = offer->weekly_wage * 52 * offer->years / 2;
-  return OfferReply::Improved;
+  offer->weekly_wage = talk.weekly_wage;
+  offer->years = talk.years;
+  offer->release_compensation = talk.release_compensation;
+  offer->terms.objective_bonus = talk.objective_bonus;
+  offer->max_wage = talk.max_wage;
+  offer->rounds_left = talk.rounds_left;
+  return reply;
 }
 
 bool ManagerCareer::decline(std::uint32_t offer_id)
@@ -1196,6 +1281,7 @@ void ManagerCareer::startJob(TeamID team_id, const ManagerContract& contract,
     manager.matches = 0;
     manager.confidence = INITIAL_CONFIDENCE;
     manager.form = 0.0f;
+    manager.contract = ManagerContract{};
   }
   std::erase_if(vacancies, [team_id](const Vacancy& vacancy)
                 { return vacancy.team_id == team_id; });
@@ -1203,6 +1289,8 @@ void ManagerCareer::startJob(TeamID team_id, const ManagerContract& contract,
   offers.clear();
   profile.club = team_id;
   profile.contract = contract;
+  renewal = ContractRenewal{};
+  completeContracts(date);
   ManagerStint stint;
   stint.team_id = team_id;
   stint.club_name = clubName(team_id);
@@ -1222,12 +1310,9 @@ std::int64_t ManagerCareer::leaveJob(DepartureReason reason,
   if (reason == DepartureReason::Sacked)
   {
     const int weeks =
-        std::clamp(daysBetween(date, profile.contract.expires) / 7, 0, 52);
-    severance = profile.contract.weekly_wage * weeks;
-    if (severance > 0)
-      if (const auto team = gamedata->getTeam(club))
-        team->get().getFinances().record(date, FinanceCategory::Staff,
-                                         -severance);
+        ManagerContractModel::severanceWeeks(profile.contract, date);
+    severance = ManagerContractModel::severance(profile.contract, date);
+    payFromClub(club, severance, date);
     profile.career_earnings += severance;
     post(inbox, date,
          {InboxCategory::Board,
@@ -1238,11 +1323,16 @@ std::int64_t ManagerCareer::leaveJob(DepartureReason reason,
   }
   else if (reason == DepartureReason::Resigned)
   {
+    const std::int64_t cost = resignationCost(date);
+    receiveCompensation(club, cost, date);
+    profile.career_earnings -= cost;
+    severance = -cost;
     post(inbox, date,
          {InboxCategory::Board,
           "INBOX_MANAGER_RESIGNED_TITLE",
-          "INBOX_MANAGER_RESIGNED_BODY",
-          {name},
+          cost > 0 ? "INBOX_MANAGER_RESIGNED_PAID_BODY"
+                   : "INBOX_MANAGER_RESIGNED_BODY",
+          {name, formatMoney(cost)},
           club});
   }
   else if (reason == DepartureReason::ContractExpired)
@@ -1274,6 +1364,7 @@ void ManagerCareer::leaveJobQuietly(DepartureReason reason,
   profile.reputation = std::clamp(profile.reputation, 1.0f, 99.0f);
   profile.club = FREE_AGENTS_TEAM_ID;
   profile.contract = ManagerContract{};
+  renewal = ContractRenewal{};
   profile.unemployed_since = date;
   openVacancy(club, date);
 }
@@ -1300,6 +1391,51 @@ void ManagerCareer::recordAward(ManagerAwardKind kind, std::uint16_t start_year,
       (kind == ManagerAwardKind::LeagueTitle ||
        kind == ManagerAwardKind::CupWin))
     ++stint->trophies;
+}
+
+const JobOffer* ManagerCareer::findOfferFrom(TeamID team_id) const
+{
+  const auto found = std::ranges::find(offers, team_id, &JobOffer::team_id);
+  return found == offers.end() ? nullptr : std::to_address(found);
+}
+
+void ManagerCareer::recordOpponent(TeamID team_id, int own, int other)
+{
+  auto record =
+      std::ranges::find(opponents, team_id, &ManagerOpponentRecord::team_id);
+  if (record == opponents.end())
+  {
+    ManagerOpponentRecord added;
+    added.team_id = team_id;
+    opponents.push_back(std::move(added));
+    record = std::prev(opponents.end());
+  }
+  record->club_name = clubName(team_id);
+  ++record->played;
+  if (own > other)
+    ++record->won;
+  else if (own == other)
+    ++record->drawn;
+  else
+    ++record->lost;
+  record->goals_for = static_cast<std::uint16_t>(record->goals_for + own);
+  record->goals_against =
+      static_cast<std::uint16_t>(record->goals_against + other);
+}
+
+void ManagerCareer::grantLicence(CoachingLicence licence)
+{
+  if (!profile.exists || licence <= profile.licence) return;
+  profile.licence = licence;
+  profile.licence_days = 0;
+}
+
+void ManagerCareer::adjustClubManagerConfidence(TeamID team_id, float delta)
+{
+  if (team_id == FREE_AGENTS_TEAM_ID) return;
+  const auto found = std::ranges::find(managers, team_id, &AiManager::team_id);
+  if (found != managers.end())
+    found->confidence = std::clamp(found->confidence + delta, 0.0f, 100.0f);
 }
 
 void ManagerCareer::adjustReputation(float delta)
@@ -1337,6 +1473,12 @@ void ManagerCareer::dismissAi(AiManager& manager, const GameDateValue& date,
                               Inbox& inbox, TeamID managed_team_id)
 {
   const TeamID club = manager.team_id;
+  payFromClub(
+      club,
+      ManagerContractModel::severance(manager.contract, date) +
+          manager.contract.terms.win_bonus * manager.contract.terms.unpaid_wins,
+      date);
+  manager.contract = ManagerContract{};
   manager.team_id = FREE_AGENTS_TEAM_ID;
   manager.reputation = std::max(1.0f, manager.reputation - 2.0f);
   manager.matches = 0;
@@ -1367,6 +1509,9 @@ void ManagerCareer::fillVacancies(const GameDateValue& date,
                                   CareerDayEvents& events)
 {
   std::vector<TeamID> filled;
+  // Clubs whose coach was lured away: their vacancies open once the loop is
+  // done.
+  std::vector<TeamID> bereft;
   for (Vacancy& vacancy : vacancies)
   {
     if (date < vacancy.fill_date) continue;
@@ -1387,24 +1532,18 @@ void ManagerCareer::fillVacancies(const GameDateValue& date,
       vacancy.fill_date = addDays(date, HOLD_DAYS);
       continue;
     }
-    const auto target = static_cast<float>(clubReputation(vacancy.team_id));
-    AiManager* best = nullptr;
-    float best_score = 0.0f;
-    for (AiManager& manager : managers)
-    {
-      if (manager.team_id != FREE_AGENTS_TEAM_ID) continue;
-      const auto noise = static_cast<float>(uniform(
-          *gamedata, dayOrdinal(date), mixHash(vacancy.team_id, manager.id)));
-      const float score = -std::abs(manager.reputation - target) +
-                          0.2f * manager.ability + 6.0f * noise;
-      if (!best || score > best_score)
-      {
-        best = &manager;
-        best_score = score;
-      }
-    }
+    AiManager* best = bestCandidate(vacancy, date, managed_team_id);
     if (!best) continue;
+    const TeamID former = best->team_id;
+    if (former != FREE_AGENTS_TEAM_ID)
+    {
+      const ManagerContract& left = best->contract;
+      payCompensation(former, vacancy.team_id, left.release_compensation, date);
+      payFromClub(former, left.terms.win_bonus * left.terms.unpaid_wins, date);
+      bereft.push_back(former);
+    }
     best->team_id = vacancy.team_id;
+    best->contract = aiContract(*best, vacancy.team_id, date);
     best->appointed = date;
     best->matches = 0;
     best->confidence = INITIAL_CONFIDENCE;
@@ -1421,7 +1560,17 @@ void ManagerCareer::fillVacancies(const GameDateValue& date,
             false});
     else if (const auto team = gamedata->getTeam(vacancy.team_id),
              own = gamedata->getTeam(managed_team_id);
-             team && own &&
+             former != FREE_AGENTS_TEAM_ID && team && own &&
+             (team->get().getLeagueId() == own->get().getLeagueId() ||
+              applicationChance(former) >= 0.25f))
+      post(inbox, date,
+           {InboxCategory::General,
+            "INBOX_MANAGER_APPOINTED_TITLE",
+            "INBOX_MANAGER_LURED_BODY",
+            {best->name(), clubName(vacancy.team_id), clubName(former)},
+            vacancy.team_id,
+            true});
+    else if (team && own &&
              team->get().getLeagueId() == own->get().getLeagueId())
       post(inbox, date,
            {InboxCategory::General,
@@ -1438,6 +1587,7 @@ void ManagerCareer::fillVacancies(const GameDateValue& date,
                 { return std::ranges::contains(filled, application.team_id); });
   std::erase_if(offers, [&filled](const JobOffer& offer)
                 { return std::ranges::contains(filled, offer.team_id); });
+  for (const TeamID club : bereft) openVacancy(club, date);
   topUpFreePool(date);
 }
 
@@ -1459,33 +1609,17 @@ CareerDayEvents ManagerCareer::onDayAdvanced(const GameDateValue& date,
                   return application.stage == ApplicationStage::Rejected &&
                          daysBetween(application.respond_date, date) > 30;
                 });
+  refreshObjectives(date, managed_team_id, board_expected_position);
   processApplications(date, inbox, events);
   fillVacancies(date, managed_team_id, inbox, events);
+  reviewRenewal(date, managed_team_id, board_confidence, inbox);
 
   if (isEmployed())
   {
-    // Head coaching counts towards the next licence; a manager working
-    // above his licence is enrolled on the course and progresses faster.
-    const auto level = std::to_underlying(profile.licence);
-    if (level < LICENCE_DAYS.size())
-    {
-      const bool on_course =
-          profile.licence < requiredLicence(clubReputation(profile.club),
-                                            leagueTier(profile.club));
-      profile.licence_days = static_cast<std::uint16_t>(profile.licence_days +
-                                                        (on_course ? 2 : 1));
-      if (profile.licence_days >= LICENCE_DAYS[level])
-      {
-        profile.licence_days = 0;
-        profile.licence = static_cast<CoachingLicence>(level + 1);
-        post(inbox, date,
-             {InboxCategory::General,
-              "INBOX_LICENCE_TITLE",
-              "INBOX_LICENCE_BODY",
-              {std::string("@") + licenceKey(profile.licence)},
-              FREE_AGENTS_TEAM_ID});
-      }
-    }
+    // Coaching is experience for the next licence, which is only earned by
+    // passing a course (BoardRequests).
+    profile.licence_days = static_cast<std::uint16_t>(
+        std::min<int>(profile.licence_days + 1, MAX_LICENCE_EXPERIENCE));
   }
 
   const std::size_t offers_before = offers.size();
@@ -1665,23 +1799,33 @@ void ManagerCareer::monthlyManagerReview(
   profile.reputation = std::clamp(
       profile.reputation + 0.25f * margin * tier_weight, 1.0f, 99.0f);
 
-  // Overachieving: a bigger club asks permission to speak to him.
-  if (board_confidence < 70.0f || position > target - 2) return;
-  if (uniform(*gamedata, dayOrdinal(date), 0x504F'4143ULL) >= 0.35) return;
+  // Overachieving, a bigger club asks permission to speak to him; a manager
+  // who delivers what was asked is on the list of clubs with a vacancy, the
+  // more so once his contract runs down.
+  const bool overachieving =
+      board_confidence >= 70.0f && position <= target - 2;
+  const bool valued =
+      board_confidence >= VALUED_CONFIDENCE && position <= target;
+  if (!overachieving && !valued) return;
+  double chance = overachieving ? APPROACH_OVERACHIEVING : APPROACH_VALUED;
+  if (daysBetween(date, profile.contract.expires) < 365)
+    chance += APPROACH_FINAL_YEAR;
+  if (uniform(*gamedata, dayOrdinal(date), 0x504F'4143ULL) >= chance) return;
   const std::uint8_t own = clubReputation(managed_team_id);
   TeamID pick = FREE_AGENTS_TEAM_ID;
-  const auto fits = [this, own](TeamID team_id)
+  const float reach = overachieving ? 20.0f : 10.0f;
+  const auto fits = [this, own, reach](TeamID team_id)
   {
     const std::uint8_t reputation = clubReputation(team_id);
-    return reputation > own + 3 &&
-           static_cast<float>(reputation) <= profile.reputation + 20.0f;
+    return reputation > own + 3 && !findOfferFrom(team_id) &&
+           static_cast<float>(reputation) <= profile.reputation + reach;
   };
   for (const Vacancy& vacancy : vacancies)
     if (fits(vacancy.team_id) &&
         (pick == FREE_AGENTS_TEAM_ID ||
          clubReputation(vacancy.team_id) > clubReputation(pick)))
       pick = vacancy.team_id;
-  if (pick == FREE_AGENTS_TEAM_ID)
+  if (pick == FREE_AGENTS_TEAM_ID && overachieving)
   {
     // A club whose board has lost faith in its manager makes the change.
     for (AiManager& manager : managers)
@@ -1710,6 +1854,8 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
                                                   int other, float earned,
                                                   float expected)
   {
+    const TeamID opponent =
+        team_id == match.home_team ? match.away_team : match.home_team;
     if (team_id != match.managed_team || !isEmployed() ||
         profile.club != team_id)
       return false;
@@ -1723,6 +1869,13 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
       else
         ++stint->lost;
     }
+    recordOpponent(opponent, own, other);
+    if (own > other)
+    {
+      const std::int64_t bonus = profile.contract.terms.win_bonus;
+      payFromClub(team_id, bonus, match.date);
+      profile.career_earnings += bonus;
+    }
     profile.reputation = std::clamp(
         profile.reputation + 0.06f * (earned - expected), 1.0f, 99.0f);
     return true;
@@ -1730,10 +1883,11 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
   const auto updateAiResult =
       [this, &match](TeamID team_id, float earned, float expected)
   {
-    if (!match.league_match) return;
     for (AiManager& manager : managers)
     {
       if (manager.team_id != team_id) continue;
+      if (earned > 1.0f) ++manager.contract.terms.unpaid_wins;
+      if (!match.league_match) break;
       manager.confidence =
           updateConfidence(manager.confidence, manager.form, earned, expected);
       manager.reputation = std::clamp(
@@ -1757,9 +1911,12 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
 
 void ManagerCareer::reviewAiManagersAtSeasonEnd(
     const GameDateValue& date, TeamID managed_team_id,
-    const PositionProvider& positions, Inbox& inbox)
+    const PositionProvider& positions,
+    std::span<const SeasonHistoryEntry> finished, Inbox& inbox)
 {
   if (!positions) return;
+  const std::uint16_t start_year =
+      SeasonCalendar::seasonStartYear(addDays(date, -1));
   for (AiManager& manager : managers)
   {
     if (manager.team_id == FREE_AGENTS_TEAM_ID ||
@@ -1767,6 +1924,8 @@ void ManagerCareer::reviewAiManagersAtSeasonEnd(
       continue;
     const auto team = gamedata->getTeam(manager.team_id);
     if (!team) continue;
+    payAiSeasonBonuses(manager, positions(manager.team_id), finished,
+                       start_year, date);
     const auto league = gamedata->getLeague(team->get().getLeagueId());
     const int league_size =
         league ? static_cast<int>(league->get().getTeamIDs().size()) : 20;
@@ -1782,6 +1941,9 @@ void ManagerCareer::reviewAiManagersAtSeasonEnd(
     if (uniform(*gamedata, dayOrdinal(date), mixHash(manager.team_id, 15)) <
         static_cast<double>(chance))
       dismissAi(manager, date, inbox, managed_team_id);
+    else if (!(date < manager.contract.expires))
+      // The board keeps him: a new contract at the going rate.
+      manager.contract = aiContract(manager, manager.team_id, date);
   }
 }
 
@@ -1853,7 +2015,8 @@ bool ManagerCareer::onSeasonEnd(const GameDateValue& date,
   const auto start_year = static_cast<std::uint16_t>(
       last_day.month >= 7 ? last_day.year : last_day.year - 1);
 
-  reviewAiManagersAtSeasonEnd(date, managed_team_id, positions, inbox);
+  reviewAiManagersAtSeasonEnd(date, managed_team_id, positions, finished,
+                              inbox);
   ageManagersAtSeasonEnd(date);
 
   if (!profile.exists) return false;
@@ -1878,17 +2041,33 @@ bool ManagerCareer::onSeasonEnd(const GameDateValue& date,
   ++profile.seasons_managed;
 
   const std::uint8_t tier = leagueTier(club);
+  const ManagerStint* stint = currentStint();
+  const int trophies_before = stint ? stint->trophies : 0;
   const float delta = applySeasonHonours(line, finished, start_year);
   profile.reputation = std::clamp(profile.reputation + delta, 1.0f, 99.0f);
+  paySeasonBonuses(line.position, stint ? stint->trophies - trophies_before : 0,
+                   start_year, date, inbox);
 
   if (date < profile.contract.expires) return false;
-  if (board_confidence < 35.0f) return true;
+  // He turned the board's proposal down, or it does not want to go on.
+  if (board_confidence < 35.0f || renewal.turned_down) return true;
   // A content board renews for two more seasons at the going rate.
   profile.contract.weekly_wage =
       std::max(profile.contract.weekly_wage,
                offerWage(clubReputation(club), profile.reputation, tier));
   profile.contract.expires = seasonEnd(date, 2);
-  profile.contract.release_compensation = profile.contract.weekly_wage * 52;
+  profile.contract.release_compensation =
+      ManagerContractModel::standardRelease(profile.contract.weekly_wage, 2);
+  {
+    // Bonuses follow the new wage; July sets the next objective.
+    const ManagerContractTerms running = profile.contract.terms;
+    profile.contract.terms =
+        ManagerContractModel::standardTerms(profile.contract.weekly_wage);
+    profile.contract.terms.objective = running.objective;
+    profile.contract.terms.objective_position = running.objective_position;
+    profile.contract.terms.objective_season = running.objective_season;
+  }
+  renewal = ContractRenewal{};
   post(inbox, date,
        {InboxCategory::Board,
         "INBOX_MANAGER_RENEWED_TITLE",
@@ -1898,7 +2077,518 @@ bool ManagerCareer::onSeasonEnd(const GameDateValue& date,
   return false;
 }
 
+// ---- Contracts --------------------------------------------------------------
+
+void ManagerCareer::payFromClub(TeamID club, std::int64_t amount,
+                                const GameDateValue& date)
+{
+  if (amount <= 0 || club == FREE_AGENTS_TEAM_ID) return;
+  if (const auto team = gamedata->getTeam(club))
+    team->get().getFinances().record(date, FinanceCategory::Staff, -amount);
+}
+
+int ManagerCareer::expectedFinish(TeamID team_id, int& league_size) const
+{
+  league_size = 0;
+  const auto team = gamedata->getTeam(team_id);
+  const auto league =
+      team ? gamedata->getLeague(team->get().getLeagueId()) : std::nullopt;
+  if (!league) return 0;
+  const auto wages = [this](const Team& club)
+  { return club.getFinances().getCurrentWageSpending(*gamedata, club); };
+  const std::int64_t own = wages(team->get());
+  int rank = 1;
+  for (const TeamID other_id : league->get().getTeamIDs())
+  {
+    const auto other = gamedata->getTeam(other_id);
+    if (!other) continue;
+    ++league_size;
+    if (other_id == team_id) continue;
+    // Equal bills rank the higher id first, as the board does.
+    const std::int64_t bill = wages(other->get());
+    if (bill > own || (bill == own && other_id > team_id)) ++rank;
+  }
+  return rank;
+}
+
+int ManagerCareer::reputationFinish(TeamID team_id, int& league_size) const
+{
+  league_size = 0;
+  const auto team = gamedata->getTeam(team_id);
+  const auto league =
+      team ? gamedata->getLeague(team->get().getLeagueId()) : std::nullopt;
+  if (!league) return 0;
+  int rank = 1;
+  for (const TeamID other_id : league->get().getTeamIDs())
+  {
+    ++league_size;
+    if (clubReputation(other_id) > team->get().getReputation()) ++rank;
+  }
+  return rank;
+}
+
+ManagerContract ManagerCareer::aiContract(const AiManager& manager,
+                                          TeamID team_id,
+                                          const GameDateValue& date) const
+{
+  ManagerContract contract;
+  contract.weekly_wage = offerWage(clubReputation(team_id), manager.reputation,
+                                   leagueTier(team_id));
+  const int years =
+      1 + static_cast<int>(uniform(*gamedata, dayOrdinal(date),
+                                   mixHash(manager.id, CONTRACT_SALT)) *
+                           AI_CONTRACT_MAX_YEARS);
+  contract.start = date;
+  contract.expires = seasonEnd(date, years);
+  contract.release_compensation = ManagerContractModel::standardRelease(
+      contract.weekly_wage, static_cast<std::uint8_t>(years));
+  contract.terms = ManagerContractModel::standardTerms(contract.weekly_wage);
+  int league_size = 0;
+  if (const int expected = reputationFinish(team_id, league_size); expected > 0)
+    ManagerContractModel::setObjective(contract.terms, expected, league_size,
+                                       SeasonCalendar::seasonStartYear(date));
+  return contract;
+}
+
+void ManagerCareer::completeContracts(const GameDateValue& date)
+{
+  for (AiManager& manager : managers)
+  {
+    if (manager.team_id == FREE_AGENTS_TEAM_ID ||
+        manager.contract.weekly_wage > 0)
+      continue;
+    const GameDateValue appointed = manager.appointed;
+    manager.contract = aiContract(manager, manager.team_id, date);
+    manager.contract.start = appointed;
+  }
+  if (!isEmployed() || profile.contract.terms.win_bonus > 0) return;
+  ManagerContractTerms& terms = profile.contract.terms;
+  terms = ManagerContractModel::standardTerms(profile.contract.weekly_wage);
+  int league_size = 0;
+  if (const int expected = expectedFinish(profile.club, league_size);
+      expected > 0)
+    ManagerContractModel::setObjective(terms, expected, league_size,
+                                       SeasonCalendar::seasonStartYear(date));
+}
+
+void ManagerCareer::refreshObjectives(const GameDateValue& date,
+                                      TeamID managed_team_id,
+                                      int board_expected_position)
+{
+  // On 1 July the finished season is still to be judged.
+  if (date.month == 7 && date.day == 1) return;
+  const std::uint16_t season = SeasonCalendar::seasonStartYear(date);
+  for (AiManager& manager : managers)
+  {
+    if (manager.team_id == FREE_AGENTS_TEAM_ID ||
+        manager.contract.terms.objective_season == season)
+      continue;
+    int league_size = 0;
+    if (const int expected = reputationFinish(manager.team_id, league_size);
+        expected > 0)
+      ManagerContractModel::setObjective(manager.contract.terms, expected,
+                                         league_size, season);
+  }
+  if (!isEmployed() || profile.club != managed_team_id ||
+      profile.contract.terms.objective_season == season)
+    return;
+  int league_size = 0;
+  int expected = expectedFinish(profile.club, league_size);
+  if (board_expected_position > 0) expected = board_expected_position;
+  if (expected > 0)
+    ManagerContractModel::setObjective(profile.contract.terms, expected,
+                                       league_size, season);
+}
+
+void ManagerCareer::openRenewal(const GameDateValue& date,
+                                float board_confidence, bool requested)
+{
+  const std::int64_t going_rate =
+      offerWage(clubReputation(profile.club), profile.reputation,
+                leagueTier(profile.club));
+  renewal = ManagerContractModel::renewalProposal(
+      profile.contract, going_rate, board_confidence, date, requested);
+  // A new contract always lasts longer than the running one.
+  const int seasons_left =
+      profile.contract.expires.year - seasonEnd(date, 1).year + 1;
+  ContractTalk& talk = renewal.talk;
+  const int years =
+      std::clamp(std::max(static_cast<int>(talk.years), seasons_left + 1), 1,
+                 static_cast<int>(ManagerContractModel::MAX_YEARS));
+  talk.years = static_cast<std::uint8_t>(years);
+  talk.max_years = static_cast<std::uint8_t>(
+      std::min(years + 1, static_cast<int>(ManagerContractModel::MAX_YEARS)));
+  talk.release_compensation =
+      ManagerContractModel::standardRelease(talk.weekly_wage, talk.years);
+}
+
+RenewalAnswer ManagerCareer::requestRenewal(const GameDateValue& date,
+                                            float board_confidence)
+{
+  using enum RenewalAnswer;
+  if (!isEmployed()) return NoJob;
+  if (renewal.active) return AlreadyOpen;
+  if (daysBetween(profile.contract.start, date) <
+      ManagerContractModel::RENEWAL_MIN_CONTRACT_DAYS)
+    return SignedRecently;
+  if (dayOrdinal(date) < renewal.next_talks_day) return Cooldown;
+  if (board_confidence < ManagerContractModel::RENEWAL_MIN_CONFIDENCE)
+    return NotConvinced;
+  openRenewal(date, board_confidence, true);
+  return Opened;
+}
+
+OfferReply ManagerCareer::negotiateRenewal(const ContractDemand& demand,
+                                           const GameDateValue& date)
+{
+  if (!isEmployed() || !renewal.active || renewal.expires < date)
+    return OfferReply::Withdrawn;
+  const OfferReply reply =
+      ManagerContractModel::answerDemand(renewal.talk, demand);
+  if (reply == OfferReply::Withdrawn)
+  {
+    renewal = ContractRenewal{};
+    renewal.next_talks_day =
+        dayOrdinal(date) + ManagerContractModel::RENEWAL_COOLDOWN_DAYS;
+  }
+  return reply;
+}
+
+bool ManagerCareer::acceptRenewal(const GameDateValue& date, Inbox& inbox)
+{
+  if (!isEmployed() || !renewal.active || renewal.expires < date) return false;
+  ManagerContract& contract = profile.contract;
+  contract.weekly_wage = renewal.talk.weekly_wage;
+  if (const GameDateValue expires = seasonEnd(date, renewal.talk.years);
+      contract.expires < expires)
+    contract.expires = expires;
+  contract.release_compensation = renewal.talk.release_compensation;
+  // The objective stays the one the board set for this season.
+  const ManagerContractTerms running = contract.terms;
+  contract.terms =
+      ManagerContractModel::standardTerms(renewal.talk.weekly_wage);
+  contract.terms.objective = running.objective;
+  contract.terms.objective_position = running.objective_position;
+  contract.terms.objective_season = running.objective_season;
+  contract.terms.objective_bonus = renewal.talk.objective_bonus;
+  renewal = ContractRenewal{};
+  renewal.next_talks_day =
+      dayOrdinal(date) + ManagerContractModel::RENEWAL_MIN_CONTRACT_DAYS;
+  post(inbox, date,
+       {InboxCategory::Board,
+        "INBOX_MANAGER_RENEWED_TITLE",
+        "INBOX_CONTRACT_SIGNED_BODY",
+        {clubName(profile.club), formatMoney(contract.weekly_wage),
+         contract.expires.toString()},
+        profile.club});
+  return true;
+}
+
+bool ManagerCareer::declineRenewal(const GameDateValue& date)
+{
+  if (!renewal.active) return false;
+  renewal = ContractRenewal{};
+  renewal.turned_down = true;
+  renewal.next_talks_day =
+      dayOrdinal(date) + ManagerContractModel::RENEWAL_COOLDOWN_DAYS;
+  return true;
+}
+
+void ManagerCareer::reviewRenewal(const GameDateValue& date,
+                                  TeamID managed_team_id,
+                                  float board_confidence, Inbox& inbox)
+{
+  if (!isEmployed() || profile.club != managed_team_id) return;
+  if (renewal.active && renewal.expires < date)
+  {
+    renewal = ContractRenewal{};
+    renewal.next_talks_day =
+        dayOrdinal(date) + ManagerContractModel::RENEWAL_COOLDOWN_DAYS;
+    post(inbox, date,
+         {InboxCategory::Board,
+          "INBOX_RENEWAL_LAPSED_TITLE",
+          "INBOX_RENEWAL_LAPSED_BODY",
+          {clubName(profile.club)},
+          profile.club});
+    return;
+  }
+  // In the last months of a contract a content board makes the first move.
+  if (date.day != 1 || renewal.active || renewal.turned_down ||
+      dayOrdinal(date) < renewal.next_talks_day ||
+      board_confidence < ManagerContractModel::RENEWAL_OFFER_CONFIDENCE)
+    return;
+  const int weeks = ManagerContractModel::weeksLeft(profile.contract, date);
+  if (weeks == 0 || weeks > RENEWAL_REVIEW_WEEKS) return;
+  openRenewal(date, board_confidence, false);
+  post(inbox, date,
+       {InboxCategory::Board,
+        "INBOX_RENEWAL_OFFER_TITLE",
+        "INBOX_RENEWAL_OFFER_BODY",
+        {clubName(profile.club), formatMoney(renewal.talk.weekly_wage),
+         std::to_string(renewal.talk.years), renewal.expires.toString()},
+        profile.club});
+}
+
+std::int64_t ManagerCareer::resignationCost(const GameDateValue& date) const
+{
+  if (!isEmployed()) return 0;
+  return std::clamp<std::int64_t>(
+      ManagerContractModel::resignationCompensation(profile.contract, date), 0,
+      std::max<std::int64_t>(profile.career_earnings, 0));
+}
+
+void ManagerCareer::receiveCompensation(TeamID club, std::int64_t amount,
+                                        const GameDateValue& date)
+{
+  if (amount <= 0 || club == FREE_AGENTS_TEAM_ID) return;
+  if (const auto team = gamedata->getTeam(club))
+    team->get().getFinances().record(date, FinanceCategory::Staff, amount);
+}
+
+void ManagerCareer::payAiSeasonBonuses(
+    AiManager& manager, int position,
+    std::span<const SeasonHistoryEntry> finished, std::uint16_t start_year,
+    const GameDateValue& date)
+{
+  ManagerContractTerms& terms = manager.contract.terms;
+  std::int64_t total = terms.win_bonus * terms.unpaid_wins;
+  terms.unpaid_wins = 0;
+  if (ManagerContractModel::objectiveMet(terms, position, start_year))
+    total +=
+        ManagerContractModel::objectivePayout(manager.contract, start_year);
+  const auto trophies = std::ranges::count_if(
+      finished,
+      [club = manager.team_id](const SeasonHistoryEntry& entry)
+      {
+        return entry.champion_id == club &&
+               (entry.competition_type == MatchType::LEAGUE ||
+                entry.competition_type == MatchType::CUP);
+      });
+  total += terms.trophy_bonus * static_cast<std::int64_t>(trophies);
+  payFromClub(manager.team_id, total, date);
+}
+
+void ManagerCareer::paySeasonBonuses(int position, int trophies,
+                                     std::uint16_t start_year,
+                                     const GameDateValue& date, Inbox& inbox)
+{
+  const ManagerContract& contract = profile.contract;
+  const bool met =
+      ManagerContractModel::objectiveMet(contract.terms, position, start_year);
+  std::int64_t total = contract.terms.trophy_bonus * trophies;
+  if (met) total += ManagerContractModel::objectivePayout(contract, start_year);
+  if (total <= 0) return;
+  payFromClub(profile.club, total, date);
+  profile.career_earnings += total;
+  post(inbox, date,
+       {InboxCategory::Board,
+        "INBOX_CONTRACT_BONUS_TITLE",
+        met ? "INBOX_CONTRACT_BONUS_BODY" : "INBOX_CONTRACT_TROPHY_BODY",
+        {clubName(profile.club), formatMoney(total)},
+        profile.club});
+}
+
+AiManager* ManagerCareer::bestCandidate(const Vacancy& vacancy,
+                                        const GameDateValue& date,
+                                        TeamID managed_team_id)
+{
+  const TeamID club = vacancy.team_id;
+  const auto target = static_cast<float>(clubReputation(club));
+  const auto team = gamedata->getTeam(club);
+  const std::int64_t cash =
+      team ? team->get().getFinances().getBalance() : std::int64_t{0};
+  // Most boards look at coaches out of work; some go for another club's.
+  const bool lures = uniform(*gamedata, dayOrdinal(date),
+                             mixHash(club, POACH_SALT)) < POACH_CHANCE;
+  const auto available = [&](const AiManager& manager)
+  {
+    if (manager.team_id == FREE_AGENTS_TEAM_ID) return true;
+    return lures && manager.team_id != managed_team_id &&
+           manager.matches >= POACH_MIN_MATCHES &&
+           manager.confidence >= POACH_MIN_CONFIDENCE &&
+           static_cast<float>(clubReputation(manager.team_id)) + POACH_STEP <=
+               target &&
+           manager.contract.release_compensation <= cash / POACH_CASH_DIVISOR;
+  };
+  AiManager* best = nullptr;
+  float best_score = 0.0f;
+  for (AiManager& manager : managers)
+  {
+    if (!available(manager)) continue;
+    const auto noise = static_cast<float>(
+        uniform(*gamedata, dayOrdinal(date), mixHash(club, manager.id)));
+    const float score = -std::abs(manager.reputation - target) +
+                        0.2f * manager.ability + 6.0f * noise;
+    if (!best || score > best_score)
+    {
+      best = &manager;
+      best_score = score;
+    }
+  }
+  return best;
+}
+
 // ---- Persistence -----------------------------------------------------------
+
+void ManagerCareer::loadContracts(const DatabaseConnection& db)
+{
+  forEachRow(
+      db,
+      "SELECT owner_id, weekly_wage, start_date, expires, "
+      "release_compensation, objective, objective_position, "
+      "objective_season, objective_bonus, win_bonus, trophy_bonus, "
+      "severance_weeks, unpaid_wins FROM ManagerContracts ORDER BY owner_id;",
+      [this](sqlite3_stmt* stmt)
+      {
+        const auto owner = columnAs<std::uint32_t>(stmt, 0);
+        const ManagerContractTerms terms = readTerms(stmt, 5);
+        if (owner == HUMAN_CONTRACT_ID)
+        {
+          // Wage, length and clause live in the profile.
+          if (isEmployed()) profile.contract.terms = terms;
+          return;
+        }
+        const auto manager = std::ranges::find(managers, owner, &AiManager::id);
+        if (manager == managers.end()) return;
+        manager->contract.weekly_wage = sqlite3_column_int64(stmt, 1);
+        manager->contract.start = columnDate(stmt, 2);
+        manager->contract.expires = columnDate(stmt, 3);
+        manager->contract.release_compensation = sqlite3_column_int64(stmt, 4);
+        manager->contract.terms = terms;
+      });
+  forEachRow(
+      db,
+      "SELECT offer_id, objective, objective_position, objective_season, "
+      "objective_bonus, win_bonus, trophy_bonus, severance_weeks, "
+      "unpaid_wins FROM ManagerOfferTerms ORDER BY offer_id;",
+      [this](sqlite3_stmt* stmt)
+      {
+        const auto offer = std::ranges::find(
+            offers, columnAs<std::uint32_t>(stmt, 0), &JobOffer::id);
+        if (offer != offers.end()) offer->terms = readTerms(stmt, 1);
+      });
+  // Offers of saves from before the bonuses: the usual ones.
+  for (JobOffer& offer : offers)
+    if (offer.terms.win_bonus == 0)
+      offer.terms = ManagerContractModel::standardTerms(offer.weekly_wage);
+  forEachRow(db,
+             "SELECT active, requested, expires, weekly_wage, years, "
+             "release_compensation, objective_bonus, max_wage, max_years, "
+             "rounds_left, next_talks_day, turned_down FROM ManagerRenewal "
+             "WHERE id = 1;",
+             [this](sqlite3_stmt* stmt)
+             {
+               if (!isEmployed()) return;
+               renewal.active = sqlite3_column_int(stmt, 0) != 0;
+               renewal.requested = sqlite3_column_int(stmt, 1) != 0;
+               renewal.expires = columnDate(stmt, 2);
+               renewal.talk.weekly_wage = sqlite3_column_int64(stmt, 3);
+               renewal.talk.years = columnAs<std::uint8_t>(stmt, 4);
+               renewal.talk.release_compensation =
+                   sqlite3_column_int64(stmt, 5);
+               renewal.talk.objective_bonus = sqlite3_column_int64(stmt, 6);
+               renewal.talk.max_wage = sqlite3_column_int64(stmt, 7);
+               renewal.talk.max_years = columnAs<std::uint8_t>(stmt, 8);
+               renewal.talk.rounds_left = columnAs<std::uint8_t>(stmt, 9);
+               renewal.next_talks_day = sqlite3_column_int(stmt, 10);
+               renewal.turned_down = sqlite3_column_int(stmt, 11) != 0;
+             });
+  forEachRow(db,
+             "SELECT team_id, club_name, played, won, drawn, lost, goals_for, "
+             "goals_against FROM ManagerOpponents ORDER BY seq;",
+             [this](sqlite3_stmt* stmt)
+             {
+               ManagerOpponentRecord record;
+               record.team_id = columnAs<TeamID>(stmt, 0);
+               record.club_name = columnText(stmt, 1);
+               record.played = columnAs<std::uint16_t>(stmt, 2);
+               record.won = columnAs<std::uint16_t>(stmt, 3);
+               record.drawn = columnAs<std::uint16_t>(stmt, 4);
+               record.lost = columnAs<std::uint16_t>(stmt, 5);
+               record.goals_for = columnAs<std::uint16_t>(stmt, 6);
+               record.goals_against = columnAs<std::uint16_t>(stmt, 7);
+               opponents.emplace_back(std::move(record));
+             });
+}
+
+void ManagerCareer::saveContracts(const DatabaseConnection& db) const
+{
+  struct Row
+  {
+    std::uint32_t owner = HUMAN_CONTRACT_ID;
+    const ManagerContract* contract = nullptr;
+  };
+  std::vector<Row> rows;
+  if (isEmployed()) rows.push_back({HUMAN_CONTRACT_ID, &profile.contract});
+  for (const AiManager& manager : managers)
+    if (manager.team_id != FREE_AGENTS_TEAM_ID)
+      rows.push_back({manager.id, &manager.contract});
+  insertAll(db,
+            "INSERT INTO ManagerContracts (owner_id, weekly_wage, start_date, "
+            "expires, release_compensation, objective, objective_position, "
+            "objective_season, objective_bonus, win_bonus, trophy_bonus, "
+            "severance_weeks, unpaid_wins) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+            rows,
+            [](sqlite3_stmt* row, const Row& item)
+            {
+              sqlite3_bind_int64(row, 1, item.owner);
+              sqlite3_bind_int64(row, 2, item.contract->weekly_wage);
+              bindDate(row, 3, item.contract->start);
+              bindDate(row, 4, item.contract->expires);
+              sqlite3_bind_int64(row, 5, item.contract->release_compensation);
+              bindTerms(row, 6, item.contract->terms);
+            });
+  insertAll(db,
+            "INSERT INTO ManagerOfferTerms (offer_id, objective, "
+            "objective_position, objective_season, objective_bonus, "
+            "win_bonus, trophy_bonus, severance_weeks, unpaid_wins) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
+            offers,
+            [](sqlite3_stmt* row, const JobOffer& offer)
+            {
+              sqlite3_bind_int64(row, 1, offer.id);
+              bindTerms(row, 2, offer.terms);
+            });
+  if (isEmployed())
+  {
+    sqlite3_stmt* stmt = db.prepareStatement(
+        "INSERT INTO ManagerRenewal (id, active, requested, expires, "
+        "weekly_wage, years, release_compensation, objective_bonus, "
+        "max_wage, max_years, rounds_left, next_talks_day, turned_down) "
+        "VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+    sqlite3_bind_int(stmt, 1, renewal.active ? 1 : 0);
+    sqlite3_bind_int(stmt, 2, renewal.requested ? 1 : 0);
+    bindDate(stmt, 3, renewal.expires);
+    sqlite3_bind_int64(stmt, 4, renewal.talk.weekly_wage);
+    sqlite3_bind_int(stmt, 5, renewal.talk.years);
+    sqlite3_bind_int64(stmt, 6, renewal.talk.release_compensation);
+    sqlite3_bind_int64(stmt, 7, renewal.talk.objective_bonus);
+    sqlite3_bind_int64(stmt, 8, renewal.talk.max_wage);
+    sqlite3_bind_int(stmt, 9, renewal.talk.max_years);
+    sqlite3_bind_int(stmt, 10, renewal.talk.rounds_left);
+    sqlite3_bind_int(stmt, 11, renewal.next_talks_day);
+    sqlite3_bind_int(stmt, 12, renewal.turned_down ? 1 : 0);
+    db.executeStep(stmt);
+    sqlite3_finalize(stmt);
+  }
+  insertAll(db,
+            "INSERT INTO ManagerOpponents (team_id, club_name, played, won, "
+            "drawn, lost, goals_for, goals_against) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+            opponents,
+            [](sqlite3_stmt* row, const ManagerOpponentRecord& record)
+            {
+              sqlite3_bind_int(row, 1, record.team_id);
+              bindText(row, 2, record.club_name);
+              sqlite3_bind_int(row, 3, record.played);
+              sqlite3_bind_int(row, 4, record.won);
+              sqlite3_bind_int(row, 5, record.drawn);
+              sqlite3_bind_int(row, 6, record.lost);
+              sqlite3_bind_int(row, 7, record.goals_for);
+              sqlite3_bind_int(row, 8, record.goals_against);
+            });
+}
 
 void ManagerCareer::load(const std::shared_ptr<DatabaseConnection>& db_conn)
 {
@@ -1911,6 +2601,8 @@ void ManagerCareer::load(const std::shared_ptr<DatabaseConnection>& db_conn)
   vacancies.clear();
   applications.clear();
   offers.clear();
+  opponents.clear();
+  renewal = ContractRenewal{};
   next_manager_id = 1;
   next_offer_id = 1;
   forEachRow(db,
@@ -2033,6 +2725,7 @@ void ManagerCareer::load(const std::shared_ptr<DatabaseConnection>& db_conn)
         next_offer_id = std::max(next_offer_id, offer.id + 1);
         offers.emplace_back(std::move(offer));
       });
+  loadContracts(db);
 }
 
 void ManagerCareer::save(
@@ -2042,7 +2735,8 @@ void ManagerCareer::save(
   for (const char* table :
        {"ManagerMarketState", "ManagerProfile", "ManagerStints",
         "ManagerSeasons", "ManagerAwards", "AiManagers", "ManagerVacancies",
-        "ManagerApplications", "ManagerJobOffers"})
+        "ManagerApplications", "ManagerJobOffers", "ManagerContracts",
+        "ManagerOfferTerms", "ManagerRenewal", "ManagerOpponents"})
   {
     sqlite3_exec(db.getRaw(),
                  (std::string("DELETE FROM ") + table + ";").c_str(), nullptr,
@@ -2195,4 +2889,5 @@ void ManagerCareer::save(
               sqlite3_bind_int(row, 11, offer.unsolicited ? 1 : 0);
               sqlite3_bind_int64(row, 12, offer.compensation);
             });
+  saveContracts(db);
 }

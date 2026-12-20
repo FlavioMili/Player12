@@ -3209,11 +3209,12 @@ int64_t GameController::getScoutAssignmentCost(ScoutTargetKind kind,
 ScoutAssignError GameController::startScoutAssignment(uint32_t scout_id,
                                                       ScoutTargetKind kind,
                                                       uint32_t target_id,
-                                                      uint16_t days)
+                                                      uint16_t days,
+                                                      const ScoutBrief& brief)
 {
   if (!game) return ScoutAssignError::NoTeam;
   return game->getWorld().getScouting().startAssignment(
-      game->getCurrentDate(), scout_id, kind, target_id, days);
+      game->getCurrentDate(), scout_id, kind, target_id, days, brief);
 }
 
 bool GameController::cancelScoutAssignment(uint32_t assignment_id)
@@ -3752,9 +3753,11 @@ GameController::StaffActionResult GameController::hireStaff(StaffID staff_id,
   const uint32_t wage = StaffModel::marketWage(*member);
   if (team->get().getFinances().getBalance() < 12 * static_cast<int64_t>(wage))
     return CannotAfford;
+  if (!staffBudgetAllows(wage)) return OverStaffBudget;
   member->team_id = team_id;
   member->wage = wage;
   member->contract_years = years;
+  member->resetPost();
   roster.invalidate();
   return Ok;
 }
@@ -3775,6 +3778,10 @@ GameController::StaffActionResult GameController::releaseStaff(StaffID staff_id)
   member->team_id = FREE_AGENTS_TEAM_ID;
   member->contract_years = 0;
   member->wage = StaffModel::marketWage(*member);
+  member->resetPost();
+  std::erase_if(roster.mutableApproaches(),
+                [staff_id](const StaffApproach& approach)
+                { return approach.staff_id == staff_id; });
   roster.invalidate();
   return Ok;
 }

@@ -23,6 +23,7 @@
 class DatabaseConnection;
 class GameData;
 class Inbox;
+class Team;
 
 /** @brief A facility project approved by the board. */
 struct FacilityProject
@@ -61,6 +62,14 @@ class FacilityProjects
   /** Quote for a club today (seats only matter for stadiums). */
   ProjectQuote quote(const GameData& gamedata, TeamID team_id,
                      FacilityProjectType type, std::uint32_t seats = 0) const;
+
+  /** Expected yearly income of a club (scales project costs). */
+  static double seasonIncome(const GameData& gamedata, const Team& team);
+
+  /** What the board would answer today at @p confidence, without asking. */
+  ProjectVerdict review(const GameData& gamedata, float confidence,
+                        TeamID team_id, FacilityProjectType type,
+                        std::uint32_t seats, const GameDateValue& today) const;
 
   /**
    * Asks the board; on approval the project starts today and the deposit is

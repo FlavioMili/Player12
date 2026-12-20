@@ -149,8 +149,12 @@ float coachingFor(const TeamTrainingPlan& plan, const StaffEffects& effects,
         quality = effects.coaching_defending;
         break;
       case Tactical:
-      case MatchPrep:
         quality = effects.coaching_tactical;
+        break;
+      case MatchPrep:
+        // The session before a match rehearses shape and set pieces.
+        quality =
+            0.5f * (effects.coaching_tactical + effects.coaching_set_pieces);
         break;
       case Rest:
       case Recovery:

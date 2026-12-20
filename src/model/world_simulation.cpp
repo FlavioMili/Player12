@@ -30,9 +30,11 @@
 #include "model/match.h"
 #include "model/match_report.h"
 #include "model/player.h"
+#include "model/player_habits.h"
 #include "model/role_utils.h"
 #include "model/season_history.h"
 #include "model/staff.h"
+#include "model/staff_careers.h"
 #include "model/tactics.h"
 #include "model/team.h"
 #include "model/world_generation.h"
@@ -419,6 +421,8 @@ void WorldSimulation::onDayAdvanced(const GameDateValue& date,
                           training_period);
   processDaily(date, ordinal, managed_team_id);
   if (ordinal % 7 == 0) processWeekly(date, managed_team_id);
+  // Before the monthly refresh, which tops the staff market up again.
+  StaffCareers::onDayAdvanced(*gamedata, date, managed_team_id, inbox);
   if (date.day == 1)
   {
     processMonthly(date, managed_team_id);
@@ -644,6 +648,10 @@ void WorldSimulation::processWeekly(const GameDateValue& date,
     const auto before = static_cast<float>(player.getOverall(config));
     developPlayer(player,
                   TrainingSystem::trainingQuality(*gamedata, player) *
+                      (managed_team_id != FREE_AGENTS_TEAM_ID &&
+                               player.getTeamId() == managed_team_id
+                           ? head_coach_quality
+                           : 1.0f) *
                       youth.developmentMultiplier(player) *
                       mentoring.developmentMultiplier(*gamedata, player_id),
                   ordinal);
@@ -656,6 +664,30 @@ void WorldSimulation::processWeekly(const GameDateValue& date,
       --dynamics.transfer_interest_weeks;
   }
   TrainingSystem::endWeek(*gamedata);
+  for (const SkillTrainingEvent& event :
+       SkillTrainingSystem::onWeek(*gamedata, ordinal, managed_team_id))
+  {
+    const auto player = gamedata->getPlayer(event.player_id);
+    if (!player || managed_team_id == FREE_AGENTS_TEAM_ID ||
+        player->get().getTeamId() != managed_team_id)
+      continue;
+    const char* body = "INBOX_SKILL_FAILED_BODY";
+    if (event.success)
+    {
+      if (event.kind == SkillTrainingKind::LearnPosition)
+        body = "INBOX_SKILL_POSITION_BODY";
+      else
+        body = event.kind == SkillTrainingKind::LearnHabit
+                   ? "INBOX_SKILL_LEARNT_BODY"
+                   : "INBOX_SKILL_UNLEARNT_BODY";
+    }
+    post(date, InboxCategory::General,
+         event.success ? "INBOX_SKILL_DONE_TITLE" : "INBOX_SKILL_FAILED_TITLE",
+         body,
+         {player->get().getName(),
+          HabitModel::targetArg(event.kind, event.target)},
+         event.player_id, managed_team_id);
+  }
 }
 
 void WorldSimulation::developPlayer(Player& player, float training_quality,
@@ -1796,6 +1828,7 @@ void WorldSimulation::onTransferCompleted(const GameDateValue& date,
   PlayerTrainingState& training = gamedata->getTraining().player(player_id);
   training.focus = TrainingFocus::None;
   training.history.clear();  // Charts cover his time at this club.
+  SkillTrainingSystem::stop(player);
   dynamics.morale = std::max(dynamics.morale, 65.0f);  // New start. [P]
   interactions.onTransferCompleted(date, player_id, from_team_id, to_team_id,
                                    managed_team_id, inbox);
@@ -2211,6 +2244,7 @@ void WorldSimulation::save(
   facility_projects.save(db_conn);
   preseason.save(db_conn);
   mentoring.save(db_conn);
+  SkillTrainingSystem::save(db_conn, *gamedata);
   Holiday::savePreferences(db_conn, holiday_preferences);
   WorldStateRepository world_repo(db_conn);
   world_repo.saveBoard(board);

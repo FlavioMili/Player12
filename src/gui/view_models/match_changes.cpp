@@ -287,9 +287,10 @@ std::vector<SubstitutionOutcome> SubstitutionPlan::applyIfDue(
   return apply(engine, home, bench);
 }
 
-float positionFit(PlayerRole substitute, PlayerRole position)
+float positionFit(const Player& substitute, PlayerRole position)
 {
-  return Formation::roleFit(substitute, position);
+  return substitute.getSkillset().fitWith(
+      position, Formation::roleFit(substitute.getRole(), position));
 }
 
 std::vector<Suggestion> suggestSubstitutions(
@@ -376,8 +377,7 @@ std::vector<Suggestion> suggestSubstitutions(
         continue;
       }
       const double fit =
-          keeper ? 1.0
-                 : static_cast<double>(positionFit(candidate->getRole(), role));
+          keeper ? 1.0 : static_cast<double>(positionFit(*candidate, role));
       const float condition = candidate->getDynamics().condition / 100.0F;
       const double score = candidate->getOverall(config) *
                            (BASE_WEIGHT + FIT_WEIGHT * fit) *
@@ -469,21 +469,20 @@ std::vector<Vector2F> formationFor(const MatchEngine& engine, bool home,
     return shape;
   }
 
-  // Occupant role of each slot (UNKNOWN for a slot left empty).
-  std::array<PlayerRole, 10> roles{};
-  roles.fill(PlayerRole::UNKNOWN);
+  // Occupant of each slot (nullptr for a slot left empty).
+  std::array<const Player*, 10> occupants{};
   for (const MatchPlayer& player : engine.getPlayers())
   {
     if ((player.player == nullptr) || !player.onPitch ||
         player.isHomeTeam != home || player.isGoalkeeper ||
         player.formationSlot < 0 ||
         static_cast<std::size_t>(static_cast<int>(player.formationSlot)) >=
-            roles.size())
+            occupants.size())
     {
       continue;
     }
-    roles[static_cast<std::size_t>(static_cast<int>(player.formationSlot))] =
-        player.player->getRole();
+    occupants[static_cast<std::size_t>(
+        static_cast<int>(player.formationSlot))] = player.player;
   }
 
   // Greedy global matching: the best remaining (slot, spot) pair first, so
@@ -503,7 +502,7 @@ std::vector<Vector2F> formationFor(const MatchEngine& engine, bool home,
         continue;
       }
       // Occupied slots are matched before empty ones.
-      const bool occupied = roles[slot] != PlayerRole::UNKNOWN;
+      const bool occupied = occupants[slot] != nullptr;
       for (std::size_t spot = 0; spot < preset.slots.size(); ++spot)
       {
         if (spotDone[spot])
@@ -511,7 +510,7 @@ std::vector<Vector2F> formationFor(const MatchEngine& engine, bool home,
           continue;
         }
         const float fit =
-            occupied ? Formation::roleFit(roles[slot], preset.slots[spot].role)
+            occupied ? positionFit(*occupants[slot], preset.slots[spot].role)
                      : 0.0F;
         const float score =
             (occupied ? 10.0F : 0.0F) + (fit * 4.0F) -

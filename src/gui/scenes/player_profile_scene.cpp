@@ -34,6 +34,8 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/injury.h"
+#include "model/player_habits.h"
+#include "model/role_utils.h"
 #include "model/scouting.h"
 #include "model/transfer_market.h"
 #include "model/transfer_tuning.h"
@@ -244,6 +246,10 @@ void PlayerProfileScene::refresh()
               "{:.0f} – {:.0f}", static_cast<double>(report.potential_low),
               static_cast<double>(report.potential_high));
           summary.fee = Format::money(report.estimated_fee);
+          if (const Player* reported = player(); reported != nullptr)
+            summary.traits = HabitModel::listNames(
+                HabitModel::reportedHabits(reported->getSkillset().habits,
+                                           static_cast<int>(report.knowledge)));
           latest_report = std::move(summary);
         }
       }
@@ -552,6 +558,8 @@ void PlayerProfileScene::renderActions()
     UI::sameLineIfFits(UI::buttonWidth(LOC("TALK_ACTION")));
     if (ImGui::SmallButton(LOC("TALK_ACTION")))
       talk_dialog.open(controller, player_id);
+    UI::sameLineIfFits(UI::buttonWidth(LOC("SKILL_BUTTON")));
+    if (ImGui::SmallButton(LOC("SKILL_BUTTON"))) skill_dialog.open(player_id);
     return;
   }
 
@@ -664,6 +672,7 @@ void PlayerProfileScene::renderBio(const Player& current, float width,
   UI::keyValue(LOC("PROFILE_HEIGHT"), heightText.c_str(), keyWidth);
   UI::keyValue(LOC("PROFILE_FOOT"), foot, keyWidth);
   UI::keyValue(LOC("PROFILE_POSITION"), row.role.c_str(), keyWidth);
+  renderSkills(current, keyWidth);
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * Theme::scale()));
   UI::sectionLabel(LOC("PROFILE_CONTRACT"));
   const std::string wage =
@@ -688,6 +697,59 @@ void PlayerProfileScene::renderBio(const Player& current, float width,
       LOC(row.listed ? "PROFILE_STATUS_LISTED" : "PROFILE_STATUS_NOT_LISTED"),
       keyWidth);
   UI::endCard();
+}
+
+void PlayerProfileScene::renderSkills(const Player& current,
+                                      float keyWidth) const
+{
+  const PlayerSkillset& skills = current.getSkillset();
+  const bool judged = !scouted || static_cast<int>(knowledge) >=
+                                      HabitModel::SOME_HABITS_KNOWLEDGE;
+  // Taught positions; scouts only notice the ones he has mastered.
+  std::string positions;
+  for (std::size_t index = 0; judged && index < PlayerSkillset::ROLE_COUNT;
+       ++index)
+  {
+    const auto role = static_cast<PlayerRole>(index);
+    const float taught = skills.familiarityWith(role);
+    if (taught <= 0.0f || (scouted && !skills.knows(role))) continue;
+    if (!positions.empty()) positions += ", ";
+    positions += RoleUtils::shortName(role);
+    if (!skills.knows(role)) positions += std::format(" ({:.0f}%)", taught);
+  }
+  if (!positions.empty())
+    keyValueWrapped(LOC("PROFILE_TAUGHT_POSITIONS"), positions.c_str(),
+                    keyWidth);
+
+  const HabitSet habits = scouted
+                              ? HabitModel::reportedHabits(
+                                    skills.habits, static_cast<int>(knowledge))
+                              : skills.habits;
+  std::string traits = HabitModel::listNames(habits);
+  if (traits.empty())
+    traits = LOC(judged ? "PROFILE_TRAITS_NONE" : "PROFILE_TRAITS_UNKNOWN");
+  keyValueWrapped(LOC("PROFILE_TRAITS"), traits.c_str(), keyWidth);
+  if (!habits.empty() && ImGui::IsItemHovered())
+  {
+    std::string help;
+    for (std::size_t index = 0; index < PLAYER_HABIT_COUNT; ++index)
+    {
+      const auto habit = static_cast<PlayerHabit>(index);
+      if (!habits.has(habit)) continue;
+      if (!help.empty()) help += '\n';
+      help += std::format("{}: {}", LOC(HabitModel::nameKey(habit)),
+                          LOC(HabitModel::descriptionKey(habit)));
+    }
+    ImGui::SetTooltip("%s", help.c_str());
+  }
+  if (!scouted && skills.training.active())
+  {
+    const std::string learning = std::format(
+        "{}: {} ({:.0f}%)", LOC(HabitModel::kindKey(skills.training.kind)),
+        HabitModel::targetName(skills.training.kind, skills.training.target),
+        skills.training.progress * 100.0f);
+    keyValueWrapped(LOC("PROFILE_SKILL_TRAINING"), learning.c_str(), keyWidth);
+  }
 }
 
 void PlayerProfileScene::renderStatus(float width, float height) const
@@ -860,6 +922,9 @@ void PlayerProfileScene::renderScouting(float width, float height)
                     keyWidth);
     keyValueWrapped(LOC("PROFILE_REPORT_FEE"), latest_report->fee.c_str(),
                     keyWidth);
+    if (!latest_report->traits.empty())
+      keyValueWrapped(LOC("PROFILE_TRAITS"), latest_report->traits.c_str(),
+                      keyWidth);
     if (UI::link(LOC("PROFILE_OPEN_REPORTS"), "profile_open_reports"))
       guiView->navigateTo(std::make_unique<ScoutingScene>(
           guiView, ScoutingScene::Tab::REPORTS));
@@ -999,6 +1064,7 @@ void PlayerProfileScene::renderDialogs()
 {
   GameController& controller = guiView->getController();
   if (talk_dialog.render(controller)) refresh();
+  if (skill_dialog.render(controller)) refresh();
   if (list_confirm_requested)
   {
     list_confirm_requested = false;

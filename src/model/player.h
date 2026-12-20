@@ -22,6 +22,7 @@
 #include "global/stats_config.h"
 #include "global/types.h"
 #include "model/injury.h"
+#include "model/player_habits.h"
 
 /**
  * @enum Foot
@@ -295,6 +296,12 @@ class Player
   /** @brief Sets the squad number; uniqueness is kept by GameData. */
   void setSquadNumber(std::uint8_t number) { _squad_number = number; }
 
+  /** @brief Learnt positions, habits and skill training (player_habits.h). */
+  const PlayerSkillset& getSkillset() const { return _skillset; }
+
+  /** @brief Mutable skillset for skill training and restoring saves. */
+  PlayerSkillset& mutableSkillset() { return _skillset; }
+
  private:
   // 32-bit fields first
   PlayerID _id;
@@ -350,6 +357,7 @@ class Player
   float _potential = 0.0f;
   PlayerTraits _traits;
   PlayerDynamics _dynamics;
+  PlayerSkillset _skillset;
 
   // stats container
   std::map<std::string, float> _stats;

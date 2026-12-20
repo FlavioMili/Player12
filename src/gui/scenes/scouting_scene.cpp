@@ -30,6 +30,7 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/competition.h"
+#include "model/inbox.h"
 #include "model/role_utils.h"
 
 namespace
@@ -188,6 +189,27 @@ bool roleCombo(const char* id, int* index)
 }
 
 constexpr float NAME_SEARCH_DELAY_SECONDS = 0.35f;
+constexpr float STAGE_FILTER_WIDTH = 190.0f;
+
+ImVec4 stageColor(ShortlistStage stage)
+{
+  const Theme::Palette& palette = Theme::palette();
+  switch (stage)
+  {
+    case ShortlistStage::Scouting:
+      return palette.warning;
+    case ShortlistStage::Assessed:
+      return palette.info;
+    case ShortlistStage::Target:
+      return palette.positive;
+    case ShortlistStage::Passed:
+      return palette.negative;
+    case ShortlistStage::New:
+    case ShortlistStage::COUNT:
+      break;
+  }
+  return palette.accent;
+}
 
 void labelled(const char* label)
 {
@@ -196,6 +218,11 @@ void labelled(const char* label)
   ImGui::SameLine(FILTER_LABEL_WIDTH * dpi());
 }
 }  // namespace
+
+bool ScoutingUi::rolePicker(const char* id, int* index)
+{
+  return roleCombo(id, index);
+}
 
 ScoutingScene::ScoutingScene(GUIView* parent, Tab initialTab)
     : ManagementScene(parent), requested_tab(initialTab)
@@ -249,6 +276,9 @@ ScoutingScene::ReportLine ScoutingScene::makeReportLine(
   if (const auto player = controller.getGameData()->getPlayer(report.player_id))
   {
     line.player_name = player->get().getName();
+    line.traits_text = HabitModel::listNames(
+        HabitModel::reportedHabits(player->get().getSkillset().habits,
+                                   static_cast<int>(report.knowledge)));
     const TeamID teamId = player->get().getTeamId();
     const auto team = controller.getTeamById(teamId);
     line.club = teamId == FREE_AGENTS_TEAM_ID || !team
@@ -354,10 +384,17 @@ void ScoutingScene::rebuildShortlist()
 {
   const GameController& controller = guiView->getController();
   shortlist_rows.clear();
+  shortlist_total = static_cast<int>(controller.getShortlist().size());
   for (const ShortlistEntry& entry : controller.getShortlist())
   {
+    if (shortlist_filter != 0 && static_cast<int>(std::to_underlying(
+                                     entry.stage)) != shortlist_filter - 1)
+      continue;
     if (const auto row = controller.getScoutedRow(entry.player_id))
+    {
       shortlist_rows.push_back(makeLine(*row));
+      shortlist_rows.back().stage = entry.stage;
+    }
   }
   std::ranges::sort(shortlist_rows, [](const PlayerLine& a, const PlayerLine& b)
                     { return a.row.overall > b.row.overall; });
@@ -400,8 +437,7 @@ void ScoutingScene::renderContent()
       static_cast<int>(std::ranges::count_if(
           scout_lines, [](const ScoutLine& line)
           { return line.summary.status == ScoutStatus::OnAssignment; })),
-      static_cast<int>(reports.size()),
-      static_cast<int>(shortlist_rows.size()));
+      static_cast<int>(reports.size()), shortlist_total);
   UI::pageHeader(LOC("SCOUTING_TITLE"), subtitle.c_str());
 
   if (ImGui::BeginTabBar("ScoutingTabs"))
@@ -579,6 +615,13 @@ void ScoutingScene::renderReports()
       reason(report.fits_need, "SCOUTING_REASON_FITS_SHORT");
       reason(report.affordable, "SCOUTING_REASON_AFFORDABLE_SHORT");
       reason(report.available, "SCOUTING_REASON_AVAILABLE_SHORT");
+      if (!line.traits_text.empty())
+      {
+        UI::badge(LOC("PROFILE_TRAITS"), palette.info);
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("%s", line.traits_text.c_str());
+        ImGui::SameLine();
+      }
       ImGui::NewLine();
     }
   }
@@ -767,7 +810,10 @@ void ScoutingScene::renderPlayerTable(const char* id,
         UI::badge(LOC(key), color);
         ImGui::SameLine();
       };
-      if (row.shortlisted) badge("SCOUTING_BADGE_SHORTLISTED", palette.accent);
+      if (line.stage)
+        badge(shortlistStageKey(*line.stage), stageColor(*line.stage));
+      else if (row.shortlisted)
+        badge("SCOUTING_BADGE_SHORTLISTED", palette.accent);
       if (row.matches_focus) badge("SCOUTING_BADGE_FOCUS", palette.info);
       if (row.listed) badge("SCOUTING_BADGE_LISTED", palette.positive);
       if (row.contract_years <= 1 && row.team_id != FREE_AGENTS_TEAM_ID)
@@ -783,10 +829,17 @@ void ScoutingScene::renderShortlist()
 {
   renderPlayerActions();
   playerColumnPicker(player_table_mask);
-  if (shortlist_rows.empty())
+  if (shortlist_total == 0)
   {
     UI::emptyState(LOC("SCOUTING_SHORTLIST_EMPTY_TITLE"),
                    LOC("SCOUTING_SHORTLIST_EMPTY_BODY"));
+    return;
+  }
+  renderShortlistWorkflow();
+  if (shortlist_rows.empty())
+  {
+    ImGui::TextColored(Theme::palette().muted, "%s",
+                       LOC("SCOUTING_STAGE_EMPTY"));
     return;
   }
   const float height = ImGui::GetContentRegionAvail().y;
@@ -794,6 +847,68 @@ void ScoutingScene::renderShortlist()
                     std::max(160.0f * dpi(), height * 0.45f), false);
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::M * dpi()));
   renderComparison();
+}
+
+void ScoutingScene::renderShortlistWorkflow()
+{
+  GameController& controller = guiView->getController();
+  const auto stageLabel = [](int index)
+  {
+    return index == 0
+               ? LOC("SCOUTING_STAGE_ALL")
+               : LOC(shortlistStageKey(static_cast<ShortlistStage>(index - 1)));
+  };
+  bool changed = false;
+  ImGui::SetNextItemWidth(STAGE_FILTER_WIDTH * dpi());
+  if (ImGui::BeginCombo("##stage", stageLabel(shortlist_filter)))
+  {
+    for (int index = 0; index <= static_cast<int>(SHORTLIST_STAGE_COUNT);
+         ++index)
+    {
+      if (ImGui::Selectable(stageLabel(index), index == shortlist_filter))
+      {
+        shortlist_filter = index;
+        changed = true;
+      }
+    }
+    ImGui::EndCombo();
+  }
+  const char* scoutAll = LOC("SCOUTING_SCOUT_SHORTLIST");
+  UI::sameLineIfFits(UI::buttonWidth(scoutAll));
+  if (UI::primaryButton(scoutAll))
+  {
+    const GameController::ShortlistScouting result =
+        controller.scoutShortlist(static_cast<uint16_t>(send_days));
+    if (result.sent > 0)
+      showToast(formatLocalized(
+          "SCOUTING_SHORTLIST_SENT",
+          {std::to_string(result.sent), std::to_string(result.waiting)}));
+    else if (result.error != ScoutAssignError::None)
+      showToast(LOC(scoutAssignErrorKey(result.error)), true);
+    else
+      showToast(LOC(result.waiting > 0 ? "SCOUTING_NO_IDLE_SCOUT"
+                                       : "SCOUTING_SHORTLIST_ASSESSED"),
+                result.waiting > 0);
+    rebuildScouts();
+    changed = true;
+  }
+  if (ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", LOC("SCOUTING_SCOUT_SHORTLIST_HINT"));
+  // Decisions on the selected player.
+  if (controller.isShortlisted(selected_player))
+  {
+    const auto decide = [&](const char* key, ShortlistStage stage)
+    {
+      UI::sameLineIfFits(UI::buttonWidth(LOC(key)));
+      if (UI::secondaryButton(LOC(key)) &&
+          controller.decideShortlisted(selected_player, stage))
+        changed = true;
+    };
+    decide("SCOUTING_STAGE_SET_TARGET", ShortlistStage::Target);
+    decide("SCOUTING_STAGE_SET_PASSED", ShortlistStage::Passed);
+    decide("SCOUTING_STAGE_REOPEN", ShortlistStage::New);
+  }
+  if (changed) rebuildShortlist();
 }
 
 void ScoutingScene::renderComparison()

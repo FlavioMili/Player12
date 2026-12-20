@@ -61,6 +61,8 @@ enum class SceneID : uint8_t
   TIMELINE,        /**< Manager's career timeline and journal */
   MATCH_SANDBOX,   /**< Match sandbox setup (tools/match_sandbox) */
   WORLD_EDITOR,    /**< World database builder (main menu) */
+  BOARD_REQUESTS,  /**< Requests to the board and coaching courses */
+  REGISTRATION,    /**< Squad registration lists */
 };
 
 /**

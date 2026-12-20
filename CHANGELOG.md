@@ -6,6 +6,31 @@ numbers follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- Board room: ask the board for budgets, projects and coaching courses. It
+  answers with reasons, offers and conditions, and later judges the promises
+  you made (#92).
+- Coaching licences are earned by passing courses, paid by the club or by
+  yourself, instead of by waiting (#92).
+- Manager contracts have objectives, bonuses, severance and negotiated
+  renewals; clubs and national teams approach you while employed, and
+  computer-run managers sign the same contracts and move between clubs (#93).
+- Coaches have specialities and can lead training areas, duties go to named
+  staff, staff contracts are negotiated and clubs poach each other's staff;
+  scouts take briefs, cover continental competitions and work through a
+  staged shortlist (#94).
+- Teach players new positions and traits; traits shape how they play and
+  appear on profiles and in scouting reports (#89).
+- Squad registration: leagues and continental cups can limit squad size,
+  home-grown, club-trained and foreign players, with a registration screen,
+  deadlines, reminders and world editor settings (#98).
+
+### Changed
+
+- The manager has a sidebar entry of his own (F9) with the career timeline.
+- Clubs have a staff wage budget: a hire above it is refused (#92).
+
 ## v1.1.0 (2026-12-20)
 
 A large content update: shareable world databases, a new match brain, player

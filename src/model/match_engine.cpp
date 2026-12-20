@@ -2825,7 +2825,7 @@ TacticalRole MatchEngine::getSlotRole(bool homeTeam, std::size_t slot) const
   return slot < tactics.size() ? tactics[slot].role : TacticalRole::Standard;
 }
 
-const RoleProfile& MatchEngine::roleProfileOf(const MatchPlayer& player) const
+RoleProfile MatchEngine::roleProfileOf(const MatchPlayer& player) const
 {
   const std::size_t side = player.isHomeTeam ? 0 : 1;
   if (player.isGoalkeeper)
@@ -2842,7 +2842,18 @@ const RoleProfile& MatchEngine::roleProfileOf(const MatchPlayer& player) const
   {
     return NO_ROLE;
   }
-  return slotTactics[side][slot].profile;
+  RoleProfile profile = slotTactics[side][slot].profile;
+  if (!player.habits.empty() && player.player != nullptr)
+  {
+    using enum PlayerRole;
+    const PlayerRole natural = player.player->getRole();
+    HabitEffects::apply(
+        profile, player.habits,
+        {.metres_to_goal = pitch.toGoalLine(player.position, player.isHomeTeam),
+         .natural_wide_forward =
+             natural == LM || natural == RM || natural == LW || natural == RW});
+  }
+  return profile;
 }
 
 OppositionInstruction MatchEngine::instructionAgainst(

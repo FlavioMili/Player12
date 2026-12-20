@@ -1986,7 +1986,7 @@ TEST(GuiWidgetSweep, EveryEnabledWidgetHasAnEffect)
          ++attempt)
       driver.key(KEY_ESCAPE);
   };
-  constexpr std::array<std::pair<NavSection, const char*>, 26> SECTIONS = {{
+  constexpr std::array<std::pair<NavSection, const char*>, 27> SECTIONS = {{
       {NavSection::HOME, "home"},
       {NavSection::INBOX, "inbox"},
       {NavSection::CLUB, "club"},
@@ -2013,6 +2013,7 @@ TEST(GuiWidgetSweep, EveryEnabledWidgetHasAnEffect)
       {NavSection::AWARDS, "awards"},
       {NavSection::RECORDS, "records"},
       {NavSection::PLANNING, "planning"},
+      {NavSection::REGISTRATION, "registration"},
   }};
 
   std::set<std::string, std::less<>> tested;

@@ -24,6 +24,7 @@
 #include "database/save_manager.h"
 #include "database/world/world_document.h"
 #include "global/stats_config.h"
+#include "model/board_requests.h"
 #include "model/competition.h"
 #include "model/game.h"
 #include "model/guidance.h"
@@ -33,11 +34,13 @@
 #include "model/next_action.h"
 #include "model/player.h"
 #include "model/player_agent.h"
+#include "model/player_habits.h"
 #include "model/season_agenda.h"
 #include "model/squad_numbers.h"
 #include "model/squad_planner.h"
 #include "model/squad_status.h"
 #include "model/staff.h"
+#include "model/staff_careers.h"
 #include "model/team.h"
 #include "model/training.h"
 #include "model/transfer_listing.h"
@@ -362,6 +365,22 @@ class GameController
    * nothing, so any ineligible selections left are injured players nobody
    * fit can replace (they play through it). */
   bool canKickOff(TeamID team_id, MatchType type) const;
+
+  // Squad registration (game_controller_registration.cpp)
+  /** The managed club's list for @p scope with its rules, players and
+   * deadline; not available when the competition has no rules. */
+  RegistrationOverview getRegistration(RegistrationScope scope) const;
+  /** Adds the player to the managed club's list or takes him off it. */
+  RegistrationProblem setPlayerRegistered(RegistrationScope scope,
+                                          PlayerID player_id, bool registered);
+  /** Fills the managed club's list with the best legal selection. */
+  RegistrationProblem autoPickRegistration(RegistrationScope scope);
+  /** Whether registration lets the player appear in a match of @p type. */
+  bool isRegisteredFor(PlayerID player_id, MatchType type) const;
+  /** Game::registeredLineup(): the legal line-up of a computer-run club, or
+   * nullopt when its selection can play as it is. */
+  std::optional<Lineup> getRegisteredLineup(TeamID team_id,
+                                            MatchType type) const;
   /** Assistant keeps the managed lineup eligible (each day and at kick-off;
    * on by default, kept for the session). */
   void setAssistantFixesLineup(bool enabled);
@@ -932,7 +951,8 @@ class GameController
                                  uint16_t days) const;
   /** Sends a scout (cost booked to the ledger today). */
   ScoutAssignError startScoutAssignment(uint32_t scout_id, ScoutTargetKind kind,
-                                        uint32_t target_id, uint16_t days);
+                                        uint32_t target_id, uint16_t days,
+                                        const ScoutBrief& brief = {});
   bool cancelScoutAssignment(uint32_t assignment_id);
   /** Scout reports, oldest first. */
   const std::vector<ScoutReport>& getScoutReports() const;
@@ -959,6 +979,21 @@ class GameController
   bool isShortlisted(PlayerID player_id) const;
   bool addToShortlist(PlayerID player_id);
   bool removeFromShortlist(PlayerID player_id);
+  /** See ScoutingSystem::decideShortlisted(). */
+  bool decideShortlisted(PlayerID player_id, ShortlistStage stage);
+  /** Sends every idle scout to a shortlisted player who is not assessed
+   * yet, each to the one he judges best. Returns the trips started and the
+   * reason the last refused one failed. */
+  struct ShortlistScouting
+  {
+    int sent = 0;
+    int waiting = 0; /*!< Unassessed players nobody was free to watch. */
+    ScoutAssignError error = ScoutAssignError::None;
+  };
+  ShortlistScouting scoutShortlist(uint16_t days);
+  /** Continental competitions scouts can be sent to (id, name key). */
+  std::vector<std::pair<LeagueID, std::string>> getScoutableCompetitions()
+      const;
   /** Own depth per position against the best shortlisted estimate. */
   std::vector<SquadComparisonRow> compareShortlistWithSquad() const;
 
@@ -975,6 +1010,18 @@ class GameController
   bool setCongestionAutoAdjust(bool enabled);
   /** Individual training focus of a managed player. */
   bool setPlayerTrainingFocus(PlayerID player_id, TrainingFocus focus);
+
+  // Skill training: new positions and habits (game_controller_habits.cpp)
+  /** What teaching a managed player this would take, or why it cannot be. */
+  SkillTrainingForecast getSkillTrainingForecast(PlayerID player_id,
+                                                 SkillTrainingKind kind,
+                                                 std::uint8_t target) const;
+  /** Asks a managed player to train this; he can refuse. */
+  SkillTrainingError startSkillTraining(PlayerID player_id,
+                                        SkillTrainingKind kind,
+                                        std::uint8_t target);
+  /** Stops it; what he learnt of a position is kept. */
+  bool stopSkillTraining(PlayerID player_id);
 
   struct PlayerWorkload
   {
@@ -1013,7 +1060,10 @@ class GameController
     NotAvailable, /*!< Not on the market / not at the managed club. */
     RoleFull,     /*!< StaffModel::ROLE_LIMITS reached. */
     CannotAfford, /*!< Cash below 12 weeks of the wage or the severance. */
-    InvalidTerms
+    InvalidTerms,
+    NotInterested,  /*!< The club is too small for him. */
+    TalksEnded,     /*!< He ended the talks; try again in a month. */
+    OverStaffBudget /*!< Wages beyond BoardRequests::staffBudget(). */
   };
   /** Staff of a club by role, best first. */
   std::vector<const StaffMember*> getStaff(TeamID team_id) const;
@@ -1037,6 +1087,40 @@ class GameController
   /** Extends a contract to @p years remaining seasons (2-5) at the
    * renewal wage. */
   StaffActionResult extendStaffContract(StaffID staff_id, uint8_t years);
+
+  /** Outcome of a contract proposal to a staff member. */
+  struct StaffTalkResult
+  {
+    /** Ok when the proposal was heard; otherwise why it could not be made. */
+    StaffActionResult status = StaffActionResult::NoClub;
+    StaffCareers::TalkReply reply = StaffCareers::TalkReply::EndedTalks;
+  };
+  /** Staff of other clubs in @p role (nullopt = any) rated at least
+   * @p min_rating who would talk to the managed club, best first. */
+  std::vector<const StaffMember*> getApproachableStaff(
+      std::optional<StaffRole> role, int min_rating, size_t limit) const;
+  /** What a candidate, another club's or an own member asks today. */
+  StaffCareers::Demand getStaffDemand(StaffID staff_id) const;
+  /**
+   * Offers terms to anybody: a candidate, a member of another club (his
+   * compensation is paid on signing) or an own member (@p years are then the
+   * total seasons, up to 5). Accepted terms are signed at once.
+   */
+  StaffTalkResult proposeStaffContract(StaffID staff_id, uint32_t wage,
+                                       uint8_t years);
+  /** Other clubs' pending approaches for the managed club's staff. */
+  std::vector<StaffApproach> getStaffApproaches() const;
+  /** Keeps a wanted member on the other club's terms, or lets him go. */
+  StaffActionResult answerStaffApproach(StaffID staff_id, bool keep);
+  /** Coach put in charge of an area (nullptr = automatic choice). */
+  const StaffMember* getCoachingLead(CoachingArea area) const;
+  bool setCoachingLead(CoachingArea area, StaffID staff_id);
+  /** Who handles a delegated duty: the member named for it, else
+   * getDelegate(). */
+  const StaffMember* getDutyDelegate(Duty duty) const;
+  /** The member named for a duty (nullptr = the assistant by default). */
+  const StaffMember* getNamedDutyHolder(Duty duty) const;
+  bool setDutyHolder(Duty duty, StaffID staff_id);
 
   // ========== Youth academy ==========
   /** An academy player of the managed club (scouted ranges, never exact). */
@@ -1184,8 +1268,37 @@ class GameController
    */
   bool acceptJobOffer(std::uint32_t offer_id);
   bool declineJobOffer(std::uint32_t offer_id);
-  /** Leaves the managed club without compensation. */
+  /** Leaves the managed club, compensating it for the broken contract. */
   bool resignFromClub();
+
+  // Manager contracts (game_controller_contracts.cpp).
+  /** The board's renewal proposal (nullptr without one). */
+  const ContractRenewal* getContractRenewal() const;
+  RenewalAnswer requestContractRenewal();
+  OfferReply negotiateContractRenewal(const ContractDemand& demand);
+  bool acceptContractRenewal();
+  bool declineContractRenewal();
+  OfferReply negotiateJobOffer(std::uint32_t offer_id,
+                               const ContractDemand& demand);
+  /** What resigning today costs the manager. */
+  std::int64_t getResignationCost() const;
+  /** What the club would pay him if it ended the contract today. */
+  std::int64_t getManagerSeverance() const;
+  const std::vector<ManagerOpponentRecord>& getManagerOpponents() const;
+  /** The manager of one club, human or computer. */
+  struct ClubManagerView
+  {
+    TeamID team_id = 0;
+    std::string name;
+    ManagerStyle style = ManagerStyle::Balanced;
+    float reputation = 0.0f;
+    float confidence = 50.0f; /*!< Of his board, 0-100. */
+    ManagerContract contract;
+    bool human = false;
+    bool vacant = false; /*!< The club is looking for a manager. */
+  };
+  /** Managers of a league, best known first, vacancies last. */
+  std::vector<ClubManagerView> getLeagueManagers(LeagueID league_id) const;
   /**
    * Continue while out of work: up to @p max_days, stopping early when an
    * offer or an interview invitation arrives. Returns the days simulated.
@@ -1217,6 +1330,9 @@ class GameController
   const std::vector<NationalJobOffer>& getNationalJobOffers() const;
   /** Takes the job; refused while a club job cannot be combined with it. */
   NationalApplyResult acceptNationalJobOffer(std::uint32_t offer_id);
+  /** Takes the job even when it cannot be combined with the club: the
+   * federation pays the release compensation and he leaves the club. */
+  NationalApplyResult acceptNationalJobLeavingClub(std::uint32_t offer_id);
   bool declineNationalJobOffer(std::uint32_t offer_id);
   bool resignNationalJob();
   /** A club job and a national team together (reputation rule). */
@@ -1353,6 +1469,40 @@ class GameController
                                                       size_t limit = 10) const;
   std::vector<AllTimeRow> getAllTimeTable(LeagueID league_id) const;
   std::vector<LegendEntry> getHallOfFame(TeamID team_id) const;
+
+  // ========== Board: requests, promises and coaching courses ==========
+  /** One option of a request, with what stands in its way today. */
+  struct BoardOptionView
+  {
+    BoardAsk ask;
+    std::optional<BoardReason> obstacle;
+    std::optional<GameDateValue> open_from;
+  };
+  /** Everything the board requests screen shows. */
+  struct BoardDeskView
+  {
+    bool has_club = false;
+    BoardTrust trust;
+    std::vector<BoardOptionView> options;    /*!< Kinds in order, by size. */
+    std::vector<BoardRequestRecord> history; /*!< Newest first. */
+    std::vector<BoardPromise> promises;      /*!< Open ones first. */
+    LicenceCourseQuote licence;
+    std::optional<LicenceCourse> course;
+    std::int64_t staff_budget = 0; /*!< Weekly. */
+    std::int64_t staff_wages = 0;  /*!< Weekly. */
+  };
+  BoardDeskView getBoardDesk() const;
+  /** Asks the managed club's board; approved requests take effect now. */
+  BoardRequestRecord submitBoardRequest(BoardRequestKind kind,
+                                        std::uint8_t size);
+  /** Takes or turns down a pending counter-offer or condition. */
+  bool acceptBoardOffer(std::uint32_t record_id);
+  bool declineBoardOffer(std::uint32_t record_id);
+  /** Starts the next coaching course at the manager's own expense; the
+   * reason when it cannot start. */
+  std::optional<BoardReason> enrolLicenceCourse();
+  /** Whether the managed club's staff budget covers @p extra_wages more. */
+  bool staffBudgetAllows(std::int64_t extra_wages) const;
 
   // ========== Board: facility projects ==========
   /** Quote for the managed club (seats only matter for stadiums). */

@@ -10,11 +10,13 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "global/types.h"
@@ -237,6 +239,11 @@ class TransferMarket
 
   TransferMarket(std::shared_ptr<GameData> gamedata, WorldSimulation& world,
                  const CompetitionManager& competitions);
+
+  /** Whether a computer-run club could register a signing. */
+  using SigningCheck = std::function<bool(TeamID, PlayerID)>;
+  /** Signings of computer-run clubs that @p check refuses do not happen. */
+  void setSigningCheck(SigningCheck check) { signing_check = std::move(check); }
 
   // ---- Lifecycle ----
 
@@ -483,6 +490,10 @@ class TransferMarket
 
  private:
   Player* mutablePlayer(PlayerID player_id);
+  bool canRegister(TeamID club_id, PlayerID player_id) const
+  {
+    return !signing_check || signing_check(club_id, player_id);
+  }
   std::string teamName(TeamID team_id) const;
   void movePlayer(PlayerID player_id, TeamID from_team, TeamID to_team,
                   TeamID managed_team_id);
@@ -626,6 +637,7 @@ class TransferMarket
   std::shared_ptr<GameData> gamedata;
   WorldSimulation& world;
   const CompetitionManager& competitions;
+  SigningCheck signing_check;
 
   std::vector<TransferRecord> records;
   std::size_t persisted_records = 0;

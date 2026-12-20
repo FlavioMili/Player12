@@ -10,11 +10,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 #include "database/gamedata.h"
 #include "global/global.h"
 #include "model/club_economy.h"
+#include "model/staff_careers.h"
 #include "model/team.h"
 #include "model/world_generation.h"
 #include "model/world_rng.h"
@@ -28,6 +30,7 @@ constexpr std::uint64_t MARKET_KEY = 0x4D41524BULL;
 constexpr std::uint64_t CLUB_KEY_B = 0;
 constexpr std::uint64_t REFRESH_KEY_B = 1;
 constexpr std::uint64_t SEASON_KEY_B = 2;
+constexpr std::uint64_t PROFILE_KEY_B = 3;
 constexpr int RETIREMENT_AGE = 66;
 constexpr float NO_STAFF_QUALITY = 0.25f;
 
@@ -80,8 +83,12 @@ StaffMember generateMember(StaffRole role, float level, TeamID team_id,
                                              ? rng.uniformInt(28, 58)
                                              : rng.uniformInt(33, 62));
   // Generalists: every attribute sits well below the specialism. [P]
-  for (auto& attribute : member.attributes)
-    attribute = clampAttribute(level - 18.0f + rng.normal(0.0f, 9.0f));
+  // Set pieces come from completeProfiles(), per member.
+  constexpr auto SET_PIECES =
+      static_cast<std::size_t>(std::to_underlying(Attr::SetPieces));
+  for (std::size_t i = 0; i < SET_PIECES; ++i)
+    member.attributes[i] =
+        clampAttribute(level - 18.0f + rng.normal(0.0f, 9.0f));
   for (const Attr key : StaffModel::keyAttributes(role))
   {
     member.attributes[static_cast<std::size_t>(std::to_underlying(key))] =
@@ -175,11 +182,52 @@ AreaScan scan(std::span<const StaffMember* const> staff, StaffRole role,
   return result;
 }
 
-/** Specialist quality with depth bonus, else 80% of the assistant. */
-float area(std::span<const StaffMember* const> staff, StaffRole specialist,
-           Attr attribute)
+/** Like scan(), with the bonus of coaches working in their speciality. */
+AreaScan scanCoaches(std::span<const StaffMember* const> staff, StaffRole role,
+                     CoachingArea coaching_area)
 {
-  const AreaScan specialists = scan(staff, specialist, attribute);
+  AreaScan result;
+  for (const StaffMember* member : staff)
+  {
+    if (member->role != role) continue;
+    result.best = std::max(result.best,
+                           StaffCareers::areaQuality(*member, coaching_area));
+    ++result.count;
+  }
+  return result;
+}
+
+/** Quality of the coach the manager put in charge of an area, if any. */
+std::optional<float> ledQuality(std::span<const StaffMember* const> staff,
+                                CoachingArea coaching_area)
+{
+  const StaffMember* lead = nullptr;
+  for (const StaffMember* member : staff)
+  {
+    // The lowest id wins if a damaged save has two leads.
+    if (member->leads(coaching_area) &&
+        StaffCareers::canLead(*member, coaching_area) &&
+        (lead == nullptr || member->id < lead->id))
+      lead = member;
+  }
+  if (lead == nullptr) return std::nullopt;
+  const StaffRole helper_role = StaffCareers::naturalRole(coaching_area);
+  const bool helped = std::ranges::any_of(
+      staff, [&](const StaffMember* member)
+      { return member != lead && member->role == helper_role; });
+  return std::clamp(
+      StaffCareers::leadQuality(*lead, coaching_area) + (helped ? 0.05f : 0.0f),
+      NO_STAFF_QUALITY, 1.0f);
+}
+
+/** The lead's quality, else the specialists' with a depth bonus, else 80%
+ * of the assistant. */
+float area(std::span<const StaffMember* const> staff, StaffRole specialist,
+           CoachingArea coaching_area)
+{
+  if (const auto led = ledQuality(staff, coaching_area)) return *led;
+  const Attr attribute = StaffCareers::attributeOf(coaching_area);
+  const AreaScan specialists = scanCoaches(staff, specialist, coaching_area);
   const AreaScan assistant =
       scan(staff, StaffRole::AssistantManager, attribute);
   float quality =
@@ -198,6 +246,7 @@ void StaffRoster::clear()
 {
   const std::scoped_lock lock(cache_mutex);
   members.clear();
+  approaches.clear();
   effects_cache.clear();
   cache_valid = false;
   next_id = 1;
@@ -357,20 +406,35 @@ StaffEffects computeEffects(std::span<const StaffMember* const> staff)
 {
   using enum StaffRole;
   StaffEffects effects;
-  effects.coaching_fitness = area(staff, FitnessCoach, Attr::Fitness);
-  effects.coaching_attacking = area(staff, AttackingCoach, Attr::Attacking);
-  effects.coaching_defending = area(staff, DefendingCoach, Attr::Defending);
+  effects.coaching_fitness = area(staff, FitnessCoach, CoachingArea::Fitness);
+  effects.coaching_attacking =
+      area(staff, AttackingCoach, CoachingArea::Attacking);
+  effects.coaching_defending =
+      area(staff, DefendingCoach, CoachingArea::Defending);
   effects.coaching_goalkeeping =
-      area(staff, GoalkeepingCoach, Attr::Goalkeeping);
-  effects.coaching_youth =
-      std::max(area(staff, YouthCoach, Attr::YouthDevelopment),
-               0.9f * scan(staff, HeadOfYouth, Attr::YouthDevelopment).best);
+      area(staff, GoalkeepingCoach, CoachingArea::Goalkeeping);
+  effects.coaching_youth = area(staff, YouthCoach, CoachingArea::Youth);
+  if (!ledQuality(staff, CoachingArea::Youth))
+    effects.coaching_youth =
+        std::max(effects.coaching_youth,
+                 0.9f * scan(staff, HeadOfYouth, Attr::YouthDevelopment).best);
   // Tactics are the assistant's job; specialist coaches help at 90%.
   effects.coaching_tactical =
       std::max({scan(staff, AssistantManager, Attr::Tactical).best,
                 0.9f * scan(staff, AttackingCoach, Attr::Tactical).best,
                 0.9f * scan(staff, DefendingCoach, Attr::Tactical).best,
                 NO_STAFF_QUALITY});
+  if (const auto led = ledQuality(staff, CoachingArea::Tactics))
+    effects.coaching_tactical = *led;
+  // Nobody works on set pieces full time unless he is put in charge.
+  effects.coaching_set_pieces = std::max(
+      {0.9f * scanCoaches(staff, AttackingCoach, CoachingArea::SetPieces).best,
+       0.9f * scanCoaches(staff, DefendingCoach, CoachingArea::SetPieces).best,
+       0.8f *
+           scanCoaches(staff, AssistantManager, CoachingArea::SetPieces).best,
+       NO_STAFF_QUALITY});
+  if (const auto led = ledQuality(staff, CoachingArea::SetPieces))
+    effects.coaching_set_pieces = *led;
   effects.training_quality =
       (effects.coaching_fitness + effects.coaching_attacking +
        effects.coaching_defending + effects.coaching_tactical) /
@@ -422,11 +486,45 @@ StaffEffects computeEffects(std::span<const StaffMember* const> staff)
         scan(staff, StaffRole::AssistantManager, Attr::JudgingPotential);
     effects.scouting_accuracy = 0.4f * assistant.best;
   }
-  effects.familiarity_rate = 0.8f + 0.4f * effects.coaching_tactical;
+  effects.familiarity_rate = 0.8f + 0.34f * effects.coaching_tactical +
+                             0.06f * effects.coaching_set_pieces;
 
   for (const StaffMember* member : staff)
     effects.weekly_payroll += member->wage;
   return effects;
+}
+
+float typicalLevel(std::uint8_t reputation) { return clubLevel(reputation); }
+
+void completeProfiles(GameData& gamedata)
+{
+  constexpr auto SET_PIECES =
+      static_cast<std::size_t>(std::to_underlying(Attr::SetPieces));
+  StaffRoster& roster = gamedata.getStaff();
+  std::vector<StaffID> incomplete;
+  for (const auto& [id, member] : roster.all())
+  {
+    if (member.attributes[SET_PIECES] == 0) incomplete.push_back(id);
+  }
+  if (incomplete.empty()) return;
+  for (const StaffID id : incomplete)
+  {
+    StaffMember& member = *roster.find(id);
+    WorldRng rng = WorldRng::stream(gamedata.getWorldSeed(), RngDomain::Staff,
+                                    id, PROFILE_KEY_B);
+    const float level = (static_cast<float>(member.attribute(Attr::Attacking)) +
+                         static_cast<float>(member.attribute(Attr::Defending)) +
+                         static_cast<float>(member.attribute(Attr::Tactical))) /
+                        3.0f;
+    // Some outfield coaches are set-piece enthusiasts, most are not. [P]
+    const bool outfield_coach = member.role == StaffRole::AssistantManager ||
+                                member.role == StaffRole::AttackingCoach ||
+                                member.role == StaffRole::DefendingCoach;
+    member.attributes[SET_PIECES] =
+        clampAttribute(outfield_coach ? level + rng.normal(-2.0f, 13.0f)
+                                      : level + rng.normal(-10.0f, 8.0f));
+  }
+  roster.invalidate();
 }
 
 std::uint32_t marketWage(const StaffMember& member)
@@ -520,6 +618,7 @@ void generateWorld(GameData& gamedata)
   WorldRng rng =
       WorldRng::stream(gamedata.getWorldSeed(), RngDomain::Staff, MARKET_KEY);
   fillMarket(roster, rng);
+  completeProfiles(gamedata);
 }
 
 void refreshMarket(GameData& gamedata, std::int32_t ordinal)
@@ -536,6 +635,7 @@ void refreshMarket(GameData& gamedata, std::int32_t ordinal)
       roster.remove(id);
   }
   fillMarket(roster, rng);
+  completeProfiles(gamedata);
 }
 
 std::vector<std::string> seasonEnd(GameData& gamedata, TeamID managed_team_id,
@@ -570,6 +670,7 @@ std::vector<std::string> seasonEnd(GameData& gamedata, TeamID managed_team_id,
     }
     member.team_id = FREE_AGENTS_TEAM_ID;
     member.wage = marketWage(member);
+    member.resetPost();
   }
 
   // AI clubs refill their departments with the best affordable candidates.
@@ -599,12 +700,14 @@ std::vector<std::string> seasonEnd(GameData& gamedata, TeamID managed_team_id,
         pick->team_id = team_id;
         pick->wage = marketWage(*pick);
         pick->contract_years = static_cast<std::uint8_t>(rng.uniformInt(2, 3));
+        pick->resetPost();
         roster.invalidate();
         ++have;
       }
     }
   }
   fillMarket(roster, rng);
+  completeProfiles(gamedata);
   roster.invalidate();
   return departed;
 }
@@ -698,6 +801,8 @@ const char* attributeKey(StaffAttribute attribute)
       return "STAFF_ATTR_SPORTS_SCIENCE";
     case JudgingAbility:
       return "STAFF_ATTR_JUDGING_ABILITY";
+    case SetPieces:
+      return "STAFF_ATTR_SET_PIECES";
     case JudgingPotential:
     case COUNT:
       break;

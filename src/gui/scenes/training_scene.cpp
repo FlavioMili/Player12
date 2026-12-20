@@ -22,6 +22,7 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/inbox.h"
+#include "model/player_habits.h"
 #include "model/role_utils.h"
 
 namespace
@@ -45,6 +46,7 @@ enum Column : int
   TREND,
   PROGRESS,
   FOCUS,
+  TEACHING,
   COLUMN_COUNT
 };
 
@@ -65,6 +67,8 @@ const std::array<UI::Column, COLUMN_COUNT>& playerColumns()
       {"TRAINING_COL_PROGRESS", 96.0f, 3, ImGuiTableColumnFlags_NoSort,
        PROGRESS},
       {"TRAINING_COL_FOCUS", 180.0f, 0, ImGuiTableColumnFlags_None, FOCUS},
+      {"TRAINING_COL_TEACHING", 96.0f, 0, ImGuiTableColumnFlags_NoSort,
+       TEACHING},
   }};
   return columns;
 }
@@ -215,6 +219,14 @@ void TrainingScene::refresh()
       ++fit;
       if (row.risk == WorkloadRisk::High) ++at_risk;
     }
+    if (const SkillTraining& training = player.getSkillset().training;
+        training.active())
+    {
+      row.teaching = std::format("{:.0f}%", training.progress * 100.0f);
+      row.teaching_help =
+          std::format("{}: {}", LOC(HabitModel::kindKey(training.kind)),
+                      HabitModel::targetName(training.kind, training.target));
+    }
     rows.push_back(std::move(row));
   }
   average_condition =
@@ -340,6 +352,7 @@ void TrainingScene::renderContent()
   renderAdvice(twoColumns ? available - gap - left : available);
   renderWeek();
   renderPlayers();
+  if (skill_dialog.render(guiView->getController())) refresh();
 }
 
 void TrainingScene::renderControls()
@@ -687,6 +700,17 @@ void TrainingScene::renderPlayers()
                       TrainingModel::focusKey, -FLT_MIN) &&
             controller.setPlayerTrainingFocus(row.id, row.focus))
           showToast(LOC("TRAINING_FOCUS_TOAST"));
+        // Teaching a position or a trait: a dialog, with the progress of a
+        // running programme on its button.
+        ImGui::TableNextColumn();
+        if (ImGui::Button(row.teaching.empty() ? LOC("SKILL_BUTTON")
+                                               : row.teaching.c_str(),
+                          ImVec2(-FLT_MIN, 0.0f)))
+          skill_dialog.open(row.id);
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("%s", row.teaching.empty()
+                                      ? LOC("SKILL_BUTTON_HELP")
+                                      : row.teaching_help.c_str());
         ImGui::PopID();
       }
     }

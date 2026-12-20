@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -63,6 +64,10 @@ class ScoutingScene : public ManagementScene
  private:
   friend class GameFlowTest_GUIFlowLifecycle_Test;
 
+  /** Ends of the age sliders of a brief: there they mean "no limit". */
+  static constexpr int BRIEF_MIN_AGE = 15;
+  static constexpr int BRIEF_MAX_AGE = 40;
+
   /** @brief Display-ready estimated player row. */
   struct PlayerLine
   {
@@ -74,6 +79,8 @@ class ScoutingScene : public ManagementScene
     std::string ability_range;
     std::string potential_text;
     std::string value_text;
+    /** Workflow stage; only set in the shortlist table. */
+    std::optional<ShortlistStage> stage;
   };
 
   struct ReportLine
@@ -87,6 +94,7 @@ class ScoutingScene : public ManagementScene
     std::string ability_text; /**< 80% range of the estimated ability. */
     bool fresh = false;       /**< Unread when the scout page opened. */
     bool shortlisted = false;
+    std::string traits_text{}; /**< Habits the scout noticed; may be empty. */
   };
 
   struct AssignmentLine
@@ -169,6 +177,10 @@ class ScoutingScene : public ManagementScene
   void rebuildScoutReportList();
   void rebuildSendPreview();
   void rebuildPlayerMatches();
+  /** What the send form asks the scout to look for. */
+  ScoutBrief sendBrief() const;
+  /** "ST · 18-23 · up to €5M", empty without a brief. */
+  static std::string briefText(const ScoutBrief& brief);
   void sortScoutReports();
   void selectScout(uint32_t scoutId);
   ReportLine makeReportLine(const ScoutReport& report) const;
@@ -188,12 +200,14 @@ class ScoutingScene : public ManagementScene
   void renderSendFlow(const ScoutLine& line);
   void renderWorldPicker(float width, float height);
   void renderSendSummary(const ScoutLine& line);
+  void renderBrief(float width);
   void renderReports();
   void renderSearch();
   void renderSearchFilters();
   void renderPlayerTable(const char* id, std::vector<PlayerLine>& lines,
                          float height, bool sortable);
   void renderShortlist();
+  void renderShortlistWorkflow();
   void renderComparison();
   void renderFocus();
   void renderFocusEditor();
@@ -207,12 +221,15 @@ class ScoutingScene : public ManagementScene
   std::vector<ReportLine> reports;
   std::vector<PlayerLine> search_rows;
   std::vector<PlayerLine> shortlist_rows;
+  int shortlist_filter = 0; /**< 0 = every stage, else ShortlistStage + 1. */
+  int shortlist_total = 0;
   std::vector<ComparisonLine> comparison;
   std::vector<std::pair<LeagueID, std::string>> leagues;
 
   // Scouts page.
   std::vector<ScoutLine> scout_lines;
   std::vector<ContinentNode> world;
+  std::vector<std::pair<LeagueID, std::string>> competitions;
   uint32_t selected_scout = 0;
   ScoutExpertise selected_expertise;
   std::string languages_full;
@@ -229,6 +246,10 @@ class ScoutingScene : public ManagementScene
   ScoutTargetKind send_kind = ScoutTargetKind::League;
   uint32_t send_target = 0;
   int send_days = 30;
+  int brief_role = 0; /**< 0 = any, else PlayerRole + 1. */
+  int brief_min_age = BRIEF_MIN_AGE;
+  int brief_max_age = BRIEF_MAX_AGE;
+  int64_t brief_max_fee = 0; /**< 0 = any. */
   bool send_dirty = true;
   int64_t send_cost = 0;
   ScoutEffectiveness send_effect;

@@ -33,6 +33,9 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/competition.h"
+#include "model/continental.h"
+#include "model/inbox.h"
+#include "model/role_utils.h"
 
 using namespace ScoutingUi;
 
@@ -105,6 +108,9 @@ void ScoutingScene::rebuildWorld()
 {
   const GameController& controller = guiView->getController();
   world.clear();
+  competitions.clear();
+  for (const auto& [id, name_key] : controller.getScoutableCompetitions())
+    competitions.emplace_back(id, LOC(name_key.c_str()));
   std::map<LeagueID, CountryNode> countries;
   const auto rootOf = [&controller](LeagueID league_id)
   {
@@ -299,6 +305,8 @@ void ScoutingScene::rebuildScoutDetail()
         controller.getScoutEffectiveness(scoutId, kind, id).multiplier;
   };
   remember(ScoutTargetKind::FreeAgents, 0);
+  for (const auto& [id, name] : competitions)
+    remember(ScoutTargetKind::Competition, id);
   for (const ContinentNode& continent : world)
   {
     remember(ScoutTargetKind::Region,
@@ -459,6 +467,11 @@ std::string ScoutingScene::targetLabel(ScoutTargetKind kind,
       return LOC(continentKey(static_cast<Continent>(targetId)));
     case FreeAgents:
       return LOC("SCOUTING_TARGET_FREE_AGENTS");
+    case Competition:
+      if (const auto* rules =
+              Continental::rules(static_cast<LeagueID>(targetId)))
+        return LOC(rules->name_key);
+      break;
   }
   return {};
 }
@@ -503,6 +516,40 @@ std::string ScoutingScene::effectText(const EffectFactor& factor) const
   return {};
 }
 
+ScoutBrief ScoutingScene::sendBrief() const
+{
+  ScoutBrief brief;
+  if (brief_role > 0) brief.role = static_cast<PlayerRole>(brief_role - 1);
+  if (brief_min_age > BRIEF_MIN_AGE)
+    brief.min_age = static_cast<uint8_t>(brief_min_age);
+  if (brief_max_age < BRIEF_MAX_AGE)
+    brief.max_age = static_cast<uint8_t>(brief_max_age);
+  brief.max_fee = brief_max_fee;
+  return brief;
+}
+
+std::string ScoutingScene::briefText(const ScoutBrief& brief)
+{
+  std::string text;
+  const auto append = [&text](const std::string& part)
+  {
+    if (!text.empty()) text += " · ";
+    text += part;
+  };
+  if (brief.role != PlayerRole::UNKNOWN)
+    append(RoleUtils::shortName(brief.role));
+  if (brief.min_age > 0 || brief.max_age > 0)
+    append(formatLocalized(
+        "SCOUTING_BRIEF_AGES",
+        {std::to_string(brief.min_age > 0 ? brief.min_age : BRIEF_MIN_AGE),
+         brief.max_age > 0 ? std::to_string(brief.max_age)
+                           : std::format("{}+", BRIEF_MAX_AGE)}));
+  if (brief.max_fee > 0)
+    append(formatLocalized("SCOUTING_BRIEF_UP_TO",
+                           {Format::money(brief.max_fee)}));
+  return text;
+}
+
 void ScoutingScene::sendScout(ScoutTargetKind kind, uint32_t targetId)
 {
   GameController& controller = guiView->getController();
@@ -525,7 +572,7 @@ void ScoutingScene::sendScout(ScoutTargetKind kind, uint32_t targetId)
     return;
   }
   const ScoutAssignError error = controller.startScoutAssignment(
-      scoutId, kind, targetId, static_cast<uint16_t>(send_days));
+      scoutId, kind, targetId, static_cast<uint16_t>(send_days), sendBrief());
   showToast(LOC(scoutAssignErrorKey(error)), error != ScoutAssignError::None);
   if (error != ScoutAssignError::None) return;
   send_open = false;
@@ -795,6 +842,9 @@ void ScoutingScene::renderActiveAssignment(const ScoutLine& line)
                keyWidth);
   UI::keyValue(LOC("SCOUTING_COL_COST"),
                Format::money(assignment->cost).c_str(), keyWidth);
+  if (!assignment->brief.empty())
+    UI::keyValue(LOC("SCOUTING_BRIEF"), briefText(assignment->brief).c_str(),
+                 keyWidth);
   ImGui::PushStyleColor(ImGuiCol_Text, multiplierColor(send_effect.multiplier));
   UI::keyValue(LOC("SCOUTING_EFFECTIVENESS"),
                multiplierText(send_effect.multiplier).c_str(), keyWidth);
@@ -1089,6 +1139,22 @@ void ScoutingScene::renderWorldPicker(float width, float height)
                                                  : 0));
   if (ImGui::IsItemClicked() && send_kind != ScoutTargetKind::Player)
     pick(ScoutTargetKind::Player, 0);
+  if (!competitions.empty())
+  {
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    if (node(LOC("SCOUTING_PICK_COMPETITIONS"),
+             ImGuiTreeNodeFlags_SpanAvailWidth))
+    {
+      for (const auto& [id, name] : competitions)
+      {
+        ImGui::PushID(id);
+        leaf(name.c_str(), ScoutTargetKind::Competition, id);
+        ImGui::PopID();
+      }
+      ImGui::TreePop();
+    }
+  }
   const Continent home = homeContinent(selected_expertise.nationality);
   for (const ContinentNode& continent : world)
   {
@@ -1124,6 +1190,38 @@ void ScoutingScene::renderWorldPicker(float width, float height)
   ImGui::TextColored(palette.faint, "%s", LOC("SCOUTING_PICK_HINT"));
   ImGui::PopTextWrapPos();
   ImGui::EndChild();
+}
+
+void ScoutingScene::renderBrief(float width)
+{
+  const float keyWidth = KEY_WIDTH * dpi();
+  const float fieldWidth = std::max(120.0f * dpi(), width - keyWidth);
+  const auto field = [&](const char* key)
+  {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(LOC(key));
+    ImGui::SameLine(keyWidth);
+    ImGui::SetNextItemWidth(fieldWidth);
+  };
+  field("SCOUTING_COL_ROLE");
+  rolePicker("##brief_role", &brief_role);
+  field("SCOUTING_BRIEF_MIN_AGE");
+  if (ImGui::SliderInt("##brief_min_age", &brief_min_age, BRIEF_MIN_AGE,
+                       BRIEF_MAX_AGE, "%d", ImGuiSliderFlags_AlwaysClamp))
+    brief_max_age = std::max(brief_max_age, brief_min_age);
+  field("SCOUTING_BRIEF_MAX_AGE");
+  if (ImGui::SliderInt("##brief_max_age", &brief_max_age, BRIEF_MIN_AGE,
+                       BRIEF_MAX_AGE,
+                       brief_max_age == BRIEF_MAX_AGE ? "%d+" : "%d",
+                       ImGuiSliderFlags_AlwaysClamp))
+    brief_min_age = std::min(brief_min_age, brief_max_age);
+  field("SCOUTING_BRIEF_MAX_FEE");
+  ImGui::BeginGroup();
+  UI::moneyInput("##brief_fee", brief_max_fee, {.width = fieldWidth});
+  ImGui::EndGroup();
+  ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width);
+  ImGui::TextColored(Theme::palette().faint, "%s", LOC("SCOUTING_BRIEF_HINT"));
+  ImGui::PopTextWrapPos();
 }
 
 void ScoutingScene::renderSendSummary(const ScoutLine& line)
@@ -1164,6 +1262,7 @@ void ScoutingScene::renderSendSummary(const ScoutLine& line)
                        ScoutingTuning::MIN_DURATION_DAYS,
                        ScoutingTuning::MAX_DURATION_DAYS, LOC("SCOUTING_DAYS")))
     send_dirty = true;
+  if (send_kind != ScoutTargetKind::Player) renderBrief(width);
   if (send_dirty) rebuildSendPreview();
   const float keyWidth = KEY_WIDTH * dpi();
   UI::keyValue(LOC("SCOUTING_COL_COST"),

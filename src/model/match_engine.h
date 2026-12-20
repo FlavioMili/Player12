@@ -45,6 +45,7 @@
 #include "model/match_strike_knobs.h"
 #include "model/match_tracking.h"
 #include "model/match_tuning.h"
+#include "model/player_habits.h"
 #include "model/strategy.h"
 #include "model/tactics.h"
 
@@ -466,6 +467,8 @@ struct MatchPlayer
   /** Stamina attribute (endurance); `stamina` above is the live condition. */
   float endurance = MatchTuning::Player::DEFAULT_ATTRIBUTE;
   float vision = MatchTuning::Player::DEFAULT_ATTRIBUTE;
+  /** Playing habits; none leaves every choice as it is. */
+  HabitSet habits;
   float heightMetres = MatchTuning::Units::DEFAULT_PLAYER_HEIGHT_METRES;
   /** Derived stats (match_derived_stats.h: future game stats and
    * match-engine-only stats), ratings 0-1 worked out from the attributes
@@ -5014,7 +5017,8 @@ class MatchEngine
   // Roles, opposition instructions and team talks (see model/tactics.h).
   /** Reads roles and opposition instructions from a side's tactics. */
   void resolveTactics(bool homeTeam);
-  const RoleProfile& roleProfileOf(const MatchPlayer& player) const;
+  /** The role of his slot with his playing habits added. */
+  RoleProfile roleProfileOf(const MatchPlayer& player) const;
   OppositionInstruction instructionAgainst(const MatchPlayer& target) const;
   /** Pressure in [0, 1] on a carrier forced onto his weaker foot. */
   float weakFootPressure(const MatchPlayer& carrier) const;

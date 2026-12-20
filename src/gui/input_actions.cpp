@@ -228,6 +228,9 @@ void registerBuiltins(ActionRegistry& registry)
   add(Ids::NAV_RECRUITMENT, "NAV_HUB_RECRUITMENT", C::NAVIGATION, X::MANAGEMENT,
       ImGuiKey_F6);
   add(Ids::NAV_CLUB, "NAV_CLUB", C::NAVIGATION, X::MANAGEMENT, ImGuiKey_F7);
+  // F8 is Help.
+  add(Ids::NAV_MANAGER, "NAV_MANAGER", C::NAVIGATION, X::MANAGEMENT,
+      ImGuiKey_F9);
   add(Ids::NAV_PALETTE, "ACTION_PALETTE", C::NAVIGATION, X::MANAGEMENT,
       ImGuiMod_Ctrl | ImGuiKey_K);
   add(Ids::NAV_BACK, "ACTION_BACK", C::NAVIGATION, X::MANAGEMENT,

@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <string_view>
@@ -23,6 +24,7 @@
 #include "global/global.h"
 #include "model/club_economy.h"
 #include "model/competition.h"
+#include "model/continental.h"
 #include "model/inbox.h"
 #include "model/role_utils.h"
 #include "model/world_generation.h"
@@ -236,10 +238,32 @@ const char* scoutTargetKindKey(ScoutTargetKind kind)
       return "SCOUT_TARGET_COUNTRY";
     case Region:
       return "SCOUT_TARGET_REGION";
+    case Competition:
+      return "SCOUT_TARGET_COMPETITION";
     case FreeAgents:
       break;
   }
   return "SCOUT_TARGET_FREE_AGENTS";
+}
+
+const char* shortlistStageKey(ShortlistStage stage)
+{
+  using enum ShortlistStage;
+  switch (stage)
+  {
+    case Scouting:
+      return "SCOUT_STAGE_SCOUTING";
+    case Assessed:
+      return "SCOUT_STAGE_ASSESSED";
+    case Target:
+      return "SCOUT_STAGE_TARGET";
+    case Passed:
+      return "SCOUT_STAGE_PASSED";
+    case New:
+    case COUNT:
+      break;
+  }
+  return "SCOUT_STAGE_NEW";
 }
 
 const char* scoutAssignErrorKey(ScoutAssignError error)
@@ -251,6 +275,8 @@ const char* scoutAssignErrorKey(ScoutAssignError error)
       return "SCOUT_ASSIGNMENT_STARTED";
     case NoTeam:
       return "SCOUT_ERROR_NO_TEAM";
+    case InvalidBrief:
+      return "SCOUT_ERROR_BRIEF";
     case UnknownScout:
       return "SCOUT_ERROR_UNKNOWN_SCOUT";
     case ScoutBusy:
@@ -280,6 +306,11 @@ void ScoutingSystem::setScoutProvider(ScoutProvider provider)
 void ScoutingSystem::setBudgetProvider(BudgetProvider provider)
 {
   budget_provider = std::move(provider);
+}
+
+void ScoutingSystem::setCompetitionProvider(CompetitionProvider provider)
+{
+  competition_provider = std::move(provider);
 }
 
 std::vector<ScoutProfile> ScoutingSystem::defaultScouts(
@@ -809,6 +840,7 @@ bool ScoutingSystem::isForeignTarget(ScoutTargetKind kind,
     case Country:
       return countryOf(static_cast<LeagueID>(target_id)) != own_country;
     case Region:
+    case Competition:
       return true;  // A tour of a continent is always a long trip.
     case FreeAgents:
       break;
@@ -832,13 +864,13 @@ std::int64_t ScoutingSystem::assignmentCost(ScoutTargetKind kind,
       break;
     }
     case League:
-      if (target_id > 0xFF ||
+      if (target_id > std::numeric_limits<LeagueID>::max() ||
           !gamedata->getLeague(static_cast<LeagueID>(target_id)))
         return 0;
       break;
     case Country:
     {
-      if (target_id > 0xFF) return 0;
+      if (target_id > std::numeric_limits<LeagueID>::max()) return 0;
       if (const auto league =
               gamedata->getLeague(static_cast<LeagueID>(target_id));
           !league || league->get().getParentLeagueID().has_value())
@@ -857,6 +889,12 @@ std::int64_t ScoutingSystem::assignmentCost(ScoutTargetKind kind,
               }))
         return 0;
       break;
+    case Competition:
+      if (target_id > std::numeric_limits<LeagueID>::max() ||
+          !competition_provider ||
+          competition_provider(static_cast<LeagueID>(target_id)).empty())
+        return 0;
+      break;
     case FreeAgents:
       return DAILY_COST_FREE_AGENTS * days;
   }
@@ -865,11 +903,9 @@ std::int64_t ScoutingSystem::assignmentCost(ScoutTargetKind kind,
          days;
 }
 
-ScoutAssignError ScoutingSystem::startAssignment(const GameDateValue& date,
-                                                 std::uint32_t scout_id,
-                                                 ScoutTargetKind kind,
-                                                 std::uint32_t target_id,
-                                                 std::uint16_t days)
+ScoutAssignError ScoutingSystem::startAssignment(
+    const GameDateValue& date, std::uint32_t scout_id, ScoutTargetKind kind,
+    std::uint32_t target_id, std::uint16_t days, const ScoutBrief& brief)
 {
   using enum ScoutAssignError;
   const std::scoped_lock lock(cache_mutex);
@@ -881,6 +917,9 @@ ScoutAssignError ScoutingSystem::startAssignment(const GameDateValue& date,
   if (activeAssignment(scout_id) != nullptr) return ScoutBusy;
   if (days < MIN_DURATION_DAYS || days > MAX_DURATION_DAYS)
     return InvalidDuration;
+  if (brief.max_fee < 0 ||
+      (brief.min_age > 0 && brief.max_age > 0 && brief.min_age > brief.max_age))
+    return InvalidBrief;
   const std::int64_t cost = assignmentCost(kind, target_id, days);
   if (cost <= 0) return InvalidTarget;
   Finances& finances = team->get().getFinances();
@@ -895,7 +934,16 @@ ScoutAssignError ScoutingSystem::startAssignment(const GameDateValue& date,
   assignment.start_date = date;
   assignment.duration_days = days;
   assignment.cost = cost;
+  if (kind != ScoutTargetKind::Player) assignment.brief = brief;
   state.assignments.push_back(assignment);
+  if (kind == ScoutTargetKind::Player)
+  {
+    for (ShortlistEntry& entry : state.shortlist)
+    {
+      if (entry.player_id == target_id && entry.stage < ShortlistStage::Target)
+        entry.stage = ShortlistStage::Scouting;
+    }
+  }
   return None;
 }
 
@@ -956,8 +1004,33 @@ std::vector<PlayerID> ScoutingSystem::coverage(
     case ScoutTargetKind::FreeAgents:
       addTeam(FREE_AGENTS_TEAM_ID);
       break;
+    case ScoutTargetKind::Competition:
+      if (competition_provider)
+      {
+        for (const TeamID team_id :
+             competition_provider(static_cast<LeagueID>(assignment.target_id)))
+          addTeam(team_id);
+      }
+      break;
   }
+  if (!assignment.brief.empty())
+    std::erase_if(players, [&](PlayerID player_id)
+                  { return !withinBrief(assignment.brief, player_id); });
   return players;
+}
+
+bool ScoutingSystem::withinBrief(const ScoutBrief& brief,
+                                 PlayerID player_id) const
+{
+  const auto found = gamedata->getPlayer(player_id);
+  if (!found) return false;
+  const Player& player = found->get();
+  if (brief.role != PlayerRole::UNKNOWN && player.getRole() != brief.role)
+    return false;
+  if (brief.min_age > 0 && player.getAge() < brief.min_age) return false;
+  if (brief.max_age > 0 && player.getAge() > brief.max_age) return false;
+  return brief.max_fee <= 0 ||
+         estimatedFee(player, makeRow(player)) <= brief.max_fee;
 }
 
 std::array<float, ScoutingSystem::ROLE_COUNT> ScoutingSystem::ownBestByRole()
@@ -1040,9 +1113,11 @@ void ScoutingSystem::fileCoverageReport(ScoutAssignment& assignment,
       ordinal - entry->second.last_report_day < REPORT_COOLDOWN_DAYS)
     return;
   const Player& player = gamedata->getPlayer(player_id)->get();
-  if (!state.focuses.empty() && !anyFocusMatches(makeRow(player))) return;
+  const bool briefed = !assignment.brief.empty();
+  if (!briefed && !state.focuses.empty() && !anyFocusMatches(makeRow(player)))
+    return;
   const ScoutReport& report =
-      fileReport(date, player, scout, ordinal, assignment.id);
+      fileReport(date, player, scout, ordinal, assignment.id, briefed);
   ++assignment.reports_filed;
   ++reports_today;
   if (report.grade != ScoutGrade::A) return;
@@ -1102,11 +1177,9 @@ void ScoutingSystem::coverageDay(ScoutAssignment& assignment,
     addExperience(base_scout.id, league_id);
 }
 
-const ScoutReport& ScoutingSystem::fileReport(const GameDateValue& date,
-                                              const Player& player,
-                                              const ScoutProfile& scout,
-                                              std::int32_t ordinal,
-                                              std::uint32_t assignment_id)
+const ScoutReport& ScoutingSystem::fileReport(
+    const GameDateValue& date, const Player& player, const ScoutProfile& scout,
+    std::int32_t ordinal, std::uint32_t assignment_id, bool briefed)
 {
   const ScoutedPlayerRow estimate = makeRow(player);
   ScoutReport report;
@@ -1137,8 +1210,8 @@ const ScoutReport& ScoutingSystem::fileReport(const GameDateValue& date,
   const bool good_enough =
       own_best <= 0.0f || estimate.overall >= own_best - FIT_MARGIN ||
       (estimate.age <= PROSPECT_AGE && potential_mid >= own_best);
-  report.fits_need =
-      good_enough && (state.focuses.empty() || estimate.matches_focus);
+  report.fits_need = good_enough && (briefed || state.focuses.empty() ||
+                                     estimate.matches_focus);
 
   if (const auto team = gamedata->getTeam(state.team_id))
   {
@@ -1317,6 +1390,12 @@ void ScoutingSystem::finishCoverageAssignment(const ScoutAssignment& assignment,
     target_name = std::string("@") +
                   continentKey(static_cast<Continent>(assignment.target_id));
   }
+  else if (assignment.kind == ScoutTargetKind::Competition)
+  {
+    if (const auto* rules =
+            Continental::rules(static_cast<LeagueID>(assignment.target_id)))
+      target_name = std::string("@") + rules->name_key;
+  }
   post(inbox,
        InboxMessage{
            .date = date,
@@ -1466,7 +1545,35 @@ bool ScoutingSystem::addToShortlist(const GameDateValue& date,
       player->get().getTeamId() == state.team_id || isShortlisted(player_id))
     return false;
   state.shortlist.emplace_back(player_id, date, player->get().getTeamId(),
-                               shortlistFlags(player->get()));
+                               shortlistFlags(player->get()),
+                               automaticStage(player_id));
+  return true;
+}
+
+ShortlistStage ScoutingSystem::automaticStage(PlayerID player_id) const
+{
+  if (std::ranges::any_of(state.assignments,
+                          [player_id](const ScoutAssignment& assignment)
+                          {
+                            return !assignment.finished &&
+                                   assignment.kind == ScoutTargetKind::Player &&
+                                   assignment.target_id == player_id;
+                          }))
+    return ShortlistStage::Scouting;
+  return knowledgeOf(player_id) >= ASSESSED_KNOWLEDGE ? ShortlistStage::Assessed
+                                                      : ShortlistStage::New;
+}
+
+bool ScoutingSystem::decideShortlisted(PlayerID player_id, ShortlistStage stage)
+{
+  if (stage != ShortlistStage::New && stage != ShortlistStage::Target &&
+      stage != ShortlistStage::Passed)
+    return false;
+  const auto found =
+      std::ranges::find(state.shortlist, player_id, &ShortlistEntry::player_id);
+  if (found == state.shortlist.end()) return false;
+  found->stage =
+      stage == ShortlistStage::New ? automaticStage(player_id) : stage;
   return true;
 }
 
@@ -1489,6 +1596,15 @@ void ScoutingSystem::checkShortlist(const GameDateValue& date, Inbox& inbox)
     }
     const Player& player = player_ref->get();
     const std::uint8_t flags = shortlistFlags(player);
+    if (entry->stage < ShortlistStage::Target)
+      entry->stage = automaticStage(player.getId());
+    if (entry->stage == ShortlistStage::Passed)
+    {
+      entry->last_flags = flags;
+      entry->last_team = player.getTeamId();
+      ++entry;
+      continue;
+    }
     const std::byte raised = std::byte{flags} & ~std::byte{entry->last_flags};
     const std::string name = player.getName();
     if ((raised & flagBit(ShortlistFlag::Listed)) != std::byte{0})
@@ -1560,6 +1676,7 @@ std::vector<SquadComparisonRow> ScoutingSystem::compareWithSquad() const
   }
   for (const ShortlistEntry& entry : state.shortlist)
   {
+    if (entry.stage == ShortlistStage::Passed) continue;
     const auto player = gamedata->getPlayer(entry.player_id);
     if (!player) continue;
     const ScoutedPlayerRow estimate = makeRow(player->get());
@@ -1719,6 +1836,21 @@ std::vector<TargetCountry> ScoutingSystem::targetCountries(
         if (static_cast<std::uint32_t>(
                 std::to_underlying(countryContinent(country))) == target_id)
           countries.push_back(country);
+      }
+      break;
+    case Competition:
+      if (competition_provider)
+      {
+        // Countries count once each, however many clubs they send.
+        for (const TeamID team_id :
+             competition_provider(static_cast<LeagueID>(target_id)))
+        {
+          if (const auto team = gamedata->getTeam(team_id))
+            countries.push_back(countryOf(team->get().getLeagueId()));
+        }
+        std::ranges::sort(countries);
+        const auto repeated = std::ranges::unique(countries);
+        countries.erase(repeated.begin(), repeated.end());
       }
       break;
     case FreeAgents:

@@ -12,12 +12,14 @@
 
 #include <algorithm>
 #include <format>
+#include <iterator>
 #include <utility>
 
 #include "controller/game_controller.h"
 #include "database/gamedata.h"
 #include "model/inbox.h"
 #include "model/match_engine.h"
+#include "model/staff_careers.h"
 #include "model/world_rng.h"
 
 namespace
@@ -38,6 +40,10 @@ constexpr std::int64_t SCOUT_CASH_DIVISOR = 25;
 constexpr int YOUTH_DECISION_LEAD_DAYS = 3;
 /** Squad condition under which the assistant lightens training. */
 constexpr float LIGHT_TRAINING_CONDITION = 80.0f;
+/** How much earlier (later) a skilled (weak) delegate reacts, per point of
+ * duty skill away from average. */
+constexpr float LIGHT_TRAINING_PER_SKILL = 0.1f;
+constexpr int AVERAGE_DUTY_SKILL = 50;
 
 const OnboardingState& emptyOnboarding()
 {
@@ -64,6 +70,23 @@ InboxMessage assistantNote(const GameDateValue& date, InboxCategory category,
   message.args = std::move(args);
   message.player_id = player;
   return message;
+}
+
+/** The text that names a delegate the manager picked himself, else the one
+ * about "your assistant". Appends the name as the last argument. */
+const char* delegateText(const StaffMember* named, const char* assistant_key,
+                         const char* named_key, std::vector<std::string>& args)
+{
+  if (named == nullptr) return assistant_key;
+  args.push_back(named->name());
+  return named_key;
+}
+
+/** Duty skill (0-100) of whoever handles a duty; average without staff. */
+int skillOf(const StaffMember* delegate, Duty duty)
+{
+  return delegate == nullptr ? AVERAGE_DUTY_SKILL
+                             : int{StaffCareers::dutySkill(*delegate, duty)};
 }
 }  // namespace
 
@@ -219,6 +242,8 @@ void GameController::runDelegatedDuties()
       int match_days = 0;
       for (const TrainingDayPreview& day : getTrainingWeekPreview())
         if (day.opponent != 0) ++match_days;
+      const int skill = skillOf(getDutyDelegate(Duty::TrainingSchedule),
+                                Duty::TrainingSchedule);
       float condition = 0.0f;
       int fit = 0;
       for (const auto& player : getPlayersForTeam(club_id))
@@ -227,8 +252,11 @@ void GameController::runDelegatedDuties()
         condition += player.get().getDynamics().condition;
         ++fit;
       }
-      const bool tired = fit > 0 && condition / static_cast<float>(fit) <
-                                        LIGHT_TRAINING_CONDITION;
+      const bool tired =
+          fit > 0 && condition / static_cast<float>(fit) <
+                         LIGHT_TRAINING_CONDITION +
+                             LIGHT_TRAINING_PER_SKILL *
+                                 static_cast<float>(skill - AVERAGE_DUTY_SKILL);
       const TrainingIntensity wanted = match_days >= 2 || tired
                                            ? TrainingIntensity::Low
                                            : TrainingIntensity::Normal;
@@ -267,12 +295,16 @@ void GameController::runDelegatedDuties()
           TransferNegotiation::maxContractYears(player->get().getAge())));
       if (offer.years <= before || !proposeContract(player_id, offer).completed)
         continue;
-      inbox.add(assistantNote(
-          today, InboxCategory::Contract, "INBOX_DELEGATE_RENEWED_TITLE",
-          "INBOX_DELEGATE_RENEWED_BODY",
-          {player->get().getName(), std::to_string(offer.years - before),
-           formatMoney(offer.weekly_wage)},
-          player_id));
+      std::vector<std::string> args = {player->get().getName(),
+                                       std::to_string(offer.years - before),
+                                       formatMoney(offer.weekly_wage)};
+      const char* body =
+          delegateText(getNamedDutyHolder(Duty::ContractRenewals),
+                       "INBOX_DELEGATE_RENEWED_BODY",
+                       "INBOX_DELEGATE_RENEWED_NAMED_BODY", args);
+      inbox.add(assistantNote(today, InboxCategory::Contract,
+                              "INBOX_DELEGATE_RENEWED_TITLE", body,
+                              std::move(args), player_id));
     }
   }
 
@@ -283,7 +315,8 @@ void GameController::runDelegatedDuties()
       if (!assignment.finished) busy.push_back(assignment.scout_id);
     std::vector<PlayerID> targets;
     for (const ShortlistEntry& entry : getShortlist())
-      if (getScoutingKnowledge(entry.player_id) < SCOUT_KNOWLEDGE_TARGET)
+      if (entry.stage != ShortlistStage::Passed &&
+          getScoutingKnowledge(entry.player_id) < SCOUT_KNOWLEDGE_TARGET)
         targets.push_back(entry.player_id);
     const std::int64_t cash = club->get().getFinances().getBalance();
     // Starting an assignment may touch the scouting state: iterate a copy.
@@ -297,6 +330,19 @@ void GameController::runDelegatedDuties()
       if (!targets.empty())
       {
         kind = ScoutTargetKind::Player;
+        // Somebody who knows scouting sends each scout where he is best.
+        if (skillOf(getDutyDelegate(Duty::ScoutingAssignments),
+                    Duty::ScoutingAssignments) >= AVERAGE_DUTY_SKILL)
+          std::iter_swap(targets.begin(),
+                         std::ranges::max_element(
+                             targets, {},
+                             [&](PlayerID player_id)
+                             {
+                               return getScoutEffectiveness(
+                                          scout.id, ScoutTargetKind::Player,
+                                          player_id)
+                                   .multiplier;
+                             }));
         target = targets.front();
         days = SCOUT_PLAYER_DAYS;
       }
@@ -306,11 +352,19 @@ void GameController::runDelegatedDuties()
           ScoutAssignError::None)
         continue;
       if (!targets.empty()) targets.erase(targets.begin());
-      inbox.add(assistantNote(
-          today, InboxCategory::Transfer, "INBOX_DELEGATE_SCOUT_TITLE",
-          kind == ScoutTargetKind::Player ? "INBOX_DELEGATE_SCOUT_PLAYER_BODY"
-                                          : "INBOX_DELEGATE_SCOUT_LEAGUE_BODY",
-          {scout.name, std::to_string(days), formatMoney(cost)}));
+      std::vector<std::string> args = {scout.name, std::to_string(days),
+                                       formatMoney(cost)};
+      const bool one_player = kind == ScoutTargetKind::Player;
+      const char* body =
+          delegateText(getNamedDutyHolder(Duty::ScoutingAssignments),
+                       one_player ? "INBOX_DELEGATE_SCOUT_PLAYER_BODY"
+                                  : "INBOX_DELEGATE_SCOUT_LEAGUE_BODY",
+                       one_player ? "INBOX_DELEGATE_SCOUT_PLAYER_NAMED_BODY"
+                                  : "INBOX_DELEGATE_SCOUT_LEAGUE_NAMED_BODY",
+                       args);
+      inbox.add(assistantNote(today, InboxCategory::Transfer,
+                              "INBOX_DELEGATE_SCOUT_TITLE", body,
+                              std::move(args)));
     }
   }
 
@@ -347,10 +401,15 @@ void GameController::runDelegatedDuties()
         std::string names;
         for (const std::string& name : signed_names)
           names += (names.empty() ? "" : ", ") + name;
+        std::vector<std::string> args = {std::to_string(signed_names.size()),
+                                         names};
+        const char* body =
+            delegateText(getNamedDutyHolder(Duty::YouthContracts),
+                         "INBOX_DELEGATE_YOUTH_BODY",
+                         "INBOX_DELEGATE_YOUTH_NAMED_BODY", args);
         inbox.add(assistantNote(today, InboxCategory::Youth,
-                                "INBOX_DELEGATE_YOUTH_TITLE",
-                                "INBOX_DELEGATE_YOUTH_BODY",
-                                {std::to_string(signed_names.size()), names}));
+                                "INBOX_DELEGATE_YOUTH_TITLE", body,
+                                std::move(args)));
       }
     }
   }

@@ -35,4 +35,7 @@ const char* gradeLabel(ScoutGrade grade);
 
 /** @brief Thin bar showing how well the club knows a player (0-100). */
 void knowledgeBar(std::uint8_t knowledge);
+
+/** @brief Position combo; index 0 = any, else PlayerRole + 1. */
+bool rolePicker(const char* id, int* index);
 }  // namespace ScoutingUi

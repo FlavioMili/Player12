@@ -35,6 +35,7 @@
 #include "global/paths.h"
 #include "global/queries.h"
 #include "model/club_economy.h"
+#include "model/player_habits.h"
 #include "model/squad_numbers.h"
 #include "model/transfer_listing.h"
 #include "model/world_generation.h"
@@ -178,12 +179,16 @@ void GameData::restoreStaffAndTraining()
   // Ids of departed staff are not handed out again (scouting data is keyed
   // by staff id).
   staff.restoreNextId(WorldStateRepository(db_conn).loadNextStaffId());
+  StaffModel::completeProfiles(*this);
+  staff.mutableApproaches() = StaffRepository(db_conn).loadApproaches();
   const TrainingRepository training_repo(db_conn);
   training.restore(training_repo.loadPlans(), training_repo.loadPlayers());
   for (const auto& [id, team] : _teams)
   {
     if (id != FREE_AGENTS_TEAM_ID) training.plan(id);
   }
+  // Players without stored habits (new worlds, older saves) draw theirs.
+  SkillTrainingSystem::load(db_conn, *this);
 }
 
 void GameData::generateAndSaveInitialData(std::stop_token stop)
@@ -198,8 +203,14 @@ void GameData::generateAndSaveInitialData(std::stop_token stop)
       "DELETE FROM Players; DELETE FROM Teams; DELETE FROM Leagues; DELETE "
       "FROM GameState; DELETE FROM LeaguePoints; DELETE FROM Fixtures; "
       "DELETE FROM FinanceLedger; DELETE FROM InboxMessages; DELETE FROM "
-      "BoardState; DELETE FROM WorldState; DELETE FROM Staff; DELETE FROM "
-      "TeamTraining; DELETE FROM PlayerTraining;",
+      "BoardState; DELETE FROM BoardRequests; DELETE FROM BoardPromises; "
+      "DELETE FROM BoardRequestCooldowns; DELETE FROM BoardTrust; DELETE "
+      "FROM LicenceCourses; DELETE FROM WorldState; DELETE FROM Staff; DELETE "
+      "FROM StaffApproaches; DELETE FROM TeamTraining; DELETE FROM "
+      "PlayerTraining; "
+      "DELETE FROM PlayerHabits; DELETE FROM RegistrationState; DELETE FROM "
+      "RegistrationLists; DELETE FROM RegistrationEntries; DELETE FROM "
+      "PlayerOrigins;",
       nullptr, nullptr, nullptr);
   sqlite3_exec(db_conn->getRaw(),
                "INSERT OR IGNORE INTO Teams (id, league_id, name, balance) "
@@ -548,6 +559,7 @@ GameData::getTeamsVector() const
 void GameData::addPlayer(PlayerID id, const Player& player)
 {
   auto it = _players.try_emplace(id, player).first;
+  if (!it->second.getSkillset().drawn) HabitModel::draw(it->second, world_seed);
   if (!_playersVec.empty())
   {
     _playersVec.push_back(it->second);

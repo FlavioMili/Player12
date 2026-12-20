@@ -178,9 +178,10 @@ std::vector<Suggestion> suggestSubstitutions(
 
 /**
  * @brief Suitability of a substitute for the outgoing player's position in
- * [0, 1] (the natural role fit, see Formation::roleFit).
+ * [0, 1]: the natural role fit (see Formation::roleFit), raised by what he
+ * was taught of the position.
  */
-float positionFit(PlayerRole substitute, PlayerRole position);
+float positionFit(const Player& substitute, PlayerRole position);
 
 /** @brief A named set of the five strategy sliders. */
 struct TacticPreset

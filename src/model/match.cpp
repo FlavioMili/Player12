@@ -269,7 +269,7 @@ float MatchdaySquad::slotScore(const Player& player, PlayerRole slot,
                                const StatsConfig& config)
 {
   return static_cast<float>(player.getOverall(config)) *
-         slotFit(player.getRole(), slot);
+         player.getSkillset().fitWith(slot, slotFit(player.getRole(), slot));
 }
 
 std::vector<PlayerID> MatchdaySquad::ineligible(const Lineup& lineup,

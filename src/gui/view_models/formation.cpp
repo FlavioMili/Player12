@@ -72,8 +72,10 @@ std::vector<Assignment> assign(const Formation::Preset& preset,
       for (size_t index = 0; index < candidates.size(); ++index)
       {
         if (used[index]) continue;
-        const auto fit = static_cast<double>(Formation::roleFit(
-            candidates[index]->getRole(), preset.slots[slot].role));
+        const PlayerRole role = preset.slots[slot].role;
+        const auto fit =
+            static_cast<double>(candidates[index]->getSkillset().fitWith(
+                role, Formation::roleFit(candidates[index]->getRole(), role)));
         const double score = overall[index] * (BASE_WEIGHT + FIT_WEIGHT * fit);
         if (score > bestScore)
         {
