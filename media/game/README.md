@@ -6,7 +6,7 @@ club is Parma, selected from the middle of the league by reputation; screen
 text is English and the game's slate theme follows the club's purple accent.
 The website uses the game's base green accent independently of club colors.
 
-There are twelve gallery screens and two silent 15-second match clips.
+There are twelve gallery screens, a silent 15-second 2D match clip and the 3D hero loop described below.
 Each clip consists of 450 consecutive actual-renderer frames at 30 fps and 1×
 playback. The capture tool uses a copied engine to locate an upcoming chance,
 then records the live match normally. No synthetic frames or gameplay were added.
@@ -28,3 +28,10 @@ the beginning with `-movflags +faststart`.
 Videos use `preload="none"`. Mobile, reduced-motion and data-saving preferences
 get a poster until the visitor chooses playback. The raw 3200×1800 screenshots
 and 900 source frames are temporary build artifacts, not publication assets.
+
+## Hero loop
+
+`hero.{webm,mp4}` (1280×720, 27 seconds, silent) replaced the 15-second 3D clip
+on 2026-12-20. It was recorded from one live match of a career with world seed
+20250702 (Parma, late October 2025) at 30 fps and 1× playback: three real
+attacks from the broadcast and TV-director cameras, including a goal.
