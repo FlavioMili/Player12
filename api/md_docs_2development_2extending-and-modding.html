@@ -96,8 +96,8 @@ $(document).ready(function(){initNavTree('md_docs_2development_2extending-and-mo
   <div class="headertitle"><div class="title">Extending and modding</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md43"></a> <a class="el" href="namespaceWorld.html">World</a> content (countries, competitions, clubs, players, kits, league economies and name pools) is data: a world database (<code>.fmdb</code>) built in the game's <a class="el" href="md_docs_2user_2world-editor.html">World editor</a> and described in the format reference. Players share worlds as files; the game imports them by file picker or drag and drop and never downloads anything. Attribute names, rating weights and translations are JSON assets; simulation behaviour is C++. There is no script or plugin loader and no runtime JSON loader for <code><a class="el" href="structMatchTuning.html">MatchTuning</a></code>.</p>
-<h1><a class="anchor" id="autotoc_md44"></a>
+<div class="textblock"><p><a class="anchor" id="autotoc_md44"></a> <a class="el" href="namespaceWorld.html">World</a> content (countries, competitions, clubs, players, kits, league economies and name pools) is data: a world database (<code>.fmdb</code>) built in the game's <a class="el" href="md_docs_2user_2world-editor.html">World editor</a> and described in the format reference. Players share worlds as files; the game imports them by file picker or drag and drop and never downloads anything. Attribute names, rating weights and translations are JSON assets; simulation behaviour is C++. There is no script or plugin loader and no runtime JSON loader for <code><a class="el" href="structMatchTuning.html">MatchTuning</a></code>.</p>
+<h1><a class="anchor" id="autotoc_md45"></a>
 Edit data without rebuilding</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -119,7 +119,7 @@ Edit data without rebuilding</h1>
 <div class="line">FM_ASSET_ROOT=/tmp/fm-custom-data FM_RUNTIME_ROOT=/tmp/fm-custom-career \</div>
 <div class="line">  FM_WORLD_SEED=424242 ./build/src/Player12</div>
 </div><!-- fragment --><p><code>FM_ASSET_ROOT</code> is the directory <b>containing <code>assets/</code></b>, not <code>assets/</code> itself. It is resolved once per process and is not an overlay: copy all assets. <code>FM_RUNTIME_ROOT</code> isolates test saves, settings and imported worlds from your normal career.</p>
-<h1><a class="anchor" id="autotoc_md45"></a>
+<h1><a class="anchor" id="autotoc_md46"></a>
 Per-match settings for C++ tools</h1>
 <p><a href="../../src/model/match_context.h">MatchContext</a> is a value copied into each engine before play. It configures finishing precision, referee strictness/spread and home advantage. For a live or scenario engine, call <code>engine.setMatchContext(context)</code> before its first step.</p>
 <p>For a prepared headless fixture, <code><a class="el" href="structMatchSimulationInput.html#a105bc559210fc7625b07768b3e2b70a5">MatchSimulationInput::context_override</a></code> provides the same settings through the scheduler. This example is a complete helper; the caller supplies lineups with living <a class="el" href="classPlayer.html" title="Persistent career identity, attributes, traits and day-to-day state.">Player</a> objects and <a class="el" href="structStatsConfig.html" title="Configuration mapping roles to their focus areas and listing all possible stats.">StatsConfig</a>:</p>
@@ -168,7 +168,7 @@ Per-match settings for C++ tools</h1>
 <td class="markdownTableBodyNone"><code>homeAdvantageScale</code>   </td><td class="markdownTableBodyNone">0–2.0   </td><td class="markdownTableBodyNone">Home attribute/execution/referee edge; 0 for neutral   </td></tr>
 </table>
 <p>Out-of-range finite values clamp; non-finite values fall back to the field's default. Calls after the first step are ignored. The setting is captured by value, so simultaneous fixtures cannot overwrite each other's context. It is not persisted, exposed as a new <code>fm_lab</code> flag, or loaded from a JSON file. If adding a content loader later, resolve and validate settings before workers start, carry them in match inputs, and define save/replay versioning explicitly.</p>
-<h1><a class="anchor" id="autotoc_md46"></a>
+<h1><a class="anchor" id="autotoc_md47"></a>
 Choose the smallest behavior extension</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -193,7 +193,7 @@ Choose the smallest behavior extension</h1>
 <p>For a role, append before <code>COUNT</code> rather than reordering persisted values. Update <code>rolesFor</code>, the language key/description tables, English and Italian translations, <code>keyAttributes</code>/fit as needed, and persistence round-trip coverage in <a href="../../test/test_tactics.cpp">test_tactics.cpp</a>. Test what the player actually does, such as an attacking full-back reaching a higher position. A test that only compares the profile to the constants used to construct it misses wiring errors.</p>
 <p>For a new action, separate candidate evaluation from execution. A candidate search should not consume random draws merely because a debug view asks for scores. Keep flight and possession updates in their common engine paths. Add its semantic intent/event/report handling where needed so both renderers and analytics can explain it. Read the <a class="el" href="md_docs_2development_2player-behavior.html">player decision pipeline</a> before changing utilities.</p>
 <p>Use the existing value-type profiles before introducing callbacks or global mutable registries. The engine must remain copyable for highlights, and a scheduler worker must depend only on captured inputs. For larger extraction, move one subsystem at a time with seeded comparisons before changing behavior. The historical plan's layered <code>src/model/match/</code> tree does not exist yet.</p>
-<h1><a class="anchor" id="autotoc_md47"></a>
+<h1><a class="anchor" id="autotoc_md48"></a>
 Validate a behavior change</h1>
 <ol type="1">
 <li>Build the affected core/tools and run a focused scenario or rule regression.</li>

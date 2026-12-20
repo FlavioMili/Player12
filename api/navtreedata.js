@@ -27,222 +27,222 @@ var NAVTREE =
   [ "Player12", "index.html", [
     [ "Save migrations and save protocol", "index.html", "index" ],
     [ "Contributing to Player12", "md_CONTRIBUTING.html", [
-      [ "Choose a starting point", "md_CONTRIBUTING.html#autotoc_md12", null ],
-      [ "Your first pull request", "md_CONTRIBUTING.html#autotoc_md13", null ],
-      [ "Set up for code changes", "md_CONTRIBUTING.html#autotoc_md14", null ],
-      [ "Check your change", "md_CONTRIBUTING.html#autotoc_md15", null ],
-      [ "Code and documentation conventions", "md_CONTRIBUTING.html#autotoc_md16", null ],
-      [ "Names, credit and licence", "md_CONTRIBUTING.html#autotoc_md17", null ]
+      [ "Choose a starting point", "md_CONTRIBUTING.html#autotoc_md13", null ],
+      [ "Your first pull request", "md_CONTRIBUTING.html#autotoc_md14", null ],
+      [ "Set up for code changes", "md_CONTRIBUTING.html#autotoc_md15", null ],
+      [ "Check your change", "md_CONTRIBUTING.html#autotoc_md16", null ],
+      [ "Code and documentation conventions", "md_CONTRIBUTING.html#autotoc_md17", null ],
+      [ "Names, credit and licence", "md_CONTRIBUTING.html#autotoc_md18", null ]
     ] ],
     [ "Contributors", "md_CONTRIBUTORS.html", [
-      [ "Add your name", "md_CONTRIBUTORS.html#autotoc_md19", null ]
+      [ "Add your name", "md_CONTRIBUTORS.html#autotoc_md20", null ]
     ] ],
     [ "AI Guidelines", "md_AI__GUIDELINES.html", [
-      [ "1. The Core Philosophy", "md_AI__GUIDELINES.html#autotoc_md21", null ],
-      [ "2. Mandatory Declaration", "md_AI__GUIDELINES.html#autotoc_md22", null ],
-      [ "3. Expectations for Reviewers", "md_AI__GUIDELINES.html#autotoc_md23", null ],
-      [ "4. Expectations for AI Agents", "md_AI__GUIDELINES.html#autotoc_md24", null ]
+      [ "1. The Core Philosophy", "md_AI__GUIDELINES.html#autotoc_md22", null ],
+      [ "2. Mandatory Declaration", "md_AI__GUIDELINES.html#autotoc_md23", null ],
+      [ "3. Expectations for Reviewers", "md_AI__GUIDELINES.html#autotoc_md24", null ],
+      [ "4. Expectations for AI Agents", "md_AI__GUIDELINES.html#autotoc_md25", null ]
     ] ],
     [ "Architecture", "md_docs_2ARCHITECTURE.html", [
-      [ "Build targets", "md_docs_2ARCHITECTURE.html#autotoc_md26", null ],
-      [ "Core model", "md_docs_2ARCHITECTURE.html#autotoc_md27", null ],
-      [ "Match engine and scheduling", "md_docs_2ARCHITECTURE.html#autotoc_md28", null ],
-      [ "Persistence", "md_docs_2ARCHITECTURE.html#autotoc_md29", null ],
-      [ "Controller", "md_docs_2ARCHITECTURE.html#autotoc_md30", null ],
-      [ "GUI", "md_docs_2ARCHITECTURE.html#autotoc_md31", null ],
-      [ "Balance lab", "md_docs_2ARCHITECTURE.html#autotoc_md32", null ],
-      [ "Tests", "md_docs_2ARCHITECTURE.html#autotoc_md33", null ]
+      [ "Build targets", "md_docs_2ARCHITECTURE.html#autotoc_md27", null ],
+      [ "Core model", "md_docs_2ARCHITECTURE.html#autotoc_md28", null ],
+      [ "Match engine and scheduling", "md_docs_2ARCHITECTURE.html#autotoc_md29", null ],
+      [ "Persistence", "md_docs_2ARCHITECTURE.html#autotoc_md30", null ],
+      [ "Controller", "md_docs_2ARCHITECTURE.html#autotoc_md31", null ],
+      [ "GUI", "md_docs_2ARCHITECTURE.html#autotoc_md32", null ],
+      [ "Balance lab", "md_docs_2ARCHITECTURE.html#autotoc_md33", null ],
+      [ "Tests", "md_docs_2ARCHITECTURE.html#autotoc_md34", null ]
     ] ],
     [ "Reproducible builds", "md_docs_2development_2builds.html", [
-      [ "Presets", "md_docs_2development_2builds.html#autotoc_md35", null ],
-      [ "clang-tidy", "md_docs_2development_2builds.html#autotoc_md36", null ],
-      [ "Dependency updates", "md_docs_2development_2builds.html#autotoc_md37", null ]
+      [ "Presets", "md_docs_2development_2builds.html#autotoc_md36", null ],
+      [ "clang-tidy", "md_docs_2development_2builds.html#autotoc_md37", null ],
+      [ "Dependency updates", "md_docs_2development_2builds.html#autotoc_md38", null ]
     ] ],
     [ "Design notes recovered from Spec Kitty", "md_docs_2development_2design-notes.html", [
-      [ "Source provenance", "md_docs_2development_2design-notes.html#autotoc_md39", null ],
-      [ "Rationale that still applies", "md_docs_2development_2design-notes.html#autotoc_md40", null ],
-      [ "Planned contracts versus current implementation", "md_docs_2development_2design-notes.html#autotoc_md41", null ],
-      [ "This documentation and extension pass", "md_docs_2development_2design-notes.html#autotoc_md42", null ]
+      [ "Source provenance", "md_docs_2development_2design-notes.html#autotoc_md40", null ],
+      [ "Rationale that still applies", "md_docs_2development_2design-notes.html#autotoc_md41", null ],
+      [ "Planned contracts versus current implementation", "md_docs_2development_2design-notes.html#autotoc_md42", null ],
+      [ "This documentation and extension pass", "md_docs_2development_2design-notes.html#autotoc_md43", null ]
     ] ],
     [ "Extending and modding", "md_docs_2development_2extending-and-modding.html", [
-      [ "Edit data without rebuilding", "md_docs_2development_2extending-and-modding.html#autotoc_md44", null ],
-      [ "Per-match settings for C++ tools", "md_docs_2development_2extending-and-modding.html#autotoc_md45", null ],
-      [ "Choose the smallest behavior extension", "md_docs_2development_2extending-and-modding.html#autotoc_md46", null ],
-      [ "Validate a behavior change", "md_docs_2development_2extending-and-modding.html#autotoc_md47", null ]
+      [ "Edit data without rebuilding", "md_docs_2development_2extending-and-modding.html#autotoc_md45", null ],
+      [ "Per-match settings for C++ tools", "md_docs_2development_2extending-and-modding.html#autotoc_md46", null ],
+      [ "Choose the smallest behavior extension", "md_docs_2development_2extending-and-modding.html#autotoc_md47", null ],
+      [ "Validate a behavior change", "md_docs_2development_2extending-and-modding.html#autotoc_md48", null ]
     ] ],
     [ "Match engine: implementation and rationale", "md_docs_2development_2match-engine.html", [
-      [ "Ownership and data flow", "md_docs_2development_2match-engine.html#autotoc_md49", null ],
-      [ "Coordinates and clocks", "md_docs_2development_2match-engine.html#autotoc_md50", null ],
-      [ "One authoritative simulation step", "md_docs_2development_2match-engine.html#autotoc_md51", [
-        [ "Round the pitch", "md_docs_2development_2match-engine.html#autotoc_md52", null ],
-        [ "Training pitches", "md_docs_2development_2match-engine.html#autotoc_md53", null ],
-        [ "Training sessions", "md_docs_2development_2match-engine.html#autotoc_md54", null ]
+      [ "Ownership and data flow", "md_docs_2development_2match-engine.html#autotoc_md50", null ],
+      [ "Coordinates and clocks", "md_docs_2development_2match-engine.html#autotoc_md51", null ],
+      [ "One authoritative simulation step", "md_docs_2development_2match-engine.html#autotoc_md52", [
+        [ "Round the pitch", "md_docs_2development_2match-engine.html#autotoc_md53", null ],
+        [ "Training pitches", "md_docs_2development_2match-engine.html#autotoc_md54", null ],
+        [ "Training sessions", "md_docs_2development_2match-engine.html#autotoc_md55", null ]
       ] ],
-      [ "Choosing an advance API", "md_docs_2development_2match-engine.html#autotoc_md55", null ],
-      [ "Ball flight, contacts and rules", "md_docs_2development_2match-engine.html#autotoc_md56", [
-        [ "Calibrating finishing without changing keeper reach", "md_docs_2development_2match-engine.html#autotoc_md57", null ]
+      [ "Choosing an advance API", "md_docs_2development_2match-engine.html#autotoc_md56", null ],
+      [ "Ball flight, contacts and rules", "md_docs_2development_2match-engine.html#autotoc_md57", [
+        [ "Calibrating finishing without changing keeper reach", "md_docs_2development_2match-engine.html#autotoc_md58", null ]
       ] ],
-      [ "Determinism, replay and observation", "md_docs_2development_2match-engine.html#autotoc_md58", null ],
-      [ "Implementation map and checks", "md_docs_2development_2match-engine.html#autotoc_md59", null ]
+      [ "Determinism, replay and observation", "md_docs_2development_2match-engine.html#autotoc_md59", null ],
+      [ "Implementation map and checks", "md_docs_2development_2match-engine.html#autotoc_md60", null ]
     ] ],
     [ "Player behavior: from attributes to actions", "md_docs_2development_2player-behavior.html", [
-      [ "Persistent player versus match slot", "md_docs_2development_2player-behavior.html#autotoc_md61", null ],
-      [ "Behavior between matches", "md_docs_2development_2player-behavior.html#autotoc_md62", null ],
-      [ "Team phase and coordinated assignments", "md_docs_2development_2player-behavior.html#autotoc_md63", null ],
-      [ "Shape, roles and duties", "md_docs_2development_2player-behavior.html#autotoc_md64", null ],
-      [ "Off-ball intentions and physical movement", "md_docs_2development_2player-behavior.html#autotoc_md65", null ],
-      [ "On-ball choice and execution", "md_docs_2development_2player-behavior.html#autotoc_md66", null ],
-      [ "Defending, keepers and external control", "md_docs_2development_2player-behavior.html#autotoc_md67", null ],
-      [ "Reproducing a suspicious decision", "md_docs_2development_2player-behavior.html#autotoc_md68", null ]
+      [ "Persistent player versus match slot", "md_docs_2development_2player-behavior.html#autotoc_md62", null ],
+      [ "Behavior between matches", "md_docs_2development_2player-behavior.html#autotoc_md63", null ],
+      [ "Team phase and coordinated assignments", "md_docs_2development_2player-behavior.html#autotoc_md64", null ],
+      [ "Shape, roles and duties", "md_docs_2development_2player-behavior.html#autotoc_md65", null ],
+      [ "Off-ball intentions and physical movement", "md_docs_2development_2player-behavior.html#autotoc_md66", null ],
+      [ "On-ball choice and execution", "md_docs_2development_2player-behavior.html#autotoc_md67", null ],
+      [ "Defending, keepers and external control", "md_docs_2development_2player-behavior.html#autotoc_md68", null ],
+      [ "Reproducing a suspicious decision", "md_docs_2development_2player-behavior.html#autotoc_md69", null ]
     ] ],
     [ "Possession migration close-out", "md_docs_2development_2possession-validation.html", [
-      [ "Evidence and reproduction", "md_docs_2development_2possession-validation.html#autotoc_md70", null ],
-      [ "Scenario coverage", "md_docs_2development_2possession-validation.html#autotoc_md71", null ],
-      [ "Ownership and compatibility audit", "md_docs_2development_2possession-validation.html#autotoc_md72", null ],
-      [ "Remaining acceptance and follow-ups", "md_docs_2development_2possession-validation.html#autotoc_md73", null ]
+      [ "Evidence and reproduction", "md_docs_2development_2possession-validation.html#autotoc_md71", null ],
+      [ "Scenario coverage", "md_docs_2development_2possession-validation.html#autotoc_md72", null ],
+      [ "Ownership and compatibility audit", "md_docs_2development_2possession-validation.html#autotoc_md73", null ],
+      [ "Remaining acceptance and follow-ups", "md_docs_2development_2possession-validation.html#autotoc_md74", null ]
     ] ],
     [ "Possession architecture", "md_docs_2development_2possession.html", [
-      [ "Storage and mutation ownership", "md_docs_2development_2possession.html#autotoc_md75", null ],
-      [ "Read queries and compatibility meanings", "md_docs_2development_2possession.html#autotoc_md76", null ],
-      [ "Foot-control policy", "md_docs_2development_2possession.html#autotoc_md77", [
-        [ "Claim expiry", "md_docs_2development_2possession.html#autotoc_md78", null ]
+      [ "Storage and mutation ownership", "md_docs_2development_2possession.html#autotoc_md76", null ],
+      [ "Read queries and compatibility meanings", "md_docs_2development_2possession.html#autotoc_md77", null ],
+      [ "Foot-control policy", "md_docs_2development_2possession.html#autotoc_md78", [
+        [ "Claim expiry", "md_docs_2development_2possession.html#autotoc_md79", null ]
       ] ],
-      [ "Friendly collection and receiver preference", "md_docs_2development_2possession.html#autotoc_md79", null ],
-      [ "Version selection and persistence", "md_docs_2development_2possession.html#autotoc_md80", null ],
-      [ "Boundary checks and diagnostics", "md_docs_2development_2possession.html#autotoc_md81", null ]
+      [ "Friendly collection and receiver preference", "md_docs_2development_2possession.html#autotoc_md80", null ],
+      [ "Version selection and persistence", "md_docs_2development_2possession.html#autotoc_md81", null ],
+      [ "Boundary checks and diagnostics", "md_docs_2development_2possession.html#autotoc_md82", null ]
     ] ],
     [ "Building and releasing desktop packages", "md_docs_2development_2release.html", [
-      [ "Development builds for main commits", "md_docs_2development_2release.html#autotoc_md86", null ],
-      [ "Cutting a release", "md_docs_2development_2release.html#autotoc_md87", null ],
-      [ "What each job does", "md_docs_2development_2release.html#autotoc_md88", null ],
-      [ "Package layout and runtime paths", "md_docs_2development_2release.html#autotoc_md89", [
-        [ "Crash reports and save recovery", "md_docs_2development_2release.html#autotoc_md90", null ]
+      [ "Development builds for main commits", "md_docs_2development_2release.html#autotoc_md87", null ],
+      [ "Cutting a release", "md_docs_2development_2release.html#autotoc_md88", null ],
+      [ "What each job does", "md_docs_2development_2release.html#autotoc_md89", null ],
+      [ "Package layout and runtime paths", "md_docs_2development_2release.html#autotoc_md90", [
+        [ "Crash reports and save recovery", "md_docs_2development_2release.html#autotoc_md91", null ]
       ] ],
-      [ "Building a package locally (Linux)", "md_docs_2development_2release.html#autotoc_md91", null ],
-      [ "Known limitations", "md_docs_2development_2release.html#autotoc_md92", null ]
+      [ "Building a package locally (Linux)", "md_docs_2development_2release.html#autotoc_md92", null ],
+      [ "Known limitations", "md_docs_2development_2release.html#autotoc_md93", null ]
     ] ],
     [ "Runtime editor architecture", "md_docs_2development_2runtime-editor.html", [
-      [ "Persistence", "md_docs_2development_2runtime-editor.html#autotoc_md94", null ],
-      [ "Runtime replacement", "md_docs_2development_2runtime-editor.html#autotoc_md95", null ],
-      [ "Preserving custom data", "md_docs_2development_2runtime-editor.html#autotoc_md96", null ],
-      [ "Extending a page or feature", "md_docs_2development_2runtime-editor.html#autotoc_md97", null ],
-      [ "Checks", "md_docs_2development_2runtime-editor.html#autotoc_md98", null ]
+      [ "Persistence", "md_docs_2development_2runtime-editor.html#autotoc_md95", null ],
+      [ "Runtime replacement", "md_docs_2development_2runtime-editor.html#autotoc_md96", null ],
+      [ "Preserving custom data", "md_docs_2development_2runtime-editor.html#autotoc_md97", null ],
+      [ "Extending a page or feature", "md_docs_2development_2runtime-editor.html#autotoc_md98", null ],
+      [ "Checks", "md_docs_2development_2runtime-editor.html#autotoc_md99", null ]
     ] ],
     [ "Sandbox activity and Tools pages", "md_docs_2development_2sandbox-activities.html", [
-      [ "Validation", "md_docs_2development_2sandbox-activities.html#autotoc_md100", null ],
-      [ "Matches", "md_docs_2development_2sandbox-activities.html#autotoc_md101", null ],
-      [ "Running a drill", "md_docs_2development_2sandbox-activities.html#autotoc_md102", null ],
-      [ "Scrollbars", "md_docs_2development_2sandbox-activities.html#autotoc_md103", null ],
-      [ "True View", "md_docs_2development_2sandbox-activities.html#autotoc_md104", null ],
-      [ "Technique Bench", "md_docs_2development_2sandbox-activities.html#autotoc_md105", null ],
-      [ "Contact Difficulty", "md_docs_2development_2sandbox-activities.html#autotoc_md106", null ],
-      [ "Live training sessions", "md_docs_2development_2sandbox-activities.html#autotoc_md107", null ],
-      [ "Drill Measure", "md_docs_2development_2sandbox-activities.html#autotoc_md108", null ],
-      [ "Shot Map", "md_docs_2development_2sandbox-activities.html#autotoc_md109", null ],
-      [ "Embedded recordings and analysis", "md_docs_2development_2sandbox-activities.html#autotoc_md110", null ]
+      [ "Validation", "md_docs_2development_2sandbox-activities.html#autotoc_md101", null ],
+      [ "Matches", "md_docs_2development_2sandbox-activities.html#autotoc_md102", null ],
+      [ "Running a drill", "md_docs_2development_2sandbox-activities.html#autotoc_md103", null ],
+      [ "Scrollbars", "md_docs_2development_2sandbox-activities.html#autotoc_md104", null ],
+      [ "True View", "md_docs_2development_2sandbox-activities.html#autotoc_md105", null ],
+      [ "Technique Bench", "md_docs_2development_2sandbox-activities.html#autotoc_md106", null ],
+      [ "Contact Difficulty", "md_docs_2development_2sandbox-activities.html#autotoc_md107", null ],
+      [ "Live training sessions", "md_docs_2development_2sandbox-activities.html#autotoc_md108", null ],
+      [ "Drill Measure", "md_docs_2development_2sandbox-activities.html#autotoc_md109", null ],
+      [ "Shot Map", "md_docs_2development_2sandbox-activities.html#autotoc_md110", null ],
+      [ "Embedded recordings and analysis", "md_docs_2development_2sandbox-activities.html#autotoc_md111", null ]
     ] ],
     [ "Shared Sandbox engine settings", "md_docs_2development_2sandbox-engine-settings.html", [
-      [ "Validation", "md_docs_2development_2sandbox-engine-settings.html#autotoc_md112", null ]
+      [ "Validation", "md_docs_2development_2sandbox-engine-settings.html#autotoc_md113", null ]
     ] ],
     [ "Sandbox sidebar", "md_docs_2development_2sandbox-sidebar.html", null ],
     [ "Sandbox splash", "md_docs_2development_2sandbox-splash.html", [
-      [ "Timing", "md_docs_2development_2sandbox-splash.html#autotoc_md115", null ],
-      [ "Validation", "md_docs_2development_2sandbox-splash.html#autotoc_md116", null ]
+      [ "Timing", "md_docs_2development_2sandbox-splash.html#autotoc_md116", null ],
+      [ "Validation", "md_docs_2development_2sandbox-splash.html#autotoc_md117", null ]
     ] ],
     [ "Tests and tools", "md_docs_2development_2testing.html", [
-      [ "Lanes, labels and shards", "md_docs_2development_2testing.html#autotoc_md118", null ],
-      [ "Shared fixtures (<tt>test/support/test_worlds.h</tt>)", "md_docs_2development_2testing.html#autotoc_md119", null ],
-      [ "Run one area first", "md_docs_2development_2testing.html#autotoc_md120", null ],
-      [ "Balance lab", "md_docs_2development_2testing.html#autotoc_md121", null ],
-      [ "Screenshots", "md_docs_2development_2testing.html#autotoc_md122", null ],
-      [ "Performance benchmarks", "md_docs_2development_2testing.html#autotoc_md123", null ],
-      [ "Historical calibration failures", "md_docs_2development_2testing.html#autotoc_md124", null ]
+      [ "Lanes, labels and shards", "md_docs_2development_2testing.html#autotoc_md119", null ],
+      [ "Shared fixtures (<tt>test/support/test_worlds.h</tt>)", "md_docs_2development_2testing.html#autotoc_md120", null ],
+      [ "Run one area first", "md_docs_2development_2testing.html#autotoc_md121", null ],
+      [ "Balance lab", "md_docs_2development_2testing.html#autotoc_md122", null ],
+      [ "Screenshots", "md_docs_2development_2testing.html#autotoc_md123", null ],
+      [ "Performance benchmarks", "md_docs_2development_2testing.html#autotoc_md124", null ],
+      [ "Historical calibration failures", "md_docs_2development_2testing.html#autotoc_md125", null ]
     ] ],
     [ "Website documentation rendering", "md_docs_2development_2website.html", [
-      [ "Lists and code examples", "md_docs_2development_2website.html#autotoc_md126", null ],
-      [ "Diagram sizing and themes", "md_docs_2development_2website.html#autotoc_md127", null ],
-      [ "Rendering repair walkthrough", "md_docs_2development_2website.html#autotoc_md128", null ],
-      [ "Media and publication size", "md_docs_2development_2website.html#autotoc_md129", null ]
+      [ "Lists and code examples", "md_docs_2development_2website.html#autotoc_md127", null ],
+      [ "Diagram sizing and themes", "md_docs_2development_2website.html#autotoc_md128", null ],
+      [ "Rendering repair walkthrough", "md_docs_2development_2website.html#autotoc_md129", null ],
+      [ "Media and publication size", "md_docs_2development_2website.html#autotoc_md130", null ]
     ] ],
     [ "Controls", "md_docs_2user_2controls.html", [
-      [ "Anywhere in the game", "md_docs_2user_2controls.html#autotoc_md131", null ],
-      [ "Main menu and club choice", "md_docs_2user_2controls.html#autotoc_md132", null ],
-      [ "Management screens", "md_docs_2user_2controls.html#autotoc_md133", [
-        [ "Back and Forward", "md_docs_2user_2controls.html#autotoc_md134", null ],
-        [ "Sidebar hubs", "md_docs_2user_2controls.html#autotoc_md135", null ],
-        [ "Mouse on management screens", "md_docs_2user_2controls.html#autotoc_md136", null ]
+      [ "Anywhere in the game", "md_docs_2user_2controls.html#autotoc_md132", null ],
+      [ "Main menu and club choice", "md_docs_2user_2controls.html#autotoc_md133", null ],
+      [ "Management screens", "md_docs_2user_2controls.html#autotoc_md134", [
+        [ "Back and Forward", "md_docs_2user_2controls.html#autotoc_md135", null ],
+        [ "Sidebar hubs", "md_docs_2user_2controls.html#autotoc_md136", null ],
+        [ "Mouse on management screens", "md_docs_2user_2controls.html#autotoc_md137", null ]
       ] ],
-      [ "Match day", "md_docs_2user_2controls.html#autotoc_md137", [
-        [ "Playback", "md_docs_2user_2controls.html#autotoc_md138", null ],
-        [ "Substitutions board and tactics", "md_docs_2user_2controls.html#autotoc_md139", null ],
-        [ "Touchline shouts", "md_docs_2user_2controls.html#autotoc_md140", null ],
-        [ "3D cameras", "md_docs_2user_2controls.html#autotoc_md141", null ],
-        [ "Mouse in the match view", "md_docs_2user_2controls.html#autotoc_md142", null ],
-        [ "Play mode", "md_docs_2user_2controls.html#autotoc_md143", null ]
+      [ "Match day", "md_docs_2user_2controls.html#autotoc_md138", [
+        [ "Playback", "md_docs_2user_2controls.html#autotoc_md139", null ],
+        [ "Substitutions board and tactics", "md_docs_2user_2controls.html#autotoc_md140", null ],
+        [ "Touchline shouts", "md_docs_2user_2controls.html#autotoc_md141", null ],
+        [ "3D cameras", "md_docs_2user_2controls.html#autotoc_md142", null ],
+        [ "Mouse in the match view", "md_docs_2user_2controls.html#autotoc_md143", null ],
+        [ "Play mode", "md_docs_2user_2controls.html#autotoc_md144", null ]
       ] ],
-      [ "Where your files are", "md_docs_2user_2controls.html#autotoc_md144", null ]
+      [ "Where your files are", "md_docs_2user_2controls.html#autotoc_md145", null ]
     ] ],
     [ "Saves, settings and troubleshooting", "md_docs_2user_2files-and-troubleshooting.html", [
-      [ "Recover a save", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md146", null ],
-      [ "Report a problem", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md147", null ],
-      [ "Use an isolated test career", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md148", null ],
-      [ "Player12 and earlier careers", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md149", null ]
+      [ "Recover a save", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md147", null ],
+      [ "Report a problem", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md148", null ],
+      [ "Use an isolated test career", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md149", null ],
+      [ "Player12 and earlier careers", "md_docs_2user_2files-and-troubleshooting.html#autotoc_md150", null ]
     ] ],
     [ "Getting started", "md_docs_2user_2getting-started.html", [
-      [ "1. Start a career", "md_docs_2user_2getting-started.html#autotoc_md151", null ],
-      [ "2. Your first day", "md_docs_2user_2getting-started.html#autotoc_md152", null ],
-      [ "3. Get to know the squad", "md_docs_2user_2getting-started.html#autotoc_md153", null ],
-      [ "4. Lineup and tactics", "md_docs_2user_2getting-started.html#autotoc_md154", null ],
-      [ "5. Training and staff", "md_docs_2user_2getting-started.html#autotoc_md155", null ],
-      [ "6. Scouting and transfers", "md_docs_2user_2getting-started.html#autotoc_md156", null ],
-      [ "7. The youth academy", "md_docs_2user_2getting-started.html#autotoc_md157", null ],
-      [ "8. Advancing the calendar", "md_docs_2user_2getting-started.html#autotoc_md158", null ],
-      [ "9. Match day", "md_docs_2user_2getting-started.html#autotoc_md159", [
-        [ "3D camera controls", "md_docs_2user_2getting-started.html#autotoc_md160", null ]
+      [ "1. Start a career", "md_docs_2user_2getting-started.html#autotoc_md152", null ],
+      [ "2. Your first day", "md_docs_2user_2getting-started.html#autotoc_md153", null ],
+      [ "3. Get to know the squad", "md_docs_2user_2getting-started.html#autotoc_md154", null ],
+      [ "4. Lineup and tactics", "md_docs_2user_2getting-started.html#autotoc_md155", null ],
+      [ "5. Training and staff", "md_docs_2user_2getting-started.html#autotoc_md156", null ],
+      [ "6. Scouting and transfers", "md_docs_2user_2getting-started.html#autotoc_md157", null ],
+      [ "7. The youth academy", "md_docs_2user_2getting-started.html#autotoc_md158", null ],
+      [ "8. Advancing the calendar", "md_docs_2user_2getting-started.html#autotoc_md159", null ],
+      [ "9. Match day", "md_docs_2user_2getting-started.html#autotoc_md160", [
+        [ "3D camera controls", "md_docs_2user_2getting-started.html#autotoc_md161", null ]
       ] ],
-      [ "10. Beyond the first season", "md_docs_2user_2getting-started.html#autotoc_md161", null ],
-      [ "Tips", "md_docs_2user_2getting-started.html#autotoc_md162", null ]
+      [ "10. Beyond the first season", "md_docs_2user_2getting-started.html#autotoc_md162", null ],
+      [ "Tips", "md_docs_2user_2getting-started.html#autotoc_md163", null ]
     ] ],
     [ "In-game editor", "md_docs_2user_2in-game-editor.html", null ],
     [ "Install and run", "md_docs_2user_2installation.html", [
-      [ "Download and play", "md_docs_2user_2installation.html#autotoc_md165", null ],
-      [ "Build from source", "md_docs_2user_2installation.html#autotoc_md166", [
-        [ "Linux", "md_docs_2user_2installation.html#autotoc_md167", null ],
-        [ "macOS", "md_docs_2user_2installation.html#autotoc_md168", null ],
-        [ "Windows", "md_docs_2user_2installation.html#autotoc_md169", null ],
-        [ "Other build options", "md_docs_2user_2installation.html#autotoc_md170", null ]
+      [ "Download and play", "md_docs_2user_2installation.html#autotoc_md166", null ],
+      [ "Build from source", "md_docs_2user_2installation.html#autotoc_md167", [
+        [ "Linux", "md_docs_2user_2installation.html#autotoc_md168", null ],
+        [ "macOS", "md_docs_2user_2installation.html#autotoc_md169", null ],
+        [ "Windows", "md_docs_2user_2installation.html#autotoc_md170", null ],
+        [ "Other build options", "md_docs_2user_2installation.html#autotoc_md171", null ]
       ] ],
-      [ "Running", "md_docs_2user_2installation.html#autotoc_md171", null ]
+      [ "Running", "md_docs_2user_2installation.html#autotoc_md172", null ]
     ] ],
     [ "Worlds: play, build and share", "md_docs_2user_2world-editor.html", [
-      [ "Start a career in another world", "md_docs_2user_2world-editor.html#autotoc_md173", null ],
-      [ "Build a world", "md_docs_2user_2world-editor.html#autotoc_md174", null ],
-      [ "Problems", "md_docs_2user_2world-editor.html#autotoc_md175", null ],
-      [ "Combine worlds", "md_docs_2user_2world-editor.html#autotoc_md176", null ],
-      [ "Save and share", "md_docs_2user_2world-editor.html#autotoc_md177", null ]
+      [ "Start a career in another world", "md_docs_2user_2world-editor.html#autotoc_md174", null ],
+      [ "Build a world", "md_docs_2user_2world-editor.html#autotoc_md175", null ],
+      [ "Problems", "md_docs_2user_2world-editor.html#autotoc_md176", null ],
+      [ "Combine worlds", "md_docs_2user_2world-editor.html#autotoc_md177", null ],
+      [ "Save and share", "md_docs_2user_2world-editor.html#autotoc_md178", null ]
     ] ],
     [ "Feature tour", "md_docs_2project_2features.html", [
-      [ "Screenshots", "md_docs_2project_2features.html#autotoc_md179", null ]
+      [ "Screenshots", "md_docs_2project_2features.html#autotoc_md180", null ]
     ] ],
     [ "Roadmap", "md_docs_2project_2roadmap.html", [
-      [ "Start from what already works", "md_docs_2project_2roadmap.html#autotoc_md181", null ],
-      [ "First priority: make existing decisions easier", "md_docs_2project_2roadmap.html#autotoc_md182", null ],
-      [ "Release confidence and football quality", "md_docs_2project_2roadmap.html#autotoc_md183", null ],
-      [ "In-game editing: safe changes before arbitrary worlds", "md_docs_2project_2roadmap.html#autotoc_md184", [
-        [ "1. Edit supported data for a new career", "md_docs_2project_2roadmap.html#autotoc_md185", null ],
-        [ "2. Make creations shareable and recoverable", "md_docs_2project_2roadmap.html#autotoc_md186", null ],
-        [ "3. Separate countries from today's league-pyramid convention", "md_docs_2project_2roadmap.html#autotoc_md187", null ],
-        [ "4. Expose competition rules, then expand supported formats", "md_docs_2project_2roadmap.html#autotoc_md188", null ]
+      [ "Start from what already works", "md_docs_2project_2roadmap.html#autotoc_md182", null ],
+      [ "First priority: make existing decisions easier", "md_docs_2project_2roadmap.html#autotoc_md183", null ],
+      [ "Release confidence and football quality", "md_docs_2project_2roadmap.html#autotoc_md184", null ],
+      [ "In-game editing: safe changes before arbitrary worlds", "md_docs_2project_2roadmap.html#autotoc_md185", [
+        [ "1. Edit supported data for a new career", "md_docs_2project_2roadmap.html#autotoc_md186", null ],
+        [ "2. Make creations shareable and recoverable", "md_docs_2project_2roadmap.html#autotoc_md187", null ],
+        [ "3. Separate countries from today's league-pyramid convention", "md_docs_2project_2roadmap.html#autotoc_md188", null ],
+        [ "4. Expose competition rules, then expand supported formats", "md_docs_2project_2roadmap.html#autotoc_md189", null ]
       ] ],
-      [ "Friendlies, invitations and summer competitions", "md_docs_2project_2roadmap.html#autotoc_md189", null ],
-      [ "Community building: people and ownership", "md_docs_2project_2roadmap.html#autotoc_md190", null ],
-      [ "Turn the roadmap into a contribution", "md_docs_2project_2roadmap.html#autotoc_md191", null ]
+      [ "Friendlies, invitations and summer competitions", "md_docs_2project_2roadmap.html#autotoc_md190", null ],
+      [ "Community building: people and ownership", "md_docs_2project_2roadmap.html#autotoc_md191", null ],
+      [ "Turn the roadmap into a contribution", "md_docs_2project_2roadmap.html#autotoc_md192", null ]
     ] ],
     [ "Add yourself as a player", "md_docs_2contributing_2player-cameo.html", [
-      [ "1. Add the player in the World editor", "md_docs_2contributing_2player-cameo.html#autotoc_md193", null ],
-      [ "2. Or add one line by hand", "md_docs_2contributing_2player-cameo.html#autotoc_md194", null ],
-      [ "3. Check it in a new career", "md_docs_2contributing_2player-cameo.html#autotoc_md195", null ],
-      [ "4. Include it in your contribution", "md_docs_2contributing_2player-cameo.html#autotoc_md196", null ]
+      [ "1. Add the player in the World editor", "md_docs_2contributing_2player-cameo.html#autotoc_md194", null ],
+      [ "2. Or add one line by hand", "md_docs_2contributing_2player-cameo.html#autotoc_md195", null ],
+      [ "3. Check it in a new career", "md_docs_2contributing_2player-cameo.html#autotoc_md196", null ],
+      [ "4. Include it in your contribution", "md_docs_2contributing_2player-cameo.html#autotoc_md197", null ]
     ] ],
     [ "Namespaces", "namespaces.html", [
       [ "Namespace List", "namespaces.html", "namespaces_dup" ],

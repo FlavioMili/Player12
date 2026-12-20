@@ -96,9 +96,9 @@ $(document).ready(function(){initNavTree('md_docs_2development_2builds.html','')
   <div class="headertitle"><div class="title">Reproducible builds</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md34"></a> For your first build, start with the <a class="el" href="md_docs_2user_2installation.html">platform installation guide</a>. For pull requests and focused verification, see <a class="el" href="md_CONTRIBUTING.html">Contributing</a> and <a class="el" href="md_docs_2development_2testing.html">Tests and tools</a>.</p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md35"></a> For your first build, start with the <a class="el" href="md_docs_2user_2installation.html">platform installation guide</a>. For pull requests and focused verification, see <a class="el" href="md_CONTRIBUTING.html">Contributing</a> and <a class="el" href="md_docs_2development_2testing.html">Tests and tools</a>.</p>
 <p>The project requires CMake 3.29 because discovered GTest cases use the <code>TEST_LAUNCHER</code> target property. Ninja is used by the checked-in presets. Dependencies fetched by CMake are pinned to releases or commit hashes. CI uses the fixed Ubuntu 24.04 image and GCC 14 toolchain; local GCC 16 is also verified. Other C++23 compilers require their own clean validation.</p>
-<h1><a class="anchor" id="autotoc_md35"></a>
+<h1><a class="anchor" id="autotoc_md36"></a>
 Presets</h1>
 <p>Run from the source root:</p>
 <div class="fragment"><div class="line">cmake --preset release</div>
@@ -116,12 +116,12 @@ Presets</h1>
 <div class="line">cmake --build --preset profile --parallel 2</div>
 </div><!-- fragment --><p><code>release</code> is portable and does not use <code>-march=native</code>. <code>profile</code> is explicitly machine-local and does. Sanitizers are enabled only by <code>debug-sanitized</code>, so a plain Debug build does not claim diagnostics it did not run. Build trees are placed under the ignored <code>build</code> directory; validation artifacts and runtime data still belong in an isolated <code>/tmp/fm-*</code> root.</p>
 <p>Tests, benchmarks, <a class="el" href="namespaceUI.html" title="Small vector icons drawn with ImDrawList (no icon font needed).">UI</a> automation, sanitizers, clang-tidy, native optimization, and source-tree compile-command copying are independent options. Production builds do not fetch GTest, Benchmark, or ImGui Test Engine. <code>fm_core</code> contains headless domain/persistence code; <code>fm_ui</code> owns Dear ImGui and scenes.</p>
-<h1><a class="anchor" id="autotoc_md36"></a>
+<h1><a class="anchor" id="autotoc_md37"></a>
 clang-tidy</h1>
 <div class="fragment"><div class="line">cmake --preset clang-tidy</div>
 <div class="line">cmake --build --preset clang-tidy --parallel 2</div>
 </div><!-- fragment --><p>This is the strict full-project audit and can expose pre-existing lint debt. For a bounded change, feed a zero-context source diff to the installed <code>clang-tidy-diff.py</code>; task evidence records the exact checks used. Tidy is attached only to project targets. Third-party include directories are system includes and vendored dependency targets are not modified.</p>
-<h1><a class="anchor" id="autotoc_md37"></a>
+<h1><a class="anchor" id="autotoc_md38"></a>
 Dependency updates</h1>
 <ol type="1">
 <li>Choose released, mutually compatible SDL3 and SDL3_ttf versions and an ImGui/Test Engine pair.</li>

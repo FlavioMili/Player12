@@ -96,8 +96,8 @@ $(document).ready(function(){initNavTree('md_CONTRIBUTING.html',''); initResizab
   <div class="headertitle"><div class="title">Contributing to Player12</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md11"></a> Your first contribution can be a small one: a clearer tooltip, a translation, a reproducible bug report, a documentation correction or a focused code fix. You do not need to understand the entire game to help.</p>
-<h1><a class="anchor" id="autotoc_md12"></a>
+<div class="textblock"><p><a class="anchor" id="autotoc_md12"></a> Your first contribution can be a small one: a clearer tooltip, a translation, a reproducible bug report, a documentation correction or a focused code fix. You do not need to understand the entire game to help.</p>
+<h1><a class="anchor" id="autotoc_md13"></a>
 Choose a starting point</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -116,7 +116,7 @@ Choose a starting point</h1>
 <td class="markdownTableBodyNone">Fix code   </td><td class="markdownTableBodyNone">Use the <a class="el" href="/home/runner/work/Player12/Player12/main/docs/development/README.md#md_docs_2development_2README">developer guide</a> to find the subsystem and its tests   </td></tr>
 </table>
 <p>Browse <a href="https://github.com/FlavioMili/FootballManagement/issues">open issues</a>, including <a href="https://github.com/FlavioMili/FootballManagement/labels/good%20first%20issue">good first issues</a> when available. Leave a comment if you are taking an issue so others can coordinate. Small fixes can go straight to a pull request; discuss larger features or architectural changes in an issue before investing in them.</p>
-<h1><a class="anchor" id="autotoc_md13"></a>
+<h1><a class="anchor" id="autotoc_md14"></a>
 Your first pull request</h1>
 <ol type="1">
 <li>Fork the repository on GitHub. For a Markdown-only change, you can use GitHub's file editor and open a pull request without a local build.</li>
@@ -130,7 +130,7 @@ Your first pull request</h1>
 <li>Optionally add your name to <a class="el" href="md_CONTRIBUTORS.html">CONTRIBUTORS.md</a>, and/or add a <a class="el" href="md_docs_2contributing_2player-cameo.html">player cameo</a> at your favorite club.</li>
 <li>Commit and push your branch, then open a pull request against <code>main</code>. Fill in the template with what changed and how you checked it. Respond to review feedback by pushing further commits to the same branch.</li>
 </ol>
-<h1><a class="anchor" id="autotoc_md14"></a>
+<h1><a class="anchor" id="autotoc_md15"></a>
 Set up for code changes</h1>
 <p>On Linux, install the <a class="el" href="md_docs_2user_2installation.html">platform prerequisites</a>, then use the test-enabled preset from the source root:</p>
 <div class="fragment"><div class="line">cmake --preset release-tests</div>
@@ -138,7 +138,7 @@ Set up for code changes</h1>
 <div class="line">./build/release-tests/src/Player12</div>
 </div><!-- fragment --><p>On Linux with GCC 14, prefix the configure step with <code>CC=gcc-14 CXX=g++-14</code>. macOS needs the compiler/linker setup described in its <a href="docs/user/installation.md#macos">installation guide</a>; select <code>-DBUILD_TESTING=ON</code> there. Windows builds are experimental and the current test suites require POSIX APIs, so use Linux/macOS for test development.</p>
 <p>The <a class="el" href="md_docs_2development_2builds.html">build guide</a> explains sanitizers, profiling, dependency configuration and linting. The <a class="el" href="md_docs_2ARCHITECTURE.html">architecture map</a> explains how the core, GUI and database fit together.</p>
-<h1><a class="anchor" id="autotoc_md15"></a>
+<h1><a class="anchor" id="autotoc_md16"></a>
 Check your change</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -164,12 +164,12 @@ Check your change</h1>
 <div class="line"># CI-style suite, excluding long playtests and GUI monkey runs.</div>
 <div class="line">ctest --preset release-tests -LE &#39;playtest|monkey|slow&#39;</div>
 </div><!-- fragment --><p>See <a class="el" href="md_docs_2development_2testing.html">Tests and tools</a> for the full suite, labels, lab commands and known baseline failures. Report the exact checks you ran and any failures; compare a suspected existing failure on the base revision rather than weakening the test. Documentation-only changes do not require building every game target.</p>
-<h1><a class="anchor" id="autotoc_md16"></a>
+<h1><a class="anchor" id="autotoc_md17"></a>
 Code and documentation conventions</h1>
 <p>Use C++23, two-space indentation, Allman braces and the checked-in <code>.clang-format</code>. <a class="el" href="namespaceFormat.html" title="Text formatting helpers shared by management screens.">Format</a> changed C++ files or ranges and check that they add no new <code>.clang-tidy</code> findings. Keep comments about substantial blocks explicit: purpose, units, inputs/outputs and important ordering constraints.</p>
 <div class="fragment"><div class="line">clang-format -i src/path/to/file.cpp src/path/to/file.h</div>
 </div><!-- fragment --><p>Keep simulation behavior in the headless core and presentation in the GUI. When changing an implementation contract, update its guide and focused coverage. For code that changes performance, measure the affected workload and include the results: the <a class="el" href="md_docs_2development_2testing.html">testing guide</a> lists benchmarks and balance tools.</p>
-<h1><a class="anchor" id="autotoc_md17"></a>
+<h1><a class="anchor" id="autotoc_md18"></a>
 Names, credit and licence</h1>
 <p><a class="el" href="md_CONTRIBUTORS.html">CONTRIBUTORS.md</a> is the human-readable contributor list; Git history also records authorship. Add the name or handle you want displayed, with an optional public profile link. Documentation, translations, data and testing count as contributions too.</p>
 <p>The default world uses fictional footballers. As an optional contributor credit, you may submit your own name or nickname for a fictional player in your favorite existing club. The <a class="el" href="md_docs_2contributing_2player-cameo.html">cameo guide</a> explains the required fields. Use your own chosen name; keep professional players, copied kits and real club badges out of the default data.</p>
