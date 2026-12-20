@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -68,7 +69,7 @@ std::optional<MatchPlayer*> MatchEngine::placeScenario(
     MatchPlayer& matchPlayer = *found;
     matchPlayer.position = placement.position;
     matchPlayer.velocity = {.x = 0.0F, .y = 0.0F};
-    if (placement.facing)
+    if (placement.facing.has_value())
     {
       matchPlayer.facingAngle = *placement.facing;
       matchPlayer.targetAngle = *placement.facing;
@@ -127,7 +128,7 @@ std::optional<MatchPlayer*> MatchEngine::placeScenario(
   }
 
   assignScenarioOwner(*carrier);
-  return &*carrier;
+  return std::to_address(carrier);
 }
 
 bool MatchEngine::applyScenario(const MatchScenario& scenario,
@@ -168,13 +169,14 @@ bool MatchEngine::startDrill(const MatchScenario& scenario)
   }
   // The ball is live at once; nobody decides until the engine steps.
   if (!placeScenario(scenario, MatchState::PLAYING, 0.0F, homeScore, awayScore,
-                     false))
+                     false)
+           .has_value())
   {
     return false;
   }
   if (scenario.carrierInHands)
   {
-    if (MatchPlayer* carrier = drillPlayer(scenario.carrierId);
+    if (const MatchPlayer* carrier = drillPlayer(scenario.carrierId);
         (carrier != nullptr) && getPossessionAttachment() == carrier->player)
     {
       takeInHandsBinturong(*carrier, ball.position, ball.z);

@@ -50,9 +50,9 @@ std::string numberText(const World::FieldSpec& spec, double number)
 std::optional<std::int64_t> wholeNumber(std::string_view text)
 {
   std::int64_t number = 0;
-  const auto parsed =
-      std::from_chars(text.data(), text.data() + text.size(), number);
-  if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
+  if (const auto parsed =
+          std::from_chars(text.data(), text.data() + text.size(), number);
+      parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
   {
     return std::nullopt;
   }
@@ -73,7 +73,7 @@ std::optional<json> numberList(const std::string& text)
     if (!part.empty())
     {
       const auto number = wholeNumber(part);
-      if (!number)
+      if (!number.has_value())
       {
         return std::nullopt;
       }
@@ -135,8 +135,8 @@ void State::selectCup(int index)
 
 void State::addCup()
 {
-  json* confederation = entity(Kind::Confederation, selected);
-  if (confederation == nullptr)
+  if (const json* confederation = entity(Kind::Confederation, selected);
+      confederation == nullptr)
   {
     return;
   }
@@ -346,8 +346,8 @@ bool State::applyCup()
 
 void State::addRoute()
 {
-  json* confederation = entity(Kind::Confederation, selected);
-  if (confederation == nullptr)
+  if (const json* confederation = entity(Kind::Confederation, selected);
+      confederation == nullptr)
   {
     return;
   }
@@ -461,8 +461,8 @@ void State::renderRoutes()
     }
   }
   const json* list = confederationList("routes");
-  const std::size_t count = list != nullptr ? list->size() : 0;
-  if (count != 0 && ImGui::BeginTable("##world_routes", 4,
+  if (const std::size_t count = list != nullptr ? list->size() : 0;
+      count != 0 && ImGui::BeginTable("##world_routes", 4,
                                       ImGuiTableFlags_RowBg |
                                           ImGuiTableFlags_SizingStretchProp))
   {
@@ -501,7 +501,7 @@ void State::renderRoutes()
       {
         ImGui::TableNextColumn();
         ImGui::SetNextItemWidth(-1);
-        int value = static_cast<int>(numberOf(World::get(route, key), 0));
+        auto value = static_cast<int>(numberOf(World::get(route, key), 0));
         if (ImGui::InputInt((std::string("##") + key).c_str(), &value, 0, 0))
         {
           setRoute(i, key, std::clamp(value, 0, maximum));

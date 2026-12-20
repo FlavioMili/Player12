@@ -208,7 +208,8 @@ void ButtonManager::renderButton(const Button& btn)
 
   if (btn.textTexture)
   {
-    float textW, textH;
+    float textW;
+    float textH;
     SDL_GetTextureSize(btn.textTexture, &textW, &textH);
 
     SDL_FRect dynamicTextRect = {btn.rect.x + (btn.rect.w - textW) / 2.0f,

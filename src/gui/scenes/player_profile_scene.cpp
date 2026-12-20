@@ -664,9 +664,19 @@ void PlayerProfileScene::renderBio(const Player& current, float width,
   const std::string age = std::to_string(current.getAge());
   const std::string heightText = std::format("{} cm", current.getHeight());
   const Foot foot_value = current.getFoot();
-  const char* foot = foot_value == Foot::Left   ? LOC("PLAYER_FOOT_LEFT")
-                     : foot_value == Foot::Both ? LOC("PLAYER_FOOT_BOTH")
-                                                : LOC("PLAYER_FOOT_RIGHT");
+  const char* foot = nullptr;
+  if (foot_value == Foot::Left)
+  {
+    foot = LOC("PLAYER_FOOT_LEFT");
+  }
+  else if (foot_value == Foot::Both)
+  {
+    foot = LOC("PLAYER_FOOT_BOTH");
+  }
+  else
+  {
+    foot = LOC("PLAYER_FOOT_RIGHT");
+  }
   UI::keyValue(LOC("PLAYER_AGE"), age.c_str(), keyWidth);
   UI::keyValue(LOC("PROFILE_NATIONALITY"), nationality.c_str(), keyWidth);
   UI::keyValue(LOC("PROFILE_HEIGHT"), heightText.c_str(), keyWidth);

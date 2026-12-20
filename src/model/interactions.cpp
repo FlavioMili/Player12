@@ -1105,18 +1105,19 @@ TalkBlock InteractionSystem::blockFor(const Player& player, TalkOption option,
   if (managed_team_id == FREE_AGENTS_TEAM_ID ||
       player.getTeamId() != managed_team_id)
     return TalkBlock::NotAtClub;
-  const TalkBlock situation =
-      optionBlockFor(player, option, context, date, managed_team_id);
-  if (situation != TalkBlock::None) return situation;
+  if (const TalkBlock situation =
+          optionBlockFor(player, option, context, date, managed_team_id);
+      situation != TalkBlock::None)
+    return situation;
   const PlayerRelation* rel = relation(player.getId());
   if (rel == nullptr) return TalkBlock::None;
   const TalkGroup group = Interactions::groupOf(option);
   const std::int32_t last = rel->last_talk[std::to_underlying(group)];
-  const bool answers_request =
-      context.request != TalkRequest::None &&
-      (group == TalkGroup::Patience || group == TalkGroup::Transfer ||
-       group == TalkGroup::Promise);
-  if (last > 0 && !answers_request &&
+  if (const bool answers_request =
+          context.request != TalkRequest::None &&
+          (group == TalkGroup::Patience || group == TalkGroup::Transfer ||
+           group == TalkGroup::Promise);
+      last > 0 && !answers_request &&
       today - last < Interactions::cooldownDays(group))
   {
     cooldown = Interactions::cooldownDays(group) - (today - last);
@@ -1465,13 +1466,13 @@ void InteractionSystem::evaluatePlayingTimePromise(
     Promise& promise, const Player& player, bool due, const GameDateValue& date,
     std::int32_t today, Inbox& inbox)
 {
+  using enum PromiseState;
   constexpr std::uint16_t LONG_LAYOFF_DAYS = 21;
-  const PlayerDynamics& dynamics = player.getDynamics();
-  if (!due && dynamics.injury_days >= LONG_LAYOFF_DAYS &&
+  if (const PlayerDynamics& dynamics = player.getDynamics();
+      !due && dynamics.injury_days >= LONG_LAYOFF_DAYS &&
       today + dynamics.injury_days >= promise.deadline_day)
   {
-    resolvePromise(promise, PromiseState::Voided, PromiseVoidReason::LongInjury,
-                   date, inbox);
+    resolvePromise(promise, Voided, PromiseVoidReason::LongInjury, date, inbox);
     return;
   }
   const float share = promise.team_minutes == 0
@@ -1480,14 +1481,13 @@ void InteractionSystem::evaluatePlayingTimePromise(
                                 static_cast<float>(promise.team_minutes);
   const bool met = share + 1e-6f >= promise.target;
   if (!due && met && promise.matches >= PLAYING_TIME_EARLY_MATCHES)
-    resolvePromise(promise, PromiseState::Kept, PromiseVoidReason::None, date,
-                   inbox);
+    resolvePromise(promise, Kept, PromiseVoidReason::None, date, inbox);
   else if (due && promise.matches < PLAYING_TIME_MIN_MATCHES)
-    resolvePromise(promise, PromiseState::Voided,
-                   PromiseVoidReason::TooFewMatches, date, inbox);
+    resolvePromise(promise, Voided, PromiseVoidReason::TooFewMatches, date,
+                   inbox);
   else if (due)
-    resolvePromise(promise, met ? PromiseState::Kept : PromiseState::Broken,
-                   PromiseVoidReason::None, date, inbox);
+    resolvePromise(promise, met ? Kept : Broken, PromiseVoidReason::None, date,
+                   inbox);
 }
 
 void InteractionSystem::evaluateContractPromise(Promise& promise,
@@ -1640,9 +1640,9 @@ TalkRequest InteractionSystem::requestForPlayer(const Player& player,
       today < relation.quiet_until || dynamics.injury_days > 0 ||
       date.month == 6 || date.month == 7)
     return None;
-  const SquadRole role =
-      role_of ? role_of(player.getId()) : SquadRole::Rotation;
-  if (dynamics.playing_share <
+  if (const SquadRole role =
+          role_of ? role_of(player.getId()) : SquadRole::Rotation;
+      dynamics.playing_share <
       Interactions::expectedShare(role, player.getAge()) - 0.15f)
     return PlayingTime;
   if (player.getContractYears() <= 1) return NewContract;

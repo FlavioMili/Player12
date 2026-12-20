@@ -53,7 +53,7 @@ std::string textField(const json& entity, std::string_view key)
 
 std::string countryKey(const Document& document, std::optional<std::int64_t> id)
 {
-  if (!id)
+  if (!id.has_value())
   {
     return {};
   }
@@ -65,16 +65,16 @@ std::string countryKey(const Document& document, std::optional<std::int64_t> id)
 /** Country id an entity belongs to (0 when it has none or is a country). */
 std::int64_t countryOf(Kind kind, const json& entity, const Document& document)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return intField(entity, "country_id").value_or(0);
-    case Kind::Club:
+    case Club:
     {
       const auto league = intField(entity, "league_id");
-      const json* found =
-          league ? document.find(Kind::League, *league) : nullptr;
+      const json* found = league ? document.find(League, *league) : nullptr;
       return found != nullptr ? intField(*found, "country_id").value_or(0) : 0;
     }
     default:
@@ -131,30 +131,31 @@ std::string playerClubKey(const json& entity, const Document& document)
 std::string keyFor(Kind kind, const json& entity, const Document& document,
                    std::optional<int> season)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
-    case Kind::Confederation:
-    case Kind::Region:
-    case Kind::Country:
+    case Language:
+    case Confederation:
+    case Region:
+    case Country:
       return normalise(textField(entity, "name"));
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return countryKey(document, intField(entity, "country_id")) + "|" +
              normalise(textField(entity, "name"));
-    case Kind::Club:
+    case Club:
       return clubStrongKey(entity, document);
-    case Kind::Travel:
+    case Travel:
     {
       const std::int64_t from = intField(entity, "from").value_or(-1);
       const std::int64_t to = intField(entity, "to").value_or(-1);
       return std::to_string(std::min(from, to)) + "-" +
              std::to_string(std::max(from, to));
     }
-    case Kind::Player:
+    case Player:
       return playerWeakKey(entity, season) + "|" +
              playerClubKey(entity, document);
-    case Kind::COUNT:
+    case COUNT:
       break;
   }
   return {};
@@ -179,16 +180,17 @@ std::string weakKeyFor(Kind kind, const json& entity, const Document& document,
 /** Short machine-readable description of what a strong match rests on. */
 std::string strongBasis(Kind kind, bool by_year)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return "name+country";
-    case Kind::Club:
+    case Club:
       return "name+country+league";
-    case Kind::Travel:
+    case Travel:
       return "route";
-    case Kind::Player:
+    case Player:
       return by_year ? "name+nationality+birth_year+club"
                      : "name+nationality+age+club";
     default:
@@ -267,8 +269,8 @@ std::string stripClubTokens(std::string_view name)
     {
       end = name.size();
     }
-    const std::string_view word = name.substr(start, end - start);
-    if (!word.empty() && !clubTokens().contains(word))
+    if (const std::string_view word = name.substr(start, end - start);
+        !word.empty() && !clubTokens().contains(word))
     {
       if (!out.empty())
       {
@@ -437,8 +439,8 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
   std::int64_t cursor = minId(kind);
   const auto allocate = [&](std::int64_t old_id) -> std::optional<std::int64_t>
   {
-    const std::int64_t shifted = old_id + shift;
-    if (old_id >= 0 && shifted >= minId(kind) && shifted <= maxId(kind) &&
+    if (const std::int64_t shifted = old_id + shift;
+        old_id >= 0 && shifted >= minId(kind) && shifted <= maxId(kind) &&
         !used.contains(shifted))
     {
       return shifted;
@@ -469,7 +471,8 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
     record.old_id = entityId(row);
     rewriteReferences(kind, record.entity, result, Pass::OtherKinds);
     if (travel &&
-        (!intField(record.entity, "from") || !intField(record.entity, "to")))
+        (!intField(record.entity, "from").has_value() ||
+         !intField(record.entity, "to").has_value()))
     {
       continue;  // an end of the route was not part of the incoming world
     }
@@ -491,9 +494,9 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
     Record& record = records[n];
     const std::string& key = keys[n];
     const auto [first, last] = known.equal_range(key);
-    const auto candidates =
-        static_cast<std::size_t>(std::distance(first, last));
-    if (candidates == 1 && incoming_count.at(key) == 1)
+    if (const auto candidates =
+            static_cast<std::size_t>(std::distance(first, last));
+        candidates == 1 && incoming_count.at(key) == 1)
     {
       record.matched = true;
       record.target = first->second;
@@ -508,7 +511,7 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
       // No free identifier left in the kind's range: the entity cannot be
       // represented in the combined world, so it is left out.
       const auto id = allocate(record.old_id);
-      if (!id)
+      if (!id.has_value())
       {
         continue;
       }
@@ -750,8 +753,8 @@ void replaceEntity(Document& document, const Conflict& conflict)
   if (conflict.kind == Kind::Travel)
   {
     json& rows = document.section(Kind::Travel);
-    const auto position = static_cast<std::size_t>(conflict.base_id);
-    if (conflict.base_id >= 0 && position < rows.size())
+    if (const auto position = static_cast<std::size_t>(conflict.base_id);
+        conflict.base_id >= 0 && position < rows.size())
     {
       rows[position] = conflict.incoming;
     }
@@ -784,7 +787,8 @@ CombineResult combine(const Document& base, const Document& incoming)
   const std::optional<int> base_season = base.manifest().season;
   const std::optional<int> incoming_season = incoming.manifest().season;
   // Birth years are only comparable when both worlds say what year they are.
-  const bool use_season = base_season && incoming_season;
+  const bool use_season =
+      base_season.has_value() && incoming_season.has_value();
   for (const Kind kind : KINDS)
   {
     combineKind(kind, base, incoming, use_season ? base_season : std::nullopt,
@@ -821,7 +825,7 @@ std::optional<std::int64_t> separate(Document& document, const AutoMerge& merge)
     return static_cast<std::int64_t>(rows.size()) - 1;
   }
   const auto id = document.freeId(merge.kind);
-  if (!id)
+  if (!id.has_value())
   {
     return std::nullopt;
   }
@@ -855,7 +859,7 @@ void resolve(Document& document, const Conflict& conflict, Choice choice)
         return;
       }
       const auto id = document.freeId(conflict.kind);
-      if (!id)
+      if (!id.has_value())
       {
         return;
       }
@@ -944,7 +948,7 @@ void mergeInto(Document& document, Kind kind, std::int64_t keep_id,
     for (const json& row : rows)
     {
       const auto from = intField(row, "from");
-      if (!from || from != intField(row, "to"))
+      if (!from.has_value() || from != intField(row, "to"))
       {
         kept.push_back(row);
       }

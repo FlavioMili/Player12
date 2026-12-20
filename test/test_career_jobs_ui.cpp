@@ -129,7 +129,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -137,7 +137,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -230,7 +230,7 @@ TEST(ReserveUiTest, UnderTwentyOneScreenTabsActionsAndSizes)
 
   atBothSizes(
       view,
-      [&](const std::string& size)
+      [&scene, &view](const std::string& size)
       {
         for (const auto& [tab, name] :
              {std::pair{0, "squad"}, std::pair{1, "league"},
@@ -338,7 +338,7 @@ TEST(NationalCallUpUiTest, CallUpScreenSquadEditingAndSizes)
   EXPECT_FALSE(std::ranges::contains(nation_squad->players, dropped));
 
   atBothSizes(view,
-              [&](const std::string& size)
+              [&scene, &view](const std::string& size)
               {
                 Bridge::filter(*scene, 0);
                 frames(view, 3);

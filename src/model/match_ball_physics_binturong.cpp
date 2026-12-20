@@ -91,8 +91,9 @@ float MatchEngine::stepFlightBinturong(FlightState& flight, float dt)
   flight.bounced = false;
   flight.turnRate = 0.0F;
   BallSpin& spin = flight.spin;
-  const bool airborne = flight.height > 0.0F || flight.verticalSpeed > 0.0F;
-  if (airborne)
+  if (const bool airborne =
+          flight.height > 0.0F || flight.verticalSpeed > 0.0F;
+      airborne)
   {
     const float speed =
         std::sqrt((flight.horizontalSpeed * flight.horizontalSpeed) +

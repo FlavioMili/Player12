@@ -62,16 +62,17 @@ void Finances::record(const GameDateValue& date, FinanceCategory category,
 
 bool Finances::revertLastTransaction()
 {
+  using enum FinanceCategory;
   if (ledger.size() <= persisted || ledger.empty()) return false;
   const FinanceTransaction last = ledger.back();
   ledger.pop_back();
   balance -= last.amount;
-  if (last.category == FinanceCategory::TransferFeeOut)
+  if (last.category == TransferFeeOut)
     transfer_budget -= last.amount;
-  else if (last.category == FinanceCategory::TransferFeeIn)
+  else if (last.category == TransferFeeIn)
     transfer_budget = std::max<std::int64_t>(
         0, transfer_budget - reinvestedShare(last.amount));
-  else if (last.category == FinanceCategory::Investment && last.amount > 0)
+  else if (last.category == Investment && last.amount > 0)
   {
     transfer_budget = std::max<std::int64_t>(0, transfer_budget - last.amount);
     wage_budget =

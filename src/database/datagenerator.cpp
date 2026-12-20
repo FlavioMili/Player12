@@ -496,9 +496,12 @@ std::vector<Player> DataGenerator::generatePlayers(const GameData& gamedata,
     const std::string foot_text = item.value("preferred_foot", "Right");
     // "Both" is stored; where a single side is required it behaves as
     // Right, matching the pre-Both fallback.
-    const Foot foot = foot_text == "Left"   ? Foot::Left
-                      : foot_text == "Both" ? Foot::Both
-                                            : Foot::Right;
+    const Foot foot = [&foot_text]
+    {
+      if (foot_text == "Left") return Foot::Left;
+      if (foot_text == "Both") return Foot::Both;
+      return Foot::Right;
+    }();
     Player& player = players.emplace_back(
         item.at("id").get<uint32_t>(), team_id,
         item.at("first_name").get<std::string>(),

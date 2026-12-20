@@ -151,19 +151,19 @@ double defaultNumber(const World::FieldSpec& spec)
  * optional numbers are empty ("not set"). */
 std::string toText(const World::FieldSpec& spec, const json* value)
 {
-  using World::FieldType;
+  using enum World::FieldType;
   const bool present = value != nullptr && !value->is_null();
   switch (spec.type)
   {
-    case FieldType::Integer:
-    case FieldType::Number:
+    case Integer:
+    case Number:
       if (present && value->is_number())
       {
         return numberText(spec, value->get<double>());
       }
       return spec.required ? numberText(spec, defaultNumber(spec))
                            : std::string();
-    case FieldType::Reference:
+    case Reference:
       if (present && value->is_string())
       {
         return value->get<std::string>();  // A built-in language.
@@ -172,7 +172,7 @@ std::string toText(const World::FieldSpec& spec, const json* value)
                      value->get<std::int64_t>() != 0
                  ? std::to_string(value->get<std::int64_t>())
                  : std::string();
-    case FieldType::List:
+    case List:
     {
       std::string names;
       for (const json& name :
@@ -185,13 +185,13 @@ std::string toText(const World::FieldSpec& spec, const json* value)
       }
       return names;
     }
-    case FieldType::Stats:
+    case Stats:
       return present ? value->dump() : "{}";
-    case FieldType::Boolean:
+    case Boolean:
       return present && value->is_boolean() && !value->get<bool>() ? "0" : "1";
-    case FieldType::Text:
-    case FieldType::Colour:
-    case FieldType::Choice:
+    case Text:
+    case Colour:
+    case Choice:
       break;
   }
   return present && value->is_string() ? value->get<std::string>()
@@ -212,9 +212,9 @@ std::optional<json> fromText(const World::FieldSpec& spec,
         return json();
       }
       std::int64_t number = 0;
-      const auto parsed =
-          std::from_chars(text.data(), text.data() + text.size(), number);
-      if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
+      if (const auto parsed =
+              std::from_chars(text.data(), text.data() + text.size(), number);
+          parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
       {
         // A built-in language is stored by name.
         return spec.reference == Kind::Language ? std::optional<json>(text)
@@ -228,8 +228,8 @@ std::optional<json> fromText(const World::FieldSpec& spec,
       std::string current;
       const auto flush = [&]
       {
-        const auto first = current.find_first_not_of(' ');
-        if (first != std::string::npos)
+        if (const auto first = current.find_first_not_of(' ');
+            first != std::string::npos)
         {
           names.push_back(
               current.substr(first, current.find_last_not_of(' ') - first + 1));
@@ -257,9 +257,9 @@ std::optional<json> fromText(const World::FieldSpec& spec,
         return json();
       }
       double number = 0;
-      const auto parsed =
-          std::from_chars(text.data(), text.data() + text.size(), number);
-      if (parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
+      if (const auto parsed =
+              std::from_chars(text.data(), text.data() + text.size(), number);
+          parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
       {
         return std::nullopt;
       }
@@ -483,12 +483,13 @@ void State::buildForm()
     const json& source = *entity(*k, selected);
     for (const World::FieldSpec& spec : World::fields(*k))
     {
+      using enum World::FieldType;
       EditorField field = describe(spec);
-      if (spec.type == World::FieldType::Reference)
+      if (spec.type == Reference)
       {
         field.choices = referenceChoices(doc, *spec.reference, !spec.required);
       }
-      else if (spec.type == World::FieldType::Choice)
+      else if (spec.type == Choice)
       {
         field.choices = listChoices(doc, spec);
       }
@@ -496,9 +497,9 @@ void State::buildForm()
       values.push_back(
           {.name = std::string(spec.path),
            .text = toText(spec, World::read(source, spec)),
-           .type = spec.type == World::FieldType::Integer  ? SQLITE_INTEGER
-                   : spec.type == World::FieldType::Number ? SQLITE_FLOAT
-                                                           : SQLITE_TEXT});
+           .type = spec.type == Integer  ? SQLITE_INTEGER
+                   : spec.type == Number ? SQLITE_FLOAT
+                                         : SQLITE_TEXT});
       descriptors.push_back(std::move(field));
     }
   }

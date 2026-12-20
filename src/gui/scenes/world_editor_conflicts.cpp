@@ -154,12 +154,12 @@ void State::mergeSelected(bool keep_base)
   snapshot();
   World::mergeInto(doc, pair.kind, keep, drop);
   std::erase_if(duplicates,
-                [&](const World::PossibleDuplicate& other)
+                [&pair, &drop](const World::PossibleDuplicate& other)
                 {
                   return other.kind == pair.kind &&
                          (other.base_id == drop || other.incoming_id == drop);
                 });
-  std::erase_if(conflicts, [&](const World::Conflict& other)
+  std::erase_if(conflicts, [&pair, &drop](const World::Conflict& other)
                 { return other.kind == pair.kind && other.base_id == drop; });
   settleConflicts();
 }
@@ -197,8 +197,8 @@ void State::separateMerged(std::size_t index)
     return;
   }
   snapshot();
-  const auto id = World::separate(doc, auto_merges[index]);
-  if (!id)
+  if (const auto id = World::separate(doc, auto_merges[index]);
+      !id.has_value())
   {
     undo.pop_back();
     notify(LOC("WORLD_ERR_NO_FREE_ID"), true);
@@ -259,9 +259,10 @@ void comparison(const State& state, Kind kind, const json* current,
                 std::vector<char>* choose, const std::string& current_title,
                 const std::string& incoming_title)
 {
-  constexpr auto FLAGS = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
-                         ImGuiTableFlags_SizingStretchProp;
-  if (!ImGui::BeginTable("##comparison", 3, FLAGS))
+  if (constexpr auto FLAGS = ImGuiTableFlags_RowBg |
+                             ImGuiTableFlags_BordersInnerH |
+                             ImGuiTableFlags_SizingStretchProp;
+      !ImGui::BeginTable("##comparison", 3, FLAGS))
   {
     return;
   }
@@ -290,8 +291,8 @@ void comparison(const State& state, Kind kind, const json* current,
       ImGui::PushID(side);
       if (choose != nullptr)
       {
-        bool picked = (choose->at(i) != 0) == (side == 1);
-        if (ImGui::RadioButton("##pick", picked))
+        if (bool picked = (choose->at(i) != 0) == (side == 1);
+            ImGui::RadioButton("##pick", picked))
         {
           choose->at(i) = side == 1;
         }
@@ -450,7 +451,7 @@ void State::renderConflicts(float width, float height)
     return;
   }
   ImGui::Separator();
-  const int total = static_cast<int>(openConflicts());
+  const auto total = static_cast<int>(openConflicts());
   ImGui::BeginChild("##world_conflict_rows", ImVec2(0, 0));
   ImGuiListClipper clipper;
   clipper.Begin(total);
@@ -593,7 +594,7 @@ void State::renderReview(float width, float height)
     }
   }
   ImGui::Separator();
-  const int total =
+  const auto total =
       static_cast<int>(merged ? auto_merges.size() : additions.size());
   ImGui::BeginChild("##world_review_rows", ImVec2(0, 0));
   ImGuiListClipper clipper;

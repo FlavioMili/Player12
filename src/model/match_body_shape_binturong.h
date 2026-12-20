@@ -138,10 +138,22 @@ inline LegPose legPoseOf(float heightMetres, Vector2F velocity, Vector2F facing,
     // Forward, or on a diagonal: his legs spread along his travel.
     constexpr float STEPS[4] = {S::STEP_WALK, S::STEP_JOG, S::STEP_RUN,
                                 S::STEP_SPRINT};
-    gait = speed <= S::WALK_TOP_SPEED  ? 0
-           : speed <= S::JOG_TOP_SPEED ? 1
-           : speed <= S::RUN_TOP_SPEED ? 2
-                                       : 3;
+    if (speed <= S::WALK_TOP_SPEED)
+    {
+      gait = 0;
+    }
+    else if (speed <= S::JOG_TOP_SPEED)
+    {
+      gait = 1;
+    }
+    else if (speed <= S::RUN_TOP_SPEED)
+    {
+      gait = 2;
+    }
+    else
+    {
+      gait = 3;
+    }
     step = STEPS[gait];
   }
 
@@ -175,11 +187,19 @@ inline LegPose legPoseOf(float heightMetres, Vector2F velocity, Vector2F facing,
   }
   else if (kind == Kind::SIDESTEP)
   {
-    const float apart =
-        point < S::SIDESTEP_SHARE_WIDE ? spread
-        : point < S::SIDESTEP_SHARE_WIDE + S::SIDESTEP_SHARE_HALF
-            ? 0.5F * spread
-            : S::SIDESTEP_TOGETHER * scale;
+    float apart = 0.0F;
+    if (point < S::SIDESTEP_SHARE_WIDE)
+    {
+      apart = spread;
+    }
+    else if (point < S::SIDESTEP_SHARE_WIDE + S::SIDESTEP_SHARE_HALF)
+    {
+      apart = 0.5F * spread;
+    }
+    else
+    {
+      apart = S::SIDESTEP_TOGETHER * scale;
+    }
     feet[0].along = 0.5F * apart;
     feet[1].along = -0.5F * apart;
   }

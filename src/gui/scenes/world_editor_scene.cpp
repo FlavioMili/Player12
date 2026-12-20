@@ -12,6 +12,7 @@
 
 #include <cctype>
 #include <cfloat>
+#include <memory>
 #include <set>
 #include <utility>
 
@@ -56,7 +57,7 @@ const World::FieldSpec* specOf(Kind kind, std::string_view path)
 {
   const auto& all = World::fields(kind);
   const auto found = std::ranges::find(all, path, &World::FieldSpec::path);
-  return found == all.end() ? nullptr : &*found;
+  return found == all.end() ? nullptr : std::to_address(found);
 }
 std::string fieldLabel(std::optional<Kind> kind, const std::string& path)
 {
@@ -267,15 +268,16 @@ void State::request(Action action, std::filesystem::path path)
 
 void State::perform(Action action, const std::filesystem::path& path)
 {
+  using enum Action;
   switch (action)
   {
-    case Action::NewTemplate:
+    case NewTemplate:
       load(World::templateDocument(), {}, false);
       break;
-    case Action::NewEmpty:
+    case NewEmpty:
       load(World::Document::empty(LOC("WORLD_NEW_NAME")), {}, false);
       break;
-    case Action::Open:
+    case Open:
       if (path.empty())
       {
         load(*World::defaultWorld(), {}, false);
@@ -285,10 +287,10 @@ void State::perform(Action action, const std::filesystem::path& path)
         openFile(path);
       }
       break;
-    case Action::Close:
+    case Close:
       next_scene = CareerStart::mainMenu(view);
       break;
-    case Action::None:
+    case None:
       break;
   }
 }
@@ -299,16 +301,17 @@ bool State::startCareer()
   {
     return false;
   }
-  const bool blocked = World::hasErrors(problems(true)) ||
-                       World::countOf(issues, World::Severity::Blocking) != 0;
-  if (blocked)
+  if (const bool blocked =
+          World::hasErrors(problems(true)) ||
+          World::countOf(issues, World::Severity::Blocking) != 0;
+      blocked)
   {
     setPage(Page::Problems);
     notify(LOC("WORLD_ERR_CANT_START"), true);
     return false;
   }
   auto world = std::make_shared<const World::Document>(doc);
-  next_scene = options.career_slot
+  next_scene = options.career_slot.has_value()
                    ? CareerStart::startCareer(view, *options.career_slot, world)
                    : CareerStart::chooseSlot(view, world);
   return true;

@@ -648,7 +648,7 @@ void MatchScene::startMatch()
     // Deterministic per save and fixture (FM_MATCH_SEED overrides it), so a
     // reloaded save replays the same match until a manual change is made.
     std::uint32_t seed = 0;
-    if (const auto configured = configuredMatchSeed())
+    if (const auto configured = configuredMatchSeed(); configured.has_value())
     {
       seed = *configured;
     }
@@ -693,7 +693,7 @@ void MatchScene::startMatch()
     // The medical staff's minute limits: the assistant follows them when he
     // makes the managed side's changes.
     if (const Game* game = controller.getGame();
-        (game != nullptr) && managed_is_home)
+        (game != nullptr) && managed_is_home.has_value())
     {
       for (const auto& [player, flags] : MatchdaySquad::medicalFlags(
                game->getMedical(), *managed_is_home ? home_team.getLineup()
@@ -857,9 +857,10 @@ void MatchScene::showTactics(bool show)
     {
       return;
     }
-    const bool otherDialog = !show_substitutions &&
-                             ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-    if (!touchline() || match_finished || otherDialog)
+    if (const bool otherDialog =
+            !show_substitutions &&
+            ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+        !touchline() || match_finished || otherDialog)
     {
       return;
     }
@@ -1894,7 +1895,7 @@ void MatchScene::renderControls()
   {
     sandbox->on_controls();
   }
-  if (managed_is_home)
+  if (managed_is_home.has_value())
   {
     UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_ANALYSIS")));
     // Toggles the analysis panel (it never covers these controls).

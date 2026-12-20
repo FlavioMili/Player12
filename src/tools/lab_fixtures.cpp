@@ -199,7 +199,7 @@ Lineup buildLabLineup(TeamID team_id, float rating,
                       const FormationSlots* formation)
 {
   return assembleLineup(
-      [&](std::uint32_t index, PlayerRole role)
+      [&team_id, &pool, &rating](std::uint32_t index, PlayerRole role)
       {
         const auto playerId = (static_cast<PlayerID>(team_id) * 100U) + index;
         const std::uint8_t height =
@@ -225,7 +225,7 @@ Lineup buildUniformLineup(TeamID team_id, float rating,
     stats[stat] = rating;
   }
   return assembleLineup(
-      [&](std::uint32_t index, PlayerRole role)
+      [&team_id, &pool, &stats](std::uint32_t index, PlayerRole role)
       {
         const auto playerId = (static_cast<PlayerID>(team_id) * 100U) + index;
         pool.push_back(std::make_unique<Player>(

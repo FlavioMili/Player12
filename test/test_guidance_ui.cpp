@@ -110,7 +110,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -118,7 +118,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -165,8 +165,7 @@ bool matchControlHoverable(GUIView& view, const char* label)
   const ImGuiWindow* scoreboard = nullptr;
   for (const ImGuiWindow* window : GImGui->Windows)
     if (window->Active &&
-        std::string_view(window->Name).find("/##match_scoreboard") !=
-            std::string_view::npos)
+        std::string_view(window->Name).contains("/##match_scoreboard"))
       scoreboard = window;
   if (match == nullptr || scoreboard == nullptr) return false;
   const ImGuiID button = ImHashStr(label, 0, match->ID);
@@ -317,8 +316,8 @@ TEST(GuidanceUiTest, GuidanceScreensAtEverySize)
   {
     const ImGuiWindow* card = nullptr;
     for (const ImGuiWindow* window : GImGui->Windows)
-      if (window->Active && std::string_view(window->Name).find("/hub_trend") !=
-                                std::string_view::npos)
+      if (window->Active &&
+          std::string_view(window->Name).contains("/hub_trend"))
         card = window;
     ASSERT_NE(card, nullptr);
     const ImGuiID plot = ImHashStr("##trend_plot", 0, card->ID);
@@ -514,8 +513,7 @@ TEST(GuidanceUiTest, OpeningAnUnreadDigestRebuildsTheListSafely)
   const ImGuiWindow* list = nullptr;
   for (const ImGuiWindow* window : GImGui->Windows)
     if (window->Active &&
-        std::string_view(window->Name).find("/inbox_threads") !=
-            std::string_view::npos)
+        std::string_view(window->Name).contains("/inbox_threads"))
       list = window;
   ASSERT_NE(list, nullptr);
   const ImVec2 row(

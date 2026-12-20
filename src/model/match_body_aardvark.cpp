@@ -537,12 +537,12 @@ bool MatchEngine::updateDribbleAardvark(MatchPlayer& carrier, float dt)
           std::clamp(1.0F - (nearestOpponentDistance(carrier) /
                              R::HEAVY_TOUCH_PRESSURE_METRES),
                      0.0F, 1.0F);
-      const float heavyChance = R::HEAVY_TOUCH_BASE *
-                                (1.0F - carrier.dribbling) *
-                                std::min(1.0F, speed / carrier.maxSpeed) *
-                                (1.0F + pressure * R::HEAVY_TOUCH_PRESSURE) *
-                                executionErrorScaleAardvark(carrier);
-      if (randomFloat(0.0F, 1.0F) < heavyChance)
+      if (const float heavyChance = R::HEAVY_TOUCH_BASE *
+                                    (1.0F - carrier.dribbling) *
+                                    std::min(1.0F, speed / carrier.maxSpeed) *
+                                    (1.0F + pressure * R::HEAVY_TOUCH_PRESSURE) *
+                                    executionErrorScaleAardvark(carrier);
+          randomFloat(0.0F, 1.0F) < heavyChance)
       {
         const float push = speed + randomFloat(R::MIN_HEAVY_PUSH_SPEED,
                                                R::MAX_HEAVY_PUSH_SPEED);
@@ -867,20 +867,20 @@ MatchEngine::SaveAttempt MatchEngine::attemptSaveAardvark(
   const float speedExcess =
       std::max(0.0F, length(ball.velocity) -
                          MatchTuning::Goalkeeper::COMFORT_SPEED_METRES);
-  const float saveChance =
-      std::clamp(
-          MatchTuning::Goalkeeper::SAVE_BASE -
-              (stretch * stretch *
-               MatchTuning::Goalkeeper::SAVE_STRETCH_PENALTY) -
-              (speedExcess * MatchTuning::Goalkeeper::SAVE_SPEED_PENALTY) +
-              ((keeper.goalkeeping - MatchTuning::Player::DEFAULT_ATTRIBUTE) *
-               MatchTuning::Goalkeeper::SAVE_SKILL_BONUS),
-          MatchTuning::Goalkeeper::MIN_SAVE_CHANCE,
-          MatchTuning::Goalkeeper::MAX_SAVE_CHANCE) *
-      (getPossessionState().shotIsPenalty
-           ? MatchTuning::Goalkeeper::PENALTY_SAVE_FACTOR
-           : 1.0F);
-  if (randomFloat(0.0F, 1.0F) >= saveChance)
+  if (const float saveChance =
+          std::clamp(
+              MatchTuning::Goalkeeper::SAVE_BASE -
+                  (stretch * stretch *
+                   MatchTuning::Goalkeeper::SAVE_STRETCH_PENALTY) -
+                  (speedExcess * MatchTuning::Goalkeeper::SAVE_SPEED_PENALTY) +
+                  ((keeper.goalkeeping - MatchTuning::Player::DEFAULT_ATTRIBUTE) *
+                   MatchTuning::Goalkeeper::SAVE_SKILL_BONUS),
+              MatchTuning::Goalkeeper::MIN_SAVE_CHANCE,
+              MatchTuning::Goalkeeper::MAX_SAVE_CHANCE) *
+          (getPossessionState().shotIsPenalty
+               ? MatchTuning::Goalkeeper::PENALTY_SAVE_FACTOR
+               : 1.0F);
+      randomFloat(0.0F, 1.0F) >= saveChance)
   {
     return {};
   }
@@ -986,8 +986,8 @@ Vector2F MatchEngine::heavyTouchVelocityAardvark(const MatchPlayer& player,
   // Near his own goal a player's heavy touch still goes away from it.
   const float fromOwnGoal =
       pitch.fromOwnGoalLine(player.position, player.isHomeTeam);
-  const float outward = player.isHomeTeam ? 1.0F : -1.0F;
-  if (fromOwnGoal < MatchTuning::SetPiece::CROSS_CLEARANCE_WITHIN_METRES &&
+  if (const float outward = player.isHomeTeam ? 1.0F : -1.0F;
+      fromOwnGoal < MatchTuning::SetPiece::CROSS_CLEARANCE_WITHIN_METRES &&
       popped.x * outward < 0.0F)
   {
     popped.x = -popped.x;
@@ -1002,9 +1002,9 @@ bool MatchEngine::tryOwnGoalTouchAardvark(MatchPlayer& defender)
   const float goalLineMetres = defender.isHomeTeam
                                    ? defender.position.x
                                    : pitch.atX(1.0F) - defender.position.x;
-  const float lateralMetres =
-      std::abs(defender.position.y - pitch.atY(MatchTuning::Pitch::CENTRE));
-  if (goalLineMetres > S::OWN_GOAL_TOUCH_DEPTH_METRES ||
+  if (const float lateralMetres =
+          std::abs(defender.position.y - pitch.atY(MatchTuning::Pitch::CENTRE));
+      goalLineMetres > S::OWN_GOAL_TOUCH_DEPTH_METRES ||
       lateralMetres > S::OWN_GOAL_TOUCH_WIDTH_METRES ||
       randomFloat(0.0F, 1.0F) >= S::OWN_GOAL_TOUCH_CHANCE)
   {
@@ -1208,11 +1208,11 @@ void MatchEngine::takeDirectFreeKickAardvark(MatchPlayer& taker)
 {
   // The wall blocks a share of attempts; the rest are struck over it with
   // a little less precision, and the keeper's view is partly screened.
-  const float wallChance =
-      std::clamp(MatchTuning::SetPiece::WALL_BLOCK_BASE -
-                     (taker.shooting * MatchTuning::SetPiece::WALL_BLOCK_SKILL),
-                 0.05F, 0.6F);
-  if (randomFloat(0.0F, 1.0F) < wallChance)
+  if (const float wallChance =
+          std::clamp(MatchTuning::SetPiece::WALL_BLOCK_BASE -
+                         (taker.shooting * MatchTuning::SetPiece::WALL_BLOCK_SKILL),
+                     0.05F, 0.6F);
+      randomFloat(0.0F, 1.0F) < wallChance)
   {
     takeShot(taker);
     const float outward = taker.isHomeTeam ? -1.0F : 1.0F;

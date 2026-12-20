@@ -65,7 +65,7 @@ float metres(PitchPoint from, PitchPoint to)
 /** Match clock "mm:ss". */
 std::string clock(float minute)
 {
-  const int seconds =
+  const auto seconds =
       static_cast<int>(std::floor(std::max(0.0F, minute) * SECONDS_PER_MINUTE));
   return std::format("{:02}:{:02}", seconds / SECONDS_PER_MINUTE,
                      seconds % SECONDS_PER_MINUTE);
@@ -107,6 +107,7 @@ class RowDescriber
 
   [[nodiscard]] Row operator()(const Recorder::JobChange& item) const
   {
+    using enum Recorder::Job;
     std::string text = std::format(
         "{}: {}", SandboxNames::job(item.job),
         (item.player != 0U) ? name(item.player) : std::string("nobody"));
@@ -114,14 +115,13 @@ class RowDescriber
     {
       text += std::format(" (was {})", name(item.previous));
     }
-    if (item.player != 0U && (item.job == Recorder::Job::PRESSER_1 ||
-                              item.job == Recorder::Job::PRESSER_2))
+    if (item.player != 0U &&
+        (item.job == PRESSER_1 || item.job == PRESSER_2))
     {
       text += std::format(" · arrives in {:.2f} s", item.score);
     }
-    else if (item.player != 0U && (item.job == Recorder::Job::RUNNER_1 ||
-                                   item.job == Recorder::Job::RUNNER_2 ||
-                                   item.job == Recorder::Job::RUNNER_3))
+    else if (item.player != 0U && (item.job == RUNNER_1 ||
+                                   item.job == RUNNER_2 || item.job == RUNNER_3))
     {
       text += std::format(" · run priority {:.2f}", item.score);
     }
@@ -166,6 +166,7 @@ class RowDescriber
 
   [[nodiscard]] Row operator()(const MatchActionRecord& item) const
   {
+    using enum MatchActionKind;
     std::string text = SandboxNames::action(item.kind);
     if (item.header)
     {
@@ -173,29 +174,29 @@ class RowDescriber
     }
     switch (item.kind)
     {
-      case MatchActionKind::PASS:
+      case PASS:
         text += std::format(" {}{} to {} · {:.1f} m · est. completion {:.2f}",
                             SandboxNames::passIntent(item.passIntent),
                             item.lofted ? ", lofted" : "", name(item.target),
                             metres(item.from, item.to), item.estimate);
         break;
-      case MatchActionKind::SHOT:
+      case SHOT:
         text +=
             std::format(" · xG {:.2f} · {:.1f} m/s", item.estimate, item.speed);
         break;
-      case MatchActionKind::CLEARANCE:
-      case MatchActionKind::KNOCK_DOWN:
+      case CLEARANCE:
+      case KNOCK_DOWN:
         text += std::format(" · {:.1f} m", metres(item.from, item.to));
         if (item.target != 0U)
         {
           text += std::format(" toward {}", name(item.target));
         }
         break;
-      case MatchActionKind::TAKE_ON:
+      case TAKE_ON:
         text += std::format(" vs {} · chance {:.2f} · {}", name(item.target),
                             item.estimate, SandboxNames::duel(item.result));
         break;
-      case MatchActionKind::TACKLE:
+      case TACKLE:
         text += std::format("{} on {} · win {:.2f} · foul risk {:.2f} · {}",
                             item.lofted ? " (sliding)" : "", name(item.target),
                             item.estimate, item.foulPropensity,
@@ -222,7 +223,8 @@ class RowDescriber
     {
       text = std::format("won from {}", name(item.from));
     }
-    if (item.afterAction && *item.afterAction < recorder.get().entries().size())
+    if (item.afterAction.has_value() &&
+        *item.afterAction < recorder.get().entries().size())
     {
       const auto& cause = recorder.get().entries()[*item.afterAction].payload;
       if (const auto* action = std::get_if<MatchActionRecord>(&cause))
@@ -369,8 +371,8 @@ void EngineDebugger::renderContents(SandboxRecorder& recorder,
   }
 }
 
-void EngineDebugger::renderControls(SandboxRecorder& recorder,
-                                    MatchEngine* engine, bool* paused)
+void EngineDebugger::renderControls(const SandboxRecorder& recorder,
+                                    MatchEngine* engine, bool* paused) const
 {
   if ((engine != nullptr) && (paused != nullptr))
   {

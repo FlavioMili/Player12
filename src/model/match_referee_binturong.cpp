@@ -42,8 +42,8 @@ bool MatchEngine::deniesGoalChanceBinturong(const MatchPlayer& victim,
     return false;
   }
   const float goalX = victim.isHomeTeam ? 1.0F : 0.0F;
-  const PitchPoint goal = pitch.at(goalX, MatchTuning::Pitch::CENTRE);
-  if (distance(victim.position, goal) >
+  if (const PitchPoint goal = pitch.at(goalX, MatchTuning::Pitch::CENTRE);
+      distance(victim.position, goal) >
           MatchTuning::Discipline::DOGSO_MAX_DISTANCE_METRES ||
       std::abs(victim.position.y - pitch.atY(MatchTuning::Pitch::CENTRE)) >
           MatchTuning::Discipline::DOGSO_MAX_WIDTH_METRES)
@@ -182,8 +182,8 @@ void MatchEngine::updatePendingAdvantageBinturong(float dt)
   {
     return;
   }
-  const MatchPlayer* carrier = findMatchPlayer(getPossessionAttachment());
-  if ((carrier != nullptr) &&
+  if (const MatchPlayer* carrier = findMatchPlayer(getPossessionAttachment());
+      (carrier != nullptr) &&
       carrier->isHomeTeam != pendingAdvantage.fouledTeamHome)
   {
     // The advantage did not materialise: back for the original free kick.
@@ -202,12 +202,13 @@ bool MatchEngine::judgeOffsideBinturong(const MatchPlayer& passer,
                                         const PassOption& option,
                                         float defenderLine) const
 {
+  using enum MatchState;
   const MatchPlayer& receiver = *option.receiver;
   bool offside =
-      state != MatchState::KICK_OFF && state != MatchState::THROW_IN &&
-      state != MatchState::GOAL_KICK && state != MatchState::CORNER_KICK &&
+      state != KICK_OFF && state != THROW_IN &&
+      state != GOAL_KICK && state != CORNER_KICK &&
       isOffside(receiver, passer.isHomeTeam, defenderLine);
-  if (offsideCalled() && !offside && state == MatchState::PLAYING &&
+  if (offsideCalled() && !offside && state == PLAYING &&
       option.progression > 0.0F &&
       (receiver.isMakingRun || isAttackingRole(receiver.player->getRole())))
   {

@@ -817,7 +817,8 @@ std::vector<AwardRecord> AwardSystem::onMonthStart(GameData& gamedata,
                       line(AwardType::PlayerOfMonth, player),
                       line(AwardType::YoungPlayerOfMonth, player),
                       line(AwardType::ManagerOfMonth, managerLine),
-                      line(AwardType::GoalOfMonth, [&](const AwardRecord& r)
+                      line(AwardType::GoalOfMonth,
+                           [&gamedata](const AwardRecord& r)
                            { return goalLine(r, gamedata); })};
     }
     else

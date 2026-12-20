@@ -57,8 +57,7 @@ std::optional<float> contactTime(Vector2F gap, Vector2F closing, float from,
                                  float until, float reach)
 {
   const Vector2F atFrom = add(gap, scaled(closing, from));
-  const float apart = length(atFrom);
-  if (apart <= reach)
+  if (const float apart = length(atFrom); apart <= reach)
   {
     if (apart <= EPSILON)
     {
@@ -282,9 +281,9 @@ void MatchEngine::collidePlayers(float dt)
 {
   using C = MatchTuning::Collision;
   lastCollisions.clear();
-  const bool anyMomentum =
-      bodyOf(true) == BodyId::BINTURONG || bodyOf(false) == BodyId::BINTURONG;
-  if (anyMomentum && dt > 0.0F)
+  if (const bool anyMomentum = bodyOf(true) == BodyId::BINTURONG ||
+                               bodyOf(false) == BodyId::BINTURONG;
+      anyMomentum && dt > 0.0F)
   {
     // Each body's straight line through the step, in metres: where it would
     // be at time 0 (its anchor) and its velocity. A hit replaces both, so
@@ -443,7 +442,7 @@ void MatchEngine::collidePlayers(float dt)
           }
         }
       }
-      if (!earliest)
+      if (!earliest.has_value())
       {
         break;
       }
@@ -458,9 +457,14 @@ void MatchEngine::collidePlayers(float dt)
       const Vector2F twoAt = at(secondIndex, now);
       Vector2F line{.x = twoAt.x - oneAt.x, .y = twoAt.y - oneAt.y};
       const float apart = length(line);
-      line = apart > EPSILON
-                 ? scaled(line, 1.0F / apart)
-                 : Vector2F{.x = 0.0F, .y = firstIndex % 2 == 0 ? 1.0F : -1.0F};
+      if (apart > EPSILON)
+      {
+        line = scaled(line, 1.0F / apart);
+      }
+      else
+      {
+        line = Vector2F{.x = 0.0F, .y = firstIndex % 2 == 0 ? 1.0F : -1.0F};
+      }
       const float oneAlong = dot(one.velocity, line);
       const float twoAlong = dot(two.velocity, line);
       const float common =
@@ -521,13 +525,15 @@ void MatchEngine::collidePlayers(float dt)
               player.intent)][static_cast<std::size_t>(other.intent)];
           // Two players getting into position: why the way round did not stop
           // it.
-          const auto positioning = [](const MatchPlayer& man)
-          {
-            return man.intent == PlayerIntent::HOLD_SHAPE ||
-                   man.intent == PlayerIntent::OFFER_SUPPORT ||
-                   man.intent == PlayerIntent::RECOVER_SHAPE;
-          };
-          if (positioning(player) && positioning(other))
+          if (const auto positioning =
+                  [](const MatchPlayer& man)
+              {
+                using enum PlayerIntent;
+                return man.intent == HOLD_SHAPE ||
+                       man.intent == OFFER_SUPPORT ||
+                       man.intent == RECOVER_SHAPE;
+              };
+              positioning(player) && positioning(other))
           {
             const std::size_t mine = indices[side];
             const std::size_t theirs = indices[otherSide];
@@ -542,27 +548,51 @@ void MatchEngine::collidePlayers(float dt)
                 other.givingWayTo == static_cast<std::int8_t>(mine) ||
                 player.rightOfWayOver == static_cast<std::int8_t>(theirs) ||
                 other.rightOfWayOver == static_cast<std::int8_t>(mine);
-            const std::size_t reason =
-                atSpot(player) || atSpot(other) ? 0
-                : givingWay                     ? 5
-                : player.wayRoundOf == static_cast<std::int8_t>(theirs) ||
-                        other.wayRoundOf == static_cast<std::int8_t>(mine)
-                    ? 1
-                : player.wayRoundBlockedBy ==
-                            static_cast<std::int8_t>(theirs) ||
-                        other.wayRoundBlockedBy ==
-                            static_cast<std::int8_t>(mine)
-                    ? 2
-                : player.wayRoundOf >= 0 || other.wayRoundOf >= 0 ? 3
-                                                                  : 4;
+            std::size_t reason = 0;
+            if (atSpot(player) || atSpot(other))
+            {
+              reason = 0;
+            }
+            else if (givingWay)
+            {
+              reason = 5;
+            }
+            else if (player.wayRoundOf == static_cast<std::int8_t>(theirs) ||
+                     other.wayRoundOf == static_cast<std::int8_t>(mine))
+            {
+              reason = 1;
+            }
+            else if (player.wayRoundBlockedBy ==
+                         static_cast<std::int8_t>(theirs) ||
+                     other.wayRoundBlockedBy == static_cast<std::int8_t>(mine))
+            {
+              reason = 2;
+            }
+            else if (player.wayRoundOf >= 0 || other.wayRoundOf >= 0)
+            {
+              reason = 3;
+            }
+            else
+            {
+              reason = 4;
+            }
             ++stats.positioningKnocksByReason
                   [reason][player.isHomeTeam == other.isHomeTeam ? 0 : 1];
             const auto band = [](float speed)
             {
-              return speed < 1.0F   ? 0U
-                     : speed < 3.0F ? 1U
-                     : speed < 5.0F ? 2U
-                                    : 3U;
+              if (speed < 1.0F)
+              {
+                return 0U;
+              }
+              if (speed < 3.0F)
+              {
+                return 1U;
+              }
+              if (speed < 5.0F)
+              {
+                return 2U;
+              }
+              return 3U;
             };
             ++stats.positioningKnocksBySpeed[band(length(before))]
                                             [band(length(otherBefore))];
@@ -572,24 +602,43 @@ void MatchEngine::collidePlayers(float dt)
                 speedA > EPSILON && speedB > EPSILON
                     ? dot(before, otherBefore) / (speedA * speedB)
                     : 1.0F;
-            ++stats.positioningKnocksByMotion[speedA < 0.5F || speedB < 0.5F ? 0
-                                              : cosine >= 0.7071F            ? 1
-                                              : cosine > -0.7071F ? 2
-                                                                  : 3];
+            int motion = 0;
+            if (speedA < 0.5F || speedB < 0.5F)
+            {
+              motion = 0;
+            }
+            else if (cosine >= 0.7071F)
+            {
+              motion = 1;
+            }
+            else if (cosine > -0.7071F)
+            {
+              motion = 2;
+            }
+            else
+            {
+              motion = 3;
+            }
+            ++stats.positioningKnocksByMotion[motion];
           }
           const bool chasing = player.intent == PlayerIntent::CLAIM_LOOSE_BALL;
           const bool otherChasing =
               other.intent == PlayerIntent::CLAIM_LOOSE_BALL;
           if (chasing || otherChasing)
           {
-            const std::size_t with =
-                chasing && otherChasing
-                    ? (player.isHomeTeam == other.isHomeTeam
-                           ? PLAYER_INTENT_COUNT
-                           : static_cast<std::size_t>(
-                                 PlayerIntent::CLAIM_LOOSE_BALL))
-                    : static_cast<std::size_t>(chasing ? other.intent
-                                                       : player.intent);
+            std::size_t with = 0;
+            if (chasing && otherChasing)
+            {
+              with = player.isHomeTeam == other.isHomeTeam
+                         ? PLAYER_INTENT_COUNT
+                         : static_cast<std::size_t>(
+                               PlayerIntent::CLAIM_LOOSE_BALL);
+            }
+            else
+            {
+              with = static_cast<std::size_t>(chasing ? other.intent
+                                                      : player.intent);
+            }
             ++stats.collisionChaseKnocksWith[with];
             if (chasing)
             {
@@ -662,10 +711,15 @@ void MatchEngine::collidePlayers(float dt)
         {
           continue;
         }
-        const Vector2F line =
-            apart > EPSILON
-                ? scaled(gap, 1.0F / apart)
-                : Vector2F{.x = 0.0F, .y = first % 2 == 0 ? 1.0F : -1.0F};
+        Vector2F line{};
+        if (apart > EPSILON)
+        {
+          line = scaled(gap, 1.0F / apart);
+        }
+        else
+        {
+          line = Vector2F{.x = 0.0F, .y = first % 2 == 0 ? 1.0F : -1.0F};
+        }
         const float easing = C::OVERLAP_EASING_PER_SECOND * overlap;
         // Only what they lack of it: a pair already parting fast enough is
         // left alone.
@@ -726,8 +780,8 @@ std::optional<float> bodyContactTime(const LyingBody& body, Vector2F start,
                                      Vector2F move, float reach)
 {
   const Vector2F nearest = nearestOnBody(body, start);
-  const Vector2F gap{.x = start.x - nearest.x, .y = start.y - nearest.y};
-  if (length(gap) <= reach)
+  if (const Vector2F gap{.x = start.x - nearest.x, .y = start.y - nearest.y};
+      length(gap) <= reach)
   {
     if (dot(gap, move) < 0.0F)
     {
@@ -810,7 +864,7 @@ std::optional<std::pair<std::size_t, float>> MatchEngine::fallenBodyInPath(
     }
     const std::optional<float> time =
         bodyContactTime(lyingBody(pitch, player), start, move, reach);
-    if (!time)
+    if (!time.has_value())
     {
       continue;
     }
@@ -892,8 +946,8 @@ std::size_t MatchEngine::knockSituation(std::size_t slot, std::size_t otherSlot,
   {
     return 0;
   }
-  const Vector2F ballAt = asVector(ball.position);
-  if (length({.x = ballAt.x - where.x, .y = ballAt.y - where.y}) <= BALL_METRES)
+  if (const Vector2F ballAt = asVector(ball.position);
+      length({.x = ballAt.x - where.x, .y = ballAt.y - where.y}) <= BALL_METRES)
   {
     return 1;
   }

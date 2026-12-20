@@ -472,12 +472,12 @@ void MatchPlayController::applySwitchingRules(MatchEngine& engine,
   if ((carrier == nullptr) && ball.possessionState().isPass &&
       ball.possessionState().passByHome == home)
   {
-    const MatchPlayer* receiver =
-        (engine.getExpectedReceiver() != nullptr)
-            ? findPlayer(engine, engine.getExpectedReceiver()->getId())
-            : nullptr;
-    if ((receiver != nullptr) && receiver->onPitch && !receiver->isGoalkeeper &&
-        receiver->player->getId() != current)
+    if (const MatchPlayer* receiver =
+            (engine.getExpectedReceiver() != nullptr)
+                ? findPlayer(engine, engine.getExpectedReceiver()->getId())
+                : nullptr;
+        (receiver != nullptr) && receiver->onPitch &&
+        !receiver->isGoalkeeper && receiver->player->getId() != current)
     {
       switchTo(engine, receiver->player->getId());
     }

@@ -682,9 +682,10 @@ const std::vector<CompetitionRules>& Continental::competitions()
               confederation.cups.is_array() ? confederation.cups : single;
           for (const nlohmann::json& item : list)
           {
-            constexpr std::size_t MAX_CUPS =
-                std::numeric_limits<LeagueID>::max() - FIRST_CUP_ID + 1;
-            if (result.size() >= MAX_CUPS || !item.is_object()) break;
+            if (constexpr std::size_t MAX_CUPS =
+                    std::numeric_limits<LeagueID>::max() - FIRST_CUP_ID + 1;
+                result.size() >= MAX_CUPS || !item.is_object())
+              break;
             result.push_back(
                 cupFrom(item, confederation.id, confederation.name,
                         static_cast<LeagueID>(FIRST_CUP_ID + result.size())));
@@ -1962,7 +1963,7 @@ void ContinentalCompetitions::closeSeason(
   };
   for (const LeagueID root : Competitions::countryRoots(*gamedata))
   {
-    if (!Continental::continentOf(root)) continue;
+    if (!Continental::continentOf(root).has_value()) continue;
     AssociationCoefficient coefficient = associationCoefficient(root);
     const int entered = association_clubs[root];
     shift(coefficient.seasons,

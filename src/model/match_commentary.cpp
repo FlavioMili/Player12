@@ -24,8 +24,9 @@ std::string playerName(const MatchCommentaryNames& names, PlayerID id)
 
 std::string teamName(const MatchCommentaryNames& names, bool home)
 {
-  const std::string& name = home ? names.homeTeam : names.awayTeam;
-  if (!name.empty()) return name;
+  if (const std::string& name = home ? names.homeTeam : names.awayTeam;
+      !name.empty())
+    return name;
   return LOC(home ? "MATCH_TEAM_HOME" : "MATCH_TEAM_AWAY");
 }
 }  // namespace

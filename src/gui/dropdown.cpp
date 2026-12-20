@@ -99,7 +99,8 @@ void Dropdown::render()
 
   if (selectedOptionTexture)
   {
-    float textW, textH;
+    float textW;
+    float textH;
     SDL_GetTextureSize(selectedOptionTexture, &textW, &textH);
     SDL_FRect textRect = {mainRect.x + 10,
                           mainRect.y + (mainRect.h - textH) / 2.0f, textW,
@@ -131,7 +132,8 @@ void Dropdown::render()
 
       if (optionTextures[i])
       {
-        float textW, textH;
+        float textW;
+        float textH;
         SDL_GetTextureSize(optionTextures[i], &textW, &textH);
         SDL_FRect textRect = {
             optionRects[i].x + 10,

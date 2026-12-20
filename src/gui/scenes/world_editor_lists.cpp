@@ -90,13 +90,13 @@ void State::removeSelected()
   World::removeEntity(doc, *k, selected);
   const std::int64_t removed = selected;
   std::erase_if(conflicts,
-                [&](const World::Conflict& conflict)
+                [&k, &removed](const World::Conflict& conflict)
                 {
                   return conflict.kind == *k &&
                          (*k == Kind::Travel || conflict.base_id == removed);
                 });
   std::erase_if(duplicates,
-                [&](const World::PossibleDuplicate& duplicate)
+                [&k, &removed](const World::PossibleDuplicate& duplicate)
                 {
                   return duplicate.kind == *k &&
                          (duplicate.base_id == removed ||
@@ -129,8 +129,7 @@ void State::rebuildRows()
       continue;
     }
     if (!needle.empty() &&
-        World::normalise(World::entityName(*k, item)).find(needle) ==
-            std::string::npos)
+        !World::normalise(World::entityName(*k, item)).contains(needle))
     {
       continue;
     }
@@ -161,9 +160,20 @@ void State::rebuildRows()
     const bool regions = *k == Kind::Confederation;
     for (const json& item : doc.section(regions ? Kind::Region : Kind::Country))
     {
-      ++counts[integer(item, regions                ? "confederation_id"
-                             : *k == Kind::Language ? "language"
-                                                    : "region_id")];
+      const char* count_key = nullptr;
+      if (regions)
+      {
+        count_key = "confederation_id";
+      }
+      else if (*k == Kind::Language)
+      {
+        count_key = "language";
+      }
+      else
+      {
+        count_key = "region_id";
+      }
+      ++counts[integer(item, count_key)];
     }
   }
 }
@@ -270,10 +280,16 @@ std::string cellText(const State& state, Kind kind, const json& item,
       return column == 1 ? count(World::entityId(item))
                          : World::entityName(kind, item);
     case Kind::Region:
-      return column == 1   ? count(World::entityId(item))
-             : column == 2 ? referenceName(doc, Kind::Confederation, item,
-                                           "confederation_id")
-                           : World::entityName(kind, item);
+      if (column == 1)
+      {
+        return count(World::entityId(item));
+      }
+      if (column == 2)
+      {
+        return referenceName(doc, Kind::Confederation, item,
+                             "confederation_id");
+      }
+      return World::entityName(kind, item);
     case Kind::Country:
     {
       if (column == 1)
@@ -300,24 +316,53 @@ std::string cellText(const State& state, Kind kind, const json& item,
                          : World::entityName(kind, item);
     }
     case Kind::City:
-      return column == 1 ? referenceName(doc, Kind::Country, item, "country_id")
-             : column == 2 ? number(item, "population")
-                           : World::entityName(kind, item);
+      if (column == 1)
+      {
+        return referenceName(doc, Kind::Country, item, "country_id");
+      }
+      if (column == 2)
+      {
+        return number(item, "population");
+      }
+      return World::entityName(kind, item);
     case Kind::Travel:
-      return column == 0   ? referenceName(doc, Kind::City, item, "from")
-             : column == 1 ? referenceName(doc, Kind::City, item, "to")
-                           : number(item, "minutes");
+      if (column == 0)
+      {
+        return referenceName(doc, Kind::City, item, "from");
+      }
+      if (column == 1)
+      {
+        return referenceName(doc, Kind::City, item, "to");
+      }
+      return number(item, "minutes");
     case Kind::League:
-      return column == 1 ? referenceName(doc, Kind::Country, item, "country_id")
-             : column == 2
-                 ? referenceName(doc, Kind::League, item, "parent_league")
-             : column == 3 ? count(World::entityId(item))
-                           : World::entityName(kind, item);
+      if (column == 1)
+      {
+        return referenceName(doc, Kind::Country, item, "country_id");
+      }
+      if (column == 2)
+      {
+        return referenceName(doc, Kind::League, item, "parent_league");
+      }
+      if (column == 3)
+      {
+        return count(World::entityId(item));
+      }
+      return World::entityName(kind, item);
     case Kind::Club:
-      return column == 1   ? referenceName(doc, Kind::League, item, "league_id")
-             : column == 2 ? referenceName(doc, Kind::City, item, "city_id")
-             : column == 3 ? count(World::entityId(item))
-                           : World::entityName(kind, item);
+      if (column == 1)
+      {
+        return referenceName(doc, Kind::League, item, "league_id");
+      }
+      if (column == 2)
+      {
+        return referenceName(doc, Kind::City, item, "city_id");
+      }
+      if (column == 3)
+      {
+        return count(World::entityId(item));
+      }
+      return World::entityName(kind, item);
     case Kind::Player:
     {
       if (column == 1)
@@ -375,9 +420,19 @@ void State::renderList(float width, float height)
   bool first = true;
   if (World::parentKind(k))
   {
-    const char* none = k == Kind::Club     ? "WORLD_FILTER_UNASSIGNED"
-                       : k == Kind::Player ? "WORLD_FILTER_FREE_AGENTS"
-                                           : "WORLD_FILTER_NO_COUNTRY";
+    const char* none = nullptr;
+    if (k == Kind::Club)
+    {
+      none = "WORLD_FILTER_UNASSIGNED";
+    }
+    else if (k == Kind::Player)
+    {
+      none = "WORLD_FILTER_FREE_AGENTS";
+    }
+    else
+    {
+      none = "WORLD_FILTER_NO_COUNTRY";
+    }
     std::string label = parent_filter < 0 ? LOC("WORLD_FILTER_ALL") : LOC(none);
     if (parent_filter > 0)
     {
@@ -478,9 +533,9 @@ void State::renderList(float width, float height)
   }
   const UI::ColumnMask mask =
       UI::fitColumns(columns, ImGui::GetContentRegionAvail().x, 120.0F);
-  constexpr auto FLAGS = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
-                         ImGuiTableFlags_BordersInnerH;
-  if (UI::beginResponsiveTable("##world_rows", columns, mask, FLAGS))
+  if (constexpr auto FLAGS = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
+                             ImGuiTableFlags_BordersInnerH;
+      UI::beginResponsiveTable("##world_rows", columns, mask, FLAGS))
   {
     const json& section = doc.section(k);
     ImGuiListClipper clipper;

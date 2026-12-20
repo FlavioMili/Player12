@@ -114,42 +114,43 @@ void clearReference(json& section, const char* key, std::int64_t id,
 void clearReferences(Document& document, Kind kind, std::int64_t id,
                      RemoveImpact& result)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
-      clearReference(document.section(Kind::Country), "language", id,
+    case Language:
+      clearReference(document.section(Country), "language", id,
                      result.countries);
       break;
-    case Kind::Confederation:
-      clearReference(document.section(Kind::Region), "confederation_id", id,
+    case Confederation:
+      clearReference(document.section(Region), "confederation_id", id,
                      result.countries);
       break;
-    case Kind::Region:
-      clearReference(document.section(Kind::Country), "region_id", id,
+    case Region:
+      clearReference(document.section(Country), "region_id", id,
                      result.countries);
       break;
-    case Kind::Country:
-      clearReference(document.section(Kind::City), "country_id", id,
+    case Country:
+      clearReference(document.section(City), "country_id", id,
                      result.cities);
-      clearReference(document.section(Kind::League), "country_id", id,
+      clearReference(document.section(League), "country_id", id,
                      result.leagues);
       break;
-    case Kind::City:
-      clearReference(document.section(Kind::Club), "city_id", id, result.clubs);
+    case City:
+      clearReference(document.section(Club), "city_id", id, result.clubs);
       break;
-    case Kind::League:
-      clearReference(document.section(Kind::League), "parent_league", id,
+    case League:
+      clearReference(document.section(League), "parent_league", id,
                      result.leagues);
-      clearReference(document.section(Kind::Club), "league_id", id,
+      clearReference(document.section(Club), "league_id", id,
                      result.clubs);
       break;
-    case Kind::Club:
-      clearReference(document.section(Kind::Player), "team_id", id,
+    case Club:
+      clearReference(document.section(Player), "team_id", id,
                      result.players);
       break;
-    case Kind::Travel:
-    case Kind::Player:
-    case Kind::COUNT:
+    case Travel:
+    case Player:
+    case COUNT:
       break;
   }
 }
@@ -186,7 +187,7 @@ std::int64_t duplicate(Document& document, Kind kind, std::int64_t id)
   }
   const json* source = document.find(kind, id);
   const auto fresh = document.freeId(kind);
-  if (source == nullptr || !fresh)
+  if (source == nullptr || !fresh.has_value())
   {
     return -1;
   }
@@ -234,7 +235,7 @@ std::int64_t create(Document& document, Kind kind,
     return static_cast<std::int64_t>(document.section(kind).size()) - 1;
   }
   const auto fresh = document.freeId(kind);
-  if (!fresh)
+  if (!fresh.has_value())
   {
     return -1;
   }
@@ -358,8 +359,8 @@ void removeEntity(Document& document, Kind kind, std::int64_t id)
 {
   if (kind == Kind::Travel)
   {
-    json& travel = document.section(kind);
-    if (id >= 0 && static_cast<std::size_t>(id) < travel.size())
+    if (json& travel = document.section(kind);
+        id >= 0 && static_cast<std::size_t>(id) < travel.size())
     {
       travel.erase(static_cast<std::size_t>(id));
     }

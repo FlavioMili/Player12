@@ -44,9 +44,9 @@ bool isBuiltIn(Language nationality)
 
 void setCustomNationalities(std::vector<CustomNationality> entries)
 {
-  constexpr std::size_t CAPACITY =
-      LAST_CUSTOM_NATIONALITY - FIRST_CUSTOM_NATIONALITY + 1;
-  if (entries.size() > CAPACITY)
+  if (constexpr std::size_t CAPACITY =
+          LAST_CUSTOM_NATIONALITY - FIRST_CUSTOM_NATIONALITY + 1;
+      entries.size() > CAPACITY)
   {
     entries.resize(CAPACITY);
   }

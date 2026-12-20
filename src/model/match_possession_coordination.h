@@ -66,7 +66,8 @@ inline float cost(const Candidate& candidate)
 }
 inline bool better(const Candidate& a, const Candidate& b)
 {
-  const float ac = cost(a), bc = cost(b);
+  const float ac = cost(a);
+  const float bc = cost(b);
   if (ac != bc)
   {
     return ac < bc;

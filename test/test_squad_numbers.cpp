@@ -66,19 +66,20 @@ void expectUnique(const std::vector<Entry>& squad)
 /** A usual senior squad: 25 players, best first within each position. */
 std::vector<Entry> typicalSquad()
 {
-  return {entry(1, PlayerRole::GK, 75),      entry(2, PlayerRole::GK, 68),
-          entry(3, PlayerRole::GK, 55, 19),  entry(4, PlayerRole::RB, 72),
-          entry(5, PlayerRole::RB, 64),      entry(6, PlayerRole::LB, 71),
-          entry(7, PlayerRole::LB, 60),      entry(8, PlayerRole::CB, 78),
-          entry(9, PlayerRole::CB, 74),      entry(10, PlayerRole::CB, 66),
-          entry(11, PlayerRole::CB, 58, 18), entry(12, PlayerRole::CDM, 73),
-          entry(13, PlayerRole::CDM, 63),    entry(14, PlayerRole::CM, 76),
-          entry(15, PlayerRole::CM, 69),     entry(16, PlayerRole::CM, 57, 19),
-          entry(17, PlayerRole::CAM, 79),    entry(18, PlayerRole::CAM, 65),
-          entry(19, PlayerRole::RW, 77),     entry(20, PlayerRole::RM, 62),
-          entry(21, PlayerRole::LW, 74),     entry(22, PlayerRole::LM, 61),
-          entry(23, PlayerRole::ST, 81),     entry(24, PlayerRole::ST, 70),
-          entry(25, PlayerRole::ST, 59, 17)};
+  using enum PlayerRole;
+  return {entry(1, GK, 75),      entry(2, GK, 68),
+          entry(3, GK, 55, 19),  entry(4, RB, 72),
+          entry(5, RB, 64),      entry(6, LB, 71),
+          entry(7, LB, 60),      entry(8, CB, 78),
+          entry(9, CB, 74),      entry(10, CB, 66),
+          entry(11, CB, 58, 18), entry(12, CDM, 73),
+          entry(13, CDM, 63),    entry(14, CM, 76),
+          entry(15, CM, 69),     entry(16, CM, 57, 19),
+          entry(17, CAM, 79),    entry(18, CAM, 65),
+          entry(19, RW, 77),     entry(20, RM, 62),
+          entry(21, LW, 74),     entry(22, LM, 61),
+          entry(23, ST, 81),     entry(24, ST, 70),
+          entry(25, ST, 59, 17)};
 }
 
 /** Senior squad of a club as numbered entries. */
@@ -176,13 +177,14 @@ TEST(SquadNumbers, NewSquadIsNumberedTheTraditionalWay)
 
 TEST(SquadNumbers, NewcomersKeepTheirNumberWhenFree)
 {
+  using enum PlayerRole;
   std::vector<Entry> squad = typicalSquad();
   SquadNumbers::assign(squad);
   // A striker who wore 99 keeps it; one who wore 9 (taken) does not take
   // the captain's shirt but a free number.
-  Entry keeps = entry(30, PlayerRole::ST, 80);
+  Entry keeps = entry(30, ST, 80);
   keeps.preferred = 99;
-  Entry clashes = entry(31, PlayerRole::ST, 82);
+  Entry clashes = entry(31, ST, 82);
   clashes.preferred = 9;
   squad.push_back(keeps);
   squad.push_back(clashes);
@@ -193,12 +195,12 @@ TEST(SquadNumbers, NewcomersKeepTheirNumberWhenFree)
   EXPECT_NE(numberOf(squad, 31), 9);
   // A free traditional number goes to a newcomer of that position.
   squad.erase(std::ranges::find(squad, 17, &Entry::id));  // the 10 leaves
-  squad.push_back(entry(32, PlayerRole::CAM, 70));
+  squad.push_back(entry(32, CAM, 70));
   SquadNumbers::assign(squad);
   EXPECT_EQ(numberOf(squad, 32), 10);
   // Two players sharing a number: the better one keeps it.
-  std::vector clash = {entry(1, PlayerRole::ST, 60, 26, 9),
-                       entry(2, PlayerRole::ST, 70, 26, 9)};
+  std::vector clash = {entry(1, ST, 60, 26, 9),
+                       entry(2, ST, 70, 26, 9)};
   SquadNumbers::assign(clash);
   EXPECT_EQ(numberOf(clash, 2), 9);
   EXPECT_NE(numberOf(clash, 1), 9);
