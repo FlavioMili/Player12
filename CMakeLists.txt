@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.29)
-project(FootballManagement VERSION 1.0.0 LANGUAGES CXX C)
+project(FootballManagement VERSION 1.1.0 LANGUAGES CXX C)
 
 # The game version: the project version unless a release build passes its tag
 # (without the leading v, e.g. -DFM_VERSION=1.0.0-rc1). "0.0.0" was the old

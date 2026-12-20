@@ -32,7 +32,7 @@ jobs:
           version=$(packaging/release_version.sh)
           if [[ $EVENT_NAME == push && $REF_NAME == refs/heads/main ]]; then
             version="$version-dev.sha${GITHUB_SHA:0:12}"
-            echo "tag=dev-$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+            echo "tag=nightly" >> "$GITHUB_OUTPUT"
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
@@ -109,11 +109,16 @@ jobs:
           ctest --preset debug-sanitized --parallel 2 --timeout 900
           -L "core|sanitizer" -LE "playtest|monkey|slow"
 
+  # One rolling "nightly" pre-release: each successful main push replaces it,
+  # so the releases page lists the official versions plus one current build.
   development-release:
     name: Publish development pre-release
     needs: [metadata, packages, sanitized]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    concurrency:
+      group: nightly-release
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
@@ -123,6 +128,8 @@ jobs:
       DEVELOPMENT_VERSION: ${{ needs.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
 
       - name: Download tested packages
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
@@ -151,14 +158,18 @@ jobs:
             printf '\nCheck downloads with `sha256sum -c SHA256SUMS.txt`.\n'
           } > "$RUNNER_TEMP/development-notes.md"
 
-      - name: Create or update development pre-release
+      - name: Replace the nightly pre-release
         run: |
-          if gh release view "$DEVELOPMENT_TAG" > /dev/null 2>&1; then
-            gh release upload "$DEVELOPMENT_TAG" dist/* --clobber
-          else
-            gh release create "$DEVELOPMENT_TAG" dist/* \
-              --target "$GITHUB_SHA" \
-              --title "Development $DEVELOPMENT_VERSION" \
-              --notes-file "$RUNNER_TEMP/development-notes.md" \
-              --prerelease --latest=false
+          # A queued older commit must not replace a newer nightly.
+          git fetch --quiet origin main
+          if [[ $(git rev-parse FETCH_HEAD) != "$GITHUB_SHA" ]] &&
+             ! git merge-base --is-ancestor FETCH_HEAD "$GITHUB_SHA"; then
+            echo "main has moved past $GITHUB_SHA; keeping the newer nightly"
+            exit 0
           fi
+          gh release delete "$DEVELOPMENT_TAG" --cleanup-tag --yes 2> /dev/null || true
+          gh release create "$DEVELOPMENT_TAG" dist/* \
+            --target "$GITHUB_SHA" \
+            --title "Nightly $DEVELOPMENT_VERSION" \
+            --notes-file "$RUNNER_TEMP/development-notes.md" \
+            --prerelease --latest=false

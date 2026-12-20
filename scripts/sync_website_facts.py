@@ -19,7 +19,10 @@ Facts read from the source checkout:
 Facts read from GitHub when ``--repo`` is given (``GITHUB_TOKEN`` is used if
 set): ``release`` (the latest release's version, such as ``1.0.0``),
 ``release-date`` (such as ``9 October 2026``) and ``release-url``, which sets
-the ``href`` of marked links instead of their text.
+the ``href`` of marked links instead of their text. The ``download-*`` keys
+(``download-windows``, ``download-macos``, ``download-linux``,
+``download-linux-tar``, ``download-checksums``) also set an ``href``: the
+direct download of that package in the latest release.
 """
 
 from __future__ import annotations
@@ -43,6 +46,14 @@ MARKED = re.compile(
     r"(?P<body>.*?)(?P<closing></(?P=tag)>)",
     re.S,
 )
+# The package of each download key, by the end of its file name.
+DOWNLOADS = {
+    "download-windows": "-windows-x86_64.zip",
+    "download-macos": "-macos-arm64.zip",
+    "download-linux": "-linux-x86_64.AppImage",
+    "download-linux-tar": "-linux-x86_64.tar.gz",
+    "download-checksums": "SHA256SUMS.txt",
+}
 HREF = re.compile(r"\bhref=([\"'])[^\"']*\1|\bhref=[^\s>]+")
 
 
@@ -87,6 +98,10 @@ def release_facts(repo: str) -> dict[str, str]:
         print(f"Latest release unavailable, keeping the pages' text: {error}", file=sys.stderr)
         return {}
     facts = {"release-url": release.get("html_url", "")}
+    for asset in release.get("assets", []):
+        for key, suffix in DOWNLOADS.items():
+            if asset.get("name", "").endswith(suffix):
+                facts[key] = asset.get("browser_download_url", "")
     tag = release.get("tag_name", "")
     if tag:
         facts["release"] = tag.removeprefix("v")
@@ -104,7 +119,7 @@ def fill(page: str, facts: dict[str, str]) -> tuple[str, int]:
         nonlocal count
         key = match["key"]
         opening, closing = match.group(1), match["closing"]
-        if key == "release-url" and key in facts:
+        if (key == "release-url" or key in DOWNLOADS) and key in facts:
             count += 1
             url = html.escape(facts[key])
             new_opening = HREF.sub(f'href="{url}"', opening, count=1)
