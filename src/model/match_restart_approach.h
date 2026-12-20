@@ -24,8 +24,8 @@ namespace RestartApproach
 inline Vector2F target(const MatchPitch& pitch, Vector2F from, Vector2F ball,
                        float arrivalDeadZone)
 {
-  const MatchGround::Layout& G = pitch.ground;
-  if (from.y >= G.boardsY && ball.y < G.boardsY)
+  if (const MatchGround::Layout& G = pitch.ground;
+      from.y >= G.boardsY && ball.y < G.boardsY)
   {
     float chosen = G.halfway;
     float best = std::numeric_limits<float>::max();
@@ -43,7 +43,8 @@ inline Vector2F target(const MatchPitch& pitch, Vector2F from, Vector2F ball,
     return {.x = chosen,
             .y = G.boardsY - std::max(0.0F, arrivalDeadZone) - 1.0F};
   }
-  const float dx = ball.x - from.x, dy = ball.y - from.y;
+  const float dx = ball.x - from.x;
+  const float dy = ball.y - from.y;
   const float distance = std::hypot(dx, dy);
   if (distance <= 1e-5F)
   {

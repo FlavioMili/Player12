@@ -134,7 +134,15 @@ struct Layout
 {
   using P = MatchTuning::Pitch;
   const float share = (y - dugout.y0) / (dugout.y1 - dugout.y0);
-  const float clamped = share < 0.0F ? 0.0F : share > 1.0F ? 1.0F : share;
+  float clamped = share;
+  if (share < 0.0F)
+  {
+    clamped = 0.0F;
+  }
+  else if (share > 1.0F)
+  {
+    clamped = 1.0F;
+  }
   return P::DUGOUT_ROOF_FRONT_METRES +
          ((P::DUGOUT_ROOF_BACK_METRES - P::DUGOUT_ROOF_FRONT_METRES) * clamped);
 }

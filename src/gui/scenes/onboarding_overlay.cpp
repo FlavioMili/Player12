@@ -164,31 +164,32 @@ void noteVisit(GameController& controller, NavSection section)
 void openAction(GUIView* view, const NextAction& action)
 {
   using enum ActionTarget;
+  using enum NavSection;
   switch (action.target)
   {
     case Lineup:
-      Navigation::open(view, NavSection::LINEUP);
+      Navigation::open(view, LINEUP);
       return;
     case Inbox:
-      Navigation::open(view, NavSection::INBOX);
+      Navigation::open(view, INBOX);
       return;
     case Transfers:
-      Navigation::open(view, NavSection::TRANSFERS);
+      Navigation::open(view, TRANSFERS);
       return;
     case Scouting:
-      Navigation::open(view, NavSection::SCOUTING);
+      Navigation::open(view, SCOUTING);
       return;
     case Training:
-      Navigation::open(view, NavSection::TRAINING);
+      Navigation::open(view, TRAINING);
       return;
     case Club:
-      Navigation::open(view, NavSection::CLUB);
+      Navigation::open(view, CLUB);
       return;
     case Player:
       if (action.ref != 0) Navigation::openPlayer(view, action.ref);
       return;
     case Opposition:
-      Navigation::open(view, NavSection::OPPOSITION);
+      Navigation::open(view, OPPOSITION);
       return;
   }
 }

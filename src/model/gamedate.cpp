@@ -139,18 +139,19 @@ GameDateValue GameDateValue::fromString(const std::string& str)
 
 SeasonPhase GameDateValue::checkPhase() const
 {
+  using enum SeasonPhase;
   if (month == 6)
   {
-    return SeasonPhase::OFF_SEASON;
+    return OFF_SEASON;
   }
   if (month == 7 || month == 8)
   {
-    return SeasonPhase::PRE_SEASON;
+    return PRE_SEASON;
   }
   if (month == 5)
   {
-    return SeasonPhase::POST_SEASON;  // End of season
+    return POST_SEASON;  // End of season
   }
   // Sept through April is regular season
-  return SeasonPhase::REGULAR_SEASON;
+  return REGULAR_SEASON;
 }

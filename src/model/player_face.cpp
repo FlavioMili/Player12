@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <utility>
 
 #include "model/scout_expertise.h"
 #include "model/world_rng.h"
@@ -235,7 +236,7 @@ Spec generate(std::uint64_t world_seed, PlayerID player_id,
   {
     return static_cast<float>(WorldRng::hashUniform(
         world_seed, RngDomain::Faces, FACE_SALT | player_id,
-        static_cast<std::uint64_t>(trait)));
+        std::to_underlying(trait)));
   };
   const Palette& palette =
       PALETTES[static_cast<std::size_t>(lookFor(nationality))];

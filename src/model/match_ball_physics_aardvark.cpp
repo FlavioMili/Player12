@@ -52,8 +52,9 @@ float MatchEngine::stepFlightAardvark(FlightState& flight, float dt)
   using B = MatchTuning::Ball;
   constexpr float DRAG_SCALE = FLIGHT_DRAG_SCALE;
   flight.bounced = false;
-  const bool airborne = flight.height > 0.0F || flight.verticalSpeed > 0.0F;
-  if (airborne)
+  if (const bool airborne =
+          flight.height > 0.0F || flight.verticalSpeed > 0.0F;
+      airborne)
   {
     const float speed =
         std::sqrt((flight.horizontalSpeed * flight.horizontalSpeed) +

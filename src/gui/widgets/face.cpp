@@ -153,7 +153,15 @@ void playerFace(const PlayerFace::Spec& spec, float size)
 
   // Hair on top; a receding hairline shows more forehead.
   const float hairline = 0.34f - 0.09f * spec.recession;
-  const float volume = shaved ? 0.0f : coiled ? 0.07f : 0.04f;
+  float volume = 0.04f;
+  if (shaved)
+  {
+    volume = 0.0f;
+  }
+  else if (coiled)
+  {
+    volume = 0.07f;
+  }
   const ImU32 top_hair = shaved ? colour(spec.hair, 1.0f, 110) : hair;
   face.half(0.5f, hairline, half_width + 0.005f + volume * 0.4f,
             hairline - top + volume, true, top_hair);

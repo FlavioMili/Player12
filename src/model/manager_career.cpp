@@ -545,12 +545,12 @@ CoachingLicence startingLicence(ManagerBackground background)
 
 CoachingLicence requiredLicence(std::uint8_t club_reputation, std::uint8_t tier)
 {
+  using enum CoachingLicence;
   // Elite top-flight clubs need the highest licence, the rest of the top
   // flight the one below; lower divisions ask less. [S] (research 1.1)
-  if (tier <= 1)
-    return club_reputation >= 75 ? CoachingLicence::Pro : CoachingLicence::A;
-  if (tier == 2) return CoachingLicence::B;
-  return CoachingLicence::C;
+  if (tier <= 1) return club_reputation >= 75 ? Pro : A;
+  if (tier == 2) return B;
+  return C;
 }
 
 float applicationChance(float manager_reputation, CoachingLicence licence,
@@ -1964,6 +1964,7 @@ float ManagerCareer::applySeasonHonours(
     const ManagerSeasonLine& line, std::span<const SeasonHistoryEntry> finished,
     std::uint16_t start_year)
 {
+  using enum ManagerAwardKind;
   const TeamID club = line.team_id;
   const std::uint8_t tier = leagueTier(club);
   float delta = std::clamp(
@@ -1976,22 +1977,23 @@ float ManagerCareer::applySeasonHonours(
     if (!cup && entry.competition_id != line.league_id) continue;
     if (entry.champion_id == club)
     {
-      recordAward(
-          cup ? ManagerAwardKind::CupWin : ManagerAwardKind::LeagueTitle,
-          start_year, club);
-      delta += cup ? 3.0f : (tier <= 1 ? 6.0f : 3.0f);
+      recordAward(cup ? CupWin : LeagueTitle, start_year, club);
+      if (cup)
+        delta += 3.0f;
+      else
+        delta += tier <= 1 ? 6.0f : 3.0f;
       title = title || !cup;
     }
     if (!cup && std::ranges::contains(entry.promoted, club))
     {
-      recordAward(ManagerAwardKind::Promotion, start_year, club);
+      recordAward(Promotion, start_year, club);
       delta += 3.0f;
     }
     if (!cup && std::ranges::contains(entry.relegated, club)) delta -= 4.0f;
   }
   if (line.position > 0 && (line.position + 4 <= line.expected_position ||
                             (title && line.expected_position > 2)))
-    recordAward(ManagerAwardKind::ManagerOfTheSeason, start_year, club);
+    recordAward(ManagerOfTheSeason, start_year, club);
   float tier_divisor = 2.5f;
   if (tier <= 1)
     tier_divisor = 1.0f;

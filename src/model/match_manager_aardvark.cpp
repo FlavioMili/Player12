@@ -38,9 +38,9 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
     {
       continue;
     }
-    const bool autoManaged =
-        homeTeam ? homeAutoSubstitutions : awayAutoSubstitutions;
-    if (!autoManaged)
+    if (const bool autoManaged =
+            homeTeam ? homeAutoSubstitutions : awayAutoSubstitutions;
+        !autoManaged)
     {
       continue;
     }
@@ -182,10 +182,19 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
     {
       break;
     }
-    const PlayerRole wantedRole = need.wantedGroup == 3 ? PlayerRole::ST
-                                  : need.wantedGroup == 1
-                                      ? PlayerRole::CB
-                                      : need.player->player->getRole();
+    PlayerRole wantedRole;
+    if (need.wantedGroup == 3)
+    {
+      wantedRole = PlayerRole::ST;
+    }
+    else if (need.wantedGroup == 1)
+    {
+      wantedRole = PlayerRole::CB;
+    }
+    else
+    {
+      wantedRole = need.player->player->getRole();
+    }
     const Player* replacement =
         chooseReplacementAardvark(homeTeam, wantedRole, false);
     if (replacement == nullptr)
@@ -210,12 +219,12 @@ void MatchEngine::runMedicalSubstitutionsAardvark(bool homeTeam)
       continue;
     }
     const PlayerID id = player.player->getId();
-    const auto entry =
-        std::ranges::find_if(medicalFlags, [id](const auto& flagged)
-                             { return flagged.first == id; });
     // The limit counts his own minutes on the pitch: a flagged substitute
     // starts from nothing when he comes on.
-    if (entry == medicalFlags.end() ||
+    if (const auto entry =
+            std::ranges::find_if(medicalFlags, [id](const auto& flagged)
+                                 { return flagged.first == id; });
+        entry == medicalFlags.end() ||
         !MedicalCentre::substitutionDue(
             entry->second, static_cast<int>(statsOf(player).minutesPlayed)))
     {
@@ -247,8 +256,8 @@ const Player* MatchEngine::chooseReplacementAardvark(bool homeTeam,
     {
       continue;
     }
-    const bool keeper = candidate->getRole() == PlayerRole::GK;
-    if (keeper != wantGoalkeeper)
+    if (const bool keeper = candidate->getRole() == PlayerRole::GK;
+        keeper != wantGoalkeeper)
     {
       continue;
     }

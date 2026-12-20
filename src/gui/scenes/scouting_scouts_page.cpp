@@ -191,10 +191,10 @@ void ScoutingScene::rebuildScouts()
   if (selectedScoutLine() == nullptr)
   {
     // Open the scout with news first, otherwise the first one.
-    const auto news =
-        std::ranges::find_if(scout_lines, [](const ScoutLine& line)
-                             { return line.summary.unread_reports > 0; });
-    if (news != scout_lines.end())
+    if (const auto news =
+            std::ranges::find_if(scout_lines, [](const ScoutLine& line)
+                                 { return line.summary.unread_reports > 0; });
+        news != scout_lines.end())
       selected_scout = news->summary.profile.id;
     else if (scout_lines.empty())
       selected_scout = 0;

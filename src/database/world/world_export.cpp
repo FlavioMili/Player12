@@ -128,7 +128,7 @@ Document exportCareer(const GameData& data, const Document& source,
     row["id"] = league->getId();
     row["name"] = league->getName();
     row.erase("parent_league");
-    if (const auto parent = league->getParentLeagueID())
+    if (const auto parent = league->getParentLeagueID(); parent.has_value())
     {
       row["parent_league"] = *parent;
     }
@@ -179,9 +179,9 @@ Document exportCareer(const GameData& data, const Document& source,
 
   // Players: everyone alive in the career, free agents included.
   std::vector<const Player*> players;
-  for (const auto& entry : data.getPlayers())
+  for (const auto& [id, player] : data.getPlayers())
   {
-    players.push_back(&entry.second);
+    players.push_back(&player);
   }
   std::ranges::sort(players, {}, &Player::getId);
   const auto& tones = DataGenerator::playerSkinTones();

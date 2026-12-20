@@ -13,6 +13,7 @@
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 #include "global/logger.h"
 #include "global/paths.h"
@@ -40,7 +41,7 @@ const std::string& SQLLoader::getQuery(const Query query_id)
   if (it == queries_.end())
   {
     throw std::runtime_error("Query not found for ID: " +
-                             std::to_string(static_cast<int>(query_id)));
+                             std::to_string(std::to_underlying(query_id)));
   }
   return it->second;
 }

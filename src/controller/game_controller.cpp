@@ -2045,8 +2045,9 @@ bool GameController::completeAiSale(PlayerID pid)
 {
   const auto it = transfer_listings.find(pid);
   if (const auto player = gamedata->getPlayer(pid);
-      it == transfer_listings.end() || !it->second.highest_bidder_id ||
-      !player || player->get().getTeamId() != it->second.seller_team_id ||
+      it == transfer_listings.end() ||
+      !it->second.highest_bidder_id.has_value() || !player ||
+      player->get().getTeamId() != it->second.seller_team_id ||
       !isTransferWindowOpenFor(*it->second.highest_bidder_id))
     return false;
   TransferMarket& market = game->getTransfers();

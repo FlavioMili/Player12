@@ -835,7 +835,7 @@ auto opensIn(const GUIView* view)
  * Continue is under way: a screen opened while the hub is closing the ones
  * above it would hold the simulation back.
  */
-bool onCareerScreen(GUIView* view)
+bool onCareerScreen(const GUIView* view)
 {
   if (const MainGameScene* hub = careerHub(view);
       hub != nullptr && hub->isContinuing())

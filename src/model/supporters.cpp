@@ -79,9 +79,10 @@ void collectDerbyPoints(SupporterFacts& facts, const Calendar& calendar,
         continue;
       const bool home =
           match.getHomeTeamId() == team_id && match.getAwayTeamId() == rival;
-      const bool away =
-          match.getAwayTeamId() == team_id && match.getHomeTeamId() == rival;
-      if (!home && !away) continue;
+      if (const bool away = match.getAwayTeamId() == team_id &&
+                            match.getHomeTeamId() == rival;
+          !home && !away)
+        continue;
       const std::optional<TeamID> winner = match.getWinnerId();
       int points = 1;
       if (winner.has_value() && *winner == team_id)

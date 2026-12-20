@@ -328,11 +328,11 @@ void renderColour(EditorForm::Value& field)
       static_cast<float>((rgb >> 16U) & 0xFFU) / COLOUR_CHANNEL_MAX,
       static_cast<float>((rgb >> 8U) & 0xFFU) / COLOUR_CHANNEL_MAX,
       static_cast<float>(rgb & 0xFFU) / COLOUR_CHANNEL_MAX};
-  constexpr auto FLAGS = static_cast<ImGuiColorEditFlags>(
-      static_cast<unsigned>(ImGuiColorEditFlags_NoAlpha) |
-      static_cast<unsigned>(ImGuiColorEditFlags_DisplayHex) |
-      static_cast<unsigned>(ImGuiColorEditFlags_NoOptions));
-  if (!ImGui::ColorEdit3("##value", colour.data(), FLAGS))
+  if (constexpr auto FLAGS = static_cast<ImGuiColorEditFlags>(
+          static_cast<unsigned>(ImGuiColorEditFlags_NoAlpha) |
+          static_cast<unsigned>(ImGuiColorEditFlags_DisplayHex) |
+          static_cast<unsigned>(ImGuiColorEditFlags_NoOptions));
+      !ImGui::ColorEdit3("##value", colour.data(), FLAGS))
   {
     return;
   }

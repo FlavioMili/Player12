@@ -828,12 +828,12 @@ void MatchRenderer2D::State::popRefBeat()
 std::optional<MatchRenderer2D::State::RefBeat>
 MatchRenderer2D::State::clearRefBeats()
 {
+  using enum RefIcon;
   std::optional<RefBeat> card;
   for (std::size_t index = 0; index < refBeatCount; ++index)
   {
     const RefIcon icon = refBeats[index].icon;
-    if (icon == RefIcon::YELLOW || icon == RefIcon::SECOND_YELLOW ||
-        icon == RefIcon::RED)
+    if (icon == YELLOW || icon == SECOND_YELLOW || icon == RED)
     {
       card = refBeats[index];
     }
@@ -905,8 +905,7 @@ void MatchRenderer2D::State::onRefereeEvent(const MatchEvent& event)
     {
       // Out of play: no whistle, just the way the restart goes (after a
       // card still owed from an advantage).
-      const std::optional<RefBeat> card = clearRefBeats();
-      if (card)
+      if (const std::optional<RefBeat> card = clearRefBeats(); card)
       {
         pushRefBeat(card->icon, card->home);
       }
@@ -933,6 +932,7 @@ void MatchRenderer2D::State::onRefereeEvent(const MatchEvent& event)
 void MatchRenderer2D::State::updateRefereeSignal(
     const MatchRenderSnapshot& snapshot)
 {
+  using enum RefIcon;
   using R = Tuning::RefereeSignal;
   refBeatSeconds += frameSeconds;
   while (refBeatCount > 0)
@@ -941,15 +941,15 @@ void MatchRenderer2D::State::updateRefereeSignal(
     bool done = false;
     switch (beat.icon)
     {
-      case RefIcon::STOP:
+      case STOP:
         done = refBeatSeconds >= R::STOP_SECONDS;
         break;
-      case RefIcon::YELLOW:
-      case RefIcon::SECOND_YELLOW:
-      case RefIcon::RED:
+      case YELLOW:
+      case SECOND_YELLOW:
+      case RED:
         done = refBeatSeconds >= R::CARD_SECONDS;
         break;
-      case RefIcon::PLAY_ON:
+      case PLAY_ON:
         done = refBeatSeconds >= R::PLAY_ON_MIN_SECONDS &&
                !snapshot.advantagePending;
         if (done)
@@ -957,7 +957,7 @@ void MatchRenderer2D::State::updateRefereeSignal(
           markerOn = false;
         }
         break;
-      case RefIcon::ARROW:
+      case ARROW:
         if (refBeatSeconds < R::ARROW_MIN_SECONDS)
         {
           break;
@@ -970,12 +970,12 @@ void MatchRenderer2D::State::updateRefereeSignal(
         // Everyone set (or already taken): the spot goes, the whistle blows.
         if (snapshot.restartReady || snapshot.state == MatchState::PLAYING)
         {
-          beat.icon = RefIcon::GO;
+          beat.icon = GO;
           refBeatSeconds = 0.0F;
           markerOn = false;
         }
         break;
-      case RefIcon::GO:
+      case GO:
         done = refBeatSeconds >= R::GO_SECONDS;
         break;
     }
@@ -1001,8 +1001,11 @@ void MatchRenderer2D::State::updateRefereeSignal(
     refGrowth = growTarget > refGrowth ? std::min(refGrowth + step, growTarget)
                                        : std::max(refGrowth - step, growTarget);
   }
-  const float markerTarget =
-      markerOn ? (markerFaint ? R::ADVANTAGE_MARKER_SHARE : 1.0F) : 0.0F;
+  float markerTarget = 0.0F;
+  if (markerOn)
+  {
+    markerTarget = markerFaint ? R::ADVANTAGE_MARKER_SHARE : 1.0F;
+  }
   const float fade = frameSeconds / R::MARKER_FADE_SECONDS;
   markerAlpha = markerTarget > markerAlpha
                     ? std::min(markerAlpha + fade, markerTarget)
@@ -1250,7 +1253,7 @@ void MatchRenderer2D::State::drawStadium()
   {
     buildStands();
   }
-  const int total = static_cast<int>(standQuads.size());
+  const auto total = static_cast<int>(standQuads.size());
   for (int first = 0; first < total; first += 4)
   {
     reserveBatch(4, 6);
@@ -1733,11 +1736,19 @@ void MatchRenderer2D::State::drawTouchline(const MatchRenderSnapshot& snapshot,
     // Subs in training tops of their colours, a player sent off in his kit.
     const bool inColours = person.role == TouchlineRole::SUBSTITUTE ||
                            person.role == TouchlineRole::SENT_OFF;
-    const ImU32 body = person.role == TouchlineRole::SUBSTITUTE
-                           ? shadeColor(kit.shirt, T::SUB_SHADE)
-                       : person.role == TouchlineRole::SENT_OFF ? kit.shirt
-                       : manager ? T::SUIT_COLOR
-                                 : T::STAFF_COLOR;
+    ImU32 body = T::STAFF_COLOR;
+    if (person.role == TouchlineRole::SUBSTITUTE)
+    {
+      body = shadeColor(kit.shirt, T::SUB_SHADE);
+    }
+    else if (person.role == TouchlineRole::SENT_OFF)
+    {
+      body = kit.shirt;
+    }
+    else if (manager)
+    {
+      body = T::SUIT_COLOR;
+    }
     drawList->AddCircleFilled(centre, radius + std::max(1.0F, px(1.0F)),
                               T::OUTLINE_COLOR);
     if (!inColours)
@@ -1793,7 +1804,7 @@ namespace
 /** The colour with its own alpha scaled by `opacity` (0..1). */
 ImU32 fadedColor(ImU32 color, float opacity)
 {
-  const float own = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFFU);
+  const auto own = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFFU);
   return withAlpha(
       color, static_cast<std::uint8_t>(own * std::clamp(opacity, 0.0F, 1.0F)));
 }

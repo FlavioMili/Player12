@@ -910,7 +910,7 @@ void MatchSubsPanel::renderSuggestions(const TouchlineContext& context,
       }
       reasons.append(text);
     };
-    const std::byte reasonFlags = static_cast<std::byte>(suggestion.reasons);
+    const auto reasonFlags = static_cast<std::byte>(suggestion.reasons);
     if ((reasonFlags & static_cast<std::byte>(MatchChanges::SUGGEST_INJURED)) !=
         std::byte{})
     {

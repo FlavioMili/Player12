@@ -52,8 +52,8 @@ std::string fileStem(std::string_view name)
   std::string stem;
   for (const char c : name)
   {
-    const auto byte = static_cast<unsigned char>(c);
-    if (std::isalnum(byte) != 0 || c == '-' || c == '_' || c == '.')
+    if (const auto byte = static_cast<unsigned char>(c);
+        std::isalnum(byte) != 0 || c == '-' || c == '_' || c == '.')
     {
       stem += c;
     }
@@ -85,9 +85,10 @@ Entry summarise(const Document& document, const std::vector<Issue>& issues)
   {
     entry.counts.at(static_cast<std::size_t>(kind)) = document.count(kind);
   }
-  entry.errors = countOf(issues, Severity::Error);
-  entry.warnings = countOf(issues, Severity::Warning);
-  entry.blocking = countOf(playability(document), Severity::Blocking);
+  using enum Severity;
+  entry.errors = countOf(issues, Error);
+  entry.warnings = countOf(issues, Warning);
+  entry.blocking = countOf(playability(document), Blocking);
   return entry;
 }
 
@@ -166,8 +167,7 @@ fs::path save(const Document& document, const fs::path& existing)
   const fs::path target = !existing.empty() && insideLibrary(existing)
                               ? existing
                               : uniquePath(fileStem(document.manifest().name));
-  std::string message;
-  if (!writeFile(document, target, &message))
+  if (std::string message; !writeFile(document, target, &message))
   {
     return {};
   }

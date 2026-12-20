@@ -494,14 +494,15 @@ bool RosterScene::renderSquadMoves(const Player& player)
   const bool to_reserves =
       player.getAge() <= YouthModel::OVERAGE_CANDIDATE_AGE &&
       UI::secondaryButton(LOC("YOUTH_TO_U21"), ImVec2(-FLT_MIN, 0.0f));
-  const bool to_youth =
-      player.getAge() <= YouthModel::U18_MAX_AGE &&
-      UI::secondaryButton(LOC("YOUTH_DEMOTE"), ImVec2(-FLT_MIN, 0.0f));
-  if (!to_reserves && !to_youth) return false;
-  const YouthActionResult result = to_reserves
-                                       ? controller.moveToReserves(player_id)
-                                       : controller.moveToYouthSquad(player_id);
-  if (result != YouthActionResult::Ok)
+  if (const bool to_youth =
+          player.getAge() <= YouthModel::U18_MAX_AGE &&
+          UI::secondaryButton(LOC("YOUTH_DEMOTE"), ImVec2(-FLT_MIN, 0.0f));
+      !to_reserves && !to_youth)
+    return false;
+  if (const YouthActionResult result =
+          to_reserves ? controller.moveToReserves(player_id)
+                      : controller.moveToYouthSquad(player_id);
+      result != YouthActionResult::Ok)
   {
     showToast(LOC(YouthModel::actionResultKey(result)), true);
     return false;

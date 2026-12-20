@@ -60,7 +60,8 @@ bool action(const char* text, ImFont* font, bool selected = false,
   ImGui::PushStyleColor(ImGuiCol_ButtonActive,
                         selected ? Page::LIME : Page::MID);
   const bool clicked = ImGui::Button("##action", ImVec2(width, 32 * s()));
-  const auto a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+  const auto a = ImGui::GetItemRectMin();
+  const auto b = ImGui::GetItemRectMax();
   SandboxTypography::label(ImGui::GetWindowDrawList(), font, size, text, a, b,
                            ImGui::GetColorU32(ImGui::ColorConvertU32ToFloat4(
                                selected ? Page::INK : Page::CREAM)));
@@ -149,7 +150,8 @@ void cellText(const std::string& value, ImVec2 a, ImVec2 b,
   const float size = ImGui::GetFontSize();
   auto* baked = font->GetFontBaked(size);
   const float factor = size / baked->Size;
-  ImVec2 lo(FLT_MAX, FLT_MAX), hi(-FLT_MAX, -FLT_MAX);
+  ImVec2 lo(FLT_MAX, FLT_MAX);
+  ImVec2 hi(-FLT_MAX, -FLT_MAX);
   float x = 0;
   for (const char* c = value.c_str(); *c != 0;)
   {
@@ -202,8 +204,7 @@ void MatchScene::loadSandboxFonts()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -239,7 +240,7 @@ void MatchScene::renderSandboxOverview(float width)
                sandbox_tab == tab, tabWidth, 12))
     {
       sandbox_tab = tab;
-      if (tab == 2 && managed_is_home)
+      if (tab == 2 && managed_is_home.has_value())
       {
         analysis_panel.openNow(guiView->getController(), *engine, home_team_id,
                                away_team_id);
@@ -356,7 +357,7 @@ void MatchScene::renderSandboxOverview(float width)
   }
   else if (sandbox_tab == 2)
   {
-    if (managed_is_home)
+    if (managed_is_home.has_value())
     {
       analysis_panel.renderEmbedded();
     }
@@ -398,13 +399,14 @@ void MatchScene::renderSandboxRoster()
     {
       ImGui::TableNextColumn();
       auto at = ImGui::GetCursorScreenPos();
-      const float width = ImGui::GetContentRegionAvail().x, height = 20 * s();
+      const float width = ImGui::GetContentRegionAvail().x;
+      const float height = 20 * s();
       ImGui::Dummy(ImVec2(width, height));
       if (tooltip && ImGui::IsItemHovered())
       {
         ImGui::SetTooltip("%s", tooltip);
       }
-      if (kit)
+      if (kit.has_value())
       {
         auto label = text;
         const float room = std::max(s(), width - (21 * s()));
@@ -478,10 +480,10 @@ void MatchScene::renderSandboxTouchline(float width, float height)
   {
     return;
   }
-  const bool debugger =
-      sandbox->debugger_visible && sandbox->debugger_visible();
   // Team talks remain automatic, but use the page rather than a floating modal.
-  if (play_confirm || play_menu || show_tactics || show_substitutions ||
+  if (const bool debugger =
+          sandbox->debugger_visible && sandbox->debugger_visible();
+      play_confirm || play_menu || show_tactics || show_substitutions ||
       debugger)
   {
     beginFixed("##sandbox_right_detail",
@@ -524,7 +526,7 @@ void MatchScene::renderSandboxTouchline(float width, float height)
   Page::beginCard("##sandbox_touchline", "TOUCHLINE", width, Page::LIGHT, s(),
                   sandbox_bold);
   {
-    ImGui::BeginDisabled(!managed_is_home || match_finished ||
+    ImGui::BeginDisabled(!managed_is_home.has_value() || match_finished ||
                          team_talk.isOpen());
     if (action("Tactics", sandbox_bold))
     {
@@ -558,7 +560,7 @@ void MatchScene::renderSandboxTouchline(float width, float height)
     renderSandboxRoster();
     if (ImGui::CollapsingHeader("Delegate"))
     {
-      ImGui::BeginDisabled(!managed_is_home);
+      ImGui::BeginDisabled(!managed_is_home.has_value());
       if (ImGui::Checkbox("Assistant handles substitutions",
                           &assistant_substitutions))
       {
@@ -567,8 +569,8 @@ void MatchScene::renderSandboxTouchline(float width, float height)
                                                          : DutyOwner::Manager);
         applySubstitutionPolicy();
       }
-      bool fixes = guiView->getController().getAssistantFixesLineup();
-      if (ImGui::Checkbox("Assistant fixes invalid lineup", &fixes))
+      if (bool fixes = guiView->getController().getAssistantFixesLineup();
+          ImGui::Checkbox("Assistant fixes invalid lineup", &fixes))
       {
         guiView->getController().setAssistantFixesLineup(fixes);
       }
@@ -690,10 +692,11 @@ void MatchScene::renderSandboxMatch()
       wideRight ? std::max(normalSide,
                            std::clamp(available.x * .34f, 480 * s(), 640 * s()))
                 : normalSide;
-  const float middleWidth =
-      focus     ? available.x
-      : columns ? available.x - normalSide - rightWidth - (2 * gap)
-                : available.x;
+  float middleWidth = available.x;
+  if (!focus && columns)
+  {
+    middleWidth = available.x - normalSide - rightWidth - (2 * gap);
+  }
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   const auto left = [&]
   {
@@ -713,9 +716,15 @@ void MatchScene::renderSandboxMatch()
                     sandbox_bold);
     // The action card deliberately has no heading or empty heading space.
     ImGui::SetCursorPosY(12 * s());
-    const char* pause = match_finished ? "Finish"
-                        : is_paused    ? "Resume"
-                                       : "Pause";
+    const char* pause = "Pause";
+    if (match_finished)
+    {
+      pause = "Finish";
+    }
+    else if (is_paused)
+    {
+      pause = "Resume";
+    }
     float fontSize = 13;
     const float fit = ImGui::GetContentRegionAvail().x;
     float total = actionWidth(pause, sandbox_bold, fontSize) +
@@ -792,9 +801,15 @@ void MatchScene::renderSandboxMatch()
   float stageWidth = capacity;
   for (int pass = 0; pass < 4; ++pass)
   {
-    const int rows = stageWidth >= controlWidth + gap + cameraWidth ? 1
-                     : stageWidth >= cameraWidth                    ? 2
-                                                                    : 3;
+    int rows = 3;
+    if (stageWidth >= controlWidth + gap + cameraWidth)
+    {
+      rows = 1;
+    }
+    else if (stageWidth >= cameraWidth)
+    {
+      rows = 2;
+    }
     stageWidth = std::min(
         capacity,
         std::max(s(), mainHeight - (static_cast<float>(rows) * 38.0F * s()) -
@@ -953,12 +968,10 @@ void MatchScene::renderSandboxMatch()
     {
       setSidePanelsHidden(!side_panels_hidden);
     }
-    if (!view2D && camera_mode == MatchCameraMode::FREE)
+    if (!view2D && camera_mode == MatchCameraMode::FREE &&
+        ImGui::Selectable("Follow ball", free_follow_ball))
     {
-      if (ImGui::Selectable("Follow ball", free_follow_ball))
-      {
-        setFreeFollowBall(!free_follow_ball);
-      }
+      setFreeFollowBall(!free_follow_ball);
     }
     ImGui::EndCombo();
   }
@@ -1009,12 +1022,13 @@ void MatchScene::renderSandboxMatch()
                               shown->getShootoutScore(false));
     }
     ImGui::PushFont(sandbox_bold, 14);
-    const auto homeSize = ImGui::CalcTextSize(homeText.c_str()),
-               awaySize = ImGui::CalcTextSize(awayText.c_str());
+    const auto homeSize = ImGui::CalcTextSize(homeText.c_str());
+    const auto awaySize = ImGui::CalcTextSize(awayText.c_str());
     auto* draw = ImGui::GetWindowDrawList();
     const ImVec2 at(origin.x + (12 * s()), origin.y + (12 * s()));
-    const float swatch = 12 * s(), spacing = 6 * s(),
-                height = homeSize.y + (12 * s());
+    const float swatch = 12 * s();
+    const float spacing = 6 * s();
+    const float height = homeSize.y + (12 * s());
     draw->AddRectFilled(at,
                         ImVec2(at.x + homeSize.x + awaySize.x + (2 * swatch) +
                                    (3 * spacing) + (16 * s()),

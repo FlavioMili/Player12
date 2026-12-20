@@ -184,19 +184,19 @@ void MainMenuScene::handleEvent(const SDL_Event& event)
 
 void MainMenuScene::handleWorldChoice(const WorldChoiceDialog::Result& choice)
 {
-  using Action = WorldChoiceDialog::Action;
+  using enum WorldChoiceDialog::Action;
   switch (choice.action)
   {
-    case Action::None:
+    case None:
       break;
-    case Action::DefaultWorld:
+    case DefaultWorld:
       beginCareer(world_slot, nullptr);
       break;
-    case Action::Start:
+    case Start:
       beginCareer(world_slot, choice.world);
       break;
-    case Action::EditDefault:
-    case Action::EditFile:
+    case EditDefault:
+    case EditFile:
       changeScene(std::make_unique<WorldEditorScene>(
           guiView,
           WorldEditorScene::Options{choice.world, choice.file, world_slot}));

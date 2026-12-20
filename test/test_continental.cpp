@@ -172,8 +172,9 @@ void playUntil(Calendar& calendar, ContinentalCompetitions& continental,
 
 TEST(ContinentalTest, StageCodesRoundTrip)
 {
-  for (const Round round : {Round::Playoff, Round::RoundOf16,
-                            Round::QuarterFinal, Round::SemiFinal})
+  using enum Round;
+  for (const Round round : {Playoff, RoundOf16,
+                            QuarterFinal, SemiFinal})
   {
     for (uint8_t leg = 1; leg <= 2; ++leg)
     {
@@ -183,10 +184,10 @@ TEST(ContinentalTest, StageCodesRoundTrip)
       EXPECT_EQ(Continental::legOf(stage), leg);
     }
   }
-  EXPECT_EQ(Continental::roundOf(Continental::stageCode(Round::Final, 1)),
-            Round::Final);
+  EXPECT_EQ(Continental::roundOf(Continental::stageCode(Final, 1)),
+            Final);
   for (uint8_t matchday = 1; matchday <= 8; ++matchday)
-    EXPECT_EQ(Continental::roundOf(matchday), Round::LeaguePhase);
+    EXPECT_EQ(Continental::roundOf(matchday), LeaguePhase);
 }
 
 TEST(ContinentalTest, AccessListFollowsAssociationRank)
@@ -254,15 +255,16 @@ TEST(ContinentalTest, DrawIsDeterministic)
 
 TEST(ContinentalTest, LeaguePhaseTableUsesAwayGoalsAsTieBreaker)
 {
+  using enum MatchType;
   const GameDateValue day(2025, 9, 16);
   // 1 and 2 both win 2-1 and lose 0-1: 1 scored its goals away.
-  Match a(3, 1, day, MatchType::CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 1);
+  Match a(3, 1, day, CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 1);
   a.setPlayedResult(1, 2);
-  Match b(1, 4, day, MatchType::CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 2);
+  Match b(1, 4, day, CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 2);
   b.setPlayedResult(0, 1);
-  Match c(2, 3, day, MatchType::CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 1);
+  Match c(2, 3, day, CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 1);
   c.setPlayedResult(2, 1);
-  Match d(4, 2, day, MatchType::CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 2);
+  Match d(4, 2, day, CONTINENTAL, Continental::CHAMPIONS_CUP_ID, 2);
   d.setPlayedResult(1, 0);
   const auto table = Continental::leaguePhaseTable(
       {1, 2, 3, 4}, {&a, &b, &c, &d}, [](TeamID) { return 0.0; });

@@ -672,28 +672,29 @@ Answer guarantees(RaceSolver& solver, size_t club, uint16_t cutoff, int minimum)
 uint16_t Standings::raceCutoff(Race race, const RacePlaces& places,
                                size_t clubs)
 {
+  using enum Race;
   uint16_t cutoff = 0;
   switch (race)
   {
-    case Race::TITLE:
+    case TITLE:
       cutoff = 1;
       break;
-    case Race::PROMOTION:
+    case PROMOTION:
       cutoff = places.promotion;
       break;
-    case Race::PLAY_OFF:
+    case PLAY_OFF:
       cutoff = places.play_off > 0
                    ? static_cast<uint16_t>(places.promotion + places.play_off)
                    : uint16_t{0};
       break;
-    case Race::CONTINENTAL_TOP:
+    case CONTINENTAL_TOP:
       cutoff = places.continental_top;
       break;
-    case Race::CONTINENTAL:
+    case CONTINENTAL:
       cutoff = places.continental > places.continental_top ? places.continental
                                                            : uint16_t{0};
       break;
-    case Race::SURVIVAL:
+    case SURVIVAL:
       cutoff = places.relegation > 0 && places.relegation < clubs
                    ? static_cast<uint16_t>(clubs - places.relegation)
                    : uint16_t{0};

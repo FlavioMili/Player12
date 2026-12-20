@@ -43,7 +43,7 @@ void MatchEngine::takePossessionBinturong(MatchPlayer& player)
     setPiecePhaseRemaining = 0.0F;
   }
   if (state == MatchState::PLAYING &&
-      ball.possession.history.lastControlledTeamHome &&
+      ball.possession.history.lastControlledTeamHome.has_value() &&
       *ball.possession.history.lastControlledTeamHome != player.isHomeTeam)
   {
     transitionSecondsRemaining =
@@ -367,8 +367,7 @@ void MatchEngine::noteDribbleTouchBinturong(const MatchPlayer& player,
   {
     ++dribbleFailedTouches;
   }
-  const float speed = length(touch.velocity);
-  if (speed > EPSILON)
+  if (const float speed = length(touch.velocity); speed > EPSILON)
   {
     ball.dribbleDirection = {.x = touch.velocity.x / speed,
                              .y = touch.velocity.y / speed};
@@ -404,8 +403,8 @@ void MatchEngine::creditPassCompletionBinturong(MatchPlayer& receiver,
   {
     ++stats.awayPassesCompleted;
   }
-  MatchPlayer* passer = findMatchPlayer(passerPlayer);
-  if ((passer != nullptr) && passer->isHomeTeam == receiver.isHomeTeam &&
+  if (const MatchPlayer* passer = findMatchPlayer(passerPlayer);
+      (passer != nullptr) && passer->isHomeTeam == receiver.isHomeTeam &&
       passer != &receiver)
   {
     ++statsOf(*passer).passesCompleted;
@@ -427,7 +426,7 @@ void MatchEngine::releasePossessionBinturong(const MatchPlayer& kicker)
 void MatchEngine::beginPassFlightBinturong(const MatchPlayer& passer,
                                            const PassOption& option)
 {
-  MatchPlayer* const receiver = option.receiver;
+  const MatchPlayer* const receiver = option.receiver;
   clearFlightState();
   ball.possession.intendedReceiver =
       (receiver != nullptr) ? receiver->player : nullptr;
@@ -563,7 +562,7 @@ void MatchEngine::settleTackleBinturong(bool homeTeam)
   {
     ++(homeTeam ? stats.homeFreeBallTacklesWon : stats.awayFreeBallTacklesWon);
   }
-  if (MatchPlayer* tackler = findMatchPlayer(tackle.tackler))
+  if (const MatchPlayer* tackler = findMatchPlayer(tackle.tackler))
   {
     ++statsOf(*tackler).tacklesWon;
   }
@@ -908,12 +907,31 @@ void MatchEngine::endKeeperHoldBinturong()
 
 void MatchEngine::noteKeeperDistributionBinturong(bool lofted, bool overarm)
 {
-  ball.possession.heldRelease = lofted    ? HeldRelease::PUNT
-                                : overarm ? HeldRelease::OVERARM
-                                          : HeldRelease::ROLL;
-  ++(lofted    ? stats.keeperPunts
-     : overarm ? stats.keeperThrows
-               : stats.keeperRolls);
+  using enum HeldRelease;
+  if (lofted)
+  {
+    ball.possession.heldRelease = PUNT;
+  }
+  else if (overarm)
+  {
+    ball.possession.heldRelease = OVERARM;
+  }
+  else
+  {
+    ball.possession.heldRelease = ROLL;
+  }
+  if (lofted)
+  {
+    ++stats.keeperPunts;
+  }
+  else if (overarm)
+  {
+    ++stats.keeperThrows;
+  }
+  else
+  {
+    ++stats.keeperRolls;
+  }
   observePossession(PossessionObservation::NOTE_KEEPER_DISTRIBUTION,
                     PossessionId::BINTURONG);
 }
@@ -952,7 +970,8 @@ void MatchEngine::finishKeeperParryBinturong(const MatchPlayer& keeper)
 
 void MatchEngine::creditKeeperSaveBinturong(MatchPlayer& keeper)
 {
-  MatchPlayer* shooter = findMatchPlayer(ball.possession.history.lastShooter);
+  const MatchPlayer* shooter =
+      findMatchPlayer(ball.possession.history.lastShooter);
   if (keeper.isHomeTeam)
   {
     ++stats.homeSaves;
@@ -1110,17 +1129,18 @@ void MatchEngine::resetLifecycleBallBinturong()
 
 void MatchEngine::assignScenarioOwnerBinturong(const MatchPlayer& carrier)
 {
+  using enum TeamPhase;
   handBallTo(carrier.player);
   ball.possession.lastPossessor = carrier.player;
   if (carrier.isHomeTeam)
   {
-    homePhase = TeamPhase::POSSESSION;
-    awayPhase = TeamPhase::DEFENSIVE_BLOCK;
+    homePhase = POSSESSION;
+    awayPhase = DEFENSIVE_BLOCK;
   }
   else
   {
-    awayPhase = TeamPhase::POSSESSION;
-    homePhase = TeamPhase::DEFENSIVE_BLOCK;
+    awayPhase = POSSESSION;
+    homePhase = DEFENSIVE_BLOCK;
   }
   observePossession(PossessionObservation::ASSIGN_SCENARIO_OWNER,
                     PossessionId::BINTURONG);

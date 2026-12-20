@@ -402,13 +402,12 @@ PlayerID Lineup::getDesignated(SetPieceDuty duty) const
 
 void Lineup::setDesignated(SetPieceDuty duty, PlayerID playerID)
 {
-  if (duty >= SetPieceDuty::COUNT) return;
+  using enum SetPieceDuty;
+  if (duty >= COUNT) return;
   designations[static_cast<size_t>(std::to_underlying(duty))] = playerID;
   // One player cannot be captain and vice-captain at once.
   if (playerID == PlayerID{} || !SetPieces::isLeadership(duty)) return;
-  const SetPieceDuty other = duty == SetPieceDuty::Captain
-                                 ? SetPieceDuty::ViceCaptain
-                                 : SetPieceDuty::Captain;
+  const SetPieceDuty other = duty == Captain ? ViceCaptain : Captain;
   if (designations[static_cast<size_t>(std::to_underlying(other))] == playerID)
     designations[static_cast<size_t>(std::to_underlying(other))] = PlayerID{};
 }

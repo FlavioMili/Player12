@@ -319,7 +319,7 @@ void Document::setManifest(const Manifest& manifest)
   set("description", manifest.description);
   set("min_game_version", manifest.min_game_version);
   item["schema"] = manifest.schema;
-  if (manifest.season)
+  if (manifest.season.has_value())
   {
     item["season"] = *manifest.season;
   }
@@ -432,8 +432,8 @@ std::optional<std::int64_t> Document::freeId(Kind kind) const
   {
     return std::nullopt;
   }
-  const std::int64_t next = std::max(highestId(kind) + 1, minId(kind));
-  if (next <= maxId(kind))
+  if (const std::int64_t next = std::max(highestId(kind) + 1, minId(kind));
+      next <= maxId(kind))
   {
     return next;
   }
@@ -459,7 +459,7 @@ json& Document::add(Kind kind, json entity)
 bool Document::remove(Kind kind, std::int64_t id)
 {
   const auto position = indexOf(kind, id);
-  if (!position)
+  if (!position.has_value())
   {
     return false;
   }

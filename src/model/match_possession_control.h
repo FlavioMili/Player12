@@ -81,21 +81,23 @@ constexpr Decision evaluate(bool collected, float separationSeconds,
             .newlyCollected = collectable};
   }
 
-  const bool clearlyLost =
-      !evidence.playerAvailable || evidence.gapMetres > CLEAR_LOSS_GAP_METRES ||
-      evidence.predictedGapMetres > CLEAR_LOSS_GAP_METRES ||
-      evidence.heightMetres >
-          evidence.feetHeightMetres + CLEAR_LOSS_HEIGHT_METRES;
-  if (clearlyLost)
+  if (const bool clearlyLost =
+          !evidence.playerAvailable ||
+          evidence.gapMetres > CLEAR_LOSS_GAP_METRES ||
+          evidence.predictedGapMetres > CLEAR_LOSS_GAP_METRES ||
+          evidence.heightMetres >
+              evidence.feetHeightMetres + CLEAR_LOSS_HEIGHT_METRES;
+      clearlyLost)
   {
     return {};
   }
 
-  const bool retained = evidence.gapMetres <= RETAIN_GAP_METRES &&
-                        evidence.predictedGapMetres <= RETAIN_GAP_METRES &&
-                        evidence.heightMetres <=
-                            evidence.feetHeightMetres + HEIGHT_TOLERANCE_METRES;
-  if (retained)
+  if (const bool retained =
+          evidence.gapMetres <= RETAIN_GAP_METRES &&
+          evidence.predictedGapMetres <= RETAIN_GAP_METRES &&
+          evidence.heightMetres <=
+              evidence.feetHeightMetres + HEIGHT_TOLERANCE_METRES;
+      retained)
   {
     return {
         .collected = true, .separationSeconds = 0.0F, .newlyCollected = false};

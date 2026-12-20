@@ -868,8 +868,7 @@ const std::vector<Match>& Calendar::getMatchesForDate(
     const GameDateValue& date) const
 {
   static const std::vector<Match> no_matches;
-  auto it = schedule.find(date);
-  if (it != schedule.end())
+  if (auto it = schedule.find(date); it != schedule.end())
   {
     return it->second;
   }
@@ -1060,7 +1059,8 @@ void Calendar::generateSeasonFixtures(const class GameData& gamedata,
   // Reserve days only relieve days that are crowded for the whole world.
   const size_t comfortable =
       std::max(round_matches / WEEKEND_DAYS.size(), CROWDED_DAY);
-  for (auto& [week, window] : windows) balanceRounds(window, load, comfortable);
+  for (const auto& [week, window] : windows)
+    balanceRounds(window, load, comfortable);
 
   // 3. Every match gets a day of its round, resting both clubs.
   for (PlannedLeague& plan : plans)

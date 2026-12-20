@@ -285,9 +285,9 @@ MatchKits chooseMatchKits(TeamID homeTeam, TeamID awayTeam)
   kits.home = homeStrip(homeTeam, homeIdentity, homeColours);
   kits.away = homeStrip(awayTeam, awayIdentity, awayColours);
 
-  const bool clash = homeTeam == awayTeam ||
-                     !contrastsWithAll(kits.away.shirt, {kits.home.shirt});
-  if (clash)
+  if (const bool clash = homeTeam == awayTeam ||
+                         !contrastsWithAll(kits.away.shirt, {kits.home.shirt});
+      clash)
   {
     const auto useIfContrasts = [&](const KitPalette& palette)
     {
