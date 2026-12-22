@@ -42,12 +42,12 @@ TEST(StaffCache, ConcurrentEffectsAndInvalidationKeepSnapshotsStable)
   coach.wage = 1000;
   coach.contract_years = 2;
   roster.add(coach);
-  std::atomic<bool> consistent{true};
+  std::atomic consistent{true};
   std::latch start(8);
   std::vector<std::jthread> readers;
   for (int thread = 0; thread < 8; ++thread)
     readers.emplace_back(
-        [&, thread]
+        [&start, thread, &roster, &consistent]
         {
           start.arrive_and_wait();
           for (int attempt = 0; attempt < 500; ++attempt)

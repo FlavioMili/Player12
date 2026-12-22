@@ -292,6 +292,33 @@ Bid receiveBid(GameController& controller, TeamID managed, std::uint32_t fee,
 }
 
 /** Clicks the Negotiate button of the decision card for @p offer_id. */
+/** Scans @p area and clicks the first point that hovers @p button. */
+bool clickWhereHovered(GUIView& view, const ImRect& area, ImGuiID button)
+{
+  ImGuiIO& io = ImGui::GetIO();
+  for (int y_index = 0;
+       area.Min.y + 4.0f + 6.0f * static_cast<float>(y_index) < area.Max.y;
+       ++y_index)
+    for (int x_index = 0;
+         area.Min.x + 4.0f + 12.0f * static_cast<float>(x_index) < area.Max.x;
+         ++x_index)
+    {
+      const float y = area.Min.y + 4.0f + 6.0f * static_cast<float>(y_index);
+      const float x = area.Min.x + 4.0f + 12.0f * static_cast<float>(x_index);
+      io.AddMousePosEvent(x, y);
+      Bridge::frame(view);
+      if (GImGui->HoveredId != button) continue;
+      io.AddMouseButtonEvent(0, true);
+      Bridge::frame(view);
+      io.AddMouseButtonEvent(0, false);
+      Bridge::frame(view);
+      io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
+      Bridge::frame(view);
+      return true;
+    }
+  return false;
+}
+
 bool clickNegotiate(GUIView& view, std::uint32_t offer_id)
 {
   const char* label = LOC("INBOX_DECISION_NEGOTIATE");
@@ -307,26 +334,7 @@ bool clickNegotiate(GUIView& view, std::uint32_t offer_id)
         ImHashStr(label, 0, ImHashData(&push_id, sizeof(push_id), card->ID));
     const ImRect area(ImMax(card->Rect().Min, ImVec2(0.0f, 0.0f)),
                       ImMin(card->Rect().Max, io.DisplaySize));
-    for (int y_index = 0;
-         area.Min.y + 4.0f + 6.0f * static_cast<float>(y_index) < area.Max.y;
-         ++y_index)
-      for (int x_index = 0;
-           area.Min.x + 4.0f + 12.0f * static_cast<float>(x_index) < area.Max.x;
-           ++x_index)
-      {
-        const float y = area.Min.y + 4.0f + 6.0f * static_cast<float>(y_index);
-        const float x = area.Min.x + 4.0f + 12.0f * static_cast<float>(x_index);
-        io.AddMousePosEvent(x, y);
-        Bridge::frame(view);
-        if (GImGui->HoveredId != button) continue;
-        io.AddMouseButtonEvent(0, true);
-        Bridge::frame(view);
-        io.AddMouseButtonEvent(0, false);
-        Bridge::frame(view);
-        io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
-        Bridge::frame(view);
-        return true;
-      }
+    if (clickWhereHovered(view, area, button)) return true;
   }
   io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
   Bridge::frame(view);
@@ -521,6 +529,31 @@ bool highlighted(const std::array<T, N>& options, int value)
   return static_cast<int>(options[static_cast<std::size_t>(
              TransferTermsEditor::optionIndex(options, value))]) == value;
 }
+
+/** The buyer's answers to one asked structure, for two budgets. */
+void addCounterAnswers(std::vector<TransferNegotiation::OfferTerms>& proposals,
+                       std::uint8_t upfront, std::uint8_t sell_on)
+{
+  for (const double roll : {0.1, 0.5, 0.9})
+    for (const std::int64_t cash :
+         {std::int64_t{1'000'000'000}, std::int64_t{2'000'000}})
+    {
+      BuyerNegotiation::BuyerContext context;
+      context.ceiling = 10'000'000;
+      context.cash = cash;
+      context.age = 20;
+      TransferNegotiation::OfferTerms asked;
+      asked.fee = 12'000'000;
+      asked.upfront_percent = upfront;
+      asked.instalment_years = upfront < 100 ? 3 : 0;
+      asked.sell_on_percent = sell_on;
+      proposals.push_back(BuyerNegotiation::respond(
+                              context,
+                              TransferNegotiation::aiOfferTerms(8'000'000),
+                              asked, false, roll)
+                              .terms);
+    }
+}
 }  // namespace
 
 TEST(TransferUiTest, EveryBuyerStructureIsASegmentOfTheEditor)
@@ -537,25 +570,7 @@ TEST(TransferUiTest, EveryBuyerStructureIsASegmentOfTheEditor)
           BuyerNegotiation::openingBid(ceiling, 22, 0, roll, roll));
   for (const std::uint8_t upfront : UPFRONT_OPTIONS)
     for (const std::uint8_t sell_on : SELL_ON_OPTIONS)
-      for (const double roll : {0.1, 0.5, 0.9})
-        for (const std::int64_t cash :
-             {std::int64_t{1'000'000'000}, std::int64_t{2'000'000}})
-        {
-          BuyerNegotiation::BuyerContext context;
-          context.ceiling = 10'000'000;
-          context.cash = cash;
-          context.age = 20;
-          OfferTerms asked;
-          asked.fee = 12'000'000;
-          asked.upfront_percent = upfront;
-          asked.instalment_years = upfront < 100 ? 3 : 0;
-          asked.sell_on_percent = sell_on;
-          proposals.push_back(BuyerNegotiation::respond(
-                                  context,
-                                  TransferNegotiation::aiOfferTerms(8'000'000),
-                                  asked, false, roll)
-                                  .terms);
-        }
+      addCounterAnswers(proposals, upfront, sell_on);
   for (const OfferTerms& terms : proposals)
   {
     const int upfront =

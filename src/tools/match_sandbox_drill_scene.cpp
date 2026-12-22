@@ -87,8 +87,7 @@ void DrillScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -256,19 +255,19 @@ void DrillScene::render()
   const ImVec2 available = ImGui::GetContentRegionAvail();
   const bool columns = available.x >= COLUMN_LAYOUT_WIDTH * scale;
   const float gutter = (PANEL_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
+  const auto columnWidth = [&]
+  {
+    return (available.x >= WIDE_LAYOUT_WIDTH * scale ? WIDE_PANEL_WIDTH
+                                                     : PANEL_WIDTH) *
+           scale;
+  };
   const float panel =
-      columns ? (available.x >= WIDE_LAYOUT_WIDTH * scale ? WIDE_PANEL_WIDTH
-                                                          : PANEL_WIDTH) *
-                    scale
-              : std::max(scale, available.x - gutter);
+      columns ? columnWidth() : std::max(scale, available.x - gutter);
   const std::string context = std::format(
       "{} / Engine versions and simulation conditions come from Set-up.",
       drillCategoryName(drill.category));
-  const auto controls = [&]
+  const auto viewTabs = [&]
   {
-    Page::header(drill.name(), drill.summary(), panel, scale, boldFont,
-                 regularFont, context.c_str(), true);
-    renderControls(panel);
     Page::beginCard("##drill_analysis_tabs", "VIEW", panel, Page::MID, scale,
                     boldFont);
     constexpr std::array<const char*, 3> TABS{"Run", "Review", "Debugger"};
@@ -285,25 +284,36 @@ void DrillScene::render()
       }
     }
     Page::endCard(scale);
+  };
+  const auto reviewCard = [&]
+  {
+    Page::beginCard("##drill_review_controls",
+                    analysisTab == 1 ? "REVIEW" : "ENGINE ANALYSIS", panel,
+                    Page::LIGHT, scale, boldFont);
+    if (run)
+    {
+      review.renderPanel(run->recorder(), &run->engine(), &paused, nullptr);
+    }
+    SandboxText::wrappedText(
+        analysisTab == 1 ? "The pitch shows the selected moment. Back to "
+                           "live resumes the drill."
+                         : "Select a log entry to review it on the pitch. "
+                           "Inspector tabs share the same selected moment.");
+    Page::endCard(scale);
+  };
+  const auto controls = [&]
+  {
+    Page::header(drill.name(), drill.summary(), panel, scale, boldFont,
+                 regularFont, context.c_str(), true);
+    renderControls(panel);
+    viewTabs();
     if (analysisTab == 0)
     {
       renderPanel(panel);
     }
     else
     {
-      Page::beginCard("##drill_review_controls",
-                      analysisTab == 1 ? "REVIEW" : "ENGINE ANALYSIS", panel,
-                      Page::LIGHT, scale, boldFont);
-      if (run)
-      {
-        review.renderPanel(run->recorder(), &run->engine(), &paused, nullptr);
-      }
-      SandboxText::wrappedText(
-          analysisTab == 1 ? "The pitch shows the selected moment. Back to "
-                             "live resumes the drill."
-                           : "Select a log entry to review it on the pitch. "
-                             "Inspector tabs share the same selected moment.");
-      Page::endCard(scale);
+      reviewCard();
     }
   };
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
@@ -381,8 +391,8 @@ void DrillScene::renderControls(float width)
   ImGui::TextUnformatted("Speed");
   ImGui::SameLine();
   ImGui::SetNextItemWidth(SPEED_COMBO_WIDTH * scale);
-  const std::string label = std::format("{:g}x", speed);
-  if (SandboxPageUI::beginCombo("##speed", label.c_str()))
+  if (const std::string label = std::format("{:g}x", speed);
+      SandboxPageUI::beginCombo("##speed", label.c_str()))
   {
     for (const float option : SPEEDS)
     {
@@ -590,7 +600,7 @@ void DrillScene::renderDebugTools()
       (review.shownEngine() != nullptr) ? review.shownEngine() : &engine;
   debugger.renderContents(run->recorder(), &engine, &paused, review.cursor(),
                           inspected, inspector);
-  if (const auto tick = debugger.takeSeekRequest())
+  if (const auto tick = debugger.takeSeekRequest(); tick.has_value())
   {
     paused = true;
     review.seek(run->recorder(), *tick);
@@ -620,32 +630,33 @@ void DrillScene::renderViewControls(float scale)
       renderer = std::make_unique<MatchRenderer2D>();
     }
   }
-  if (view3d)
+  if (!view3d)
   {
-    constexpr std::array<std::pair<MatchCameraMode, const char*>, 3> CAMERAS{
-        {{MatchCameraMode::BROADCAST, "Broadcast"},
-         {MatchCameraMode::TACTICAL, "Tactical"},
-         {MatchCameraMode::END, "End"}}};
-    const char* current = "Broadcast";
+    return;
+  }
+  constexpr std::array<std::pair<MatchCameraMode, const char*>, 3> CAMERAS{
+      {{MatchCameraMode::BROADCAST, "Broadcast"},
+       {MatchCameraMode::TACTICAL, "Tactical"},
+       {MatchCameraMode::END, "End"}}};
+  const char* current = "Broadcast";
+  for (const auto& [mode, label] : CAMERAS)
+  {
+    if (mode == cameraMode)
+    {
+      current = label;
+    }
+  }
+  next(CAMERA_CONTROL_WIDTH * scale);
+  ImGui::SetNextItemWidth(CAMERA_COMBO_WIDTH * scale);
+  if (SandboxPageUI::beginCombo("Camera", current))
+  {
     for (const auto& [mode, label] : CAMERAS)
     {
-      if (mode == cameraMode)
+      if (ImGui::Selectable(label, mode == cameraMode))
       {
-        current = label;
+        cameraMode = mode;
       }
     }
-    next(CAMERA_CONTROL_WIDTH * scale);
-    ImGui::SetNextItemWidth(CAMERA_COMBO_WIDTH * scale);
-    if (SandboxPageUI::beginCombo("Camera", current))
-    {
-      for (const auto& [mode, label] : CAMERAS)
-      {
-        if (ImGui::Selectable(label, mode == cameraMode))
-        {
-          cameraMode = mode;
-        }
-      }
-      ImGui::EndCombo();
-    }
+    ImGui::EndCombo();
   }
 }

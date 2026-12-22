@@ -282,6 +282,60 @@ std::size_t academyGrade(const AcademyRatings& ratings)
   return 3;
 }
 
+/** Age band of a senior: up to 18, 23, 29, 33, then older. */
+std::size_t ageBand(int age)
+{
+  if (age <= 18) return 0;
+  if (age <= 23) return 1;
+  if (age <= 29) return 2;
+  if (age <= 33) return 3;
+  return 4;
+}
+
+/** A club that moved last season: whether it went straight back now. */
+void tallyReturn(LeagueTally& tally, const SeasonHistoryEntry& entry,
+                 TeamID team_id,
+                 const std::unordered_set<TeamID>& promoted_last,
+                 const std::unordered_set<TeamID>& relegated_last)
+{
+  if (promoted_last.contains(team_id))
+  {
+    ++tally.promoted_in;
+    if (std::ranges::contains(entry.relegated, team_id)) ++tally.promoted_down;
+  }
+  if (relegated_last.contains(team_id))
+  {
+    ++tally.relegated_in;
+    if (std::ranges::contains(entry.promoted, team_id)) ++tally.relegated_up;
+  }
+}
+
+/** Squared correlation of x and y over the resampled indices. */
+double resampledRSquared(const std::vector<double>& x,
+                         const std::vector<double>& y,
+                         std::span<const std::size_t> indices)
+{
+  const auto n = static_cast<double>(indices.size());
+  double sx = 0.0;
+  double sy = 0.0;
+  double sxx = 0.0;
+  double syy = 0.0;
+  double sxy = 0.0;
+  for (const std::size_t i : indices)
+  {
+    sx += x[i];
+    sy += y[i];
+    sxx += x[i] * x[i];
+    syy += y[i] * y[i];
+    sxy += x[i] * y[i];
+  }
+  const double cov = sxy - sx * sy / n;
+  const double vx = sxx - sx * sx / n;
+  const double vy = syy - sy * sy / n;
+  if (vx <= 0.0 || vy <= 0.0) return std::nan("");
+  return cov * cov / (vx * vy);
+}
+
 class SeasonRunner
 {
  public:
@@ -486,17 +540,7 @@ class SeasonRunner
         free_agent_ages.push_back(player.getAge());
         continue;
       }
-      const int age = player.getAge();
-      std::size_t band = 4;
-      if (age <= 18)
-        band = 0;
-      else if (age <= 23)
-        band = 1;
-      else if (age <= 29)
-        band = 2;
-      else if (age <= 33)
-        band = 3;
-      ++vitals.age_bands[band];
+      ++vitals.age_bands[ageBand(player.getAge())];
       if (player.isAcademyPlayer())
       {
         ++vitals.academy;
@@ -554,12 +598,8 @@ class SeasonRunner
     }
   }
 
-  /** Finances, transfers, competitions and save cost of the season. */
-  void captureVitalsAfterRollover(
-      int seasonNumber, const GameDateValue& from, const GameDateValue& to,
-      const std::unordered_map<PlayerID, TeamID>& startPlayers)
+  void captureFinanceVitals(const GameDateValue& from, const GameDateValue& to)
   {
-    using enum TransferKind;
     std::array<double, 2> wages{};
     std::array<double, 2> revenue{};
     std::array<std::size_t, 2> insolvent{};
@@ -593,7 +633,11 @@ class SeasonRunner
         row.mean_revenue = revenue[slot] / static_cast<double>(row.clubs);
       }
     }
+  }
 
+  /** How well wages predict finishing position this season. */
+  void captureWageFit()
+  {
     const std::size_t count = totals.wage_x.size() - season_wage_index;
     vitals.wage_position_r2 = rSquared(
         std::span(totals.wage_x).subspan(season_wage_index, count),
@@ -607,7 +651,11 @@ class SeasonRunner
       top_y.push_back(totals.position_y[i]);
     }
     vitals.wage_position_r2_top = rSquared(top_x, top_y);
+  }
 
+  void captureTransferVitals(const GameDateValue& from, const GameDateValue& to)
+  {
+    using enum TransferKind;
     std::vector<double> fees;
     for (const TransferRecord& record :
          controller.getGame()->getTransfers().history())
@@ -621,7 +669,10 @@ class SeasonRunner
     vitals.mean_fee = meanOf(fees);
     vitals.median_fee = fees.empty() ? 0.0 : percentile(fees, 0.5);
     vitals.max_fee = fees.empty() ? 0.0 : *std::ranges::max_element(fees);
+  }
 
+  void captureHonourVitals(int seasonNumber)
+  {
     for (const SeasonHistoryEntry& entry : controller.getSeasonHistory())
     {
       if (entry.season != seasonNumber || entry.champion_id == 0) continue;
@@ -636,6 +687,17 @@ class SeasonRunner
     }
     if (const NationalTeams* nations = controller.getNationalTeams())
       vitals.national_honours = nations->getHonours().size() - honours_before;
+  }
+
+  /** Finances, transfers, competitions and save cost of the season. */
+  void captureVitalsAfterRollover(
+      int seasonNumber, const GameDateValue& from, const GameDateValue& to,
+      const std::unordered_map<PlayerID, TeamID>& startPlayers)
+  {
+    captureFinanceVitals(from, to);
+    captureWageFit();
+    captureTransferVitals(from, to);
+    captureHonourVitals(seasonNumber);
 
     std::size_t present = 0;
     for (const auto& [id, player] : controller.getGameData()->getPlayers())
@@ -861,7 +923,8 @@ class SeasonRunner
     return table;
   }
 
-  void captureSeasonEnd(std::map<LeagueID, std::vector<StandingRow>>& tables)
+  /** Counts the world's played matches, sampling the selected leagues'. */
+  void captureWorldMatches()
   {
     for (const auto& [date, matches] :
          controller.getGame()->getCalendar().getFullCalendar())
@@ -882,6 +945,11 @@ class SeasonRunner
         }
       }
     }
+  }
+
+  void captureSeasonEnd(std::map<LeagueID, std::vector<StandingRow>>& tables)
+  {
+    captureWorldMatches();
     for (const LeagueID league : leagues)
     {
       std::vector<StandingRow> rows = controller.getStandings(league);
@@ -1099,18 +1167,7 @@ class SeasonRunner
       LeagueTally& tally = totals.by_league[entry.competition_id];
       for (const StandingRow& row : table->second)
       {
-        if (promoted_last.contains(row.team_id))
-        {
-          ++tally.promoted_in;
-          if (std::ranges::contains(entry.relegated, row.team_id))
-            ++tally.promoted_down;
-        }
-        if (relegated_last.contains(row.team_id))
-        {
-          ++tally.relegated_in;
-          if (std::ranges::contains(entry.promoted, row.team_id))
-            ++tally.relegated_up;
-        }
+        tallyReturn(tally, entry, row.team_id, promoted_last, relegated_last);
       }
       tally.club_seasons += table->second.size();
     }
@@ -1312,30 +1369,8 @@ class SeasonRunner
     const std::vector<double>& x = totals.wage_x;
     const std::vector<double>& y = totals.position_y;
     metrics["wage_position_r2"] = bootstrapEstimate(
-        x.size(),
-        [&x, &y](std::span<const std::size_t> indices)
-        {
-          const auto n = static_cast<double>(indices.size());
-          double sx = 0.0;
-          double sy = 0.0;
-          double sxx = 0.0;
-          double syy = 0.0;
-          double sxy = 0.0;
-          for (const std::size_t i : indices)
-          {
-            sx += x[i];
-            sy += y[i];
-            sxx += x[i] * x[i];
-            syy += y[i] * y[i];
-            sxy += x[i] * y[i];
-          }
-          const double cov = sxy - sx * sy / n;
-          const double vx = sxx - sx * sx / n;
-          const double vy = syy - sy * sy / n;
-          if (vx <= 0.0 || vy <= 0.0) return std::nan("");
-          return cov * cov / (vx * vy);
-        },
-        0x3A6E5ULL);
+        x.size(), [&x, &y](std::span<const std::size_t> indices)
+        { return resampledRSquared(x, y, indices); }, 0x3A6E5ULL);
 
     if (totals.world_matches > 0)
     {

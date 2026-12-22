@@ -33,14 +33,6 @@
 #include <unistd.h>
 
 #include <utility>
-extern char** environ;
-#endif
-
-#if defined(__clang__) || defined(__GNUC__)
-extern "C" const char* __lsan_default_suppressions()
-{
-  return "leak:libSDL3.so\n";
-}
 #endif
 
 #include "controller/game_controller.h"
@@ -75,6 +67,17 @@ extern "C" const char* __lsan_default_suppressions()
 #include "model/settings_manager.h"
 #include "model/team.h"
 
+#if defined(__linux__)
+extern char** environ;
+#endif
+
+#if defined(__clang__) || defined(__GNUC__)
+extern "C" const char* __lsan_default_suppressions()
+{
+  return "leak:libSDL3.so\n";
+}
+#endif
+
 namespace
 {
 constexpr std::chrono::milliseconds MAX_MATCH_SCENE_ENTRY_TIME{100};
@@ -86,6 +89,57 @@ constexpr int AI_DEBUG_WARMUP_FRAMES = 160;
 constexpr float LIVE_MATCH_TEST_FRAME_SECONDS = 0.05f;
 #ifdef DEBUG
 #endif
+
+/** The scrolling page of the management shell, if shown. */
+const ImGuiWindow* contentPage()
+{
+  const ImGuiWindow* page = nullptr;
+  constexpr std::string_view PAGE = "##management_shell/##content";
+  for (const ImGuiWindow* window : GImGui->Windows)
+  {
+    const std::string_view name(window->Name);
+    if (window->Active && name.starts_with(PAGE) &&
+        !name.substr(PAGE.size()).contains('/'))
+      page = window;
+  }
+  return page;
+}
+
+/** Scrolling faults of the drawn target tables; @p shown if one was drawn. */
+std::string targetTableProblems(bool& shown)
+{
+  std::string problems;
+  const ImGuiWindow* page = contentPage();
+  if (page == nullptr) return std::string("no page");
+  for (int index = 0; index < GImGui->Tables.GetMapSize(); ++index)
+  {
+    const ImGuiTable* table = GImGui->Tables.TryGetMapData(index);
+    if (table == nullptr || table->LastFrameActive < GImGui->FrameCount - 1 ||
+        table->ColumnsCount < 4)
+      continue;
+    shown = true;
+    if ((table->Flags & ImGuiTableFlags_ScrollX) != 0)
+      problems += " [scrolls sideways]";
+    if ((table->Flags & ImGuiTableFlags_ScrollY) != 0 && page->ScrollbarY)
+      problems += " [scrolls inside the scrolling page]";
+  }
+  return problems;
+}
+
+/** Selects every tab titled @p title; false when there is none. */
+bool selectTabs(std::string_view title)
+{
+  bool selected = false;
+  for (int index = 0; index < GImGui->TabBars.GetMapSize(); ++index)
+    if (ImGuiTabBar* bar = GImGui->TabBars.TryGetMapData(index))
+      for (ImGuiTabItem& tab : bar->Tabs)
+        if (std::string_view(ImGui::TabBarGetTabName(bar, &tab)) == title)
+        {
+          bar->NextSelectedTabId = tab.ID;
+          selected = true;
+        }
+  return selected;
+}
 }  // namespace
 
 class GameFlowTest : public ::testing::Test
@@ -576,45 +630,9 @@ TEST_F(GameFlowTest, GUIFlowLifecycle)
   // Target tables hide columns instead of scrolling sideways, down to a
   // 640-point wide window (1280x720 at UI scale 2), and never scroll inside
   // a page that scrolls itself.
-  const auto targetTableProblems = [](bool& shown)
-  {
-    std::string problems;
-    const ImGuiWindow* page = nullptr;
-    constexpr std::string_view PAGE = "##management_shell/##content";
-    for (const ImGuiWindow* window : GImGui->Windows)
-    {
-      const std::string_view name(window->Name);
-      if (window->Active && name.starts_with(PAGE) &&
-          !name.substr(PAGE.size()).contains('/'))
-        page = window;
-    }
-    if (page == nullptr) return std::string("no page");
-    for (int index = 0; index < GImGui->Tables.GetMapSize(); ++index)
-    {
-      const ImGuiTable* table = GImGui->Tables.TryGetMapData(index);
-      if (table == nullptr || table->LastFrameActive < GImGui->FrameCount - 1 ||
-          table->ColumnsCount < 4)
-        continue;
-      shown = true;
-      if ((table->Flags & ImGuiTableFlags_ScrollX) != 0)
-        problems += " [scrolls sideways]";
-      if ((table->Flags & ImGuiTableFlags_ScrollY) != 0 && page->ScrollbarY)
-        problems += " [scrolls inside the scrolling page]";
-    }
-    return problems;
-  };
   {
     // The Search tab always lists players (Recommended can be empty).
-    bool searchSelected = false;
-    for (int index = 0; index < GImGui->TabBars.GetMapSize(); ++index)
-      if (ImGuiTabBar* bar = GImGui->TabBars.TryGetMapData(index))
-        for (ImGuiTabItem& tab : bar->Tabs)
-          if (std::string_view(ImGui::TabBarGetTabName(bar, &tab)) ==
-              LOC("TRANSFER_TAB_SEARCH"))
-          {
-            bar->NextSelectedTabId = tab.ID;
-            searchSelected = true;
-          }
+    const bool searchSelected = selectTabs(LOC("TRANSFER_TAB_SEARCH"));
     ASSERT_TRUE(searchSelected);
     // Everyone, not only the affordable players (the wage room may be 0).
     auto* market = dynamic_cast<TransferMarketScene*>(view.getActiveScene());
@@ -1531,11 +1549,12 @@ TEST_F(GameFlowTest, WatchedCupTieIsPlayedToAWinner)
   int tries = 0;
   for (const auto& team : controller->getTeams())
   {
+    if (extraTime || tries >= 40) break;
     const TeamID opponent = team.get().getId();
     if (opponent == managedId || opponent == FREE_AGENTS_TEAM_ID ||
         busyToday(opponent))
       continue;
-    if (++tries > 40) break;
+    ++tries;
     controller->getGame()->getCalendar().addMatch(
         Match(managedId, opponent, today, MatchType::CUP));
     MatchScene scene(&view, managedId, opponent);
@@ -1573,7 +1592,6 @@ TEST_F(GameFlowTest, WatchedCupTieIsPlayedToAWinner)
     ASSERT_EQ(engine.getState(), MatchState::FULL_TIME);
     EXPECT_TRUE(engine.getTieWinnerHome().has_value());
     EXPECT_EQ(scene.clockText(), LOC("MATCH_CLOCK_FULL_TIME"));
-    break;
   }
   EXPECT_TRUE(extraTime) << "no cup tie went to extra time";
 }
@@ -1785,6 +1803,27 @@ TEST_F(GameFlowTest, TheSeasonSummaryOpensOnceOnTheHub)
 }
 
 #if defined(__linux__)
+namespace
+{
+/** This process's environment, with its runtime root replaced by @p base. */
+std::vector<std::string> childEnvironment(const std::filesystem::path& base,
+                                          bool keep)
+{
+  std::vector<std::string> variables;
+  for (char** entry = environ; *entry != nullptr; ++entry)
+  {
+    const std::string_view variable(*entry);
+    if (variable.starts_with("FM_TEST_RUNTIME_ROOT=") ||
+        variable.starts_with("FM_KEEP_TEST_ARTIFACTS="))
+      continue;
+    variables.emplace_back(variable);
+  }
+  variables.push_back("FM_TEST_RUNTIME_ROOT=" + base.string());
+  if (keep) variables.emplace_back("FM_KEEP_TEST_ARTIFACTS=1");
+  return variables;
+}
+}  // namespace
+
 // Runs in child processes of the test below; harmless on its own.
 TEST(RuntimeRoot, ChildHelperWritesACapture)
 {
@@ -1801,17 +1840,7 @@ TEST(RuntimeRoot, TestProcessesRemoveTheirRootAtExit)
   const std::string exe = std::filesystem::read_symlink("/proc/self/exe");
   const auto runChild = [&](bool keep, bool succeeds = true)
   {
-    std::vector<std::string> variables;
-    for (char** entry = environ; *entry != nullptr; ++entry)
-    {
-      const std::string_view variable(*entry);
-      if (variable.starts_with("FM_TEST_RUNTIME_ROOT=") ||
-          variable.starts_with("FM_KEEP_TEST_ARTIFACTS="))
-        continue;
-      variables.emplace_back(variable);
-    }
-    variables.push_back("FM_TEST_RUNTIME_ROOT=" + base.string());
-    if (keep) variables.emplace_back("FM_KEEP_TEST_ARTIFACTS=1");
+    std::vector<std::string> variables = childEnvironment(base, keep);
     std::vector<char*> envp;
     for (std::string& variable : variables) envp.push_back(variable.data());
     envp.push_back(nullptr);
@@ -1842,7 +1871,7 @@ TEST(RuntimeRoot, TestProcessesRemoveTheirRootAtExit)
   std::filesystem::remove_all(base);
 
   // A planted symlink must not redirect captures into another directory.
-  const auto outside = base.string() + "-outside";
+  const std::filesystem::path outside = base.string() + "-outside";
   std::filesystem::create_directory(outside);
   std::filesystem::create_directory_symlink(outside, base);
   runChild(false, false);

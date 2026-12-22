@@ -10,6 +10,7 @@
 
 #include <exception>
 #include <format>
+#include <utility>
 
 #include "controller/game_controller.h"
 #include "database/gamedata.h"
@@ -188,7 +189,7 @@ std::unique_ptr<MatchEngine> MatchSetup::build(const GameController& controller,
     error = "no world loaded";
     return nullptr;
   }
-  const auto find = [&](PlayerID id) -> const Player*
+  const auto find = [&](PlayerID id)
   {
     const auto player = data->getPlayer(id);
     if (!player)
@@ -270,20 +271,22 @@ json SandboxJson::toJson(const Strategy& strategy)
   {
     slots.push_back(
         {{"anchor", {slot.anchor.x, slot.anchor.y}},
-         {"role", static_cast<int>(slot.role)},
-         {"duty", static_cast<int>(slot.duty)},
+         {"role", static_cast<int>(std::to_underlying(slot.role))},
+         {"duty", static_cast<int>(std::to_underlying(slot.duty))},
          {"offset", {slot.possessionOffset.x, slot.possessionOffset.y}}});
   }
   json orders = json::array();
   for (const PlayerInstruction& order : strategy.getOppositionOrders())
   {
     orders.push_back({{"player", order.player},
-                      {"instruction", static_cast<int>(order.instruction)}});
+                      {"instruction", static_cast<int>(std::to_underlying(
+                                          order.instruction))}});
   }
   return {{"sliders",
            {sliders.pressing, sliders.riskTaking, sliders.offensiveBias,
             sliders.widthUsage, sliders.compactness}},
-          {"keeper_role", static_cast<int>(strategy.getKeeperRole())},
+          {"keeper_role",
+           static_cast<int>(std::to_underlying(strategy.getKeeperRole()))},
           {"slots", slots},
           {"opposition_orders", orders}};
 }

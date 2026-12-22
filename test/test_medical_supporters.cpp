@@ -65,7 +65,7 @@ std::size_t countTitle(const GameController& controller, const char* key)
 }
 
 /** Share of @p trials matches that aggravated an injury with @p days left. */
-double aggravationRate(GameData& data, MedicalDesk& desk, Inbox& inbox,
+double aggravationRate(GameData& data, const MedicalDesk& desk, Inbox& inbox,
                        PlayerID player_id, std::uint16_t days, int trials)
 {
   Player& player = data.getPlayers().at(player_id);

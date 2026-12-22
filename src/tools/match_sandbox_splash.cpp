@@ -379,7 +379,7 @@ class SplashHalf
     const float length = std::sqrt((dx * dx) + (dy * dy));
     const float ux = dx / length;
     const float uy = dy / length;
-    const int dashes =
+    const auto dashes =
         static_cast<int>(std::ceil(length * progress / DASH_EVERY));
     for (int dash = 0; dash < dashes; ++dash)
     {

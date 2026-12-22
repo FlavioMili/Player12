@@ -859,7 +859,8 @@ LabReport reportFromJson(const nlohmann::json& json)
   report.ms_per_match = json.at("ms_per_match").get<double>();
   report.seconds_per_season = json.at("seconds_per_season").get<double>();
   report.parameters =
-      json.at("parameters").get<std::map<std::string, std::string>>();
+      json.at("parameters")
+          .get<std::map<std::string, std::string, std::less<>>>();
   for (const nlohmann::json& item : json.at("rows"))
   {
     ReportRow row;

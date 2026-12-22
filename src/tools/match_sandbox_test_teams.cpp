@@ -65,6 +65,12 @@ std::vector<int> levels()
   return result;
 }
 
+/** A sandbox club or player could not be added to the game data. */
+class SandboxSetupError : public std::runtime_error
+{
+  using std::runtime_error::runtime_error;
+};
+
 /** Every stat of the configuration at @p level. */
 std::map<std::string, float> statsAt(const StatsConfig& config, int level)
 {
@@ -133,7 +139,7 @@ TeamID addClub(GameData& data, TeamID id, LeagueID league,
   const StatsConfig& config = data.getStatsConfig();
   std::vector<PlayerID> ids;
   ids.reserve(squad.size());
-  for (std::size_t index = 0; index < squad.size(); ++index)
+  for ([[maybe_unused]] const Member& member : squad)
   {
     ids.push_back(data.allocatePlayerId());
   }
@@ -150,7 +156,7 @@ TeamID addClub(GameData& data, TeamID id, LeagueID league,
     const auto added = data.getPlayer(ids[index]);
     if (!added.has_value())
     {
-      throw std::runtime_error("Could not create the sandbox player");
+      throw SandboxSetupError("Could not create the sandbox player");
     }
     const Player* player = &added->get();
     if (member.slot == STARTING_KEEPER)
@@ -172,7 +178,7 @@ TeamID addClub(GameData& data, TeamID id, LeagueID league,
   const auto team = data.getTeam(id);
   if (!team.has_value())
   {
-    throw std::runtime_error("Could not create the sandbox club");
+    throw SandboxSetupError("Could not create the sandbox club");
   }
   team->get().getLineup() = lineup;
   return id;

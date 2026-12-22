@@ -65,7 +65,10 @@ class GameFlowTest_GUIFlowLifecycle_Test
 class GameFlowTest_ManagedMatchIntegration_Test
 {
  public:
-  static MatchEngine* engine(MatchScene& scene) { return scene.engine.get(); }
+  static MatchEngine* engine(const MatchScene& scene)
+  {
+    return scene.engine.get();
+  }
   static std::optional<TouchlineContext> touchline(MatchScene& scene)
   {
     return scene.touchline();
@@ -96,7 +99,10 @@ class GameFlowTest_ManagedMatchIntegration_Test
   {
     return scene.quickResult();
   }
-  static void waitQuickResult(MatchScene& scene) { scene.quick_result.wait(); }
+  static void waitQuickResult(const MatchScene& scene)
+  {
+    scene.quick_result.wait();
+  }
   static void watchHighlightsAt(MatchScene& scene, float speed)
   {
     scene.setPlaybackSpeed(speed);
@@ -131,7 +137,7 @@ struct SlotCleanup
   SlotCleanup& operator=(const SlotCleanup&) = delete;
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -139,7 +145,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -529,9 +535,9 @@ TEST_F(HeadlessMatch, HighlightsStopAtTheExtraTimeBreaks)
   MatchRules::Knockout rules;
   rules.required = true;
   std::optional<std::uint32_t> seed;
-  for (std::uint32_t candidate = 1; candidate <= 60 && !seed.has_value();
-       ++candidate)
+  for (std::uint32_t candidate = 1; candidate <= 60; ++candidate)
   {
+    if (seed.has_value()) break;
     MatchEngine trial(home->getLineup(), away->getLineup(), home->getStrategy(),
                       away->getStrategy(), controller.getStatsConfig(),
                       candidate);

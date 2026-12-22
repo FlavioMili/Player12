@@ -514,8 +514,6 @@ class Tester
   GUIView& view;
   GameController& controller;
   Report& log;
-
- private:
   int frames_since_flush = 0;
 };
 
@@ -532,13 +530,13 @@ struct WorldCheck
   int max_age = 0;
 };
 
-WorldCheck checkWorld(const GameController& controller,
-                      const std::string& stage, Report& log)
-{
-  WorldCheck result;
-  const auto data = controller.getGameData();
-  constexpr int MAX_REPORTED = 8;
+constexpr int MAX_REPORTED = 8;
 
+/** Every squad lists its own players and no player is missing. */
+void checkMembership(const GameController& controller, const std::string& stage,
+                     Report& log, WorldCheck& result)
+{
+  const auto data = controller.getGameData();
   std::unordered_map<PlayerID, TeamID> owner;
   for (const auto& [teamId, team] : data->getTeams())
   {
@@ -589,7 +587,13 @@ WorldCheck checkWorld(const GameController& controller,
           stage, player.getId(), player.getTeamId());
     }
   }
+}
 
+/** Every club's balance matches its ledger. */
+void checkLedgers(const GameController& controller, const std::string& stage,
+                  Report& log, WorldCheck& result)
+{
+  const auto data = controller.getGameData();
   for (const auto& [teamId, team] : data->getTeams())
   {
     if (teamId == FREE_AGENTS_TEAM_ID) continue;
@@ -608,7 +612,12 @@ WorldCheck checkWorld(const GameController& controller,
                teamId, balance, sum);
     }
   }
+}
 
+/** Table rows and totals add up. */
+void checkTables(const GameController& controller, const std::string& stage,
+                 Report& log, WorldCheck& result)
+{
   for (const auto& leagueRef : controller.getLeagues())
   {
     const League& league = leagueRef.get();
@@ -645,20 +654,28 @@ WorldCheck checkWorld(const GameController& controller,
                  row.team_id, problem);
       }
     }
-    if (won != lost || goalsFor != goalsAgainst || (maxPlayed - minPlayed) > 2)
+    if ((won != lost || goalsFor != goalsAgainst ||
+         (maxPlayed - minPlayed) > 2) &&
+        result.table_errors++ < MAX_REPORTED)
     {
-      if (result.table_errors++ < MAX_REPORTED)
-      {
-        ADD_FAILURE() << stage << ": " << league.getName()
-                      << " table totals inconsistent (W " << won << " L "
-                      << lost << " GF " << goalsFor << " GA " << goalsAgainst
-                      << " played " << minPlayed << ".." << maxPlayed << ")";
-        log.line("- **table** ({}): {} totals W{} L{} GF{} GA{} played {}..{}",
-                 stage, league.getName(), won, lost, goalsFor, goalsAgainst,
-                 minPlayed, maxPlayed);
-      }
+      ADD_FAILURE() << stage << ": " << league.getName()
+                    << " table totals inconsistent (W " << won << " L " << lost
+                    << " GF " << goalsFor << " GA " << goalsAgainst
+                    << " played " << minPlayed << ".." << maxPlayed << ")";
+      log.line("- **table** ({}): {} totals W{} L{} GF{} GA{} played {}..{}",
+               stage, league.getName(), won, lost, goalsFor, goalsAgainst,
+               minPlayed, maxPlayed);
     }
   }
+}
+
+WorldCheck checkWorld(const GameController& controller,
+                      const std::string& stage, Report& log)
+{
+  WorldCheck result;
+  checkMembership(controller, stage, log, result);
+  checkLedgers(controller, stage, log, result);
+  checkTables(controller, stage, log, result);
   EXPECT_GE(result.min_squad, 16u) << stage;
   EXPECT_LE(result.max_squad, 45u) << stage;
   EXPECT_GE(result.min_age, 15) << stage;
@@ -672,23 +689,60 @@ WorldCheck checkWorld(const GameController& controller,
   return result;
 }
 
+/** Score lines of one competition's played matches. */
+struct ResultTotals
+{
+  int matches = 0;
+  int goals = 0;
+  int home = 0;
+  int draws = 0;
+  int away = 0;
+  int goalless = 0;
+  int max_goals = 0;
+  std::map<std::string, int, std::less<>> scores;
+};
+
+void addResult(ResultTotals& totals, int home, int away)
+{
+  ++totals.matches;
+  totals.goals += home + away;
+  if (home > away) ++totals.home;
+  if (home == away) ++totals.draws;
+  if (home < away) ++totals.away;
+  if (home + away == 0) ++totals.goalless;
+  totals.max_goals = std::max(totals.max_goals, home + away);
+  ++totals.scores[std::format("{}-{}", home, away)];
+}
+
+void describeResults(const char* name, const ResultTotals& totals,
+                     const std::string& stage, Report& log)
+{
+  if (totals.matches == 0) return;
+  const double count = totals.matches;
+  std::vector<std::pair<int, std::string>> common;
+  for (const auto& [score, times] : totals.scores)
+    common.emplace_back(times, score);
+  std::ranges::sort(common, std::greater<>());
+  std::string top;
+  for (size_t index = 0; index < std::min<size_t>(6, common.size()); ++index)
+    top += std::format("{} ({:.1f}%) ", common[index].second,
+                       100.0 * common[index].first / count);
+  log.line(
+      "- {} results ({}): {} matches, {:.2f} goals/match, home {:.1f}% "
+      "draw {:.1f}% away {:.1f}%, 0-0 {:.1f}%, max goals {}, most "
+      "common: {}",
+      name, stage, totals.matches, totals.goals / count,
+      100.0 * totals.home / count, 100.0 * totals.draws / count,
+      100.0 * totals.away / count, 100.0 * totals.goalless / count,
+      totals.max_goals, top);
+}
+
 /** Result shape of every played league match (realism check). */
 void logResultRealism(const GameController& controller,
                       const std::string& stage, Report& log)
 {
-  struct Totals
-  {
-    int matches = 0;
-    int goals = 0;
-    int home = 0;
-    int draws = 0;
-    int away = 0;
-    int goalless = 0;
-    int max_goals = 0;
-    std::map<std::string, int> scores;
-  };
-  Totals all;
-  Totals cup;
+  ResultTotals all;
+  ResultTotals cup;
   for (const auto& [date, matches] :
        controller.getGame()->getCalendar().getFullCalendar())
   {
@@ -696,42 +750,12 @@ void logResultRealism(const GameController& controller,
     {
       if (!match.isPlayed() || match.getMatchType() == MatchType::FRIENDLY)
         continue;
-      Totals& totals = match.getMatchType() == MatchType::CUP ? cup : all;
-      const int home = match.getHomeScore();
-      const int away = match.getAwayScore();
-      ++totals.matches;
-      totals.goals += home + away;
-      if (home > away) ++totals.home;
-      if (home == away) ++totals.draws;
-      if (home < away) ++totals.away;
-      if (home + away == 0) ++totals.goalless;
-      totals.max_goals = std::max(totals.max_goals, home + away);
-      ++totals.scores[std::format("{}-{}", home, away)];
+      ResultTotals& totals = match.getMatchType() == MatchType::CUP ? cup : all;
+      addResult(totals, match.getHomeScore(), match.getAwayScore());
     }
   }
-  const auto describe = [&log, &stage](const char* name, const Totals& totals)
-  {
-    if (totals.matches == 0) return;
-    const double count = totals.matches;
-    std::vector<std::pair<int, std::string>> common;
-    for (const auto& [score, times] : totals.scores)
-      common.emplace_back(times, score);
-    std::ranges::sort(common, std::greater<>());
-    std::string top;
-    for (size_t index = 0; index < std::min<size_t>(6, common.size()); ++index)
-      top += std::format("{} ({:.1f}%) ", common[index].second,
-                         100.0 * common[index].first / count);
-    log.line(
-        "- {} results ({}): {} matches, {:.2f} goals/match, home {:.1f}% "
-        "draw {:.1f}% away {:.1f}%, 0-0 {:.1f}%, max goals {}, most "
-        "common: {}",
-        name, stage, totals.matches, totals.goals / count,
-        100.0 * totals.home / count, 100.0 * totals.draws / count,
-        100.0 * totals.away / count, 100.0 * totals.goalless / count,
-        totals.max_goals, top);
-  };
-  describe("League", all);
-  describe("Cup", cup);
+  describeResults("League", all, stage, log);
+  describeResults("Cup", cup, stage, log);
 }
 
 void logTable(const GameController& controller, LeagueID league,
@@ -1029,6 +1053,204 @@ std::optional<ImVec2> findMatchControl(Tester& player, const char* label)
   return found != nullptr ? std::optional<ImVec2>(found->point) : std::nullopt;
 }
 
+namespace
+{
+/** Presses Resume at a break; false when play could not restart. */
+bool resumeAfterBreak(Tester& player, MatchScene& match,
+                      const MatchEngine& engine, MatchControls& controls)
+{
+  // The half-time talk opens first (and an unanswered pre-match talk
+  // lapses): the manager closes it, then resumes.
+  dismissMatchDialogs(player);
+  if (!controls.first_slot)
+    controls.first_slot = findMatchControl(player, LOC("MATCH_RESUME"));
+  EXPECT_TRUE(controls.first_slot.has_value())
+      << "Resume button not found at a break";
+  if (!controls.first_slot) return false;
+  player.click(*controls.first_slot);
+  player.frames(1);
+  EXPECT_FALSE(Bridge::paused(match))
+      << "Resume did not restart play (state "
+      << std::to_underlying(engine.getState()) << ", minute "
+      << engine.getMatchTimeMinutes() << ", popup open " << anyPopupOpen()
+      << ")";
+  return !Bridge::paused(match);
+}
+
+/** Runs the live match, resuming at breaks, until @p minute. */
+void runUntil(Tester& player, MatchScene& match, const MatchEngine& engine,
+              MatchControls& controls, float minute)
+{
+  const auto begun = Clock::now();
+  while (!Bridge::finished(match) && engine.getMatchTimeMinutes() < minute &&
+         Clock::now() - begun < std::chrono::seconds(60))
+  {
+    if (Bridge::paused(match) &&
+        !resumeAfterBreak(player, match, engine, controls))
+      break;
+    Bridge::update(player.view, 0.1f);
+  }
+}
+
+/** Updates the live match until half-time, with a step limit. */
+void runToHalfTime(Tester& player, const MatchScene& match,
+                   const MatchEngine& engine)
+{
+  int guard = 0;
+  while (!Bridge::finished(match) && engine.getState() != MatchState::HALF_TIME)
+  {
+    if (guard++ >= 20000) break;
+    Bridge::update(player.view, 0.1f);
+  }
+}
+
+/** Presentation shots at set minutes of the showcase match. */
+void shootShowcase(Tester& player, MatchScene& match, const MatchEngine& engine,
+                   MatchControls& controls)
+{
+  runUntil(player, match, engine, controls, 28.0f);
+  player.frame();
+  player.shot("j31_match_2d_28min");
+  Bridge::showSubstitutions(match, true);
+  Bridge::setPaused(match, true);
+  player.frames(3);
+  player.shot("j32_match_substitutions");
+  Bridge::showSubstitutions(match, false);
+  Bridge::setPaused(match, false);
+  player.frames(2);
+  Bridge::setView(match, MatchViewMode::BROADCAST_3D);
+  player.frames(3);
+  player.shot("j33_match_3d_broadcast");
+  player.measure("match 3D broadcast");
+  runUntil(player, match, engine, controls, 40.0f);
+  Bridge::setCamera(match, MatchCameraMode::TACTICAL);
+  player.frames(3);
+  player.shot("j34_match_3d_tactical");
+  Bridge::setCamera(match, MatchCameraMode::END);
+  player.frames(3);
+  player.shot("j35_match_3d_end");
+  Bridge::setCamera(match, MatchCameraMode::PLAYER_FOLLOW);
+  Bridge::showNames(match, true);
+  player.frames(3);
+  player.shot("j36_match_3d_follow_names");
+  Bridge::showNames(match, false);
+  Bridge::setCamera(match, MatchCameraMode::BROADCAST);
+  runToHalfTime(player, match, engine);
+  player.frames(2);
+  player.shot("j37_match_half_time");
+  runUntil(player, match, engine, controls, 70.0f);
+  Bridge::setView(match, MatchViewMode::PITCH_2D);
+  player.frames(2);
+  player.shot("j38_match_2d_70min");
+}
+
+/**
+ * Plays to full time, fills @p result and presses Finish; false when the
+ * button is missing.
+ */
+bool playToFullTime(Tester& player, MatchScene& match,
+                    const MatchEngine& engine, MatchControls& controls,
+                    bool showcase, LiveMatchResult& result)
+{
+  Bridge::setPlayback(match, MatchSceneTuning::Controls::SPEED_STEPS.back(),
+                      true);
+  if (showcase) shootShowcase(player, match, engine, controls);
+  runUntil(player, match, engine, controls, 1000.0f);
+  EXPECT_TRUE(Bridge::finished(match)) << "match never reached full time";
+  player.frames(2);
+  if (showcase) player.shot("j39_match_full_time");
+
+  result.home_goals = engine.getHomeScore();
+  result.away_goals = engine.getAwayScore();
+  const MatchStats& stats = engine.getStats();
+  result.summary = std::format(
+      "shots {}-{} (on target {}-{}), xG {:.2f}-{:.2f}, possession "
+      "{:.0f}-{:.0f}%, passes {}/{} - {}/{}, events {}",
+      stats.homeShots, stats.awayShots, stats.homeOnTarget, stats.awayOnTarget,
+      stats.homeShotXG, stats.awayShotXG, stats.homePossession,
+      stats.awayPossession, stats.homePassesCompleted,
+      stats.homePassesAttempted, stats.awayPassesCompleted,
+      stats.awayPassesAttempted, engine.getEvents().size());
+
+  // The real Finish button of the match controls.
+  player.step = "finish match";
+  if (!controls.first_slot)
+    controls.first_slot = findMatchControl(player, LOC("MATCH_FINISH"));
+  EXPECT_TRUE(controls.first_slot.has_value()) << "Finish button not found";
+  if (!controls.first_slot) return false;
+  player.click(*controls.first_slot);
+  player.frames(2);
+  return true;
+}
+
+/** Quick result right after kick-off; false when the button is missing. */
+bool takeQuickResult(Tester& player, MatchScene& match, MatchControls& controls)
+{
+  // The pre-match talk opens at kick-off: skipped, then Quick result.
+  player.step = "quick result";
+  Bridge::setPaused(match, true);
+  dismissMatchDialogs(player);
+  if (!controls.quick_result)
+    controls.quick_result = findMatchControl(player, LOC("MATCH_QUICK_RESULT"));
+  EXPECT_TRUE(controls.quick_result.has_value())
+      << "Quick result button not found";
+  if (!controls.quick_result) return false;
+  // The scene closes by itself once the result is in: nothing of it is
+  // touched after this click.
+  player.click(*controls.quick_result);
+  return true;
+}
+
+/** PLAY MATCH must have opened the match scene. */
+void expectMatchOpened(const Tester& player, const MatchScene* match,
+                       const std::string& label, SceneID before, bool advancing)
+{
+  const GameController& controller = player.controller;
+  const auto next = controller.getNextManagedFixture();
+  EXPECT_NE(match, nullptr)
+      << "PLAY MATCH did not open the match: label '" << label
+      << "', scene before " << static_cast<int>(std::to_underlying(before))
+      << " after " << static_cast<int>(std::to_underlying(player.activeId()))
+      << ", advancing " << advancing << ", overlays "
+      << player.view.getOverlayDepth() << ", next fixture "
+      << (next ? dateText(next->date) : std::string("none")) << " type "
+      << (next ? static_cast<int>(std::to_underlying(next->type)) : -1)
+      << ", today " << dateText(controller.getCurrentDate());
+}
+
+/** Lineup gate: an injured or suspended player blocks kick-off. */
+void passLineupGate(Tester& player, LiveMatchResult& result)
+{
+  ++result.gates;
+  if (static bool gateShot = false; !gateShot)
+  {
+    player.shot("j30_match_lineup_gate");
+    gateShot = true;
+  }
+  player.step = "lineup gate auto-fix";
+  const auto gateItems = player.discover();
+  player.clickLabel(gateItems, LOC("MATCH_LINEUP_AUTOFIX"));
+  player.frames(2);
+}
+
+/** The score a Quick result recorded in the calendar. */
+void readQuickResult(const GameController& controller,
+                     const GameDateValue& date, TeamID home, TeamID away,
+                     LiveMatchResult& result)
+{
+  const Match* played =
+      controller.getGame()->getCalendar().findMatch(date, home, away);
+  EXPECT_TRUE(played != nullptr && played->isPlayed())
+      << "Quick result did not record the match";
+  if (played != nullptr)
+  {
+    result.home_goals = played->getHomeScore();
+    result.away_goals = played->getAwayScore();
+  }
+  result.summary = "quick result";
+}
+}  // namespace
+
 /**
  * Plays one managed match through MatchScene with the real match controls:
  * Resume at every break and Finish at full time, or Quick result right
@@ -1050,32 +1272,13 @@ LiveMatchResult playLiveMatch(Tester& player, MatchPlay mode,
   hub->requestContinue();
   player.frames(2);
   auto* match = dynamic_cast<MatchScene*>(player.active());
-  const auto next = controller.getNextManagedFixture();
-  EXPECT_NE(match, nullptr)
-      << "PLAY MATCH did not open the match: label '" << label
-      << "', scene before " << static_cast<int>(std::to_underlying(before))
-      << " after " << static_cast<int>(std::to_underlying(player.activeId()))
-      << ", advancing " << advancing << ", overlays "
-      << player.view.getOverlayDepth() << ", next fixture "
-      << (next ? dateText(next->date) : std::string("none")) << " type "
-      << (next ? static_cast<int>(std::to_underlying(next->type)) : -1)
-      << ", today " << dateText(controller.getCurrentDate());
+  expectMatchOpened(player, match, label, before, advancing);
   if (match == nullptr) return result;
   if (Bridge::engine(*match) == nullptr)
   {
-    // Lineup gate: an injured or suspended player blocks kick-off.
-    ++result.gates;
-    if (static bool gateShot = false; !gateShot)
-    {
-      player.shot("j30_match_lineup_gate");
-      gateShot = true;
-    }
-    player.step = "lineup gate auto-fix";
-    const auto gateItems = player.discover();
-    player.clickLabel(gateItems, LOC("MATCH_LINEUP_AUTOFIX"));
-    player.frames(2);
+    passLineupGate(player, result);
   }
-  MatchEngine* engine = Bridge::engine(*match);
+  const MatchEngine* engine = Bridge::engine(*match);
   EXPECT_NE(engine, nullptr) << "match did not start";
   if (engine == nullptr) return result;
   const GameDateValue matchDate = controller.getCurrentDate();
@@ -1096,127 +1299,11 @@ LiveMatchResult playLiveMatch(Tester& player, MatchPlay mode,
   const auto simulateStart = Clock::now();
   if (mode == MatchPlay::QUICK)
   {
-    // The pre-match talk opens at kick-off: skipped, then Quick result.
-    player.step = "quick result";
-    Bridge::setPaused(*match, true);
-    dismissMatchDialogs(player);
-    if (!controls.quick_result)
-      controls.quick_result =
-          findMatchControl(player, LOC("MATCH_QUICK_RESULT"));
-    EXPECT_TRUE(controls.quick_result.has_value())
-        << "Quick result button not found";
-    if (!controls.quick_result) return result;
-    // The scene closes by itself once the result is in: nothing of it is
-    // touched after this click.
-    player.click(*controls.quick_result);
-    match = nullptr;
-    engine = nullptr;
+    if (!takeQuickResult(player, *match, controls)) return result;
   }
-  else
+  else if (!playToFullTime(player, *match, *engine, controls, showcase, result))
   {
-    Bridge::setPlayback(*match, MatchSceneTuning::Controls::SPEED_STEPS.back(),
-                        true);
-    // The match stops at half-time (and the other breaks) until the manager
-    // presses Resume, like a real user does here.
-    const auto resumeAfterBreak = [&]
-    {
-      // The half-time talk opens first (and an unanswered pre-match talk
-      // lapses): the manager closes it, then resumes.
-      dismissMatchDialogs(player);
-      if (!controls.first_slot)
-        controls.first_slot = findMatchControl(player, LOC("MATCH_RESUME"));
-      EXPECT_TRUE(controls.first_slot.has_value())
-          << "Resume button not found at a break";
-      if (!controls.first_slot) return false;
-      player.click(*controls.first_slot);
-      player.frames(1);
-      EXPECT_FALSE(Bridge::paused(*match))
-          << "Resume did not restart play (state "
-          << std::to_underlying(engine->getState()) << ", minute "
-          << engine->getMatchTimeMinutes() << ", popup open " << anyPopupOpen()
-          << ")";
-      return !Bridge::paused(*match);
-    };
-    const auto runUntil = [&](float minute)
-    {
-      const auto begun = Clock::now();
-      while (!Bridge::finished(*match) &&
-             engine->getMatchTimeMinutes() < minute &&
-             Clock::now() - begun < std::chrono::seconds(60))
-      {
-        if (Bridge::paused(*match) && !resumeAfterBreak()) break;
-        Bridge::update(player.view, 0.1f);
-      }
-    };
-
-    if (showcase)
-    {
-      runUntil(28.0f);
-      player.frame();
-      player.shot("j31_match_2d_28min");
-      Bridge::showSubstitutions(*match, true);
-      Bridge::setPaused(*match, true);
-      player.frames(3);
-      player.shot("j32_match_substitutions");
-      Bridge::showSubstitutions(*match, false);
-      Bridge::setPaused(*match, false);
-      player.frames(2);
-      Bridge::setView(*match, MatchViewMode::BROADCAST_3D);
-      player.frames(3);
-      player.shot("j33_match_3d_broadcast");
-      player.measure("match 3D broadcast");
-      runUntil(40.0f);
-      Bridge::setCamera(*match, MatchCameraMode::TACTICAL);
-      player.frames(3);
-      player.shot("j34_match_3d_tactical");
-      Bridge::setCamera(*match, MatchCameraMode::END);
-      player.frames(3);
-      player.shot("j35_match_3d_end");
-      Bridge::setCamera(*match, MatchCameraMode::PLAYER_FOLLOW);
-      Bridge::showNames(*match, true);
-      player.frames(3);
-      player.shot("j36_match_3d_follow_names");
-      Bridge::showNames(*match, false);
-      Bridge::setCamera(*match, MatchCameraMode::BROADCAST);
-      int guard = 0;
-      while (!Bridge::finished(*match) &&
-             engine->getState() != MatchState::HALF_TIME)
-      {
-        if (guard++ >= 20000) break;
-        Bridge::update(player.view, 0.1f);
-      }
-      player.frames(2);
-      player.shot("j37_match_half_time");
-      runUntil(70.0f);
-      Bridge::setView(*match, MatchViewMode::PITCH_2D);
-      player.frames(2);
-      player.shot("j38_match_2d_70min");
-    }
-    runUntil(1000.0f);
-    EXPECT_TRUE(Bridge::finished(*match)) << "match never reached full time";
-    player.frames(2);
-    if (showcase) player.shot("j39_match_full_time");
-
-    result.home_goals = engine->getHomeScore();
-    result.away_goals = engine->getAwayScore();
-    const MatchStats& stats = engine->getStats();
-    result.summary = std::format(
-        "shots {}-{} (on target {}-{}), xG {:.2f}-{:.2f}, possession "
-        "{:.0f}-{:.0f}%, passes {}/{} - {}/{}, events {}",
-        stats.homeShots, stats.awayShots, stats.homeOnTarget,
-        stats.awayOnTarget, stats.homeShotXG, stats.awayShotXG,
-        stats.homePossession, stats.awayPossession, stats.homePassesCompleted,
-        stats.homePassesAttempted, stats.awayPassesCompleted,
-        stats.awayPassesAttempted, engine->getEvents().size());
-
-    // The real Finish button of the match controls.
-    player.step = "finish match";
-    if (!controls.first_slot)
-      controls.first_slot = findMatchControl(player, LOC("MATCH_FINISH"));
-    EXPECT_TRUE(controls.first_slot.has_value()) << "Finish button not found";
-    if (!controls.first_slot) return result;
-    player.click(*controls.first_slot);
-    player.frames(2);
+    return result;
   }
   // Finish (or the quick result) returns to the hub, which simulates the
   // rest of the day on its Continue worker and then shows the match report.
@@ -1233,16 +1320,7 @@ LiveMatchResult playLiveMatch(Tester& player, MatchPlay mode,
   if (showcase) player.shot("j39_match_report_after_finish");
   if (mode == MatchPlay::QUICK)
   {
-    const Match* played = controller.getGame()->getCalendar().findMatch(
-        matchDate, homeId, awayId);
-    EXPECT_TRUE(played != nullptr && played->isPlayed())
-        << "Quick result did not record the match";
-    if (played != nullptr)
-    {
-      result.home_goals = played->getHomeScore();
-      result.away_goals = played->getAwayScore();
-    }
-    result.summary = "quick result";
+    readQuickResult(controller, matchDate, homeId, awayId, result);
   }
   player.step = "close match report";
   player.key(ImGuiKey_Escape);
@@ -1254,6 +1332,137 @@ LiveMatchResult playLiveMatch(Tester& player, MatchPlay mode,
   result.played = player.activeId() == SceneID::GAME_MENU;
   return result;
 }
+
+namespace
+{
+/** Offers 85% of the demanded wage, then the demand; true when signed. */
+bool negotiateContract(Tester& player, GameController& controller, Report& log,
+                       PlayerID playerId,
+                       TransferNegotiation::ContractKind kind)
+{
+  const auto demand = controller.getPlayerDemand(playerId, kind);
+  log.line("  - player demands wage {}/wk, {}-{} years, bonus {}",
+           demand.weekly_wage, demand.min_years, demand.max_years,
+           demand.signing_bonus);
+  openSection(player, NavSection::TRANSFERS);
+  if (auto* market = dynamic_cast<TransferMarketScene*>(player.active()))
+  {
+    Bridge::openContractDialog(*market, playerId);
+    player.frames(3);
+    player.shot("j42_transfer_contract_dialog");
+    player.key(ImGuiKey_Escape);
+  }
+  TransferNegotiation::ContractOffer offer;
+  offer.weekly_wage = demand.weekly_wage * 85 / 100;
+  offer.years = std::clamp<uint8_t>(3, demand.min_years, demand.max_years);
+  offer.signing_bonus = demand.signing_bonus / 2;
+  auto talk = controller.proposeContract(playerId, offer);
+  log.line(
+      "  - contract 85% wage: accepted {} completed {} over budget "
+      "{} rounds left {}",
+      talk.response.accepted, talk.completed, talk.over_budget,
+      talk.rounds_left);
+  if (!talk.completed)
+  {
+    offer.weekly_wage = demand.weekly_wage;
+    offer.signing_bonus = demand.signing_bonus;
+    talk = controller.proposeContract(playerId, offer);
+    log.line(
+        "  - contract at demand: accepted {} completed {} over "
+        "budget {}",
+        talk.response.accepted, talk.completed, talk.over_budget);
+  }
+  return talk.completed;
+}
+
+/** One Continue through the hub; returns the days it advanced. */
+int continueThroughGui(Tester& player, const GameController& controller,
+                       MainGameScene& hub, int& busyShots,
+                       std::vector<double>& perDay, Report& metrics)
+{
+  player.step = "continue";
+  const GameDateValue from = controller.getCurrentDate();
+  const auto start = Clock::now();
+  hub.requestContinue();
+  player.frame();
+  // Until the days are simulated, counting the frames before the worker
+  // starts (the hub first closes screens and captures its backdrop).
+  while (hub.isContinuing() && Clock::now() - start < LOAD_DEADLINE)
+  {
+    if (busyShots == 0)
+    {
+      player.shot("j29_continue_busy");
+      ++busyShots;
+    }
+    player.frame();
+  }
+  EXPECT_FALSE(hub.isContinuing()) << "Continue never finished";
+  player.frames(2);
+  const double wall = millisecondsSince(start);
+  const int days = dayNumber(controller.getCurrentDate()) - dayNumber(from);
+  if (days > 0) perDay.push_back(wall / days);
+  metrics.line("| {} | {} | {} | {:.0f} | {:.1f} |", dateText(from),
+               dateText(controller.getCurrentDate()), days, wall,
+               days > 0 ? wall / days : 0.0);
+  return days;
+}
+
+/** Checks the fixture of @p date against the result and logs it. */
+void logManagedMatch(const GameController& controller, TeamID managedId,
+                     const LiveMatchResult& result, const GameDateValue& date,
+                     Report& log)
+{
+  for (const Match& match : controller.getTeamFixtures(managedId))
+  {
+    if (!(match.getDate() == date)) continue;
+    const auto home = controller.getTeamById(match.getHomeTeamId());
+    const auto away = controller.getTeamById(match.getAwayTeamId());
+    const auto report = controller.getMatchReport(date, match.getHomeTeamId(),
+                                                  match.getAwayTeamId());
+    EXPECT_TRUE(match.isPlayed());
+    EXPECT_EQ(match.getHomeScore(), result.home_goals);
+    EXPECT_EQ(match.getAwayScore(), result.away_goals);
+    log.line(
+        "- {} [{}] {} {}-{} {} | live: {} | report: {} players, {} "
+        "events, attendance {}, home shots {}",
+        dateText(date),
+        static_cast<int>(std::to_underlying(match.getMatchType())),
+        home ? home->get().getName() : "?", match.getHomeScore(),
+        match.getAwayScore(), away ? away->get().getName() : "?",
+        result.summary, report ? report->players.size() : 0,
+        report ? report->events.size() : 0, report ? report->attendance : 0,
+        report ? report->home_stats.shots : 0);
+    return;
+  }
+}
+
+void repickLineup(GameController& controller, TeamID managedId)
+{
+  // Weekly: keep a legal XI like a player would before each match.
+  const auto unavailable = controller.getUnavailableLineupPlayers(managedId);
+  if (!unavailable.empty())
+  {
+    Team& club = controller.getManagedTeam()->get();
+    std::vector<const Player*> squad;
+    for (const auto& ref : controller.getPlayersForTeam(managedId))
+      if (std::ranges::find(unavailable, ref.get().getId()) ==
+          unavailable.end())
+        squad.push_back(&ref.get());
+    Formation::autoPick(club.getLineup(), Formation::PRESETS[1], squad,
+                        controller.getStatsConfig());
+  }
+}
+
+/** The widget's label without digits. */
+std::string widgetKind(const std::string& label)
+{
+  std::string kind;
+  for (const char character : label)
+    if (!std::isdigit(static_cast<unsigned char>(character)))
+      kind.push_back(character);
+  return kind;
+}
+}  // namespace
 
 TEST_F(PlaytestJourney, NewCareerThroughTheGui)
 {
@@ -1603,43 +1812,8 @@ TEST_F(PlaytestJourney, NewCareerThroughTheGui)
       const auto kind = controller.getContractTalkKind(target->player_id);
       EXPECT_TRUE(kind.has_value()) << "accepted fee must open contract talks";
       if (kind)
-      {
-        const auto demand =
-            controller.getPlayerDemand(target->player_id, *kind);
-        log.line("  - player demands wage {}/wk, {}-{} years, bonus {}",
-                 demand.weekly_wage, demand.min_years, demand.max_years,
-                 demand.signing_bonus);
-        openSection(player, NavSection::TRANSFERS);
-        if (auto* market = dynamic_cast<TransferMarketScene*>(player.active()))
-        {
-          Bridge::openContractDialog(*market, target->player_id);
-          player.frames(3);
-          player.shot("j42_transfer_contract_dialog");
-          player.key(ImGuiKey_Escape);
-        }
-        TransferNegotiation::ContractOffer offer;
-        offer.weekly_wage = demand.weekly_wage * 85 / 100;
-        offer.years =
-            std::clamp<uint8_t>(3, demand.min_years, demand.max_years);
-        offer.signing_bonus = demand.signing_bonus / 2;
-        auto talk = controller.proposeContract(target->player_id, offer);
-        log.line(
-            "  - contract 85% wage: accepted {} completed {} over budget "
-            "{} rounds left {}",
-            talk.response.accepted, talk.completed, talk.over_budget,
-            talk.rounds_left);
-        if (!talk.completed)
-        {
-          offer.weekly_wage = demand.weekly_wage;
-          offer.signing_bonus = demand.signing_bonus;
-          talk = controller.proposeContract(target->player_id, offer);
-          log.line(
-              "  - contract at demand: accepted {} completed {} over "
-              "budget {}",
-              talk.response.accepted, talk.completed, talk.over_budget);
-        }
-        signedPlayer = talk.completed;
-      }
+        signedPlayer = negotiateContract(player, controller, log,
+                                         target->player_id, *kind);
     }
     if (signedPlayer)
     {
@@ -1699,31 +1873,8 @@ TEST_F(PlaytestJourney, NewCareerThroughTheGui)
   int busyShots = 0;
   const auto guiContinue = [&]()
   {
-    player.step = "continue";
-    const GameDateValue from = controller.getCurrentDate();
-    const auto start = Clock::now();
-    hub->requestContinue();
-    player.frame();
-    // Until the days are simulated, counting the frames before the worker
-    // starts (the hub first closes screens and captures its backdrop).
-    while (hub->isContinuing() && Clock::now() - start < LOAD_DEADLINE)
-    {
-      if (busyShots == 0)
-      {
-        player.shot("j29_continue_busy");
-        ++busyShots;
-      }
-      player.frame();
-    }
-    EXPECT_FALSE(hub->isContinuing()) << "Continue never finished";
-    player.frames(2);
-    const double wall = millisecondsSince(start);
-    const int days = dayNumber(controller.getCurrentDate()) - dayNumber(from);
-    if (days > 0) perDay.push_back(wall / days);
-    metrics.line("| {} | {} | {} | {:.0f} | {:.1f} |", dateText(from),
-                 dateText(controller.getCurrentDate()), days, wall,
-                 days > 0 ? wall / days : 0.0);
-    return days;
+    return continueThroughGui(player, controller, *hub, busyShots, perDay,
+                              metrics);
   };
 
   const auto isMatchDay = [&]()
@@ -1741,30 +1892,7 @@ TEST_F(PlaytestJourney, NewCareerThroughTheGui)
   log.line("\n## Managed matches\n");
   const auto recordMatch =
       [&](const LiveMatchResult& result, const GameDateValue& date)
-  {
-    for (const Match& match : controller.getTeamFixtures(managedId))
-    {
-      if (!(match.getDate() == date)) continue;
-      const auto home = controller.getTeamById(match.getHomeTeamId());
-      const auto away = controller.getTeamById(match.getAwayTeamId());
-      const auto report = controller.getMatchReport(date, match.getHomeTeamId(),
-                                                    match.getAwayTeamId());
-      EXPECT_TRUE(match.isPlayed());
-      EXPECT_EQ(match.getHomeScore(), result.home_goals);
-      EXPECT_EQ(match.getAwayScore(), result.away_goals);
-      log.line(
-          "- {} [{}] {} {}-{} {} | live: {} | report: {} players, {} "
-          "events, attendance {}, home shots {}",
-          dateText(date),
-          static_cast<int>(std::to_underlying(match.getMatchType())),
-          home ? home->get().getName() : "?", match.getHomeScore(),
-          match.getAwayScore(), away ? away->get().getName() : "?",
-          result.summary, report ? report->players.size() : 0,
-          report ? report->events.size() : 0, report ? report->attendance : 0,
-          report ? report->home_stats.shots : 0);
-      return;
-    }
-  };
+  { logManagedMatch(controller, managedId, result, date, log); };
 
   GameDateValue firstMatchDate = controller.getCurrentDate();
   auto firstResult = playLiveMatch(player, MatchPlay::SHOWCASE, matchControls);
@@ -1821,28 +1949,31 @@ TEST_F(PlaytestJourney, NewCareerThroughTheGui)
   std::vector<double> liveSimulationMs;
   std::vector<double> quickMs;
   bool monthShot = false;
+  const auto playMatchDay = [&]()
+  {
+    const GameDateValue date = controller.getCurrentDate();
+    const bool live = liveMatches < 2;
+    const auto result = playLiveMatch(
+        player, live ? MatchPlay::LIVE : MatchPlay::QUICK, matchControls);
+    if (!result.played) return false;
+    (live ? liveSimulationMs : quickMs).push_back(result.simulate_ms);
+    ++(live ? liveMatches : quickMatches);
+    if (result.gates > 0)
+      log.line("- {}: lineup gate blocked kick-off (auto-fix used)",
+               dateText(date));
+    recordMatch(result, date);
+    return true;
+  };
+  const auto continueDays = [&]()
+  {
+    if (guiContinue() > 0) return true;
+    log.line("- Continue advanced 0 days on {}",
+             dateText(controller.getCurrentDate()));
+    return false;
+  };
   while (dayNumber(controller.getCurrentDate()) - startDay < GUI_MONTHS_DAYS)
   {
-    if (isMatchDay())
-    {
-      const GameDateValue date = controller.getCurrentDate();
-      const bool live = liveMatches < 2;
-      const auto result = playLiveMatch(
-          player, live ? MatchPlay::LIVE : MatchPlay::QUICK, matchControls);
-      if (!result.played) break;
-      (live ? liveSimulationMs : quickMs).push_back(result.simulate_ms);
-      ++(live ? liveMatches : quickMatches);
-      if (result.gates > 0)
-        log.line("- {}: lineup gate blocked kick-off (auto-fix used)",
-                 dateText(date));
-      recordMatch(result, date);
-    }
-    else if (guiContinue() <= 0)
-    {
-      log.line("- Continue advanced 0 days on {}",
-               dateText(controller.getCurrentDate()));
-      break;
-    }
+    if (!(isMatchDay() ? playMatchDay() : continueDays())) break;
     if (!monthShot && dayNumber(controller.getCurrentDate()) - startDay >= 30)
     {
       monthShot = true;
@@ -1909,20 +2040,7 @@ TEST_F(PlaytestJourney, NewCareerThroughTheGui)
     ++simulatedDays;
     if (simulatedDays % 7 == 0)
     {
-      // Weekly: keep a legal XI like a player would before each match.
-      const auto unavailable =
-          controller.getUnavailableLineupPlayers(managedId);
-      if (!unavailable.empty())
-      {
-        Team& club = controller.getManagedTeam()->get();
-        std::vector<const Player*> squad;
-        for (const auto& ref : controller.getPlayersForTeam(managedId))
-          if (std::ranges::find(unavailable, ref.get().getId()) ==
-              unavailable.end())
-            squad.push_back(&ref.get());
-        Formation::autoPick(club.getLineup(), Formation::PRESETS[1], squad,
-                            controller.getStatsConfig());
-      }
+      repickLineup(controller, managedId);
     }
     if (dayNumber(controller.getCurrentDate()) % 45 == 0)
       checkWorld(controller, "season " + dateText(controller.getCurrentDate()),
@@ -2100,7 +2218,7 @@ TEST_F(PlaytestJourney, EveryWidgetDoesSomething)
                      []() { ImGui::ClosePopupToLevel(0, true); });
   };
 
-  std::set<std::string> tested;
+  std::set<std::string, std::less<>> tested;
   int deadTotal = 0;
   int clickedTotal = 0;
   const auto start = Clock::now();
@@ -2145,10 +2263,7 @@ TEST_F(PlaytestJourney, EveryWidgetDoesSomething)
     {
       const Item& item = *itemPointer;
       // One click per kind of widget: row buttons differ only in digits.
-      std::string kind;
-      for (const char character : item.label)
-        if (!std::isdigit(static_cast<unsigned char>(character)))
-          kind.push_back(character);
+      const std::string kind = widgetKind(item.label);
       if (const bool shell = item.label.contains("##sidebar") ||
                              item.label.contains("##topbar");
           shell && section != NavSection::HOME)

@@ -120,10 +120,9 @@ Team createCalibrationTeam(TeamID id, float rating,
 {
   Team team(id, 1, std::format("Calibration {}", id), 50'000'000, {},
             Strategy{}, Lineup{});
-  static constexpr std::array ROLES = {
-      PlayerRole::GK, PlayerRole::LB, PlayerRole::CB, PlayerRole::CB,
-      PlayerRole::RB, PlayerRole::LM, PlayerRole::CM, PlayerRole::CM,
-      PlayerRole::RM, PlayerRole::ST, PlayerRole::ST};
+  using enum PlayerRole;
+  static constexpr std::array ROLES = {GK, LB, CB, CB, RB, LM,
+                                       CM, CM, RM, ST, ST};
   static constexpr std::array<Vector2F, 11> POSITIONS = {{{0.04f, 0.50f},
                                                           {0.20f, 0.12f},
                                                           {0.20f, 0.38f},
@@ -135,9 +134,7 @@ Team createCalibrationTeam(TeamID id, float rating,
                                                           {0.43f, 0.88f},
                                                           {0.78f, 0.38f},
                                                           {0.78f, 0.62f}}};
-  static constexpr std::array BENCH = {
-      PlayerRole::GK, PlayerRole::CB, PlayerRole::RB, PlayerRole::CM,
-      PlayerRole::LM, PlayerRole::ST, PlayerRole::ST};
+  static constexpr std::array BENCH = {GK, CB, RB, CM, LM, ST, ST};
 
   const auto makePlayer = [&](std::uint32_t index, PlayerRole role)
   {
@@ -381,34 +378,27 @@ CalibrationTotals runCalibration(const Team& home, const Team& away,
   return totals;
 }
 
-void report(const char* label, const CalibrationTotals& t)
+void printResults(const char* label, const CalibrationTotals& t)
+{
+  std::print(
+      "[calibration] {} matches={} goals/match={:.2f} (home {:.2f} away "
+      "{:.2f}) home/draw/away={:.1f}/{:.1f}/{:.1f}% 0-0={:.1f}%\n",
+      label, t.matches, t.perMatch(t.homeGoals + t.awayGoals),
+      t.perMatch(t.homeGoals), t.perMatch(t.awayGoals),
+      100.0 * t.perMatch(t.homeWins), 100.0 * t.perMatch(t.draws),
+      100.0 * t.perMatch(t.awayWins), 100.0 * t.perMatch(t.goallessDraws));
+}
+
+void printShooting(const char* label, const CalibrationTotals& t)
 {
   const int goals = t.homeGoals + t.awayGoals;
-  const double firstHalfDistance =
-      t.fullMatchDistance - t.fullMatchSecondHalfDistance;
-  std::printf(
-      "[calibration] %s matches=%d goals/match=%.2f (home %.2f away %.2f) "
-      "home/draw/away=%.1f/%.1f/%.1f%% 0-0=%.1f%%\n"
-      "[calibration] %s shots/team=%.2f onTarget/team=%.2f insideBox=%.0f%% "
-      "headed=%.0f%% setPiece=%.0f%% conversion=%.1f%% "
-      "onTargetConversion=%.1f%% "
-      "xG/shot=%.3f goals/xG=%.2f headedGoals=%.0f%% setPieceGoals=%.0f%% "
-      "penaltyConversion=%.0f%% ownGoals=%d\n"
-      "[calibration] %s fouls/team=%.2f yellows/match=%.2f reds/match=%.3f "
-      "penalties/match=%.3f advantage=%.0f%% corners/team=%.2f "
-      "offsides/team=%.2f injuries/team=%.3f tackles/team=%.1f\n"
-      "[calibration] %s passes/team=%.0f passCompletion=%.1f%% "
-      "possessionSpread=%.1f subs/team=%.2f subMinute=%.1f maxSubs=%d "
-      "maxWindows=%d added=%.2f+%.2f\n"
-      "[calibration] %s fullMatchDistance=%.0fm (1st %.0f / 2nd %.0f) "
-      "perMinuteDrop=%.1f%% condition=%.2f (min %.2f) rating mean=%.2f [%.1f, "
-      "%.1f] "
-      "goalStatMismatches=%d ms/match=%.2f\n",
-      label, t.matches, t.perMatch(goals), t.perMatch(t.homeGoals),
-      t.perMatch(t.awayGoals), 100.0 * t.perMatch(t.homeWins),
-      100.0 * t.perMatch(t.draws), 100.0 * t.perMatch(t.awayWins),
-      100.0 * t.perMatch(t.goallessDraws), label, t.perTeam(t.shots),
-      t.perTeam(t.onTarget),
+  std::print(
+      "[calibration] {} shots/team={:.2f} onTarget/team={:.2f} "
+      "insideBox={:.0f}% headed={:.0f}% setPiece={:.0f}% conversion={:.1f}% "
+      "onTargetConversion={:.1f}% xG/shot={:.3f} goals/xG={:.2f} "
+      "headedGoals={:.0f}% setPieceGoals={:.0f}% penaltyConversion={:.0f}% "
+      "ownGoals={}\n",
+      label, t.perTeam(t.shots), t.perTeam(t.onTarget),
       t.shots > 0 ? 100.0 * t.shotsInsideBox / t.shots : 0.0,
       t.shots > 0 ? 100.0 * t.headedShots / t.shots : 0.0,
       t.shots > 0 ? 100.0 * t.setPieceShots / t.shots : 0.0,
@@ -417,11 +407,29 @@ void report(const char* label, const CalibrationTotals& t)
       t.shots > 0 ? t.xg / t.shots : 0.0, t.xg > 0.0 ? goals / t.xg : 0.0,
       goals > 0 ? 100.0 * t.headedGoals / goals : 0.0,
       goals > 0 ? 100.0 * t.setPieceGoals / goals : 0.0,
-      t.penalties > 0 ? 100.0 * t.penaltyGoals / t.penalties : 0.0, t.ownGoals,
+      t.penalties > 0 ? 100.0 * t.penaltyGoals / t.penalties : 0.0, t.ownGoals);
+}
+
+void printDiscipline(const char* label, const CalibrationTotals& t)
+{
+  std::print(
+      "[calibration] {} fouls/team={:.2f} yellows/match={:.2f} "
+      "reds/match={:.3f} penalties/match={:.3f} advantage={:.0f}% "
+      "corners/team={:.2f} offsides/team={:.2f} injuries/team={:.3f} "
+      "tackles/team={:.1f}\n",
       label, t.perTeam(t.fouls), t.perMatch(t.yellows), t.perMatch(t.reds),
       t.perMatch(t.penalties),
       t.fouls > 0 ? 100.0 * t.advantages / t.fouls : 0.0, t.perTeam(t.corners),
-      t.perTeam(t.offsides), t.perTeam(t.injuries), t.perTeam(t.tackleAttempts),
+      t.perTeam(t.offsides), t.perTeam(t.injuries),
+      t.perTeam(t.tackleAttempts));
+}
+
+void printPassing(const char* label, const CalibrationTotals& t)
+{
+  std::print(
+      "[calibration] {} passes/team={:.0f} passCompletion={:.1f}% "
+      "possessionSpread={:.1f} subs/team={:.2f} subMinute={:.1f} maxSubs={} "
+      "maxWindows={} added={:.2f}+{:.2f}\n",
       label, t.perTeam(t.passesAttempted),
       t.passesAttempted > 0 ? 100.0 * t.passesCompleted / t.passesAttempted
                             : 0.0,
@@ -429,61 +437,95 @@ void report(const char* label, const CalibrationTotals& t)
       t.perTeam(t.substitutions),
       t.substitutions > 0 ? t.substitutionMinuteSum / t.substitutions : 0.0,
       t.maxSubstitutions, t.maxWindows, t.perMatch(t.addedFirstHalf),
-      t.perMatch(t.addedSecondHalf), label,
+      t.perMatch(t.addedSecondHalf));
+}
+
+/** Percentage drop of a per-minute work rate after the break. */
+double perMinuteDrop(const CalibrationTotals& t, double firstHalf,
+                     double secondHalf)
+{
+  if (!(t.secondHalfMinutes > 0.0 && firstHalf > 0.0)) return 0.0;
+  return 100.0 * (1.0 - (secondHalf / t.secondHalfMinutes) /
+                            (firstHalf / t.firstHalfMinutes));
+}
+
+void printDistance(const char* label, const CalibrationTotals& t)
+{
+  const double firstHalfDistance =
+      t.fullMatchDistance - t.fullMatchSecondHalfDistance;
+  std::print(
+      "[calibration] {} fullMatchDistance={:.0f}m (1st {:.0f} / 2nd {:.0f}) "
+      "perMinuteDrop={:.1f}% condition={:.2f} (min {:.2f}) rating "
+      "mean={:.2f} [{:.1f}, {:.1f}] goalStatMismatches={} ms/match={:.2f}\n",
+      label,
       t.fullMatchPlayers > 0 ? t.fullMatchDistance / t.fullMatchPlayers : 0.0,
       t.fullMatchPlayers > 0 ? firstHalfDistance / t.fullMatchPlayers : 0.0,
       t.fullMatchPlayers > 0
           ? t.fullMatchSecondHalfDistance / t.fullMatchPlayers
           : 0.0,
-      t.secondHalfMinutes > 0.0 && firstHalfDistance > 0.0
-          ? 100.0 *
-                (1.0 - (t.fullMatchSecondHalfDistance / t.secondHalfMinutes) /
-                           (firstHalfDistance / t.firstHalfMinutes))
-          : 0.0,
+      perMinuteDrop(t, firstHalfDistance, t.fullMatchSecondHalfDistance),
       t.fullMatchPlayers > 0 ? t.fullMatchCondition / t.fullMatchPlayers : 0.0,
       t.minimumCondition,
       t.ratedPlayers > 0 ? t.ratingSum / t.ratedPlayers : 0.0, t.minimumRating,
       t.maximumRating, t.statGoalMismatches,
       t.matches > 0 ? 1000.0 * t.seconds / t.matches : 0.0);
+}
+
+void printIntensity(const char* label, const CalibrationTotals& t)
+{
   const double players = t.fullMatchPlayers > 0 ? t.fullMatchPlayers : 1.0;
   const double firstHalfHighIntensity =
       t.fullMatchHighIntensity - t.fullMatchSecondHalfHighIntensity;
-  std::printf(
-      "[calibration] %s highIntensity=%.0fm (1st %.0f / 2nd %.0f, per-minute "
-      "drop %.1f%%) sprintDistance=%.0fm sprints=%.1f topSpeed=%.2fm/s "
-      "matchSeconds=%.0f\n",
+  std::print(
+      "[calibration] {} highIntensity={:.0f}m (1st {:.0f} / 2nd {:.0f}, "
+      "per-minute drop {:.1f}%) sprintDistance={:.0f}m sprints={:.1f} "
+      "topSpeed={:.2f}m/s matchSeconds={:.0f}\n",
       label, t.fullMatchHighIntensity / players,
       firstHalfHighIntensity / players,
       t.fullMatchSecondHalfHighIntensity / players,
-      t.secondHalfMinutes > 0.0 && firstHalfHighIntensity > 0.0
-          ? 100.0 * (1.0 - (t.fullMatchSecondHalfHighIntensity /
-                            t.secondHalfMinutes) /
-                               (firstHalfHighIntensity / t.firstHalfMinutes))
-          : 0.0,
+      perMinuteDrop(t, firstHalfHighIntensity,
+                    t.fullMatchSecondHalfHighIntensity),
       t.fullMatchSprintDistance / players, t.fullMatchSprints / players,
       t.fullMatchTopSpeed / players,
       t.matches > 0 ? t.matchSeconds / t.matches : 0.0);
-  std::printf(
-      "[calibration] %s ballInPlay=%.1f min crosses/team=%.2f "
-      "interceptions/team=%.2f clearances/team=%.2f events/match:",
+}
+
+void printEvents(const char* label, const CalibrationTotals& t)
+{
+  std::print(
+      "[calibration] {} ballInPlay={:.1f} min crosses/team={:.2f} "
+      "interceptions/team={:.2f} clearances/team={:.2f} events/match:",
       label, t.matches > 0 ? t.ballInPlay / t.matches : 0.0,
       t.perTeam(t.crosses), t.perTeam(t.interceptions),
       t.perTeam(t.clearances));
   for (const auto& [type, count] : t.eventCounts)
   {
-    std::printf(" %s=%.2f", std::string(matchEventTypeName(type)).c_str(),
-                t.perMatch(count));
+    std::print(" {}={:.2f}", matchEventTypeName(type), t.perMatch(count));
   }
-  std::printf("\n");
+  std::print("\n");
+}
+
+void printGoalsByRole(const char* label, const CalibrationTotals& t)
+{
   const int scored = t.forwardGoals + t.midfieldGoals + t.defenderGoals;
-  if (scored > 0)
-  {
-    std::printf(
-        "[calibration] %s goals by role: forwards=%.1f%% midfield=%.1f%% "
-        "defence=%.1f%%\n",
-        label, 100.0 * t.forwardGoals / scored,
-        100.0 * t.midfieldGoals / scored, 100.0 * t.defenderGoals / scored);
-  }
+  if (scored <= 0) return;
+  std::print(
+      "[calibration] {} goals by role: forwards={:.1f}% midfield={:.1f}% "
+      "defence={:.1f}%\n",
+      label, 100.0 * t.forwardGoals / scored, 100.0 * t.midfieldGoals / scored,
+      100.0 * t.defenderGoals / scored);
+}
+
+void report(const char* label, const CalibrationTotals& t)
+{
+  printResults(label, t);
+  printShooting(label, t);
+  printDiscipline(label, t);
+  printPassing(label, t);
+  printDistance(label, t);
+  printIntensity(label, t);
+  printEvents(label, t);
+  printGoalsByRole(label, t);
 }
 }  // namespace
 
@@ -775,9 +817,9 @@ TEST(MatchEngineCalibration, LeagueSeasonProducesARealisticTable)
   const double champion = static_cast<double>(championTotal) / SEASONS;
   const double bottom = static_cast<double>(bottomTotal) / SEASONS;
   const double topScorer = static_cast<double>(topScorerTotal) / SEASONS;
-  std::printf(
-      "[season mean] home/draw/away=%.1f/%.1f/%.1f%% "
-      "champion=%.1f bottom=%.1f topScorer=%.1f\n",
+  std::print(
+      "[season mean] home/draw/away={:.1f}/{:.1f}/{:.1f}% "
+      "champion={:.1f} bottom={:.1f} topScorer={:.1f}\n",
       100.0 * homeWins / matches, 100.0 * draws / matches,
       100.0 * awayWins / matches, champion, bottom, topScorer);
   EXPECT_GE(homeWins / matches, 0.40);

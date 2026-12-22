@@ -15,6 +15,7 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <type_traits>
 #include <variant>
 
 #include "gui/render/match_renderer_2d.h"
@@ -47,7 +48,7 @@ constexpr float VIEWPORT_CENTRE = 0.5F;
 
 std::string clock(float minute)
 {
-  const int seconds =
+  const auto seconds =
       static_cast<int>(std::floor(std::max(0.0F, minute) * 60.0F));
   return std::format("{:02}:{:02}", seconds / SECONDS_PER_MINUTE,
                      seconds % SECONDS_PER_MINUTE);
@@ -55,21 +56,22 @@ std::string clock(float minute)
 
 ImU32 phaseColor(TeamPhase phase)
 {
+  using enum TeamPhase;
   switch (phase)
   {
-    case TeamPhase::POSSESSION:
+    case POSSESSION:
       return IM_COL32(60, 160, 90, 255);
-    case TeamPhase::FINAL_THIRD:
+    case FINAL_THIRD:
       return IM_COL32(110, 220, 120, 255);
-    case TeamPhase::ATTACKING_TRANSITION:
+    case ATTACKING_TRANSITION:
       return IM_COL32(170, 210, 90, 255);
-    case TeamPhase::DEFENSIVE_BLOCK:
+    case DEFENSIVE_BLOCK:
       return IM_COL32(70, 110, 170, 255);
-    case TeamPhase::DEFENSIVE_TRANSITION:
+    case DEFENSIVE_TRANSITION:
       return IM_COL32(220, 140, 60, 255);
-    case TeamPhase::SET_PIECE:
+    case SET_PIECE:
       return IM_COL32(140, 100, 180, 255);
-    case TeamPhase::STOPPAGE:
+    case STOPPAGE:
       return IM_COL32(70, 70, 75, 255);
   }
   return IM_COL32(70, 70, 75, 255);
@@ -77,18 +79,19 @@ ImU32 phaseColor(TeamPhase phase)
 
 bool shownOnTimeline(MatchEventType type)
 {
+  using enum MatchEventType;
   switch (type)
   {
-    case MatchEventType::GOAL:
-    case MatchEventType::OWN_GOAL:
-    case MatchEventType::SHOT:
-    case MatchEventType::YELLOW_CARD:
-    case MatchEventType::SECOND_YELLOW:
-    case MatchEventType::RED_CARD:
-    case MatchEventType::SUBSTITUTION:
-    case MatchEventType::PENALTY:
-    case MatchEventType::HALF_TIME:
-    case MatchEventType::FULL_TIME:
+    case GOAL:
+    case OWN_GOAL:
+    case SHOT:
+    case YELLOW_CARD:
+    case SECOND_YELLOW:
+    case RED_CARD:
+    case SUBSTITUTION:
+    case PENALTY:
+    case HALF_TIME:
+    case FULL_TIME:
       return true;
     default:
       return false;
@@ -151,7 +154,7 @@ void MatchReview::step(const SandboxRecorder& recorder, std::int64_t ticks,
   const std::uint64_t forward = std::min<std::uint64_t>(
       static_cast<std::uint64_t>(ticks), end > now ? end - now : 0);
   if (const auto diverged = MatchRewind::stepForward(recorder, *shown, forward);
-      diverged && !divergedAt)
+      diverged.has_value() && !divergedAt.has_value())
   {
     divergedAt = diverged;
   }
@@ -175,24 +178,27 @@ void MatchReview::refreshTimeline(const SandboxRecorder& recorder)
   for (; timelineEntries < entries.size(); ++timelineEntries)
   {
     const auto& entry = entries[timelineEntries];
-    if (const auto* change =
-            std::get_if<SandboxRecorder::PhaseChange>(&entry.payload))
-    {
-      (change->homeTeam ? homePhases : awayPhases)
-          .push_back({.tick = entry.tick, .phase = change->to});
-    }
-    else if (const auto* event =
-                 std::get_if<SandboxRecorder::EventEntry>(&entry.payload))
-    {
-      const MatchEvent& matchEvent = recorder.events()[event->index];
-      if (shownOnTimeline(matchEvent.type))
-      {
-        markers.push_back({.tick = entry.tick,
-                           .type = matchEvent.type,
-                           .homeTeam = matchEvent.isHomeTeam,
-                           .event = event->index});
-      }
-    }
+    std::visit(
+        [this, &recorder, &entry]<typename T>(const T& payload)
+        {
+          if constexpr (std::is_same_v<T, SandboxRecorder::PhaseChange>)
+          {
+            (payload.homeTeam ? homePhases : awayPhases)
+                .push_back({.tick = entry.tick, .phase = payload.to});
+          }
+          else if constexpr (std::is_same_v<T, SandboxRecorder::EventEntry>)
+          {
+            const MatchEvent& matchEvent = recorder.events()[payload.index];
+            if (shownOnTimeline(matchEvent.type))
+            {
+              markers.push_back({.tick = entry.tick,
+                                 .type = matchEvent.type,
+                                 .homeTeam = matchEvent.isHomeTeam,
+                                 .event = payload.index});
+            }
+          }
+        },
+        entry.payload);
   }
 }
 
@@ -218,7 +224,7 @@ void MatchReview::renderPanel(const SandboxRecorder& recorder,
     UI::text("{}  ·  tick {:d}", clock(shown->getMatchTimeMinutes()).c_str(),
              static_cast<unsigned long long>(shown->getSimulatedSteps()));
 
-    if (divergedAt)
+    if (divergedAt.has_value())
     {
       UI::textColoured(Theme::palette().negative,
                        "Rebuild differs from the match from tick {:d}: "
@@ -267,21 +273,22 @@ struct MarkerStyle
 
 MarkerStyle markerStyleOf(MatchEventType type)
 {
+  using enum MatchEventType;
   switch (type)
   {
-    case MatchEventType::GOAL:
-    case MatchEventType::OWN_GOAL:
+    case GOAL:
+    case OWN_GOAL:
       return {.color = IM_COL32(255, 255, 255, 255), .fullHeight = true};
-    case MatchEventType::SHOT:
+    case SHOT:
       return {.color = IM_COL32(150, 150, 160, 255), .fullHeight = false};
-    case MatchEventType::YELLOW_CARD:
-    case MatchEventType::SECOND_YELLOW:
+    case YELLOW_CARD:
+    case SECOND_YELLOW:
       return {.color = IM_COL32(245, 200, 40, 255), .fullHeight = false};
-    case MatchEventType::RED_CARD:
+    case RED_CARD:
       return {.color = IM_COL32(220, 50, 50, 255), .fullHeight = false};
-    case MatchEventType::SUBSTITUTION:
+    case SUBSTITUTION:
       return {.color = IM_COL32(80, 200, 220, 255), .fullHeight = false};
-    case MatchEventType::PENALTY:
+    case PENALTY:
       return {.color = IM_COL32(255, 130, 200, 255), .fullHeight = false};
     default:
       return {.color = IM_COL32(120, 120, 130, 255), .fullHeight = true};
@@ -542,8 +549,8 @@ void MatchReview::renderTransport(const SandboxRecorder& recorder,
   }
   SandboxAnalysisUI::next(TRANSPORT_SLOT_WIDTH);
   ImGui::SetNextItemWidth(SPEED_COMBO_WIDTH * Theme::scale());
-  const std::string speedLabel = std::format("{:g}x", playSpeed);
-  if (SandboxPageUI::beginCombo("##speed", speedLabel.c_str()))
+  if (const std::string speedLabel = std::format("{:g}x", playSpeed);
+      SandboxPageUI::beginCombo("##speed", speedLabel.c_str()))
   {
     for (const float speed : SPEEDS)
     {

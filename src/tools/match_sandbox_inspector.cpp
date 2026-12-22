@@ -12,7 +12,9 @@
 #include <cmath>
 #include <format>
 #include <numbers>
+#include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 
 #include "gui/render/imatch_renderer.h"
@@ -64,7 +66,7 @@ constexpr float SECONDS_PER_TICK = MatchTuning::Timing::FIXED_STEP_SECONDS;
 /** A decision this recent (ticks) still shows its pass options. */
 constexpr std::uint64_t PASS_OPTION_TICKS = 30;
 constexpr std::size_t INTENTS =
-    static_cast<std::size_t>(PlayerIntent::GOALKEEP) + 1;
+    static_cast<std::size_t>(std::to_underlying(PlayerIntent::GOALKEEP)) + 1;
 
 float metres(PitchPoint from, PitchPoint to)
 {
@@ -82,28 +84,29 @@ std::size_t side(bool homeTeam) { return homeTeam ? 0 : 1; }
  */
 ImU32 intentColor(PlayerIntent intent)
 {
+  using enum PlayerIntent;
   switch (intent)
   {
-    case PlayerIntent::RUN_IN_BEHIND:
-    case PlayerIntent::ATTACK_BOX:
-    case PlayerIntent::OVERLAP:
+    case RUN_IN_BEHIND:
+    case ATTACK_BOX:
+    case OVERLAP:
       return IM_COL32(255, 160, 50, 255);
-    case PlayerIntent::PRESS_BALL:
-    case PlayerIntent::COVER_PRESS:
-    case PlayerIntent::CLAIM_LOOSE_BALL:
-    case PlayerIntent::BLOCK_PASSING_LANE:
+    case PRESS_BALL:
+    case COVER_PRESS:
+    case CLAIM_LOOSE_BALL:
+    case BLOCK_PASSING_LANE:
       return IM_COL32(235, 70, 70, 255);
-    case PlayerIntent::OFFER_SUPPORT:
-    case PlayerIntent::RECEIVE_PASS:
-    case PlayerIntent::CARRY_BALL:
+    case OFFER_SUPPORT:
+    case RECEIVE_PASS:
+    case CARRY_BALL:
       return IM_COL32(90, 210, 110, 255);
-    case PlayerIntent::MARK_OPPONENT:
+    case MARK_OPPONENT:
       return IM_COL32(110, 150, 240, 255);
-    case PlayerIntent::RECOVER_SHAPE:
+    case RECOVER_SHAPE:
       return IM_COL32(200, 200, 90, 255);
-    case PlayerIntent::GOALKEEP:
+    case GOALKEEP:
       return IM_COL32(200, 120, 220, 255);
-    case PlayerIntent::HOLD_SHAPE:
+    case HOLD_SHAPE:
       return IM_COL32(150, 150, 160, 255);
   }
   return IM_COL32(150, 150, 160, 255);
@@ -112,33 +115,34 @@ ImU32 intentColor(PlayerIntent intent)
 /** Two-character tag of a job on the pitch. */
 const char* jobTag(Job job)
 {
+  using enum SandboxRecorder::Job;
   switch (job)
   {
-    case Job::NONE:
+    case NONE:
       return "";
-    case Job::PRESSER_1:
+    case PRESSER_1:
       return "B1";
-    case Job::PRESSER_2:
+    case PRESSER_2:
       return "B2";
-    case Job::RUNNER_1:
+    case RUNNER_1:
       return "R1";
-    case Job::RUNNER_2:
+    case RUNNER_2:
       return "R2";
-    case Job::RUNNER_3:
+    case RUNNER_3:
       return "R3";
-    case Job::MIDFIELD_ARRIVAL:
+    case MIDFIELD_ARRIVAL:
       return "LA";
-    case Job::FAR_POST:
+    case FAR_POST:
       return "FP";
-    case Job::OVERLAP:
+    case OVERLAP:
       return "OV";
-    case Job::SUPPORTER_1:
+    case SUPPORTER_1:
       return "S1";
-    case Job::SUPPORTER_2:
+    case SUPPORTER_2:
       return "S2";
-    case Job::SUPPORTER_3:
+    case SUPPORTER_3:
       return "S3";
-    case Job::COVER_OUTLET:
+    case COVER_OUTLET:
       return "CO";
   }
   return "";
@@ -158,7 +162,7 @@ const MatchPlayer* findSlot(const MatchEngine& engine, PlayerID id)
 
 std::string clock(float minute)
 {
-  const int total = static_cast<int>(std::floor(
+  const auto total = static_cast<int>(std::floor(
       std::max(0.0F, minute) * static_cast<float>(SECONDS_PER_MINUTE)));
   return std::format("{:02}:{:02}", total / SECONDS_PER_MINUTE,
                      total % SECONDS_PER_MINUTE);
@@ -180,6 +184,15 @@ const char* possessionTag(PlayerID id, const PossessionSnapshot& possession)
   }
   return nullptr;
 }
+
+/** Builds one visitor from a lambda per alternative. */
+template <typename... Handlers>
+struct Overloaded : Handlers...
+{
+  using Handlers::operator()...;
+};
+template <typename... Handlers>
+Overloaded(Handlers...) -> Overloaded<Handlers...>;
 
 struct PassArrowStyle
 {
@@ -227,21 +240,20 @@ void DebugInspector::refresh(const SandboxRecorder& recorder,
   for (; index < entries.size() && entries[index].tick <= tick; ++index)
   {
     const auto& entry = entries[index];
-    if (const auto* change = std::get_if<Recorder::JobChange>(&entry.payload))
-    {
-      const auto job = static_cast<std::size_t>(change->job);
-      asOf.jobs.at(side(change->homeTeam)).at(job) = change->player;
-      asOf.scores.at(side(change->homeTeam)).at(job) = change->score;
-    }
-    else if (const auto* phase =
-                 std::get_if<Recorder::PhaseChange>(&entry.payload))
-    {
-      asOf.phaseSince.at(side(phase->homeTeam)) = entry.tick;
-    }
-    else if (std::holds_alternative<MatchDecisionRecord>(entry.payload))
-    {
-      asOf.lastDecision = index;
-    }
+    std::visit(
+        Overloaded{
+            [this](const Recorder::JobChange& change)
+            {
+              const auto job =
+                  static_cast<std::size_t>(std::to_underlying(change.job));
+              asOf.jobs.at(side(change.homeTeam)).at(job) = change.player;
+              asOf.scores.at(side(change.homeTeam)).at(job) = change.score;
+            },
+            [this, &entry](const Recorder::PhaseChange& phase)
+            { asOf.phaseSince.at(side(phase.homeTeam)) = entry.tick; },
+            [this, index](const MatchDecisionRecord&)
+            { asOf.lastDecision = index; }, [](const auto&) {}},
+        entry.payload);
   }
   asOf.prefix = index;
 }
@@ -537,8 +549,8 @@ std::string movementText(const MatchEngine& engine, const MatchPlayer& slot)
 {
   const float speedNow = std::hypot(slot.velocity.x, slot.velocity.y);
   std::string bands;
-  for (const MovementMode mode : {MovementMode::WALK, MovementMode::JOG,
-                                  MovementMode::RUN, MovementMode::SPRINT})
+  using enum MovementMode;
+  for (const MovementMode mode : {WALK, JOG, RUN, SPRINT})
   {
     bands +=
         std::format("{}{} ≤{:.2f}", bands.empty() ? "" : " · ",
@@ -597,7 +609,7 @@ std::string stateText(const MatchEngine& engine, const MatchPlayer& slot,
                       PlayerID inspected, PlayerID owner)
 {
   std::string text;
-  const auto flag = [&text](bool on, const std::string& what)
+  const auto flag = [&text](bool on, std::string_view what)
   {
     if (!on)
     {
@@ -696,10 +708,10 @@ PlayerID DebugInspector::followedOrSelected(const MatchEngine& engine)
         "player switches this off.");
   }
   ImGui::SameLine();
-  const PlayerID owner = (engine.getPossessionAttachment() != nullptr)
-                             ? engine.getPossessionAttachment()->getId()
-                             : 0;
-  if (follow_ball && owner != 0)
+  if (const PlayerID owner = (engine.getPossessionAttachment() != nullptr)
+                                 ? engine.getPossessionAttachment()->getId()
+                                 : 0;
+      follow_ball && owner != 0)
   {
     followed = owner;
   }
@@ -742,9 +754,9 @@ void DebugInspector::renderPlayerNow(const MatchEngine& engine,
                                      const MatchPlayer& slot,
                                      PlayerID inspected) const
 {
-  constexpr ImGuiTableFlags flags =
-      ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerH;
-  if (!ImGui::BeginTable("##now", 2, flags))
+  if (constexpr ImGuiTableFlags flags =
+          ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_BordersInnerH;
+      !ImGui::BeginTable("##now", 2, flags))
   {
     return;
   }
@@ -806,15 +818,14 @@ void DebugInspector::renderRecentEvents(const SandboxRecorder& recorder,
                                         PlayerID inspected) const
 {
   int shown = 0;
-  for (std::size_t index = asOf.prefix; index > 0 && shown < RECENT_EVENT_LIMIT;
-       --index)
+  for (std::size_t index = asOf.prefix; index > 0; --index)
   {
     const auto& entry = recorder.entries()[index - 1];
-    const bool wanted =
-        std::holds_alternative<MatchDecisionRecord>(entry.payload) ||
-        std::holds_alternative<MatchActionRecord>(entry.payload) ||
-        std::holds_alternative<Recorder::PossessionChange>(entry.payload);
-    if (!wanted)
+    if (const bool wanted =
+            std::holds_alternative<MatchDecisionRecord>(entry.payload) ||
+            std::holds_alternative<MatchActionRecord>(entry.payload) ||
+            std::holds_alternative<Recorder::PossessionChange>(entry.payload);
+        !wanted)
     {
       continue;
     }
@@ -828,6 +839,10 @@ void DebugInspector::renderRecentEvents(const SandboxRecorder& recorder,
     ImGui::SameLine();
     SandboxText::wrappedText(described.detail.c_str());
     ++shown;
+    if (shown == RECENT_EVENT_LIMIT)
+    {
+      break;
+    }
   }
   if (shown == 0)
   {
@@ -922,10 +937,10 @@ void DebugInspector::renderReferee(const SandboxRecorder& recorder,
   }
 
   ImGui::SeparatorText("Calls");
-  constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg |
-                                    ImGuiTableFlags_ScrollY |
-                                    ImGuiTableFlags_SizingStretchProp;
-  if (!ImGui::BeginTable("##calls", 3, flags, ImVec2(0.0F, 0.0F)))
+  if (constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg |
+                                        ImGuiTableFlags_ScrollY |
+                                        ImGuiTableFlags_SizingStretchProp;
+      !ImGui::BeginTable("##calls", 3, flags, ImVec2(0.0F, 0.0F)))
   {
     return;
   }
@@ -944,30 +959,31 @@ void DebugInspector::renderReferee(const SandboxRecorder& recorder,
     const char* call = nullptr;
     if (const auto* event = std::get_if<Recorder::EventEntry>(&entry.payload))
     {
+      using enum MatchEventType;
       switch (recorder.events()[event->index].type)
       {
-        case MatchEventType::FOUL:
+        case FOUL:
           call = "Foul";
           break;
-        case MatchEventType::ADVANTAGE:
+        case ADVANTAGE:
           call = "Advantage";
           break;
-        case MatchEventType::YELLOW_CARD:
+        case YELLOW_CARD:
           call = "Yellow card";
           break;
-        case MatchEventType::SECOND_YELLOW:
+        case SECOND_YELLOW:
           call = "Second yellow";
           break;
-        case MatchEventType::RED_CARD:
+        case RED_CARD:
           call = "Red card";
           break;
-        case MatchEventType::OFFSIDE:
+        case OFFSIDE:
           call = "Offside";
           break;
-        case MatchEventType::PENALTY:
+        case PENALTY:
           call = "Penalty";
           break;
-        case MatchEventType::ADDED_TIME:
+        case ADDED_TIME:
           call = "Added time";
           break;
         default:
@@ -1030,53 +1046,57 @@ void DebugInspector::refreshSummary(const SandboxRecorder& recorder)
   for (std::size_t index = 0; index < asOf.prefix; ++index)
   {
     const auto& entry = recorder.entries()[index];
-    if (const auto* decision = std::get_if<MatchDecisionRecord>(&entry.payload))
-    {
-      PlayerTotals& player = totalsOf(decision->player, decision->homeTeam);
-      ++player.decisions;
-      ++player.chosen.at(static_cast<std::size_t>(decision->chosen));
-      if (decision->chosen != decision->chosenWithoutNoise)
-      {
-        ++player.noiseFlips;
-      }
-    }
-    else if (const auto* action =
-                 std::get_if<MatchActionRecord>(&entry.payload))
-    {
-      ++totalsOf(action->player, action->homeTeam).actions;
-    }
-    else if (const auto* change =
-                 std::get_if<Recorder::IntentChange>(&entry.payload))
-    {
-      PlayerTotals& player = totalsOf(change->player, change->homeTeam);
-      ++player.intentChanges;
-      Current& current = intents[change->player];
-      player.intentTicks.at(static_cast<std::size_t>(current.intent)) +=
-          entry.tick - current.since;
-      current = {.intent = change->to, .since = entry.tick};
-    }
-    else if (const auto* phase =
-                 std::get_if<Recorder::PhaseChange>(&entry.payload))
-    {
-      const std::size_t team = side(phase->homeTeam);
-      phaseTicks.at(team).at(static_cast<std::size_t>(phases.at(team))) +=
-          entry.tick - phaseStart.at(team);
-      phases.at(team) = phase->to;
-      phaseStart.at(team) = entry.tick;
-    }
+    std::visit(
+        Overloaded{
+            [&totalsOf](const MatchDecisionRecord& decision)
+            {
+              PlayerTotals& player =
+                  totalsOf(decision.player, decision.homeTeam);
+              ++player.decisions;
+              ++player.chosen.at(static_cast<std::size_t>(
+                  std::to_underlying(decision.chosen)));
+              if (decision.chosen != decision.chosenWithoutNoise)
+              {
+                ++player.noiseFlips;
+              }
+            },
+            [&totalsOf](const MatchActionRecord& action)
+            { ++totalsOf(action.player, action.homeTeam).actions; },
+            [&totalsOf, &intents, &entry](const Recorder::IntentChange& change)
+            {
+              PlayerTotals& player = totalsOf(change.player, change.homeTeam);
+              ++player.intentChanges;
+              Current& current = intents[change.player];
+              player.intentTicks.at(static_cast<std::size_t>(std::to_underlying(
+                  current.intent))) += entry.tick - current.since;
+              current = {.intent = change.to, .since = entry.tick};
+            },
+            [this, &phases, &phaseStart,
+             &entry](const Recorder::PhaseChange& phase)
+            {
+              const std::size_t team = side(phase.homeTeam);
+              phaseTicks.at(team).at(static_cast<std::size_t>(
+                  std::to_underlying(phases.at(team)))) +=
+                  entry.tick - phaseStart.at(team);
+              phases.at(team) = phase.to;
+              phaseStart.at(team) = entry.tick;
+            },
+            [](const auto&) {}},
+        entry.payload);
   }
   // The intents and phases still running at the moment shown.
-  for (auto& [player, current] : intents)
+  for (const auto& [player, current] : intents)
   {
     if (const auto found = slots.find(player); found != slots.end())
     {
       totals[found->second].intentTicks.at(static_cast<std::size_t>(
-          current.intent)) += asOf.tick - current.since;
+          std::to_underlying(current.intent))) += asOf.tick - current.since;
     }
   }
   for (std::size_t team = 0; team < 2; ++team)
   {
-    phaseTicks.at(team).at(static_cast<std::size_t>(phases.at(team))) +=
+    phaseTicks.at(team).at(
+        static_cast<std::size_t>(std::to_underlying(phases.at(team)))) +=
         asOf.tick - phaseStart.at(team);
   }
   std::ranges::sort(totals,
@@ -1123,10 +1143,10 @@ void DebugInspector::renderSummary(const SandboxRecorder& recorder,
   }
 
   ImGui::SeparatorText("Players");
-  constexpr ImGuiTableFlags flags =
-      ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
-      ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp;
-  if (!ImGui::BeginTable("##summary", SUMMARY_TABLE_COLUMNS, flags,
+  if (constexpr ImGuiTableFlags flags =
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
+          ImGuiTableFlags_BordersInnerV | ImGuiTableFlags_SizingStretchProp;
+      !ImGui::BeginTable("##summary", SUMMARY_TABLE_COLUMNS, flags,
                          ImVec2(0.0F, 0.0F)))
   {
     return;
@@ -1163,8 +1183,8 @@ void DebugInspector::renderSummary(const SandboxRecorder& recorder,
       const auto share = [&player](ScenarioAction action)
       {
         return 100.0F *
-               static_cast<float>(
-                   player.chosen.at(static_cast<std::size_t>(action))) /
+               static_cast<float>(player.chosen.at(
+                   static_cast<std::size_t>(std::to_underlying(action)))) /
                static_cast<float>(player.decisions);
       };
       ImGui::TextUnformatted(
@@ -1290,8 +1310,8 @@ void DebugInspector::drawPlayerOverlay(ImDrawList* drawList,
   const float scale = Theme::scale();
   const PlayerID id = slot.player->getId();
   const bool isSelected = id == selected;
-  ImVec2 target;
-  if (show_targets && projectOnPitch(renderer, slot.tacticalTarget, target))
+  if (ImVec2 target;
+      show_targets && projectOnPitch(renderer, slot.tacticalTarget, target))
   {
     const ImU32 color = intentColor(slot.intent);
     drawList->AddLine(at, target, color,
@@ -1299,8 +1319,8 @@ void DebugInspector::drawPlayerOverlay(ImDrawList* drawList,
     drawList->AddCircle(target, TARGET_RADIUS * scale, color, 0,
                         OVERLAY_STROKE * scale);
   }
-  const char* tag = show_jobs ? jobTag(jobOf(id, slot.isHomeTeam)) : "";
-  if (*tag != '\0')
+  if (const char* tag = show_jobs ? jobTag(jobOf(id, slot.isHomeTeam)) : "";
+      *tag != '\0')
   {
     const ImVec2 textAt(at.x + (7.0F * scale), at.y - (16.0F * scale));
     const ImVec2 size = ImGui::CalcTextSize(tag);
@@ -1324,7 +1344,7 @@ void DebugInspector::drawPassOptions(const SandboxRecorder& recorder,
                                      const IMatchRenderer& renderer,
                                      ImDrawList* drawList) const
 {
-  if (!show_pass_options || !asOf.lastDecision)
+  if (!show_pass_options || !asOf.lastDecision.has_value())
   {
     return;
   }
@@ -1378,8 +1398,8 @@ void DebugInspector::drawOverlays(const SandboxRecorder& recorder,
     {
       continue;
     }
-    const float distance = std::hypot(mouse.x - at.x, mouse.y - at.y);
-    if (distance < nearestDistance)
+    if (const float distance = std::hypot(mouse.x - at.x, mouse.y - at.y);
+        distance < nearestDistance)
     {
       nearestDistance = distance;
       nearest = slot.player->getId();

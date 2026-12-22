@@ -21,6 +21,7 @@
 #include <nlohmann/json.hpp>
 #include <span>
 #include <stdexcept>
+#include <utility>
 #include <variant>
 
 #include "controller/game_controller.h"
@@ -81,14 +82,14 @@ json toJson(const MatchCommandRecord& command)
   }
   return {
       {"step", command.step},
-      {"type", static_cast<int>(command.type)},
+      {"type", static_cast<int>(std::to_underlying(command.type))},
       {"home", command.homeTeam},
       {"strategy", SandboxJson::toJson(command.strategy)},
-      {"shout", static_cast<int>(command.shout)},
+      {"shout", static_cast<int>(std::to_underlying(command.shout))},
       {"formation", formation},
       {"player", command.player},
       {"incoming", command.incoming},
-      {"slot", command.slot ? json(*command.slot) : json(nullptr)},
+      {"slot", command.slot.has_value() ? json(*command.slot) : json(nullptr)},
       {"talk_half", command.talkHalf},
       {"talk_modifier", command.talkModifier},
       {"target", command.target ? json{command.target->x, command.target->y}
@@ -97,30 +98,34 @@ json toJson(const MatchCommandRecord& command)
       {"route", route},
       {"apex_offset", command.apexOffset},
       {"outward_room", command.outwardRoom},
-      {"facing", command.facing ? json(*command.facing) : json(nullptr)},
+      {"facing",
+       command.facing.has_value() ? json(*command.facing) : json(nullptr)},
       {"at_speed", command.atSpeed},
       {"feed_velocity", json{command.feedVelocity.x, command.feedVelocity.y}},
       {"feed_lift", command.feedLift},
-      {"pass_style", static_cast<int>(command.passStyle)},
+      {"pass_style", static_cast<int>(std::to_underlying(command.passStyle))},
       {"pass_spin", command.passSpin
                         ? json{command.passSpin->side, command.passSpin->top}
                         : json(nullptr)},
-      {"pass_arrival",
-       command.passArrival ? json(*command.passArrival) : json(nullptr)},
+      {"pass_arrival", command.passArrival.has_value()
+                           ? json(*command.passArrival)
+                           : json(nullptr)},
       {"pass_first_time", command.passFirstTime},
       {"shot_aim", command.shotAim
                        ? json{command.shotAim->x, command.shotAim->y}
                        : json(nullptr)},
-      {"shot_power",
-       command.shotPower ? json(*command.shotPower) : json(nullptr)},
+      {"shot_power", command.shotPower.has_value() ? json(*command.shotPower)
+                                                   : json(nullptr)},
       {"shot_first_time", command.shotFirstTime},
-      {"shot_technique", command.shotTechnique
-                             ? json(static_cast<int>(*command.shotTechnique))
-                             : json(nullptr)},
-      {"header_aim", static_cast<int>(command.headerAim)},
+      {"shot_technique",
+       command.shotTechnique
+           ? json(static_cast<int>(std::to_underlying(*command.shotTechnique)))
+           : json(nullptr)},
+      {"header_aim", static_cast<int>(std::to_underlying(command.headerAim))},
       {"header_known_early", command.headerKnownEarly},
       {"keep_urgency", command.keepUrgency},
-      {"tackle_intent", static_cast<int>(command.tackleIntent)}};
+      {"tackle_intent",
+       static_cast<int>(std::to_underlying(command.tackleIntent))}};
 }
 
 MatchCommandRecord commandFromJson(const json& value)
@@ -223,16 +228,18 @@ MatchCommandRecord commandFromJson(const json& value)
 json toJson(const MatchInputRecord& record)
 {
   const MatchPlayerInput& input = record.input;
-  return {record.step,  record.player,    input.moveX,
-          input.moveY,  input.sprint,     static_cast<int>(input.action),
-          input.aimX,   input.aimY,       input.power,
-          input.jockey, input.passAssist, record.playHalfMinutes};
+  return {record.step,      record.player,
+          input.moveX,      input.moveY,
+          input.sprint,     static_cast<int>(std::to_underlying(input.action)),
+          input.aimX,       input.aimY,
+          input.power,      input.jockey,
+          input.passAssist, record.playHalfMinutes};
 }
 
 MatchInputRecord inputFromJson(const json& value)
 {
   // Field order in the packed recording format (version 4).
-  enum Field : std::uint8_t
+  enum class Field : std::uint8_t
   {
     STEP,
     PLAYER,
@@ -247,20 +254,23 @@ MatchInputRecord inputFromJson(const json& value)
     PASS_ASSIST,
     PLAY_HALF_MINUTES
   };
+  using enum Field;
+  const auto field = [&value](Field index) -> const json&
+  { return value.at(std::to_underlying(index)); };
   MatchInputRecord record;
-  record.step = value.at(STEP).get<std::uint64_t>();
-  record.player = value.at(PLAYER).get<PlayerID>();
+  record.step = field(STEP).get<std::uint64_t>();
+  record.player = field(PLAYER).get<PlayerID>();
   MatchPlayerInput& input = record.input;
-  input.moveX = value.at(MOVE_X).get<float>();
-  input.moveY = value.at(MOVE_Y).get<float>();
-  input.sprint = value.at(SPRINT).get<bool>();
-  input.action = static_cast<MatchInputAction>(value.at(ACTION).get<int>());
-  input.aimX = value.at(AIM_X).get<float>();
-  input.aimY = value.at(AIM_Y).get<float>();
-  input.power = value.at(POWER).get<float>();
-  input.jockey = value.at(JOCKEY).get<bool>();
-  input.passAssist = value.at(PASS_ASSIST).get<std::uint8_t>();
-  record.playHalfMinutes = value.at(PLAY_HALF_MINUTES).get<int>();
+  input.moveX = field(MOVE_X).get<float>();
+  input.moveY = field(MOVE_Y).get<float>();
+  input.sprint = field(SPRINT).get<bool>();
+  input.action = static_cast<MatchInputAction>(field(ACTION).get<int>());
+  input.aimX = field(AIM_X).get<float>();
+  input.aimY = field(AIM_Y).get<float>();
+  input.power = field(POWER).get<float>();
+  input.jockey = field(JOCKEY).get<bool>();
+  input.passAssist = field(PASS_ASSIST).get<std::uint8_t>();
+  record.playHalfMinutes = field(PLAY_HALF_MINUTES).get<int>();
   return record;
 }
 
@@ -270,8 +280,8 @@ json toJson(const MatchRecording::Decision& decision)
   return {decision.tick,
           record.player,
           record.homeTeam,
-          static_cast<int>(record.chosen),
-          static_cast<int>(record.chosenWithoutNoise),
+          std::to_underlying(record.chosen),
+          std::to_underlying(record.chosenWithoutNoise),
           number(record.pass),
           number(record.shot),
           number(record.carry),
@@ -281,7 +291,7 @@ json toJson(const MatchRecording::Decision& decision)
 
 MatchRecording::Decision decisionFromJson(const json& value)
 {
-  enum Field : std::uint8_t
+  enum class Field : std::uint8_t
   {
     TICK,
     PLAYER,
@@ -294,19 +304,22 @@ MatchRecording::Decision decisionFromJson(const json& value)
     SHIELD,
     BEST_RECEIVER
   };
+  using enum Field;
+  const auto field = [&value](Field index) -> const json&
+  { return value.at(std::to_underlying(index)); };
   MatchRecording::Decision decision;
-  decision.tick = value.at(TICK).get<std::uint64_t>();
+  decision.tick = field(TICK).get<std::uint64_t>();
   MatchDecisionRecord& record = decision.record;
-  record.player = value.at(PLAYER).get<PlayerID>();
-  record.homeTeam = value.at(HOME_TEAM).get<bool>();
-  record.chosen = static_cast<ScenarioAction>(value.at(CHOSEN).get<int>());
+  record.player = field(PLAYER).get<PlayerID>();
+  record.homeTeam = field(HOME_TEAM).get<bool>();
+  record.chosen = static_cast<ScenarioAction>(field(CHOSEN).get<int>());
   record.chosenWithoutNoise =
-      static_cast<ScenarioAction>(value.at(CHOSEN_WITHOUT_NOISE).get<int>());
-  record.pass = number(value.at(PASS));
-  record.shot = number(value.at(SHOT));
-  record.carry = number(value.at(CARRY));
-  record.shield = number(value.at(SHIELD));
-  record.bestReceiver = value.at(BEST_RECEIVER).get<PlayerID>();
+      static_cast<ScenarioAction>(field(CHOSEN_WITHOUT_NOISE).get<int>());
+  record.pass = number(field(PASS));
+  record.shot = number(field(SHOT));
+  record.carry = number(field(CARRY));
+  record.shield = number(field(SHIELD));
+  record.bestReceiver = field(BEST_RECEIVER).get<PlayerID>();
   return decision;
 }
 
@@ -317,7 +330,9 @@ json toJson(const ScoreBreakdown& score)
   json terms = json::array();
   for (const ScoreTerm& term : score.terms)
   {
-    terms.push_back({term.name, static_cast<int>(term.source), term.value});
+    terms.push_back({term.name,
+                     static_cast<int>(std::to_underlying(term.source)),
+                     term.value});
   }
   return {number(score.total), terms};
 }
@@ -351,8 +366,9 @@ json toJson(const DetailRecorder::At<MatchDecisionDetail>& at)
   for (const PassCandidateDetail& candidate : detail.candidates)
   {
     candidates.push_back(
-        {candidate.receiver, static_cast<int>(candidate.excluded),
-         static_cast<int>(candidate.intent), candidate.distanceMetres,
+        {candidate.receiver,
+         static_cast<int>(std::to_underlying(candidate.excluded)),
+         std::to_underlying(candidate.intent), candidate.distanceMetres,
          candidate.lofted, toJson(candidate.utility),
          toJson(candidate.completion)});
   }
@@ -360,7 +376,7 @@ json toJson(const DetailRecorder::At<MatchDecisionDetail>& at)
           {"minute", at.minute},
           {"player", detail.player},
           {"home", detail.homeTeam},
-          {"chosen", static_cast<int>(detail.chosen)},
+          {"chosen", std::to_underlying(detail.chosen)},
           {"options", options},
           {"noise", detail.noise},
           {"noise_scale", toJson(detail.noiseScale)},
@@ -386,7 +402,7 @@ DetailRecorder::At<MatchDecisionDetail> detailFromJson(
   detail.noiseScale = breakdownFromJson(value.at("noise_scale"), names);
   for (const auto& item : value.at("candidates"))
   {
-    enum Field : std::uint8_t
+    enum class Field : std::uint8_t
     {
       RECEIVER,
       EXCLUDED,
@@ -396,15 +412,17 @@ DetailRecorder::At<MatchDecisionDetail> detailFromJson(
       UTILITY,
       COMPLETION
     };
+    using enum Field;
+    const auto field = [&item](Field column) -> const json&
+    { return item.at(std::to_underlying(column)); };
     PassCandidateDetail candidate;
-    candidate.receiver = item.at(RECEIVER).get<PlayerID>();
-    candidate.excluded =
-        static_cast<PassExclusion>(item.at(EXCLUDED).get<int>());
-    candidate.intent = static_cast<PassIntent>(item.at(INTENT).get<int>());
-    candidate.distanceMetres = item.at(DISTANCE_METRES).get<float>();
-    candidate.lofted = item.at(LOFTED).get<bool>();
-    candidate.utility = breakdownFromJson(item.at(UTILITY), names);
-    candidate.completion = breakdownFromJson(item.at(COMPLETION), names);
+    candidate.receiver = field(RECEIVER).get<PlayerID>();
+    candidate.excluded = static_cast<PassExclusion>(field(EXCLUDED).get<int>());
+    candidate.intent = static_cast<PassIntent>(field(INTENT).get<int>());
+    candidate.distanceMetres = field(DISTANCE_METRES).get<float>();
+    candidate.lofted = field(LOFTED).get<bool>();
+    candidate.utility = breakdownFromJson(field(UTILITY), names);
+    candidate.completion = breakdownFromJson(field(COMPLETION), names);
     detail.candidates.push_back(std::move(candidate));
   }
   return at;
@@ -435,8 +453,8 @@ std::vector<std::uint64_t> checksumsFromText(const std::string& text)
     const auto word = input.subspan(at, CHECKSUM_HEX_DIGITS);
     const auto* end = word.subspan(word.size()).data();
     std::uint64_t value = 0;
-    const auto parsed = std::from_chars(word.data(), end, value, HEX_RADIX);
-    if (parsed.ec != std::errc{} || parsed.ptr != end)
+    if (const auto parsed = std::from_chars(word.data(), end, value, HEX_RADIX);
+        parsed.ec != std::errc{} || parsed.ptr != end)
     {
       throw std::invalid_argument("invalid recording checksum");
     }
@@ -536,8 +554,7 @@ std::string Recordings::fileName(const MatchRecording& recording)
   // Characters Windows does not allow in file names.
   for (char& character : name)
   {
-    if (std::string_view("<>:\"/\\|?*").find(character) !=
-        std::string_view::npos)
+    if (std::string_view(R"(<>:"/\|?*)").contains(character))
     {
       character = '_';
     }
@@ -618,8 +635,8 @@ std::optional<MatchRecording> Recordings::load(
       error = "not a match recording";
       return std::nullopt;
     }
-    const int version = document.value("version", 1);
-    if (version != MatchRecording::VERSION ||
+    if (const int version = document.value("version", 1);
+        version != MatchRecording::VERSION ||
         !document.at("setup").contains("possession"))
     {
       error =
@@ -719,7 +736,8 @@ Recordings::Replay Recordings::replay(
     const auto guard = result.match->lock();
     const std::uint64_t replayed = result.match->lastTick();
     const std::uint64_t common = std::min(replayed, recording.lastTick);
-    for (std::uint64_t tick = 1; tick <= common && !result.divergedAt; ++tick)
+    for (std::uint64_t tick = 1;
+         tick <= common && !result.divergedAt.has_value(); ++tick)
     {
       const std::uint64_t expected =
           tick < recording.checksums.size() ? recording.checksums[tick] : 0;
@@ -729,7 +747,7 @@ Recordings::Replay Recordings::replay(
         result.divergedAt = tick;
       }
     }
-    if (!result.divergedAt && replayed != recording.lastTick)
+    if (!result.divergedAt.has_value() && replayed != recording.lastTick)
     {
       result.divergedAt = common + 1;
     }
@@ -749,7 +767,7 @@ Recordings::Replay Recordings::replay(
       break;
     }
   }
-  if (!result.firstDifferentDecision &&
+  if (!result.firstDifferentDecision.has_value() &&
       replayed.size() != recording.decisions.size())
   {
     result.firstDifferentDecision = common;

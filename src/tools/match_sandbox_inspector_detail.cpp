@@ -13,9 +13,11 @@
 #include <cmath>
 #include <format>
 #include <limits>
+#include <memory>
 #include <numbers>
 #include <ranges>
 #include <string>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -48,27 +50,28 @@ constexpr float DECISION_LIST_HEIGHT = 130.0F;
 
 const char* sourceName(TermSource source)
 {
+  using enum TermSource;
   switch (source)
   {
-    case TermSource::SITUATION:
+    case SITUATION:
       return "Situation";
-    case TermSource::LOCATION:
+    case LOCATION:
       return "Pitch location";
-    case TermSource::ATTRIBUTE:
+    case ATTRIBUTE:
       return "Attributes";
-    case TermSource::SLOT_ROLE:
+    case SLOT_ROLE:
       return "Slot role";
-    case TermSource::NATURAL_POSITION:
+    case NATURAL_POSITION:
       return "Natural position";
-    case TermSource::INSTRUCTION:
+    case INSTRUCTION:
       return "Instructions";
-    case TermSource::GAME_STATE:
+    case GAME_STATE:
       return "Game state";
-    case TermSource::MORALE:
+    case MORALE:
       return "Morale";
-    case TermSource::NOISE:
+    case NOISE:
       return "Noise";
-    case TermSource::COUNT:
+    case COUNT:
       break;
   }
   return "?";
@@ -76,27 +79,28 @@ const char* sourceName(TermSource source)
 
 ImVec4 sourceColor(TermSource source)
 {
+  using enum TermSource;
   switch (source)
   {
-    case TermSource::SITUATION:
+    case SITUATION:
       return SITUATION_COLOR;
-    case TermSource::LOCATION:
+    case LOCATION:
       return LOCATION_COLOR;
-    case TermSource::ATTRIBUTE:
+    case ATTRIBUTE:
       return ATTRIBUTE_COLOR;
-    case TermSource::SLOT_ROLE:
+    case SLOT_ROLE:
       return SLOT_ROLE_COLOR;
-    case TermSource::NATURAL_POSITION:
+    case NATURAL_POSITION:
       return NATURAL_POSITION_COLOR;
-    case TermSource::INSTRUCTION:
+    case INSTRUCTION:
       return INSTRUCTION_COLOR;
-    case TermSource::GAME_STATE:
+    case GAME_STATE:
       return GAME_STATE_COLOR;
-    case TermSource::MORALE:
+    case MORALE:
       return MORALE_COLOR;
-    case TermSource::NOISE:
+    case NOISE:
       return NOISE_COLOR;
-    case TermSource::COUNT:
+    case COUNT:
       break;
   }
   return {1.0F, 1.0F, 1.0F, 1.0F};
@@ -104,19 +108,20 @@ ImVec4 sourceColor(TermSource source)
 
 const char* exclusionName(PassExclusion reason)
 {
+  using enum PassExclusion;
   switch (reason)
   {
-    case PassExclusion::NONE:
+    case NONE:
       return "";
-    case PassExclusion::TOO_CLOSE:
+    case TOO_CLOSE:
       return "too close";
-    case PassExclusion::TOO_FAR:
+    case TOO_FAR:
       return "too far";
-    case PassExclusion::KEEPER_TOO_FAR:
+    case KEEPER_TOO_FAR:
       return "long ball back to the keeper";
-    case PassExclusion::LOOKS_OFFSIDE:
+    case LOOKS_OFFSIDE:
       return "looks offside to him";
-    case PassExclusion::BLOCKED_BY_DUMMY:
+    case BLOCKED_BY_DUMMY:
       return "a dummy in the way";
   }
   return "?";
@@ -124,13 +129,39 @@ const char* exclusionName(PassExclusion reason)
 
 std::string clock(float minute)
 {
-  const int total = static_cast<int>(std::floor(
+  const auto total = static_cast<int>(std::floor(
       std::max(0.0F, minute) * static_cast<float>(SECONDS_PER_MINUTE)));
   return std::format("{:02}:{:02}", total / SECONDS_PER_MINUTE,
                      total % SECONDS_PER_MINUTE);
 }
 
 std::string signedValue(float value) { return std::format("{:+.3f}", value); }
+
+/** One source's sum, expandable to its terms. */
+void renderTermGroup(const ScoreBreakdown& score, std::size_t source, float sum)
+{
+  const auto kind = static_cast<TermSource>(source);
+  ImGui::PushID(static_cast<int>(source));
+  ImGui::PushStyleColor(ImGuiCol_Text, sourceColor(kind));
+  const bool open = SandboxText::treeNode(
+      "source",
+      std::format("{:<17} {}", sourceName(kind), signedValue(sum)).c_str(),
+      ImGuiTreeNodeFlags_SpanAvailWidth);
+  ImGui::PopStyleColor();
+  if (open)
+  {
+    for (const ScoreTerm& term : score.terms)
+    {
+      if (term.source == kind)
+      {
+        SandboxText::bulletText(
+            std::format("{}  {}", signedValue(term.value), term.name).c_str());
+      }
+    }
+    ImGui::TreePop();
+  }
+  ImGui::PopID();
+}
 
 /**
  * A score's terms grouped by source, each group expandable to its terms;
@@ -139,13 +170,16 @@ std::string signedValue(float value) { return std::format("{:+.3f}", value); }
 void renderBreakdown(const ScoreBreakdown& score, const char* id)
 {
   ImGui::PushID(id);
-  constexpr auto SOURCES = static_cast<std::size_t>(TermSource::COUNT);
+  constexpr auto SOURCES =
+      static_cast<std::size_t>(std::to_underlying(TermSource::COUNT));
   std::array<float, SOURCES> sums{};
   std::array<int, SOURCES> counts{};
   for (const ScoreTerm& term : score.terms)
   {
-    sums.at(static_cast<std::size_t>(term.source)) += term.value;
-    ++counts.at(static_cast<std::size_t>(term.source));
+    const auto source =
+        static_cast<std::size_t>(std::to_underlying(term.source));
+    sums.at(source) += term.value;
+    ++counts.at(source);
   }
   for (std::size_t source = 0; source < SOURCES; ++source)
   {
@@ -153,29 +187,7 @@ void renderBreakdown(const ScoreBreakdown& score, const char* id)
     {
       continue;
     }
-    const auto kind = static_cast<TermSource>(source);
-    ImGui::PushID(static_cast<int>(source));
-    ImGui::PushStyleColor(ImGuiCol_Text, sourceColor(kind));
-    const bool open = SandboxText::treeNode(
-        "source",
-        std::format("{:<17} {}", sourceName(kind), signedValue(sums.at(source)))
-            .c_str(),
-        ImGuiTreeNodeFlags_SpanAvailWidth);
-    ImGui::PopStyleColor();
-    if (open)
-    {
-      for (const ScoreTerm& term : score.terms)
-      {
-        if (term.source == kind)
-        {
-          SandboxText::bulletText(
-              std::format("{}  {}", signedValue(term.value), term.name)
-                  .c_str());
-        }
-      }
-      ImGui::TreePop();
-    }
-    ImGui::PopID();
+    renderTermGroup(score, source, sums.at(source));
   }
   if (const float residual = score.residual();
       std::abs(residual) > BREAKDOWN_RESIDUAL_TOLERANCE)
@@ -227,14 +239,15 @@ float winningMargin(const MatchDecisionDetail& detail)
 /** Index of an option among OPTION_NAMES (a clearance is the shield). */
 std::size_t optionIndex(ScenarioAction action)
 {
+  using enum ScenarioAction;
   switch (action)
   {
-    case ScenarioAction::SHOT:
+    case SHOT:
       return 1;
-    case ScenarioAction::CARRY:
+    case CARRY:
       return 2;
-    case ScenarioAction::SHIELD:
-    case ScenarioAction::CLEAR:
+    case SHIELD:
+    case CLEAR:
       return 3;
     default:
       return 0;
@@ -283,19 +296,20 @@ void renderDecisionOptions(const MatchDecisionDetail& detail)
       {
         ImGui::SetNextItemOpen(true, ImGuiCond_Appearing);
       }
-      const bool open = SandboxText::treeNode(
-          "option",
-          std::format("{}  {:.3f}  {} noise  =  {:.3f}{}{}",
-                      OPTION_NAMES.at(option), static_cast<double>(score.total),
-                      signedValue(detail.noise.at(option)),
-                      static_cast<double>(withNoise(detail, option)),
-                      option == optionIndex(detail.chosen) ? "   CHOSEN" : "",
-                      option == plain && plain != optionIndex(detail.chosen)
-                          ? "   (best before noise)"
-                          : "")
-              .c_str(),
-          ImGuiTreeNodeFlags_SpanAvailWidth);
-      if (open)
+      if (const bool open = SandboxText::treeNode(
+              "option",
+              std::format(
+                  "{}  {:.3f}  {} noise  =  {:.3f}{}{}",
+                  OPTION_NAMES.at(option), static_cast<double>(score.total),
+                  signedValue(detail.noise.at(option)),
+                  static_cast<double>(withNoise(detail, option)),
+                  option == optionIndex(detail.chosen) ? "   CHOSEN" : "",
+                  option == plain && plain != optionIndex(detail.chosen)
+                      ? "   (best before noise)"
+                      : "")
+                  .c_str(),
+              ImGuiTreeNodeFlags_SpanAvailWidth);
+          open)
       {
         renderBreakdown(score, OPTION_NAMES.at(option));
         ImGui::TreePop();
@@ -316,11 +330,60 @@ void renderDecisionOptions(const MatchDecisionDetail& detail)
   }
 }
 
+/** One team-mate: why he was left out, or his scores. */
+void renderPassCandidate(const SandboxRecorder& recorder,
+                         const PassCandidateDetail& candidate)
+{
+  ImGui::PushID(static_cast<int>(candidate.receiver));
+  if (candidate.excluded != PassExclusion::NONE)
+  {
+    SandboxText::bulletText(
+        std::format("{}  left out: {} ({:.0f} m)",
+                    recorder.playerName(candidate.receiver),
+                    exclusionName(candidate.excluded),
+                    static_cast<double>(candidate.distanceMetres))
+            .c_str());
+    ImGui::PopID();
+    return;
+  }
+  if (SandboxText::treeNode(
+          "candidate",
+          std::format("{}  utility {:.3f}  ·  completion {:.0f}%  ·  {}{}  ·  "
+                      "{:.0f} m",
+                      recorder.playerName(candidate.receiver),
+                      static_cast<double>(candidate.utility.total),
+                      static_cast<double>(candidate.completion.total * PERCENT),
+                      SandboxNames::passIntent(candidate.intent),
+                      candidate.lofted ? ", lofted" : "",
+                      static_cast<double>(candidate.distanceMetres))
+              .c_str(),
+          ImGuiTreeNodeFlags_SpanAvailWidth))
+  {
+    if (SandboxText::treeNode(
+            "utility", std::format("Utility  {:.3f}",
+                                   static_cast<double>(candidate.utility.total))
+                           .c_str()))
+    {
+      renderBreakdown(candidate.utility, "utility");
+      ImGui::TreePop();
+    }
+    if (SandboxText::treeNode(
+            "completion", std::format("Completion estimate  {:.0f}%",
+                                      static_cast<double>(
+                                          candidate.completion.total * PERCENT))
+                              .c_str()))
+    {
+      renderBreakdown(candidate.completion, "completion");
+      ImGui::TreePop();
+    }
+    ImGui::TreePop();
+  }
+  ImGui::PopID();
+}
+
 void renderPassCandidates(const SandboxRecorder& recorder,
                           const MatchDecisionDetail& detail)
 {
-  const auto name = [&recorder](PlayerID id)
-  { return recorder.playerName(id); };
   // Every team-mate he looked at, best first; those left out at the end.
   std::vector<const PassCandidateDetail*> candidates;
   candidates.reserve(detail.candidates.size());
@@ -345,54 +408,7 @@ void renderPassCandidates(const SandboxRecorder& recorder,
   {
     for (const PassCandidateDetail* candidate : candidates)
     {
-      ImGui::PushID(static_cast<int>(candidate->receiver));
-      if (candidate->excluded != PassExclusion::NONE)
-      {
-        SandboxText::bulletText(
-            std::format("{}  left out: {} ({:.0f} m)",
-                        name(candidate->receiver),
-                        exclusionName(candidate->excluded),
-                        static_cast<double>(candidate->distanceMetres))
-                .c_str());
-        ImGui::PopID();
-        continue;
-      }
-      if (SandboxText::treeNode(
-              "candidate",
-              std::format(
-                  "{}  utility {:.3f}  ·  completion {:.0f}%  ·  {}{}  ·  "
-                  "{:.0f} m",
-                  name(candidate->receiver),
-                  static_cast<double>(candidate->utility.total),
-                  static_cast<double>(candidate->completion.total * PERCENT),
-                  SandboxNames::passIntent(candidate->intent),
-                  candidate->lofted ? ", lofted" : "",
-                  static_cast<double>(candidate->distanceMetres))
-                  .c_str(),
-              ImGuiTreeNodeFlags_SpanAvailWidth))
-      {
-        if (SandboxText::treeNode(
-                "utility",
-                std::format("Utility  {:.3f}",
-                            static_cast<double>(candidate->utility.total))
-                    .c_str()))
-        {
-          renderBreakdown(candidate->utility, "utility");
-          ImGui::TreePop();
-        }
-        if (SandboxText::treeNode(
-                "completion",
-                std::format(
-                    "Completion estimate  {:.0f}%",
-                    static_cast<double>(candidate->completion.total * PERCENT))
-                    .c_str()))
-        {
-          renderBreakdown(candidate->completion, "completion");
-          ImGui::TreePop();
-        }
-        ImGui::TreePop();
-      }
-      ImGui::PopID();
+      renderPassCandidate(recorder, *candidate);
     }
     ImGui::TreePop();
   }
@@ -412,7 +428,7 @@ void renderDecisionOutcome(const SandboxRecorder& recorder,
         entries, at.tick, {},
         [](const SandboxRecorder::Entry& entry) { return entry.tick; });
     int shown = 0;
-    for (auto entry = first; entry != entries.end() && shown < 4; ++entry)
+    for (auto entry = first; entry != entries.end(); ++entry)
     {
       const bool action =
           std::holds_alternative<MatchActionRecord>(entry->payload);
@@ -433,6 +449,10 @@ void renderDecisionOutcome(const SandboxRecorder& recorder,
           std::format("{}  {}", clock(entry->minute), described.detail)
               .c_str());
       ++shown;
+      if (shown == 4)
+      {
+        break;
+      }
       if (possession)
       {
         break;
@@ -554,7 +574,8 @@ void renderStrikeDetail(const SandboxRecorder& recorder,
       "{}  {}  {}  ·  turn {:.0f}° {}  ·  pace {:+.1f} m/s  ·  "
       "difficulty angle {:.2f}, weight {:.2f}",
       clock(at->minute),
-      STRIKE_KIND_NAMES.at(static_cast<std::size_t>(duel.strike)),
+      STRIKE_KIND_NAMES.at(
+          static_cast<std::size_t>(std::to_underlying(duel.strike))),
       recorder.playerName(duel.player), duel.turn * DEGREES,
       duel.outward ? "out" : "in", duel.paceChange, duel.chance.total,
       duel.foul.total);
@@ -620,7 +641,7 @@ void renderContestDetail(const SandboxRecorder& recorder,
       clock(at->minute), kind, recorder.playerName(duel.player),
       recorder.playerName(duel.opponent), duel.probability * PERCENT,
       duel.roll * PERCENT, duel.roll < duel.probability ? "success" : "failed");
-  if (duel.foulRoll)
+  if (duel.foulRoll.has_value())
   {
     label +=
         std::format("  ·  foul threshold {:.0f}%  roll {:.0f}%  ->  {}",
@@ -658,7 +679,7 @@ void DebugInspector::ensureDetail(const SandboxRecorder& recorder,
                   "before this moment).",
                   detail_session.from(), engine.getSimulatedSteps())
           .c_str());
-  if (const auto diverged = detail_session.divergedAt())
+  if (const auto diverged = detail_session.divergedAt(); diverged.has_value())
   {
     SandboxText::coloredText(
         Theme::palette().negative,
@@ -736,7 +757,7 @@ void DebugInspector::renderDecision(const SandboxRecorder& recorder,
 }
 
 void DebugInspector::renderRankingDetail(const SandboxRecorder& recorder,
-                                         bool home, std::uint64_t tick)
+                                         bool home, std::uint64_t tick) const
 {
   // The latest of each ranking for the side, at or before the moment.
   for (const auto kind : {MatchRankingDetail::Kind::TO_BALL,
@@ -766,12 +787,11 @@ void DebugInspector::renderRankingDetail(const SandboxRecorder& recorder,
 }
 
 void DebugInspector::renderDuelDetail(const SandboxRecorder& recorder,
-                                      std::uint64_t tick)
+                                      std::uint64_t tick) const
 {
   const auto& duels = detail_session.detail().duels;
   int shown = 0;
-  for (auto at = duels.rbegin();
-       at != duels.rend() && shown < MAX_DISPLAYED_DUELS; ++at)
+  for (auto at = duels.rbegin(); at != duels.rend(); ++at)
   {
     if (at->tick > tick)
     {
@@ -787,15 +807,20 @@ void DebugInspector::renderDuelDetail(const SandboxRecorder& recorder,
     ++shown;
     if (duel.kind == MatchDuelDetail::Kind::FIRST_TOUCH)
     {
-      renderFirstTouchDetail(recorder, &*at, shown);
-      continue;
+      renderFirstTouchDetail(recorder, std::to_address(at), shown);
     }
-    if (duel.kind == MatchDuelDetail::Kind::STRIKE)
+    else if (duel.kind == MatchDuelDetail::Kind::STRIKE)
     {
-      renderStrikeDetail(recorder, &*at, shown);
-      continue;
+      renderStrikeDetail(recorder, std::to_address(at), shown);
     }
-    renderContestDetail(recorder, &*at, shown);
+    else
+    {
+      renderContestDetail(recorder, std::to_address(at), shown);
+    }
+    if (shown == MAX_DISPLAYED_DUELS)
+    {
+      break;
+    }
   }
   if (shown == 0)
   {

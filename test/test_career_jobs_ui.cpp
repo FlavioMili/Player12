@@ -258,12 +258,14 @@ TEST(NationalCallUpUiTest, CallUpScreenSquadEditingAndSizes)
   std::vector<Language> nations;
   {
     const std::vector<Language> ranking = game->getNationalTeams().ranking();
-    for (auto it = ranking.rbegin(); it != ranking.rend() && nations.size() < 5;
-         ++it)
+    for (auto it = ranking.rbegin(); it != ranking.rend(); ++it)
+    {
+      if (nations.size() >= 5) break;
       if (game->getNationalTeams()
               .eligiblePool(*it, controller.getCurrentDate())
               .size() >= 40)
         nations.push_back(*it);
+    }
   }
   ASSERT_FALSE(nations.empty());
   ManagerSetup setup;
@@ -297,10 +299,11 @@ TEST(NationalCallUpUiTest, CallUpScreenSquadEditingAndSizes)
 
   // Up to the next call-up: the squad is announced a week before.
   bool announced = false;
-  for (int day = 0; day < 120 && !announced; ++day)
+  for (int day = 0; day < 120; ++day)
   {
     controller.advanceDay();
     announced = game->getLastNationalEvents().squad_to_pick;
+    if (announced) break;
   }
   ASSERT_TRUE(announced);
 

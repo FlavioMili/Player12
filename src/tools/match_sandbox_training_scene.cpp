@@ -87,8 +87,7 @@ void TrainingSessionScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -193,11 +192,9 @@ void TrainingSessionScene::render()
   const ImVec2 available = ImGui::GetContentRegionAvail();
   const float gutter = (PANEL_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
   const bool columns = available.x >= COLUMN_LAYOUT_WIDTH * scale;
-  const float panel =
-      columns ? (available.x >= WIDE_LAYOUT_WIDTH * scale ? WIDE_PANEL_WIDTH
-                                                          : PANEL_WIDTH) *
-                    scale
-              : available.x - gutter;
+  const auto columnPanel =
+      available.x >= WIDE_LAYOUT_WIDTH * scale ? WIDE_PANEL_WIDTH : PANEL_WIDTH;
+  const float panel = columns ? columnPanel * scale : available.x - gutter;
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   if (columns)
   {
@@ -237,8 +234,8 @@ void TrainingSessionScene::renderPanel(float width)
       session->drills.size(), session->drills[current]->name());
   Page::header("Training", subtitle.c_str(), width, scale, boldFont,
                regularFont, context.c_str(), true);
-  const PlaybackResult playback = renderPlayback(width);
-  if (playback.advanceClicked)
+  if (const PlaybackResult playback = renderPlayback(width);
+      playback.advanceClicked)
   {
     if (playback.last)
     {
@@ -490,7 +487,7 @@ std::vector<std::size_t> TrainingSessionScene::resultOrder(
             .front();
     const int column = sort.ColumnIndex;
     const bool ascending = sort.SortDirection != ImGuiSortDirection_Descending;
-    const auto key = [&](std::size_t row) -> double
+    const auto key = [&](std::size_t row)
     {
       if (column < 2)
       {

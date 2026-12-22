@@ -73,6 +73,24 @@ const Match* firstLeagueFixture(const GameController& controller,
   }
   return nullptr;
 }
+
+/** One line for each non-ASCII character of @p text that @p font lacks. */
+std::string missingGlyphs(ImFont& font, const std::string& key,
+                          const std::string& text)
+{
+  std::string missing;
+  const char* cursor = text.c_str();
+  const char* end = cursor + text.size();
+  while (cursor < end)
+  {
+    unsigned int character = 0;
+    cursor += ImTextCharFromUtf8(&character, cursor, end);
+    if (character >= 0x80 &&
+        !font.IsGlyphInFont(static_cast<ImWchar>(character)))
+      missing += std::format("\n  {}: U+{:04X}", key, character);
+  }
+  return missing;
+}
 }  // namespace
 
 TEST(FormatTest, MoneyIsCompactAndSigned)
@@ -422,16 +440,7 @@ TEST(WidgetsTest, EveryLanguageStringHasGlyphsInTheFont)
     {
       if (!value.is_string()) continue;
       const std::string text = value.get<std::string>();
-      const char* cursor = text.c_str();
-      const char* end = cursor + text.size();
-      while (cursor < end)
-      {
-        unsigned int character = 0;
-        cursor += ImTextCharFromUtf8(&character, cursor, end);
-        if (character >= 0x80 &&
-            !font->IsGlyphInFont(static_cast<ImWchar>(character)))
-          missing += std::format("\n  {}: U+{:04X}", key, character);
-      }
+      missing += missingGlyphs(*font, key, text);
     }
     EXPECT_TRUE(missing.empty()) << language << " glyphs missing:" << missing;
   }

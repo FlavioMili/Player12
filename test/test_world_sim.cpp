@@ -503,6 +503,16 @@ TEST(WorldGenerationTest, LeagueShapesStratifyTopDivisions)
 
 namespace
 {
+/** Records @p team_id as the club of @p ids, noting anyone already listed. */
+void listRoster(const std::vector<PlayerID>& ids, TeamID team_id,
+                std::unordered_map<PlayerID, TeamID>& listed,
+                std::vector<std::string>& problems)
+{
+  for (const PlayerID player_id : ids)
+    if (!listed.emplace(player_id, team_id).second)
+      problems.push_back(std::format("player {} listed twice", player_id));
+}
+
 /** Players whose club does not list them (senior squad or academy). */
 std::vector<std::string> rosterProblems(const GameController& controller)
 {
@@ -513,9 +523,7 @@ std::vector<std::string> rosterProblems(const GameController& controller)
   {
     if (team_id == FREE_AGENTS_TEAM_ID) continue;
     for (const auto* ids : {&team.getPlayerIDs(), &team.getAcademyIDs()})
-      for (const PlayerID player_id : *ids)
-        if (!listed.emplace(player_id, team_id).second)
-          problems.push_back(std::format("player {} listed twice", player_id));
+      listRoster(*ids, team_id, listed, problems);
   }
   for (const auto& [player_id, player] : data->getPlayers())
   {
@@ -854,7 +862,7 @@ void printLeagueFinances(const GameController& controller)
 
 /** Plays a full year: daily world processing plus weekly synthetic results
  * for the managed club's league. */
-YearDigest playYear(GameController& controller, WorldSimulation& world,
+YearDigest playYear(const GameController& controller, WorldSimulation& world,
                     TeamID managed, int days)
 {
   auto gamedata = controller.getGameData();

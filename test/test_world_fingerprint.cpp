@@ -23,6 +23,7 @@
 #include <format>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "controller/game_controller.h"
@@ -112,11 +113,11 @@ TEST(WorldFingerprint, DefaultCareerMatchesRecordedFingerprint)
        controller->getGameData()->getLeagues())
   {
     const LeagueProfile& profile = leagueProfile(league_id);
-    hash.feed(std::format("{}:{}:{}:{}:{}:{}:{}", league.getName(),
-                          profile.reputation, profile.average_revenue_eur,
-                          profile.wage_ratio, profile.shape.level_sd,
-                          profile.match_style.goals,
-                          static_cast<int>(profile.domestic_nationality)));
+    hash.feed(std::format(
+        "{}:{}:{}:{}:{}:{}:{}", league.getName(), profile.reputation,
+        profile.average_revenue_eur, profile.wage_ratio, profile.shape.level_sd,
+        profile.match_style.goals,
+        static_cast<int>(std::to_underlying(profile.domestic_nationality))));
   }
   for (const auto& team : controller->getGameData()->getTeamsVector())
   {

@@ -15,6 +15,7 @@
 #include <fstream>
 #include <iostream>
 #include <nlohmann/json.hpp>
+#include <utility>
 
 #include "global/build_info.h"
 #include "global/runtime_paths.h"
@@ -33,7 +34,8 @@ constexpr std::string_view SUFFIX = " zone.json";
 
 std::string localTime()
 {
-  const std::time_t now = std::time(nullptr);
+  const std::time_t now =
+      std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
   std::tm local{};
 #ifdef _WIN32
   localtime_s(&local, &now);
@@ -116,7 +118,7 @@ std::optional<ZoneRecording> ZoneRecordings::capture(const SessionRun& session,
     }
   }
   {
-    SandboxRecorder& recorder = zone.run->recorder();
+    const SandboxRecorder& recorder = zone.run->recorder();
     const auto guard = recorder.lock();
     // The commands given after the drill's start (its start gives its own
     // again when it is rebuilt).
@@ -131,7 +133,7 @@ std::optional<ZoneRecording> ZoneRecordings::capture(const SessionRun& session,
     recording.checksums.resize(recording.lastTick + 1, 0);
     for (std::uint64_t tick = 0; tick <= recording.lastTick; ++tick)
     {
-      if (const auto checksum = recorder.checksum(tick))
+      if (const auto checksum = recorder.checksum(tick); checksum.has_value())
       {
         recording.checksums[tick] = *checksum;
       }
@@ -148,8 +150,7 @@ std::string ZoneRecordings::fileName(const ZoneRecording& recording)
                                  recording.session, recording.zone, SUFFIX);
   for (char& character : name)
   {
-    if (std::string_view("<>:\"/\\|?*").find(character) !=
-        std::string_view::npos)
+    if (std::string_view(R"(<>:"/\|?*)").contains(character))
     {
       character = '-';
     }
@@ -185,12 +186,13 @@ bool ZoneRecordings::save(const ZoneRecording& recording,
   root["players"] = json::array();
   for (const ZoneRecording::PlayerSpec& player : recording.players)
   {
-    root["players"].push_back({{"id", player.id},
-                               {"name", player.name},
-                               {"role", static_cast<int>(player.role)},
-                               {"stats", player.stats},
-                               {"height", player.height},
-                               {"foot", static_cast<int>(player.foot)}});
+    root["players"].push_back(
+        {{"id", player.id},
+         {"name", player.name},
+         {"role", static_cast<int>(std::to_underlying(player.role))},
+         {"stats", player.stats},
+         {"height", player.height},
+         {"foot", static_cast<int>(std::to_underlying(player.foot))}});
   }
   root["start_states"] = json::array();
   for (const MatchEngine::CarriedPlayer& state : recording.startStates)
@@ -427,7 +429,8 @@ std::unique_ptr<ZoneRecordings::Replay> ZoneRecordings::replay(
   const auto guard = result->run->recorder().lock();
   const std::uint64_t replayed = result->run->recorder().lastTick();
   const std::uint64_t common = std::min(replayed, recording.lastTick);
-  for (std::uint64_t tick = 1; tick <= common && !result->divergedAt; ++tick)
+  for (std::uint64_t tick = 1;
+       tick <= common && !result->divergedAt.has_value(); ++tick)
   {
     const std::uint64_t expected =
         tick < recording.checksums.size() ? recording.checksums[tick] : 0;
@@ -437,7 +440,7 @@ std::unique_ptr<ZoneRecordings::Replay> ZoneRecordings::replay(
       result->divergedAt = tick;
     }
   }
-  if (!result->divergedAt && replayed != recording.lastTick)
+  if (!result->divergedAt.has_value() && replayed != recording.lastTick)
   {
     result->divergedAt = common + 1;
   }
@@ -459,7 +462,7 @@ int runZoneRoundTrip(const StatsConfig& config)
     if (!session.changing() && !session.zones().empty() &&
         session.exercise() == checked && session.zones().front().run)
     {
-      SandboxRecorder& recorder = session.zones().front().run->recorder();
+      const SandboxRecorder& recorder = session.zones().front().run->recorder();
       const auto guard = recorder.lock();
       due = recorder.lastTick() >= SAVE_AT_TICKS;
     }
@@ -496,10 +499,10 @@ int runZoneRoundTrip(const StatsConfig& config)
           loaded->startStates.size(), loaded->commands.size(),
           loaded->homeScore, loaded->awayScore, engine.getHomeScore(),
           engine.getAwayScore(),
-          replayed->divergedAt
+          replayed->divergedAt.has_value()
               ? std::format("DIVERGES at tick {}", *replayed->divergedAt)
               : std::string("replays identically"));
-      if (replayed->divergedAt || !replayed->error.empty())
+      if (replayed->divergedAt.has_value() || !replayed->error.empty())
       {
         ++failures;
       }

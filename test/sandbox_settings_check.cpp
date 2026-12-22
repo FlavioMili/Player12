@@ -24,11 +24,16 @@
 
 namespace
 {
+class CheckFailure : public std::runtime_error
+{
+  using std::runtime_error::runtime_error;
+};
+
 void require(bool condition, const char* message)
 {
   if (!condition)
   {
-    throw std::runtime_error(message);
+    throw CheckFailure(message);
   }
 }
 
@@ -93,6 +98,9 @@ int main()
     // Close the log before removing the scratch directory on Windows.
     struct LogCleanup
     {
+      LogCleanup() = default;
+      LogCleanup(const LogCleanup&) = delete;
+      LogCleanup& operator=(const LogCleanup&) = delete;
       ~LogCleanup() { Logger::shutdown(); }
     };
     const LogCleanup logCleanup;
@@ -110,6 +118,9 @@ int main()
       // memory and before it can replace the active game or its save.
       struct FaultHookCleanup
       {
+        FaultHookCleanup() = default;
+        FaultHookCleanup(const FaultHookCleanup&) = delete;
+        FaultHookCleanup& operator=(const FaultHookCleanup&) = delete;
         ~FaultHookCleanup() { SaveManager::setFaultHook(nullptr); }
       };
       const FaultHookCleanup cleanup;

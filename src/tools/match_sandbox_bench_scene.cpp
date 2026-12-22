@@ -214,7 +214,7 @@ void dashedLine(ImDrawList& draw, ImVec2 a, ImVec2 b, ImU32 colour,
     return;
   }
   const float period = dash * DASH_AND_GAP;
-  const int dashes = static_cast<int>(std::ceil(length / period));
+  const auto dashes = static_cast<int>(std::ceil(length / period));
   for (int index = 0; index < dashes; ++index)
   {
     const float at = static_cast<float>(index) * period;
@@ -269,8 +269,7 @@ void TechniqueBenchScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -320,7 +319,7 @@ void TechniqueBenchScene::reload()
     const auto entry = std::ranges::find(
         tagValues, key, [](const auto& item) { return item.first; });
     std::erase_if(values,
-                  [&](const std::string& value)
+                  [this, &entry](const std::string& value)
                   {
                     return entry == tagValues.end() ||
                            std::ranges::find(entry->second, value) ==
@@ -396,7 +395,7 @@ std::optional<double> TechniqueBenchScene::valueOf(const BenchCell* cell) const
   if (result == 0)
   {
     const auto rate = cell->rate();
-    if (!rate)
+    if (!rate.has_value())
     {
       return std::nullopt;
     }
@@ -560,9 +559,9 @@ void TechniqueBenchScene::render()
   const float gutter =
       (SandboxPageUI::PANEL_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
   const bool columns = available.x >= 1000 * scale;
-  const float panel =
-      columns ? (available.x >= 1400 * scale ? 440.0F : 400.0F) * scale
-              : available.x - gutter;
+  const float columnPanel =
+      (available.x >= 1400 * scale ? 440.0F : 400.0F) * scale;
+  const float panel = columns ? columnPanel : available.x - gutter;
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   if (columns)
   {
@@ -773,8 +772,8 @@ std::string TechniqueBenchScene::runName(int index) const
 void TechniqueBenchScene::runCombo(const char* label, int& index, bool optional)
 {
   field(label);
-  const std::string id = std::string("##") + label;
-  if (SandboxPageUI::beginCombo(id.c_str(), runName(index).c_str()))
+  if (const std::string id = std::string("##") + label;
+      SandboxPageUI::beginCombo(id.c_str(), runName(index).c_str()))
   {
     if (optional && ImGui::Selectable("(none)", index < 0))
     {
@@ -940,6 +939,23 @@ void TechniqueBenchScene::renderTuning()
   ImGui::EndDisabled();
 }
 
+namespace
+{
+/** Puts a filter value in, or takes it out if it was in. */
+void toggle(std::set<std::string, std::less<>>& active,
+            const std::string& value)
+{
+  if (active.contains(value))
+  {
+    active.erase(value);
+  }
+  else
+  {
+    active.insert(value);
+  }
+}
+}  // namespace
+
 void TechniqueBenchScene::renderFilters()
 {
   namespace Page = SandboxPageUI;
@@ -949,7 +965,7 @@ void TechniqueBenchScene::renderFilters()
   {
     ImGui::PushID(key.c_str());
     UI::textDisabled("{}", key.c_str());
-    std::set<std::string>& active = filters[key];
+    std::set<std::string, std::less<>>& active = filters[key];
     float used = 0;
     const auto chip = [&](const char* label, bool selected)
     {
@@ -974,14 +990,7 @@ void TechniqueBenchScene::renderFilters()
     {
       if (chip(value.c_str(), active.contains(value)))
       {
-        if (active.contains(value))
-        {
-          active.erase(value);
-        }
-        else
-        {
-          active.insert(value);
-        }
+        toggle(active, value);
       }
     }
     ImGui::PopID();
@@ -1008,8 +1017,7 @@ void TechniqueBenchScene::renderTestRow(std::size_t index)
   ImGui::PushID(static_cast<int>(index));
   ImGui::TableNextRow();
   ImGui::TableNextColumn();
-  bool on = ticked[index];
-  if (ImGui::Checkbox("##tick", &on))
+  if (bool on = ticked[index]; ImGui::Checkbox("##tick", &on))
   {
     ticked[index] = on;
   }
@@ -1022,8 +1030,8 @@ void TechniqueBenchScene::renderTestRow(std::size_t index)
       colourOf(test));
   ImGui::Dummy(ImVec2(SWATCH_ROOM * scale, ImGui::GetFrameHeight()));
   ImGui::SameLine(0, 4 * scale);
-  const std::string label = std::format("{}  {}", test.id, test.name);
-  if (ImGui::Selectable(
+  if (const std::string label = std::format("{}  {}", test.id, test.name);
+      ImGui::Selectable(
           label.c_str(), focus == test.id, 0,
           ImVec2(std::max(scale, ImGui::GetContentRegionAvail().x),
                  ImGui::GetFrameHeight())))
@@ -1430,6 +1438,14 @@ std::optional<std::pair<double, double>> TechniqueBenchScene::chartValueRange(
   const BenchResults* other = compareRun();
   double yMin = std::numeric_limits<double>::max();
   double yMax = std::numeric_limits<double>::lowest();
+  const auto widen = [&yMin, &yMax](const std::optional<double>& value)
+  {
+    if (value.has_value())
+    {
+      yMin = std::min(yMin, *value);
+      yMax = std::max(yMax, *value);
+    }
+  };
   for (const BenchTest* test : tests)
   {
     for (const float skill : skills)
@@ -1439,11 +1455,7 @@ std::optional<std::pair<double, double>> TechniqueBenchScene::chartValueRange(
         const auto value = source != nullptr
                                ? valueOf(source->cell(test->id, skill))
                                : std::nullopt;
-        if (value)
-        {
-          yMin = std::min(yMin, *value);
-          yMax = std::max(yMax, *value);
-        }
+        widen(value);
       }
     }
   }
@@ -1470,7 +1482,7 @@ std::optional<ImVec2> TechniqueBenchScene::drawCurve(ImDrawList& draw,
   for (const float skill : *curve.skills)
   {
     const auto value = valueOf(curve.source->cell(curve.test->id, skill));
-    if (!value)
+    if (!value.has_value())
     {
       continue;
     }
@@ -1521,8 +1533,8 @@ void TechniqueBenchScene::chartTooltip(const ChartHover& hover, bool clicked)
     tip += std::format("\nSuccess {}  ({} of {} finished, {} runs)",
                        rate ? std::format("{:.0f}%", *rate * 100.0) : "-",
                        cell->successes, cell->completed, cell->runs);
-    const auto value = result != 0 ? valueOf(cell) : std::nullopt;
-    if (value)
+    if (const auto value = result != 0 ? valueOf(cell) : std::nullopt;
+        value.has_value())
     {
       tip += std::format(
           "\n{}: {:.3f}",
@@ -1534,10 +1546,10 @@ void TechniqueBenchScene::chartTooltip(const ChartHover& hover, bool clicked)
                          cell->tolerance.mean());
     }
   }
-  const auto then = other != nullptr
-                        ? valueOf(other->cell(hover.test->id, hover.skill))
-                        : std::nullopt;
-  if (then)
+  if (const auto then = other != nullptr
+                            ? valueOf(other->cell(hover.test->id, hover.skill))
+                            : std::nullopt;
+      then.has_value())
   {
     const auto now = valueOf(cell);
     tip += std::format(
@@ -1680,14 +1692,14 @@ void TechniqueBenchScene::renderGridCell(const BenchTest& test, float skill,
   const BenchResults* other = compareRun();
   const BenchCell* cell = run.cell(test.id, skill);
   const auto value = valueOf(cell);
-  if (!value)
+  if (!value.has_value())
   {
     UI::textDisabled("-");
     return;
   }
   const auto then =
       change ? valueOf(other->cell(test.id, skill)) : std::nullopt;
-  if (change && !then)
+  if (change && !then.has_value())
   {
     UI::textDisabled("new");
     return;
@@ -1745,8 +1757,8 @@ void TechniqueBenchScene::renderGrid(ImVec2 size)
                             : "Click a row for its detail.");
   const bool change = gridChange && (other != nullptr);
   std::vector<float> skills = run.skills;
-  const int columns = 2 + static_cast<int>(skills.size()) + 1;
-  if (!ImGui::BeginTable(
+  if (const int columns = 2 + static_cast<int>(skills.size()) + 1;
+      !ImGui::BeginTable(
           "##grid", columns,
           ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
               ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY |
@@ -1858,7 +1870,7 @@ std::vector<const char*> testExtras(const BenchResults& run,
 /** The rate, coloured by itself. */
 void rateCell(std::optional<double> rate)
 {
-  if (!rate)
+  if (!rate.has_value())
   {
     return;
   }
@@ -1884,7 +1896,7 @@ void testDetailRow(const BenchCell* cell, const BenchCell* then,
   const auto rate = cell->rate();
   rateCell(rate);
   ImGui::TableNextColumn();
-  if ((then != nullptr) && then->rate() && rate)
+  if ((then != nullptr) && then->rate().has_value() && rate.has_value())
   {
     UI::text("{:.0f}% ({:+.0f})", *then->rate() * 100.0,
              (*rate - *then->rate()) * 100.0);
@@ -1977,8 +1989,8 @@ void TechniqueBenchScene::renderTestTable(const BenchTest& test) const
   const BenchResults& run = *shownRun();
   const BenchResults* other = compareRun();
   const std::vector<const char*> extras = testExtras(run, test);
-  const int columns = 5 + static_cast<int>(extras.size());
-  if (!ImGui::BeginTable(
+  if (const int columns = 5 + static_cast<int>(extras.size());
+      !ImGui::BeginTable(
           "##detail", columns,
           ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
               ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_ScrollX,
@@ -2045,7 +2057,7 @@ void TechniqueBenchScene::watch(const BenchTest& test, float skill, int seed)
     return;
   }
   Drill& drill = **found;
-  std::map<std::string, float> values = watchDefaults[&drill];
+  std::map<std::string, float, std::less<>> values = watchDefaults[&drill];
   for (const auto& [name, value] : test.settings)
   {
     values[name] = value;

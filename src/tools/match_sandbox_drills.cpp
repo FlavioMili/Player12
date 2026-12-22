@@ -18,6 +18,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <functional>
 #include <limits>
 #include <map>
 #include <numbers>
@@ -26,6 +27,8 @@
 #if defined(__GNUC__) && !defined(__clang__)
 #pragma GCC diagnostic pop
 #endif
+#include <string_view>
+#include <utility>
 
 #include "gui/render/imatch_renderer.h"
 #include "gui/widgets/theme.h"
@@ -500,11 +503,12 @@ struct BallWatch
 class MovementDrill : public Drill
 {
  public:
-  enum Path : std::uint8_t
+  enum class Path : std::uint8_t
   {
     AI,
     YOU
   };
+  using enum Path;
 
   [[nodiscard]] std::vector<DrillPlayerSpec> players() const override
   {
@@ -760,10 +764,12 @@ class MovementDrill : public Drill
   {
     if (withBall)
     {
-      return std::format("{} · with the ball · {} · {}", PATH_NAMES.at(path),
+      return std::format("{} · with the ball · {} · {}",
+                         PATH_NAMES.at(std::to_underlying(path)),
                          runner.describe(), dribbler.describe());
     }
-    return std::format("{} · {}", PATH_NAMES.at(path), runner.describe());
+    return std::format("{} · {}", PATH_NAMES.at(std::to_underlying(path)),
+                       runner.describe());
   }
 
   /** The runner's settings, for keys that tell runs apart. */
@@ -796,7 +802,7 @@ class MovementDrill : public Drill
   [[nodiscard]] float distanceTravelled() const { return distanceRun; }
 
  private:
-  float pathChoice = AI;
+  float pathChoice = static_cast<float>(std::to_underlying(Path::AI));
   float ballChoice = 0.0F;
   RunnerAttributes runner;
   DribblerAttributes dribbler;
@@ -1172,7 +1178,7 @@ class CourseDrill : public MovementDrill
     engine.setKit(std::move(kit));
   }
   /** A dummy into the engine's kit (plan section 21). */
-  static void addDummy(MatchEngine& engine, const std::string& name,
+  static void addDummy(MatchEngine& engine, std::string_view name,
                        PitchPoint at, PitchKit::DummyKind kind,
                        float facing = 0.0F)
   {
@@ -1636,9 +1642,9 @@ class TurnDrill final : public CourseDrill
   [[nodiscard]] std::string settingsKey(std::optional<float> angle = {}) const
   {
     return std::format("{}|{:.0f}|{:.0f}|{:.0f}|{:.2f}|{:.2f}|{:.2f}|{}",
-                       static_cast<int>(runnerPath()), approachMetres,
-                       angle.value_or(degrees), exitMetres, courseRadius(),
-                       apex, room, runnerKey());
+                       static_cast<int>(std::to_underlying(runnerPath())),
+                       approachMetres, angle.value_or(degrees), exitMetres,
+                       courseRadius(), apex, room, runnerKey());
   }
 
   float approach = DEFAULT_APPROACH;
@@ -1662,7 +1668,7 @@ class TurnDrill final : public CourseDrill
   float entrySpeed = 0.0F;
   float overshoot = 0.0F;
   /** Last total by settings, for the time lost against 0°. */
-  std::map<std::string, double> results;
+  std::map<std::string, double, std::less<>> results;
   bool resultSaved = false;
 };
 
@@ -2619,7 +2625,8 @@ class FlagChaseDrill final : public CourseDrill
     const double now = secondsOf(engine);
     if (courseFinished() && !resultSaved)
     {
-      if (double& best = bests[courseKey()].at(runnerPath());
+      if (double& best =
+              bests[courseKey()].at(std::to_underlying(runnerPath()));
           best == 0.0 || reachedTimes().back() < best)
       {
         best = reachedTimes().back();
@@ -2790,7 +2797,7 @@ class FlagChaseDrill final : public CourseDrill
     std::optional<Vector2F> found;
     float turn = 0.0F;
     // Within the turn limits if it can be, any direction if not.
-    for (int attempt = 0; attempt < MAX_FLAG_ATTEMPTS && !found; ++attempt)
+    for (int attempt = 0; attempt < MAX_FLAG_ATTEMPTS; ++attempt)
     {
       const bool anyTurn = attempt >= RELAX_TURN_AFTER_ATTEMPTS;
       const float length = shortest + ((longest - shortest) * unit(random));
@@ -2808,6 +2815,7 @@ class FlagChaseDrill final : public CourseDrill
       }
       found = candidate;
       turn = degrees;
+      break;
     }
     if (!found)
     {
@@ -2852,7 +2860,7 @@ class FlagChaseDrill final : public CourseDrill
   std::vector<float> turns;
   PitchPoint previous;
   /** Best total of this course by who ran it. */
-  std::map<std::string, std::array<double, 2>> bests;
+  std::map<std::string, std::array<double, 2>, std::less<>> bests;
   bool resultSaved = false;
 };
 
@@ -3537,27 +3545,31 @@ class LooseBallDrill final : public Drill
   {
     // The chaser and the bystander: how close, and any way round him.
     waypoint.reset();
-    if (bystanderId != 0 && !wonAt.has_value())
+    if (bystanderId == 0 || wonAt.has_value())
     {
-      if (const MatchPlayer* chaser = slotOf(engine, chaserId))
+      return;
+    }
+    const MatchPlayer* chaser = slotOf(engine, chaserId);
+    if (chaser == nullptr)
+    {
+      return;
+    }
+    const MatchPlayer* bystander = slotOf(engine, bystanderId);
+    if (bystander == nullptr)
+    {
+      return;
+    }
+    closestBystander = std::min(
+        closestBystander, metresBetween(chaser->position, bystander->position));
+    const auto& all = engine.getPlayers();
+    if (chaser->wayRoundOf >= 0 &&
+        &all.at(static_cast<std::size_t>(chaser->wayRoundOf)) == bystander)
+    {
+      waypoint = chaser->movementTarget;
+      wentRound = chaser->wayRoundSide;
+      if (!roundAt.has_value())
       {
-        if (const MatchPlayer* bystander = slotOf(engine, bystanderId))
-        {
-          closestBystander =
-              std::min(closestBystander,
-                       metresBetween(chaser->position, bystander->position));
-          const auto& all = engine.getPlayers();
-          if (chaser->wayRoundOf >= 0 && &all.at(static_cast<std::size_t>(
-                                             chaser->wayRoundOf)) == bystander)
-          {
-            waypoint = chaser->movementTarget;
-            wentRound = chaser->wayRoundSide;
-            if (!roundAt.has_value())
-            {
-              roundAt = secondsOf(engine);
-            }
-          }
-        }
+        roundAt = secondsOf(engine);
       }
     }
   }
@@ -3756,7 +3768,7 @@ class LooseBallDrill final : public Drill
     if (bystanderId != 0)
     {
       // He holds his spot, or crosses the ball's path from his side of it.
-      const int moves = static_cast<int>(std::round(bystanderMoveChoice));
+      const auto moves = static_cast<int>(std::round(bystanderMoveChoice));
       const float across = bystanderOffsetSetting > 0.0F ? -1.0F : 1.0F;
       engine.setDrillTarget(bystanderId,
                             moves == 0
@@ -3845,12 +3857,12 @@ class LooseBallDrill final : public Drill
                         : std::string()));
     if (bystanderId != 0)
     {
+      const char* const roundSide = wentRound > 0 ? "left" : "right";
       lines.push_back(std::format(
           "Bystander: closest {:.2f} m{}", closestBystander,
-          wentRound == 0
-              ? std::string(", not gone round")
-              : std::format(", gone round on his {} from {:.1f} s",
-                            wentRound > 0 ? "left" : "right", *roundAt)));
+          wentRound == 0 ? std::string(", not gone round")
+                         : std::format(", gone round on his {} from {:.1f} s",
+                                       roundSide, *roundAt)));
     }
     if (wonAt.has_value())
     {
@@ -4275,7 +4287,7 @@ class TackleDrill final : public Drill
     {
       lines.push_back(std::format(
           "OUTCOME  {} at {:.1f} s",
-          WHAT.at(static_cast<std::size_t>(static_cast<int>(outcome))),
+          WHAT.at(static_cast<std::size_t>(std::to_underlying(outcome))),
           *endAt));
     }
     return lines;
@@ -4583,19 +4595,8 @@ class CollisionDrill final : public Drill
   std::vector<DrillParameter> parameters() override
   {
     std::vector<DrillParameter> list;
-    const auto runner = [&](const char* section, Physique& physique)
+    const auto body = [&](Physique& physique)
     {
-      DrillParameter runUp =
-          setting("Run-up (m)", &physique.runUp,
-                  {.min = 0.0F, .max = RUN_UP_MAX}, false,
-                  "How far he runs, flat out from standing, "
-                  "to the meeting point (0: he stands on it).");
-      runUp.section = section;
-      list.push_back(runUp);
-      list.push_back(setting("Pace", &physique.pace,
-                             {.min = 1.0F, .max = PACE_MAX}, true));
-      list.push_back(setting("Height (cm)", &physique.height,
-                             {.min = HEIGHT_MIN, .max = HEIGHT_MAX}, true));
       list.push_back(
           setting("Strength", &physique.strength,
                   {.min = 1.0F, .max = STRENGTH_MAX}, true,
@@ -4609,6 +4610,21 @@ class CollisionDrill final : public Drill
                              {.min = 1.0F, .max = AGILITY_MAX}, true,
                              "His hardest braking (how sudden a jolt is for "
                              "him) and how fast his body turns."));
+    };
+    const auto runner = [&](const char* section, Physique& physique)
+    {
+      DrillParameter runUp =
+          setting("Run-up (m)", &physique.runUp,
+                  {.min = 0.0F, .max = RUN_UP_MAX}, false,
+                  "How far he runs, flat out from standing, "
+                  "to the meeting point (0: he stands on it).");
+      runUp.section = section;
+      list.push_back(runUp);
+      list.push_back(setting("Pace", &physique.pace,
+                             {.min = 1.0F, .max = PACE_MAX}, true));
+      list.push_back(setting("Height (cm)", &physique.height,
+                             {.min = HEIGHT_MIN, .max = HEIGHT_MAX}, true));
+      body(physique);
     };
     runner("A", a);
     runner("B", b);
@@ -4754,9 +4770,10 @@ class CollisionDrill final : public Drill
           .stats = {{"Pace", physique.pace}},
           .height = static_cast<int>(std::round(physique.height)),
           .derived = {}};
-      player.derived[DerivedStat::STRENGTH] = physique.strength;
-      player.derived[DerivedStat::BALANCE] = physique.balance;
-      player.derived[DerivedStat::AGILITY] = physique.agility;
+      using enum DerivedStat;
+      player.derived[STRENGTH] = physique.strength;
+      player.derived[BALANCE] = physique.balance;
+      player.derived[AGILITY] = physique.agility;
       return player;
     };
     return {spec("A", true, a), spec("B", false, b)};
@@ -5245,12 +5262,12 @@ class ShotDrill final : public Drill
 {
   void observeShotEvents(const MatchEngine& engine, double now)
   {
+    using enum MatchEventType;
     const auto& events = engine.getEvents();
     for (; seenEvents < events.size() && outcome.empty(); ++seenEvents)
     {
       const MatchEvent& event = events[seenEvents];
-      if (event.type == MatchEventType::SHOT && !shot &&
-          event.primaryPlayerId == shooterId)
+      if (event.type == SHOT && !shot && event.primaryPlayerId == shooterId)
       {
         const MatchBall& ball = engine.getBall();
         shot = Shot{.from = event.position,
@@ -5273,15 +5290,13 @@ class ShotDrill final : public Drill
       if (!shot)
       {
         // Before any shot: the ball went out or play stopped.
-        if (event.type == MatchEventType::GOAL_KICK ||
-            event.type == MatchEventType::CORNER ||
-            event.type == MatchEventType::THROW_IN ||
-            event.type == MatchEventType::FOUL)
+        if (event.type == GOAL_KICK || event.type == CORNER ||
+            event.type == THROW_IN || event.type == FOUL)
         {
           outcome = "no shot (play stopped)";
         }
         // From on the line, his touch can carry it over before he strikes.
-        if (event.type == MatchEventType::GOAL)
+        if (event.type == GOAL)
         {
           outcome = "no shot (in before the shot)";
         }
@@ -5289,23 +5304,23 @@ class ShotDrill final : public Drill
       }
       switch (event.type)
       {
-        case MatchEventType::GOAL:
-        case MatchEventType::OWN_GOAL:
+        case GOAL:
+        case OWN_GOAL:
           outcome = "goal";
           break;
-        case MatchEventType::SAVE:
+        case SAVE:
           outcome = "saved";
           break;
-        case MatchEventType::WOODWORK:
+        case WOODWORK:
           outcome = "woodwork";
           break;
-        case MatchEventType::SHOT_BLOCKED:
+        case SHOT_BLOCKED:
           outcome = "blocked";
           break;
         // The engine logs no "off target": a miss goes out of play.
-        case MatchEventType::GOAL_KICK:
-        case MatchEventType::CORNER:
-        case MatchEventType::THROW_IN:
+        case GOAL_KICK:
+        case CORNER:
+        case THROW_IN:
           outcome = "off target";
           break;
         default:
@@ -5489,7 +5504,11 @@ class ShotDrill final : public Drill
     hasKeeper = keeperChoice > CHOICE_MIDPOINT;
     hasDefender = defenderChoice > CHOICE_MIDPOINT;
     keeperId = hasKeeper ? ids[1] : 0;
-    defenderId = hasDefender ? ids[hasKeeper ? 2 : 1] : 0;
+    defenderId = 0;
+    if (hasDefender)
+    {
+      defenderId = ids[hasKeeper ? 2 : 1];
+    }
     forced = choice < CHOICE_MIDPOINT;
     // Out to the goal line itself: at 0 the ball touches the line (its
     // centre a radius out), so it is still in play.
@@ -5624,14 +5643,16 @@ class ShotDrill final : public Drill
     lines.push_back(
         std::format("{:.1f} m out, {:+.1f} m off centre · {} · Shooting {:.0f}",
                     line, side, forced ? "shoots now" : "decides", shooting));
+    std::string keeper = "empty goal";
+    if (hasKeeper)
+    {
+      keeper = std::format("keeper (GK {:.0f}, {:.0f} cm, {})", goalkeeping,
+                           keeperHeight,
+                           keeperStart < CHOICE_MIDPOINT ? "covering the angle"
+                                                         : "from the centre");
+    }
     lines.push_back(std::format(
-        "{} · {}",
-        hasKeeper
-            ? std::format("keeper (GK {:.0f}, {:.0f} cm, {})", goalkeeping,
-                          keeperHeight,
-                          keeperStart < CHOICE_MIDPOINT ? "covering the angle"
-                                                        : "from the centre")
-            : std::string("empty goal"),
+        "{} · {}", keeper,
         hasDefender ? std::format("defender {:.1f} m in the way (Def {:.0f})",
                                   defenderDistance, defending)
                     : std::string("no defender")));
@@ -5721,13 +5742,13 @@ class ShotDrill final : public Drill
   [[nodiscard]] std::string settingsKey() const
   {
     return std::format(
-               "{:.1f}|{:.1f}|{}|{:.0f}|{}|{:.0f}|{:.0f}|{}|{:.1f}|{:.0f}",
-               line, side, forced, shooting, hasKeeper, goalkeeping,
-               keeperHeight, hasDefender, defenderDistance, defending) +
-           std::format("|{:.0f}|{:.0f}|{:.0f}", keeperStart, goalChoice,
-                       footChoice);
+        "{:.1f}|{:.1f}|{}|{:.0f}|{}|{:.0f}|{:.0f}|{}|{:.1f}|{:.0f}"
+        "|{:.0f}|{:.0f}|{:.0f}",
+        line, side, forced, shooting, hasKeeper, goalkeeping, keeperHeight,
+        hasDefender, defenderDistance, defending, keeperStart, goalChoice,
+        footChoice);
   }
-  void tally(const std::string& result)
+  void tally(std::string_view result)
   {
     Tally& t = tallies[settingsKey()];
     ++t.runs;
@@ -5770,7 +5791,7 @@ class ShotDrill final : public Drill
   std::string outcome;
   std::optional<double> endAt;
   std::vector<PitchPoint> path;
-  std::map<std::string, Tally> tallies;
+  std::map<std::string, Tally, std::less<>> tallies;
 };
 // --- Still-ball shot ---------------------------------------------------------
 
@@ -6098,12 +6119,12 @@ class StillShotDrill final : public Drill
 
   void observe(const MatchEngine& engine)
   {
+    using enum MatchEventType;
     const auto& events = engine.getEvents();
     for (; seenEvents < events.size() && outcome.empty(); ++seenEvents)
     {
       const MatchEvent& event = events[seenEvents];
-      if (event.type == MatchEventType::SHOT && !shot &&
-          event.primaryPlayerId == shooterId)
+      if (event.type == SHOT && !shot && event.primaryPlayerId == shooterId)
       {
         const MatchBall& ball = engine.getBall();
         shot = Shot{.xg = event.xg,
@@ -6117,23 +6138,23 @@ class StillShotDrill final : public Drill
       }
       switch (event.type)
       {
-        case MatchEventType::GOAL:
-        case MatchEventType::OWN_GOAL:
+        case GOAL:
+        case OWN_GOAL:
           outcome = "goal";
           break;
-        case MatchEventType::SAVE:
+        case SAVE:
           outcome = "saved";
           break;
-        case MatchEventType::WOODWORK:
+        case WOODWORK:
           // Off the frame it may still go in: watched on.
           hitWoodwork = true;
           break;
-        case MatchEventType::SHOT_BLOCKED:
+        case SHOT_BLOCKED:
           outcome = "blocked";
           break;
-        case MatchEventType::GOAL_KICK:
-        case MatchEventType::CORNER:
-        case MatchEventType::THROW_IN:
+        case GOAL_KICK:
+        case CORNER:
+        case THROW_IN:
           outcome = hitWoodwork ? "woodwork" : "off target";
           break;
         default:
@@ -6477,9 +6498,12 @@ class ShotBlockDrill final : public Drill
     reactionBefore = engine.getStats().shotReactionBlocks;
     bodyHitsBefore = engine.getStats().ballBodyHitsByPart;
     ballReactionBefore = engine.getStats().ballReactionBlocks;
-    noTouchBefore = noTouchNow = engine.getStats().ballBodyAfterNoTouch;
-    throughBefore = throughNow = engine.getStats().shotTorsoPassThroughs;
-    insideBefore = insideNow = engine.getStats().shotTorsoInsideAtStart;
+    noTouchNow = engine.getStats().ballBodyAfterNoTouch;
+    noTouchBefore = noTouchNow;
+    throughNow = engine.getStats().shotTorsoPassThroughs;
+    throughBefore = throughNow;
+    insideNow = engine.getStats().shotTorsoInsideAtStart;
+    insideBefore = insideNow;
     bounceBefore = engine.lastShotBounce().at;
     metPart = -1;
     contactsBefore = engine.getStrikeContacts();
@@ -6494,9 +6518,7 @@ class ShotBlockDrill final : public Drill
   {
     const bool leg = legs && legs->blocking;
     const bool reacted = legs && legs->reacted;
-    return reacted && !leg &&
-                   std::string_view(legs->noBlock).find(why) !=
-                       std::string_view::npos
+    return reacted && !leg && std::string_view(legs->noBlock).contains(why)
                ? 1.0
                : 0.0;
   }
@@ -6550,12 +6572,13 @@ class ShotBlockDrill final : public Drill
   void observeShotEvents(const MatchEngine& engine, const MatchPlayer* defender,
                          double now)
   {
+    using enum MatchEventType;
     const auto& events = engine.getEvents();
     for (; seenEvents < events.size() && outcome.empty(); ++seenEvents)
     {
       const MatchEvent& event = events[seenEvents];
-      if (event.type == MatchEventType::SHOT &&
-          event.primaryPlayerId == shooterId && !shotAt.has_value())
+      if (event.type == SHOT && event.primaryPlayerId == shooterId &&
+          !shotAt.has_value())
       {
         shotAt = now;
         speedAtShot = (defender != nullptr) ? speedOf(*defender) : 0.0F;
@@ -6581,9 +6604,9 @@ class ShotBlockDrill final : public Drill
         // How far off he struck it: the angle he meant over the ground
         // (unsigned) and upward (+ higher).
         const auto& a = contactsBefore.byKind.at(
-            static_cast<std::size_t>(StrikeKind::SHOT));
+            static_cast<std::size_t>(std::to_underlying(StrikeKind::SHOT)));
         const auto& b = engine.getStrikeContacts().byKind.at(
-            static_cast<std::size_t>(StrikeKind::SHOT));
+            static_cast<std::size_t>(std::to_underlying(StrikeKind::SHOT)));
         shotAngleError = static_cast<float>(b.angleErrorSum - a.angleErrorSum);
         shotElevationError =
             static_cast<float>(b.elevationErrorSum - a.elevationErrorSum);
@@ -6595,22 +6618,22 @@ class ShotBlockDrill final : public Drill
       }
       switch (event.type)
       {
-        case MatchEventType::GOAL:
-        case MatchEventType::OWN_GOAL:
+        case GOAL:
+        case OWN_GOAL:
           outcome = "goal";
           break;
-        case MatchEventType::WOODWORK:
+        case WOODWORK:
           outcome = "woodwork";
           break;
-        case MatchEventType::SHOT_BLOCKED:
+        case SHOT_BLOCKED:
           outcome = "blocked";
           break;
-        case MatchEventType::SAVE:
+        case SAVE:
           outcome = "saved";
           break;
-        case MatchEventType::GOAL_KICK:
-        case MatchEventType::CORNER:
-        case MatchEventType::THROW_IN:
+        case GOAL_KICK:
+        case CORNER:
+        case THROW_IN:
           outcome = "off target";
           break;
         default:
@@ -6630,7 +6653,7 @@ class ShotBlockDrill final : public Drill
       offUp = off.velocity.z;
       offSpin = off.spin;
       offNormalUp = off.hit.normal.z;
-      offPart = static_cast<int>(off.hit.part);
+      offPart = static_cast<int>(std::to_underlying(off.hit.part));
       const Vector2F shotLine = directionBetween(
           spot, at(1.0F, PITCH_MIDPOINT_SHARE + (aimAcross / WIDTH)));
       offTurn = offSpeed > MIN_DEFLECTION_SPEED
@@ -6665,6 +6688,7 @@ class ShotBlockDrill final : public Drill
 
   void observeAfterBlock(const MatchEngine& engine, double now)
   {
+    using enum MatchEventType;
     const auto& events = engine.getEvents();
     // After a block: what came of it (a goal, in off him or from a rebound;
     // a save; out; or someone's).
@@ -6674,18 +6698,18 @@ class ShotBlockDrill final : public Drill
       {
         switch (events[seenEvents].type)
         {
-          case MatchEventType::GOAL:
-          case MatchEventType::OWN_GOAL:
+          case GOAL:
+          case OWN_GOAL:
             afterBlock = "goal";
             break;
-          case MatchEventType::SAVE:
+          case SAVE:
             afterBlock = "saved";
             break;
-          case MatchEventType::CORNER:
+          case CORNER:
             afterBlock = "corner";
             break;
-          case MatchEventType::GOAL_KICK:
-          case MatchEventType::THROW_IN:
+          case GOAL_KICK:
+          case THROW_IN:
             afterBlock = "out";
             break;
           default:
@@ -6717,7 +6741,8 @@ class ShotBlockDrill final : public Drill
     {
       return;
     }
-    metPart = static_cast<int>(engine.lastShotBounce().hit.part);
+    metPart =
+        static_cast<int>(std::to_underlying(engine.lastShotBounce().hit.part));
     if (passingHeight < 0.0F)
     {
       // Met before passing him: about the height it met him at (its
@@ -6942,12 +6967,12 @@ class ShotBlockDrill final : public Drill
   [[nodiscard]] std::vector<DrillMetric> hitMetrics() const
   {
     const bool blocked = outcome == "blocked";
-    const bool reaction = part.find("reaction") != std::string::npos;
+    const bool reaction = part.contains("reaction");
     const auto met = [this](std::initializer_list<ShotBodyPart> parts)
     {
       for (const ShotBodyPart one : parts)
       {
-        if (metPart == static_cast<int>(one))
+        if (metPart == static_cast<int>(std::to_underlying(one)))
         {
           return 1.0;
         }
@@ -7128,13 +7153,11 @@ class ShotBlockDrill final : public Drill
   [[nodiscard]] std::string settingsKey() const
   {
     return std::format(
-               "{:.1f}|{:.1f}|{:.2f}|{:.2f}|{:.2f}|{:.0f}|{:.1f}|{:.2f}|{:.0f}|"
-               "{:.1f}|"
-               "{:.0f}|{:.0f}|{:.0f}",
-               line, side, aimAcross, aimHeight, power, shooting, distance,
-               offLine, moving, runUp, defending, tackling, height) +
-           std::format("|{:.0f}|{:.0f}|{:.0f}", keeperChoice, goalkeeping,
-                       ballKind);
+        "{:.1f}|{:.1f}|{:.2f}|{:.2f}|{:.2f}|{:.0f}|{:.1f}|{:.2f}|{:.0f}|"
+        "{:.1f}|{:.0f}|{:.0f}|{:.0f}|{:.0f}|{:.0f}|{:.0f}",
+        line, side, aimAcross, aimHeight, power, shooting, distance, offLine,
+        moving, runUp, defending, tackling, height, keeperChoice, goalkeeping,
+        ballKind);
   }
   void tally()
   {
@@ -7153,7 +7176,7 @@ class ShotBlockDrill final : public Drill
     {
       ++t.torso;
     }
-    else if (part.find("reaction") != std::string::npos)
+    else if (part.contains("reaction"))
     {
       ++t.reaction;
     }
@@ -7179,7 +7202,8 @@ class ShotBlockDrill final : public Drill
   float keeperChoice = 0.0F;
   float goalkeeping = DEFAULT_GOALKEEPING;
   float ballKind = 0.0F;
-  std::array<int, static_cast<std::size_t>(ShotBodyPart::COUNT)>
+  std::array<int,
+             static_cast<std::size_t>(std::to_underlying(ShotBodyPart::COUNT))>
       bodyHitsBefore{};
   int ballReactionBefore = 0;
   int noTouchBefore = 0;
@@ -7272,13 +7296,15 @@ class ShotBlockDrill final : public Drill
   int metPart = -1;
   std::optional<double> endAt;
   std::optional<ShotLegs> legs;
-  std::array<int, static_cast<std::size_t>(ShotBodyPart::COUNT)> blocksBefore{};
+  std::array<int,
+             static_cast<std::size_t>(std::to_underlying(ShotBodyPart::COUNT))>
+      blocksBefore{};
   int reactionBefore = 0;
   int throughBefore = 0;
   int throughNow = 0;
   int insideBefore = 0;
   int insideNow = 0;
-  std::map<std::string, Tally> tallies;
+  std::map<std::string, Tally, std::less<>> tallies;
 };
 // --- First touch -----------------------------------------------------------
 
@@ -8019,8 +8045,9 @@ struct PassFlight
 
   [[nodiscard]] static bool flies(StrikeKind kind)
   {
-    return kind == StrikeKind::LOFTED_PASS || kind == StrikeKind::CROSS ||
-           kind == StrikeKind::CHIP || kind == StrikeKind::HEADER;
+    using enum StrikeKind;
+    return kind == LOFTED_PASS || kind == CROSS || kind == CHIP ||
+           kind == HEADER;
   }
 
   void start(const MatchBall& ball, PitchPoint target_)
@@ -8331,9 +8358,10 @@ class PassDrill final : public Drill
       {
         for (std::size_t index = 0; index < STRIKE_KNOB_COUNT; ++index)
         {
+          const auto kind =
+              static_cast<std::size_t>(std::to_underlying(KINDS.at(k)));
           titles.at(k).at(index) =
-              std::string(
-                  STRIKE_KIND_NAMES.at(static_cast<std::size_t>(KINDS.at(k)))) +
+              std::string(STRIKE_KIND_NAMES.at(kind)) +
               " knobs: " + std::string(STRIKE_KNOBS.at(index).group);
         }
       }
@@ -8472,7 +8500,11 @@ class PassDrill final : public Drill
     hasReceiver = receiverChoice < CHOICE_MIDPOINT;
     receiverId = hasReceiver ? ids[1] : 0;
     hasDefender = defenderChoice > CHOICE_MIDPOINT;
-    defenderId = hasDefender ? ids[hasReceiver ? 2 : 1] : 0;
+    defenderId = 0;
+    if (hasDefender)
+    {
+      defenderId = ids[hasReceiver ? 2 : 1];
+    }
     engine.setStrikeKnobs(knobs);
 
     // Geometry in metres: he faces up the pitch (+x) and passes from where
@@ -8746,8 +8778,9 @@ class PassDrill final : public Drill
     lines.push_back(std::format(
         "{} at {:.2f} s, {:.1f} m/s{}: difficulty angle {:.2f}, weight "
         "{:.2f}",
-        STRIKE_KIND_NAMES.at(static_cast<std::size_t>(pass->kind)), pass->at,
-        pass->speed,
+        STRIKE_KIND_NAMES.at(
+            static_cast<std::size_t>(std::to_underlying(pass->kind))),
+        pass->at, pass->speed,
         pass->lift > 0.0F ? std::format(" ({:.1f} up)", pass->lift)
                           : std::string(),
         pass->angleDifficulty, pass->weightDifficulty));
@@ -8777,14 +8810,17 @@ class PassDrill final : public Drill
                     closest, closestHeight, closestSpeed));
     if (!hasReceiver)
     {
-      lines.push_back(std::format(
-          "Strike alone: {:.1f} m from where struck, {}",
-          flight.targetDistance(),
-          flight.miss(pass->kind).has_value()
-              ? std::format("missed by {:.2f} m ({})", *flight.miss(pass->kind),
-                            PassFlight::flies(pass->kind) ? "where it landed"
-                                                          : "as it ran past")
-              : std::string("not down yet")));
+      std::string strikeMiss = "not down yet";
+      if (flight.miss(pass->kind).has_value())
+      {
+        strikeMiss =
+            std::format("missed by {:.2f} m ({})", *flight.miss(pass->kind),
+                        PassFlight::flies(pass->kind) ? "where it landed"
+                                                      : "as it ran past");
+      }
+      lines.push_back(
+          std::format("Strike alone: {:.1f} m from where struck, {}",
+                      flight.targetDistance(), strikeMiss));
     }
   }
 
@@ -8794,22 +8830,24 @@ class PassDrill final : public Drill
     static constexpr std::array<const char*, 5> STYLES = {
         "as the AI would", "along the ground", "lofted", "driven", "chipped"};
     std::vector<std::string> lines;
+    std::string strikeAlone;
+    if (!hasReceiver)
+    {
+      const std::string sidespin =
+          sideRevs != 0.0F ? std::format(", sidespin {:+.1f} rev/s", sideRevs)
+                           : std::string();
+      const std::string topspin =
+          topRevs != 0.0F ? std::format(", topspin {:+.1f} rev/s", topRevs)
+                          : std::string();
+      strikeAlone = std::format(" · strike alone{}{}", sidespin, topspin);
+    }
     lines.push_back(std::format(
         "{:.0f} m at {:+.0f} deg, {} · from {} · run-up {:.0f} m{}{}", length,
         direction, STYLES.at(static_cast<std::size_t>(styleChoice)),
         placeChoice < CHOICE_MIDPOINT ? "the middle" : "wide", runUp,
         hasDefender ? std::format(" · defender {:.1f} m", defenderDistance)
                     : std::string(),
-        hasReceiver
-            ? std::string()
-            : std::format(
-                  " · strike alone{}{}",
-                  sideRevs != 0.0F
-                      ? std::format(", sidespin {:+.1f} rev/s", sideRevs)
-                      : std::string(),
-                  topRevs != 0.0F
-                      ? std::format(", topspin {:+.1f} rev/s", topRevs)
-                      : std::string())));
+        strikeAlone));
     lines.push_back(std::format(
         "Passer: Passing {:.0f}, Dribbling {:.0f}, condition {:.0f}, {} foot",
         passing, dribbling, condition,
@@ -9484,7 +9522,8 @@ class FirstTimePassDrill final : public Drill
           "{} {} at {:.2f} s: in at {:.1f} m/s, out at {:.1f} m/s{}, turned "
           "{:.0f} deg; body {:.0f} deg off it, moving {:.1f} m/s",
           pass->firstTime ? "First time:" : "After a touch:",
-          STRIKE_KIND_NAMES.at(static_cast<std::size_t>(pass->kind)),
+          STRIKE_KIND_NAMES.at(
+              static_cast<std::size_t>(std::to_underlying(pass->kind))),
           pass->at - fedAt, pass->incoming, pass->speed,
           pass->lift > 0.0F ? std::format(" ({:.1f} up)", pass->lift)
                             : std::string(),
@@ -9685,7 +9724,10 @@ class PassTargetDrill : public Drill
   }
 
   /** The drill's kit laid on the pitch (none by default). */
-  virtual void layKit(MatchEngine& /*engine*/) const {}
+  virtual void layKit(MatchEngine& /*engine*/) const
+  {
+    // Drills with kit on the pitch override this.
+  }
 
   bool afterStep(MatchEngine& engine) override
   {
@@ -9872,8 +9914,8 @@ class PassTargetDrill : public Drill
     foot.choices = {"Right", "Left"};
     add(foot, "Passer");
     // Names live as long as the drill: the settings point at them.
-    const auto kindName =
-        STRIKE_KIND_NAMES.at(static_cast<std::size_t>(kind()));
+    const auto kindName = STRIKE_KIND_NAMES.at(
+        static_cast<std::size_t>(std::to_underlying(kind())));
     for (std::size_t index = 0; index < STRIKE_KNOB_COUNT; ++index)
     {
       knobNames.at(index) =
@@ -9907,7 +9949,8 @@ class PassTargetDrill : public Drill
     constexpr float DEGREES = HALF_TURN_DEGREES / PI;
     lines.push_back(std::format(
         "{} at {:.2f} s, {:.1f} m/s{}",
-        STRIKE_KIND_NAMES.at(static_cast<std::size_t>(strike->kind)),
+        STRIKE_KIND_NAMES.at(
+            static_cast<std::size_t>(std::to_underlying(strike->kind))),
         strike->at, strike->speed,
         strike->lift > 0.0F ? std::format(" ({:.1f} up)", strike->lift)
                             : std::string()));
@@ -10199,7 +10242,7 @@ class CorridorPassDrill : public PassTargetDrill
                          .from = onLine(rangeMetres, -half),
                          .to = onLine(rangeMetres, half),
                          .colour = CORRIDOR_TARGET_COLOUR});
-    const int count = static_cast<int>(rangeMetres / coneSpacing);
+    const auto count = static_cast<int>(rangeMetres / coneSpacing);
     for (int index = 0; index <= count + 1; ++index)
     {
       const float at =
@@ -10554,7 +10597,7 @@ class BullseyePassDrill : public PassTargetDrill
                    ImDrawList& draw) const override
   {
     const float scale = Theme::scale();
-    const int rings = static_cast<int>(ringCount);
+    const auto rings = static_cast<int>(ringCount);
     // Outermost first, alternating, so each inner ring covers the middle.
     for (int ring = rings; ring >= 1; --ring)
     {
@@ -11303,8 +11346,8 @@ class ShotTargetDrill final : public Drill
     foot.choices = {"Right", "Left"};
     add(foot, "Shooter");
     // Names live as long as the drill: the settings point at them.
-    const auto kindName =
-        STRIKE_KIND_NAMES.at(static_cast<std::size_t>(StrikeKind::SHOT));
+    const auto kindName = STRIKE_KIND_NAMES.at(
+        static_cast<std::size_t>(std::to_underlying(StrikeKind::SHOT)));
     for (std::size_t index = 0; index < STRIKE_KNOB_COUNT; ++index)
     {
       knobNames.at(index) =
@@ -11362,7 +11405,7 @@ class ShotTargetDrill final : public Drill
   }
 
   /** The keeper, held on his spot until the shot. */
-  void placeKeeper(MatchEngine& engine, MatchScenario& scenario,
+  void placeKeeper(const MatchEngine& engine, MatchScenario& scenario,
                    const std::vector<PlayerID>& ids)
   {
     hasKeeper = keeperChoice > CHOICE_MIDPOINT && ids.size() > 1;
@@ -11663,17 +11706,19 @@ class ShotTargetDrill final : public Drill
         condition, footChoice < CHOICE_MIDPOINT ? "right" : "left"));
     if (feedChoice > CHOICE_MIDPOINT)
     {
+      const std::string struck =
+          strike ? std::format(": {} (in at {:.1f} m/s, turned {:.0f} deg)",
+                               strike->firstTime ? "struck first time"
+                                                 : "struck after a touch",
+                               strike->incoming, strike->redirect)
+                 : std::string();
       lines.push_back(std::format(
           "Played in at {:.0f} m/s from {:+.0f} deg, {:.0f} m out{} · {}{}",
           ballSpeed, fromAngle, feedDistance,
           bounce > 0.0F ? std::format(", {:.1f} m/s up", bounce)
                         : std::string(),
           feedChoice < SECOND_CHOICE_THRESHOLD ? "first time" : "after a touch",
-          strike ? std::format(": {} (in at {:.1f} m/s, turned {:.0f} deg)",
-                               strike->firstTime ? "struck first time"
-                                                 : "struck after a touch",
-                               strike->incoming, strike->redirect)
-                 : std::string()));
+          struck));
     }
     else if (runUp > 0.0F)
     {
@@ -11696,10 +11741,11 @@ class ShotTargetDrill final : public Drill
           "{} at {:.2f} s: {:.1f} m/s ({:.1f} up), spin {:+.1f} side, {:+.1f} "
           "top "
           "rev/s{}",
-          STRIKE_KIND_NAMES.at(static_cast<std::size_t>(strike->kind)),
+          STRIKE_KIND_NAMES.at(
+              static_cast<std::size_t>(std::to_underlying(strike->kind))),
           strike->at, strike->speed, strike->lift,
-          strike->spin.side / (FULL_TURN_RADIANS),
-          strike->spin.top / (FULL_TURN_RADIANS),
+          strike->spin.side / FULL_TURN_RADIANS,
+          strike->spin.top / FULL_TURN_RADIANS,
           strike->overKeeper >= 0.0F
               ? std::format(" · {:.2f} m up over the keeper",
                             strike->overKeeper)
@@ -11761,9 +11807,9 @@ class ShotTargetDrill final : public Drill
         {.name = "Height over the keeper (m)",
          .value = static_cast<double>(strike->overKeeper)},
         {.name = "Sidespin (rev/s)",
-         .value = static_cast<double>(strike->spin.side / (FULL_TURN_RADIANS))},
+         .value = static_cast<double>(strike->spin.side / FULL_TURN_RADIANS)},
         {.name = "Topspin (rev/s, - backspin)",
-         .value = static_cast<double>(strike->spin.top / (FULL_TURN_RADIANS))},
+         .value = static_cast<double>(strike->spin.top / FULL_TURN_RADIANS)},
         {.name = "First time", .value = flag(strike->firstTime)},
         {.name = "Ball in (m/s)",
          .value = static_cast<double>(strike->incoming)},
@@ -11926,7 +11972,7 @@ class ShotTargetDrill final : public Drill
     std::size_t index = STRIKE_KIND_COUNT;
     for (const StrikeKind kind : SHOTS)
     {
-      const auto at = static_cast<std::size_t>(kind);
+      const auto at = static_cast<std::size_t>(std::to_underlying(kind));
       if (engine.getStrikeContacts().byKind.at(at).strikes >
           before.byKind.at(at).strikes)
       {
@@ -12238,8 +12284,8 @@ class HeaderTargetDrill final : public Drill
         "Player");
 
     // Names live as long as the drill: the settings point at them.
-    const auto kindName =
-        STRIKE_KIND_NAMES.at(static_cast<std::size_t>(StrikeKind::HEADER));
+    const auto kindName = STRIKE_KIND_NAMES.at(
+        static_cast<std::size_t>(std::to_underlying(StrikeKind::HEADER)));
     for (std::size_t index = 0; index < STRIKE_KNOB_COUNT; ++index)
     {
       knobNames.at(index) =
@@ -12444,10 +12490,10 @@ class HeaderTargetDrill final : public Drill
     before = engine.getStrikeContacts();
     if (const MatchPlayer* player = slotOf(engine, playerId))
     {
-      jumpingReach =
-          derivedPhysicalValue(DerivedStat::JUMPING_REACH,
-                               player->derivedStat(DerivedStat::JUMPING_REACH));
-      headingRating = player->derivedStat(DerivedStat::HEADING);
+      using enum DerivedStat;
+      jumpingReach = derivedPhysicalValue(JUMPING_REACH,
+                                          player->derivedStat(JUMPING_REACH));
+      headingRating = player->derivedStat(HEADING);
     }
     header.reset();
     tookOff.reset();
@@ -12957,6 +13003,46 @@ class HeaderTargetDrill final : public Drill
     return static_cast<ForcedHeaderAim>(static_cast<int>(aimChoice));
   }
 
+ private:
+  /** The ball's height (m) once it has gone the target's distance, sent off
+   * with `lift` (m/s); -1 if it bounces or stops before then. */
+  static float heightAfter(const MatchEngine& engine,
+                           const FlightTarget& target, float lift)
+  {
+    const float metres = target.distanceMetres;
+    constexpr float DT =
+        STEP / static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
+    // Count fixed substeps so clock rounding cannot extend the prediction.
+    constexpr auto MAX_PREDICTION_SUBSTEPS =
+        static_cast<int>(MAX_FLIGHT_PREDICTION_SECONDS / DT);
+    FlightState flight{.horizontalSpeed = target.speedMetresPerSecond,
+                       .verticalSpeed = lift,
+                       .height = 0.0F,
+                       .bounced = false,
+                       .spin = {}};
+    float gone = 0.0F;
+    for (int substep = 0; substep < MAX_PREDICTION_SUBSTEPS; ++substep)
+    {
+      const float was = flight.height;
+      const float step = engine.stepFlight(flight, DT);
+      if (flight.bounced)
+      {
+        return -1.0F;
+      }
+      if (gone + step >= metres)
+      {
+        const float share = (metres - gone) / std::max(step, 1e-6F);
+        return was + ((flight.height - was) * share);
+      }
+      gone += step;
+      if (flight.horizontalSpeed <= 0.0F)
+      {
+        return -1.0F;
+      }
+    }
+    return -1.0F;
+  }
+
  public:
   /** The upward speed (m/s) that has a ball played along the ground at
    * `speed` (m/s) `height` metres up when it has gone `metres`, in the
@@ -12964,49 +13050,13 @@ class HeaderTargetDrill final : public Drill
    * Loose high ball drill. */
   static float liftFor(const MatchEngine& engine, FlightTarget target)
   {
-    const float metres = target.distanceMetres;
-    const float speed = target.speedMetresPerSecond;
     const float height = target.heightMetres;
-    constexpr float DT =
-        STEP / static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
-    // Count fixed substeps so clock rounding cannot extend the prediction.
-    constexpr int MAX_PREDICTION_SUBSTEPS =
-        static_cast<int>(MAX_FLIGHT_PREDICTION_SECONDS / DT);
-    const auto heightAt = [&](float lift)
-    {
-      FlightState flight{.horizontalSpeed = speed,
-                         .verticalSpeed = lift,
-                         .height = 0.0F,
-                         .bounced = false,
-                         .spin = {}};
-      float gone = 0.0F;
-      for (int substep = 0; substep < MAX_PREDICTION_SUBSTEPS; ++substep)
-      {
-        const float was = flight.height;
-        const float step = engine.stepFlight(flight, DT);
-        if (flight.bounced)
-        {
-          return -1.0F;
-        }
-        if (gone + step >= metres)
-        {
-          const float share = (metres - gone) / std::max(step, 1e-6F);
-          return was + ((flight.height - was) * share);
-        }
-        gone += step;
-        if (flight.horizontalSpeed <= 0.0F)
-        {
-          return -1.0F;
-        }
-      }
-      return -1.0F;
-    };
     float low = 0.0F;
     float high = MAX_SEARCH_LIFT_METRES_PER_SECOND;
     for (int round = 0; round < LIFT_SEARCH_PASSES; ++round)
     {
       const float middle = MIDPOINT_WEIGHT * (low + high);
-      (heightAt(middle) < height ? low : high) = middle;
+      (heightAfter(engine, target, middle) < height ? low : high) = middle;
     }
     return MIDPOINT_WEIGHT * (low + high);
   }
@@ -13016,10 +13066,10 @@ class HeaderTargetDrill final : public Drill
    * feed. */
   void readHeader(const MatchEngine& engine, double now)
   {
-    const auto& a =
-        before.byKind.at(static_cast<std::size_t>(StrikeKind::HEADER));
+    const auto& a = before.byKind.at(
+        static_cast<std::size_t>(std::to_underlying(StrikeKind::HEADER)));
     const auto& b = engine.getStrikeContacts().byKind.at(
-        static_cast<std::size_t>(StrikeKind::HEADER));
+        static_cast<std::size_t>(std::to_underlying(StrikeKind::HEADER)));
     if (b.strikes == a.strikes)
     {
       return;
@@ -13907,7 +13957,9 @@ class LooseHighBallDrill final : public Drill
     fedAt = secondsOf(engine);
     duelsBefore = engine.getStats().aerialDuelsContested;
     headersBefore = engine.getStrikeContacts()
-                        .byKind.at(static_cast<std::size_t>(StrikeKind::HEADER))
+                        .byKind
+                        .at(static_cast<std::size_t>(
+                            std::to_underlying(StrikeKind::HEADER)))
                         .strikes;
     contact.reset();
     jumped = {};
@@ -13944,10 +13996,11 @@ class LooseHighBallDrill final : public Drill
       reading.at = now - fedAt;
       reading.by = by == homeId ? 1 : 2;
       reading.height = ball.sentHeightMetres;
-      reading.headed =
-          engine.getStrikeContacts()
-              .byKind.at(static_cast<std::size_t>(StrikeKind::HEADER))
-              .strikes > headersBefore;
+      reading.headed = engine.getStrikeContacts()
+                           .byKind
+                           .at(static_cast<std::size_t>(
+                               std::to_underlying(StrikeKind::HEADER)))
+                           .strikes > headersBefore;
       reading.duel = engine.getStats().aerialDuelsContested > duelsBefore;
       for (std::size_t index = 0; index < 2; ++index)
       {
@@ -14218,7 +14271,7 @@ class WalledBoxDrill final : public Drill
   [[nodiscard]] std::vector<DrillPlayerSpec> players() const override
   {
     std::vector<DrillPlayerSpec> list;
-    const int side = static_cast<int>(std::round(sideSetting));
+    const auto side = static_cast<int>(std::round(sideSetting));
     for (int index = 0; index < side; ++index)
     {
       list.push_back({.name = std::format("Home {}", index + 1),
@@ -14352,15 +14405,14 @@ class WalledBoxDrill final : public Drill
       // a millimetre).
       for (const PlayerID id : ids_)
       {
-        if (const MatchPlayer* player = slotOf(engine, id))
+        if (const MatchPlayer* player = slotOf(engine, id);
+            player != nullptr && std::hypot(player->position.x - dummy.at.x,
+                                            player->position.y - dummy.at.y) <
+                                     shape.radius +
+                                         MatchTuning::Body::RADIUS_METRES -
+                                         DUMMY_CLEARANCE_TOLERANCE_METRES)
         {
-          if (std::hypot(player->position.x - dummy.at.x,
-                         player->position.y - dummy.at.y) <
-              shape.radius + MatchTuning::Body::RADIUS_METRES -
-                  DUMMY_CLEARANCE_TOLERANCE_METRES)
-          {
-            ++playersInDummy;
-          }
+          ++playersInDummy;
         }
       }
     }
@@ -14476,7 +14528,7 @@ class WalledBoxDrill final : public Drill
 
   [[nodiscard]] std::vector<std::string> report() const override
   {
-    std::vector<std::string> lines{
+    std::vector lines{
         std::format("{:.1f} s of {:.0f}", elapsed, secondsSetting),
         std::format("Wall bounces: {}", bounces),
         std::format("Goals: home {}, away {}", homeGoals, awayGoals),
@@ -14666,7 +14718,7 @@ class SmallSidedGameDrill final : public Drill
   {
     // Area per player over the outfield players (the 1-player rung on the
     // 1 v 1 pitch), length 1.5 times the width.
-    const float players = static_cast<float>(std::max(2, 2 * perSide()));
+    const auto players = static_cast<float>(std::max(2, 2 * perSide()));
     const float area = areaSetting * players;
     const float width = std::sqrt(area / SMALL_SIDED_PITCH_ASPECT_RATIO);
     MatchPitch box = MatchPitch::training(
@@ -14796,20 +14848,35 @@ class SmallSidedGameDrill final : public Drill
     statsAtStart = stats;
     eventsSeen = engine.getEvents().size();
     elapsed = 0.0;
-    homeGoals = awayGoals = 0;
-    homeShots = awayShots = 0;
-    homePasses = awayPasses = homeCompleted = awayCompleted = 0;
-    homeTicks = awayTicks = looseTicks = inPlayTicks = 0;
+    homeGoals = 0;
+    awayGoals = 0;
+    homeShots = 0;
+    awayShots = 0;
+    homePasses = 0;
+    awayPasses = 0;
+    homeCompleted = 0;
+    awayCompleted = 0;
+    homeTicks = 0;
+    awayTicks = 0;
+    looseTicks = 0;
+    inPlayTicks = 0;
     ownGoals = 0;
     changes = 0;
     lastSide = 0;
     reachedAt.reset();
     firstShotAt.reset();
-    spellSide = spells = tackles = 0;
-    spellStart = longestSpell = 0.0;
-    homeSwarmTicks = awaySwarmTicks = spreadSamples = 0;
+    spellSide = 0;
+    spells = 0;
+    tackles = 0;
+    spellStart = 0.0;
+    longestSpell = 0.0;
+    homeSwarmTicks = 0;
+    awaySwarmTicks = 0;
+    spreadSamples = 0;
     spreadSum = 0.0;
-    defendingTicks = pressCoverTicks = carrierTicks = 0;
+    defendingTicks = 0;
+    pressCoverTicks = 0;
+    carrierTicks = 0;
     openSum = 0.0;
     intentTicks.fill(0);
     playerTicks = 0;
@@ -14843,7 +14910,7 @@ class SmallSidedGameDrill final : public Drill
     {
       const std::optional<bool> team =
           engine.getPossessionHistory().lastControlledTeamHome;
-      if (team && *team)
+      if (team.has_value() && *team)
       {
         ++homeTicks;
       }
@@ -14906,7 +14973,7 @@ class SmallSidedGameDrill final : public Drill
     const int inPlay = inPlayTicks;
     const auto share = [inPlay](int ticks)
     { return inPlay == 0 ? 0.0 : 100.0 * ticks / inPlay; };
-    std::vector<std::string> lines{
+    std::vector lines{
         std::format("{:.1f} s of {:.0f}", elapsed, secondsSetting),
         std::format("Goals: home {}, away {} (own goals {})", homeGoals,
                     awayGoals, ownGoals),
@@ -15022,13 +15089,15 @@ class SmallSidedGameDrill final : public Drill
         // Holding or recovering his shape (anchored on his start spot in a
         // drill), as a share of player time in play.
         {.name = "Holding shape (%)",
-         .value = playerTicks == 0 ? 0.0
-                                   : 100.0 *
-                                         (intentTicks[static_cast<std::size_t>(
-                                              PlayerIntent::HOLD_SHAPE)] +
-                                          intentTicks[static_cast<std::size_t>(
-                                              PlayerIntent::RECOVER_SHAPE)]) /
-                                         playerTicks}};
+         .value =
+             playerTicks == 0
+                 ? 0.0
+                 : 100.0 *
+                       (intentTicks[static_cast<std::size_t>(
+                            std::to_underlying(PlayerIntent::HOLD_SHAPE))] +
+                        intentTicks[static_cast<std::size_t>(
+                            std::to_underlying(PlayerIntent::RECOVER_SHAPE))]) /
+                       playerTicks}};
   }
 
  private:
@@ -15230,7 +15299,8 @@ class SmallSidedGameDrill final : public Drill
     {
       for (const MatchPlayer* player : *side)
       {
-        ++intentTicks.at(static_cast<std::size_t>(player->intent));
+        ++intentTicks.at(
+            static_cast<std::size_t>(std::to_underlying(player->intent)));
         ++playerTicks;
       }
     }

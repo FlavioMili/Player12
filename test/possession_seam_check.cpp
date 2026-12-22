@@ -11,10 +11,12 @@
 #include <array>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <nlohmann/json.hpp>
+#include <string>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -41,27 +43,39 @@ const MatchPitch& PITCH = MatchPitch::matchSize();
 
 namespace
 {
-int failures = 0;
-PossessionId testedPossession = PossessionId::AARDVARK;
+constexpr auto OBSERVATION_COUNT =
+    static_cast<std::size_t>(std::to_underlying(PossessionObservation::COUNT));
+
+// Counters and the selected policy shared by every scenario of one run.
+struct Tally
+{
+  int failures = 0;
+  PossessionId testedPossession = PossessionId::AARDVARK;
+  std::array<unsigned, OBSERVATION_COUNT> totalRoutes{};
+  unsigned contestedHeaders = 0;
+  unsigned controlCollections = 0;
+  unsigned controlLosses = 0;
+  unsigned controlGraceSamples = 0;
+  unsigned controlReacquisitions = 0;
+  unsigned claimExpiries = 0;
+  unsigned retainedBeyondCollectionReach = 0;
+};
+Tally& tally()
+{
+  static Tally value;
+  return value;
+}
 PossessionId otherPossession()
 {
-  return testedPossession == PossessionId::AARDVARK ? PossessionId::BINTURONG
-                                                    : PossessionId::AARDVARK;
+  using enum PossessionId;
+  return tally().testedPossession == AARDVARK ? BINTURONG : AARDVARK;
 }
-constexpr auto OBSERVATION_COUNT =
-    static_cast<std::size_t>(PossessionObservation::COUNT);
-std::array<unsigned, OBSERVATION_COUNT> totalRoutes{};
-unsigned contestedHeaders = 0;
-unsigned controlCollections = 0, controlLosses = 0, controlGraceSamples = 0;
-unsigned controlReacquisitions = 0;
-unsigned claimExpiries = 0;
-unsigned retainedBeyondCollectionReach = 0;
 void check(bool value, const char* message)
 {
   if (!value)
   {
     std::cerr << "FAIL: " << message << '\n';
-    ++failures;
+    ++tally().failures;
   }
 }
 
@@ -168,7 +182,16 @@ auto historyKey(const PossessionHistory& h)
                     h.pendingTackle ? h.pendingTackle->contest : false};
 }
 
-class Routes final : public MatchRecorder
+// What the recorder concluded, read by the scenarios.
+struct RouteResults
+{
+  bool correct = true;
+  std::array<unsigned, OBSERVATION_COUNT> counts{};
+  bool preservesIncoming = true;
+  bool contactStates = true;
+};
+
+class Routes final : public MatchRecorder, public RouteResults
 {
  public:
   bool wantsPossession() const override { return true; }
@@ -179,8 +202,37 @@ class Routes final : public MatchRecorder
   {
     correct = correct && executed == engine.getPossessionVersion() &&
               state.implementation == executed;
-    ++counts[static_cast<std::size_t>(kind)];
-    const auto playerId = [](const Player* player) -> PlayerID
+    ++counts[static_cast<std::size_t>(std::to_underlying(kind))];
+    checkQueries(engine, state);
+    const auto& ball = engine.getBall();
+    const std::array<float, 8> motion{
+        ball.position.x, ball.position.y, ball.z,         ball.velocity.x,
+        ball.velocity.y, ball.velocityZ,  ball.spin.side, ball.spin.top};
+    const float separation =
+        engine.getPossessionState().footControlSeparationSeconds;
+    const bool controlled = state.footControlled.value_or(state.collected);
+    checkClaimClocks(state, separation, controlled);
+    if (kind == PossessionObservation::NOTE_CARRIER_HISTORY)
+    {
+      noteBeforeTouch(engine, state, motion);
+    }
+    if (kind == PossessionObservation::UPDATE_TOUCH)
+    {
+      checkTouchUpdate(engine, state, motion, separation, controlled);
+    }
+    if (kind == PossessionObservation::EXPIRE_TOUCH_CLAIM)
+    {
+      checkClaimExpiry(engine, state, motion);
+    }
+    checkIncoming(kind, ball, motion);
+    checkContactState(kind, ball);
+  }
+
+ private:
+  static void checkQueries(const MatchEngine& engine,
+                           const PossessionSnapshot& state)
+  {
+    const auto playerId = [](const Player* player)
     { return player ? player->getId() : 0; };
     check(playerId(engine.getPossessionAttachment()) == state.legacyOwner &&
               playerId(engine.getTouchClaimant()) == state.claimant &&
@@ -198,17 +250,15 @@ class Routes final : public MatchRecorder
               playerId(engine.getLegacyContactActor()) == state.legacyKicker &&
               playerId(engine.getPendingPasser()) == state.pendingPasser,
           "touch and history queries agree with independent value projection");
-    const auto& ball = engine.getBall();
-    const std::array<float, 8> motion{
-        ball.position.x, ball.position.y, ball.z,         ball.velocity.x,
-        ball.velocity.y, ball.velocityZ,  ball.spin.side, ball.spin.top};
-    const float separation =
-        engine.getPossessionState().footControlSeparationSeconds;
-    const bool controlled = state.footControlled.value_or(state.collected);
+  }
+
+  static void checkClaimClocks(const PossessionSnapshot& state,
+                               float separation, bool controlled)
+  {
     check(state.claimUncontrolledSeconds >= 0.0F &&
               state.claimUnrecoverableSeconds >= 0.0F,
           "claim clocks remain nonnegative");
-    if (controlled || testedPossession == PossessionId::AARDVARK)
+    if (controlled || tally().testedPossession == PossessionId::AARDVARK)
     {
       check(state.claimUncontrolledSeconds == 0.0F &&
                 state.claimUnrecoverableSeconds == 0.0F,
@@ -217,7 +267,7 @@ class Routes final : public MatchRecorder
     check(separation >= 0.0F &&
               separation < PossessionControl::SEPARATION_GRACE_SECONDS,
           "control tolerance remains bounded");
-    if (testedPossession == PossessionId::AARDVARK)
+    if (tally().testedPossession == PossessionId::AARDVARK)
     {
       check(separation == 0.0F,
             "Aardvark never uses Binturong control tolerance");
@@ -227,99 +277,124 @@ class Routes final : public MatchRecorder
       check(separation == 0.0F,
             "uncollected claim does not inherit control tolerance");
     }
-    if (kind == PossessionObservation::NOTE_CARRIER_HISTORY)
+  }
+
+  void noteBeforeTouch(const MatchEngine& engine,
+                       const PossessionSnapshot& state,
+                       const std::array<float, 8>& motion)
+  {
+    beforeTouch = state;
+    beforeTouchMotion = motion;
+    beforePassCredits = counts[static_cast<std::size_t>(
+        std::to_underlying(PossessionObservation::CREDIT_PASS_COMPLETION))];
+    for (const auto& player : engine.getPlayers())
     {
-      beforeTouch = state;
-      beforeTouchMotion = motion;
-      beforePassCredits = counts[static_cast<std::size_t>(
-          PossessionObservation::CREDIT_PASS_COMPLETION)];
-      for (const auto& player : engine.getPlayers())
+      if ((player.player != nullptr) &&
+          player.player->getId() == state.legacyOwner)
       {
-        if ((player.player != nullptr) &&
-            player.player->getId() == state.legacyOwner)
-        {
-          beforeTouchCooldown = player.actionCooldown;
-        }
+        beforeTouchCooldown = player.actionCooldown;
       }
     }
-    if (kind == PossessionObservation::UPDATE_TOUCH)
+  }
+
+  void checkTouchUpdate(const MatchEngine& engine,
+                        const PossessionSnapshot& state,
+                        const std::array<float, 8>& motion, float separation,
+                        bool controlled)
+  {
+    check(beforeTouch && beforeTouch->inTouch &&
+              beforeTouch->legacyOwner == state.legacyOwner &&
+              beforeTouchMotion == motion,
+          "control update preserves claimant and physical motion");
+    if (beforeTouch)
     {
-      check(beforeTouch && beforeTouch->inTouch &&
-                beforeTouch->legacyOwner == state.legacyOwner &&
-                beforeTouchMotion == motion,
-            "control update preserves claimant and physical motion");
-      if (beforeTouch)
-      {
-        const bool beforeControl =
-            beforeTouch->footControlled.value_or(beforeTouch->collected);
-        if (!beforeControl && controlled)
-        {
-          ++controlCollections;
-        }
-        if (!beforeControl && controlled && beforeTouch->collected)
-        {
-          ++controlReacquisitions;
-          check(counts[static_cast<std::size_t>(
-                    PossessionObservation::CREDIT_PASS_COMPLETION)] ==
-                    beforePassCredits,
-                "regaining current control does not credit the completed "
-                "receipt again");
-          for (const auto& player : engine.getPlayers())
-          {
-            if ((player.player != nullptr) &&
-                player.player->getId() == state.legacyOwner)
-            {
-              check(player.actionCooldown == beforeTouchCooldown,
-                    "regaining control does not restart first-collection "
-                    "decision delay");
-            }
-          }
-        }
-        if (beforeControl && !controlled)
-        {
-          ++controlLosses;
-          check(
-              state.controller == 0 &&
-                  state.claimant == beforeTouch->claimant &&
-                  state.collected == beforeTouch->collected,
-              "loss of foot control preserves claimant and collection history");
-        }
-      }
-      if (separation > 0.0F)
-      {
-        ++controlGraceSamples;
-      }
-      if (controlled &&
-          state.ownerGapMetres > MatchTuning::Dribble::KICK_REACH_METRES)
-      {
-        ++retainedBeyondCollectionReach;
-      }
-      beforeTouch.reset();
-      lastClaimUpdate = state;
-      lastClaimHistory = historyKey(engine.getPossessionHistory());
+      checkControlChange(engine, state, controlled);
     }
-    if (kind == PossessionObservation::EXPIRE_TOUCH_CLAIM)
+    if (separation > 0.0F)
     {
-      ++claimExpiries;
-      check(testedPossession == PossessionId::BINTURONG && lastClaimUpdate &&
-                lastClaimUpdate->claimant != 0 &&
-                !lastClaimUpdate->footControlled.value_or(true) &&
-                state.legacyOwner == 0 && state.claimant == 0 &&
-                state.controller == 0,
-            "only an uncontrolled Binturong claim expires into a free ball");
-      check(motion == beforeTouchMotion && lastClaimUpdate &&
-                state.pathSince == lastClaimUpdate->pathSince &&
-                state.legacyLastPossessor ==
-                    lastClaimUpdate->legacyLastPossessor &&
-                state.legacyKicker == lastClaimUpdate->legacyKicker &&
-                state.legacyDeflector == lastClaimUpdate->legacyDeflector &&
-                lastClaimHistory &&
-                *lastClaimHistory == historyKey(engine.getPossessionHistory()),
-            "expiry preserves motion, path, rules provenance and "
-            "continuity/credit history");
-      check(lastClaimUpdate && state.meetFor != lastClaimUpdate->legacyOwner,
-            "expired claimant has no remaining meet plan");
+      ++tally().controlGraceSamples;
     }
+    if (controlled &&
+        state.ownerGapMetres > MatchTuning::Dribble::KICK_REACH_METRES)
+    {
+      ++tally().retainedBeyondCollectionReach;
+    }
+    beforeTouch.reset();
+    lastClaimUpdate = state;
+    lastClaimHistory = historyKey(engine.getPossessionHistory());
+  }
+
+  void checkControlChange(const MatchEngine& engine,
+                          const PossessionSnapshot& state, bool controlled)
+  {
+    const bool beforeControl =
+        beforeTouch->footControlled.value_or(beforeTouch->collected);
+    if (!beforeControl && controlled)
+    {
+      ++tally().controlCollections;
+    }
+    if (!beforeControl && controlled && beforeTouch->collected)
+    {
+      ++tally().controlReacquisitions;
+      check(counts[static_cast<std::size_t>(std::to_underlying(
+                PossessionObservation::CREDIT_PASS_COMPLETION))] ==
+                beforePassCredits,
+            "regaining current control does not credit the completed "
+            "receipt again");
+      checkCooldownKept(engine, state);
+    }
+    if (beforeControl && !controlled)
+    {
+      ++tally().controlLosses;
+      check(state.controller == 0 && state.claimant == beforeTouch->claimant &&
+                state.collected == beforeTouch->collected,
+            "loss of foot control preserves claimant and collection history");
+    }
+  }
+
+  void checkCooldownKept(const MatchEngine& engine,
+                         const PossessionSnapshot& state) const
+  {
+    for (const auto& player : engine.getPlayers())
+    {
+      if ((player.player != nullptr) &&
+          player.player->getId() == state.legacyOwner)
+      {
+        check(player.actionCooldown == beforeTouchCooldown,
+              "regaining control does not restart first-collection "
+              "decision delay");
+      }
+    }
+  }
+
+  void checkClaimExpiry(const MatchEngine& engine,
+                        const PossessionSnapshot& state,
+                        const std::array<float, 8>& motion)
+  {
+    ++tally().claimExpiries;
+    check(tally().testedPossession == PossessionId::BINTURONG &&
+              lastClaimUpdate && lastClaimUpdate->claimant != 0 &&
+              !lastClaimUpdate->footControlled.value_or(true) &&
+              state.legacyOwner == 0 && state.claimant == 0 &&
+              state.controller == 0,
+          "only an uncontrolled Binturong claim expires into a free ball");
+    check(
+        motion == beforeTouchMotion && lastClaimUpdate &&
+            state.pathSince == lastClaimUpdate->pathSince &&
+            state.legacyLastPossessor == lastClaimUpdate->legacyLastPossessor &&
+            state.legacyKicker == lastClaimUpdate->legacyKicker &&
+            state.legacyDeflector == lastClaimUpdate->legacyDeflector &&
+            lastClaimHistory &&
+            *lastClaimHistory == historyKey(engine.getPossessionHistory()),
+        "expiry preserves motion, path, rules provenance and "
+        "continuity/credit history");
+    check(lastClaimUpdate && state.meetFor != lastClaimUpdate->legacyOwner,
+          "expired claimant has no remaining meet plan");
+  }
+
+  void checkIncoming(PossessionObservation kind, const MatchBall& ball,
+                     const std::array<float, 8>& motion)
+  {
     if (kind == PossessionObservation::RECORD_PASS_COMPLETION)
     {
       incoming = motion;
@@ -332,6 +407,10 @@ class Routes final : public MatchRecorder
           preservesIncoming && haveIncoming && motion == incoming &&
           incomingDelivery == ball.possessionState().isAerialDelivery;
     }
+  }
+
+  void checkContactState(PossessionObservation kind, const MatchBall& ball)
+  {
     if (kind == PossessionObservation::NOTE_CUSHIONED_HEADER)
     {
       contactStates = contactStates && ball.possessionState().inTouch &&
@@ -390,12 +469,7 @@ class Routes final : public MatchRecorder
                       (ball.possessionState().kicker != nullptr);
     }
   }
-  bool correct = true;
-  std::array<unsigned, OBSERVATION_COUNT> counts{};
-  bool preservesIncoming = true;
-  bool contactStates = true;
 
- private:
   std::optional<PossessionSnapshot> beforeTouch;
   std::optional<PossessionSnapshot> lastClaimUpdate;
   std::optional<decltype(historyKey(std::declval<const PossessionHistory&>()))>
@@ -434,6 +508,84 @@ bool sameEvents(const MatchEngine& left, const MatchEngine& right)
   return true;
 }
 
+// Set the engine up so the match goes straight to a shootout.
+void forceTiedKnockout(MatchEngine& engine)
+{
+  MatchRules::Knockout rules;
+  rules.required = true;
+  rules.extraTime = false;
+  engine.setKnockout(rules);
+  MatchScenario empty;
+  for (const auto& player : engine.getPlayers())
+  {
+    if ((player.player != nullptr) && player.isGoalkeeper && player.isHomeTeam)
+    {
+      empty.carrierId = player.player->getId();
+      empty.players.push_back({.playerId = empty.carrierId,
+                               .position = PITCH.at(0.08F, 0.5F),
+                               .makingRun = false});
+      break;
+    }
+  }
+  check(engine.applyScenario(empty, MatchState::PLAYING, 120.0F, 0, 0),
+        "create a tied knockout at the final whistle");
+}
+
+void checkEngineCopy(const MatchEngine& engine)
+{
+  const auto original = possessionStateKey(engine);
+  std::optional<MatchEngine> restored;
+  restored.emplace(engine);
+  check((restored->getRecorder() == nullptr) &&
+            possessionStateKey(*restored) == original,
+        "complete possession/history survives detached engine copy");
+  restored->advance(0.1F);
+  check(possessionStateKey(engine) == original,
+        "advancing an engine copy leaves original possession unchanged");
+  restored.emplace(engine);
+  check((restored->getRecorder() == nullptr) &&
+            possessionStateKey(*restored) == original,
+        "engine reconstruction restores complete possession/history");
+}
+
+void printResult(const MatchEngine& legacy, bool shootout, BodyId homeBody,
+                 BodyId awayBody, OutOfPlayId outOfPlay, unsigned seed)
+{
+  nlohmann::json record = nlohmann::json::array();
+  for (const auto& e : legacy.getEvents())
+  {
+    record.push_back(
+        {e.timeMinute, e.description,
+         static_cast<unsigned>(std::to_underlying(e.type)), e.period,
+         e.addedMinute, e.hasTeam, e.isHomeTeam, e.primaryPlayerId,
+         e.secondaryPlayerId, e.position.x, e.position.y, e.xg,
+         static_cast<unsigned>(std::to_underlying(e.detail)), e.homeScore,
+         e.awayScore, e.minutes, e.homeShootout, e.awayShootout});
+  }
+  const auto& stats = legacy.getStats();
+  record.push_back({stats.homeShots, stats.awayShots, stats.homeSaves,
+                    stats.awaySaves, stats.homePassesCompleted,
+                    stats.awayPassesCompleted, stats.shootoutKicks,
+                    stats.shootoutGoals, stats.shootoutSaves});
+  std::uint64_t digest = 14695981039346656037ULL;
+  for (unsigned char c : record.dump())
+  {
+    digest = (digest ^ c) * 1099511628211ULL;
+  }
+  std::cout << (shootout ? "Shootout result " : "Match result ")
+            << static_cast<unsigned>(std::to_underlying(homeBody)) << '/'
+            << static_cast<unsigned>(std::to_underlying(awayBody)) << '/'
+            << static_cast<unsigned>(std::to_underlying(outOfPlay)) << " seed "
+            << seed << " score "
+            << (shootout ? legacy.getShootoutScore(true)
+                         : legacy.getHomeScore())
+            << '-'
+            << (shootout ? legacy.getShootoutScore(false)
+                         : legacy.getAwayScore())
+            << " events/stats " << digest << " state "
+            << SandboxRecorder::stateChecksum(legacy) << '\n';
+}
+
 void compareVersions(const Lineup& home, const Lineup& away,
                      const StatsConfig& config, BrainId homeBrain,
                      BrainId awayBrain, BodyId homeBody, BodyId awayBody,
@@ -451,8 +603,8 @@ void compareVersions(const Lineup& home, const Lineup& away,
         "select Binturong before kickoff");
   check(!developing.setPossessionVersion(static_cast<PossessionId>(255)),
         "reject invalid version");
-  check(legacy.setPossessionVersion(testedPossession) &&
-            developing.setPossessionVersion(testedPossession),
+  check(legacy.setPossessionVersion(tally().testedPossession) &&
+            developing.setPossessionVersion(tally().testedPossession),
         "select the policy under test for both independent runs");
   for (MatchEngine* engine : {&legacy, &developing})
   {
@@ -463,43 +615,29 @@ void compareVersions(const Lineup& home, const Lineup& away,
     engine->setOutOfPlay(outOfPlay);
     engine->setBallPhysics(BallPhysicsId::BINTURONG);
   }
-  Routes a, b;
+  Routes a;
+  Routes b;
   legacy.setRecorder(&a);
   developing.setRecorder(&b);
   if (shootout)
   {
     for (auto* engine : {&legacy, &developing})
     {
-      MatchRules::Knockout rules;
-      rules.required = true;
-      rules.extraTime = false;
-      engine->setKnockout(rules);
-      MatchScenario empty;
-      for (const auto& player : engine->getPlayers())
-      {
-        if ((player.player != nullptr) && player.isGoalkeeper &&
-            player.isHomeTeam)
-        {
-          empty.carrierId = player.player->getId();
-          empty.players.push_back({.playerId = empty.carrierId,
-                                   .position = PITCH.at(0.08F, 0.5F),
-                                   .makingRun = false});
-          break;
-        }
-      }
-      check(engine->applyScenario(empty, MatchState::PLAYING, 120.0F, 0, 0),
-            "create a tied knockout at the final whistle");
+      forceTiedKnockout(*engine);
     }
   }
   const MatchEngine copied(developing);
-  check(copied.getPossessionVersion() == testedPossession &&
+  check(copied.getPossessionVersion() == tally().testedPossession &&
             (copied.getRecorder() == nullptr),
         "copy preserves implementation and detaches observer");
   bool equal = true;
   std::uint64_t ticks = 0;
-  while (legacy.getState() != MatchState::FULL_TIME && equal &&
-         ticks++ < 200000)
+  while (legacy.getState() != MatchState::FULL_TIME && equal)
   {
+    if (ticks++ >= 200000)
+    {
+      break;
+    }
     legacy.advance(0.1F);
     developing.advance(0.1F);
     if (ticks == 1)
@@ -507,23 +645,11 @@ void compareVersions(const Lineup& home, const Lineup& away,
       check(!developing.setPossessionVersion(otherPossession()),
             "reject version change during play after the first step");
     }
-    auto left = legacy.getPossessionSnapshot(),
-         right = developing.getPossessionSnapshot();
+    auto left = legacy.getPossessionSnapshot();
+    auto right = developing.getPossessionSnapshot();
     if (ticks % 5000 == 0)
     {
-      const auto original = possessionStateKey(developing);
-      std::optional<MatchEngine> restored;
-      restored.emplace(developing);
-      check((restored->getRecorder() == nullptr) &&
-                possessionStateKey(*restored) == original,
-            "complete possession/history survives detached engine copy");
-      restored->advance(0.1F);
-      check(possessionStateKey(developing) == original,
-            "advancing an engine copy leaves original possession unchanged");
-      restored.emplace(developing);
-      check((restored->getRecorder() == nullptr) &&
-                possessionStateKey(*restored) == original,
-            "engine reconstruction restores complete possession/history");
+      checkEngineCopy(developing);
     }
     right.implementation = left.implementation;
     equal = left == right &&
@@ -552,101 +678,80 @@ void compareVersions(const Lineup& home, const Lineup& away,
                   developing.getStats().shootoutKicks,
           "shootout reaches a decision with matching kicks, saves and scores");
   }
-  {
-    nlohmann::json record = nlohmann::json::array();
-    for (const auto& e : legacy.getEvents())
-    {
-      record.push_back(
-          {e.timeMinute, e.description, static_cast<unsigned>(e.type), e.period,
-           e.addedMinute, e.hasTeam, e.isHomeTeam, e.primaryPlayerId,
-           e.secondaryPlayerId, e.position.x, e.position.y, e.xg,
-           static_cast<unsigned>(e.detail), e.homeScore, e.awayScore, e.minutes,
-           e.homeShootout, e.awayShootout});
-    }
-    const auto& stats = legacy.getStats();
-    record.push_back({stats.homeShots, stats.awayShots, stats.homeSaves,
-                      stats.awaySaves, stats.homePassesCompleted,
-                      stats.awayPassesCompleted, stats.shootoutKicks,
-                      stats.shootoutGoals, stats.shootoutSaves});
-    std::uint64_t digest = 14695981039346656037ULL;
-    for (unsigned char c : record.dump())
-    {
-      digest = (digest ^ c) * 1099511628211ULL;
-    }
-    std::cout << (shootout ? "Shootout result " : "Match result ")
-              << static_cast<unsigned>(homeBody) << '/'
-              << static_cast<unsigned>(awayBody) << '/'
-              << static_cast<unsigned>(outOfPlay) << " seed " << seed
-              << " score "
-              << (shootout ? legacy.getShootoutScore(true)
-                           : legacy.getHomeScore())
-              << '-'
-              << (shootout ? legacy.getShootoutScore(false)
-                           : legacy.getAwayScore())
-              << " events/stats " << digest << " state "
-              << SandboxRecorder::stateChecksum(legacy) << '\n';
-  }
+  printResult(legacy, shootout, homeBody, awayBody, outOfPlay, seed);
   check(a.contactStates && b.contactStates,
         "tackle releases/nudges and cushioned header claims are coherent");
-  contestedHeaders += legacy.getStats().aerialDuelsContested;
+  tally().contestedHeaders += legacy.getStats().aerialDuelsContested;
   for (std::size_t i = 0; i < b.counts.size(); ++i)
   {
-    totalRoutes[i] += b.counts[i];
+    tally().totalRoutes[i] += b.counts[i];
   }
   check(!developing.setPossessionVersion(otherPossession()),
         "reject version change after the match");
-  check(developing.setPossessionVersion(testedPossession),
+  check(developing.setPossessionVersion(tally().testedPossession),
         "same-version query remains harmless");
   legacy.setRecorder(nullptr);
   developing.setRecorder(nullptr);
   std::cout << "Compared independent runs for " << ticks << " steps\n";
 }
 
+void setFirstTimeParameters(Drill& drill, bool firstTime)
+{
+  for (const auto& p : drill.parameters())
+  {
+    if (std::string_view(p.name) == "Play it")
+    {
+      *p.value = firstTime ? 0.0F : 1.0F;
+    }
+    if (std::string_view(p.name) == "Ball comes in")
+    {
+      *p.value = firstTime ? 1.0F : 2.0F;
+    }
+  }
+}
+
+std::unique_ptr<Drill> makeFirstTimeDrill(const char* name, bool firstTime)
+{
+  for (auto& drill : makeDrills())
+  {
+    if (std::string_view(drill->name()) == name)
+    {
+      setFirstTimeParameters(*drill, firstTime);
+      return std::move(drill);
+    }
+  }
+  return {};
+}
+
 void compareFirstTimeDrill(const StatsConfig& config, const char* name,
                            bool firstTime)
 {
-  auto make = [&]()
-  {
-    for (auto& drill : makeDrills())
-    {
-      if (std::string_view(drill->name()) == name)
-      {
-        for (const auto& p : drill->parameters())
-        {
-          if (std::string_view(p.name) == "Play it")
-          {
-            *p.value = firstTime ? 0.0F : 1.0F;
-          }
-          if (std::string_view(p.name) == "Ball comes in")
-          {
-            *p.value = firstTime ? 1.0F : 2.0F;
-          }
-        }
-        return std::move(drill);
-      }
-    }
-    return std::unique_ptr<Drill>{};
-  };
-  auto a = make(), b = make();
+  auto a = makeFirstTimeDrill(name, firstTime);
+  auto b = makeFirstTimeDrill(name, firstTime);
   check(a && b, "first-time drill exists");
   if (!a || !b)
   {
     return;
   }
-  Routes ar, br;
+  Routes ar;
+  Routes br;
   sandboxBrains() = {BrainId::BINTURONG, BrainId::BINTURONG};
   sandboxBodies() = {BodyId::BINTURONG, BodyId::BINTURONG};
   sandboxBallPhysics() = BallPhysicsId::BINTURONG;
-  sandboxPossession() = testedPossession;
+  sandboxPossession() = tally().testedPossession;
   DrillRun left(*a, config, false);
-  sandboxPossession() = testedPossession;
+  sandboxPossession() = tally().testedPossession;
   DrillRun right(*b, config, false);
   left.engine().setRecorder(&ar);
   right.engine().setRecorder(&br);
   unsigned steps = 0;
   bool equal = true;
-  while (!left.finished() && !right.finished() && equal && ++steps < 2000)
+  while (!left.finished() && !right.finished() && equal)
   {
+    if (++steps >= 2000)
+    {
+      break;
+    }
     (void)left.step();
     (void)right.step();
     auto ls = left.engine().getPossessionSnapshot();
@@ -667,7 +772,7 @@ void compareFirstTimeDrill(const StatsConfig& config, const char* name,
   check(ar.correct && br.correct && ar.counts == br.counts,
         "drill executes selected possession implementation");
   const auto count = [&](PossessionObservation op)
-  { return br.counts[static_cast<std::size_t>(op)]; };
+  { return br.counts[static_cast<std::size_t>(std::to_underlying(op))]; };
   check(count(PossessionObservation::CONSUME_FIRST_TIME_INTENT) ==
             (firstTime ? 1U : 0U),
         "first-time intent consumed once only for a first-time strike");
@@ -683,7 +788,7 @@ void compareFirstTimeDrill(const StatsConfig& config, const char* name,
         "pass credit preserves real-passer and synthetic-feed semantics");
   for (std::size_t i = 0; i < br.counts.size(); ++i)
   {
-    totalRoutes[i] += br.counts[i];
+    tally().totalRoutes[i] += br.counts[i];
   }
   std::cout << "Compared " << name
             << (firstTime ? " first time" : " after a touch") << " for "
@@ -706,17 +811,18 @@ class KeeperClaimFixture final : public Drill
   std::vector<DrillParameter> parameters() override { return {}; }
   std::vector<DrillPlayerSpec> players() const override
   {
-    DrillPlayerSpec keeper{.name = "Keeper",
-                           .role = PlayerRole::GK,
-                           .homeTeam = true,
-                           .stats = {{"Goalkeeping", rating}},
-                           .height = 195,
-                           .derived = {}};
-    keeper.derived[DerivedStat::HANDLING] = rating;
-    keeper.derived[DerivedStat::COMMAND_OF_AREA] = 1.0F;
-    keeper.derived[DerivedStat::AGILITY] = 99.0F;
-    keeper.derived[DerivedStat::REFLEXES] = 99.0F;
-    return {keeper,
+    using enum DerivedStat;
+    DrillPlayerSpec keeperSpec{.name = "Keeper",
+                               .role = PlayerRole::GK,
+                               .homeTeam = true,
+                               .stats = {{"Goalkeeping", rating}},
+                               .height = 195,
+                               .derived = {}};
+    keeperSpec.derived[HANDLING] = rating;
+    keeperSpec.derived[COMMAND_OF_AREA] = 1.0F;
+    keeperSpec.derived[AGILITY] = 99.0F;
+    keeperSpec.derived[REFLEXES] = 99.0F;
+    return {keeperSpec,
             {.name = "Opponent",
              .role = PlayerRole::ST,
              .homeTeam = false,
@@ -774,88 +880,178 @@ class KeeperClaimFixture final : public Drill
   std::vector<DrillMetric> metrics() const override { return {}; }
 
  private:
-  float rating, gap;
+  float rating;
+  float gap;
   bool legacy;
-  PlayerID keeper = 0, opponent = 0;
+  PlayerID keeper = 0;
+  PlayerID opponent = 0;
   std::vector<std::string> result;
 };
 
-void compareContactDrill(const StatsConfig& config, const char* name,
-                         const std::map<std::string, float>& settings,
-                         BodyId homeBody, BodyId awayBody, unsigned seed)
+bool applySetting(Drill& drill, std::string_view key, float value)
 {
-  const auto id = [](const Player* player)
-  { return player ? player->getId() : 0; };
-  auto make = [&]() -> std::unique_ptr<Drill>
+  bool found = false;
+  for (const auto& p : drill.parameters())
   {
-    if (std::string_view(name) == "Keeper claim fixture")
+    if (key == p.name)
     {
-      return std::make_unique<KeeperClaimFixture>(
-          seed, settings.at("Goalkeeping"), settings.at("Crowding (m)"),
-          homeBody == BodyId::AARDVARK);
+      *p.value = value;
+      found = true;
     }
-    for (auto& drill : makeDrills())
+  }
+  return found;
+}
+
+using DrillSettings = std::map<std::string, float, std::less<>>;
+
+std::unique_ptr<Drill> makeContactDrill(const char* name,
+                                        const DrillSettings& settings,
+                                        BodyId homeBody, unsigned seed)
+{
+  if (std::string_view(name) == "Keeper claim fixture")
+  {
+    return std::make_unique<KeeperClaimFixture>(
+        seed, settings.at("Goalkeeping"), settings.at("Crowding (m)"),
+        homeBody == BodyId::AARDVARK);
+  }
+  for (auto& drill : makeDrills())
+  {
+    if (std::string_view(drill->name()) == name)
     {
-      if (std::string_view(drill->name()) == name)
+      drill->seed = seed;
+      for (const auto& [key, value] : settings)
       {
-        drill->seed = seed;
-        for (const auto& [key, value] : settings)
-        {
-          bool found = false;
-          for (const auto& p : drill->parameters())
-          {
-            if (key == p.name)
-            {
-              *p.value = value;
-              found = true;
-            }
-          }
-          check(found, "contact fixture setting exists");
-        }
-        return std::move(drill);
+        check(applySetting(*drill, key, value),
+              "contact fixture setting exists");
       }
+      return std::move(drill);
     }
-    return std::unique_ptr<Drill>{};
-  };
-  auto a = make(), b = make();
+  }
+  return {};
+}
+
+void weakenGoalkeepers(MatchEngine& engine)
+{
+  using enum DerivedStat;
+  for (const auto& player : engine.getPlayers())
+  {
+    if (player.isGoalkeeper && player.player)
+    {
+      engine.setDerivedStat(player.player->getId(), HANDLING, 1.0F);
+      engine.setDerivedStat(player.player->getId(), REFLEXES, 1.0F);
+      engine.setDerivedStat(player.player->getId(), AGILITY, 1.0F);
+    }
+  }
+}
+
+PlayerID idOf(const Player* player) { return player ? player->getId() : 0; }
+
+bool sameContactBall(const MatchBall& lb, const MatchBall& rb)
+{
+  return lb.velocity.x == rb.velocity.x && lb.velocity.y == rb.velocity.y &&
+         lb.velocityZ == rb.velocityZ && lb.spin == rb.spin &&
+         idOf(lb.possessionState().nudgedBy) ==
+             idOf(rb.possessionState().nudgedBy) &&
+         idOf(lb.possessionState().nudgedFrom) ==
+             idOf(rb.possessionState().nudgedFrom) &&
+         idOf(lb.possessionState().deflectedBy) ==
+             idOf(rb.possessionState().deflectedBy) &&
+         idOf(lb.possessionState().deflectedAfter) ==
+             idOf(rb.possessionState().deflectedAfter) &&
+         lb.possessionState().deflectedPathSince ==
+             rb.possessionState().deflectedPathSince &&
+         lb.possessionState().isShot == rb.possessionState().isShot &&
+         lb.possessionState().shotOnTarget ==
+             rb.possessionState().shotOnTarget &&
+         lb.possessionState().shotBlocked == rb.possessionState().shotBlocked &&
+         lb.touchAttempts == rb.touchAttempts &&
+         lb.possessionState().inKeeperHands ==
+             rb.possessionState().inKeeperHands &&
+         lb.possessionState().heldRelease == rb.possessionState().heldRelease &&
+         lb.possessionState().heldSince == rb.possessionState().heldSince &&
+         lb.possessionState().heldFrom.x == rb.possessionState().heldFrom.x &&
+         lb.possessionState().heldFrom.y == rb.possessionState().heldFrom.y &&
+         lb.possessionState().heldFrom.z == rb.possessionState().heldFrom.z;
+}
+
+using EngineStats =
+    std::remove_cvref_t<decltype(std::declval<MatchEngine&>().getStats())>;
+
+bool sameContactStats(const EngineStats& lst, const EngineStats& rst)
+{
+  return lst.homeTackles == rst.homeTackles &&
+         lst.awayTackles == rst.awayTackles &&
+         lst.homePassesCompleted == rst.homePassesCompleted &&
+         lst.awayPassesCompleted == rst.awayPassesCompleted &&
+         lst.passesBlocked == rst.passesBlocked &&
+         lst.shotDeflections == rst.shotDeflections &&
+         lst.collisionFallsLosingBall == rst.collisionFallsLosingBall &&
+         lst.collisionBallOffFallen == rst.collisionBallOffFallen &&
+         lst.homeSaves == rst.homeSaves && lst.awaySaves == rst.awaySaves &&
+         lst.homeOnTarget == rst.homeOnTarget &&
+         lst.awayOnTarget == rst.awayOnTarget &&
+         lst.keeperRolls == rst.keeperRolls &&
+         lst.keeperThrows == rst.keeperThrows &&
+         lst.keeperPunts == rst.keeperPunts &&
+         lst.homePossession == rst.homePossession &&
+         lst.awayPossession == rst.awayPossession;
+}
+
+// Catalogue shot drills stop on a catch. Continue the engines through the
+// remaining dive and gather so the held-ball path is exercised as well.
+void finishHeldBall(DrillRun& left, DrillRun& right)
+{
+  for (unsigned i = 0; i < 20; ++i)
+  {
+    left.engine().advance(0.1F);
+    right.engine().advance(0.1F);
+    auto ls = left.engine().getPossessionSnapshot();
+    auto rs = right.engine().getPossessionSnapshot();
+    rs.implementation = ls.implementation;
+    check(ls == rs && SandboxRecorder::stateChecksum(left.engine()) ==
+                          SandboxRecorder::stateChecksum(right.engine()),
+          "caught ball stays deterministic during remaining dive and gather");
+  }
+}
+
+void compareContactDrill(const StatsConfig& config, const char* name,
+                         const DrillSettings& settings, BodyId homeBody,
+                         BodyId awayBody, unsigned seed)
+{
+  auto a = makeContactDrill(name, settings, homeBody, seed);
+  auto b = makeContactDrill(name, settings, homeBody, seed);
   check(a && b, "contact drill exists");
   if (!a || !b)
   {
     return;
   }
-  Routes ar, br;
+  Routes ar;
+  Routes br;
   sandboxBrains() = {BrainId::BINTURONG, BrainId::BINTURONG};
   sandboxBodies() = {homeBody, awayBody};
   sandboxBallPhysics() = BallPhysicsId::BINTURONG;
-  const auto prepare = [&](MatchEngine& engine)
+  const auto prepare = [&settings, name](MatchEngine& engine)
   {
     if (std::string_view(name) == "Shot target" &&
         settings.contains("Goalkeeping") && settings.at("Goalkeeping") == 99.0F)
     {
-      for (const auto& player : engine.getPlayers())
-      {
-        if (player.isGoalkeeper && player.player)
-        {
-          engine.setDerivedStat(player.player->getId(), DerivedStat::HANDLING,
-                                1.0F);
-          engine.setDerivedStat(player.player->getId(), DerivedStat::REFLEXES,
-                                1.0F);
-          engine.setDerivedStat(player.player->getId(), DerivedStat::AGILITY,
-                                1.0F);
-        }
-      }
+      weakenGoalkeepers(engine);
     }
   };
-  sandboxPossession() = testedPossession;
+  sandboxPossession() = tally().testedPossession;
   DrillRun left(*a, config, false, prepare);
-  sandboxPossession() = testedPossession;
+  sandboxPossession() = tally().testedPossession;
   DrillRun right(*b, config, false, prepare);
   left.engine().setRecorder(&ar);
   right.engine().setRecorder(&br);
   unsigned steps = 0;
   bool equal = true;
-  while (!left.finished() && !right.finished() && equal && ++steps < 2000)
+  while (!left.finished() && !right.finished() && equal)
   {
+    if (++steps >= 2000)
+    {
+      break;
+    }
     (void)left.step();
     (void)right.step();
     auto ls = left.engine().getPossessionSnapshot();
@@ -865,50 +1061,10 @@ void compareContactDrill(const StatsConfig& config, const char* name,
     const auto& rb = right.engine().getBall();
     const auto& lst = left.engine().getStats();
     const auto& rst = right.engine().getStats();
-    equal =
-        ls == rs && left.finished() == right.finished() &&
-        SandboxRecorder::stateChecksum(left.engine()) ==
-            SandboxRecorder::stateChecksum(right.engine()) &&
-        lb.velocity.x == rb.velocity.x && lb.velocity.y == rb.velocity.y &&
-        lb.velocityZ == rb.velocityZ && lb.spin == rb.spin &&
-        id(lb.possessionState().nudgedBy) ==
-            id(rb.possessionState().nudgedBy) &&
-        id(lb.possessionState().nudgedFrom) ==
-            id(rb.possessionState().nudgedFrom) &&
-        id(lb.possessionState().deflectedBy) ==
-            id(rb.possessionState().deflectedBy) &&
-        id(lb.possessionState().deflectedAfter) ==
-            id(rb.possessionState().deflectedAfter) &&
-        lb.possessionState().deflectedPathSince ==
-            rb.possessionState().deflectedPathSince &&
-        lb.possessionState().isShot == rb.possessionState().isShot &&
-        lb.possessionState().shotOnTarget ==
-            rb.possessionState().shotOnTarget &&
-        lb.possessionState().shotBlocked == rb.possessionState().shotBlocked &&
-        lb.touchAttempts == rb.touchAttempts &&
-        lb.possessionState().inKeeperHands ==
-            rb.possessionState().inKeeperHands &&
-        lb.possessionState().heldRelease == rb.possessionState().heldRelease &&
-        lb.possessionState().heldSince == rb.possessionState().heldSince &&
-        lb.possessionState().heldFrom.x == rb.possessionState().heldFrom.x &&
-        lb.possessionState().heldFrom.y == rb.possessionState().heldFrom.y &&
-        lb.possessionState().heldFrom.z == rb.possessionState().heldFrom.z &&
-        lst.homeTackles == rst.homeTackles &&
-        lst.awayTackles == rst.awayTackles &&
-        lst.homePassesCompleted == rst.homePassesCompleted &&
-        lst.awayPassesCompleted == rst.awayPassesCompleted &&
-        lst.passesBlocked == rst.passesBlocked &&
-        lst.shotDeflections == rst.shotDeflections &&
-        lst.collisionFallsLosingBall == rst.collisionFallsLosingBall &&
-        lst.collisionBallOffFallen == rst.collisionBallOffFallen &&
-        lst.homeSaves == rst.homeSaves && lst.awaySaves == rst.awaySaves &&
-        lst.homeOnTarget == rst.homeOnTarget &&
-        lst.awayOnTarget == rst.awayOnTarget &&
-        lst.keeperRolls == rst.keeperRolls &&
-        lst.keeperThrows == rst.keeperThrows &&
-        lst.keeperPunts == rst.keeperPunts &&
-        lst.homePossession == rst.homePossession &&
-        lst.awayPossession == rst.awayPossession;
+    equal = ls == rs && left.finished() == right.finished() &&
+            SandboxRecorder::stateChecksum(left.engine()) ==
+                SandboxRecorder::stateChecksum(right.engine()) &&
+            sameContactBall(lb, rb) && sameContactStats(lst, rst);
   }
   check(equal && left.finished() && right.finished(),
         "contact fixture ownership, attribution, stats and motion match every "
@@ -918,33 +1074,21 @@ void compareContactDrill(const StatsConfig& config, const char* name,
   check(ar.correct && br.correct && ar.counts == br.counts &&
             ar.contactStates && br.contactStates,
         "contact fixture dispatch and intermediate claim/release states agree");
-  // Catalogue shot drills stop on a catch. Continue the engines through the
-  // remaining dive and gather so the held-ball path is exercised as well.
   if (std::string_view(name) == "Shot target" &&
       left.engine().getBall().possessionState().inKeeperHands)
   {
-    for (unsigned i = 0; i < 20; ++i)
-    {
-      left.engine().advance(0.1F);
-      right.engine().advance(0.1F);
-      auto ls = left.engine().getPossessionSnapshot();
-      auto rs = right.engine().getPossessionSnapshot();
-      rs.implementation = ls.implementation;
-      check(ls == rs && SandboxRecorder::stateChecksum(left.engine()) ==
-                            SandboxRecorder::stateChecksum(right.engine()),
-            "caught ball stays deterministic during remaining dive and gather");
-    }
+    finishHeldBall(left, right);
   }
   check(ar.correct && br.correct && ar.counts == br.counts,
         "continued held-ball steps execute the selected implementation");
   for (std::size_t i = 0; i < br.counts.size(); ++i)
   {
-    totalRoutes[i] += br.counts[i];
+    tally().totalRoutes[i] += br.counts[i];
   }
   std::cout << "Compared " << name << " seed " << seed << " bodies "
-            << static_cast<unsigned>(homeBody) << '/'
-            << static_cast<unsigned>(awayBody) << " for " << steps
-            << " steps\n";
+            << static_cast<unsigned>(std::to_underlying(homeBody)) << '/'
+            << static_cast<unsigned>(std::to_underlying(awayBody)) << " for "
+            << steps << " steps\n";
 }
 
 void participantLifecycle(const Lineup& home, const Lineup& away,
@@ -954,10 +1098,11 @@ void participantLifecycle(const Lineup& home, const Lineup& away,
   auto withBench = home;
   withBench.setReserves({incoming});
   MatchEngine a(withBench, away, Strategy{}, Strategy{}, config, 11,
-                HandshakeId::BINTURONG, testedPossession);
+                HandshakeId::BINTURONG, tally().testedPossession);
   MatchEngine b(withBench, away, Strategy{}, Strategy{}, config, 11,
-                HandshakeId::BINTURONG, testedPossession);
-  Routes ar, br;
+                HandshakeId::BINTURONG, tally().testedPossession);
+  Routes ar;
+  Routes br;
   a.setRecorder(&ar);
   b.setRecorder(&br);
   for (auto* engine : {&a, &b})
@@ -980,7 +1125,7 @@ void participantLifecycle(const Lineup& home, const Lineup& away,
         engine->getBall().possessionState().possessedBy == incoming &&
             engine->getBall().possessionState().lastPossessor == incoming,
         "substitution preserves legacy incoming ownership and history rewrite");
-    const auto copied = *engine;
+    const MatchEngine copied(*engine);
     check(
         (copied.getRecorder() == nullptr) &&
             copied.getPossessionVersion() == engine->getPossessionVersion() &&
@@ -1001,14 +1146,15 @@ void participantLifecycle(const Lineup& home, const Lineup& away,
               engine->getBall().possessionState().isPass,
           "feed creates expectation without control or last player");
   }
-  auto ls = a.getPossessionSnapshot(), rs = b.getPossessionSnapshot();
+  auto ls = a.getPossessionSnapshot();
+  auto rs = b.getPossessionSnapshot();
   rs.implementation = ls.implementation;
   check(ls == rs && sameEvents(a, b) && ar.correct && br.correct &&
             ar.counts == br.counts,
         "participant lifecycle and feed agree between possession versions");
   for (std::size_t i = 0; i < br.counts.size(); ++i)
   {
-    totalRoutes[i] += br.counts[i];
+    tally().totalRoutes[i] += br.counts[i];
   }
 }
 
@@ -1059,7 +1205,7 @@ void persistence()
     out << json;
   }
   loaded = Recordings::load(file, error);
-  check(!loaded && error.find("older engine") != std::string::npos,
+  check(!loaded && error.contains("older engine"),
         "old recording with incompatible pitch units is rejected");
   json["version"] = MatchRecording::VERSION;
   {
@@ -1076,20 +1222,233 @@ void persistence()
   }
   check(!Recordings::load(file, error), "future recording version rejected");
 }
-}  // namespace
-
-int main(int argc, char** argv)
+bool selectPossession(int argc, char** argv)
 {
   if (argc == 3 && std::string_view(argv[1]) == "--possession")
   {
     const auto selected = possessionFromKey(argv[2]);
     if (!selected)
     {
-      return 2;
+      return false;
     }
-    testedPossession = *selected;
+    tally().testedPossession = *selected;
+    return true;
   }
-  else if (argc != 1)
+  return argc == 1;
+}
+
+void compareShootouts(const Lineup& home, const Lineup& away,
+                      const StatsConfig& config)
+{
+  for (auto out : {OutOfPlayId::AARDVARK, OutOfPlayId::BINTURONG})
+  {
+    for (auto homeBody : {BodyId::AARDVARK, BodyId::BINTURONG})
+    {
+      for (auto awayBody : {BodyId::AARDVARK, BodyId::BINTURONG})
+      {
+        compareVersions(home, away, config, BrainId::BINTURONG,
+                        BrainId::BINTURONG, homeBody, awayBody, true, out);
+      }
+    }
+  }
+}
+
+void compareOutfieldContacts(const StatsConfig& config, BodyId homeBody,
+                             BodyId awayBody, unsigned seed)
+{
+  for (unsigned intent = 0; intent < 5; ++intent)
+  {
+    compareContactDrill(config, "Tackle",
+                        {{"Defender's intent", static_cast<float>(intent)},
+                         {"Attacker carries at", 3.0F},
+                         {"Dribbling", 20.0F}},
+                        homeBody, awayBody, seed);
+  }
+  compareContactDrill(config, "Tackle",
+                      {{"Defender's intent", 0.0F},
+                       {"Attacker carries at", 1.0F},
+                       {"Dribbling", 85.0F}},
+                      homeBody, awayBody, seed);
+  for (unsigned aim = 0; aim < 3; ++aim)
+  {
+    compareContactDrill(config, "Header target",
+                        {{"Header", static_cast<float>(aim)}}, homeBody,
+                        awayBody, seed);
+  }
+  for (unsigned kind = 0; kind < 2; ++kind)
+  {
+    for (unsigned moving = 0; moving < 2; ++moving)
+    {
+      compareContactDrill(config, "Shot block",
+                          {{"Ball", static_cast<float>(kind)},
+                           {"Moving", static_cast<float>(moving * 2)},
+                           {"Aim height (m)", kind == 0 ? 1.0F : 0.0F}},
+                          homeBody, awayBody, seed);
+    }
+  }
+  compareContactDrill(config, "Collision",
+                      {{"Run-up (m)", 30.0F},
+                       {"B run-up (m)", 30.0F},
+                       {"B's run against A's (deg)", 180.0F},
+                       {"Ball in after (s)", 2.0F},
+                       {"Ball speed (m/s)", 12.0F},
+                       {"Ball from (deg)", 90.0F},
+                       {"Ball lift (m/s)", 0.0F}},
+                      homeBody, awayBody, seed);
+}
+
+void compareKeeperContacts(const StatsConfig& config, BodyId homeBody,
+                           BodyId awayBody, unsigned seed)
+{
+  constexpr std::array<float, 3> THROW_RANGES{20.0F, 40.0F, 55.0F};
+  for (unsigned release = 0; release < 3; ++release)
+  {
+    compareContactDrill(config, "Keeper throw",
+                        {{"Range (m)", THROW_RANGES[release]},
+                         {"Release", release == 2 ? 1.0F : 0.0F}},
+                        homeBody, awayBody, seed);
+  }
+  compareContactDrill(config, "Shot target",
+                      {{"Keeper", 1.0F}, {"Goalkeeping", 35.0F}}, homeBody,
+                      awayBody, seed);
+  compareContactDrill(config, "Shot target",
+                      {{"Keeper", 1.0F}, {"Ball comes in", 1.0F}}, homeBody,
+                      awayBody, seed);
+  compareContactDrill(config, "Shot target", {{"Power share", 0.01F}}, homeBody,
+                      awayBody, seed);
+}
+
+void compareContactDrills(const StatsConfig& config)
+{
+  for (const auto homeBody : {BodyId::AARDVARK, BodyId::BINTURONG})
+  {
+    for (const auto awayBody : {BodyId::AARDVARK, BodyId::BINTURONG})
+    {
+      for (unsigned seed = 1; seed <= 3; ++seed)
+      {
+        compareOutfieldContacts(config, homeBody, awayBody, seed);
+        compareKeeperContacts(config, homeBody, awayBody, seed);
+      }
+    }
+  }
+}
+
+void compareKeeperFixtures(const StatsConfig& config)
+{
+  using enum BodyId;
+  for (unsigned seed = 1; seed <= 6; ++seed)
+  {
+    for (auto body : {AARDVARK, BINTURONG})
+    {
+      compareContactDrill(config, "Keeper claim fixture",
+                          {{"Goalkeeping", 1.0F}, {"Crowding (m)", 2.5F}}, body,
+                          body, seed);
+    }
+    compareContactDrill(config, "Keeper claim fixture",
+                        {{"Goalkeeping", 99.0F}, {"Crowding (m)", 1.5F}},
+                        BINTURONG, BINTURONG, seed);
+    for (float aim : {0.8F, 1.6F, 2.4F})
+    {
+      compareContactDrill(config, "Shot target",
+                          {{"Keeper", 1.0F},
+                           {"Goalkeeping", 99.0F},
+                           {"Aim across (m)", aim},
+                           {"Power share", 0.4F}},
+                          BINTURONG, BINTURONG, seed);
+    }
+  }
+}
+
+bool exercised(PossessionObservation op)
+{
+  return tally()
+             .totalRoutes[static_cast<std::size_t>(std::to_underlying(op))] !=
+         0;
+}
+
+// A changed live policy can stop the old match seeds exercising a rare
+// legal branch. Keep explicit deterministic coverage instead of dropping it.
+void coverRareBranches(const Lineup& home, const Lineup& away,
+                       const StatsConfig& config)
+{
+  using enum PossessionObservation;
+  const auto missingRare = []
+  {
+    for (auto op : {REARM_SHOT_AFTER_BOUNCE, NOTE_DIRECT_FREE_KICK_SHOT,
+                    MARK_WALL_STOPPED_SHOT, CREDIT_WALL_BLOCKER})
+    {
+      if (!exercised(op))
+      {
+        return true;
+      }
+    }
+    return false;
+  };
+  // Bounded deterministic coverage search; all compared runs must still
+  // match. Emitted result lines identify every seed used for reproduction.
+  for (unsigned seed = 9; seed <= 64 && missingRare(); ++seed)
+  {
+    if (!exercised(REARM_SHOT_AFTER_BOUNCE) ||
+        !exercised(MARK_WALL_STOPPED_SHOT) || !exercised(CREDIT_WALL_BLOCKER))
+    {
+      compareVersions(home, away, config, BrainId::AARDVARK, BrainId::AARDVARK,
+                      BodyId::AARDVARK, BodyId::AARDVARK, false,
+                      OutOfPlayId::AARDVARK, seed);
+    }
+    if (!exercised(NOTE_DIRECT_FREE_KICK_SHOT))
+    {
+      compareVersions(home, away, config, BrainId::AARDVARK, BrainId::AARDVARK,
+                      BodyId::BINTURONG, BodyId::BINTURONG, false,
+                      OutOfPlayId::AARDVARK, seed);
+    }
+  }
+}
+
+void checkRouteCoverage()
+{
+  const auto& totalRoutes = tally().totalRoutes;
+  for (std::size_t i = 0; i < totalRoutes.size(); ++i)
+  {
+    if (i == static_cast<std::size_t>(std::to_underlying(
+                 PossessionObservation::EXPIRE_TOUCH_CLAIM)) &&
+        tally().testedPossession == PossessionId::AARDVARK)
+    {
+      check(totalRoutes[i] == 0,
+            "Aardvark never expires touch claims through the new policy");
+      continue;
+    }
+    if (totalRoutes[i] == 0)
+    {
+      std::cerr << "Unexercised observation: " << i << '\n';
+    }
+    check(totalRoutes[i] > 0,
+          "all observable possession operations exercised across fixtures");
+  }
+}
+
+void reportControlObservations()
+{
+  const Tally& seen = tally();
+  if (seen.testedPossession == PossessionId::BINTURONG)
+  {
+    check(seen.controlCollections > 0 && seen.controlReacquisitions > 0 &&
+              seen.controlLosses > 0 && seen.controlGraceSamples > 0 &&
+              seen.retainedBeyondCollectionReach > 0,
+          "integration fixtures exercise acquisition, loss, grace and retained "
+          "dribbles");
+  }
+  std::cout << "Control observations: collections " << seen.controlCollections
+            << ", reacquisitions " << seen.controlReacquisitions << ", losses "
+            << seen.controlLosses << ", grace " << seen.controlGraceSamples
+            << ", retained beyond collection reach "
+            << seen.retainedBeyondCollectionReach << '\n';
+  std::cout << "Claim expiry observations: " << seen.claimExpiries << '\n';
+}
+}  // namespace
+
+int main(int argc, char** argv)
+{
+  if (!selectPossession(argc, argv))
   {
     return 2;
   }
@@ -1118,187 +1477,23 @@ int main(int argc, char** argv)
                     BodyId::AARDVARK, BodyId::AARDVARK, false,
                     OutOfPlayId::AARDVARK, seed);
   }
-  for (auto out : {OutOfPlayId::AARDVARK, OutOfPlayId::BINTURONG})
-  {
-    for (auto homeBody : {BodyId::AARDVARK, BodyId::BINTURONG})
-    {
-      for (auto awayBody : {BodyId::AARDVARK, BodyId::BINTURONG})
-      {
-        compareVersions(home, away, config, BrainId::BINTURONG,
-                        BrainId::BINTURONG, homeBody, awayBody, true, out);
-      }
-    }
-  }
+  compareShootouts(home, away, config);
   compareFirstTimeDrill(config, "First-time pass", true);
   compareFirstTimeDrill(config, "First-time pass", false);
   compareFirstTimeDrill(config, "Shot target", true);
   compareFirstTimeDrill(config, "Shot target", false);
   compareFirstTimeDrill(config, "Pass", false);
-  for (const auto homeBody : {BodyId::AARDVARK, BodyId::BINTURONG})
-  {
-    for (const auto awayBody : {BodyId::AARDVARK, BodyId::BINTURONG})
-    {
-      for (unsigned seed = 1; seed <= 3; ++seed)
-      {
-        for (unsigned intent = 0; intent < 5; ++intent)
-        {
-          compareContactDrill(
-              config, "Tackle",
-              {{"Defender's intent", static_cast<float>(intent)},
-               {"Attacker carries at", 3.0F},
-               {"Dribbling", 20.0F}},
-              homeBody, awayBody, seed);
-        }
-        compareContactDrill(config, "Tackle",
-                            {{"Defender's intent", 0.0F},
-                             {"Attacker carries at", 1.0F},
-                             {"Dribbling", 85.0F}},
-                            homeBody, awayBody, seed);
-        for (unsigned aim = 0; aim < 3; ++aim)
-        {
-          compareContactDrill(config, "Header target",
-                              {{"Header", static_cast<float>(aim)}}, homeBody,
-                              awayBody, seed);
-        }
-        for (unsigned kind = 0; kind < 2; ++kind)
-        {
-          for (unsigned moving = 0; moving < 2; ++moving)
-          {
-            compareContactDrill(config, "Shot block",
-                                {{"Ball", static_cast<float>(kind)},
-                                 {"Moving", static_cast<float>(moving * 2)},
-                                 {"Aim height (m)", kind == 0 ? 1.0F : 0.0F}},
-                                homeBody, awayBody, seed);
-          }
-        }
-        compareContactDrill(config, "Collision",
-                            {{"Run-up (m)", 30.0F},
-                             {"B run-up (m)", 30.0F},
-                             {"B's run against A's (deg)", 180.0F},
-                             {"Ball in after (s)", 2.0F},
-                             {"Ball speed (m/s)", 12.0F},
-                             {"Ball from (deg)", 90.0F},
-                             {"Ball lift (m/s)", 0.0F}},
-                            homeBody, awayBody, seed);
-        for (unsigned release = 0; release < 3; ++release)
-        {
-          compareContactDrill(config, "Keeper throw",
-                              {{"Range (m)", release == 0   ? 20.0F
-                                             : release == 1 ? 40.0F
-                                                            : 55.0F},
-                               {"Release", release == 2 ? 1.0F : 0.0F}},
-                              homeBody, awayBody, seed);
-        }
-        compareContactDrill(config, "Shot target",
-                            {{"Keeper", 1.0F}, {"Goalkeeping", 35.0F}},
-                            homeBody, awayBody, seed);
-        compareContactDrill(config, "Shot target",
-                            {{"Keeper", 1.0F}, {"Ball comes in", 1.0F}},
-                            homeBody, awayBody, seed);
-        compareContactDrill(config, "Shot target", {{"Power share", 0.01F}},
-                            homeBody, awayBody, seed);
-      }
-    }
-  }
-  check(contestedHeaders > 0,
+  compareContactDrills(config);
+  check(tally().contestedHeaders > 0,
         "full-match fixtures exercise contested aerial contacts");
-  for (unsigned seed = 1; seed <= 6; ++seed)
-  {
-    for (auto body : {BodyId::AARDVARK, BodyId::BINTURONG})
-    {
-      compareContactDrill(config, "Keeper claim fixture",
-                          {{"Goalkeeping", 1.0F}, {"Crowding (m)", 2.5F}}, body,
-                          body, seed);
-    }
-    compareContactDrill(config, "Keeper claim fixture",
-                        {{"Goalkeeping", 99.0F}, {"Crowding (m)", 1.5F}},
-                        BodyId::BINTURONG, BodyId::BINTURONG, seed);
-    for (float aim : {0.8F, 1.6F, 2.4F})
-    {
-      compareContactDrill(config, "Shot target",
-                          {{"Keeper", 1.0F},
-                           {"Goalkeeping", 99.0F},
-                           {"Aim across (m)", aim},
-                           {"Power share", 0.4F}},
-                          BodyId::BINTURONG, BodyId::BINTURONG, seed);
-    }
-  }
-  // A changed live policy can stop the old match seeds exercising a rare
-  // legal branch. Keep explicit deterministic coverage instead of dropping it.
-  {
-    const auto missingRare = [&]
-    {
-      for (auto op : {PossessionObservation::REARM_SHOT_AFTER_BOUNCE,
-                      PossessionObservation::NOTE_DIRECT_FREE_KICK_SHOT,
-                      PossessionObservation::MARK_WALL_STOPPED_SHOT,
-                      PossessionObservation::CREDIT_WALL_BLOCKER})
-      {
-        if (totalRoutes[static_cast<std::size_t>(op)] == 0)
-        {
-          return true;
-        }
-      }
-      return false;
-    };
-    // Bounded deterministic coverage search; all compared runs must still
-    // match. Emitted result lines identify every seed used for reproduction.
-    for (unsigned seed = 9; seed <= 64 && missingRare(); ++seed)
-    {
-      if (totalRoutes[static_cast<std::size_t>(
-              PossessionObservation::REARM_SHOT_AFTER_BOUNCE)] == 0 ||
-          totalRoutes[static_cast<std::size_t>(
-              PossessionObservation::MARK_WALL_STOPPED_SHOT)] == 0 ||
-          totalRoutes[static_cast<std::size_t>(
-              PossessionObservation::CREDIT_WALL_BLOCKER)] == 0)
-      {
-        compareVersions(home, away, config, BrainId::AARDVARK,
-                        BrainId::AARDVARK, BodyId::AARDVARK, BodyId::AARDVARK,
-                        false, OutOfPlayId::AARDVARK, seed);
-      }
-      if (totalRoutes[static_cast<std::size_t>(
-              PossessionObservation::NOTE_DIRECT_FREE_KICK_SHOT)] == 0)
-      {
-        compareVersions(home, away, config, BrainId::AARDVARK,
-                        BrainId::AARDVARK, BodyId::BINTURONG, BodyId::BINTURONG,
-                        false, OutOfPlayId::AARDVARK, seed);
-      }
-    }
-  }
-  for (std::size_t i = 0; i < totalRoutes.size(); ++i)
-  {
-    if (i == static_cast<std::size_t>(
-                 PossessionObservation::EXPIRE_TOUCH_CLAIM) &&
-        testedPossession == PossessionId::AARDVARK)
-    {
-      check(totalRoutes[i] == 0,
-            "Aardvark never expires touch claims through the new policy");
-      continue;
-    }
-    if (totalRoutes[i] == 0)
-    {
-      std::cerr << "Unexercised observation: " << i << '\n';
-    }
-    check(totalRoutes[i] > 0,
-          "all observable possession operations exercised across fixtures");
-  }
-  if (testedPossession == PossessionId::BINTURONG)
-  {
-    check(controlCollections > 0 && controlReacquisitions > 0 &&
-              controlLosses > 0 && controlGraceSamples > 0 &&
-              retainedBeyondCollectionReach > 0,
-          "integration fixtures exercise acquisition, loss, grace and retained "
-          "dribbles");
-  }
-  std::cout << "Control observations: collections " << controlCollections
-            << ", reacquisitions " << controlReacquisitions << ", losses "
-            << controlLosses << ", grace " << controlGraceSamples
-            << ", retained beyond collection reach "
-            << retainedBeyondCollectionReach << '\n';
-  std::cout << "Claim expiry observations: " << claimExpiries << '\n';
-  if (failures == 0)
+  compareKeeperFixtures(config);
+  coverRareBranches(home, away, config);
+  checkRouteCoverage();
+  reportControlObservations();
+  if (tally().failures == 0)
   {
     std::cout << "PASS: possession version dispatch, compatibility and copy "
                  "contracts\n";
   }
-  return failures == 0 ? 0 : 1;
+  return tally().failures == 0 ? 0 : 1;
 }

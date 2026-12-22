@@ -112,7 +112,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -120,7 +120,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -168,7 +168,7 @@ TEST(YouthUiTest, AcademyScreenThroughTheIntakeCycle)
   // A U18 season up to intake day through the world's days (training and
   // development included, so the Development tab has real improvers); the
   // senior calendar is not needed for these screens.
-  auto* game = const_cast<Game*>(controller.getGame());
+  auto* game = controller.getGame();
   WorldSimulation& world = game->getWorld();
   const YouthAcademy& academy = world.getYouth();
   for (GameDateValue date(2025, 7, 20); date < GameDateValue(2026, 3, 15);)

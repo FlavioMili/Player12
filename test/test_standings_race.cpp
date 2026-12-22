@@ -416,6 +416,60 @@ std::vector<StandingRow> realTable(GameData& gamedata,
   return Standings::compute(gamedata.getLeagues().at(LEAGUE_ID), calendar,
                             gamedata);
 }
+
+/** Every home and away pairing of clubs 1 to @p clubs. */
+std::vector<std::pair<TeamID, TeamID>> allPairings(size_t clubs)
+{
+  std::vector<std::pair<TeamID, TeamID>> pairs;
+  for (TeamID home = 1; home <= clubs; ++home)
+    for (TeamID away = 1; away <= clubs; ++away)
+      if (home != away) pairs.emplace_back(home, away);
+  return pairs;
+}
+
+/** Holds one club's verdicts against the positions it can still reach. */
+void checkReport(const Standings::ClinchReport& report,
+                 const PositionSpan& span, const RacePlaces& places,
+                 size_t clubs, size_t open, int round,
+                 const std::string& fixtures, int& decided,
+                 int& finished_checks)
+{
+  for (const Race race : {Race::TITLE, Race::CONTINENTAL_TOP, Race::SURVIVAL})
+  {
+    const int cutoff = Standings::raceCutoff(race, places, clubs);
+    const RaceState state =
+        report.races[static_cast<size_t>(std::to_underlying(race))];
+    if (state == RaceState::SECURED)
+    {
+      ++decided;
+      EXPECT_LE(span.worst, cutoff) << "round " << round << " club "
+                                    << report.team_id << ": " << fixtures;
+    }
+    if (state == RaceState::LOST)
+    {
+      ++decided;
+      EXPECT_GT(span.best, cutoff) << "round " << round << " club "
+                                   << report.team_id << ": " << fixtures;
+    }
+    if (open == 0)
+    {
+      ++finished_checks;
+      EXPECT_EQ(state,
+                span.worst <= cutoff ? RaceState::SECURED : RaceState::LOST)
+          << "finished season, round " << round << " club " << report.team_id;
+    }
+  }
+}
+
+/** Races already won or lost across all reports. */
+int countDecided(const auto& reports)
+{
+  int decided = 0;
+  for (const auto& report : reports)
+    for (const RaceState state : report.races)
+      if (state == RaceState::SECURED || state == RaceState::LOST) ++decided;
+  return decided;
+}
 }  // namespace
 
 TEST(StandingsRaceTest, NeverContradictsTheRealTableOverAllSmallScores)
@@ -432,12 +486,9 @@ TEST(StandingsRaceTest, NeverContradictsTheRealTableOverAllSmallScores)
     const TieBreakRule rule = round % 2 == 0 ? TieBreakRule::GOAL_DIFFERENCE
                                              : TieBreakRule::HEAD_TO_HEAD;
     Table league(clubs, rule);
-    std::vector<std::pair<TeamID, TeamID>> pairs;
-    for (TeamID home = 1; home <= clubs; ++home)
-      for (TeamID away = 1; away <= clubs; ++away)
-        if (home != away) pairs.emplace_back(home, away);
+    auto pairs = allPairings(clubs);
     std::ranges::shuffle(pairs, rng);
-    const size_t open = static_cast<size_t>(round % 4);
+    const auto open = static_cast<size_t>(round % 4);
     std::uniform_int_distribution score(0, 2);
     for (size_t index = 0; index < pairs.size(); ++index)
     {
@@ -490,36 +541,8 @@ TEST(StandingsRaceTest, NeverContradictsTheRealTableOverAllSmallScores)
           std::format("{}-{}{}; ", fixture.home_id, fixture.away_id, result);
     }
     for (const Standings::ClinchReport& report : reports)
-    {
-      const PositionSpan& span = spans[report.team_id];
-      for (const Race race :
-           {Race::TITLE, Race::CONTINENTAL_TOP, Race::SURVIVAL})
-      {
-        const int cutoff = Standings::raceCutoff(race, places, clubs);
-        const RaceState state =
-            report.races[static_cast<size_t>(std::to_underlying(race))];
-        if (state == RaceState::SECURED)
-        {
-          ++decided;
-          EXPECT_LE(span.worst, cutoff) << "round " << round << " club "
-                                        << report.team_id << ": " << fixtures;
-        }
-        if (state == RaceState::LOST)
-        {
-          ++decided;
-          EXPECT_GT(span.best, cutoff) << "round " << round << " club "
-                                       << report.team_id << ": " << fixtures;
-        }
-        if (open == 0)
-        {
-          ++finished_checks;
-          EXPECT_EQ(state,
-                    span.worst <= cutoff ? RaceState::SECURED : RaceState::LOST)
-              << "finished season, round " << round << " club "
-              << report.team_id;
-        }
-      }
-    }
+      checkReport(report, spans[report.team_id], places, clubs, open, round,
+                  fixtures, decided, finished_checks);
   }
   EXPECT_GT(decided, 200) << "the cross-check must exercise decided races";
   EXPECT_GT(finished_checks, 100);
@@ -589,10 +612,7 @@ TEST(StandingsRaceTest, FullSizeLeagueRunInStaysFast)
     const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now() - start);
     ASSERT_EQ(reports.size(), CLUBS);
-    int decided = 0;
-    for (const auto& report : reports)
-      for (const RaceState state : report.races)
-        if (state == RaceState::SECURED || state == RaceState::LOST) ++decided;
+    const int decided = countDecided(reports);
     std::cout << left << " rounds left ("
               << (rule == TieBreakRule::HEAD_TO_HEAD ? "head-to-head"
                                                      : "goal difference")

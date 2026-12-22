@@ -49,6 +49,13 @@ inline constexpr float ZONE_MARGIN_METRES = 2.0F;
 /** One zone of an exercise. */
 struct SessionZone
 {
+  SessionZone() = default;
+  SessionZone(const SessionZone&) = default;
+  SessionZone& operator=(const SessionZone&) = default;
+  SessionZone(SessionZone&&) noexcept = default;
+  SessionZone& operator=(SessionZone&&) noexcept = default;
+  ~SessionZone() = default;
+
   std::string name;
   /** The drill, by its name (makeDrills), and settings by their names. */
   std::string drill;
@@ -105,6 +112,10 @@ class SessionRun
  public:
   struct Zone
   {
+    Zone() = default;
+    Zone(Zone&&) noexcept = default;
+    Zone& operator=(Zone&&) noexcept = default;
+
     const SessionZone* plan = nullptr;
     std::unique_ptr<Drill> drill;
     std::unique_ptr<DrillRun> run;

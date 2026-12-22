@@ -10,6 +10,8 @@
 
 #include <array>
 #include <bit>
+#include <format>
+#include <utility>
 
 #include "model/player.h"
 
@@ -26,7 +28,7 @@ PlayerID idOf(const Player* player)
 }
 }  // namespace
 
-void SandboxRecorder::append(const MatchEngine& engine, Payload payload)
+void SandboxRecorder::append(const MatchEngine& engine, const Payload& payload)
 {
   log.push_back({.tick = engine.getSimulatedSteps(),
                  .minute = engine.getMatchTimeMinutes(),
@@ -39,7 +41,7 @@ void SandboxRecorder::learnPlayers(const MatchEngine& engine)
   {
     if ((slot.player != nullptr) && !names.contains(slot.player->getId()))
     {
-      names.emplace(slot.player->getId(), slot.player->getName());
+      names.try_emplace(slot.player->getId(), slot.player->getName());
     }
   }
 }
@@ -51,7 +53,7 @@ std::string SandboxRecorder::playerName(PlayerID id) const
     return "-";
   }
   const auto found = names.find(id);
-  return found != names.end() ? found->second : "#" + std::to_string(id);
+  return found != names.end() ? found->second : std::format("#{}", id);
 }
 
 SandboxRecorder::Job SandboxRecorder::jobOf(PlayerID player,
@@ -91,8 +93,8 @@ void SandboxRecorder::onTeamPlan(const MatchEngine& engine,
   // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
   const auto put = [&](Job job, PlayerID player, float score)
   {
-    next.at(static_cast<std::size_t>(job)) = player;
-    scores.at(static_cast<std::size_t>(job)) = score;
+    next.at(static_cast<std::size_t>(std::to_underlying(job))) = player;
+    scores.at(static_cast<std::size_t>(std::to_underlying(job))) = score;
   };
   put(Job::PRESSER_1, plan.pressers[0], plan.pressArrivalSeconds[0]);
   put(Job::PRESSER_2, plan.pressers[1], plan.pressArrivalSeconds[1]);
@@ -202,16 +204,16 @@ void SandboxRecorder::appendLogs(const MatchEngine& engine)
 {
   // Rewind: the logs only grow during a live match, so new records are
   // appended; a fingerprint per tick; a saved copy every minute of play.
-  const auto& engineCommands = engine.getCommandLog();
-  if (engineCommands.size() > commandLog.size())
+  if (const auto& engineCommands = engine.getCommandLog();
+      engineCommands.size() > commandLog.size())
   {
     commandLog.insert(
         commandLog.end(),
         engineCommands.begin() + static_cast<std::ptrdiff_t>(commandLog.size()),
         engineCommands.end());
   }
-  const auto& engineInputs = engine.getInputLog();
-  if (engineInputs.size() > inputLog.size())
+  if (const auto& engineInputs = engine.getInputLog();
+      engineInputs.size() > inputLog.size())
   {
     inputLog.insert(
         inputLog.end(),

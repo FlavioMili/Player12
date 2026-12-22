@@ -22,11 +22,16 @@
 
 namespace
 {
+class CheckFailure : public std::runtime_error
+{
+  using std::runtime_error::runtime_error;
+};
+
 void require(bool condition, const char* message)
 {
   if (!condition)
   {
-    throw std::runtime_error(message);
+    throw CheckFailure(message);
   }
 }
 

@@ -108,19 +108,20 @@ struct Pen
 
 [[nodiscard]] ImU32 resultColour(RunResult result)
 {
+  using enum GameXgLegSweep::RunResult;
   switch (result)
   {
-    case RunResult::LEG:
+    case LEG:
       return LEG_COLOUR;
-    case RunResult::PAST_LOW:
+    case PAST_LOW:
       return PAST_LOW_COLOUR;
-    case RunResult::TORSO:
+    case TORSO:
       return TORSO_COLOUR;
-    case RunResult::PAST_HIGH:
+    case PAST_HIGH:
       return PAST_HIGH_COLOUR;
-    case RunResult::SCATTER:
+    case SCATTER:
       return SCATTER_COLOUR;
-    case RunResult::OFF_GRID:
+    case OFF_GRID:
       break;
   }
   return OFF_GRID_COLOUR;
@@ -128,19 +129,20 @@ struct Pen
 
 [[nodiscard]] const char* resultName(RunResult result)
 {
+  using enum GameXgLegSweep::RunResult;
   switch (result)
   {
-    case RunResult::LEG:
+    case LEG:
       return "LEG: a block, counted";
-    case RunResult::PAST_LOW:
+    case PAST_LOW:
       return "past him below his hip: counted, no block";
-    case RunResult::TORSO:
+    case TORSO:
       return "met his torso or head: not leg-space, not counted";
-    case RunResult::PAST_HIGH:
+    case PAST_HIGH:
       return "past him at his hip or over: not counted";
-    case RunResult::SCATTER:
+    case SCATTER:
       return "shooter's error measured";
-    case RunResult::OFF_GRID:
+    case OFF_GRID:
       break;
   }
   return "wider than 1.5 m from him: not counted";
@@ -357,7 +359,7 @@ void drawCloseUp(ImDrawList* draw, const GameXgLegSweep& sweep,
         draw->AddRectFilled(ImVec2(std::min(x0, x1), top),
                             ImVec2(std::max(x0, x1), bottom), colour);
       }
-      if (run.bin && *run.bin == o)
+      if (run.bin.has_value() && *run.bin == o)
       {
         draw->AddRect(ImVec2(std::min(x0, x1), top),
                       ImVec2(std::max(x0, x1), bottom), HIGHLIGHT, 0.0F, 0,
@@ -433,7 +435,7 @@ void drawTable(ImDrawList* draw, const GameXgLegSweep& sweep,
         draw->AddRectFilled(ImVec2(x + 1.0F, y + 1.0F),
                             ImVec2(x + cellW - 1.0F, y + cellH - 1.0F), colour);
       }
-      if ((run != nullptr) && run->bin && *run->bin == o &&
+      if ((run != nullptr) && run->bin.has_value() && *run->bin == o &&
           run->distanceIndex == d && run->kind == kind)
       {
         draw->AddRect(ImVec2(x, y), ImVec2(x + cellW, y + cellH), HIGHLIGHT,

@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <format>
 #include <print>
+#include <utility>
 
 #include "gui/widgets/theme.h"
 #include "model/match_engine_internal.h"
@@ -112,7 +113,7 @@ Vector2F directionBetween(PitchPoint from, PitchPoint to)
 /** "4:07" from seconds. */
 std::string clock(double seconds)
 {
-  const int whole = static_cast<int>(seconds);
+  const auto whole = static_cast<int>(seconds);
   return std::format("{}:{:02}", whole / SECONDS_PER_MINUTE,
                      whole % SECONDS_PER_MINUTE);
 }
@@ -238,7 +239,7 @@ class AcrossAndBackDrill final : public TrainingDrill
       lane.previous = at;
     }
     const bool allIn = finishedCount >= lanes.size();
-    return (!allIn || !lastFinish || now <= *lastFinish + 1.0) &&
+    return (!allIn || !lastFinish.has_value() || now <= *lastFinish + 1.0) &&
            now < MAX_SECONDS;
   }
 
@@ -261,7 +262,7 @@ class AcrossAndBackDrill final : public TrainingDrill
     }
     for (const Lane& lane : lanes)
     {
-      if (lane.finish)
+      if (lane.finish.has_value())
       {
         DrillDraw::label(
             renderer, draw,
@@ -335,8 +336,8 @@ class AcrossAndBackDrill final : public TrainingDrill
       const double seconds = lane->finish.value_or(MAX_SECONDS);
       rows.push_back(
           {.player = index,
-           .cells = {lane->finish ? std::format("{:.2f} s", seconds)
-                                  : std::string("injured"),
+           .cells = {lane->finish.has_value() ? std::format("{:.2f} s", seconds)
+                                              : std::string("injured"),
                      std::format("{:.1f} mph", mph),
                      std::format("{:.0f}", player.stat("Pace")),
                      std::format("{:.1f} m/s²", lane->peakAcceleration),
@@ -351,7 +352,7 @@ class AcrossAndBackDrill final : public TrainingDrill
 
   [[nodiscard]] std::optional<float> topSpeed(std::size_t player) const override
   {
-    if (player >= lanes.size() || !lanes[player].finish)
+    if (player >= lanes.size() || !lanes[player].finish.has_value())
     {
       return std::nullopt;
     }
@@ -480,16 +481,16 @@ class SlalomDrill final : public TrainingDrill
     {
       queue.push_back(index);
     }
-    std::ranges::stable_sort(queue,
-                             [&](std::size_t a, std::size_t b)
-                             {
-                               if (sprintTimes[a] && sprintTimes[b])
-                               {
-                                 return *sprintTimes[a] < *sprintTimes[b];
-                               }
-                               return sprintTimes[a].has_value() &&
-                                      !sprintTimes[b].has_value();
-                             });
+    std::ranges::stable_sort(
+        queue,
+        [&](std::size_t a, std::size_t b)
+        {
+          if (sprintTimes[a].has_value() && sprintTimes[b].has_value())
+          {
+            return *sprintTimes[a] < *sprintTimes[b];
+          }
+          return sprintTimes[a].has_value() && !sprintTimes[b].has_value();
+        });
 
     runners.assign(count, Runner{});
     released = 0;
@@ -532,7 +533,7 @@ class SlalomDrill final : public TrainingDrill
     const double now = secondsOf(engine);
     for (Runner& runner : runners)
     {
-      if (!runner.started || runner.doneAt)
+      if (!runner.started || runner.doneAt.has_value())
       {
         continue;
       }
@@ -559,14 +560,15 @@ class SlalomDrill final : public TrainingDrill
     {
       const Runner& before = runners[queue[released - 1]];
       const MatchPlayer* next = slotOf(engine, runners[queue[released]].id);
-      if ((before.gatesPassed >= 2 || before.doneAt) && (next != nullptr) &&
+      if ((before.gatesPassed >= 2 || before.doneAt.has_value()) &&
+          (next != nullptr) &&
           metresBetween(next->position, START) <= ON_THE_START_METRES)
       {
         release(engine, now);
       }
     }
     const bool allDone = doneCount >= runners.size();
-    return (!allDone || !lastDone || now <= *lastDone + 1.0) &&
+    return (!allDone || !lastDone.has_value() || now <= *lastDone + 1.0) &&
            now < MAX_SECONDS;
   }
 
@@ -598,7 +600,7 @@ class SlalomDrill final : public TrainingDrill
     std::size_t injured = 0;
     for (const Runner& runner : runners)
     {
-      if (runner.started && !runner.doneAt)
+      if (runner.started && !runner.doneAt.has_value())
       {
         ++running;
       }
@@ -648,7 +650,7 @@ class SlalomDrill final : public TrainingDrill
     std::vector<const Runner*> done;
     for (const Runner& runner : runners)
     {
-      if (runner.doneAt)
+      if (runner.doneAt.has_value())
       {
         done.push_back(&runner);
       }
@@ -662,16 +664,17 @@ class SlalomDrill final : public TrainingDrill
       // The injured sort after every time.
       const double seconds =
           runner->injured ? MAX_SECONDS : *runner->doneAt - runner->startedAt;
+      std::string time = "injured";
+      if (!runner->injured)
+      {
+        const std::string missed =
+            runner->missed > 0 ? std::format(" ({} missed)", runner->missed)
+                               : std::string();
+        time = std::format("{:.2f} s{}", seconds, missed);
+      }
       rows.push_back(
           {.player = index,
-           .cells = {runner->injured
-                         ? std::string("injured")
-                         : std::format(
-                               "{:.2f} s{}", seconds,
-                               runner->missed > 0
-                                   ? std::format(" ({} missed)", runner->missed)
-                                   : std::string()),
-                     std::format("{:.2f} s", runner->cornering),
+           .cells = {time, std::format("{:.2f} s", runner->cornering),
                      std::format("{:.0f}", runner->agility),
                      std::format("{:.0f}", runner->acceleration),
                      std::format("{:.0f}", player.stat("Pace"))},
@@ -914,13 +917,12 @@ class SlalomDrill final : public TrainingDrill
   void passGates(MatchEngine& engine, Runner& runner, const MatchPlayer& player,
                  double now)
   {
-    const std::size_t due = runner.gatesPassed;
-    if (due < cones.size())
+    if (const std::size_t due = runner.gatesPassed; due < cones.size())
     {
       const PitchPoint cone = cones[due];
       const auto share = crossingShare(runner.previous, player.position, cone,
                                        {.x = 1.0F, .y = 0.0F});
-      if (!share)
+      if (!share.has_value())
       {
         return;
       }
@@ -946,7 +948,8 @@ class SlalomDrill final : public TrainingDrill
       return;
     }
     if (const auto share = crossingShare(runner.previous, player.position,
-                                         finish, {.x = 1.0F, .y = 0.0F}))
+                                         finish, {.x = 1.0F, .y = 0.0F});
+        share.has_value())
     {
       finishRunner(
           engine, runner,
@@ -1080,7 +1083,7 @@ class LapsDrill final : public TrainingDrill
     for (Runner& runner : runners)
     {
       const MatchPlayer* player = slotOf(engine, runner.id);
-      if (!runner.topSpeed && (player != nullptr))
+      if (!runner.topSpeed.has_value() && (player != nullptr))
       {
         runner.topSpeed = player->maxSpeed;
       }
@@ -1100,7 +1103,7 @@ class LapsDrill final : public TrainingDrill
     const double now = secondsOf(engine);
     for (Runner& runner : runners)
     {
-      if (runner.doneAt)
+      if (runner.doneAt.has_value())
       {
         continue;
       }
@@ -1157,7 +1160,7 @@ class LapsDrill final : public TrainingDrill
       }
     }
     const bool allDone = doneCount >= runners.size();
-    return (!allDone || !lastDone || now <= *lastDone + 1.0) &&
+    return (!allDone || !lastDone.has_value() || now <= *lastDone + 1.0) &&
            now < MAX_SECONDS;
   }
 
@@ -1182,7 +1185,7 @@ class LapsDrill final : public TrainingDrill
     double furthest = 0.0;
     for (const Runner& runner : runners)
     {
-      if (!runner.doneAt)
+      if (!runner.doneAt.has_value())
       {
         furthest = std::max(furthest, static_cast<double>(runner.metres));
       }
@@ -1197,9 +1200,9 @@ class LapsDrill final : public TrainingDrill
           std::format("Leader still running: {:.0f} m ({:.1f} laps)", furthest,
                       furthest / static_cast<double>(lapMetres)));
     }
-    const auto injured = std::ranges::count_if(
-        runners, [](const Runner& runner) { return runner.injured; });
-    if (injured > 0)
+    if (const auto injured = std::ranges::count_if(
+            runners, [](const Runner& runner) { return runner.injured; });
+        injured > 0)
     {
       lines.push_back(
           std::format("Injured: {} (stopped where they got hurt)", injured));
@@ -1228,7 +1231,7 @@ class LapsDrill final : public TrainingDrill
     std::vector<const Runner*> done;
     for (const Runner& runner : runners)
     {
-      if (runner.doneAt)
+      if (runner.doneAt.has_value())
       {
         done.push_back(&runner);
       }
@@ -1242,7 +1245,7 @@ class LapsDrill final : public TrainingDrill
       const double seconds = std::max(*runner->doneAt, 1e-6);
       const double average = static_cast<double>(runner->metres) / seconds;
       const double share =
-          runner->topSpeed && *runner->topSpeed > 0.0F
+          runner->topSpeed.has_value() && *runner->topSpeed > 0.0F
               ? average / static_cast<double>(*runner->topSpeed) * 100.0
               : 0.0;
       const double mph =
@@ -1373,16 +1376,16 @@ class LapsDrill final : public TrainingDrill
     const Vector2F ahead = directionBetween(from, to);
     // Out wide: square to the leg, away from the middle of the pitch.
     Vector2F wide{.x = -ahead.y, .y = ahead.x};
-    const Vector2F middle{.x = ((from.x + to.x) * 0.5F) - PITCH.atX(0.5F),
-                          .y = ((from.y + to.y) * 0.5F) - PITCH.atY(0.5F)};
-    if (wide.x * middle.x + wide.y * middle.y < 0.0F)
+    if (const Vector2F middle{.x = ((from.x + to.x) * 0.5F) - PITCH.atX(0.5F),
+                              .y = ((from.y + to.y) * 0.5F) - PITCH.atY(0.5F)};
+        wide.x * middle.x + wide.y * middle.y < 0.0F)
     {
       wide = {.x = -wide.x, .y = -wide.y};
     }
     bool blocked = false;
     for (const Runner& other : runners)
     {
-      if (&other == &runner || other.doneAt)
+      if (&other == &runner || other.doneAt.has_value())
       {
         continue;
       }
@@ -1400,9 +1403,13 @@ class LapsDrill final : public TrainingDrill
     if (blocked && left > PASS_LEAD_METRES + CORNER_RADIUS_METRES)
     {
       // Refresh the point ahead now and then, not every step.
-      if (runner.passing && ++runner.passSteps < PASS_REFRESH_STEPS)
+      if (runner.passing)
       {
-        return;
+        ++runner.passSteps;
+        if (runner.passSteps < PASS_REFRESH_STEPS)
+        {
+          return;
+        }
       }
       const float alongLeg =
           ((at.x - from.x) * ahead.x) + ((at.y - from.y) * ahead.y);
@@ -1498,7 +1505,8 @@ std::unique_ptr<DrillRun> startTrainingRun(TrainingDrill& drill,
       sandboxBrains() = brains;
       sandboxBodies() = bodies;
     }
-  } restore;
+  };
+  RestoreVersions restore;
   sandboxBrains() = {brain, brain};
   sandboxBodies() = {body, body};
   return startTrainingRun(drill, config);
@@ -1681,8 +1689,7 @@ class LapsTrace
       countFacing(degreesOffLine(player.velocity, player.facingAngle));
     }
     // The player followed: his route every half second.
-    if (!follow.empty() &&
-        tracedName(player).find(follow) != std::string::npos &&
+    if (!follow.empty() && tracedName(player).contains(follow) &&
         std::fmod(now + CLOCK_TOLERANCE, FOLLOW_EVERY_SECONDS) <
             static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS))
     {
@@ -1725,7 +1732,7 @@ class LapsTrace
         player.movementTarget.x, player.movementTarget.y, player.nextTarget.x,
         player.nextTarget.y, player.tacticalTarget.x, player.tacticalTarget.y,
         player.routeWaypoints, player.routeApexOffset, player.routeOutwardRoom,
-        static_cast<int>(player.intent), player.overtaking,
+        std::to_underlying(player.intent), player.overtaking,
         tracedState(player));
   }
 
@@ -1768,7 +1775,7 @@ int runLapsTrace(const std::vector<TrainingPlayer>& squad,
   std::unique_ptr<DrillRun> run =
       startTrainingRun(laps, config, BrainId::BINTURONG, BodyId::BINTURONG);
   LapsTrace trace(run->engine(), follow);
-  const double step =
+  const auto step =
       static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
   double now = 0.0;
   while (now < seconds && run->step())

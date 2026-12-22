@@ -141,7 +141,7 @@ void pushKey(SDL_Scancode scancode, SDL_Keycode key, bool down)
   SDL_PushEvent(&event);
 }
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -241,8 +241,10 @@ TEST(PlayModeUiTest, PlayMovePassSwitchAndHandBack)
 
   // Into open play with the managed side on the ball: the carrier is taken.
   const MatchPlayer* carrier = nullptr;
-  for (int step = 0; step < 30'000 && (carrier == nullptr); ++step)
+  int step = 0;
+  while (step < 30'000 && (carrier == nullptr))
   {
+    ++step;
     engine.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
     carrier = managedCarrier(engine, managedHome);
   }

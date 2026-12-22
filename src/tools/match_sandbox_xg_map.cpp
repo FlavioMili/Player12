@@ -122,6 +122,20 @@ ImU32 xgColour(float xg, float full = FITTED_FULL_COLOUR)
   };
   return IM_COL32(mix(0), mix(1), mix(2), MAP_ALPHA);
 }
+
+/** The goal combo's rows; picking one sets `changedFlag`. */
+void goalItems(int& choice, bool& changedFlag)
+{
+  for (int index = 0; index < static_cast<int>(GOAL_NAMES.size()); ++index)
+  {
+    if (ImGui::Selectable(GOAL_NAMES.at(static_cast<std::size_t>(index)),
+                          index == choice))
+    {
+      choice = index;
+      changedFlag = true;
+    }
+  }
+}
 }  // namespace
 
 XgMapScene::XgMapScene(GUIView* guiView_ptr)
@@ -182,8 +196,7 @@ void XgMapScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -204,9 +217,13 @@ void XgMapScene::updateLegSweep()
   {
     return;
   }
-  if (watchSlowly && ++watchWait < WATCH_FRAMES)
+  if (watchSlowly)
   {
-    return;
+    ++watchWait;
+    if (watchWait < WATCH_FRAMES)
+    {
+      return;
+    }
   }
   watchWait = 0;
   // Measured with Capybara's brain, as the maps are.
@@ -257,15 +274,15 @@ void XgMapScene::update(float /*deltaTime*/)
     // The brains read the maps from the shared cache: the new one from now.
     GameXg::reload();
   }
-  sweepNote =
-      (savedTable ? std::format("Saved {} ({:.0f} s).", path.string(),
-                                sweep->seconds())
-                  : "Not saved: " + problem) +
-      std::format(
-          " Left and right {} ({:.0f}% of mirrored pairs differed; "
-          "pooled difference {:+.1f} standard errors).",
-          table.mirrored ? "agree: folded together" : "differ: both kept",
-          100.0 * sweep->asymmetricShare(), sweep->asymmetricZ());
+  const std::string outcome =
+      savedTable
+          ? std::format("Saved {} ({:.0f} s).", path.string(), sweep->seconds())
+          : "Not saved: " + problem;
+  sweepNote = std::format(
+      "{} Left and right {} ({:.0f}% of mirrored pairs differed; "
+      "pooled difference {:+.1f} standard errors).",
+      outcome, table.mirrored ? "agree: folded together" : "differ: both kept",
+      100.0 * sweep->asymmetricShare(), sweep->asymmetricZ());
   loadGameTable();
   dirty = true;
 }
@@ -469,15 +486,7 @@ void XgMapScene::renderPanel(float width)
     if (SandboxPageUI::beginCombo(
             "Goals", GOAL_NAMES.at(static_cast<std::size_t>(goalChoice))))
     {
-      for (int index = 0; index < static_cast<int>(GOAL_NAMES.size()); ++index)
-      {
-        if (ImGui::Selectable(GOAL_NAMES.at(static_cast<std::size_t>(index)),
-                              index == goalChoice))
-        {
-          goalChoice = index;
-          dirty = true;
-        }
-      }
+      goalItems(goalChoice, dirty);
       ImGui::EndCombo();
     }
   }
@@ -971,8 +980,16 @@ void drawMapGoal(ImDrawList* draw, const XgMapFrame& frame,
                 IM_COL32(250, 250, 250, 255), post);
 }
 
+/** A stretch of contour between two points of the pitch. */
+void drawContourEdge(ImDrawList* draw, const XgMapFrame& frame, PitchPoint from,
+                     PitchPoint to)
+{
+  draw->AddLine(frame.screen(from), frame.screen(to),
+                IM_COL32(255, 255, 255, 210), CONTOUR_THICKNESS);
+}
+
 /** The game map's shooter, in the corner: its left-right lean is his foot. */
-void drawShooterFlag(ImDrawList* draw, ImVec2 origin, const std::string& foot,
+void drawShooterFlag(ImDrawList* draw, ImVec2 origin, std::string_view foot,
                      float scale)
 {
   namespace Page = SandboxPageUI;
@@ -1030,7 +1047,7 @@ ImU32 XgMapScene::cellColour(const Spot& spot, bool gameShown) const
       header
           ? (spotValue(spot) - MatchTuning::Aerial::HEADER_SHOT_MIN_XG) * 20.0F
           : spot.scoreTotal;
-  const int alpha =
+  const auto alpha =
       static_cast<int>(40 + (120 * std::min(1.0F, std::abs(total) / 3.0F)));
   return total > 0.0F ? IM_COL32(40, 200, 80, alpha)
                       : IM_COL32(220, 60, 50, alpha);
@@ -1050,7 +1067,7 @@ void XgMapScene::drawMapCells(ImDrawList* draw, const XgMapFrame& frame,
                               bool gameShown) const
 {
   const float half = frame.half;
-  const int firstColumn = static_cast<int>((half - originX) / cell);
+  const auto firstColumn = static_cast<int>((half - originX) / cell);
   for (int row = 0; row < rows; ++row)
   {
     for (int column = firstColumn; column < columns; ++column)
@@ -1084,30 +1101,32 @@ void XgMapScene::drawMapCells(ImDrawList* draw, const XgMapFrame& frame,
 void XgMapScene::drawContours(ImDrawList* draw, const XgMapFrame& frame) const
 {
   const auto& levels = layer == XG_LAYER ? CONTOURS : GAME_CONTOURS;
-  const int firstColumn = static_cast<int>((frame.half - originX) / cell);
+  const auto firstColumn = static_cast<int>((frame.half - originX) / cell);
+  const auto outline = [&](int row, int column)
+  {
+    const float here = spotValue(spotOf(row, column));
+    const auto [from, to] = cellCorners(row, column, frame.half);
+    for (const float level : levels)
+    {
+      if (column + 1 < columns &&
+          (here < level) != (spotValue(spotOf(row, column + 1)) < level))
+      {
+        drawContourEdge(draw, frame, PitchPoint{to.x, from.y},
+                        PitchPoint{to.x, to.y});
+      }
+      if (row + 1 < rows &&
+          (here < level) != (spotValue(spotOf(row + 1, column)) < level))
+      {
+        drawContourEdge(draw, frame, PitchPoint{from.x, to.y},
+                        PitchPoint{to.x, to.y});
+      }
+    }
+  };
   for (int row = 0; row < rows; ++row)
   {
     for (int column = firstColumn; column < columns; ++column)
     {
-      const float here = spotValue(spotOf(row, column));
-      const auto [from, to] = cellCorners(row, column, frame.half);
-      for (const float level : levels)
-      {
-        if (column + 1 < columns &&
-            (here < level) != (spotValue(spotOf(row, column + 1)) < level))
-        {
-          draw->AddLine(frame.screen(PitchPoint{to.x, from.y}),
-                        frame.screen(PitchPoint{to.x, to.y}),
-                        IM_COL32(255, 255, 255, 210), CONTOUR_THICKNESS);
-        }
-        if (row + 1 < rows &&
-            (here < level) != (spotValue(spotOf(row + 1, column)) < level))
-        {
-          draw->AddLine(frame.screen(PitchPoint{from.x, to.y}),
-                        frame.screen(PitchPoint{to.x, to.y}),
-                        IM_COL32(255, 255, 255, 210), CONTOUR_THICKNESS);
-        }
-      }
+      outline(row, column);
     }
   }
 }

@@ -17,21 +17,22 @@ namespace SandboxNames
 {
 inline const char* phase(TeamPhase phase)
 {
+  using enum TeamPhase;
   switch (phase)
   {
-    case TeamPhase::STOPPAGE:
+    case STOPPAGE:
       return "Stoppage";
-    case TeamPhase::SET_PIECE:
+    case SET_PIECE:
       return "Set piece";
-    case TeamPhase::DEFENSIVE_BLOCK:
+    case DEFENSIVE_BLOCK:
       return "Defensive block";
-    case TeamPhase::DEFENSIVE_TRANSITION:
+    case DEFENSIVE_TRANSITION:
       return "Defensive transition";
-    case TeamPhase::ATTACKING_TRANSITION:
+    case ATTACKING_TRANSITION:
       return "Attacking transition";
-    case TeamPhase::POSSESSION:
+    case POSSESSION:
       return "Possession";
-    case TeamPhase::FINAL_THIRD:
+    case FINAL_THIRD:
       return "Final third";
   }
   return "?";
@@ -39,35 +40,36 @@ inline const char* phase(TeamPhase phase)
 
 inline const char* intent(PlayerIntent intent)
 {
+  using enum PlayerIntent;
   switch (intent)
   {
-    case PlayerIntent::HOLD_SHAPE:
+    case HOLD_SHAPE:
       return "Hold shape";
-    case PlayerIntent::CARRY_BALL:
+    case CARRY_BALL:
       return "Carry ball";
-    case PlayerIntent::OFFER_SUPPORT:
+    case OFFER_SUPPORT:
       return "Offer support";
-    case PlayerIntent::RECEIVE_PASS:
+    case RECEIVE_PASS:
       return "Receive pass";
-    case PlayerIntent::RUN_IN_BEHIND:
+    case RUN_IN_BEHIND:
       return "Run in behind";
-    case PlayerIntent::ATTACK_BOX:
+    case ATTACK_BOX:
       return "Attack box";
-    case PlayerIntent::OVERLAP:
+    case OVERLAP:
       return "Overlap";
-    case PlayerIntent::PRESS_BALL:
+    case PRESS_BALL:
       return "Press ball";
-    case PlayerIntent::COVER_PRESS:
+    case COVER_PRESS:
       return "Cover press";
-    case PlayerIntent::BLOCK_PASSING_LANE:
+    case BLOCK_PASSING_LANE:
       return "Block passing lane";
-    case PlayerIntent::MARK_OPPONENT:
+    case MARK_OPPONENT:
       return "Mark opponent";
-    case PlayerIntent::CLAIM_LOOSE_BALL:
+    case CLAIM_LOOSE_BALL:
       return "Claim loose ball";
-    case PlayerIntent::RECOVER_SHAPE:
+    case RECOVER_SHAPE:
       return "Recover shape";
-    case PlayerIntent::GOALKEEP:
+    case GOALKEEP:
       return "Goalkeep";
   }
   return "?";
@@ -75,35 +77,36 @@ inline const char* intent(PlayerIntent intent)
 
 inline const char* job(SandboxRecorder::Job job)
 {
+  using enum SandboxRecorder::Job;
   switch (job)
   {
-    case SandboxRecorder::Job::NONE:
+    case NONE:
       return "no job";
     // The planner's two players nearest the ball, for either side: pressers
     // when the other side has it, the receiver or ball-winner otherwise.
-    case SandboxRecorder::Job::PRESSER_1:
+    case PRESSER_1:
       return "to ball 1";
-    case SandboxRecorder::Job::PRESSER_2:
+    case PRESSER_2:
       return "to ball 2";
-    case SandboxRecorder::Job::RUNNER_1:
+    case RUNNER_1:
       return "runner 1";
-    case SandboxRecorder::Job::RUNNER_2:
+    case RUNNER_2:
       return "runner 2";
-    case SandboxRecorder::Job::RUNNER_3:
+    case RUNNER_3:
       return "runner 3";
-    case SandboxRecorder::Job::MIDFIELD_ARRIVAL:
+    case MIDFIELD_ARRIVAL:
       return "late midfield arrival";
-    case SandboxRecorder::Job::FAR_POST:
+    case FAR_POST:
       return "far-post runner";
-    case SandboxRecorder::Job::OVERLAP:
+    case OVERLAP:
       return "overlapping full-back";
-    case SandboxRecorder::Job::SUPPORTER_1:
+    case SUPPORTER_1:
       return "supporter 1";
-    case SandboxRecorder::Job::SUPPORTER_2:
+    case SUPPORTER_2:
       return "supporter 2";
-    case SandboxRecorder::Job::SUPPORTER_3:
+    case SUPPORTER_3:
       return "supporter 3";
-    case SandboxRecorder::Job::COVER_OUTLET:
+    case COVER_OUTLET:
       return "cover outlet";
   }
   return "?";
@@ -111,19 +114,20 @@ inline const char* job(SandboxRecorder::Job job)
 
 inline const char* choice(ScenarioAction action)
 {
+  using enum ScenarioAction;
   switch (action)
   {
-    case ScenarioAction::NONE:
+    case NONE:
       return "none";
-    case ScenarioAction::SHOT:
+    case SHOT:
       return "SHOT";
-    case ScenarioAction::PASS:
+    case PASS:
       return "PASS";
-    case ScenarioAction::CARRY:
+    case CARRY:
       return "CARRY";
-    case ScenarioAction::SHIELD:
+    case SHIELD:
       return "SHIELD";
-    case ScenarioAction::CLEAR:
+    case CLEAR:
       return "CLEAR";
   }
   return "?";
@@ -131,23 +135,24 @@ inline const char* choice(ScenarioAction action)
 
 inline const char* passIntent(PassIntent intent)
 {
+  using enum PassIntent;
   switch (intent)
   {
-    case PassIntent::RECYCLE:
+    case RECYCLE:
       return "recycle";
-    case PassIntent::PROGRESSIVE:
+    case PROGRESSIVE:
       return "progressive";
-    case PassIntent::THROUGH_BALL:
+    case THROUGH_BALL:
       return "through ball";
-    case PassIntent::CROSS:
+    case CROSS:
       return "cross";
-    case PassIntent::CUTBACK:
+    case CUTBACK:
       return "cutback";
-    case PassIntent::SWITCH_PLAY:
+    case SWITCH_PLAY:
       return "switch";
-    case PassIntent::PRESSURE_RELEASE:
+    case PRESSURE_RELEASE:
       return "pressure release";
-    case PassIntent::SET_PIECE:
+    case SET_PIECE:
       return "set piece";
   }
   return "?";
@@ -155,19 +160,20 @@ inline const char* passIntent(PassIntent intent)
 
 inline const char* action(MatchActionKind kind)
 {
+  using enum MatchActionKind;
   switch (kind)
   {
-    case MatchActionKind::PASS:
+    case PASS:
       return "PASS";
-    case MatchActionKind::SHOT:
+    case SHOT:
       return "SHOT";
-    case MatchActionKind::CLEARANCE:
+    case CLEARANCE:
       return "CLEARANCE";
-    case MatchActionKind::KNOCK_DOWN:
+    case KNOCK_DOWN:
       return "KNOCK-DOWN";
-    case MatchActionKind::TAKE_ON:
+    case TAKE_ON:
       return "TAKE-ON";
-    case MatchActionKind::TACKLE:
+    case TACKLE:
       return "TACKLE";
   }
   return "?";
@@ -175,17 +181,18 @@ inline const char* action(MatchActionKind kind)
 
 inline const char* duel(MatchDuelResult result)
 {
+  using enum MatchDuelResult;
   switch (result)
   {
-    case MatchDuelResult::NONE:
+    case NONE:
       return "";
-    case MatchDuelResult::WON:
+    case WON:
       return "won";
-    case MatchDuelResult::POKED_LOOSE:
+    case POKED_LOOSE:
       return "poked loose";
-    case MatchDuelResult::LOST:
+    case LOST:
       return "lost";
-    case MatchDuelResult::FOUL:
+    case FOUL:
       return "foul";
   }
   return "?";

@@ -138,6 +138,25 @@ void expectRested(const Calendar& calendar)
   }
 }
 
+/** Weekends spread over three days or fewer (midweek rounds aside). */
+size_t countShortWeekends(const std::map<int, size_t>& per_window,
+                          std::map<int, std::set<int>>& window_days,
+                          std::map<int, GameDateValue>& dates)
+{
+  size_t short_weekends = 0;
+  for (const auto& [anchor, count] : per_window)
+  {
+    EXPECT_GE(window_days[anchor].size(), 2U);
+    const bool midweek =
+        SeasonCalendar::dayOfWeek(dates[*window_days[anchor].rbegin()]) <=
+            SeasonCalendar::THURSDAY &&
+        SeasonCalendar::dayOfWeek(dates[*window_days[anchor].rbegin()]) !=
+            SeasonCalendar::MONDAY;
+    if (window_days[anchor].size() <= 3 && !midweek) ++short_weekends;
+  }
+  return short_weekends;
+}
+
 /** No day carries much of a round (all 22 leagues together). */
 void expectSpreadDays(const Calendar& calendar, const GameData& gamedata,
                       uint16_t season_year)
@@ -194,17 +213,8 @@ void expectSpreadDays(const Calendar& calendar, const GameData& gamedata,
   for (const auto& [bucket, count] : histogram)
     std::cout << "[staggered]   " << bucket - 9 << "-" << bucket
               << " league matches: " << count << " days\n";
-  size_t short_weekends = 0;
-  for (const auto& [anchor, count] : per_window)
-  {
-    EXPECT_GE(window_days[anchor].size(), 2U);
-    const bool midweek =
-        SeasonCalendar::dayOfWeek(dates[*window_days[anchor].rbegin()]) <=
-            SeasonCalendar::THURSDAY &&
-        SeasonCalendar::dayOfWeek(dates[*window_days[anchor].rbegin()]) !=
-            SeasonCalendar::MONDAY;
-    if (window_days[anchor].size() <= 3 && !midweek) ++short_weekends;
-  }
+  const size_t short_weekends =
+      countShortWeekends(per_window, window_days, dates);
   std::cout << "[staggered]   weekends with three days: " << short_weekends
             << "\n";
   EXPECT_LE(short_weekends, 8U) << "season " << season_year;
@@ -237,6 +247,19 @@ class StaggeredRoundsTest : public ::testing::Test
   GameData gamedata;
   Calendar calendar;
 };
+
+/** Same pairings and kick-offs; counts the league matches among them. */
+void expectSameMatches(const auto& matches, const auto& again,
+                       size_t& league_matches)
+{
+  for (size_t i = 0; i < matches.size(); ++i)
+  {
+    EXPECT_EQ(again[i].getHomeTeamId(), matches[i].getHomeTeamId());
+    EXPECT_EQ(again[i].getAwayTeamId(), matches[i].getAwayTeamId());
+    EXPECT_EQ(again[i].getScheduledKickoff(), matches[i].getScheduledKickoff());
+    if (matches[i].getMatchType() == MatchType::LEAGUE) ++league_matches;
+  }
+}
 }  // namespace
 
 TEST_F(StaggeredRoundsTest, EveryClubPlaysOncePerRoundWithRest)
@@ -500,14 +523,7 @@ TEST(StaggeredRoundsSeasonTest, NextSeasonsAndDeterminism)
     {
       const auto& again = second.getMatchesForDate(date);
       ASSERT_EQ(again.size(), matches.size()) << date.toString();
-      for (size_t i = 0; i < matches.size(); ++i)
-      {
-        EXPECT_EQ(again[i].getHomeTeamId(), matches[i].getHomeTeamId());
-        EXPECT_EQ(again[i].getAwayTeamId(), matches[i].getAwayTeamId());
-        EXPECT_EQ(again[i].getScheduledKickoff(),
-                  matches[i].getScheduledKickoff());
-        if (matches[i].getMatchType() == MatchType::LEAGUE) ++league_matches;
-      }
+      expectSameMatches(matches, again, league_matches);
     }
     EXPECT_EQ(league_matches, 22U * 380U) << "season " << year;
     expectRested(first);

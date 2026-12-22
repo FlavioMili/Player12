@@ -221,6 +221,61 @@ int dayNumber(const GameDateValue& date)
   return era * 146097 + doe - 730425;
 }
 
+void checkAcademy(const GameData& data, TeamID teamId, const Team& team,
+                  std::vector<std::string>& problems)
+{
+  for (const PlayerID playerId : team.getAcademyIDs())
+    if (const auto player = data.getPlayer(playerId);
+        player && !player->get().isAcademyPlayer())
+      problems.push_back(std::format("club {} lists senior {} in its academy",
+                                     teamId, playerId));
+}
+
+/** Club players (senior squad plus academy), each in one squad only. */
+void checkMembers(const GameData& data, TeamID teamId, const Team& team,
+                  std::unordered_map<PlayerID, TeamID>& owner,
+                  std::vector<std::string>& problems)
+{
+  std::vector<PlayerID> members = team.getPlayerIDs();
+  members.insert(members.end(), team.getAcademyIDs().begin(),
+                 team.getAcademyIDs().end());
+  checkAcademy(data, teamId, team, problems);
+  for (const PlayerID playerId : members)
+  {
+    const auto player = data.getPlayer(playerId);
+    if (!owner.emplace(playerId, teamId).second)
+      problems.push_back(std::format("player {} in two squads", playerId));
+    else if (!player)
+      problems.push_back(
+          std::format("club {} lists unknown player {}", teamId, playerId));
+    else if (player->get().getTeamId() != teamId)
+      problems.push_back(std::format("club {} lists player {} of club {}",
+                                     teamId, playerId,
+                                     player->get().getTeamId()));
+  }
+}
+
+void checkLineup(const Lineup& lineup, TeamID teamId, TeamID managedId,
+                 const std::unordered_set<const Player*>& alive,
+                 std::vector<std::string>& problems)
+{
+  std::vector selected{lineup.getGoalkeeper()};
+  for (const auto& positioned : lineup.getOutfieldPlayers())
+    selected.push_back(positioned.player);
+  for (const Player* reserve : lineup.getReserves())
+    selected.push_back(reserve);
+  for (const Player* player : selected)
+  {
+    if (player == nullptr) continue;
+    if (!alive.contains(player))
+      problems.push_back(
+          std::format("club {} lineup holds a dangling player", teamId));
+    else if (teamId == managedId && player->getTeamId() != teamId)
+      problems.push_back(std::format("managed lineup keeps player {} of {}",
+                                     player->getId(), player->getTeamId()));
+  }
+}
+
 /** World invariants (subset of the monkey's): membership, ledger, lineups. */
 std::vector<std::string> checkWorld(const GameController& controller)
 {
@@ -235,44 +290,8 @@ std::vector<std::string> checkWorld(const GameController& controller)
   for (const auto& [teamId, team] : data->getTeams())
   {
     if (teamId == FREE_AGENTS_TEAM_ID) continue;
-    // Club players: the senior squad plus the academy.
-    std::vector<PlayerID> members = team.getPlayerIDs();
-    members.insert(members.end(), team.getAcademyIDs().begin(),
-                   team.getAcademyIDs().end());
-    for (const PlayerID playerId : team.getAcademyIDs())
-      if (const auto player = data->getPlayer(playerId);
-          player && !player->get().isAcademyPlayer())
-        problems.push_back(std::format("club {} lists senior {} in its academy",
-                                       teamId, playerId));
-    for (const PlayerID playerId : members)
-    {
-      const auto player = data->getPlayer(playerId);
-      if (!owner.emplace(playerId, teamId).second)
-        problems.push_back(std::format("player {} in two squads", playerId));
-      else if (!player)
-        problems.push_back(
-            std::format("club {} lists unknown player {}", teamId, playerId));
-      else if (player->get().getTeamId() != teamId)
-        problems.push_back(std::format("club {} lists player {} of club {}",
-                                       teamId, playerId,
-                                       player->get().getTeamId()));
-    }
-    const Lineup& lineup = team.getLineup();
-    std::vector selected{lineup.getGoalkeeper()};
-    for (const auto& positioned : lineup.getOutfieldPlayers())
-      selected.push_back(positioned.player);
-    for (const Player* reserve : lineup.getReserves())
-      selected.push_back(reserve);
-    for (const Player* player : selected)
-    {
-      if (player == nullptr) continue;
-      if (!alive.contains(player))
-        problems.push_back(
-            std::format("club {} lineup holds a dangling player", teamId));
-      else if (teamId == managedId && player->getTeamId() != teamId)
-        problems.push_back(std::format("managed lineup keeps player {} of {}",
-                                       player->getId(), player->getTeamId()));
-    }
+    checkMembers(*data, teamId, team, owner, problems);
+    checkLineup(team.getLineup(), teamId, managedId, alive, problems);
     const auto& ledger = controller.getFinanceLedger(teamId);
     const int64_t sum =
         std::accumulate(ledger.begin(), ledger.end(), int64_t{0},
@@ -414,7 +433,8 @@ class Driver
     // clicked, so a layout shift of a few pixels cannot move it away.
     std::optional<float> right;
     std::optional<float> left;
-    for (int stepIndex = 0; !left.has_value(); ++stepIndex)
+    int stepIndex = 0;
+    while (!left.has_value())
     {
       const float x = display.x - 4.0f - static_cast<float>(stepIndex) * 4.0f;
       if (!(x > display.x * 0.3f)) break;
@@ -423,6 +443,7 @@ class Driver
       const bool hovered = GImGui->HoveredId == id;
       if (hovered && !right.has_value()) right = x;
       if (!hovered && right.has_value()) left = x + 4.0f;
+      ++stepIndex;
     }
     ImGui::GetIO().AddMousePosEvent(-FLT_MAX, -FLT_MAX);
     frame();
@@ -1183,7 +1204,7 @@ TEST_F(Adversarial, AllPlayersInjuredOnMatchDay)
       { return action.kind == NextActionKind::UnavailableInLineup; }));
   const std::string matchDay = controller->getCurrentDate().toString();
   bool kickedOff = false;
-  for (int attempt = 0; attempt < 4 && !kickedOff; ++attempt)
+  for (int attempt = 0; attempt < 4; ++attempt)
   {
     driver->hub()->requestContinue();
     driver->frames(3);
@@ -1207,7 +1228,7 @@ TEST_F(Adversarial, AllPlayersInjuredOnMatchDay)
             << "the assistant's selection is not stable";
         EXPECT_TRUE(Bridge::quickResult(*match));
         driver->settle();
-        continue;
+        break;
       }
     }
     Navigation::open(view.get(), NavSection::HOME);
@@ -1488,6 +1509,23 @@ TEST_F(Adversarial, QuitWithoutSavingKeepsTheSave)
                   << joined(problems);
 }
 
+/** Proposes pre-contracts until one is completed. */
+bool offerPreContract(GameController& controller)
+{
+  for (const auto& player : controller.getGameData()->getPlayersVector())
+  {
+    if (const auto kind = controller.getContractTalkKind(player.get().getId());
+        kind != TransferNegotiation::ContractKind::PreContract)
+      continue;
+    if (controller
+            .proposeContract(player.get().getId(),
+                             demandedTerms(controller, player.get().getId()))
+            .completed)
+      return true;
+  }
+  return false;
+}
+
 /** Season rollover with talks, offers, a loan and a pre-contract open. */
 TEST_F(Adversarial, SeasonRolloverWithOpenDeals)
 {
@@ -1508,19 +1546,7 @@ TEST_F(Adversarial, SeasonRolloverWithOpenDeals)
     }
     if (!preContract && today.month == 1 && today.day == 10)
     {
-      for (const auto& player : controller->getGameData()->getPlayersVector())
-      {
-        if (const auto kind =
-                controller->getContractTalkKind(player.get().getId());
-            kind != TransferNegotiation::ContractKind::PreContract)
-          continue;
-        preContract = controller
-                          ->proposeContract(
-                              player.get().getId(),
-                              demandedTerms(*controller, player.get().getId()))
-                          .completed;
-        if (preContract) break;
-      }
+      preContract = offerPreContract(*controller);
     }
     if (today.month == 6 && today.day == 25)
     {
@@ -1539,35 +1565,37 @@ TEST_F(Adversarial, SeasonRolloverWithOpenDeals)
   EXPECT_TRUE(checkWorld(reloaded).empty()) << joined(checkWorld(reloaded));
 }
 
+/** Loads the work slot, plays 30 days and describes the resulting world. */
+void playMonth(std::string& out)
+{
+  GameController run;
+  ASSERT_TRUE(run.loadGame(WORK_SLOT));
+  disableAutosave(run);
+  for (int day = 0; day < 30; ++day) run.advanceDay();
+  for (const auto& team : run.getTeams())
+  {
+    std::vector<PlayerID> ids = team.get().getPlayerIDs();
+    std::ranges::sort(ids);
+    out += std::format("{}:{}:", team.get().getId(),
+                       team.get().getFinances().getBalance());
+    for (const PlayerID id : ids) out += std::format("{},", id);
+    out += "\n";
+  }
+  for (const auto& [date, matches] :
+       run.getGame()->getCalendar().getFullCalendar())
+    for (const Match& match : matches)
+      if (match.isPlayed())
+        out += std::format("{} {}-{} {}:{}\n", date.toString(),
+                           match.getHomeTeamId(), match.getAwayTeamId(),
+                           match.getHomeScore(), match.getAwayScore());
+}
+
 /**
  * The world is a pure function of the save and the days simulated: the same
  * month played twice (parallel matchdays included) ends identically.
  */
 TEST_F(Adversarial, SameSaveSameMonth)
 {
-  const auto playMonth = [](std::string& out)
-  {
-    GameController run;
-    ASSERT_TRUE(run.loadGame(WORK_SLOT));
-    disableAutosave(run);
-    for (int day = 0; day < 30; ++day) run.advanceDay();
-    for (const auto& team : run.getTeams())
-    {
-      std::vector<PlayerID> ids = team.get().getPlayerIDs();
-      std::ranges::sort(ids);
-      out += std::format("{}:{}:", team.get().getId(),
-                         team.get().getFinances().getBalance());
-      for (const PlayerID id : ids) out += std::format("{},", id);
-      out += "\n";
-    }
-    for (const auto& [date, matches] :
-         run.getGame()->getCalendar().getFullCalendar())
-      for (const Match& match : matches)
-        if (match.isPlayed())
-          out += std::format("{} {}-{} {}:{}\n", date.toString(),
-                             match.getHomeTeamId(), match.getAwayTeamId(),
-                             match.getHomeScore(), match.getAwayScore());
-  };
   controller.reset();
   std::string first;
   std::string second;
@@ -1774,6 +1802,30 @@ TEST_F(Adversarial, CorruptSettingsRecovery)
 // ---- HiDPI
 // -------------------------------------------------------------------
 
+/** Renders the active screen into @p target as if at @p density. */
+SDL_Surface* drawAt(SDL_Renderer* renderer, SDL_Texture* target,
+                    const Driver& driver, float density)
+{
+  ImGui_ImplSDLRenderer3_NewFrame();
+  ImGui_ImplSDL3_NewFrame();
+  ImGuiIO& io = ImGui::GetIO();
+  io.DisplayFramebufferScale = ImVec2(density, density);
+  io.DeltaTime = FRAME_SECONDS;
+  ImGui::NewFrame();
+  driver.active()->render();
+  ImGui::Render();
+  SDL_SetRenderTarget(renderer, target);
+  SDL_SetRenderDrawColor(renderer, 255, 0, 255, 255);
+  SDL_RenderClear(renderer);
+  {
+    const ScopedRenderScale scale(renderer, io.DisplayFramebufferScale);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+  }
+  SDL_Surface* pixels = SDL_RenderReadPixels(renderer, nullptr);
+  SDL_SetRenderTarget(renderer, nullptr);
+  return pixels;
+}
+
 /**
  * On a scale-2 output (Hyprland/Wayland, Retina) the framebuffer has twice
  * the window's pixels. The UI drawn with DisplayFramebufferScale 2 must fill
@@ -1791,27 +1843,6 @@ TEST_F(Adversarial, HiDpiUiFillsTheFramebuffer)
       SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA8888,
                         SDL_TEXTUREACCESS_TARGET, width * 2, height * 2);
   ASSERT_NE(target, nullptr) << SDL_GetError();
-  const auto drawAt = [&](float density)
-  {
-    ImGui_ImplSDLRenderer3_NewFrame();
-    ImGui_ImplSDL3_NewFrame();
-    ImGuiIO& io = ImGui::GetIO();
-    io.DisplayFramebufferScale = ImVec2(density, density);
-    io.DeltaTime = FRAME_SECONDS;
-    ImGui::NewFrame();
-    driver->active()->render();
-    ImGui::Render();
-    SDL_SetRenderTarget(renderer, target);
-    SDL_SetRenderDrawColor(renderer, 255, 0, 255, 255);
-    SDL_RenderClear(renderer);
-    {
-      const ScopedRenderScale scale(renderer, io.DisplayFramebufferScale);
-      ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
-    }
-    SDL_Surface* pixels = SDL_RenderReadPixels(renderer, nullptr);
-    SDL_SetRenderTarget(renderer, nullptr);
-    return pixels;
-  };
   const auto clearShare =
       [](SDL_Surface* surface, int x0, int y0, int x1, int y1)
   {
@@ -1830,7 +1861,7 @@ TEST_F(Adversarial, HiDpiUiFillsTheFramebuffer)
       }
     return total > 0 ? static_cast<double>(clear) / total : 1.0;
   };
-  SDL_Surface* frame = drawAt(2.0f);
+  SDL_Surface* frame = drawAt(renderer, target, *driver, 2.0f);
   ASSERT_NE(frame, nullptr) << SDL_GetError();
   // The shell's full-screen window covers the whole framebuffer: nothing of
   // the magenta clear colour may remain in the bottom-right quarter.

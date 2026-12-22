@@ -192,6 +192,21 @@ TEST(SeasonCalendarTest, CupRoundsAreMidweekWithWeekendFinal)
   EXPECT_EQ(SeasonCalendar::dayOfWeek(dates.back()), SeasonCalendar::SATURDAY);
 }
 
+namespace
+{
+/** Pre-season weeks: Tuesday to Sunday, at most one a week. */
+void expectPreSeasonFriendly(const auto& fixtures, size_t i,
+                             const GameDateValue& league_start)
+{
+  const Match& match = fixtures[i];
+  EXPECT_NE(SeasonCalendar::dayOfWeek(match.getDate()), SeasonCalendar::MONDAY);
+  EXPECT_TRUE(SeasonCalendar::addDays(match.getDate(), 4) < league_start);
+  if (i > 0 && fixtures[i - 1].getMatchType() == MatchType::FRIENDLY)
+    EXPECT_TRUE(SeasonCalendar::addDays(fixtures[i - 1].getDate(), 1) <
+                match.getDate());
+}
+}  // namespace
+
 TEST(CalendarTest, GeneratesBalancedRealisticSeason)
 {
   GameData gamedata;
@@ -217,14 +232,8 @@ TEST(CalendarTest, GeneratesBalancedRealisticSeason)
             << match.getDate().toString();
       if (match.getMatchType() == MatchType::FRIENDLY)
       {
-        // Pre-season weeks: Tuesday to Sunday, at most one a week.
         ++friendlies;
-        EXPECT_NE(SeasonCalendar::dayOfWeek(match.getDate()),
-                  SeasonCalendar::MONDAY);
-        EXPECT_TRUE(SeasonCalendar::addDays(match.getDate(), 4) < league_start);
-        if (i > 0 && fixtures[i - 1].getMatchType() == MatchType::FRIENDLY)
-          EXPECT_TRUE(SeasonCalendar::addDays(fixtures[i - 1].getDate(), 1) <
-                      match.getDate());
+        expectPreSeasonFriendly(fixtures, i, league_start);
         continue;
       }
       if (match.getMatchType() != MatchType::LEAGUE) continue;
@@ -505,6 +514,25 @@ TEST(KnockoutTest, DrawnTiesAlwaysProduceAWinner)
 
 // ---------------- Domestic cup ----------------
 
+namespace
+{
+/** Settles the ties of a round; @p round_date ends at the latest of them. */
+void settleRound(Calendar& calendar, const auto& ties,
+                 GameDateValue& round_date)
+{
+  for (const Match& tie : ties)
+  {
+    settleCupTies(calendar, tie.getDate());
+    if (round_date < tie.getDate()) round_date = tie.getDate();
+  }
+}
+
+void expectAfterPreviousRound(const auto& rounds, size_t r, const Match& tie)
+{
+  if (r > 0) EXPECT_TRUE(rounds[r - 1].ties.front().getDate() < tie.getDate());
+}
+}  // namespace
+
 TEST(CupTest, BracketRunsToASingleWinner)
 {
   GameData gamedata;
@@ -528,11 +556,7 @@ TEST(CupTest, BracketRunsToASingleWinner)
       // does not extend this intermediate temporary's lifetime).
       const auto cup_status = Competitions::cupStatus(calendar, gamedata, cup);
       ASSERT_FALSE(cup_status.rounds.empty());
-      for (const Match& tie : cup_status.rounds.back().ties)
-      {
-        settleCupTies(calendar, tie.getDate());
-        if (round_date < tie.getDate()) round_date = tie.getDate();
-      }
+      settleRound(calendar, cup_status.rounds.back().ties, round_date);
     }
     Competitions::drawPendingCupRounds(calendar, gamedata, 2025, round_date);
   }
@@ -558,9 +582,7 @@ TEST(CupTest, BracketRunsToASingleWinner)
         EXPECT_TRUE(seen.insert(tie.getAwayTeamId()).second);
         EXPECT_FALSE(eliminated.contains(tie.getHomeTeamId()));
         EXPECT_FALSE(eliminated.contains(tie.getAwayTeamId()));
-        if (r > 0)
-          EXPECT_TRUE(status.rounds[r - 1].ties.front().getDate() <
-                      tie.getDate());
+        expectAfterPreviousRound(status.rounds, r, tie);
       }
       for (const Match& tie : round.ties)
       {
@@ -994,6 +1016,66 @@ TEST(CompetitionMigrationTest, LegacyFixturesTableLoads)
 
 // ---------------- Full season through Game ----------------
 
+namespace
+{
+void expectRestBetweenFixtures(const Calendar& calendar)
+{
+  std::map<TeamID, std::vector<const Match*>> by_club;
+  for (const auto& [date, matches] : calendar.getFullCalendar())
+    for (const Match& match : matches)
+    {
+      if (match.getMatchType() == MatchType::FRIENDLY) continue;
+      for (const TeamID team : {match.getHomeTeamId(), match.getAwayTeamId()})
+        by_club[team].push_back(&match);
+    }
+  size_t tired = 0;
+  for (const auto& [team, fixtures] : by_club)
+    for (size_t i = 1; i < fixtures.size(); ++i)
+    {
+      const Match& earlier = *fixtures[i - 1];
+      const Match& later = *fixtures[i];
+      if (const int required = earlier.getMatchType() == MatchType::LEAGUE &&
+                                       later.getMatchType() != MatchType::LEAGUE
+                                   ? SeasonCalendar::MIN_REST_BEFORE_TIE
+                                   : SeasonCalendar::MIN_REST_DAYS;
+          SeasonCalendar::addDays(earlier.getDate(), required - 1) <
+          later.getDate())
+        continue;
+      if (++tired <= 5)
+        ADD_FAILURE() << "club " << team << " plays "
+                      << earlier.getDate().toString() << " and "
+                      << later.getDate().toString();
+    }
+  EXPECT_EQ(tired, 0u);
+}
+
+/** Matches of every competition per day over the whole season. */
+void expectSpreadMatchdays(const Calendar& calendar)
+{
+  std::map<size_t, size_t> histogram;
+  size_t busiest = 0;
+  GameDateValue busiest_date;
+  for (const auto& [date, matches] : calendar.getFullCalendar())
+  {
+    if (matches.empty()) continue;
+    ++histogram[(matches.size() + 9) / 10 * 10];
+    if (matches.size() > busiest)
+    {
+      busiest = matches.size();
+      busiest_date = date;
+    }
+  }
+  std::cout << "[season] busiest day " << busiest_date.toString() << ": "
+            << busiest << " matches\n";
+  for (const auto& [bucket, days] : histogram)
+    std::cout << "[season]   " << bucket - 9 << "-" << bucket
+              << " matches: " << days << " days\n";
+  // League rounds, friendlies and cup rounds are spread over several
+  // days: no Continue simulates much more than a quarter of a round.
+  EXPECT_LE(busiest, 66u) << busiest_date.toString();
+}
+}  // namespace
+
 TEST(SeasonRolloverTest, SeasonEndRecordsHistoryPromotesAndRegenerates)
 {
   Logger::init();
@@ -1057,55 +1139,8 @@ TEST(SeasonRolloverTest, SeasonEndRecordsHistoryPromotesAndRegenerates)
       {
         // Cup and continental ties drawn during the season still left every
         // club its rest (league fixtures moved within their round).
-        std::map<TeamID, std::vector<const Match*>> by_club;
-        for (const auto& [date, matches] : game.getCalendar().getFullCalendar())
-          for (const Match& match : matches)
-            if (match.getMatchType() != MatchType::FRIENDLY)
-              for (const TeamID team :
-                   {match.getHomeTeamId(), match.getAwayTeamId()})
-                by_club[team].push_back(&match);
-        size_t tired = 0;
-        for (const auto& [team, fixtures] : by_club)
-          for (size_t i = 1; i < fixtures.size(); ++i)
-          {
-            const Match& earlier = *fixtures[i - 1];
-            const Match& later = *fixtures[i];
-            if (const int required =
-                    earlier.getMatchType() == MatchType::LEAGUE &&
-                            later.getMatchType() != MatchType::LEAGUE
-                        ? SeasonCalendar::MIN_REST_BEFORE_TIE
-                        : SeasonCalendar::MIN_REST_DAYS;
-                SeasonCalendar::addDays(earlier.getDate(), required - 1) <
-                later.getDate())
-              continue;
-            if (++tired <= 5)
-              ADD_FAILURE() << "club " << team << " plays "
-                            << earlier.getDate().toString() << " and "
-                            << later.getDate().toString();
-          }
-        EXPECT_EQ(tired, 0u);
-        // Matches of every competition per day over the whole season.
-        std::map<size_t, size_t> histogram;
-        size_t busiest = 0;
-        GameDateValue busiest_date;
-        for (const auto& [date, matches] : game.getCalendar().getFullCalendar())
-        {
-          if (matches.empty()) continue;
-          ++histogram[(matches.size() + 9) / 10 * 10];
-          if (matches.size() > busiest)
-          {
-            busiest = matches.size();
-            busiest_date = date;
-          }
-        }
-        std::cout << "[season] busiest day " << busiest_date.toString() << ": "
-                  << busiest << " matches\n";
-        for (const auto& [bucket, days] : histogram)
-          std::cout << "[season]   " << bucket - 9 << "-" << bucket
-                    << " matches: " << days << " days\n";
-        // League rounds, friendlies and cup rounds are spread over several
-        // days: no Continue simulates much more than a quarter of a round.
-        EXPECT_LE(busiest, 66u) << busiest_date.toString();
+        expectRestBetweenFixtures(game.getCalendar());
+        expectSpreadMatchdays(game.getCalendar());
         final_top =
             game.getCompetitions().getStandings(game.getCalendar(), TOP_LEAGUE);
         final_second = game.getCompetitions().getStandings(game.getCalendar(),
