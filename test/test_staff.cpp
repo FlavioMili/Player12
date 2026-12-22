@@ -228,7 +228,14 @@ TEST(StaffWorldTest, HiringReleasingAndPayrollUseTheLedger)
 {
   const SlotCleanup slot{uniqueSlot(2)};
   auto controller = makeWorld(slot.slot);
-  const TeamID managed = controller->getTeams().front().get().getId();
+  // The richest club: small ones may have no room in the staff budget for
+  // any coach on the market.
+  const auto teams = controller->getTeams();
+  const TeamID managed = std::ranges::max_element(
+                             teams, {}, [](const auto& team)
+                             { return team.get().getFinances().getBalance(); })
+                             ->get()
+                             .getId();
   EXPECT_EQ(controller->hireStaff(1, 2),
             GameController::StaffActionResult::NoClub);
   controller->selectManagedTeam(managed);

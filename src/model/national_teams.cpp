@@ -952,9 +952,9 @@ void NationalTeams::post(WorldSimulation& world, const GameDateValue& date,
 namespace
 {
 /** Pairs @p nations in random order; an odd one out goes to @p rest. */
-void pairUp(std::mt19937& rng, const GameDateValue& day,
-            std::vector<Language>& nations, std::vector<Language>* rest,
-            const auto& addFixture)
+void pairUp(std::mt19937& rng,  // NOSONAR: seeded, reproducible
+            const GameDateValue& day, std::vector<Language>& nations,
+            std::vector<Language>* rest, const auto& addFixture)
 {
   PortableRandom::shuffle(rng, std::span(nations));  // NOSONAR: seeded
   size_t i = 0;
