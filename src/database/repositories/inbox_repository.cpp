@@ -23,6 +23,17 @@ std::string columnText(sqlite3_stmt* stmt, int column)
   const unsigned char* text = sqlite3_column_text(stmt, column);
   return text ? reinterpret_cast<const char*>(text) : "";
 }
+
+/** Appends the strings of the JSON array @p encoded, if it is one. */
+void appendArgs(std::vector<std::string>& out, const std::string& encoded)
+{
+  const auto args = nlohmann::json::parse(encoded, nullptr, false);
+  if (!args.is_array()) return;
+  for (const auto& arg : args)
+  {
+    if (arg.is_string()) out.push_back(arg.get<std::string>());
+  }
+}
 }  // namespace
 
 InboxRepository::InboxRepository(std::shared_ptr<DatabaseConnection> conn)
@@ -44,15 +55,7 @@ std::vector<InboxMessage> InboxRepository::loadAll() const
     message.category = static_cast<InboxCategory>(sqlite3_column_int(stmt, 2));
     message.title_key = columnText(stmt, 3);
     message.body_key = columnText(stmt, 4);
-    if (const auto args =
-            nlohmann::json::parse(columnText(stmt, 5), nullptr, false);
-        args.is_array())
-    {
-      for (const auto& arg : args)
-      {
-        if (arg.is_string()) message.args.push_back(arg.get<std::string>());
-      }
-    }
+    appendArgs(message.args, columnText(stmt, 5));
     message.read = sqlite3_column_int(stmt, 6) != 0;
     if (sqlite3_column_type(stmt, 7) != SQLITE_NULL)
       message.player_id = static_cast<PlayerID>(sqlite3_column_int64(stmt, 7));

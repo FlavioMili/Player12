@@ -18,6 +18,8 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
+#include <utility>
 
 #include "model/match_derived_stats.h"
 #include "model/match_engine.h"
@@ -30,6 +32,16 @@ namespace
 {
 /** Facing the pitch from the bottom touchline (radians). */
 constexpr float FACING_PITCH = -0.5F * std::numbers::pi_v<float>;
+
+/** Which side of the lap (0 top, 1 right, 2 bottom, 3 left) is nearest to a
+ * point inside its rectangle from `low` to `high`. */
+int nearestLapSide(Vector2F p, Vector2F low, Vector2F high)
+{
+  const std::array<float, 4> gaps{std::abs(p.y - low.y), std::abs(high.x - p.x),
+                                  std::abs(high.y - p.y),
+                                  std::abs(p.x - low.x)};
+  return static_cast<int>(std::ranges::min_element(gaps) - gaps.begin());
+}
 
 /**
  * The next point on the way from `at` to `goal` (metres, `goal` beside the
@@ -49,10 +61,8 @@ Vector2F roundThePitch(const MatchPitch& pitch, Vector2F at, Vector2F goal)
   {
     const float x = std::clamp(p.x, X0, X1);
     const float y = std::clamp(p.y, Y0, Y1);
-    const std::array<float, 4> gaps{std::abs(y - Y0), std::abs(X1 - x),
-                                    std::abs(Y1 - y), std::abs(x - X0)};
-    const auto side =
-        static_cast<int>(std::ranges::min_element(gaps) - gaps.begin());
+    const int side = nearestLapSide({.x = x, .y = y}, {.x = X0, .y = Y0},
+                                    {.x = X1, .y = Y1});
     const float top = X1 - X0;
     const float right = Y1 - Y0;
     switch (side)
@@ -111,12 +121,12 @@ Vector2F roundThePitch(const MatchPitch& pitch, Vector2F at, Vector2F goal)
         {std::abs(Y1 - y), {.x = x, .y = Y1}},
         {std::abs(x - X0), {.x = X0, .y = y}},
     }};
-    const auto nearest =
+    const auto [outGap, outSpot] =
         std::ranges::min(outs, {}, &std::pair<float, Vector2F>::first);
     // Already near the goal along the bottom: straight to it.
-    if (std::hypot(goal.x - at.x, goal.y - at.y) > 3.0F && nearest.first > 0.5F)
+    if (std::hypot(goal.x - at.x, goal.y - at.y) > 3.0F && outGap > 0.5F)
     {
-      return nearest.second;
+      return outSpot;
     }
   }
   return next;
@@ -146,6 +156,579 @@ void turnToward(MatchPlayer& body, float angle, float dt)
   {
     body.facingAngle += 2.0F * PI;
   }
+}
+
+/** Where a role's body goes on a side's touchline: the manager at his spot,
+ * the others on the next of the `seats` along the bench; nothing when the
+ * bench is full. */
+std::optional<Vector2F> dugoutPlace(const MatchGround::Layout& ground,
+                                    bool home, TouchlineRole role, int& seats)
+{
+  using T = MatchTuning::TouchlinePeople;
+  const MatchGround::Rect& dugout = ground.dugouts[home ? 0 : 1];
+  // Along the bench from the dugout's halfway end, backs to the stand.
+  const float end = home ? dugout.x1 : dugout.x0;
+  const float inward = home ? -1.0F : 1.0F;
+  if (role == TouchlineRole::MANAGER)
+  {
+    return Vector2F{.x = end + (inward * T::FIRST_SEAT_METRES),
+                    .y = dugout.y0 - T::MANAGER_SPOT_OUT_METRES};
+  }
+  const float seatY = ground.standY - MatchTuning::Body::RADIUS_METRES;
+  const Vector2F at{.x = end + (inward * (T::FIRST_SEAT_METRES +
+                                          T::SEAT_SPACING_METRES *
+                                              static_cast<float>(seats++))),
+                    .y = seatY};
+  // A full bench: nobody beyond its far end.
+  if (at.x < dugout.x0 || at.x > dugout.x1)
+  {
+    return std::nullopt;
+  }
+  return at;
+}
+
+/** A body knocked about moves as a player's does. */
+template <typename Fall, typename Stumble, typename Coast>
+void stepKnockedAbout(const MatchPlayer& body, const Fall& fall,
+                      const Stumble& stumble, const Coast& coast)
+{
+  if (body.fallen)
+  {
+    fall();
+  }
+  else if (body.stumbleSeconds > 0.0F)
+  {
+    stumble();
+  }
+  else
+  {
+    coast();
+  }
+}
+
+/** One step of a walk-out or walk-off, to `goal` through the tunnel. */
+template <typename Route, typename Drive>
+void stepWalk(MatchPlayer& body, TouchlinePerson& person, Vector2F goal,
+              float dt, const Route& route, const Drive& drive)
+{
+  using T = MatchTuning::TouchlinePeople;
+  person.seated = false;
+  const Vector2F at = asVector(body.position);
+  const Vector2F next = route(at, goal);
+  const Vector2F way{.x = next.x - at.x, .y = next.y - at.y};
+  const float gap = std::hypot(way.x, way.y);
+  const bool lastLeg = next.x == goal.x && next.y == goal.y;
+  if (lastLeg && gap <= MatchTuning::WalkOut::ARRIVED_METRES)
+  {
+    // There: facing the dugouts' stand (the line-up).
+    drive(body, {.x = 0.0F, .y = 0.0F}, 0.0F);
+    turnToward(body, -FACING_PITCH, dt);
+    return;
+  }
+  const float speed =
+      std::min(T::WALK_SPEED, lastLeg ? gap * 2.0F : T::WALK_SPEED);
+  body.movementTarget = asPoint(next);
+  drive(body, {.x = way.x / gap * speed, .y = way.y / gap * speed}, speed);
+}
+
+/** The walk round the pitch's edge ends once near the point in `front`. */
+void finishWalkingRound(TouchlinePerson& person, Vector2F at, Vector2F front)
+{
+  if (std::hypot(front.x - at.x, front.y - at.y) <= 1.5F)
+  {
+    person.walkingRound = false;
+  }
+}
+
+/** One step of a sent-off player's way to the tunnel. */
+template <typename Route, typename Drive>
+void stepSentOff(MatchPlayer& body, TouchlinePerson& person,
+                 const MatchPitch& pitch, const Route& route,
+                 const Drive& drive)
+{
+  using T = MatchTuning::TouchlinePeople;
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  const MatchGround::Layout& G = pitch.ground;
+  const Vector2F at = asVector(body.position);
+  const bool on = at.x > -R && at.x < pitch.length + R && at.y > -R &&
+                  at.y < pitch.width + R;
+  const Vector2F front{.x = G.halfway, .y = pitch.width + 1.5F};
+  if (!on && person.walkingRound)
+  {
+    finishWalkingRound(person, at, front);
+  }
+  const float file = body.isHomeTeam ? -1.0F : 1.0F;
+  const Vector2F tunnel{
+      .x = G.halfway + (file * MatchTuning::WalkOut::FILE_METRES),
+      .y = G.standY + MatchTuning::WalkOut::WAIT_METRES};
+  Vector2F next{};
+  if (on && person.walkingRound)
+  {
+    next = asVector(person.seat);
+  }
+  else if (person.walkingRound)
+  {
+    next = roundThePitch(pitch, at, front);
+  }
+  else
+  {
+    next = route(at, tunnel);
+  }
+  const Vector2F way{.x = next.x - at.x, .y = next.y - at.y};
+  const float gap = std::max(std::hypot(way.x, way.y), 1e-4F);
+  body.movementTarget = asPoint(next);
+  drive(body,
+        {.x = way.x / gap * T::WALK_SPEED, .y = way.y / gap * T::WALK_SPEED},
+        T::WALK_SPEED);
+}
+
+/** Moves a manager's spot with the play: level with it along his technical
+ * area, up at its front edge while the ball is near it or just after his
+ * side's shout, else a little in front of his dugout. */
+void followPlay(TouchlinePerson& person, const MatchGround::Rect& area,
+                const MatchGround::Rect& dugout, Vector2F ballAt, bool playing,
+                float shoutRemaining)
+{
+  using T = MatchTuning::TouchlinePeople;
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  const float dx = std::max({area.x0 - ballAt.x, 0.0F, ballAt.x - area.x1});
+  const float dy = std::max(area.y0 - ballAt.y, 0.0F);
+  const bool forward =
+      (playing && std::hypot(dx, dy) <= T::MANAGER_BALL_NEAR_METRES) ||
+      shoutRemaining > MatchTuning::Touchline::SHOUT_DURATION_SECONDS -
+                           T::MANAGER_SHOUT_SECONDS;
+  const Vector2F spot = asVector(person.seat);
+  const float y =
+      forward ? area.y0 + R : dugout.y0 - T::MANAGER_SPOT_OUT_METRES;
+  const float x = std::clamp(ballAt.x, area.x0 + R, area.x1 - R);
+  person.seat = asPoint(
+      {.x = std::abs(x - spot.x) >= T::MANAGER_FOLLOW_METRES ? x : spot.x,
+       .y = y});
+}
+
+/** The next point on a walk to or from a dugout, `routed` being the way to
+ * `goal` through the tunnel. */
+Vector2F dugoutTarget(const MatchGround::Rect& dugout, Vector2F at,
+                      Vector2F goal, Vector2F routed, bool goalInDugout)
+{
+  using T = MatchTuning::TouchlinePeople;
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  // Beside a dugout's open end: clear of its front, and of the boards'
+  // end at the edge of the technical area, 1 m further out.
+  constexpr float END_CLEAR = R + 0.05F;
+  if (routed.x != goal.x || routed.y != goal.y)
+  {
+    return routed;
+  }
+  const float middleY = 0.5F * (dugout.y0 + dugout.y1);
+  const bool inDugout =
+      at.x > dugout.x0 && at.x < dugout.x1 && at.y > dugout.y0;
+  const auto nearerEnd = [&]() -> Vector2F
+  {
+    const bool nearLeft =
+        std::abs(at.x - dugout.x0) < std::abs(at.x - dugout.x1);
+    return {.x = nearLeft ? dugout.x0 - END_CLEAR : dugout.x1 + END_CLEAR,
+            .y = middleY};
+  };
+  if (goalInDugout)
+  {
+    return !inDugout && std::abs(at.y - middleY) > 2.0F * T::ARRIVED_METRES
+               ? nearerEnd()
+               : routed;
+  }
+  if (inDugout && std::abs(at.y - middleY) > 0.3F)
+  {
+    // Out along the bench to the nearer open end first.
+    return {.x = std::clamp(at.x, dugout.x0 + 0.5F, dugout.x1 - 0.5F),
+            .y = middleY};
+  }
+  if (inDugout)
+  {
+    return nearerEnd();
+  }
+  if (at.y > dugout.y0 - 0.2F && at.x > dugout.x0 - 2.0F * R - 0.5F &&
+      at.x < dugout.x1 + 2.0F * R + 0.5F)
+  {
+    // Out of its end, beside it: forward, clear of its front, first.
+    return {.x = at.x < 0.5F * (dugout.x0 + dugout.x1) ? dugout.x0 - END_CLEAR
+                                                       : dugout.x1 + END_CLEAR,
+            .y = dugout.y0 - 1.5F};
+  }
+  return routed;
+}
+
+/** At the end of his walk: the manager watches the ball, a sub coming on
+ * faces the pitch, anyone else sits down. */
+void settleAtGoal(MatchPlayer& body, TouchlinePerson& person, bool manager,
+                  bool comingOnNow, PitchPoint ball, float dt)
+{
+  body.velocity = {.x = 0.0F, .y = 0.0F};
+  if (manager)
+  {
+    turnToward(body,
+               std::atan2(ball.y - body.position.y, ball.x - body.position.x),
+               dt);
+  }
+  else if (comingOnNow)
+  {
+    turnToward(body, FACING_PITCH, dt);
+  }
+  else
+  {
+    person.seated = true;
+  }
+}
+
+/** `spot` kept inside the lines, where an official stands. */
+Vector2F insideLines(const MatchPitch& pitch, Vector2F spot)
+{
+  using O = MatchTuning::Officials;
+  return {.x = std::clamp(spot.x, O::INSIDE_LINES_METRES,
+                          pitch.length - O::INSIDE_LINES_METRES),
+          .y = std::clamp(spot.y, O::INSIDE_LINES_METRES,
+                          pitch.width - O::INSIDE_LINES_METRES)};
+}
+
+/** An assistant referee's spot on the top or the bottom touchline. */
+template <typename Players>
+Vector2F assistantSpot(const MatchPitch& pitch, const Players& players,
+                       MatchState state, bool top, Vector2F ballAt,
+                       Vector2F restartAt)
+{
+  using O = MatchTuning::Officials;
+  using P = MatchTuning::Pitch;
+  const MatchGround::Layout& G = pitch.ground;
+  const float CENTRE_Y = 0.5F * pitch.width;
+  // His half: the top one the left (the home side defends it: home
+  // attacks +x), the bottom one the right.
+  if (state == MatchState::PENALTY && (restartAt.x < G.halfway) == top)
+  {
+    // A penalty in his half: on the goal line where the area meets it.
+    return {.x = top ? 0.0F : pitch.length,
+            .y = CENTRE_Y +
+                 ((top ? -1.0F : 1.0F) * P::PENALTY_AREA_HALF_WIDTH_METRES)};
+  }
+  // Level with the second-last defender, or the ball if it is nearer his
+  // goal line; never out of his half.
+  float last = top ? pitch.length : 0.0F;
+  float secondLast = last;
+  for (const MatchPlayer& player : players)
+  {
+    if (!active(player) || player.isHomeTeam != top)
+    {
+      continue;
+    }
+    const float x = player.position.x;
+    if (top ? x < last : x > last)
+    {
+      secondLast = last;
+      last = x;
+    }
+    else if (top ? x < secondLast : x > secondLast)
+    {
+      secondLast = x;
+    }
+  }
+  const float level =
+      top ? std::min(secondLast, ballAt.x) : std::max(secondLast, ballAt.x);
+  const float x = top ? std::clamp(level, 0.0F, G.halfway)
+                      : std::clamp(level, G.halfway, pitch.length);
+  // A throw-in on his touchline near him (within the clearance he keeps
+  // from players): behind the thrower, not beside him.
+  const bool throwInNearHim = state == MatchState::THROW_IN &&
+                              (restartAt.y < CENTRE_Y) == top &&
+                              std::abs(x - restartAt.x) <= O::CLEARANCE_METRES;
+  const float out = throwInNearHim
+                        ? MatchTuning::DeadBall::THROW_IN_STAND_BEHIND_METRES +
+                              O::ASSISTANT_BEHIND_THROWER_METRES
+                        : O::ASSISTANT_OUT_METRES;
+  return {.x = x, .y = top ? -out : pitch.width + out};
+}
+
+/** The height of the referee's diagonal at `x` along the pitch. */
+float diagonalY(const MatchPitch& pitch, float x)
+{
+  using O = MatchTuning::Officials;
+  const float x0 = O::DIAGONAL_END_X_METRES;
+  const float x1 = pitch.length - O::DIAGONAL_END_X_METRES;
+  const float share = std::clamp((x - x0) / (x1 - x0), 0.0F, 1.0F);
+  const float low = pitch.width - O::DIAGONAL_END_Y_METRES;
+  return low + ((O::DIAGONAL_END_Y_METRES - low) * share);
+}
+
+Vector2F rotate(Vector2F v, float angle)
+{
+  return {.x = (v.x * std::cos(angle)) - (v.y * std::sin(angle)),
+          .y = (v.x * std::sin(angle)) + (v.y * std::cos(angle))};
+}
+
+/** To the side of a free kick, where the referee sees the wall: of the two,
+ * the one with more pitch round it. */
+Vector2F freeKickSpot(const MatchPitch& pitch, const MatchPlayer* taker,
+                      Vector2F restartAt)
+{
+  using O = MatchTuning::Officials;
+  const float CENTRE_Y = 0.5F * pitch.width;
+  const Vector2F goal{.x = taker && taker->isHomeTeam ? pitch.length : 0.0F,
+                      .y = CENTRE_Y};
+  Vector2F toGoal{.x = goal.x - restartAt.x, .y = goal.y - restartAt.y};
+  const float gap = std::max(std::hypot(toGoal.x, toGoal.y), 1e-3F);
+  toGoal = {.x = toGoal.x / gap * O::FREE_KICK_METRES,
+            .y = toGoal.y / gap * O::FREE_KICK_METRES};
+  const Vector2F a = rotate(toGoal, O::FREE_KICK_ANGLE_RADIANS);
+  const Vector2F b = rotate(toGoal, -O::FREE_KICK_ANGLE_RADIANS);
+  const Vector2F one{.x = restartAt.x + a.x, .y = restartAt.y + a.y};
+  const Vector2F two{.x = restartAt.x + b.x, .y = restartAt.y + b.y};
+  return insideLines(
+      pitch,
+      std::abs(one.y - CENTRE_Y) <= std::abs(two.y - CENTRE_Y) ? one : two);
+}
+
+/** Outside the area by the end of the arc (user): a clear view of the
+ * kicker, the defenders and the attackers. The end he is nearer. */
+Vector2F penaltySpot(const MatchPitch& pitch, Vector2F at, Vector2F restartAt)
+{
+  using O = MatchTuning::Officials;
+  using P = MatchTuning::Pitch;
+  const float CENTRE_Y = 0.5F * pitch.width;
+  const float goalX = restartAt.x < pitch.ground.halfway ? 0.0F : pitch.length;
+  const float outward = goalX == 0.0F ? 1.0F : -1.0F;
+  const float areaDepth = P::PENALTY_AREA_DEPTH_METRES;
+  const float spotDepth = P::PENALTY_SPOT_METRES;
+  const float arc = MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES;
+  const float arcEnd = std::sqrt(std::max(
+      (arc * arc) - ((areaDepth - spotDepth) * (areaDepth - spotDepth)), 0.0F));
+  const float side = at.y < CENTRE_Y ? -1.0F : 1.0F;
+  return {.x = goalX + (outward * (areaDepth + O::PENALTY_BEYOND_AREA_METRES)),
+          .y = CENTRE_Y + (side * (arcEnd + O::PENALTY_BEYOND_ARC_METRES))};
+}
+
+/** In play: on the referee's diagonal by the ball, 15-25 m from it. */
+Vector2F openPlaySpot(const MatchPitch& pitch, Vector2F ballAt)
+{
+  using O = MatchTuning::Officials;
+  const float x0 = O::DIAGONAL_END_X_METRES;
+  const float x1 = pitch.length - O::DIAGONAL_END_X_METRES;
+  const Vector2F onLine{.x = std::clamp(ballAt.x, x0, x1),
+                        .y = diagonalY(pitch, ballAt.x)};
+  Vector2F away{.x = onLine.x - ballAt.x, .y = onLine.y - ballAt.y};
+  float apart = std::hypot(away.x, away.y);
+  if (apart < 1e-3F)
+  {
+    // On the diagonal itself: away from the assistant on that half.
+    away = {.x = 0.0F, .y = ballAt.x < pitch.ground.halfway ? 1.0F : -1.0F};
+    apart = 1.0F;
+  }
+  const float keep = std::clamp(apart, O::NEAREST_TO_BALL_METRES,
+                                O::FURTHEST_FROM_BALL_METRES);
+  return insideLines(pitch, {.x = ballAt.x + (away.x / apart * keep),
+                             .y = ballAt.y + (away.y / apart * keep)});
+}
+
+/** The referee's usual spot for the state of play (on his diagonal: play
+ * between him and the assistant on that half); nothing when he stays where
+ * he is. */
+std::optional<Vector2F> refereeSpot(const MatchPitch& pitch, MatchState state,
+                                    const MatchPlayer* taker, Vector2F at,
+                                    Vector2F ballAt, Vector2F restartAt)
+{
+  using O = MatchTuning::Officials;
+  const MatchGround::Layout& G = pitch.ground;
+  const float CENTRE_Y = 0.5F * pitch.width;
+  using enum MatchState;
+  switch (state)
+  {
+    case KICK_OFF:
+    {
+      // In the half of the side not kicking off (home's half is the left).
+      const float into = !taker || taker->isHomeTeam ? 1.0F : -1.0F;
+      return Vector2F{.x = G.halfway + (into * O::KICK_OFF_INTO_HALF_METRES),
+                      .y = CENTRE_Y + O::KICK_OFF_BELOW_CENTRE_METRES};
+    }
+    case GOAL_KICK:
+    {
+      const float into = taker && !taker->isHomeTeam ? 1.0F : -1.0F;
+      const float x = G.halfway + (into * O::GOAL_KICK_FROM_HALFWAY_METRES);
+      return Vector2F{.x = x, .y = diagonalY(pitch, x)};
+    }
+    case CORNER_KICK:
+    {
+      const float goalX = restartAt.x < G.halfway ? 0.0F : pitch.length;
+      const float inward = goalX == 0.0F ? 1.0F : -1.0F;
+      const float across = restartAt.y < CENTRE_Y ? 1.0F : -1.0F;
+      return insideLines(
+          pitch, {.x = goalX + (inward * O::CORNER_OUT_METRES),
+                  .y = CENTRE_Y + (across * (pitch.goal.halfWidth +
+                                             O::CORNER_PAST_FAR_POST_METRES))});
+    }
+    case FREE_KICK:
+      return freeKickSpot(pitch, taker, restartAt);
+    case PENALTY:
+      return penaltySpot(pitch, at, restartAt);
+    case GOAL:
+      return Vector2F{.x = G.halfway,
+                      .y = CENTRE_Y + O::GOAL_BELOW_CENTRE_METRES};
+    case PLAYING:
+    case THROW_IN:
+      return openPlaySpot(pitch, ballAt);
+    default:
+      return std::nullopt;
+  }
+}
+
+/** Out of the way (user): near his usual spot, where the nearest player is
+ * furthest off, without dithering between near-equal spots. */
+template <typename Players>
+Vector2F clearestSpot(const MatchPitch& pitch, const Players& players,
+                      Vector2F usual, Vector2F at)
+{
+  using O = MatchTuning::Officials;
+  const auto clearance = [&](Vector2F spot)
+  {
+    float nearest = O::CLEAR_SPOT_METRES;
+    for (const MatchPlayer& player : players)
+    {
+      if (!active(player))
+      {
+        continue;
+      }
+      const Vector2F them = asVector(player.position);
+      nearest = std::min(nearest, std::hypot(them.x - spot.x, them.y - spot.y));
+    }
+    return nearest;
+  };
+  const auto score = [&](Vector2F spot)
+  {
+    return clearance(spot) -
+           (O::CLEAR_SPOT_MOVE_COST *
+            (std::hypot(spot.x - usual.x, spot.y - usual.y) +
+             0.5F * std::hypot(spot.x - at.x, spot.y - at.y)));
+  };
+  Vector2F best = usual;
+  float bestScore = score(best);
+  constexpr int DIRECTIONS = 12;
+  for (const float ring :
+       {0.5F * O::CLEAR_SPOT_SEARCH_METRES, O::CLEAR_SPOT_SEARCH_METRES})
+  {
+    for (int step = 0; step < DIRECTIONS; ++step)
+    {
+      const float angle = 2.0F * std::numbers::pi_v<float> *
+                          static_cast<float>(step) /
+                          static_cast<float>(DIRECTIONS);
+      const Vector2F spot =
+          insideLines(pitch, {.x = usual.x + (ring * std::cos(angle)),
+                              .y = usual.y + (ring * std::sin(angle))});
+      const float value = score(spot);
+      if (value > bestScore)
+      {
+        bestScore = value;
+        best = spot;
+      }
+    }
+  }
+  // Where he is, if no worse: he stays put rather than shuffle.
+  if (const Vector2F here = insideLines(pitch, at); score(here) >= bestScore)
+  {
+    best = here;
+  }
+  return best;
+}
+
+/** When a player first comes within the clearance of an official at `at`
+ * going at `velocity` (the look-ahead and more if never; 0 if he already is
+ * and they are not parting). */
+template <typename Players>
+float secondsToContact(const Players& players, Vector2F at, Vector2F velocity)
+{
+  using O = MatchTuning::Officials;
+  float first = O::LOOK_AHEAD_SECONDS + 1.0F;
+  for (const MatchPlayer& player : players)
+  {
+    if (!active(player))
+    {
+      continue;
+    }
+    const Vector2F them = asVector(player.position);
+    const Vector2F rel{.x = them.x - at.x, .y = them.y - at.y};
+    const Vector2F closing{.x = player.velocity.x - velocity.x,
+                           .y = player.velocity.y - velocity.y};
+    const float along = (rel.x * closing.x) + (rel.y * closing.y);
+    if (along >= 0.0F)
+    {
+      continue;  // parting
+    }
+    const float c = (rel.x * rel.x) + (rel.y * rel.y) -
+                    (O::CLEARANCE_METRES * O::CLEARANCE_METRES);
+    if (c <= 0.0F)
+    {
+      first = 0.0F;
+      continue;
+    }
+    const float a = (closing.x * closing.x) + (closing.y * closing.y);
+    const float discriminant = (along * along) - (a * c);
+    if (discriminant < 0.0F)
+    {
+      continue;  // passes clear
+    }
+    first = std::min(first, (-along - std::sqrt(discriminant)) / a);
+  }
+  return first;
+}
+
+/** Every official keeps out of the players' way (user). Of the speeds and
+ * directions he could take, the nearest to `desired` that keeps everyone
+ * (going on as they are) clear of him through the look-ahead; failing that,
+ * the one that keeps them off longest. Nothing when `desired` is clear. */
+template <typename Players>
+std::optional<Vector2F> dodgeVelocity(const Players& players, Vector2F at,
+                                      Vector2F desired, bool assistant,
+                                      bool topLine)
+{
+  using O = MatchTuning::Officials;
+  const auto cost = [&](Vector2F velocity)
+  {
+    const float when = secondsToContact(players, at, velocity);
+    const float threat =
+        when <= O::LOOK_AHEAD_SECONDS
+            ? O::THREAT_COST * (O::LOOK_AHEAD_SECONDS + 1.0F - when)
+            : 0.0F;
+    return std::hypot(velocity.x - desired.x, velocity.y - desired.y) + threat;
+  };
+  Vector2F best = desired;
+  float bestCost = cost(desired);
+  if (!(secondsToContact(players, at, desired) <= O::LOOK_AHEAD_SECONDS))
+  {
+    return std::nullopt;
+  }
+  // An assistant keeps off the pitch: he steps along or back from his
+  // touchline, never in over it.
+  const float inward = topLine ? 1.0F : -1.0F;
+  const auto consider = [&](Vector2F velocity)
+  {
+    if (assistant && velocity.y * inward > 0.0F)
+    {
+      return;
+    }
+    const float value = cost(velocity);
+    if (value < bestCost)
+    {
+      bestCost = value;
+      best = velocity;
+    }
+  };
+  consider({.x = 0.0F, .y = 0.0F});
+  constexpr int DIRECTIONS = 16;
+  for (const float pace : O::DODGE_SPEEDS)
+  {
+    for (int step = 0; step < DIRECTIONS; ++step)
+    {
+      const float angle = 2.0F * std::numbers::pi_v<float> *
+                          static_cast<float>(step) /
+                          static_cast<float>(DIRECTIONS);
+      consider({.x = pace * std::cos(angle), .y = pace * std::sin(angle)});
+    }
+  }
+  return best;
 }
 }  // namespace
 
@@ -182,31 +765,13 @@ void MatchEngine::setUpTouchline()
     {
       continue;
     }
-    const MatchGround::Rect& dugout = G.dugouts[home ? 0 : 1];
-    // Along the bench from the dugout's halfway end, backs to the stand.
-    const float end = home ? dugout.x1 : dugout.x0;
-    const float inward = home ? -1.0F : 1.0F;
-    const float seatY = G.standY - MatchTuning::Body::RADIUS_METRES;
     int seats = 0;
     const auto add = [&](TouchlineRole role, const Player* player)
     {
-      Vector2F at{};
-      if (role == TouchlineRole::MANAGER)
+      const std::optional<Vector2F> at = dugoutPlace(G, home, role, seats);
+      if (!at)
       {
-        at = {.x = end + (inward * T::FIRST_SEAT_METRES),
-              .y = dugout.y0 - T::MANAGER_SPOT_OUT_METRES};
-      }
-      else
-      {
-        at = {.x = end + (inward * (T::FIRST_SEAT_METRES +
-                                    T::SEAT_SPACING_METRES *
-                                        static_cast<float>(seats++))),
-              .y = seatY};
-        // A full bench: nobody beyond its far end.
-        if (at.x < dugout.x0 || at.x > dugout.x1)
-        {
-          return;
-        }
+        return;
       }
       MatchPlayer& body = touchlineBodies.emplace_back();
       body.player = player;
@@ -214,7 +779,7 @@ void MatchEngine::setUpTouchline()
       body.onPitch = false;
       // A sub's own stats; staff, the stand-ins (every stat 50).
       loadAttributes(body, player);
-      body.position = asPoint(at);
+      body.position = asPoint(*at);
       body.movementTarget = body.position;
       body.tacticalTarget = body.position;
       body.facingAngle = FACING_PITCH;
@@ -279,8 +844,15 @@ void MatchEngine::updateTouchline(float dt)
 {
   using T = MatchTuning::TouchlinePeople;
   const MatchGround::Layout& G = pitch.ground;
-  constexpr float R = MatchTuning::Body::RADIUS_METRES;
   const Vector2F ballAt = asVector(ball.position);
+  const auto route = [this](Vector2F at, Vector2F goal)
+  { return routeViaTunnel(at, goal); };
+  const auto drive =
+      [this, dt](MatchPlayer& body, Vector2F desired, float speed)
+  {
+    moveControlledBinturong(body, desired, speed, T::WALK_SPEED, 0.0F, dt,
+                            nullptr);
+  };
   for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
   {
     MatchPlayer& body = touchlineBodies[index];
@@ -290,55 +862,27 @@ void MatchEngine::updateTouchline(float dt)
     if (body.fallen || body.stumbleSeconds > 0.0F || body.collisionPause > 0.0F)
     {
       person.seated = false;
-      if (body.fallen)
-      {
-        fallenBinturong(body, dt);
-      }
-      else if (body.stumbleSeconds > 0.0F)
-      {
-        stumbleBinturong(body, dt);
-      }
-      else
-      {
-        coastBinturong(body, dt);
-      }
+      stepKnockedAbout(
+          body, [&] { fallenBinturong(body, dt); }, [&]
+          { stumbleBinturong(body, dt); }, [&] { coastBinturong(body, dt); });
       continue;
     }
 
     // A walk-out or walk-off (stage 4): waiting in the tunnel, or walking
     // to where it has him (through the tunnel); else his usual place.
-    if (walk.phase != WalkPhase::NONE)
+    const auto [waits, walkTarget] =
+        walk.phase != WalkPhase::NONE
+            ? touchlineWalk(index)
+            : std::pair<bool, std::optional<Vector2F>>{};
+    if (waits)
     {
-      const auto [waits, walkTarget] = touchlineWalk(index);
-      if (waits)
-      {
-        body.velocity = {.x = 0.0F, .y = 0.0F};
-        continue;
-      }
-      if (walkTarget)
-      {
-        person.seated = false;
-        const Vector2F at = asVector(body.position);
-        const Vector2F next = routeViaTunnel(at, *walkTarget);
-        const Vector2F way{.x = next.x - at.x, .y = next.y - at.y};
-        const float gap = std::hypot(way.x, way.y);
-        const bool final = next.x == walkTarget->x && next.y == walkTarget->y;
-        if (final && gap <= MatchTuning::WalkOut::ARRIVED_METRES)
-        {
-          // There: facing the dugouts' stand (the line-up).
-          moveControlledBinturong(body, {.x = 0.0F, .y = 0.0F}, 0.0F,
-                                  T::WALK_SPEED, 0.0F, dt, nullptr);
-          turnToward(body, -FACING_PITCH, dt);
-          continue;
-        }
-        const float speed =
-            std::min(T::WALK_SPEED, final ? gap * 2.0F : T::WALK_SPEED);
-        body.movementTarget = asPoint(next);
-        moveControlledBinturong(
-            body, {.x = way.x / gap * speed, .y = way.y / gap * speed}, speed,
-            T::WALK_SPEED, 0.0F, dt, nullptr);
-        continue;
-      }
+      body.velocity = {.x = 0.0F, .y = 0.0F};
+      continue;
+    }
+    if (walkTarget)
+    {
+      stepWalk(body, person, *walkTarget, dt, route, drive);
+      continue;
     }
 
     // Sent off (stage 6): off at the nearest point of the boundary (his
@@ -346,35 +890,12 @@ void MatchEngine::updateTouchline(float dt)
     // boards, and in he stays.
     if (person.role == TouchlineRole::SENT_OFF)
     {
-      const Vector2F at = asVector(body.position);
       if (deepInTunnel(body.position))
       {
         body.velocity = {.x = 0.0F, .y = 0.0F};
         continue;
       }
-      const bool on = at.x > -R && at.x < pitch.length + R && at.y > -R &&
-                      at.y < pitch.width + R;
-      const Vector2F front{.x = G.halfway, .y = pitch.width + 1.5F};
-      if (!on && person.walkingRound &&
-          std::hypot(front.x - at.x, front.y - at.y) <= 1.5F)
-      {
-        person.walkingRound = false;
-      }
-      const float file = body.isHomeTeam ? -1.0F : 1.0F;
-      const Vector2F tunnel{
-          .x = G.halfway + (file * MatchTuning::WalkOut::FILE_METRES),
-          .y = G.standY + MatchTuning::WalkOut::WAIT_METRES};
-      const Vector2F next = on && person.walkingRound ? asVector(person.seat)
-                            : person.walkingRound
-                                ? roundThePitch(pitch, at, front)
-                                : routeViaTunnel(at, tunnel);
-      const Vector2F way{.x = next.x - at.x, .y = next.y - at.y};
-      const float gap = std::max(std::hypot(way.x, way.y), 1e-4F);
-      body.movementTarget = asPoint(next);
-      moveControlledBinturong(
-          body,
-          {.x = way.x / gap * T::WALK_SPEED, .y = way.y / gap * T::WALK_SPEED},
-          T::WALK_SPEED, T::WALK_SPEED, 0.0F, dt, nullptr);
+      stepSentOff(body, person, pitch, route, drive);
       continue;
     }
 
@@ -396,25 +917,8 @@ void MatchEngine::updateTouchline(float dt)
     const bool manager = person.role == TouchlineRole::MANAGER;
     if (manager)
     {
-      // Level with the play along his technical area; up at its front edge
-      // while the ball is near it or just after his side's shout, else a
-      // little in front of his dugout.
-      const MatchGround::Rect& area = G.technicalAreas[side];
-      const float dx = std::max({area.x0 - ballAt.x, 0.0F, ballAt.x - area.x1});
-      const float dy = std::max(area.y0 - ballAt.y, 0.0F);
-      const bool forward =
-          (state == MatchState::PLAYING &&
-           std::hypot(dx, dy) <= T::MANAGER_BALL_NEAR_METRES) ||
-          shouts[side].remainingSeconds >
-              MatchTuning::Touchline::SHOUT_DURATION_SECONDS -
-                  T::MANAGER_SHOUT_SECONDS;
-      const Vector2F spot = asVector(person.seat);
-      const float y = forward ? area.y0 + R
-                              : G.dugouts[side].y0 - T::MANAGER_SPOT_OUT_METRES;
-      const float x = std::clamp(ballAt.x, area.x0 + R, area.x1 - R);
-      person.seat = asPoint(
-          {.x = std::abs(x - spot.x) >= T::MANAGER_FOLLOW_METRES ? x : spot.x,
-           .y = y});
+      followPlay(person, G.technicalAreas[side], G.dugouts[side], ballAt,
+                 state == MatchState::PLAYING, shouts[side].remainingSeconds);
     }
     // A sub coming on (stage 5): up from the bench to wait on the touchline.
     const bool comingOnNow = person.role == TouchlineRole::SUBSTITUTE &&
@@ -437,88 +941,31 @@ void MatchEngine::updateTouchline(float dt)
     const Vector2F goal = comingOnNow
                               ? substituteWaitSpot(body.isHomeTeam, body.player)
                               : asVector(person.seat);
-    const MatchGround::Rect& dugout = G.dugouts[side];
-    const float middleY = 0.5F * (dugout.y0 + dugout.y1);
-    const bool inDugout =
-        at.x > dugout.x0 && at.x < dugout.x1 && at.y > dugout.y0;
-    const bool goalInDugout = !manager && !comingOnNow;
-    // Beside a dugout's open end: clear of its front, and of the boards'
-    // end at the edge of the technical area, 1 m further out.
-    constexpr float END_CLEAR = R + 0.05F;
+    const MatchGround::Rect& area = G.technicalAreas[side];
+    // Round the pitch's edge (inside the boards) to the front of his
+    // technical area; from there to his seat.
+    const Vector2F front{.x = 0.5F * (area.x0 + area.x1),
+                         .y = pitch.width + 1.5F};
     if (person.walkingRound)
     {
-      // Round the pitch's edge (inside the boards) to the front of his
-      // technical area; from there to his seat.
-      const MatchGround::Rect& area = G.technicalAreas[side];
-      const Vector2F front{.x = 0.5F * (area.x0 + area.x1),
-                           .y = pitch.width + 1.5F};
-      if (std::hypot(front.x - at.x, front.y - at.y) <= 1.5F)
-      {
-        person.walkingRound = false;
-      }
+      finishWalkingRound(person, at, front);
     }
     Vector2F target = routeViaTunnel(at, goal);
-    const bool viaTunnel = target.x != goal.x || target.y != goal.y;
     if (person.walkingRound)
     {
-      const MatchGround::Rect& area = G.technicalAreas[side];
-      target = roundThePitch(
-          pitch, at,
-          {.x = 0.5F * (area.x0 + area.x1), .y = pitch.width + 1.5F});
+      target = roundThePitch(pitch, at, front);
     }
-    else if (!viaTunnel && goalInDugout && !inDugout &&
-             std::abs(at.y - middleY) > 2.0F * T::ARRIVED_METRES)
+    else
     {
-      const bool nearLeft =
-          std::abs(at.x - dugout.x0) < std::abs(at.x - dugout.x1);
-      target = {.x = nearLeft ? dugout.x0 - END_CLEAR : dugout.x1 + END_CLEAR,
-                .y = middleY};
-    }
-    else if (!viaTunnel && !goalInDugout && inDugout &&
-             std::abs(at.y - middleY) > 0.3F)
-    {
-      // Out along the bench to the nearer open end first.
-      target = {.x = std::clamp(at.x, dugout.x0 + 0.5F, dugout.x1 - 0.5F),
-                .y = middleY};
-    }
-    else if (!viaTunnel && !goalInDugout && inDugout)
-    {
-      const bool nearLeft =
-          std::abs(at.x - dugout.x0) < std::abs(at.x - dugout.x1);
-      target = {.x = nearLeft ? dugout.x0 - END_CLEAR : dugout.x1 + END_CLEAR,
-                .y = middleY};
-    }
-    else if (!viaTunnel && !goalInDugout && at.y > dugout.y0 - 0.2F &&
-             at.x > dugout.x0 - 2.0F * R - 0.5F &&
-             at.x < dugout.x1 + 2.0F * R + 0.5F)
-    {
-      // Out of its end, beside it: forward, clear of its front, first.
-      target = {.x = at.x < 0.5F * (dugout.x0 + dugout.x1)
-                         ? dugout.x0 - END_CLEAR
-                         : dugout.x1 + END_CLEAR,
-                .y = dugout.y0 - 1.5F};
+      target = dugoutTarget(G.dugouts[side], at, goal, target,
+                            !manager && !comingOnNow);
     }
     const Vector2F way{.x = target.x - at.x, .y = target.y - at.y};
     const float gap = std::hypot(way.x, way.y);
     const bool home = target.x == goal.x && target.y == goal.y;
     if (home && gap <= T::ARRIVED_METRES)
     {
-      body.velocity = {.x = 0.0F, .y = 0.0F};
-      if (manager)
-      {
-        turnToward(body,
-                   std::atan2(ball.position.y - body.position.y,
-                              ball.position.x - body.position.x),
-                   dt);
-      }
-      else if (comingOnNow)
-      {
-        turnToward(body, FACING_PITCH, dt);
-      }
-      else
-      {
-        person.seated = true;
-      }
+      settleAtGoal(body, person, manager, comingOnNow, ball.position, dt);
       continue;
     }
     // A walk, easing in to stop on it.
@@ -526,30 +973,19 @@ void MatchEngine::updateTouchline(float dt)
         std::min(T::WALK_SPEED, home ? gap * 2.0F : T::WALK_SPEED);
     const Vector2F desired{.x = way.x / gap * speed, .y = way.y / gap * speed};
     body.movementTarget = asPoint(target);
-    moveControlledBinturong(body, desired, speed, T::WALK_SPEED, 0.0F, dt,
-                            nullptr);
+    drive(body, desired, speed);
   }
 }
 
 Vector2F MatchEngine::officialSpot(const MatchPlayer& body,
                                    const TouchlinePerson& person)
 {
-  using O = MatchTuning::Officials;
-  using P = MatchTuning::Pitch;
   const MatchGround::Layout& G = pitch.ground;
-  const float CENTRE_Y = 0.5F * pitch.width;
   const Vector2F at = asVector(body.position);
   const Vector2F ballAt = asVector(ball.position);
   const Vector2F restartAt =
       asVector(deadBall.active ? deadBall.spot : ball.position);
   const MatchPlayer* taker = restartTaker();
-  const auto inside = [this](Vector2F spot)
-  {
-    return Vector2F{.x = std::clamp(spot.x, O::INSIDE_LINES_METRES,
-                                    pitch.length - O::INSIDE_LINES_METRES),
-                    .y = std::clamp(spot.y, O::INSIDE_LINES_METRES,
-                                    pitch.width - O::INSIDE_LINES_METRES)};
-  };
 
   if (person.role == TouchlineRole::FOURTH_OFFICIAL)
   {
@@ -558,213 +994,18 @@ Vector2F MatchEngine::officialSpot(const MatchPlayer& body,
 
   if (person.role == TouchlineRole::ASSISTANT_REFEREE)
   {
-    // His half: the top one the left (the home side defends it: home
-    // attacks +x), the bottom one the right.
-    const bool top = person.topLine;
-    if (state == MatchState::PENALTY && (restartAt.x < G.halfway) == top)
-    {
-      // A penalty in his half: on the goal line where the area meets it.
-      return {.x = top ? 0.0F : pitch.length,
-              .y = CENTRE_Y +
-                   ((top ? -1.0F : 1.0F) * P::PENALTY_AREA_HALF_WIDTH_METRES)};
-    }
-    // Level with the second-last defender, or the ball if it is nearer his
-    // goal line; never out of his half.
-    float last = top ? pitch.length : 0.0F;
-    float secondLast = last;
-    for (const MatchPlayer& player : players)
-    {
-      if (!active(player) || player.isHomeTeam != top)
-      {
-        continue;
-      }
-      const float x = player.position.x;
-      if (top ? x < last : x > last)
-      {
-        secondLast = last;
-        last = x;
-      }
-      else if (top ? x < secondLast : x > secondLast)
-      {
-        secondLast = x;
-      }
-    }
-    const float level =
-        top ? std::min(secondLast, ballAt.x) : std::max(secondLast, ballAt.x);
-    const float x = top ? std::clamp(level, 0.0F, G.halfway)
-                        : std::clamp(level, G.halfway, pitch.length);
-    // A throw-in on his touchline near him (within the clearance he keeps
-    // from players): behind the thrower, not beside him.
-    const bool throwInNearHim =
-        state == MatchState::THROW_IN && (restartAt.y < CENTRE_Y) == top &&
-        std::abs(x - restartAt.x) <= O::CLEARANCE_METRES;
-    const float out =
-        throwInNearHim ? MatchTuning::DeadBall::THROW_IN_STAND_BEHIND_METRES +
-                             O::ASSISTANT_BEHIND_THROWER_METRES
-                       : O::ASSISTANT_OUT_METRES;
-    return {.x = x, .y = top ? -out : pitch.width + out};
+    return assistantSpot(pitch, players, state, person.topLine, ballAt,
+                         restartAt);
   }
 
-  // The referee: on his diagonal (play between him and the assistant on
-  // that half).
-  const float x0 = O::DIAGONAL_END_X_METRES;
-  const float x1 = pitch.length - O::DIAGONAL_END_X_METRES;
-  const auto diagonalY = [&](float x)
-  {
-    const float share = std::clamp((x - x0) / (x1 - x0), 0.0F, 1.0F);
-    const float low = pitch.width - O::DIAGONAL_END_Y_METRES;
-    return low + ((O::DIAGONAL_END_Y_METRES - low) * share);
-  };
-  const auto rotate = [](Vector2F v, float angle)
-  {
-    return Vector2F{.x = (v.x * std::cos(angle)) - (v.y * std::sin(angle)),
-                    .y = (v.x * std::sin(angle)) + (v.y * std::cos(angle))};
-  };
-  const auto usualSpot = [&]() -> std::optional<Vector2F>
-  {
-    switch (state)
-    {
-      case MatchState::KICK_OFF:
-      {
-        // In the half of the side not kicking off (home's half is the left).
-        const float into = !taker || taker->isHomeTeam ? 1.0F : -1.0F;
-        return Vector2F{.x = G.halfway + (into * O::KICK_OFF_INTO_HALF_METRES),
-                        .y = CENTRE_Y + O::KICK_OFF_BELOW_CENTRE_METRES};
-      }
-      case MatchState::GOAL_KICK:
-      {
-        const float into = taker && !taker->isHomeTeam ? 1.0F : -1.0F;
-        const float x = G.halfway + (into * O::GOAL_KICK_FROM_HALFWAY_METRES);
-        return Vector2F{.x = x, .y = diagonalY(x)};
-      }
-      case MatchState::CORNER_KICK:
-      {
-        const float goalX = restartAt.x < G.halfway ? 0.0F : pitch.length;
-        const float inward = goalX == 0.0F ? 1.0F : -1.0F;
-        const float across = restartAt.y < CENTRE_Y ? 1.0F : -1.0F;
-        return inside(
-            {.x = goalX + (inward * O::CORNER_OUT_METRES),
-             .y = CENTRE_Y + (across * (pitch.goal.halfWidth +
-                                        O::CORNER_PAST_FAR_POST_METRES))});
-      }
-      case MatchState::FREE_KICK:
-      {
-        // To the side, where he sees the wall: of the two, the one with more
-        // pitch round it.
-        const Vector2F goal{
-            .x = taker && taker->isHomeTeam ? pitch.length : 0.0F,
-            .y = CENTRE_Y};
-        Vector2F toGoal{.x = goal.x - restartAt.x, .y = goal.y - restartAt.y};
-        const float gap = std::max(std::hypot(toGoal.x, toGoal.y), 1e-3F);
-        toGoal = {.x = toGoal.x / gap * O::FREE_KICK_METRES,
-                  .y = toGoal.y / gap * O::FREE_KICK_METRES};
-        const Vector2F a = rotate(toGoal, O::FREE_KICK_ANGLE_RADIANS);
-        const Vector2F b = rotate(toGoal, -O::FREE_KICK_ANGLE_RADIANS);
-        const Vector2F one{.x = restartAt.x + a.x, .y = restartAt.y + a.y};
-        const Vector2F two{.x = restartAt.x + b.x, .y = restartAt.y + b.y};
-        return inside(std::abs(one.y - CENTRE_Y) <= std::abs(two.y - CENTRE_Y)
-                          ? one
-                          : two);
-      }
-      case MatchState::PENALTY:
-      {
-        // Outside the area by the end of the arc (user): a clear view of the
-        // kicker, the defenders and the attackers. The end he is nearer.
-        const float goalX = restartAt.x < G.halfway ? 0.0F : pitch.length;
-        const float outward = goalX == 0.0F ? 1.0F : -1.0F;
-        const float areaDepth = P::PENALTY_AREA_DEPTH_METRES;
-        const float spotDepth = P::PENALTY_SPOT_METRES;
-        const float arc = MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES;
-        const float arcEnd = std::sqrt(std::max(
-            (arc * arc) - ((areaDepth - spotDepth) * (areaDepth - spotDepth)),
-            0.0F));
-        const float side = at.y < CENTRE_Y ? -1.0F : 1.0F;
-        return Vector2F{
-            .x =
-                goalX + (outward * (areaDepth + O::PENALTY_BEYOND_AREA_METRES)),
-            .y = CENTRE_Y + (side * (arcEnd + O::PENALTY_BEYOND_ARC_METRES))};
-      }
-      case MatchState::GOAL:
-        return Vector2F{.x = G.halfway,
-                        .y = CENTRE_Y + O::GOAL_BELOW_CENTRE_METRES};
-      case MatchState::PLAYING:
-      case MatchState::THROW_IN:
-        break;
-      default:
-        return std::nullopt;
-    }
-    // In play: on his diagonal by the ball, 15-25 m from it.
-    const Vector2F onLine{.x = std::clamp(ballAt.x, x0, x1),
-                          .y = diagonalY(ballAt.x)};
-    Vector2F away{.x = onLine.x - ballAt.x, .y = onLine.y - ballAt.y};
-    float apart = std::hypot(away.x, away.y);
-    if (apart < 1e-3F)
-    {
-      // On the diagonal itself: away from the assistant on that half.
-      away = {.x = 0.0F, .y = ballAt.x < G.halfway ? 1.0F : -1.0F};
-      apart = 1.0F;
-    }
-    const float keep = std::clamp(apart, O::NEAREST_TO_BALL_METRES,
-                                  O::FURTHEST_FROM_BALL_METRES);
-    return inside({.x = ballAt.x + (away.x / apart * keep),
-                   .y = ballAt.y + (away.y / apart * keep)});
-  };
-  const std::optional<Vector2F> usual = usualSpot();
+  // The referee.
+  const std::optional<Vector2F> usual =
+      refereeSpot(pitch, state, taker, at, ballAt, restartAt);
   if (!usual)
   {
     return at;
   }
-
-  // Out of the way (user): near his usual spot, where the nearest player is
-  // furthest off, without dithering between near-equal spots.
-  const auto clearance = [this](Vector2F spot)
-  {
-    float nearest = O::CLEAR_SPOT_METRES;
-    for (const MatchPlayer& player : players)
-    {
-      if (!active(player))
-      {
-        continue;
-      }
-      const Vector2F them = asVector(player.position);
-      nearest = std::min(nearest, std::hypot(them.x - spot.x, them.y - spot.y));
-    }
-    return nearest;
-  };
-  const auto score = [&](Vector2F spot)
-  {
-    return clearance(spot) -
-           (O::CLEAR_SPOT_MOVE_COST *
-            (std::hypot(spot.x - usual->x, spot.y - usual->y) +
-             0.5F * std::hypot(spot.x - at.x, spot.y - at.y)));
-  };
-  Vector2F best = *usual;
-  float bestScore = score(best);
-  constexpr int DIRECTIONS = 12;
-  for (const float ring :
-       {0.5F * O::CLEAR_SPOT_SEARCH_METRES, O::CLEAR_SPOT_SEARCH_METRES})
-  {
-    for (int step = 0; step < DIRECTIONS; ++step)
-    {
-      const float angle = 2.0F * std::numbers::pi_v<float> *
-                          static_cast<float>(step) /
-                          static_cast<float>(DIRECTIONS);
-      const Vector2F spot = inside({.x = usual->x + (ring * std::cos(angle)),
-                                    .y = usual->y + (ring * std::sin(angle))});
-      const float value = score(spot);
-      if (value > bestScore)
-      {
-        bestScore = value;
-        best = spot;
-      }
-    }
-  }
-  // Where he is, if no worse: he stays put rather than shuffle.
-  if (const Vector2F here = inside(at); score(here) >= bestScore)
-  {
-    best = here;
-  }
-  return best;
+  return clearestSpot(pitch, players, *usual, at);
 }
 
 void MatchEngine::moveOfficial(MatchPlayer& body, const TouchlinePerson& person,
@@ -777,10 +1018,12 @@ void MatchEngine::moveOfficial(MatchPlayer& body, const TouchlinePerson& person,
                              ? MatchTuning::TouchlinePeople::WALK_SPEED
                              : O::TOP_SPEED;
   // The referee watches the ball; the others face the pitch.
-  const float facing = referee ? std::atan2(ball.position.y - body.position.y,
-                                            ball.position.x - body.position.x)
-                       : person.topLine ? -FACING_PITCH
-                                        : FACING_PITCH;
+  float facing = person.topLine ? -FACING_PITCH : FACING_PITCH;
+  if (referee)
+  {
+    facing = std::atan2(ball.position.y - body.position.y,
+                        ball.position.x - body.position.x);
+  }
   const Vector2F at = asVector(body.position);
   const Vector2F way{.x = spot.x - at.x, .y = spot.y - at.y};
   const float gap = std::hypot(way.x, way.y);
@@ -794,94 +1037,12 @@ void MatchEngine::moveOfficial(MatchPlayer& body, const TouchlinePerson& person,
       there ? Vector2F{}
             : Vector2F{.x = way.x / gap * speed, .y = way.y / gap * speed};
   bool dodging = false;
-  // Every official out of the players' way (user). Of the speeds and
-  // directions he could take, the nearest to what he wants that keeps
-  // everyone (going on as they are) clear of him through the look-ahead;
-  // failing that, the one that keeps them off longest.
+  if (const std::optional<Vector2F> dodge =
+          dodgeVelocity(players, at, desired, assistant, person.topLine))
   {
-    // When a player first comes within the clearance (the look-ahead and
-    // more if never; 0 if he already is and they are not parting).
-    const auto soonest = [&](Vector2F velocity)
-    {
-      float first = O::LOOK_AHEAD_SECONDS + 1.0F;
-      for (const MatchPlayer& player : players)
-      {
-        if (!active(player))
-        {
-          continue;
-        }
-        const Vector2F them = asVector(player.position);
-        const Vector2F rel{.x = them.x - at.x, .y = them.y - at.y};
-        const Vector2F closing{.x = player.velocity.x - velocity.x,
-                               .y = player.velocity.y - velocity.y};
-        const float along = (rel.x * closing.x) + (rel.y * closing.y);
-        if (along >= 0.0F)
-        {
-          continue;  // parting
-        }
-        const float c = (rel.x * rel.x) + (rel.y * rel.y) -
-                        (O::CLEARANCE_METRES * O::CLEARANCE_METRES);
-        if (c <= 0.0F)
-        {
-          first = 0.0F;
-          continue;
-        }
-        const float a = (closing.x * closing.x) + (closing.y * closing.y);
-        const float discriminant = (along * along) - (a * c);
-        if (discriminant < 0.0F)
-        {
-          continue;  // passes clear
-        }
-        first = std::min(first, (-along - std::sqrt(discriminant)) / a);
-      }
-      return first;
-    };
-    const auto cost = [&](Vector2F velocity)
-    {
-      const float when = soonest(velocity);
-      const float threat =
-          when <= O::LOOK_AHEAD_SECONDS
-              ? O::THREAT_COST * (O::LOOK_AHEAD_SECONDS + 1.0F - when)
-              : 0.0F;
-      return std::hypot(velocity.x - desired.x, velocity.y - desired.y) +
-             threat;
-    };
-    Vector2F best = desired;
-    float bestCost = cost(desired);
-    if (soonest(desired) <= O::LOOK_AHEAD_SECONDS)
-    {
-      // An assistant keeps off the pitch: he steps along or back from his
-      // touchline, never in over it.
-      const float inward = person.topLine ? 1.0F : -1.0F;
-      const auto consider = [&](Vector2F velocity)
-      {
-        if (assistant && velocity.y * inward > 0.0F)
-        {
-          return;
-        }
-        const float value = cost(velocity);
-        if (value < bestCost)
-        {
-          bestCost = value;
-          best = velocity;
-        }
-      };
-      consider({.x = 0.0F, .y = 0.0F});
-      constexpr int DIRECTIONS = 16;
-      for (const float pace : O::DODGE_SPEEDS)
-      {
-        for (int step = 0; step < DIRECTIONS; ++step)
-        {
-          const float angle = 2.0F * std::numbers::pi_v<float> *
-                              static_cast<float>(step) /
-                              static_cast<float>(DIRECTIONS);
-          consider({.x = pace * std::cos(angle), .y = pace * std::sin(angle)});
-        }
-      }
-      dodging = true;
-      desired = best;
-      speed = std::hypot(best.x, best.y);
-    }
+    dodging = true;
+    desired = *dodge;
+    speed = std::hypot(dodge->x, dodge->y);
   }
   if (there && !dodging)
   {
@@ -970,8 +1131,7 @@ void MatchEngine::updateServer(MatchPlayer& body, const TouchlinePerson& person,
                       .y = person.seat.y + (inward.y * step)};
   const Vector2F at = asVector(body.position);
   const Vector2F way{.x = spot.x - at.x, .y = spot.y - at.y};
-  const float gap = std::hypot(way.x, way.y);
-  if (gap > T::ARRIVED_METRES)
+  if (const float gap = std::hypot(way.x, way.y); gap > T::ARRIVED_METRES)
   {
     // Easing in to stop on it.
     const float speed = std::min(T::WALK_SPEED, gap * 2.0F);

@@ -72,7 +72,7 @@ class MatchSubsPanel
    * rules); false with the reason in the HUD status when refused.
    */
   bool substituteNow(const TouchlineContext& context, PlayerID out,
-                     PlayerID in);
+                     PlayerID in) const;
 
   /**
    * @brief Confirms the plan: made at once when play is stopped, otherwise

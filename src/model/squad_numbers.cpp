@@ -135,6 +135,18 @@ bool better(const SquadNumbers::Entry& a, const SquadNumbers::Entry& b)
   if (a.overall != b.overall) return a.overall > b.overall;
   return a.id < b.id;
 }
+
+/** First free traditional number of the role (0 when all are taken). */
+int traditionalNumber(const Taken& taken, PlayerRole role)
+{
+  for (const int candidate :
+       TRADITIONAL[static_cast<std::size_t>(std::to_underlying(slotOf(role)))])
+  {
+    if (candidate != 0 && !taken.test(static_cast<std::size_t>(candidate)))
+      return candidate;
+  }
+  return 0;
+}
 }  // namespace
 
 void SquadNumbers::assign(std::span<Entry> squad)
@@ -191,16 +203,7 @@ void SquadNumbers::assign(std::span<Entry> squad)
       entry->number = static_cast<std::uint8_t>(entry->preferred);
       continue;
     }
-    int number = 0;
-    for (const int candidate : TRADITIONAL[static_cast<std::size_t>(
-             std::to_underlying(slotOf(entry->role)))])
-    {
-      if (candidate != 0 && !taken.test(static_cast<std::size_t>(candidate)))
-      {
-        number = candidate;
-        break;
-      }
-    }
+    int number = traditionalNumber(taken, entry->role);
     if (number == 0) number = squadNumber(taken, *entry);
     if (number != 0) taken.set(static_cast<std::size_t>(number));
     entry->number = static_cast<std::uint8_t>(number);

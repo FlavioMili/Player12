@@ -71,6 +71,169 @@ const MatchPlayer* findPlayer(const MatchEngine& engine, PlayerID id)
   }
   return nullptr;
 }
+
+template <typename Keys, typename Holds, typename Control, typename Lookup,
+          typename Press, typename Release>
+bool handleKey(const SDL_KeyboardEvent& key, bool down, Keys& keys,
+               Holds& keyHolds, Control none, const Lookup& controlFor,
+               const Press& press, const Release& release)
+{
+  const SDL_Scancode scancode = key.scancode;
+  if (scancode < 0 || scancode >= SDL_SCANCODE_COUNT)
+  {
+    return false;
+  }
+  std::uint8_t& holding = keys.at(static_cast<std::size_t>(scancode));
+  if (!down)
+  {
+    // The release ends what this key's press started.
+    if (holding == 0)
+    {
+      return controlFor(key) != none;
+    }
+    const auto control = static_cast<Control>(holding - 1);
+    holding = 0;
+    if (keyHolds.at(control) > 0)
+    {
+      --keyHolds.at(control);
+    }
+    release(control);
+    return true;
+  }
+  if (holding != 0)
+  {
+    return true;  // auto-repeat of a held key
+  }
+  const Control control = controlFor(key);
+  if (control == none)
+  {
+    return false;
+  }
+  holding = static_cast<std::uint8_t>(control + 1);
+  ++keyHolds.at(control);
+  press(control);
+  return true;
+}
+
+/** The side's man on a dead ball, when it is not the current one (else 0). */
+PlayerID setPieceTaker(const MatchEngine& engine, bool home, PlayerID current)
+{
+  const MatchPlayer* taker =
+      findPlayer(engine, engine.getPossessionAttachment()->getId());
+  if (taker != nullptr && taker->isHomeTeam == home && !taker->isGoalkeeper &&
+      taker->player->getId() != current)
+  {
+    return taker->player->getId();
+  }
+  return 0;
+}
+
+bool opponentHasBall(const MatchEngine& engine, bool home)
+{
+  bool opponent = false;
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if ((player.player != nullptr) &&
+        player.player == engine.getPossessionAttachment())
+    {
+      opponent = player.isHomeTeam != home;
+    }
+  }
+  return opponent;
+}
+
+/** The next manual switch; repeated presses cycle. */
+PlayerID switchCandidate(const MatchEngine& engine, bool home, PlayerID current,
+                         double sinceManual, PlayerID skip)
+{
+  return engine.nextSwitchCandidate(
+      home, current, sinceManual < MANUAL_CYCLE_SECONDS ? skip : 0);
+}
+
+MatchInputAction tackleFor(bool passPressed, bool shootPressed,
+                           MatchInputAction pending)
+{
+  if (passPressed)
+  {
+    return MatchInputAction::TACKLE;
+  }
+  if (shootPressed)
+  {
+    return MatchInputAction::SLIDE_TACKLE;
+  }
+  return pending;
+}
+
+/** Starts filling the power bar; the last button pressed wins. */
+void startCharges(const MatchEngine& engine, bool shoot, bool through, bool lob,
+                  MatchInputAction& charging, std::uint64_t& chargeStep)
+{
+  const auto start = [&](MatchInputAction action)
+  {
+    charging = action;
+    chargeStep = engine.getSimulatedSteps();
+  };
+  if (shoot)
+  {
+    start(MatchInputAction::SHOOT);
+  }
+  if (through)
+  {
+    start(MatchInputAction::THROUGH_BALL);
+  }
+  if (lob)
+  {
+    start(MatchInputAction::LOFTED_PASS);
+  }
+}
+
+template <typename Control>
+Control chargeButton(MatchInputAction charging, Control shoot, Control through,
+                     Control lob, Control none)
+{
+  if (charging == MatchInputAction::SHOOT)
+  {
+    return shoot;
+  }
+  if (charging == MatchInputAction::THROUGH_BALL)
+  {
+    return through;
+  }
+  if (charging == MatchInputAction::LOFTED_PASS)
+  {
+    return lob;
+  }
+  return none;
+}
+
+/** Screen direction to pitch metres through the view's projection. */
+void applyStick(MatchPlayerInput& input, const PlayScreenBasis& basis,
+                float stickX, float stickY)
+{
+  const bool idle = stickX == 0.0F && stickY == 0.0F;
+  if (const float determinant =
+          (basis.lengthX * basis.widthY) - (basis.widthX * basis.lengthY);
+      !idle && std::abs(determinant) > 1e-6F)
+  {
+    const float alongX =
+        (stickX * basis.widthY - basis.widthX * stickY) / determinant;
+    const float alongY =
+        (basis.lengthX * stickY - stickX * basis.lengthY) / determinant;
+    const float length = std::hypot(alongX, alongY);
+    const float magnitude = std::min(1.0F, std::hypot(stickX, stickY));
+    if (length > 1e-6F)
+    {
+      input.moveX = quantize(alongX / length * magnitude);
+      input.moveY = quantize(alongY / length * magnitude);
+    }
+  }
+}
+
+void applyAction(MatchPlayerInput& input, MatchInputAction action, float power)
+{
+  input.action = action;
+  input.power = action == MatchInputAction::NONE ? 0.0F : power;
+}
 }  // namespace
 
 MatchPlayController::~MatchPlayController()
@@ -186,44 +349,11 @@ bool MatchPlayController::handleEvent(const SDL_Event& event)
   {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP:
-    {
-      const SDL_Scancode scancode = event.key.scancode;
-      if (scancode < 0 || scancode >= SDL_SCANCODE_COUNT)
-      {
-        return false;
-      }
-      const bool down = event.type == SDL_EVENT_KEY_DOWN;
-      std::uint8_t& holding = keys.at(static_cast<std::size_t>(scancode));
-      if (!down)
-      {
-        // The release ends what this key's press started.
-        if (holding == 0)
-        {
-          return controlForKey(event.key) != CONTROL_COUNT;
-        }
-        const auto control = static_cast<Control>(holding - 1);
-        holding = 0;
-        if (keyHolds.at(control) > 0)
-        {
-          --keyHolds.at(control);
-        }
-        release(control);
-        return true;
-      }
-      if (holding != 0)
-      {
-        return true;  // auto-repeat of a held key
-      }
-      const Control control = controlForKey(event.key);
-      if (control == CONTROL_COUNT)
-      {
-        return false;
-      }
-      holding = static_cast<std::uint8_t>(control + 1);
-      ++keyHolds.at(control);
-      press(control);
-      return true;
-    }
+      return handleKey(
+          event.key, event.type == SDL_EVENT_KEY_DOWN, keys, keyHolds,
+          CONTROL_COUNT, [](const SDL_KeyboardEvent& key)
+          { return controlForKey(key); }, [this](Control control)
+          { press(control); }, [this](Control control) { release(control); });
     case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
     case SDL_EVENT_GAMEPAD_BUTTON_UP:
     {
@@ -416,7 +546,6 @@ void MatchPlayController::readStick(float& x, float& y) const
 
 void MatchPlayController::switchTo(MatchEngine& engine, PlayerID player)
 {
-  using enum MatchInputAction;
   if (player == 0 || player == engine.getControlledPlayer())
   {
     return;
@@ -427,11 +556,11 @@ void MatchPlayController::switchTo(MatchEngine& engine, PlayerID player)
   }
   last_switch_seconds = engine.getSimulatedSeconds();
   // The new man starts from the held stick (the switch record clears it).
-  charging = NONE;
-  pending = NONE;
+  charging = MatchInputAction::NONE;
+  pending = MatchInputAction::NONE;
   submitted_any = false;
   MatchPlayerInput carried = submitted;
-  carried.action = NONE;
+  carried.action = MatchInputAction::NONE;
   carried.power = 0.0F;
   engine.submitInput(carried);
   submitted = carried;
@@ -476,8 +605,8 @@ void MatchPlayController::applySwitchingRules(MatchEngine& engine,
             (engine.getExpectedReceiver() != nullptr)
                 ? findPlayer(engine, engine.getExpectedReceiver()->getId())
                 : nullptr;
-        (receiver != nullptr) && receiver->onPitch &&
-        !receiver->isGoalkeeper && receiver->player->getId() != current)
+        (receiver != nullptr) && receiver->onPitch && !receiver->isGoalkeeper &&
+        receiver->player->getId() != current)
     {
       switchTo(engine, receiver->player->getId());
     }
@@ -532,13 +661,7 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
   else if (engine.getState() != MatchState::PLAYING &&
            engine.getPossessionAttachment() != nullptr)
   {
-    const MatchPlayer* taker =
-        findPlayer(engine, engine.getPossessionAttachment()->getId());
-    if (taker != nullptr && taker->isHomeTeam == home && !taker->isGoalkeeper &&
-        taker->player->getId() != current)
-    {
-      switchTo(engine, taker->player->getId());
-    }
+    switchTo(engine, setPieceTaker(engine, home, current));
   }
   else if (engine.getState() == MatchState::PLAYING)
   {
@@ -550,22 +673,13 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
                        engine.getPossessionAttachment()->getId() == current;
   // Defending: an opponent has the ball. Otherwise the buttons attack (a
   // press before the ball arrives is a first-time finish or pass).
-  bool defending = false;
-  for (const MatchPlayer& player : engine.getPlayers())
-  {
-    if ((player.player != nullptr) &&
-        player.player == engine.getPossessionAttachment())
-    {
-      defending = player.isHomeTeam != home;
-    }
-  }
+  const bool defending = opponentHasBall(engine, home);
 
   // Manual switch: the next best candidate; repeated presses cycle.
   if (pressed[SWITCH] && !hasBall)
   {
-    const bool cycling = now - last_manual_seconds < MANUAL_CYCLE_SECONDS;
-    const PlayerID target =
-        engine.nextSwitchCandidate(home, current, cycling ? manual_skip : 0);
+    const PlayerID target = switchCandidate(
+        engine, home, current, now - last_manual_seconds, manual_skip);
     if (target != 0)
     {
       manual_skip = current;
@@ -574,35 +688,15 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
       current = target;
     }
   }
-  next_switch = engine.nextSwitchCandidate(
-      home, current,
-      now - last_manual_seconds < MANUAL_CYCLE_SECONDS ? manual_skip : 0);
+  next_switch = switchCandidate(engine, home, current,
+                                now - last_manual_seconds, manual_skip);
 
   // Buttons: one-shot actions, or a hold that fills the power bar and acts
   // on release.
-  const auto heldShare = [&]
-  {
-    return std::clamp(
-        static_cast<float>(engine.getSimulatedSteps() - charge_step) *
-            MatchTuning::Timing::FIXED_STEP_SECONDS / FULL_POWER_SECONDS,
-        0.0F, 1.0F);
-  };
-  const auto startCharge = [&](MatchInputAction action)
-  {
-    charging = action;
-    charge_step = engine.getSimulatedSteps();
-  };
   if (defending)
   {
     charging = MatchInputAction::NONE;
-    if (pressed[PASS])
-    {
-      pending = MatchInputAction::TACKLE;
-    }
-    else if (pressed[SHOOT])
-    {
-      pending = MatchInputAction::SLIDE_TACKLE;
-    }
+    pending = tackleFor(pressed[PASS], pressed[SHOOT], pending);
   }
   else
   {
@@ -611,37 +705,16 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
       pending = MatchInputAction::PASS;
       pending_power = 0.0F;
     }
-    if (pressed[SHOOT])
-    {
-      startCharge(MatchInputAction::SHOOT);
-    }
-    if (pressed[THROUGH])
-    {
-      startCharge(MatchInputAction::THROUGH_BALL);
-    }
-    if (pressed[LOB])
-    {
-      startCharge(MatchInputAction::LOFTED_PASS);
-    }
-    Control chargeControl = CONTROL_COUNT;
-    if (charging == MatchInputAction::SHOOT)
-    {
-      chargeControl = SHOOT;
-    }
-    else if (charging == MatchInputAction::THROUGH_BALL)
-    {
-      chargeControl = THROUGH;
-    }
-    else if (charging == MatchInputAction::LOFTED_PASS)
-    {
-      chargeControl = LOB;
-    }
-    if (chargeControl != CONTROL_COUNT &&
+    startCharges(engine, pressed[SHOOT], pressed[THROUGH], pressed[LOB],
+                 charging, charge_step);
+    if (const Control chargeControl =
+            chargeButton(charging, SHOOT, THROUGH, LOB, CONTROL_COUNT);
+        chargeControl != CONTROL_COUNT &&
         (released.at(chargeControl) || !held(chargeControl)))
     {
       pending = charging;
       // At least a sliver of power: a tap is a soft, deliberate ball.
-      pending_power = std::max(heldShare(), 0.05F);
+      pending_power = std::max(chargeShare(engine), 0.05F);
       charging = MatchInputAction::NONE;
     }
   }
@@ -654,23 +727,7 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
     return;
   }
   MatchPlayerInput input;
-  // Screen direction to pitch metres through the view's projection.
-  if (const float determinant =
-          (basis.lengthX * basis.widthY) - (basis.widthX * basis.lengthY);
-      !idle && std::abs(determinant) > 1e-6F)
-  {
-    const float alongX =
-        (stickX * basis.widthY - basis.widthX * stickY) / determinant;
-    const float alongY =
-        (basis.lengthX * stickY - stickX * basis.lengthY) / determinant;
-    const float length = std::hypot(alongX, alongY);
-    const float magnitude = std::min(1.0F, std::hypot(stickX, stickY));
-    if (length > 1e-6F)
-    {
-      input.moveX = quantize(alongX / length * magnitude);
-      input.moveY = quantize(alongY / length * magnitude);
-    }
-  }
+  applyStick(input, basis, stickX, stickY);
   input.sprint =
       held(SPRINT) || triggerHeld(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
   input.jockey =
@@ -683,8 +740,7 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
                       submitted.action == pending;
   if (!repeat)
   {
-    input.action = pending;
-    input.power = pending == MatchInputAction::NONE ? 0.0F : pending_power;
+    applyAction(input, pending, pending_power);
   }
   if (submitted_any && sameInput(input, submitted))
   {

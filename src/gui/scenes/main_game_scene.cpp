@@ -66,6 +66,76 @@ std::string ordinalPosition(size_t position)
   return fmt::sprintf(LOC("DASHBOARD_POSITION_VALUE"), position);
 }
 
+/** Income and expenses by category as bars. */
+template <typename Bars>
+void drawPeriodBars(const Bars& periodBars)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (periodBars.empty())
+  {
+    ImGui::TextColored(palette.faint, "%s", LOC("FINANCE_NO_TRANSACTIONS"));
+    return;
+  }
+  std::vector<UI::BarDatum> bars;
+  bars.reserve(periodBars.size());
+  for (const auto& bar : periodBars)
+    bars.emplace_back(
+        LOC(bar.label_key), static_cast<float>(std::llabs(bar.amount)),
+        bar.amount >= 0 ? palette.positive : palette.negative, bar.amount_text);
+  UI::barChart("fin_bars", bars, ImGui::GetContentRegionAvail().x,
+               130.0f * Theme::scale());
+}
+
+/** Balance trend above the ledger table. */
+template <typename Trend, typename Ledger>
+void drawLedger(const Trend& trend, const Ledger& ledger, float cardHeight)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (trend.size() >= 2)
+  {
+    UI::sparkline(
+        "fin_trend", trend,
+        ImVec2(ImGui::GetContentRegionAvail().x, 46.0f * Theme::scale()),
+        palette.info);
+    ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
+  }
+  if (ledger.empty())
+  {
+    ImGui::TextColored(palette.faint, "%s", LOC("FINANCE_NO_TRANSACTIONS"));
+  }
+  else if (ImGui::BeginTable(
+               "ledger", 3,
+               ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
+                   ImGuiTableFlags_SizingFixedFit |
+                   (cardHeight > 0.0f ? ImGuiTableFlags_ScrollY : 0)))
+  {
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn(LOC("FIXTURES_COL_DATE"));
+    ImGui::TableSetupColumn(LOC("FINANCE_COL_CATEGORY"),
+                            ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn(LOC("FINANCE_COL_AMOUNT"));
+    UI::staticHeadersRow();
+    ImGuiListClipper clipper;
+    clipper.Begin(static_cast<int>(ledger.size()));
+    while (clipper.Step())
+    {
+      for (int line = clipper.DisplayStart; line < clipper.DisplayEnd; ++line)
+      {
+        const auto& entry = ledger[static_cast<size_t>(line)];
+        ImGui::TableNextRow();
+        ImGui::TableNextColumn();
+        ImGui::TextColored(palette.muted, "%s", entry.date.c_str());
+        ImGui::TableNextColumn();
+        ImGui::TextUnformatted(LOC(entry.category_key));
+        ImGui::TableNextColumn();
+        UI::textRightColored(
+            entry.amount >= 0 ? palette.positive : palette.negative,
+            entry.amount_text.c_str());
+      }
+    }
+    ImGui::EndTable();
+  }
+}
 }  // namespace
 
 SceneID MainGameScene::getID() const { return SceneID::GAME_MENU; }
@@ -936,24 +1006,7 @@ void MainGameScene::renderFinances()
   if (UI::secondaryButton(periodToggle, ImVec2(0.0f, 0.0f),
                           UI::ButtonSize::COMPACT))
     finance_show_month = !finance_show_month;
-  if (const std::vector<FinanceBar>& periodBars =
-          finance_show_month ? cached_month_bars : cached_finance_bars;
-      periodBars.empty())
-  {
-    ImGui::TextColored(palette.faint, "%s", LOC("FINANCE_NO_TRANSACTIONS"));
-  }
-  else
-  {
-    std::vector<UI::BarDatum> bars;
-    bars.reserve(periodBars.size());
-    for (const FinanceBar& bar : periodBars)
-      bars.emplace_back(LOC(bar.label_key),
-                        static_cast<float>(std::llabs(bar.amount)),
-                        bar.amount >= 0 ? palette.positive : palette.negative,
-                        bar.amount_text);
-    UI::barChart("fin_bars", bars, ImGui::GetContentRegionAvail().x,
-                 130.0f * Theme::scale());
-  }
+  drawPeriodBars(finance_show_month ? cached_month_bars : cached_finance_bars);
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * Theme::scale()));
   UI::sectionLabel(LOC("FINANCE_BUDGET_ADJUST"));
   ImGui::PushTextWrapPos(0.0f);
@@ -994,50 +1047,7 @@ void MainGameScene::renderFinances()
   // Balance trend and the ledger itself.
   beginDashboardCard("fin_ledger", LOC("FINANCE_LEDGER"), rightWidth,
                      cardHeight);
-  if (cached_balance_trend.size() >= 2)
-  {
-    UI::sparkline(
-        "fin_trend", cached_balance_trend,
-        ImVec2(ImGui::GetContentRegionAvail().x, 46.0f * Theme::scale()),
-        palette.info);
-    ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
-  }
-  if (cached_ledger.empty())
-  {
-    ImGui::TextColored(palette.faint, "%s", LOC("FINANCE_NO_TRANSACTIONS"));
-  }
-  else if (ImGui::BeginTable(
-               "ledger", 3,
-               ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
-                   ImGuiTableFlags_SizingFixedFit |
-                   (cardHeight > 0.0f ? ImGuiTableFlags_ScrollY : 0)))
-  {
-    ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn(LOC("FIXTURES_COL_DATE"));
-    ImGui::TableSetupColumn(LOC("FINANCE_COL_CATEGORY"),
-                            ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableSetupColumn(LOC("FINANCE_COL_AMOUNT"));
-    UI::staticHeadersRow();
-    ImGuiListClipper clipper;
-    clipper.Begin(static_cast<int>(cached_ledger.size()));
-    while (clipper.Step())
-    {
-      for (int line = clipper.DisplayStart; line < clipper.DisplayEnd; ++line)
-      {
-        const LedgerRow& entry = cached_ledger[static_cast<size_t>(line)];
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::TextColored(palette.muted, "%s", entry.date.c_str());
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(LOC(entry.category_key));
-        ImGui::TableNextColumn();
-        UI::textRightColored(
-            entry.amount >= 0 ? palette.positive : palette.negative,
-            entry.amount_text.c_str());
-      }
-    }
-    ImGui::EndTable();
-  }
+  drawLedger(cached_balance_trend, cached_ledger, cardHeight);
   UI::endCard();
 }
 

@@ -84,13 +84,22 @@ std::optional<std::uint32_t> configuredMatchSeed()
 
 // The last chosen presentation and substitution policy carry over to the
 // next match this session.
-MatchViewMode lastViewMode = MatchViewMode::PITCH_2D;
-MatchCameraMode lastCameraMode = MatchCameraMode::BROADCAST;
-float lastPlaybackSpeed = MatchTuning::Playback::DEFAULT_SPEED;
-// Highlights at real time is the comfortable default; the full match stays
-// one click away.
-bool lastHighlightsOnly = true;
-bool lastSidePanelsHidden = false;
+struct ViewChoices
+{
+  MatchViewMode viewMode = MatchViewMode::PITCH_2D;
+  MatchCameraMode cameraMode = MatchCameraMode::BROADCAST;
+  float playbackSpeed = MatchTuning::Playback::DEFAULT_SPEED;
+  // Highlights at real time is the comfortable default; the full match stays
+  // one click away.
+  bool highlightsOnly = true;
+  bool sidePanelsHidden = false;
+};
+
+ViewChoices& lastChoices()
+{
+  static ViewChoices choices;
+  return choices;
+}
 
 /// FM_MATCH_VIEW=3d|2d forces the initial view (profiling, screenshots).
 std::optional<MatchViewMode> configuredMatchView()
@@ -425,6 +434,614 @@ const char* teamPhaseLabel(TeamPhase phase)
   return "Unknown";
 }
 #endif
+
+/** Deterministic per save and fixture (FM_MATCH_SEED overrides it), so a
+ * reloaded save replays the same match until a manual change is made. */
+std::uint32_t matchSeed(const GameController& controller, TeamID home,
+                        TeamID away, std::optional<MatchType> fixture)
+{
+  if (const auto configured = configuredMatchSeed(); configured.has_value())
+  {
+    return *configured;
+  }
+  const Match identity(home, away, controller.getCurrentDate(),
+                       fixture.value_or(MatchType::FRIENDLY));
+  return static_cast<std::uint32_t>(
+      mixHash(controller.getWorldSeed(), identity.getSeed()));
+}
+
+/** The medical staff's minute limits: the assistant follows them when he
+ * makes the managed side's changes. */
+void applyMedicalFlags(MatchEngine& engine, GameController& controller,
+                       std::optional<bool> managedIsHome, const Team& home,
+                       const Team& away)
+{
+  if (const Game* game = controller.getGame();
+      (game != nullptr) && managedIsHome.has_value())
+  {
+    for (const auto& [player, flags] : MatchdaySquad::medicalFlags(
+             game->getMedical(),
+             *managedIsHome ? home.getLineup() : away.getLineup()))
+    {
+      engine.setMedicalFlags(player, flags);
+    }
+  }
+}
+
+/** What a match key asks for. */
+enum class MatchCommand : std::uint8_t
+{
+  NONE,
+  SHOUT,
+  SUBSTITUTIONS,
+  TACTICS,
+  VIEW_TOGGLE,
+  CAMERA,
+  FOLLOW_BALL,
+  CAMERA_RESET,
+  PITCH_FOCUS,
+  BACK,
+  FULLSCREEN,
+  MUTE,
+  FASTER,
+  SLOWER,
+  PAUSE
+};
+
+struct MatchKeyAction
+{
+  MatchCommand command = MatchCommand::NONE;
+  MatchCameraMode camera = MatchCameraMode::BROADCAST;
+  std::size_t shout = 0;
+};
+
+/** The first binding matching the key, in order of precedence. */
+MatchKeyAction matchKeyAction(const Input::ActionRegistry& keys,
+                              const SDL_KeyboardEvent& key)
+{
+  namespace Ids = Input::Ids;
+  using enum MatchCommand;
+  for (std::size_t index = 0; index < Ids::SHOUT_COUNT; ++index)
+  {
+    if (keys.matches(Ids::shout(index), key))
+    {
+      return {.command = SHOUT, .shout = index};
+    }
+  }
+  // Substitutions and tactics open (and close) from the keyboard.
+  static constexpr std::array<std::pair<std::string_view, MatchKeyAction>, 18>
+      ACTIONS{{
+          {Ids::MATCH_SUBSTITUTIONS, {.command = SUBSTITUTIONS}},
+          {Ids::MATCH_TACTICS, {.command = TACTICS}},
+          {Ids::CAMERA_VIEW_TOGGLE, {.command = VIEW_TOGGLE}},
+          {Ids::CAMERA_BROADCAST,
+           {.command = CAMERA, .camera = MatchCameraMode::BROADCAST}},
+          {Ids::CAMERA_TACTICAL,
+           {.command = CAMERA, .camera = MatchCameraMode::TACTICAL}},
+          {Ids::CAMERA_END,
+           {.command = CAMERA, .camera = MatchCameraMode::END}},
+          {Ids::CAMERA_PLAYER,
+           {.command = CAMERA, .camera = MatchCameraMode::PLAYER_FOLLOW}},
+          {Ids::CAMERA_FREE,
+           {.command = CAMERA, .camera = MatchCameraMode::FREE}},
+          {Ids::CAMERA_DIRECTOR,
+           {.command = CAMERA, .camera = MatchCameraMode::DIRECTOR}},
+          {Ids::CAMERA_FOLLOW_BALL, {.command = FOLLOW_BALL}},
+          {Ids::CAMERA_RESET, {.command = CAMERA_RESET}},
+          {Ids::MATCH_PITCH_FOCUS, {.command = PITCH_FOCUS}},
+          {Ids::MATCH_BACK, {.command = BACK}},
+          {Ids::MATCH_FULLSCREEN, {.command = FULLSCREEN}},
+          {Ids::MATCH_MUTE, {.command = MUTE}},
+          {Ids::MATCH_FASTER, {.command = FASTER}},
+          {Ids::MATCH_SLOWER, {.command = SLOWER}},
+          {Ids::MATCH_PAUSE, {.command = PAUSE}},
+      }};
+  for (const auto& [id, action] : ACTIONS)
+  {
+    if (keys.matches(id, key))
+    {
+      return action;
+    }
+  }
+  return {};
+}
+
+/** Open popups (substitutions) take Esc themselves; then the analysis panel
+ * closes, then pitch focus ends. */
+template <typename LeaveFocus>
+void stepBack(MatchAnalysisPanel& panel, bool pitchFocus,
+              const LeaveFocus& leaveFocus)
+{
+  if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+  {
+    return;
+  }
+  if (panel.isOpen())
+  {
+    panel.close();
+  }
+  else if (pitchFocus)
+  {
+    leaveFocus();
+  }
+}
+
+/** Mute toggle, remembered like the other audio settings. */
+void toggleMute()
+{
+  Settings& settings = SettingsManager::instance()->get();
+  settings.audio_muted = !settings.audio_muted;
+  SettingsManager::instance()->save();
+}
+
+/** One step of the speed control (highlights keep their mode). */
+float steppedSpeed(float speed, bool faster)
+{
+  const auto& speeds = MatchSceneTuning::Controls::SPEED_STEPS;
+  const auto current = std::ranges::find(speeds, speed);
+  std::size_t index = current == speeds.end()
+                          ? 0
+                          : static_cast<std::size_t>(current - speeds.begin());
+  if (faster && index + 1 < speeds.size())
+  {
+    ++index;
+  }
+  if (!faster && index > 0)
+  {
+    --index;
+  }
+  return speeds[index];
+}
+
+/** Resume / pause, quick result, play and leave; finish at full time. */
+template <typename Finish, typename Quick, typename PlayButtons, typename Leave>
+void renderTransport(bool finished, bool& paused,
+                     const MatchPlayController& play, bool inSandbox,
+                     const ImVec2& pauseSize, const Finish& onFinish,
+                     const Quick& onQuickResult, const PlayButtons& playButtons,
+                     const Leave& onLeave)
+{
+  if (finished)
+  {
+    if (UI::primaryButton(LOC("MATCH_FINISH"), pauseSize))
+    {
+      onFinish();
+    }
+  }
+  else
+  {
+    if (paused ? UI::primaryButton(LOC("MATCH_RESUME"), pauseSize)
+               : ImGui::Button(LOC("MATCH_PAUSE"), pauseSize))
+    {
+      paused = !paused;
+    }
+    if (!play.isActive())
+    {
+      UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_QUICK_RESULT")));
+      if (ImGui::Button(LOC("MATCH_QUICK_RESULT")))
+      {
+        onQuickResult();
+      }
+      if (ImGui::IsItemHovered())
+      {
+        ImGui::SetTooltip("%s", LOC("MATCH_QUICK_RESULT_HINT"));
+      }
+    }
+    // Watch, Simulate (quick result) or Play.
+    playButtons();
+    // A sandbox match can be left at any time: nothing is recorded.
+    if (inSandbox && !play.isActive())
+    {
+      UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_SANDBOX_LEAVE")));
+      if (ImGui::Button(LOC("MATCH_SANDBOX_LEAVE")))
+      {
+        onLeave();
+      }
+    }
+  }
+}
+
+void toggleAnalysis(MatchAnalysisPanel& panel, GUIView* view,
+                    const MatchEngine& engine, TeamID home, TeamID away)
+{
+  if (panel.isOpen())
+  {
+    panel.close();
+  }
+  else
+  {
+    panel.openNow(view->getController(), engine, home, away);
+  }
+}
+
+/** Segmented speed control: real time up to 16x, or highlights only. A
+ * played match runs in real time. */
+template <typename OnSpeed, typename OnHighlights>
+void renderSpeedControl(const float& speed, const bool& highlights,
+                        const OnSpeed& onSpeed,
+                        const OnHighlights& onHighlights)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const auto& speeds = MatchSceneTuning::Controls::SPEED_STEPS;
+  std::array<std::array<char, 16>, speeds.size()> speedLabels{};
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const float gap = scaled(MatchSceneTuning::Controls::SPEED_BUTTON_GAP);
+  float segmentWidth = ImGui::CalcTextSize(LOC("MATCH_SPEED")).x +
+                       style.ItemSpacing.x +
+                       ImGui::CalcTextSize(LOC("MATCH_HIGHLIGHTS")).x +
+                       (2.0F * style.FramePadding.x) + gap;
+  for (std::size_t index = 0; index < speeds.size(); ++index)
+  {
+    formatBuffer(speedLabels[index], "{:g}x",
+                 static_cast<double>(speeds[index]));
+    segmentWidth += ImGui::CalcTextSize(speedLabels[index].data()).x +
+                    2.0F * style.FramePadding.x + gap;
+  }
+  UI::sameLineIfFits(segmentWidth);
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextColored(palette.muted, "%s", LOC("MATCH_SPEED"));
+  ImGui::SameLine();
+  ImGui::PushID("match_speed");
+  for (std::size_t index = 0; index < speeds.size(); ++index)
+  {
+    if (index > 0)
+    {
+      ImGui::SameLine(0.0F, gap);
+    }
+    const bool active = speed == speeds[index];
+    const ImVec2 speedSize(UI::buttonWidth(speedLabels[index].data()), 0.0F);
+    if (active ? UI::primaryButton(speedLabels[index].data(), speedSize)
+               : ImGui::Button(speedLabels[index].data(), speedSize))
+    {
+      onSpeed(speeds[index]);
+    }
+  }
+  ImGui::SameLine(0.0F, gap);
+  if (const ImVec2 highlightsSize(UI::buttonWidth(LOC("MATCH_HIGHLIGHTS")),
+                                  0.0F);
+      highlights ? UI::primaryButton(LOC("MATCH_HIGHLIGHTS"), highlightsSize)
+                 : ImGui::Button(LOC("MATCH_HIGHLIGHTS"), highlightsSize))
+  {
+    onHighlights(!highlights);
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("MATCH_HIGHLIGHTS_HINT"));
+  }
+  ImGui::PopID();
+}
+
+template <typename OnSubstitutions, typename OnTactics>
+void renderBenchButtons(const MatchEngine& engine,
+                        std::optional<bool> managedIsHome, bool finished,
+                        const OnSubstitutions& onSubstitutions,
+                        const OnTactics& onTactics)
+{
+  const int used = managedIsHome.has_value()
+                       ? engine.getSubstitutionsUsed(*managedIsHome)
+                       : 0;
+  // Fixed buffer: the HUD formats no heap strings per frame.
+  std::array<char, 96> subsLabel{};
+  formatBuffer(subsLabel, "{} {}/{}###match_substitutions",
+               LOC("SUBSTITUTION_TITLE"), used,
+               MatchChanges::maxSubstitutions(engine));
+  const float subsWidth =
+      scaled(MatchSceneTuning::Controls::SUBSTITUTION_BUTTON_WIDTH);
+  UI::sameLineIfFits(subsWidth);
+  ImGui::BeginDisabled(!managedIsHome.has_value() || finished);
+  if (ImGui::Button(subsLabel.data(), ImVec2(subsWidth, 0.0F)))
+  {
+    onSubstitutions();
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("MATCH_SUBSTITUTIONS_HINT"));
+  }
+  UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_TACTICS_TITLE")));
+  if (ImGui::Button(LOC("MATCH_TACTICS_TITLE")))
+  {
+    onTactics();
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("MATCH_TACTICS_HINT"));
+  }
+  ImGui::EndDisabled();
+}
+
+template <typename OnPolicyChanged>
+void renderAssistantPopup(GUIView* view, bool& substitutions,
+                          const OnPolicyChanged& onPolicyChanged)
+{
+  if (ImGui::BeginPopup("##assistant"))
+  {
+    if (ImGui::Checkbox(LOC("MATCH_ASSISTANT_SUBS"), &substitutions))
+    {
+      view->getController().setDutyOwner(
+          Duty::Substitutions,
+          substitutions ? DutyOwner::Assistant : DutyOwner::Manager);
+      onPolicyChanged();
+    }
+    if (ImGui::IsItemHovered())
+    {
+      ImGui::SetTooltip("%s", LOC("MATCH_ASSISTANT_SUBS_HINT"));
+    }
+    if (bool fixes = view->getController().getAssistantFixesLineup();
+        ImGui::Checkbox(LOC("MATCH_ASSISTANT_LINEUP"), &fixes))
+    {
+      view->getController().setAssistantFixesLineup(fixes);
+    }
+    if (ImGui::IsItemHovered())
+    {
+      ImGui::SetTooltip("%s", LOC("MATCH_ASSISTANT_LINEUP_HINT"));
+    }
+    ImGui::EndPopup();
+  }
+}
+
+void renderStatusLine(const std::string& preMatchNote,
+                      const std::string& substitutionStatus,
+                      const std::string& debugStatus, bool substitutionRefused)
+{
+  const Theme::Palette& palette = Theme::palette();
+  // Latest message: debug, then substitutions, then pre-match changes.
+  const bool refused = substitutionRefused && !substitutionStatus.empty();
+  const std::string* status = &preMatchNote;
+  if (!substitutionStatus.empty())
+  {
+    status = &substitutionStatus;
+  }
+  if (!debugStatus.empty())
+  {
+    status = &debugStatus;
+  }
+  ImVec4 statusColor = palette.positive;
+  if (refused || !debugStatus.empty())
+  {
+    statusColor = palette.warning;
+  }
+  else if (status == &preMatchNote)
+  {
+    statusColor = palette.info;
+  }
+  if (!status->empty())
+  {
+    UI::sameLineIfFits(ImGui::CalcTextSize(status->c_str()).x);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(statusColor, "%s", status->c_str());
+  }
+}
+
+/** Score bug: club codes, score, clock and the venue. */
+template <typename ColorOf, typename Clock>
+void drawScoreBug(const MatchEngine& engine, const ClubIdentity* homeIdentity,
+                  const ClubIdentity* awayIdentity, const std::string& homeName,
+                  const std::string& awayName, const ImVec4& muted,
+                  const ColorOf& colorOf, const Clock& clock)
+{
+  const auto code = [](const ClubIdentity* identity, const std::string& name)
+  {
+    return identity && !identity->short_name.empty()
+               ? identity->short_name.c_str()
+               : name.c_str();
+  };
+  const float swatch = scaled(MatchSceneTuning::Scoreboard::KIT_SWATCH_SIZE);
+  const auto teamChip = [&](bool home)
+  {
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float top = at.y + ((ImGui::GetFrameHeight() - swatch) * 0.5F);
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        ImVec2(at.x, top), ImVec2(at.x + swatch, top + swatch), colorOf(home),
+        scaled(2.0F));
+    ImGui::Dummy(ImVec2(swatch, ImGui::GetFrameHeight()));
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(home ? code(homeIdentity, homeName)
+                                : code(awayIdentity, awayName));
+    if (ImGui::IsItemHovered())
+    {
+      ImGui::SetTooltip("%s", home ? homeName.c_str() : awayName.c_str());
+    }
+  };
+  teamChip(true);
+  ImGui::SameLine();
+  std::array<char, 24> score{};
+  formatBuffer(score, "{} - {}", engine.getHomeScore(), engine.getAwayScore());
+  {
+    Theme::ScopedText heading(Theme::Text::TITLE);
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(score.data());
+  }
+  ImGui::SameLine();
+  teamChip(false);
+  ImGui::SameLine();
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextColored(ImVec4(1.0F, 0.84F, 0.3F, 1.0F), "%s", clock().c_str());
+  if ((homeIdentity != nullptr) && !homeIdentity->stadium_name.empty())
+  {
+    Theme::ScopedText caption(Theme::Text::CAPTION);
+    ImGui::TextColored(muted, "%s", homeIdentity->stadium_name.c_str());
+  }
+}
+
+template <typename OnSpeed, typename OnHighlights>
+void renderFocusSpeed(const MatchPlayController& play, const bool& highlights,
+                      const float& speed, float gap, const OnSpeed& onSpeed,
+                      const OnHighlights& onHighlights)
+{
+  ImGui::PushID("focus_speed");
+  const auto& speeds = MatchSceneTuning::Controls::SPEED_STEPS;
+  for (std::size_t index = 0; index < speeds.size() && !play.isActive();
+       ++index)
+  {
+    std::array<char, 16> label{};
+    formatBuffer(label, "{:g}x", static_cast<double>(speeds[index]));
+    ImGui::SameLine(0.0F, index == 0 ? -1.0F : gap);
+    const bool active = !highlights && speed == speeds[index];
+    if (active ? UI::primaryButton(label.data()) : ImGui::Button(label.data()))
+    {
+      onSpeed(speeds[index]);
+    }
+  }
+  if (!play.isActive())
+  {
+    ImGui::SameLine(0.0F, gap);
+    if (highlights ? UI::primaryButton(LOC("MATCH_HIGHLIGHTS"))
+                   : ImGui::Button(LOC("MATCH_HIGHLIGHTS")))
+    {
+      onHighlights(!highlights);
+    }
+  }
+  ImGui::PopID();
+}
+
+template <typename OnSubstitutions, typename OnTactics>
+void renderFocusDialogs(float gap, const OnSubstitutions& onSubstitutions,
+                        const OnTactics& onTactics)
+{
+  ImGui::SameLine();
+  if (ImGui::Button(LOC("SUBSTITUTION_TITLE")))
+  {
+    onSubstitutions();
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("MATCH_SUBSTITUTIONS_HINT"));
+  }
+  ImGui::SameLine(0.0F, gap);
+  if (ImGui::Button(LOC("MATCH_TACTICS_TITLE")))
+  {
+    onTactics();
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("MATCH_TACTICS_HINT"));
+  }
+}
+
+template <typename OnCamera, typename OnFollow>
+void renderFocusCamera(const MatchPlayController& play,
+                       const MatchCameraMode& cameraMode,
+                       const bool& followBall, bool& cameraReset,
+                       const OnCamera& onCamera, const OnFollow& onFollow)
+{
+  const std::array<std::pair<MatchCameraMode, const char*>, 7> cameras{{
+      {MatchCameraMode::BROADCAST, LOC("MATCH_CAMERA_BROADCAST")},
+      {MatchCameraMode::TACTICAL, LOC("MATCH_CAMERA_TACTICAL")},
+      {MatchCameraMode::END, LOC("MATCH_CAMERA_END")},
+      {MatchCameraMode::PLAYER_FOLLOW, LOC("MATCH_CAMERA_FOLLOW")},
+      {MatchCameraMode::FREE, LOC("MATCH_CAMERA_FREE")},
+      {MatchCameraMode::DIRECTOR, LOC("MATCH_CAMERA_DIRECTOR")},
+      {MatchCameraMode::PLAY, LOC("MATCH_CAMERA_PLAY")},
+  }};
+  const char* current = cameras[0].second;
+  float comboWidth = 0.0F;
+  for (const auto& [mode, label] : cameras)
+  {
+    if (mode == MatchCameraMode::PLAY && !play.isActive())
+    {
+      continue;
+    }
+    if (mode == cameraMode)
+    {
+      current = label;
+    }
+    comboWidth = std::max(comboWidth, ImGui::CalcTextSize(label).x);
+  }
+  ImGui::SameLine();
+  ImGui::SetNextItemWidth(comboWidth + ImGui::GetFrameHeight() +
+                          (2.0F * ImGui::GetStyle().FramePadding.x));
+  if (ImGui::BeginCombo("##focus_camera", current))
+  {
+    for (const auto& [mode, label] : cameras)
+    {
+      if ((mode != MatchCameraMode::PLAY || play.isActive()) &&
+          ImGui::Selectable(label, mode == cameraMode))
+      {
+        onCamera(mode);
+      }
+    }
+    ImGui::EndCombo();
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", cameraHelpText().c_str());
+  }
+  if (cameraMode == MatchCameraMode::FREE)
+  {
+    ImGui::SameLine();
+    if (bool follow = followBall;
+        ImGui::Checkbox(LOC("MATCH_FOLLOW_BALL"), &follow))
+    {
+      onFollow(follow);
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(LOC("MATCH_CAMERA_RESET")))
+    {
+      cameraReset = true;
+    }
+  }
+}
+
+/** Latest key moments, bottom left, newest last. */
+template <typename Events>
+void drawEventTicker(const Events& events, const ImVec2& origin,
+                     const ImVec2& size, float margin, ImGuiChildFlags chip,
+                     ImGuiWindowFlags chipWindow, const ImVec4& text,
+                     const ImVec4& muted)
+{
+  constexpr std::size_t TICKER_ROWS = 3;
+  constexpr std::size_t TICKER_SCAN = 96;
+  std::array<std::size_t, TICKER_ROWS> latest{};
+  std::size_t found = 0;
+  for (std::size_t scanned = 0; scanned < std::min(events.size(), TICKER_SCAN);
+       ++scanned)
+  {
+    const std::size_t index = events.size() - 1 - scanned;
+    if (!isKeyEvent(events[index].type))
+    {
+      continue;
+    }
+    latest[found] = index;
+    ++found;
+    if (found == TICKER_ROWS)
+    {
+      break;
+    }
+  }
+  if (found > 0)
+  {
+    const float rowHeight = ImGui::GetTextLineHeightWithSpacing();
+    const float height = (static_cast<float>(found) * rowHeight) +
+                         (2.0F * ImGui::GetStyle().WindowPadding.y);
+    ImGui::SetCursorScreenPos(
+        ImVec2(origin.x + margin, origin.y + size.y - margin - height));
+    if (ImGui::BeginChild("##focus_ticker", ImVec2(0.0F, 0.0F), chip,
+                          chipWindow))
+    {
+      const float iconSize = scaled(MatchSceneTuning::Panel::EVENT_ICON_SIZE);
+      for (std::size_t row = found; row-- > 0;)
+      {
+        const MatchEvent& event = events[latest[row]];
+        const std::string minute = MatchClock::minuteLabel(
+            event.timeMinute, event.period, event.addedMinute > 0.0F);
+        ImGui::TextColored(muted, "%s", minute.c_str());
+        ImGui::SameLine(scaled(MatchSceneTuning::Panel::MINUTE_COLUMN_WIDTH));
+        const ImVec2 iconOrigin = ImGui::GetCursorScreenPos();
+        drawEventIcon(
+            ImGui::GetWindowDrawList(),
+            ImVec2(iconOrigin.x + (iconSize * 0.5F),
+                   iconOrigin.y + (ImGui::GetTextLineHeight() * 0.5F)),
+            iconSize, event.type);
+        ImGui::Dummy(ImVec2(iconSize, ImGui::GetTextLineHeight()));
+        ImGui::SameLine();
+        ImGui::TextColored(row == 0 ? text : muted, "%s",
+                           event.description.c_str());
+      }
+    }
+    ImGui::EndChild();
+  }
+}
 }  // namespace
 
 MatchScene::MatchScene(GUIView* guiView_ptr, uint16_t home_id, uint16_t away_id)
@@ -490,11 +1107,11 @@ void MatchScene::onEnter()
     renderer_3d = std::make_unique<MatchRenderer3D>();
     if (const auto view = configuredMatchView())
     {
-      lastViewMode = *view;
+      lastChoices().viewMode = *view;
     }
-    view_mode = lastViewMode;
-    camera_mode = lastCameraMode;
-    side_panels_hidden = lastSidePanelsHidden;
+    view_mode = lastChoices().viewMode;
+    camera_mode = lastChoices().cameraMode;
+    side_panels_hidden = lastChoices().sidePanelsHidden;
 
     refreshLineupProblems();
     if (!lineup_problems.empty() && controller.getAssistantFixesLineup())
@@ -645,21 +1262,8 @@ void MatchScene::startMatch()
   }
   else
   {
-    // Deterministic per save and fixture (FM_MATCH_SEED overrides it), so a
-    // reloaded save replays the same match until a manual change is made.
-    std::uint32_t seed = 0;
-    if (const auto configured = configuredMatchSeed(); configured.has_value())
-    {
-      seed = *configured;
-    }
-    else
-    {
-      const Match identity(home_team_id, away_team_id,
-                           controller.getCurrentDate(),
-                           fixture_type.value_or(MatchType::FRIENDLY));
-      seed = static_cast<std::uint32_t>(
-          mixHash(controller.getWorldSeed(), identity.getSeed()));
-    }
+    const std::uint32_t seed =
+        matchSeed(controller, home_team_id, away_team_id, fixture_type);
     // A computer-run opponent leaves out whoever is not on its list.
     const auto registered = [&](TeamID team_id, bool home)
     {
@@ -690,18 +1294,8 @@ void MatchScene::startMatch()
     // Fatigue carried over from recent matches and training.
     MatchdaySquad::carryCondition(*engine, home_lineup);
     MatchdaySquad::carryCondition(*engine, away_lineup);
-    // The medical staff's minute limits: the assistant follows them when he
-    // makes the managed side's changes.
-    if (const Game* game = controller.getGame();
-        (game != nullptr) && managed_is_home.has_value())
-    {
-      for (const auto& [player, flags] : MatchdaySquad::medicalFlags(
-               game->getMedical(), *managed_is_home ? home_team.getLineup()
-                                                    : away_team.getLineup()))
-      {
-        engine->setMedicalFlags(player, flags);
-      }
-    }
+    applyMedicalFlags(*engine, controller, managed_is_home, home_team,
+                      away_team);
     engine->setTacticalFamiliarity(
         true, controller.getTacticalFamiliarity(home_team_id));
     engine->setTacticalFamiliarity(
@@ -722,8 +1316,8 @@ void MatchScene::startMatch()
     tactics_panel.reset(*managed_is_home ? home_team.getStrategy()
                                          : away_team.getStrategy());
   }
-  setPlaybackSpeed(lastPlaybackSpeed);
-  setHighlightsOnly(lastHighlightsOnly);
+  setPlaybackSpeed(lastChoices().playbackSpeed);
+  setHighlightsOnly(lastChoices().highlightsOnly);
   if (!audio)
   {
     audio = std::make_unique<MatchAudio>();
@@ -738,7 +1332,7 @@ void MatchScene::startMatch()
 void MatchScene::setPlaybackSpeed(float speed)
 {
   match_speed = speed;
-  lastPlaybackSpeed = speed;
+  lastChoices().playbackSpeed = speed;
   if (engine)
   {
     engine->setPlaybackSpeed(speed);
@@ -749,7 +1343,7 @@ void MatchScene::setPlaybackSpeed(float speed)
 void MatchScene::setHighlightsOnly(bool enabled)
 {
   highlights_only = enabled;
-  lastHighlightsOnly = enabled;
+  lastChoices().highlightsOnly = enabled;
   if (engine)
   {
     engine->setPlaybackMode(enabled ? MatchPlaybackMode::HIGHLIGHTS
@@ -1087,13 +1681,13 @@ void MatchScene::pauseAtBreak()
 void MatchScene::setViewMode(MatchViewMode mode)
 {
   view_mode = mode;
-  lastViewMode = mode;
+  lastChoices().viewMode = mode;
 }
 
 void MatchScene::setCameraMode(MatchCameraMode mode)
 {
   camera_mode = mode;
-  lastCameraMode = mode;
+  lastChoices().cameraMode = mode;
   // A preset ends ball following, so the next drag starts from its pose.
   if (mode != MatchCameraMode::FREE)
   {
@@ -1107,7 +1701,7 @@ void MatchScene::setPitchFocus(bool enabled) { pitch_focus = enabled; }
 void MatchScene::setSidePanelsHidden(bool hidden)
 {
   side_panels_hidden = hidden;
-  lastSidePanelsHidden = hidden;
+  lastChoices().sidePanelsHidden = hidden;
 }
 
 void MatchScene::takeFreeCamera()
@@ -1142,6 +1736,7 @@ void MatchScene::toggleWindowFullscreen()
 void MatchScene::handleEvent(const SDL_Event& event)
 {
   using enum MatchViewMode;
+  using enum MatchCommand;
   // Key releases always reach the play controls so nothing sticks. While the
   // user is in control the PLAY actions drive the pitch and the manager's
   // MATCH keys are not listened to (the pause menu has those functions); a
@@ -1155,129 +1750,58 @@ void MatchScene::handleEvent(const SDL_Event& event)
   {
     return;
   }
-  if (!event.key.repeat && !ImGui::GetIO().WantTextInput)
+  const bool listening = !event.key.repeat && !ImGui::GetIO().WantTextInput;
+  const MatchKeyAction action =
+      listening ? matchKeyAction(Input::registry(), event.key)
+                : MatchKeyAction{};
+  switch (action.command)
   {
-    namespace Ids = Input::Ids;
-    const Input::ActionRegistry& keys = Input::registry();
-    const SDL_KeyboardEvent& key = event.key;
-    for (std::size_t index = 0; index < Ids::SHOUT_COUNT; ++index)
-    {
-      if (!keys.matches(Ids::shout(index), key))
-      {
-        continue;
-      }
+    case SHOUT:
       if (const auto context = touchline(); context && !match_finished)
       {
-        MatchShoutsBar::shout(*context, index);
+        MatchShoutsBar::shout(*context, action.shout);
       }
       return;
-    }
-    // Substitutions and tactics open (and close) from the keyboard.
-    if (keys.matches(Ids::MATCH_SUBSTITUTIONS, key))
-    {
+    case SUBSTITUTIONS:
       showSubstitutions(!show_substitutions);
       return;
-    }
-    if (keys.matches(Ids::MATCH_TACTICS, key))
-    {
+    case TACTICS:
       showTactics(!show_tactics);
       return;
-    }
-    if (keys.matches(Ids::CAMERA_VIEW_TOGGLE, key))
-    {
+    case VIEW_TOGGLE:
       setViewMode(view_mode == PITCH_2D ? BROADCAST_3D : PITCH_2D);
       return;
-    }
-    static constexpr std::array<std::pair<std::string_view, MatchCameraMode>, 6>
-        CAMERAS{{{Ids::CAMERA_BROADCAST, MatchCameraMode::BROADCAST},
-                 {Ids::CAMERA_TACTICAL, MatchCameraMode::TACTICAL},
-                 {Ids::CAMERA_END, MatchCameraMode::END},
-                 {Ids::CAMERA_PLAYER, MatchCameraMode::PLAYER_FOLLOW},
-                 {Ids::CAMERA_FREE, MatchCameraMode::FREE},
-                 {Ids::CAMERA_DIRECTOR, MatchCameraMode::DIRECTOR}}};
-    for (const auto& [id, mode] : CAMERAS)
-    {
-      if (!keys.matches(id, key))
-      {
-        continue;
-      }
-      setCameraMode(mode);
+    case CAMERA:
+      setCameraMode(action.camera);
       return;
-    }
-    if (keys.matches(Ids::CAMERA_FOLLOW_BALL, key))
-    {
+    case FOLLOW_BALL:
       setFreeFollowBall(!free_follow_ball ||
                         camera_mode != MatchCameraMode::FREE);
       return;
-    }
-    if (keys.matches(Ids::CAMERA_RESET, key))
-    {
+    case CAMERA_RESET:
       if (view_mode == BROADCAST_3D)
       {
         takeFreeCamera();
         pending_camera_input.reset = true;
       }
       return;
-    }
-    if (keys.matches(Ids::MATCH_PITCH_FOCUS, key))
-    {
+    case PITCH_FOCUS:
       setPitchFocus(!pitch_focus);
       return;
-    }
-    if (keys.matches(Ids::MATCH_BACK, key))
-    {
-      // Open popups (substitutions) take Esc themselves; then the
-      // analysis panel closes, then pitch focus ends.
-      if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
-      {
-        return;
-      }
-      if (analysis_panel.isOpen())
-      {
-        analysis_panel.close();
-      }
-      else if (pitch_focus)
-      {
-        setPitchFocus(false);
-      }
+    case BACK:
+      stepBack(analysis_panel, pitch_focus, [this] { setPitchFocus(false); });
       return;
-    }
-    if (keys.matches(Ids::MATCH_FULLSCREEN, key))
-    {
+    case FULLSCREEN:
       toggleWindowFullscreen();
       return;
-    }
-    if (keys.matches(Ids::MATCH_MUTE, key))
-    {
-      // Mute toggle, remembered like the other audio settings.
-      Settings& settings = SettingsManager::instance()->get();
-      settings.audio_muted = !settings.audio_muted;
-      SettingsManager::instance()->save();
+    case MUTE:
+      toggleMute();
       return;
-    }
-    if (const bool faster = keys.matches(Ids::MATCH_FASTER, key);
-        faster || keys.matches(Ids::MATCH_SLOWER, key))
-    {
-      // One step of the speed control (highlights keep their mode).
-      const auto& speeds = MatchSceneTuning::Controls::SPEED_STEPS;
-      const auto current = std::ranges::find(speeds, match_speed);
-      std::size_t index =
-          current == speeds.end()
-              ? 0
-              : static_cast<std::size_t>(current - speeds.begin());
-      if (faster && index + 1 < speeds.size())
-      {
-        ++index;
-      }
-      if (!faster && index > 0)
-      {
-        --index;
-      }
-      setPlaybackSpeed(speeds[index]);
+    case FASTER:
+    case SLOWER:
+      setPlaybackSpeed(steppedSpeed(match_speed, action.command == FASTER));
       return;
-    }
-    if (keys.matches(Ids::MATCH_PAUSE, key))
-    {
+    case PAUSE:
       // Space belongs to the matchday dialogs while one is open.
       if (engine && !match_finished && !show_substitutions && !show_tactics)
       {
@@ -1285,7 +1809,8 @@ void MatchScene::handleEvent(const SDL_Event& event)
         paused_for_dialog = false;
       }
       return;
-    }
+    case NONE:
+      break;
   }
 #ifdef DEBUG
   if (event.key.key == SDLK_F10)
@@ -1850,47 +2375,12 @@ void MatchScene::renderTimeline()
 void MatchScene::renderControls()
 {
   using enum MatchViewMode;
-  const Theme::Palette& palette = Theme::palette();
   const ImVec2 pauseSize(scaled(MatchSceneTuning::Controls::PAUSE_BUTTON_WIDTH),
                          0.0F);
-  if (match_finished)
-  {
-    if (UI::primaryButton(LOC("MATCH_FINISH"), pauseSize))
-    {
-      finishMatch();
-    }
-  }
-  else
-  {
-    if (is_paused ? UI::primaryButton(LOC("MATCH_RESUME"), pauseSize)
-                  : ImGui::Button(LOC("MATCH_PAUSE"), pauseSize))
-    {
-      is_paused = !is_paused;
-    }
-    if (!play.isActive())
-    {
-      UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_QUICK_RESULT")));
-      if (ImGui::Button(LOC("MATCH_QUICK_RESULT")))
-      {
-        quickResult();
-      }
-      if (ImGui::IsItemHovered())
-      {
-        ImGui::SetTooltip("%s", LOC("MATCH_QUICK_RESULT_HINT"));
-      }
-    }
-    // Watch, Simulate (quick result) or Play.
-    renderPlayButtons();
-    // A sandbox match can be left at any time: nothing is recorded.
-    if (sandbox && !play.isActive())
-    {
-      UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_SANDBOX_LEAVE")));
-      if (ImGui::Button(LOC("MATCH_SANDBOX_LEAVE")))
-      {
-        guiView->popScene();
-      }
-    }
-  }
+  renderTransport(
+      match_finished, is_paused, play, sandbox.has_value(), pauseSize,
+      [this] { finishMatch(); }, [this] { quickResult(); },
+      [this] { renderPlayButtons(); }, [this] { guiView->popScene(); });
   if (sandbox && sandbox->on_controls && !quick_result.valid())
   {
     sandbox->on_controls();
@@ -1901,102 +2391,22 @@ void MatchScene::renderControls()
     // Toggles the analysis panel (it never covers these controls).
     if (UI::toggleButton(LOC("MATCH_ANALYSIS"), analysis_panel.isOpen()))
     {
-      if (analysis_panel.isOpen())
-      {
-        analysis_panel.close();
-      }
-      else
-      {
-        analysis_panel.openNow(guiView->getController(), *engine, home_team_id,
-                               away_team_id);
-      }
+      toggleAnalysis(analysis_panel, guiView, *engine, home_team_id,
+                     away_team_id);
     }
   }
 
-  // Segmented speed control: real time up to 16x, or highlights only. A
-  // played match runs in real time.
-  const auto& speeds = MatchSceneTuning::Controls::SPEED_STEPS;
   if (!play.isActive())
   {
-    std::array<std::array<char, 16>, speeds.size()> speedLabels{};
-    const ImGuiStyle& style = ImGui::GetStyle();
-    const float gap = scaled(MatchSceneTuning::Controls::SPEED_BUTTON_GAP);
-    float segmentWidth = ImGui::CalcTextSize(LOC("MATCH_SPEED")).x +
-                         style.ItemSpacing.x +
-                         ImGui::CalcTextSize(LOC("MATCH_HIGHLIGHTS")).x +
-                         (2.0F * style.FramePadding.x) + gap;
-    for (std::size_t index = 0; index < speeds.size(); ++index)
-    {
-      formatBuffer(speedLabels[index], "{:g}x",
-                   static_cast<double>(speeds[index]));
-      segmentWidth += ImGui::CalcTextSize(speedLabels[index].data()).x +
-                      2.0F * style.FramePadding.x + gap;
-    }
-    UI::sameLineIfFits(segmentWidth);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(palette.muted, "%s", LOC("MATCH_SPEED"));
-    ImGui::SameLine();
-    ImGui::PushID("match_speed");
-    for (std::size_t index = 0; index < speeds.size(); ++index)
-    {
-      if (index > 0)
-      {
-        ImGui::SameLine(0.0F, gap);
-      }
-      const bool active = match_speed == speeds[index];
-      const ImVec2 speedSize(UI::buttonWidth(speedLabels[index].data()), 0.0F);
-      if (active ? UI::primaryButton(speedLabels[index].data(), speedSize)
-                 : ImGui::Button(speedLabels[index].data(), speedSize))
-      {
-        setPlaybackSpeed(speeds[index]);
-      }
-    }
-    ImGui::SameLine(0.0F, gap);
-    if (const ImVec2 highlightsSize(UI::buttonWidth(LOC("MATCH_HIGHLIGHTS")),
-                                    0.0F);
-        highlights_only
-            ? UI::primaryButton(LOC("MATCH_HIGHLIGHTS"), highlightsSize)
-            : ImGui::Button(LOC("MATCH_HIGHLIGHTS"), highlightsSize))
-    {
-      setHighlightsOnly(!highlights_only);
-    }
-    if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%s", LOC("MATCH_HIGHLIGHTS_HINT"));
-    }
-    ImGui::PopID();
+    renderSpeedControl(
+        match_speed, highlights_only,
+        [this](float speed) { setPlaybackSpeed(speed); },
+        [this](bool enabled) { setHighlightsOnly(enabled); });
   }
 
-  const int used = managed_is_home.has_value()
-                       ? engine->getSubstitutionsUsed(*managed_is_home)
-                       : 0;
-  // Fixed buffer: the HUD formats no heap strings per frame.
-  std::array<char, 96> subsLabel{};
-  formatBuffer(subsLabel, "{} {}/{}###match_substitutions",
-               LOC("SUBSTITUTION_TITLE"), used,
-               MatchChanges::maxSubstitutions(*engine));
-  const float subsWidth =
-      scaled(MatchSceneTuning::Controls::SUBSTITUTION_BUTTON_WIDTH);
-  UI::sameLineIfFits(subsWidth);
-  ImGui::BeginDisabled(!managed_is_home.has_value() || match_finished);
-  if (ImGui::Button(subsLabel.data(), ImVec2(subsWidth, 0.0F)))
-  {
-    showSubstitutions(true);
-  }
-  if (ImGui::IsItemHovered())
-  {
-    ImGui::SetTooltip("%s", LOC("MATCH_SUBSTITUTIONS_HINT"));
-  }
-  UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_TACTICS_TITLE")));
-  if (ImGui::Button(LOC("MATCH_TACTICS_TITLE")))
-  {
-    showTactics(true);
-  }
-  if (ImGui::IsItemHovered())
-  {
-    ImGui::SetTooltip("%s", LOC("MATCH_TACTICS_HINT"));
-  }
-  ImGui::EndDisabled();
+  renderBenchButtons(
+      *engine, managed_is_home, match_finished,
+      [this] { showSubstitutions(true); }, [this] { showTactics(true); });
 
   const float viewWidth = scaled(MatchSceneTuning::Controls::VIEW_BUTTON_WIDTH);
   UI::sameLineIfFits(viewWidth);
@@ -2015,57 +2425,11 @@ void MatchScene::renderControls()
     ImGui::OpenPopup("##assistant");
   }
   ImGui::EndDisabled();
-  if (ImGui::BeginPopup("##assistant"))
-  {
-    if (ImGui::Checkbox(LOC("MATCH_ASSISTANT_SUBS"), &assistant_substitutions))
-    {
-      guiView->getController().setDutyOwner(
-          Duty::Substitutions,
-          assistant_substitutions ? DutyOwner::Assistant : DutyOwner::Manager);
-      applySubstitutionPolicy();
-    }
-    if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%s", LOC("MATCH_ASSISTANT_SUBS_HINT"));
-    }
-    if (bool fixes = guiView->getController().getAssistantFixesLineup();
-        ImGui::Checkbox(LOC("MATCH_ASSISTANT_LINEUP"), &fixes))
-    {
-      guiView->getController().setAssistantFixesLineup(fixes);
-    }
-    if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%s", LOC("MATCH_ASSISTANT_LINEUP_HINT"));
-    }
-    ImGui::EndPopup();
-  }
+  renderAssistantPopup(guiView, assistant_substitutions,
+                       [this] { applySubstitutionPolicy(); });
 
-  // Latest message: debug, then substitutions, then pre-match changes.
-  const bool refused = substitution_refused && !substitution_status.empty();
-  const std::string* status = &pre_match_note;
-  if (!substitution_status.empty())
-  {
-    status = &substitution_status;
-  }
-  if (!debug_status.empty())
-  {
-    status = &debug_status;
-  }
-  ImVec4 statusColor = palette.positive;
-  if (refused || !debug_status.empty())
-  {
-    statusColor = palette.warning;
-  }
-  else if (status == &pre_match_note)
-  {
-    statusColor = palette.info;
-  }
-  if (!status->empty())
-  {
-    UI::sameLineIfFits(ImGui::CalcTextSize(status->c_str()).x);
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(statusColor, "%s", status->c_str());
-  }
+  renderStatusLine(pre_match_note, substitution_status, debug_status,
+                   substitution_refused);
 }
 
 void MatchScene::renderViewControls()
@@ -2451,57 +2815,15 @@ void MatchScene::renderFocusHud(ImVec2 origin, ImVec2 size)
   const ImGuiWindowFlags chipWindow =
       ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings;
 
-  // Score bug, top left: club codes, score, clock and the venue.
   const ClubIdentity* homeIdentity = findClubIdentity(home_team_id);
   const ClubIdentity* awayIdentity = findClubIdentity(away_team_id);
-  const auto code = [](const ClubIdentity* identity, const std::string& name)
-  {
-    return identity && !identity->short_name.empty()
-               ? identity->short_name.c_str()
-               : name.c_str();
-  };
   ImGui::SetCursorScreenPos(ImVec2(origin.x + margin, origin.y + margin));
   if (ImGui::BeginChild("##focus_score", ImVec2(0.0F, 0.0F), chip, chipWindow))
   {
-    const float swatch = scaled(MatchSceneTuning::Scoreboard::KIT_SWATCH_SIZE);
-    const auto teamChip = [&](bool home)
-    {
-      const ImVec2 at = ImGui::GetCursorScreenPos();
-      const float top = at.y + ((ImGui::GetFrameHeight() - swatch) * 0.5F);
-      ImGui::GetWindowDrawList()->AddRectFilled(
-          ImVec2(at.x, top), ImVec2(at.x + swatch, top + swatch),
-          teamColor(home), scaled(2.0F));
-      ImGui::Dummy(ImVec2(swatch, ImGui::GetFrameHeight()));
-      ImGui::SameLine();
-      ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted(home ? code(homeIdentity, home_name)
-                                  : code(awayIdentity, away_name));
-      if (ImGui::IsItemHovered())
-      {
-        ImGui::SetTooltip("%s", home ? home_name.c_str() : away_name.c_str());
-      }
-    };
-    teamChip(true);
-    ImGui::SameLine();
-    std::array<char, 24> score{};
-    formatBuffer(score, "{} - {}", engine->getHomeScore(),
-                 engine->getAwayScore());
-    {
-      Theme::ScopedText heading(Theme::Text::TITLE);
-      ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted(score.data());
-    }
-    ImGui::SameLine();
-    teamChip(false);
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImVec4(1.0F, 0.84F, 0.3F, 1.0F), "%s",
-                       clockText().c_str());
-    if ((homeIdentity != nullptr) && !homeIdentity->stadium_name.empty())
-    {
-      Theme::ScopedText caption(Theme::Text::CAPTION);
-      ImGui::TextColored(muted, "%s", homeIdentity->stadium_name.c_str());
-    }
+    drawScoreBug(
+        *engine, homeIdentity, awayIdentity, home_name, away_name, muted,
+        [this](bool home) { return teamColor(home); },
+        [this] { return clockText(); });
   }
   ImGui::EndChild();
   const ImVec2 scoreSize = ImGui::GetItemRectSize();
@@ -2534,115 +2856,30 @@ void MatchScene::renderFocusHud(ImVec2 origin, ImVec2 size)
     {
       is_paused = !is_paused;
     }
-    ImGui::PushID("focus_speed");
-    const auto& speeds = MatchSceneTuning::Controls::SPEED_STEPS;
-    for (std::size_t index = 0; index < speeds.size() && !play.isActive();
-         ++index)
-    {
-      std::array<char, 16> label{};
-      formatBuffer(label, "{:g}x", static_cast<double>(speeds[index]));
-      ImGui::SameLine(0.0F, index == 0 ? -1.0F : gap);
-      const bool active = !highlights_only && match_speed == speeds[index];
-      if (active ? UI::primaryButton(label.data())
-                 : ImGui::Button(label.data()))
-      {
-        setHighlightsOnly(false);
-        setPlaybackSpeed(speeds[index]);
-      }
-    }
-    if (!play.isActive())
-    {
-      ImGui::SameLine(0.0F, gap);
-      if (highlights_only ? UI::primaryButton(LOC("MATCH_HIGHLIGHTS"))
-                          : ImGui::Button(LOC("MATCH_HIGHLIGHTS")))
-      {
-        setHighlightsOnly(!highlights_only);
-      }
-    }
-    ImGui::PopID();
+    renderFocusSpeed(
+        play, highlights_only, match_speed, gap,
+        [this](float speed)
+        {
+          setHighlightsOnly(false);
+          setPlaybackSpeed(speed);
+        },
+        [this](bool enabled) { setHighlightsOnly(enabled); });
     renderPlayButtons();
 
     // The matchday dialogs work over the focus view too.
     if (managed_is_home.has_value() && !match_finished)
     {
-      ImGui::SameLine();
-      if (ImGui::Button(LOC("SUBSTITUTION_TITLE")))
-      {
-        showSubstitutions(true);
-      }
-      if (ImGui::IsItemHovered())
-      {
-        ImGui::SetTooltip("%s", LOC("MATCH_SUBSTITUTIONS_HINT"));
-      }
-      ImGui::SameLine(0.0F, gap);
-      if (ImGui::Button(LOC("MATCH_TACTICS_TITLE")))
-      {
-        showTactics(true);
-      }
-      if (ImGui::IsItemHovered())
-      {
-        ImGui::SetTooltip("%s", LOC("MATCH_TACTICS_HINT"));
-      }
+      renderFocusDialogs(
+          gap, [this] { showSubstitutions(true); },
+          [this] { showTactics(true); });
     }
 
     if (view_mode == MatchViewMode::BROADCAST_3D)
     {
-      const std::array<std::pair<MatchCameraMode, const char*>, 7> cameras{{
-          {MatchCameraMode::BROADCAST, LOC("MATCH_CAMERA_BROADCAST")},
-          {MatchCameraMode::TACTICAL, LOC("MATCH_CAMERA_TACTICAL")},
-          {MatchCameraMode::END, LOC("MATCH_CAMERA_END")},
-          {MatchCameraMode::PLAYER_FOLLOW, LOC("MATCH_CAMERA_FOLLOW")},
-          {MatchCameraMode::FREE, LOC("MATCH_CAMERA_FREE")},
-          {MatchCameraMode::DIRECTOR, LOC("MATCH_CAMERA_DIRECTOR")},
-          {MatchCameraMode::PLAY, LOC("MATCH_CAMERA_PLAY")},
-      }};
-      const char* current = cameras[0].second;
-      float comboWidth = 0.0F;
-      for (const auto& [mode, label] : cameras)
-      {
-        if (mode == MatchCameraMode::PLAY && !play.isActive())
-        {
-          continue;
-        }
-        if (mode == camera_mode)
-        {
-          current = label;
-        }
-        comboWidth = std::max(comboWidth, ImGui::CalcTextSize(label).x);
-      }
-      ImGui::SameLine();
-      ImGui::SetNextItemWidth(comboWidth + ImGui::GetFrameHeight() +
-                              (2.0F * ImGui::GetStyle().FramePadding.x));
-      if (ImGui::BeginCombo("##focus_camera", current))
-      {
-        for (const auto& [mode, label] : cameras)
-        {
-          if ((mode != MatchCameraMode::PLAY || play.isActive()) &&
-              ImGui::Selectable(label, mode == camera_mode))
-          {
-            setCameraMode(mode);
-          }
-        }
-        ImGui::EndCombo();
-      }
-      if (ImGui::IsItemHovered())
-      {
-        ImGui::SetTooltip("%s", cameraHelpText().c_str());
-      }
-      if (camera_mode == MatchCameraMode::FREE)
-      {
-        ImGui::SameLine();
-        if (bool follow = free_follow_ball;
-            ImGui::Checkbox(LOC("MATCH_FOLLOW_BALL"), &follow))
-        {
-          setFreeFollowBall(follow);
-        }
-        ImGui::SameLine();
-        if (ImGui::Button(LOC("MATCH_CAMERA_RESET")))
-        {
-          pending_camera_input.reset = true;
-        }
-      }
+      renderFocusCamera(
+          play, camera_mode, free_follow_ball, pending_camera_input.reset,
+          [this](MatchCameraMode mode) { setCameraMode(mode); },
+          [this](bool follow) { setFreeFollowBall(follow); });
     }
     ImGui::SameLine();
     if (ImGui::Button(view_mode == MatchViewMode::PITCH_2D
@@ -2672,59 +2909,8 @@ void MatchScene::renderFocusHud(ImVec2 origin, ImVec2 size)
     renderFocusShouts(origin, size);
   }
 
-  // Latest key moments, bottom left, newest last.
-  constexpr std::size_t TICKER_ROWS = 3;
-  constexpr std::size_t TICKER_SCAN = 96;
-  const auto& events = engine->getEvents();
-  std::array<std::size_t, TICKER_ROWS> latest{};
-  std::size_t found = 0;
-  for (std::size_t scanned = 0; scanned < std::min(events.size(), TICKER_SCAN);
-       ++scanned)
-  {
-    const std::size_t index = events.size() - 1 - scanned;
-    if (!isKeyEvent(events[index].type))
-    {
-      continue;
-    }
-    latest[found] = index;
-    ++found;
-    if (found == TICKER_ROWS)
-    {
-      break;
-    }
-  }
-  if (found > 0)
-  {
-    const float rowHeight = ImGui::GetTextLineHeightWithSpacing();
-    const float height = (static_cast<float>(found) * rowHeight) +
-                         (2.0F * ImGui::GetStyle().WindowPadding.y);
-    ImGui::SetCursorScreenPos(
-        ImVec2(origin.x + margin, origin.y + size.y - margin - height));
-    if (ImGui::BeginChild("##focus_ticker", ImVec2(0.0F, 0.0F), chip,
-                          chipWindow))
-    {
-      const float iconSize = scaled(MatchSceneTuning::Panel::EVENT_ICON_SIZE);
-      for (std::size_t row = found; row-- > 0;)
-      {
-        const MatchEvent& event = events[latest[row]];
-        const std::string minute = MatchClock::minuteLabel(
-            event.timeMinute, event.period, event.addedMinute > 0.0F);
-        ImGui::TextColored(muted, "%s", minute.c_str());
-        ImGui::SameLine(scaled(MatchSceneTuning::Panel::MINUTE_COLUMN_WIDTH));
-        const ImVec2 iconOrigin = ImGui::GetCursorScreenPos();
-        drawEventIcon(
-            ImGui::GetWindowDrawList(),
-            ImVec2(iconOrigin.x + (iconSize * 0.5F),
-                   iconOrigin.y + (ImGui::GetTextLineHeight() * 0.5F)),
-            iconSize, event.type);
-        ImGui::Dummy(ImVec2(iconSize, ImGui::GetTextLineHeight()));
-        ImGui::SameLine();
-        ImGui::TextColored(row == 0 ? text : muted, "%s",
-                           event.description.c_str());
-      }
-    }
-    ImGui::EndChild();
-  }
+  drawEventTicker(engine->getEvents(), origin, size, margin, chip, chipWindow,
+                  text, muted);
   ImGui::PopStyleVar(2);
   ImGui::PopStyleColor(2);
 }

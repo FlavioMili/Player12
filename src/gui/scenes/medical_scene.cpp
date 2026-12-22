@@ -156,6 +156,56 @@ void conditionBar(float value)
                     Theme::toU32(Theme::palette().text), label.c_str());
   ImGui::Dummy(ImVec2(width, height));
 }
+
+/** 1 for a rising load, -1 for a falling one, 0 otherwise. */
+int loadTrend(float ratio)
+{
+  if (ratio > RISING_LOAD) return 1;
+  if (ratio < FALLING_LOAD) return -1;
+  return 0;
+}
+
+const char* loadTrendKey(int trend)
+{
+  if (trend > 0) return "MEDICAL_LOAD_RISING";
+  return trend < 0 ? "MEDICAL_LOAD_FALLING" : "MEDICAL_LOAD_STABLE";
+}
+
+ImVec4 severityColor(InjurySeverity severity)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (severity == InjurySeverity::Major) return palette.negative;
+  if (severity == InjurySeverity::Moderate) return palette.warning;
+  return palette.text;
+}
+
+/** Medical instruction tags, then the reasons of the risk. */
+void reasonsCell(std::byte flags, const std::string& reasons)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (flags != std::byte{})
+  {
+    ImGui::TextColored(palette.warning, "%s", flagTags(flags).c_str());
+    ImGui::SameLine();
+  }
+  UI::textFitted(reasons, ImGui::GetContentRegionAvail().x, palette.muted);
+}
+
+/** The columns of a risk row after the player's name. */
+template <typename Line>
+void riskCells(const Line& line, UI::ColumnMask mask)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (UI::cell(mask, 1))
+    ImGui::TextColored(bandColor(line.band), "%s",
+                       LOC(MedicalCentre::bandKey(line.band)));
+  if (UI::cell(mask, 2)) conditionBar(line.condition);
+  if (UI::cell(mask, 3)) conditionBar(line.sharpness);
+  if (UI::cell(mask, 4))
+    ImGui::TextColored(line.load_trend > 0 ? palette.warning : palette.text,
+                       "%s", line.load.c_str());
+  if (UI::cell(mask, 5)) reasonsCell(line.flags, line.reasons);
+}
 }  // namespace
 
 MedicalScene::MedicalScene(GUIView* parent) : ManagementScene(parent) {}
@@ -215,15 +265,9 @@ void MedicalScene::refresh()
     line.band = row.risk.band;
     line.condition = row.condition;
     line.sharpness = row.sharpness;
-    line.load_trend = 0;
-    if (row.workload_ratio > RISING_LOAD)
-      line.load_trend = 1;
-    else if (row.workload_ratio < FALLING_LOAD)
-      line.load_trend = -1;
+    line.load_trend = loadTrend(row.workload_ratio);
     line.load = std::format("{:.2f}  ·  {}", row.workload_ratio,
-                            LOC(line.load_trend > 0   ? "MEDICAL_LOAD_RISING"
-                                : line.load_trend < 0 ? "MEDICAL_LOAD_FALLING"
-                                                      : "MEDICAL_LOAD_STABLE"));
+                            LOC(loadTrendKey(line.load_trend)));
     line.reasons = reasonsText(static_cast<std::byte>(row.risk.reasons));
     line.returning = row.returning;
     if (const Game* game = controller.getGame())
@@ -381,14 +425,7 @@ void MedicalScene::renderInjured(float width)
         UI::textFitted(line.injury, ImGui::GetContentRegionAvail().x,
                        palette.muted);
       if (UI::cell(mask, 2))
-      {
-        ImVec4 severityColor = palette.text;
-        if (line.severity == InjurySeverity::Major)
-          severityColor = palette.negative;
-        else if (line.severity == InjurySeverity::Moderate)
-          severityColor = palette.warning;
-        UI::textRightColored(severityColor, line.days.c_str());
-      }
+        UI::textRightColored(severityColor(line.severity), line.days.c_str());
       if (UI::cell(mask, 3)) ImGui::TextUnformatted(line.back.c_str());
       if (UI::cell(mask, 4))
         ImGui::TextColored(bandColor(line.reinjury), "%s",
@@ -437,25 +474,7 @@ void MedicalScene::renderRisk(float width)
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       nameCell(line.id, line.name, line.role, line.returning);
-      if (UI::cell(mask, 1))
-        ImGui::TextColored(bandColor(line.band), "%s",
-                           LOC(MedicalCentre::bandKey(line.band)));
-      if (UI::cell(mask, 2)) conditionBar(line.condition);
-      if (UI::cell(mask, 3)) conditionBar(line.sharpness);
-      if (UI::cell(mask, 4))
-        ImGui::TextColored(line.load_trend > 0 ? palette.warning : palette.text,
-                           "%s", line.load.c_str());
-      if (UI::cell(mask, 5))
-      {
-        if (line.flags != std::byte{})
-        {
-          ImGui::TextColored(palette.warning, "%s",
-                             flagTags(line.flags).c_str());
-          ImGui::SameLine();
-        }
-        UI::textFitted(line.reasons, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      }
+      riskCells(line, mask);
       ImGui::PopID();
     }
     ImGui::EndTable();

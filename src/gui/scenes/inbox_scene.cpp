@@ -91,6 +91,213 @@ std::string entityLabel(const GameController& controller,
   }
   return {};
 }
+
+template <typename Decision>
+void addOfferOptions(const GameController& controller, PlayerID player,
+                     const GameDateValue& today, Decision& decision)
+{
+  for (const IncomingOffer& offer : controller.getIncomingOffers())
+  {
+    if (offer.player_id != player) continue;
+    const auto buyer = controller.getTeamById(offer.buyer);
+    const char* buyer_name = buyer ? buyer->get().getName().c_str() : "";
+    const bool awaiting = offer.status == OfferStatus::AwaitingBuyer;
+    const int days = std::max(0, dayNumber(offer.expires) - dayNumber(today));
+    const char* optionKey = offer.loan ? "INBOX_DECISION_LOAN_OPTION"
+                                       : "INBOX_DECISION_OFFER_OPTION";
+    const auto fee = offer.loan ? offer.loan_terms.loan_fee : offer.terms.fee;
+    const std::string optionText =
+        awaiting
+            ? fmt::sprintf(LOC("INBOX_DECISION_AWAITING_OPTION"), buyer_name,
+                           Format::dayMonth(offer.respond_on).c_str())
+            : fmt::sprintf(Format::plural(optionKey, days), buyer_name,
+                           Format::money(fee).c_str(), days);
+    decision.options.emplace_back(offer.id, optionText, true, awaiting);
+  }
+}
+
+template <typename Controller, typename Decision>
+void addTrialistOptions(Controller& controller, Decision& decision)
+{
+  for (const auto& trialist :
+       controller.getYouthPlayers(YouthStatus::Candidate))
+    decision.options.emplace_back(
+        trialist.id,
+        fmt::sprintf(LOC("INBOX_DECISION_TRIALIST_OPTION"),
+                     trialist.name.c_str(), RoleUtils::shortName(trialist.role),
+                     trialist.age,
+                     static_cast<int>(trialist.estimate.potential_low),
+                     static_cast<int>(trialist.estimate.potential_high)));
+}
+
+/** Adds a message to the newest thread if it is of the same kind and week. */
+template <typename Thread, typename Messages>
+bool foldIntoDigest(std::vector<Thread>& threads, const Messages& messages,
+                    size_t index, int day, int groupStartDay)
+{
+  if (threads.empty()) return false;
+  const InboxMessage& message = messages[index];
+  Thread& last = threads.back();
+  const InboxMessage& head = messages[last.messages.front()];
+  if (head.category != message.category ||
+      head.title_key != message.title_key ||
+      groupStartDay - day > DIGEST_WINDOW_DAYS)
+    return false;
+  last.messages.push_back(index);
+  if (!message.read) ++last.unread;
+  return true;
+}
+
+template <typename Thread, typename Messages>
+void describeThread(Thread& thread, const Messages& messages)
+{
+  if (thread.messages.size() < 2)
+  {
+    thread.detail = LOC(inboxCategoryKey(thread.category));
+    return;
+  }
+  thread.detail = fmt::sprintf(LOC("INBOX_DIGEST_DETAIL"), thread.title);
+  thread.title = fmt::sprintf(LOC("INBOX_DIGEST_TITLE"),
+                              LOC(inboxCategoryKey(thread.category)),
+                              thread.messages.size());
+  for (const size_t messageIndex : thread.messages)
+    thread.message_titles.push_back(messages[messageIndex].formatTitle());
+}
+
+template <typename Store>
+void drawFilterRow(int category, const char* label, size_t unread, size_t total,
+                   bool& followed_only, int& category_filter,
+                   const Store& store)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(category);
+  // Category -2 is the followed players' feed.
+  if (const bool selected = category == -2
+                                ? followed_only
+                                : !followed_only && category_filter == category;
+      ImGui::Selectable("##filter", selected, 0,
+                        ImVec2(0.0f, ImGui::GetFrameHeight())))
+  {
+    followed_only = category == -2;
+    category_filter = category == -2 ? -1 : category;
+    store();
+  }
+  ImGui::SameLine(Theme::Space::S * Theme::scale());
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(label);
+  ImGui::SameLine();
+  const std::string count = unread > 0
+                                ? fmt::sprintf("%zu / %zu", unread, total)
+                                : std::to_string(total);
+  UI::textRightColored(unread > 0 ? palette.accent : palette.faint,
+                       count.c_str());
+  ImGui::PopID();
+}
+
+template <typename Thread>
+void drawDigestChildren(const Thread& thread, size_t selected_message,
+                        std::optional<size_t>& toOpen)
+{
+  ImGui::Indent(Theme::Space::L * Theme::scale());
+  const size_t children =
+      std::min(thread.messages.size(), thread.message_titles.size());
+  for (size_t child = 0; child < children; ++child)
+  {
+    const size_t messageIndex = thread.messages[child];
+    ImGui::PushID(static_cast<int>(messageIndex));
+    if (ImGui::Selectable(thread.message_titles[child].c_str(),
+                          selected_message == messageIndex))
+      toOpen = messageIndex;
+    ImGui::PopID();
+  }
+  ImGui::Unindent(Theme::Space::L * Theme::scale());
+}
+
+/** Returns 1 when accepted, -1 when rejected, 0 otherwise. */
+template <typename Option>
+int optionRow(const Option& option, const char* yes, const char* no)
+{
+  using enum UI::ButtonSize;
+  ImGui::PushID(static_cast<int>(option.id));
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(option.text.c_str());
+  if (const float buttons = UI::buttonWidth(yes, COMPACT) +
+                            UI::buttonWidth(no, COMPACT) +
+                            ImGui::GetStyle().ItemSpacing.x;
+      UI::sameLineIfFits(buttons))
+    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
+                                  ImGui::GetContentRegionMax().x - buttons));
+  const bool accepted = UI::primaryButton(yes, ImVec2(0.0f, 0.0f), COMPACT);
+  ImGui::SameLine();
+  const bool rejected = UI::secondaryButton(no, ImVec2(0.0f, 0.0f), COMPACT);
+  ImGui::PopID();
+  if (accepted) return 1;
+  if (rejected) return -1;
+  return 0;
+}
+
+template <typename Option, typename Dialog>
+void talksOptionRow(GameController& controller, const Option& option,
+                    uint32_t messageId, Dialog& offer_dialog)
+{
+  ImGui::PushID(static_cast<int>(option.id));
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(option.text.c_str());
+  const char* label = LOC(option.awaiting ? "INBOX_DECISION_VIEW_TALKS"
+                                          : "INBOX_DECISION_NEGOTIATE");
+  if (const float button = UI::buttonWidth(label, UI::ButtonSize::COMPACT);
+      UI::sameLineIfFits(button))
+    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
+                                  ImGui::GetContentRegionMax().x - button));
+  if (UI::primaryButton(label, ImVec2(0.0f, 0.0f), UI::ButtonSize::COMPACT))
+  {
+    controller.markInboxMessageRead(messageId);
+    offer_dialog.open(controller, option.id);
+  }
+  ImGui::PopID();
+}
+
+template <typename Options, typename Dialog, typename Act>
+void answerOffers(GameController& controller, const Options& options,
+                  uint32_t messageId, Dialog& offer_dialog, const Act& act,
+                  const bool& changed)
+{
+  for (const auto& option : options)
+  {
+    if (option.negotiable)
+    {
+      // Bids and loan offers are answered in the talks: accept,
+      // reject, counter (a price or not for sale for a bid).
+      talksOptionRow(controller, option, messageId, offer_dialog);
+      continue;
+    }
+    if (const int answer = optionRow(option, LOC("INBOX_DECISION_ACCEPT"),
+                                     LOC("INBOX_DECISION_REJECT"));
+        answer > 0)
+      act(controller.acceptIncomingOffer(option.id), "INBOX_DECISION_ACCEPTED");
+    else if (answer < 0)
+      act(controller.rejectIncomingOffer(option.id), "INBOX_DECISION_REJECTED");
+    if (changed) break;
+  }
+}
+
+template <typename Options, typename Act>
+void answerTrialists(GameController& controller, const Options& options,
+                     const Act& act, const bool& changed)
+{
+  for (const auto& option : options)
+  {
+    if (const int answer = optionRow(option, LOC("INBOX_DECISION_SIGN"),
+                                     LOC("INBOX_DECISION_RELEASE"));
+        answer > 0)
+      act(controller.signYouthCandidate(option.id) == YouthActionResult::Ok,
+          "INBOX_DECISION_SIGNED");
+    else if (answer < 0)
+      act(controller.releaseYouthCandidate(option.id) == YouthActionResult::Ok,
+          "INBOX_DECISION_RELEASED");
+    if (changed) break;
+  }
+}
 }  // namespace
 
 InboxScene::InboxScene(GUIView* parent) : ManagementScene(parent) {}
@@ -189,41 +396,9 @@ void InboxScene::rebuildDecisions()
       decision.body = message.formatBody();
       decision.date_text = Format::dayMonth(message.date);
       if (action == InboxAction::RespondOffer)
-      {
-        for (const IncomingOffer& offer : controller.getIncomingOffers())
-        {
-          if (offer.player_id != player) continue;
-          const auto buyer = controller.getTeamById(offer.buyer);
-          const char* buyer_name = buyer ? buyer->get().getName().c_str() : "";
-          const bool awaiting = offer.status == OfferStatus::AwaitingBuyer;
-          const int days =
-              std::max(0, dayNumber(offer.expires) - dayNumber(today));
-          const char* optionKey = offer.loan ? "INBOX_DECISION_LOAN_OPTION"
-                                             : "INBOX_DECISION_OFFER_OPTION";
-          const auto fee =
-              offer.loan ? offer.loan_terms.loan_fee : offer.terms.fee;
-          const std::string optionText =
-              awaiting
-                  ? fmt::sprintf(LOC("INBOX_DECISION_AWAITING_OPTION"),
-                                 buyer_name,
-                                 Format::dayMonth(offer.respond_on).c_str())
-                  : fmt::sprintf(Format::plural(optionKey, days), buyer_name,
-                                 Format::money(fee).c_str(), days);
-          decision.options.emplace_back(offer.id, optionText, true, awaiting);
-        }
-      }
+        addOfferOptions(controller, player, today, decision);
       else if (action == InboxAction::YouthTrialists)
-      {
-        for (const auto& trialist :
-             controller.getYouthPlayers(YouthStatus::Candidate))
-          decision.options.emplace_back(
-              trialist.id,
-              fmt::sprintf(LOC("INBOX_DECISION_TRIALIST_OPTION"),
-                           trialist.name.c_str(),
-                           RoleUtils::shortName(trialist.role), trialist.age,
-                           static_cast<int>(trialist.estimate.potential_low),
-                           static_cast<int>(trialist.estimate.potential_high)));
-      }
+        addTrialistOptions(controller, decision);
       continue;
     }
     if (Inbox::isArchived(message, today))
@@ -272,19 +447,7 @@ void InboxScene::rebuildThreads()
     if (isHidden(index) || !Inbox::matchesView(message, view, followed))
       continue;
     const int day = dayNumber(message.date);
-    if (!threads.empty())
-    {
-      Thread& last = threads.back();
-      const InboxMessage& head = messages[last.messages.front()];
-      if (head.category == message.category &&
-          head.title_key == message.title_key &&
-          groupStartDay - day <= DIGEST_WINDOW_DAYS)
-      {
-        last.messages.push_back(index);
-        if (!message.read) ++last.unread;
-        continue;
-      }
-    }
+    if (foldIntoDigest(threads, messages, index, day, groupStartDay)) continue;
     Thread& thread = threads.emplace_back();
     thread.messages.push_back(index);
     thread.category = message.category;
@@ -293,20 +456,7 @@ void InboxScene::rebuildThreads()
     thread.unread = message.read ? 0 : 1;
     groupStartDay = day;
   }
-  for (Thread& thread : threads)
-  {
-    if (thread.messages.size() < 2)
-    {
-      thread.detail = LOC(inboxCategoryKey(thread.category));
-      continue;
-    }
-    thread.detail = fmt::sprintf(LOC("INBOX_DIGEST_DETAIL"), thread.title);
-    thread.title = fmt::sprintf(LOC("INBOX_DIGEST_TITLE"),
-                                LOC(inboxCategoryKey(thread.category)),
-                                thread.messages.size());
-    for (const size_t messageIndex : thread.messages)
-      thread.message_titles.push_back(messages[messageIndex].formatTitle());
-  }
+  for (Thread& thread : threads) describeThread(thread, messages);
   if (selected_thread >= static_cast<int>(threads.size())) selected_thread = -1;
 }
 
@@ -384,34 +534,13 @@ void InboxScene::renderContent()
 
 void InboxScene::renderFilters(float width, float height)
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::beginCard("inbox_filters", LOC("INBOX_CATEGORIES"), ImVec2(width, height),
                 true);
   const auto filterRow =
       [&](int category, const char* label, size_t unread, size_t total)
   {
-    ImGui::PushID(category);
-    // Category -2 is the followed players' feed.
-    if (const bool selected =
-            category == -2 ? followed_only
-                           : !followed_only && category_filter == category;
-        ImGui::Selectable("##filter", selected, 0,
-                          ImVec2(0.0f, ImGui::GetFrameHeight())))
-    {
-      followed_only = category == -2;
-      category_filter = category == -2 ? -1 : category;
-      storeView();
-    }
-    ImGui::SameLine(Theme::Space::S * Theme::scale());
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    ImGui::SameLine();
-    const std::string count = unread > 0
-                                  ? fmt::sprintf("%zu / %zu", unread, total)
-                                  : std::to_string(total);
-    UI::textRightColored(unread > 0 ? palette.accent : palette.faint,
-                         count.c_str());
-    ImGui::PopID();
+    drawFilterRow(category, label, unread, total, followed_only,
+                  category_filter, [this] { storeView(); });
   };
   size_t unreadTotal = 0;
   size_t total = 0;
@@ -598,21 +727,7 @@ void InboxScene::renderThreads(float width, float height)
           3.5f * Theme::scale(), Theme::toU32(palette.accent));
 
     if (digest && expanded_thread == static_cast<int>(index))
-    {
-      ImGui::Indent(Theme::Space::L * Theme::scale());
-      const size_t children =
-          std::min(thread.messages.size(), thread.message_titles.size());
-      for (size_t child = 0; child < children; ++child)
-      {
-        const size_t messageIndex = thread.messages[child];
-        ImGui::PushID(static_cast<int>(messageIndex));
-        if (ImGui::Selectable(thread.message_titles[child].c_str(),
-                              selected_message == messageIndex))
-          toOpen = messageIndex;
-        ImGui::PopID();
-      }
-      ImGui::Unindent(Theme::Space::L * Theme::scale());
-    }
+      drawDigestChildren(thread, selected_message, toOpen);
     ImGui::PopID();
   }
   if (toOpen.has_value()) openMessage(*toOpen);
@@ -735,83 +850,15 @@ void InboxScene::renderDecision(const Decision& decision)
     showToast(LOC(ok ? done : "INBOX_DECISION_FAILED"), !ok);
     changed = true;
   };
-  const auto optionRow =
-      [&](const Decision::Option& option, const char* yes, const char* no)
-  {
-    using enum UI::ButtonSize;
-    ImGui::PushID(static_cast<int>(option.id));
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(option.text.c_str());
-    if (const float buttons = UI::buttonWidth(yes, COMPACT) +
-                              UI::buttonWidth(no, COMPACT) +
-                              ImGui::GetStyle().ItemSpacing.x;
-        UI::sameLineIfFits(buttons))
-      ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(),
-                                    ImGui::GetContentRegionMax().x - buttons));
-    const bool accepted = UI::primaryButton(yes, ImVec2(0.0f, 0.0f), COMPACT);
-    ImGui::SameLine();
-    const bool rejected = UI::secondaryButton(no, ImVec2(0.0f, 0.0f), COMPACT);
-    ImGui::PopID();
-    if (accepted) return 1;
-    if (rejected) return -1;
-    return 0;
-  };
-
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
   switch (decision.action)
   {
     case InboxAction::RespondOffer:
-      for (const Decision::Option& option : decision.options)
-      {
-        if (option.negotiable)
-        {
-          // Bids and loan offers are answered in the talks: accept,
-          // reject, counter (a price or not for sale for a bid).
-          ImGui::PushID(static_cast<int>(option.id));
-          ImGui::AlignTextToFramePadding();
-          ImGui::TextUnformatted(option.text.c_str());
-          const char* label = LOC(option.awaiting ? "INBOX_DECISION_VIEW_TALKS"
-                                                  : "INBOX_DECISION_NEGOTIATE");
-          if (const float button =
-                  UI::buttonWidth(label, UI::ButtonSize::COMPACT);
-              UI::sameLineIfFits(button))
-            ImGui::SetCursorPosX(
-                std::max(ImGui::GetCursorPosX(),
-                         ImGui::GetContentRegionMax().x - button));
-          if (UI::primaryButton(label, ImVec2(0.0f, 0.0f),
-                                UI::ButtonSize::COMPACT))
-          {
-            controller.markInboxMessageRead(messageId);
-            offer_dialog.open(controller, option.id);
-          }
-          ImGui::PopID();
-          continue;
-        }
-        if (const int answer = optionRow(option, LOC("INBOX_DECISION_ACCEPT"),
-                                         LOC("INBOX_DECISION_REJECT"));
-            answer > 0)
-          act(controller.acceptIncomingOffer(option.id),
-              "INBOX_DECISION_ACCEPTED");
-        else if (answer < 0)
-          act(controller.rejectIncomingOffer(option.id),
-              "INBOX_DECISION_REJECTED");
-        if (changed) break;
-      }
+      answerOffers(controller, decision.options, messageId, offer_dialog, act,
+                   changed);
       break;
     case InboxAction::YouthTrialists:
-      for (const Decision::Option& option : decision.options)
-      {
-        if (const int answer = optionRow(option, LOC("INBOX_DECISION_SIGN"),
-                                         LOC("INBOX_DECISION_RELEASE"));
-            answer > 0)
-          act(controller.signYouthCandidate(option.id) == YouthActionResult::Ok,
-              "INBOX_DECISION_SIGNED");
-        else if (answer < 0)
-          act(controller.releaseYouthCandidate(option.id) ==
-                  YouthActionResult::Ok,
-              "INBOX_DECISION_RELEASED");
-        if (changed) break;
-      }
+      answerTrialists(controller, decision.options, act, changed);
       break;
     case InboxAction::ReplyToPlayer:
       if (UI::primaryButton(LOC("TALK_INBOX_REPLY")))

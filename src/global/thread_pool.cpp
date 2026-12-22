@@ -163,11 +163,12 @@ unsigned ThreadPool::defaultThreadCount()
                                      static_cast<DWORD>(environment.size()));
   }
   environment.resize(length < environment.size() ? length : 0);
-  const char* configured = length > 0 ? environment.c_str() : nullptr;
+  if (const char* configured = length > 0 ? environment.c_str() : nullptr;
+      configured != nullptr)
 #else
-  const char* configured = std::getenv("FM_SIM_THREADS");
+  if (const char* configured = std::getenv("FM_SIM_THREADS");
+      configured != nullptr)
 #endif
-  if (configured != nullptr)
   {
     unsigned value = 0;
     const std::string_view text(configured);

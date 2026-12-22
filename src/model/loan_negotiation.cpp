@@ -157,6 +157,134 @@ bool affordable(const BorrowerContext& context, const LoanTerms& terms)
                    context.market_value));
 }
 
+namespace
+{
+/** The asked structure, cut to what the borrower can carry. */
+LoanTerms withinReach(const BorrowerContext& context, const LoanTerms& asked,
+                      std::uint8_t max_share, std::int64_t cash,
+                      bool& share_capped, std::vector<Why>& notes)
+{
+  LoanTerms base = asked;
+  if (base.wage_share > max_share)
+  {
+    base.wage_share = stepDown(max_share, L::WAGE_SHARE_STEP);
+    share_capped = true;
+    notes.push_back(Why::WageRoom);
+  }
+  base.loan_fee =
+      static_cast<std::uint32_t>(std::min<std::int64_t>(base.loan_fee, cash));
+  if (base.obligation &&
+      (static_cast<std::int64_t>(base.option_fee) > cash ||
+       static_cast<double>(base.option_fee) >
+           static_cast<double>(L::MAX_OBLIGATION_VALUE) * context.market_value))
+  {
+    base.obligation = false;
+    notes.push_back(Why::ObligationDropped);
+  }
+  if (base.min_appearances > 0)
+  {
+    const double expected = expectedAppearances(context, base.duration);
+    if (base.min_appearances > expected)
+    {
+      base.min_appearances = stepDown(expected, L::APPEARANCES_STEP);
+      if (base.min_appearances == 0) base.unplayed_fee = 0;
+      notes.push_back(Why::AppearancesCut);
+    }
+  }
+  return base;
+}
+
+/** The terms a share @p t of the way from @p current to @p shape. */
+LoanTerms between(const LoanTerms& current, const LoanTerms& shape, double t,
+                  std::uint8_t max_share)
+{
+  LoanTerms terms = shape;
+  terms.wage_share = std::min<std::uint8_t>(
+      stepDown(blend(current.wage_share, shape.wage_share, t),
+               L::WAGE_SHARE_STEP),
+      max_share);
+  terms.loan_fee = roundDown(blend(current.loan_fee, shape.loan_fee, t));
+  terms.min_appearances =
+      stepDown(blend(current.min_appearances, shape.min_appearances, t),
+               L::APPEARANCES_STEP);
+  terms.unplayed_fee =
+      terms.min_appearances > 0
+          ? roundDown(blend(current.unplayed_fee, shape.unplayed_fee, t))
+          : 0;
+  if (terms.min_appearances > 0 && terms.unplayed_fee == 0)
+    terms.min_appearances = 0;
+  return terms;
+}
+
+// Moves from its own offer towards that structure as far as the target
+// allows: every amount is a straight line between the two, so the cost
+// grows (or falls) steadily along the way.
+std::optional<LoanTerms> furthestTowards(const BorrowerContext& context,
+                                         const LoanTerms& current,
+                                         const LoanTerms& shape,
+                                         std::uint8_t max_share, double target)
+{
+  const auto build = [&](double t)
+  { return between(current, shape, t, max_share); };
+  const auto fits = [&](const LoanTerms& terms)
+  {
+    return borrowerCost(context, terms) <= target && affordable(context, terms);
+  };
+  if (fits(build(1.0))) return build(1.0);
+  if (!fits(build(0.0))) return std::nullopt;
+  double low = 0.0;
+  double high = 1.0;
+  for (int step = 0; step < BLEND_STEPS; ++step)
+  {
+    const double mid = 0.5 * (low + high);
+    if (fits(build(mid)))
+      low = mid;
+    else
+      high = mid;
+  }
+  return build(low);
+}
+
+/** furthestTowards(), giving up clauses when nothing fits with them. */
+std::optional<LoanTerms> bestProposal(const BorrowerContext& context,
+                                      const LoanTerms& current, LoanTerms base,
+                                      std::uint8_t max_share, double target,
+                                      std::vector<Why>& notes)
+{
+  std::optional<LoanTerms> proposal =
+      furthestTowards(context, current, base, max_share, target);
+  if (!proposal && base.obligation)
+  {
+    // The obligation is what it cannot stretch to: an option instead.
+    base.obligation = false;
+    notes.push_back(Why::ObligationDropped);
+    proposal = furthestTowards(context, current, base, max_share, target);
+  }
+  if (!proposal && base.recall_clause && !current.recall_clause)
+  {
+    base.recall_clause = false;
+    proposal = furthestTowards(context, current, base, max_share, target);
+  }
+  return proposal;
+}
+
+// Short of wage room: what it would have paid in wages comes as a fee.
+void addFeeInsteadOfWages(const BorrowerContext& context, LoanTerms& proposal,
+                          double target, std::int64_t cash,
+                          std::vector<Why>& notes)
+{
+  const double spare = target - borrowerCost(context, proposal);
+  const auto extra = static_cast<std::int64_t>(roundDown(spare));
+  const std::int64_t fee = std::min<std::int64_t>(
+      static_cast<std::int64_t>(proposal.loan_fee) + extra, cash);
+  if (fee > static_cast<std::int64_t>(proposal.loan_fee))
+  {
+    proposal.loan_fee = static_cast<std::uint32_t>(fee);
+    notes.push_back(Why::FeeInsteadOfWages);
+  }
+}
+}  // namespace
+
 BorrowerReply respond(const BorrowerContext& context, const LoanTerms& current,
                       const LoanTerms& asked, double roll)
 {
@@ -221,108 +349,17 @@ BorrowerReply respond(const BorrowerContext& context, const LoanTerms& current,
       previous, previous + share * (std::min(cost, ceiling) - previous));
 
   // The club's structure, within what the borrower can carry.
-  LoanTerms base = asked;
   std::vector<Why> notes;
   const std::int64_t cash = std::max<std::int64_t>(context.cash, 0);
   bool share_capped = false;
-  if (base.wage_share > max_share)
-  {
-    base.wage_share = stepDown(max_share, L::WAGE_SHARE_STEP);
-    share_capped = true;
-    notes.push_back(Why::WageRoom);
-  }
-  base.loan_fee =
-      static_cast<std::uint32_t>(std::min<std::int64_t>(base.loan_fee, cash));
-  if (base.obligation &&
-      (static_cast<std::int64_t>(base.option_fee) > cash ||
-       static_cast<double>(base.option_fee) >
-           static_cast<double>(L::MAX_OBLIGATION_VALUE) * context.market_value))
-  {
-    base.obligation = false;
-    notes.push_back(Why::ObligationDropped);
-  }
-  if (base.min_appearances > 0)
-  {
-    const double expected = expectedAppearances(context, base.duration);
-    if (base.min_appearances > expected)
-    {
-      base.min_appearances = stepDown(expected, L::APPEARANCES_STEP);
-      if (base.min_appearances == 0) base.unplayed_fee = 0;
-      notes.push_back(Why::AppearancesCut);
-    }
-  }
-
-  // Moves from its own offer towards that structure as far as the target
-  // allows: every amount is a straight line between the two, so the cost
-  // grows (or falls) steadily along the way.
-  const auto build = [&](const LoanTerms& shape, double t)
-  {
-    LoanTerms terms = shape;
-    terms.wage_share = std::min<std::uint8_t>(
-        stepDown(blend(current.wage_share, shape.wage_share, t),
-                 L::WAGE_SHARE_STEP),
-        max_share);
-    terms.loan_fee = roundDown(blend(current.loan_fee, shape.loan_fee, t));
-    terms.min_appearances =
-        stepDown(blend(current.min_appearances, shape.min_appearances, t),
-                 L::APPEARANCES_STEP);
-    terms.unplayed_fee =
-        terms.min_appearances > 0
-            ? roundDown(blend(current.unplayed_fee, shape.unplayed_fee, t))
-            : 0;
-    if (terms.min_appearances > 0 && terms.unplayed_fee == 0)
-      terms.min_appearances = 0;
-    return terms;
-  };
-  const auto fits = [&](const LoanTerms& terms)
-  {
-    return borrowerCost(context, terms) <= target && affordable(context, terms);
-  };
-  const auto furthest = [&](const LoanTerms& shape) -> std::optional<LoanTerms>
-  {
-    if (fits(build(shape, 1.0))) return build(shape, 1.0);
-    if (!fits(build(shape, 0.0))) return std::nullopt;
-    double low = 0.0;
-    double high = 1.0;
-    for (int step = 0; step < BLEND_STEPS; ++step)
-    {
-      const double mid = 0.5 * (low + high);
-      if (fits(build(shape, mid)))
-        low = mid;
-      else
-        high = mid;
-    }
-    return build(shape, low);
-  };
-
-  std::optional<LoanTerms> proposal = furthest(base);
-  if (!proposal && base.obligation)
-  {
-    // The obligation is what it cannot stretch to: an option instead.
-    base.obligation = false;
-    notes.push_back(Why::ObligationDropped);
-    proposal = furthest(base);
-  }
-  if (!proposal && base.recall_clause && !current.recall_clause)
-  {
-    base.recall_clause = false;
-    proposal = furthest(base);
-  }
+  const LoanTerms base =
+      withinReach(context, asked, max_share, cash, share_capped, notes);
+  std::optional<LoanTerms> proposal =
+      bestProposal(context, current, base, max_share, target, notes);
 
   if (proposal && share_capped &&
       roll < static_cast<double>(L::FEE_INSTEAD_OF_WAGES_CHANCE))
-  {
-    // Short of wage room: what it would have paid in wages comes as a fee.
-    const double spare = target - borrowerCost(context, *proposal);
-    const auto extra = static_cast<std::int64_t>(roundDown(spare));
-    const std::int64_t fee = std::min<std::int64_t>(
-        static_cast<std::int64_t>(proposal->loan_fee) + extra, cash);
-    if (fee > static_cast<std::int64_t>(proposal->loan_fee))
-    {
-      proposal->loan_fee = static_cast<std::uint32_t>(fee);
-      notes.push_back(Why::FeeInsteadOfWages);
-    }
-  }
+    addFeeInsteadOfWages(context, *proposal, target, cash, notes);
 
   reply.decision = Decision::Counter;
   // Better for the club: it pays more, or it takes on part of the club's

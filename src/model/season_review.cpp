@@ -70,6 +70,170 @@ InboxMessage message(const GameDateValue& date, InboxCategory category,
   result.team_id = team_id;
   return result;
 }
+
+ObjectiveGrade gradeColumn(sqlite3_stmt* stmt, int index)
+{
+  return static_cast<ObjectiveGrade>(
+      std::clamp(SqliteRows::column<int>(stmt, index), 0, 3));
+}
+
+BoardObjective objectiveColumn(sqlite3_stmt* stmt, int index)
+{
+  return static_cast<BoardObjective>(
+      std::clamp(SqliteRows::column<int>(stmt, index), 0, 4));
+}
+
+CupObjective cupColumn(sqlite3_stmt* stmt, int index)
+{
+  return static_cast<CupObjective>(
+      std::clamp(SqliteRows::column<int>(stmt, index), 0, 4));
+}
+
+FinanceObjective financeColumn(sqlite3_stmt* stmt, int index)
+{
+  return static_cast<FinanceObjective>(
+      std::clamp(SqliteRows::column<int>(stmt, index), 0, 1));
+}
+
+/** The verdict and grades of a SeasonReviews row. */
+void readResult(sqlite3_stmt* stmt, SeasonReview& review)
+{
+  using namespace SqliteRows;
+  auto& result = review.result;
+  result.verdict =
+      static_cast<SeasonVerdict>(std::clamp(column<int>(stmt, 26), 0, 4));
+  result.league = gradeColumn(stmt, 27);
+  result.cup = gradeColumn(stmt, 28);
+  result.finances = gradeColumn(stmt, 29);
+  result.youth = gradeColumn(stmt, 30);
+  result.confidence = columnFloat(stmt, 31);
+}
+
+SeasonReview reviewFromRow(sqlite3_stmt* stmt)
+{
+  using namespace SqliteRows;
+  SeasonReview review;
+  review.season = column<std::uint16_t>(stmt, 0);
+  review.start_year = column<std::uint16_t>(stmt, 1);
+  review.team_id = column<TeamID>(stmt, 2);
+  review.league_id = column<LeagueID>(stmt, 3);
+  review.next_league_id = column<LeagueID>(stmt, 4);
+  review.position = column<std::uint8_t>(stmt, 5);
+  review.league_size = column<std::uint8_t>(stmt, 6);
+  review.target_position = column<std::uint8_t>(stmt, 7);
+  review.objective = objectiveColumn(stmt, 8);
+  review.played = column<std::uint16_t>(stmt, 9);
+  review.won = column<std::uint16_t>(stmt, 10);
+  review.drawn = column<std::uint16_t>(stmt, 11);
+  review.lost = column<std::uint16_t>(stmt, 12);
+  review.goals_for = column<std::uint16_t>(stmt, 13);
+  review.goals_against = column<std::uint16_t>(stmt, 14);
+  review.points = column<std::uint16_t>(stmt, 15);
+  review.champion = column<int>(stmt, 16) != 0;
+  review.promoted = column<int>(stmt, 17) != 0;
+  review.relegated = column<int>(stmt, 18) != 0;
+  review.cup_won = column<int>(stmt, 19) != 0;
+  review.continental_id = column<LeagueID>(stmt, 20);
+  review.top_scorer = columnText(stmt, 21);
+  review.top_scorer_goals = column<std::uint16_t>(stmt, 22);
+  review.prize_money = column<std::int64_t>(stmt, 23);
+  review.balance = column<std::int64_t>(stmt, 24);
+  review.confidence_before = columnFloat(stmt, 25);
+  readResult(stmt, review);
+  if (sqlite3_column_type(stmt, 32) != SQLITE_NULL)
+    review.next_objective = objectiveColumn(stmt, 32);
+  review.next_target = column<std::uint8_t>(stmt, 33);
+  review.seen = column<int>(stmt, 34) != 0;
+  review.cup_objective = cupColumn(stmt, 35);
+  review.finance_objective = financeColumn(stmt, 36);
+  review.youth_target = column<std::uint8_t>(stmt, 37);
+  review.young_regulars = column<std::uint8_t>(stmt, 38);
+  review.next_cup = cupColumn(stmt, 39);
+  review.next_finances = financeColumn(stmt, 40);
+  review.next_youth = column<std::uint8_t>(stmt, 41);
+  return review;
+}
+
+void bindResult(sqlite3_stmt* stmt, const SeasonReview& review)
+{
+  const auto integer = [stmt](int index, std::int64_t value)
+  { sqlite3_bind_int64(stmt, index, value); };
+  integer(27, static_cast<int>(std::to_underlying(review.result.verdict)));
+  integer(28, static_cast<int>(std::to_underlying(review.result.league)));
+  integer(29, static_cast<int>(std::to_underlying(review.result.cup)));
+  integer(30, static_cast<int>(std::to_underlying(review.result.finances)));
+  integer(31, static_cast<int>(std::to_underlying(review.result.youth)));
+  sqlite3_bind_double(stmt, 32, static_cast<double>(review.result.confidence));
+}
+
+void bindReview(sqlite3_stmt* stmt, const SeasonReview& review)
+{
+  using namespace SqliteRows;
+  const auto integer = [stmt](int index, std::int64_t value)
+  { sqlite3_bind_int64(stmt, index, value); };
+  integer(1, review.season);
+  integer(2, review.start_year);
+  integer(3, review.team_id);
+  integer(4, review.league_id);
+  integer(5, review.next_league_id);
+  integer(6, review.position);
+  integer(7, review.league_size);
+  integer(8, review.target_position);
+  integer(9, static_cast<int>(std::to_underlying(review.objective)));
+  integer(10, review.played);
+  integer(11, review.won);
+  integer(12, review.drawn);
+  integer(13, review.lost);
+  integer(14, review.goals_for);
+  integer(15, review.goals_against);
+  integer(16, review.points);
+  integer(17, review.champion ? 1 : 0);
+  integer(18, review.promoted ? 1 : 0);
+  integer(19, review.relegated ? 1 : 0);
+  integer(20, review.cup_won ? 1 : 0);
+  integer(21, review.continental_id);
+  bindText(stmt, 22, review.top_scorer);
+  integer(23, review.top_scorer_goals);
+  integer(24, review.prize_money);
+  integer(25, review.balance);
+  sqlite3_bind_double(stmt, 26, static_cast<double>(review.confidence_before));
+  bindResult(stmt, review);
+  if (review.next_objective)
+    integer(33, static_cast<int>(std::to_underlying(*review.next_objective)));
+  else
+    sqlite3_bind_null(stmt, 33);
+  integer(34, review.next_target);
+  integer(35, review.seen ? 1 : 0);
+  integer(36, static_cast<int>(std::to_underlying(review.cup_objective)));
+  integer(37, static_cast<int>(std::to_underlying(review.finance_objective)));
+  integer(38, review.youth_target);
+  integer(39, review.young_regulars);
+  integer(40, static_cast<int>(std::to_underlying(review.next_cup)));
+  integer(41, static_cast<int>(std::to_underlying(review.next_finances)));
+  integer(42, review.next_youth);
+}
+
+/** Writes one row of a final table. */
+void insertTableRow(const DatabaseConnection& db, sqlite3_stmt* stmt,
+                    std::uint16_t season, int start_year, LeagueID league_id,
+                    const StandingRow& row)
+{
+  sqlite3_bind_int(stmt, 1, season);
+  sqlite3_bind_int(stmt, 2, start_year);
+  sqlite3_bind_int(stmt, 3, league_id);
+  sqlite3_bind_int(stmt, 4, row.position);
+  sqlite3_bind_int(stmt, 5, row.team_id);
+  sqlite3_bind_int(stmt, 6, row.played);
+  sqlite3_bind_int(stmt, 7, row.won);
+  sqlite3_bind_int(stmt, 8, row.drawn);
+  sqlite3_bind_int(stmt, 9, row.lost);
+  sqlite3_bind_int(stmt, 10, row.goals_for);
+  sqlite3_bind_int(stmt, 11, row.goals_against);
+  sqlite3_bind_int(stmt, 12, row.points);
+  db.executeStep(stmt);
+  sqlite3_reset(stmt);
+  sqlite3_clear_bindings(stmt);
+}
 }  // namespace
 
 namespace SeasonReviewModel
@@ -374,74 +538,7 @@ void SeasonArchive::load(const DatabaseConnection& db)
       "youth_target, young_regulars, next_cup, next_finances, next_youth "
       "FROM SeasonReviews ORDER BY season;",
       [this](sqlite3_stmt* stmt)
-      {
-        const auto grade = [stmt](int index)
-        {
-          return static_cast<ObjectiveGrade>(
-              std::clamp(column<int>(stmt, index), 0, 3));
-        };
-        const auto objective = [stmt](int index)
-        {
-          return static_cast<BoardObjective>(
-              std::clamp(column<int>(stmt, index), 0, 4));
-        };
-        SeasonReview review;
-        review.season = column<std::uint16_t>(stmt, 0);
-        review.start_year = column<std::uint16_t>(stmt, 1);
-        review.team_id = column<TeamID>(stmt, 2);
-        review.league_id = column<LeagueID>(stmt, 3);
-        review.next_league_id = column<LeagueID>(stmt, 4);
-        review.position = column<std::uint8_t>(stmt, 5);
-        review.league_size = column<std::uint8_t>(stmt, 6);
-        review.target_position = column<std::uint8_t>(stmt, 7);
-        review.objective = objective(8);
-        review.played = column<std::uint16_t>(stmt, 9);
-        review.won = column<std::uint16_t>(stmt, 10);
-        review.drawn = column<std::uint16_t>(stmt, 11);
-        review.lost = column<std::uint16_t>(stmt, 12);
-        review.goals_for = column<std::uint16_t>(stmt, 13);
-        review.goals_against = column<std::uint16_t>(stmt, 14);
-        review.points = column<std::uint16_t>(stmt, 15);
-        review.champion = column<int>(stmt, 16) != 0;
-        review.promoted = column<int>(stmt, 17) != 0;
-        review.relegated = column<int>(stmt, 18) != 0;
-        review.cup_won = column<int>(stmt, 19) != 0;
-        review.continental_id = column<LeagueID>(stmt, 20);
-        review.top_scorer = columnText(stmt, 21);
-        review.top_scorer_goals = column<std::uint16_t>(stmt, 22);
-        review.prize_money = column<std::int64_t>(stmt, 23);
-        review.balance = column<std::int64_t>(stmt, 24);
-        review.confidence_before = columnFloat(stmt, 25);
-        review.result.verdict =
-            static_cast<SeasonVerdict>(std::clamp(column<int>(stmt, 26), 0, 4));
-        review.result.league = grade(27);
-        review.result.cup = grade(28);
-        review.result.finances = grade(29);
-        review.result.youth = grade(30);
-        review.result.confidence = columnFloat(stmt, 31);
-        if (sqlite3_column_type(stmt, 32) != SQLITE_NULL)
-          review.next_objective = objective(32);
-        review.next_target = column<std::uint8_t>(stmt, 33);
-        review.seen = column<int>(stmt, 34) != 0;
-        const auto cup = [stmt](int index)
-        {
-          return static_cast<CupObjective>(
-              std::clamp(column<int>(stmt, index), 0, 4));
-        };
-        const auto finances = [stmt](int index)
-        {
-          return static_cast<FinanceObjective>(
-              std::clamp(column<int>(stmt, index), 0, 1));
-        };
-        review.cup_objective = cup(35);
-        review.finance_objective = finances(36);
-        review.youth_target = column<std::uint8_t>(stmt, 37);
-        review.young_regulars = column<std::uint8_t>(stmt, 38);
-        review.next_cup = cup(39);
-        review.next_finances = finances(40);
-        review.next_youth = column<std::uint8_t>(stmt, 41);
-        season_reviews.push_back(std::move(review));
-      });
+      { season_reviews.push_back(reviewFromRow(stmt)); });
 }
 
 void SeasonArchive::save(const DatabaseConnection& db) const
@@ -457,23 +554,8 @@ void SeasonArchive::save(const DatabaseConnection& db) const
       for (auto it = tables.lower_bound({season, 0});
            it != tables.end() && it->first.first == season; ++it)
         for (const StandingRow& row : it->second)
-        {
-          sqlite3_bind_int(stmt, 1, season);
-          sqlite3_bind_int(stmt, 2, startYear(season));
-          sqlite3_bind_int(stmt, 3, it->first.second);
-          sqlite3_bind_int(stmt, 4, row.position);
-          sqlite3_bind_int(stmt, 5, row.team_id);
-          sqlite3_bind_int(stmt, 6, row.played);
-          sqlite3_bind_int(stmt, 7, row.won);
-          sqlite3_bind_int(stmt, 8, row.drawn);
-          sqlite3_bind_int(stmt, 9, row.lost);
-          sqlite3_bind_int(stmt, 10, row.goals_for);
-          sqlite3_bind_int(stmt, 11, row.goals_against);
-          sqlite3_bind_int(stmt, 12, row.points);
-          db.executeStep(stmt);
-          sqlite3_reset(stmt);
-          sqlite3_clear_bindings(stmt);
-        }
+          insertTableRow(db, stmt, season, startYear(season), it->first.second,
+                         row);
     sqlite3_finalize(stmt);
   }
   if (!reviews_dirty) return;
@@ -491,63 +573,7 @@ void SeasonArchive::save(const DatabaseConnection& db) const
       "next_finances, next_youth) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
       "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
       "?, ?, ?, ?, ?, ?);",
-      season_reviews,
-      [](sqlite3_stmt* stmt, const SeasonReview& review)
-      {
-        const auto integer = [stmt](int index, std::int64_t value)
-        { sqlite3_bind_int64(stmt, index, value); };
-        integer(1, review.season);
-        integer(2, review.start_year);
-        integer(3, review.team_id);
-        integer(4, review.league_id);
-        integer(5, review.next_league_id);
-        integer(6, review.position);
-        integer(7, review.league_size);
-        integer(8, review.target_position);
-        integer(9, static_cast<int>(std::to_underlying(review.objective)));
-        integer(10, review.played);
-        integer(11, review.won);
-        integer(12, review.drawn);
-        integer(13, review.lost);
-        integer(14, review.goals_for);
-        integer(15, review.goals_against);
-        integer(16, review.points);
-        integer(17, review.champion ? 1 : 0);
-        integer(18, review.promoted ? 1 : 0);
-        integer(19, review.relegated ? 1 : 0);
-        integer(20, review.cup_won ? 1 : 0);
-        integer(21, review.continental_id);
-        bindText(stmt, 22, review.top_scorer);
-        integer(23, review.top_scorer_goals);
-        integer(24, review.prize_money);
-        integer(25, review.balance);
-        sqlite3_bind_double(stmt, 26,
-                            static_cast<double>(review.confidence_before));
-        integer(27,
-                static_cast<int>(std::to_underlying(review.result.verdict)));
-        integer(28, static_cast<int>(std::to_underlying(review.result.league)));
-        integer(29, static_cast<int>(std::to_underlying(review.result.cup)));
-        integer(30,
-                static_cast<int>(std::to_underlying(review.result.finances)));
-        integer(31, static_cast<int>(std::to_underlying(review.result.youth)));
-        sqlite3_bind_double(stmt, 32,
-                            static_cast<double>(review.result.confidence));
-        if (review.next_objective)
-          integer(33,
-                  static_cast<int>(std::to_underlying(*review.next_objective)));
-        else
-          sqlite3_bind_null(stmt, 33);
-        integer(34, review.next_target);
-        integer(35, review.seen ? 1 : 0);
-        integer(36, static_cast<int>(std::to_underlying(review.cup_objective)));
-        integer(37,
-                static_cast<int>(std::to_underlying(review.finance_objective)));
-        integer(38, review.youth_target);
-        integer(39, review.young_regulars);
-        integer(40, static_cast<int>(std::to_underlying(review.next_cup)));
-        integer(41, static_cast<int>(std::to_underlying(review.next_finances)));
-        integer(42, review.next_youth);
-      });
+      season_reviews, bindReview);
 }
 
 void SeasonArchive::onSaved()

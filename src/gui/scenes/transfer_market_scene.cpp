@@ -1605,43 +1605,41 @@ bool TransferMarketScene::renderIncomingOffers()
   if (offers.empty())
   {
     ImGui::TextColored(palette.muted, "%s", LOC("TRANSFER_NO_BIDS"));
+    return changed;
   }
-  else
+  // Player, bidder, fee and action always stay; the rest hides on narrow
+  // windows and moves to a line under the player's name.
+  const char* negotiate = LOC("TRANSFER_NEGOTIATE");
+  const char* viewTalks = LOC("TRANSFER_VIEW_TALKS");
+  constexpr UI::ButtonSize COMPACT = UI::ButtonSize::COMPACT;
+  const float actionWidth = std::max(UI::buttonWidth(negotiate, COMPACT),
+                                     UI::buttonWidth(viewTalks, COMPACT)) /
+                            scale();
+  std::array<UI::Column, 7> columns = {{
+      {LOC("TRANSFER_COL_NAME"), 0.0f, 0},
+      {LOC("TRANSFER_COL_BIDDER"), 120.0f, 0},
+      {LOC("TRANSFER_COL_AMOUNT"), 80.0f, 0},
+      {LOC("TRANSFER_COL_TERMS"), 150.0f, 2},
+      {LOC("TRANSFER_COL_VS_VALUE"), 70.0f, 1},
+      {LOC("TRANSFER_COL_EXPIRES"), 100.0f, 3},
+      {LOC("TRANSFER_COL_ACTION"), actionWidth, 0},
+  }};
+  for (UI::Column& column : columns)
+    if (column.width > 0.0f)
+      column.width =
+          std::max(column.width, ImGui::CalcTextSize(column.label).x / scale());
+  const UI::ColumnMask mask =
+      UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
+  if (UI::beginResponsiveTable(
+          "IncomingOffers", columns, mask,
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
   {
-    // Player, bidder, fee and action always stay; the rest hides on narrow
-    // windows and moves to a line under the player's name.
-    const char* negotiate = LOC("TRANSFER_NEGOTIATE");
-    const char* viewTalks = LOC("TRANSFER_VIEW_TALKS");
-    constexpr UI::ButtonSize COMPACT = UI::ButtonSize::COMPACT;
-    const float actionWidth = std::max(UI::buttonWidth(negotiate, COMPACT),
-                                       UI::buttonWidth(viewTalks, COMPACT)) /
-                              scale();
-    std::array<UI::Column, 7> columns = {{
-        {LOC("TRANSFER_COL_NAME"), 0.0f, 0},
-        {LOC("TRANSFER_COL_BIDDER"), 120.0f, 0},
-        {LOC("TRANSFER_COL_AMOUNT"), 80.0f, 0},
-        {LOC("TRANSFER_COL_TERMS"), 150.0f, 2},
-        {LOC("TRANSFER_COL_VS_VALUE"), 70.0f, 1},
-        {LOC("TRANSFER_COL_EXPIRES"), 100.0f, 3},
-        {LOC("TRANSFER_COL_ACTION"), actionWidth, 0},
-    }};
-    for (UI::Column& column : columns)
-      if (column.width > 0.0f)
-        column.width = std::max(column.width,
-                                ImGui::CalcTextSize(column.label).x / scale());
-    const UI::ColumnMask mask =
-        UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
-    if (UI::beginResponsiveTable(
-            "IncomingOffers", columns, mask,
-            ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
+    for (const OfferRow& row : offers)
     {
-      for (const OfferRow& row : offers)
-      {
-        renderIncomingOfferRow(row, mask, palette, negotiate, viewTalks);
-        if (changed) break;
-      }
-      ImGui::EndTable();
+      renderIncomingOfferRow(row, mask, palette, negotiate, viewTalks);
+      if (changed) break;
     }
+    ImGui::EndTable();
   }
   return changed;
 }

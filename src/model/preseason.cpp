@@ -91,6 +91,26 @@ int levelTarget(OpponentLevel level, int own)
   }
   return own;
 }
+
+/** A club stays movable only with one match that week, a free friendly. */
+void noteMatch(std::unordered_map<TeamID, bool>& movable, const Match& match)
+{
+  const bool free =
+      match.getMatchType() == MatchType::FRIENDLY && !match.isPlayed();
+  for (const TeamID team_id : {match.getHomeTeamId(), match.getAwayTeamId()})
+  {
+    const auto [entry, added] = movable.try_emplace(team_id, free);
+    if (!added) entry->second = false;  // Two matches that week.
+  }
+}
+
+std::optional<TeamID> firstUnused(const std::vector<OpponentOption>& options,
+                                  const std::vector<TeamID>& used)
+{
+  for (const OpponentOption& option : options)
+    if (!std::ranges::contains(used, option.team_id)) return option.team_id;
+  return std::nullopt;
+}
 }  // namespace
 
 namespace Preseason
@@ -202,16 +222,7 @@ std::vector<OpponentOption> PreseasonPlanner::opponents(
   std::unordered_map<TeamID, bool> movable;
   for (const GameDateValue& day : weekOf(date))
     for (const Match& match : calendar.getMatchesForDate(day))
-    {
-      const bool free =
-          match.getMatchType() == MatchType::FRIENDLY && !match.isPlayed();
-      for (const TeamID team_id :
-           {match.getHomeTeamId(), match.getAwayTeamId()})
-      {
-        const auto [entry, added] = movable.try_emplace(team_id, free);
-        if (!added) entry->second = false;  // Two matches that week.
-      }
-    }
+      noteMatch(movable, match);
   std::vector<OpponentOption> options;
   for (const auto& [team_id, team] : gamedata.getTeams())
   {
@@ -337,14 +348,9 @@ std::vector<FriendlySuggestion> PreseasonPlanner::suggest(
     std::optional<TeamID> pick;
     for (const bool foreign : {abroad, false})
     {
-      for (const OpponentOption& option :
-           opponents(gamedata, calendar, managed_team_id, slot.date,
-                     LEVELS[pattern], foreign))
-        if (!std::ranges::contains(used, option.team_id))
-        {
-          pick = option.team_id;
-          break;
-        }
+      pick = firstUnused(opponents(gamedata, calendar, managed_team_id,
+                                   slot.date, LEVELS[pattern], foreign),
+                         used);
       if (pick.has_value()) break;
     }
     if (!pick.has_value()) pick = slot.opponent_id;

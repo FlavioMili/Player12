@@ -147,6 +147,48 @@ const char* resultKey(GameController::StaffActionResult result)
   }
   return "STAFF_RESULT_NO_CLUB";
 }
+
+/** The role, rating and terms of one staff table row. */
+template <class Row>
+void staffCells(const Row& row, UI::ColumnMask mask, bool market)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (UI::cell(mask, 1))
+    ImGui::TextColored(palette.muted, "%s", LOC(StaffModel::roleKey(row.role)));
+  if (UI::cell(mask, 2)) UI::ratingChip(row.rating);
+  if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
+  if (market)
+  {
+    if (UI::cell(mask, 4))
+      UI::textFitted(row.attributes, ImGui::GetContentRegionAvail().x,
+                     palette.muted);
+    if (UI::cell(mask, 5)) ImGui::TextUnformatted(row.demand.c_str());
+    return;
+  }
+  if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.wage.c_str());
+  if (UI::cell(mask, 5))
+    ImGui::TextColored(row.contract_years <= 1 ? palette.warning : palette.text,
+                       "%s", row.contract.c_str());
+}
+
+/** One table row; returns it while its detail strip is open. */
+template <class Row, class Select>
+const Row* staffLine(const Row& row, UI::ColumnMask mask, bool market,
+                     const StaffID& selected, const Select& select)
+{
+  ImGui::PushID(static_cast<int>(row.id));
+  ImGui::TableNextRow(ImGuiTableRowFlags_None,
+                      UI::buttonHeight(UI::ButtonSize::COMPACT));
+  ImGui::TableNextColumn();
+  if (const bool isSelected = selected == row.id; ImGui::Selectable(
+          row.name.c_str(), isSelected, ImGuiSelectableFlags_SpanAllColumns))
+    select(row);
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", LOC("STAFF_ROW_HINT"));
+  staffCells(row, mask, market);
+  ImGui::PopID();
+  return selected == row.id ? &row : nullptr;
+}
 }  // namespace
 
 StaffScene::StaffScene(GUIView* parent) : ManagementScene(parent) {}
@@ -663,7 +705,6 @@ void StaffScene::renderStaff(float width)
 void StaffScene::renderGroups(const char* id, const std::vector<StaffRow>& rows,
                               bool market)
 {
-  const Theme::Palette& palette = Theme::palette();
   const auto& columns = market ? marketColumns() : staffColumns();
   std::array<UI::Column, 6> localized = columns;
   for (UI::Column& column : localized) column.label = LOC(column.label);
@@ -701,39 +742,8 @@ void StaffScene::renderGroups(const char* id, const std::vector<StaffRow>& rows,
       const StaffRow* opened = nullptr;
       while (index < end && opened == nullptr)
       {
-        const StaffRow& row = rows[index++];
-        ImGui::PushID(static_cast<int>(row.id));
-        ImGui::TableNextRow(ImGuiTableRowFlags_None,
-                            UI::buttonHeight(UI::ButtonSize::COMPACT));
-        ImGui::TableNextColumn();
-        if (const bool isSelected = selected == row.id;
-            ImGui::Selectable(row.name.c_str(), isSelected,
-                              ImGuiSelectableFlags_SpanAllColumns))
-          selectRow(row);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-          ImGui::SetTooltip("%s", LOC("STAFF_ROW_HINT"));
-        if (UI::cell(mask, 1))
-          ImGui::TextColored(palette.muted, "%s",
-                             LOC(StaffModel::roleKey(row.role)));
-        if (UI::cell(mask, 2)) UI::ratingChip(row.rating);
-        if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
-        if (market)
-        {
-          if (UI::cell(mask, 4))
-            UI::textFitted(row.attributes, ImGui::GetContentRegionAvail().x,
-                           palette.muted);
-          if (UI::cell(mask, 5)) ImGui::TextUnformatted(row.demand.c_str());
-        }
-        else
-        {
-          if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.wage.c_str());
-          if (UI::cell(mask, 5))
-            ImGui::TextColored(
-                row.contract_years <= 1 ? palette.warning : palette.text, "%s",
-                row.contract.c_str());
-        }
-        ImGui::PopID();
-        if (selected == row.id) opened = &row;
+        opened = staffLine(rows[index++], mask, market, selected,
+                           [this](const StaffRow& row) { selectRow(row); });
       }
       ImGui::EndTable();
       if (opened != nullptr) renderDetail(*opened, market);

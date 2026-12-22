@@ -326,18 +326,13 @@ bool DataHub::hasStatistics(const MatchReport& report)
          0;
 }
 
-TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
+namespace
 {
-  TeamAnalytics analytics;
-  std::vector<const MatchReport*> reports;
-  for (const MatchReport& report : input.team_reports)
-  {
-    const bool involved = report.home_team_id == input.team_id ||
-                          report.away_team_id == input.team_id;
-    if (involved && hasStatistics(report)) reports.push_back(&report);
-  }
-  std::ranges::sort(reports, {}, [](const MatchReport* report)
-                    { return dayOrdinal(report->date); });
+/** One trend point per report, in the given order. */
+void addTrend(TeamAnalytics& analytics,
+              const std::vector<const MatchReport*>& reports,
+              const DataHubInput& input)
+{
   for (const MatchReport* report : reports)
   {
     const bool home = report->home_team_id == input.team_id;
@@ -350,10 +345,15 @@ TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
         home ? report->away_goals : report->home_goals, own.expected_goals,
         other.expected_goals, own.shots, other.shots);
   }
+}
+
+void addRollingXg(TeamAnalytics& analytics)
+{
   for (std::size_t index = 0; index < analytics.trend.size(); ++index)
   {
-    const std::size_t first =
-        index + 1 >= ROLLING_WINDOW ? index + 1 - ROLLING_WINDOW : 0;
+    const std::size_t first = index + 1 >= DataHub::ROLLING_WINDOW
+                                  ? index + 1 - DataHub::ROLLING_WINDOW
+                                  : 0;
     float xg_for = 0.0f;
     float xg_against = 0.0f;
     for (std::size_t point = first; point <= index; ++point)
@@ -365,6 +365,10 @@ TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
     analytics.rolling_xg_for.push_back(xg_for / count);
     analytics.rolling_xg_against.push_back(xg_against / count);
   }
+}
+
+void addCumulativeLuck(TeamAnalytics& analytics)
+{
   float finishing = 0.0f;
   float prevention = 0.0f;
   for (const TeamTrendPoint& point : analytics.trend)
@@ -374,16 +378,35 @@ TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
     analytics.cumulative_finishing.push_back(finishing);
     analytics.cumulative_prevention.push_back(prevention);
   }
+}
 
-  // League averages per team and match, and the club's rank among the
-  // league's clubs on each metric.
+/** Rank (1 = best) of the club's @p own value among the league's clubs. */
+int leagueRank(const std::map<TeamID, SideTotals>& by_team, HubMetric metric,
+               float conversion, bool lower_is_better, float own)
+{
+  int better = 0;
+  for (const auto& [team_id, totals] : by_team)
+  {
+    const float other = totals.value(metric, conversion);
+    if (lower_is_better ? other < own : other > own) ++better;
+  }
+  return better + 1;
+}
+
+// League averages per team and match, and the club's rank among the
+// league's clubs on each metric.
+void addLeagueMetrics(TeamAnalytics& analytics,
+                      const std::vector<const MatchReport*>& reports,
+                      const DataHubInput& input)
+{
   std::map<TeamID, SideTotals> by_team;
   SideTotals league;
   float league_goals = 0.0f;
   float league_on_target = 0.0f;
   for (const MatchReport& report : input.league_reports)
   {
-    if (report.match_type != MatchType::LEAGUE || !hasStatistics(report))
+    if (report.match_type != MatchType::LEAGUE ||
+        !DataHub::hasStatistics(report))
       continue;
     ++analytics.league_matches;
     league_goals += static_cast<float>(report.home_goals + report.away_goals);
@@ -414,16 +437,14 @@ TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
     comparison.league = league.value(metric, conversion);
     if (!leagueTeamFound) continue;
     const float own = by_team.at(input.team_id).value(metric, conversion);
-    int better = 0;
-    for (const auto& [team_id, totals] : by_team)
-    {
-      const float other = totals.value(metric, conversion);
-      if (comparison.lower_is_better ? other < own : other > own) ++better;
-    }
-    comparison.rank = better + 1;
+    comparison.rank = leagueRank(by_team, metric, conversion,
+                                 comparison.lower_is_better, own);
     comparison.ranked_teams = static_cast<int>(by_team.size());
   }
+}
 
+void addSnapshotShots(TeamAnalytics& analytics, const DataHubInput& input)
+{
   for (const ManagedMatchSnapshot& snapshot : input.snapshots)
   {
     ++analytics.tracked_matches;
@@ -441,6 +462,105 @@ TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
       (own ? analytics.shots_for : analytics.shots_against).push_back(shot);
     }
   }
+}
+
+/** Appearances, goals, assists and ratings from one match report. */
+void addReportLines(const MatchReport& report, const DataHubInput& input,
+                    const auto& rowFor)
+{
+  for (const PlayerMatchLine& line : report.players)
+  {
+    if (line.team_id != input.team_id || line.minutes == 0) continue;
+    PlayerAnalyticsRow& row = rowFor(line.player_id);
+    ++row.appearances;
+    row.minutes += line.minutes;
+    row.goals += line.goals;
+    row.assists += line.assists;
+    if (line.rating > 0.0f)
+    {
+      ++row.rated_matches;
+      row.average_rating += line.rating;
+      row.ratings.push_back(line.rating);
+    }
+  }
+}
+
+/** Turns the summed ratings into the average, trend and short history. */
+void finishRatings(PlayerAnalyticsRow& row)
+{
+  if (row.rated_matches == 0) return;
+  row.average_rating /= static_cast<float>(row.rated_matches);
+  const std::size_t recent = std::min<std::size_t>(3, row.ratings.size());
+  const float recent_mean =
+      std::accumulate(row.ratings.end() - static_cast<std::ptrdiff_t>(recent),
+                      row.ratings.end(), 0.0f) /
+      static_cast<float>(recent);
+  row.rating_trend =
+      row.ratings.size() > recent ? recent_mean - row.average_rating : 0.0f;
+  if (row.ratings.size() > DataHub::RATING_HISTORY)
+    row.ratings.erase(row.ratings.begin(),
+                      row.ratings.end() -
+                          static_cast<std::ptrdiff_t>(DataHub::RATING_HISTORY));
+}
+
+// Tracked matches: per-player passing and shooting. The pass share is
+// the player's completed passes over the team's in the same matches.
+void addSnapshotLines(const ManagedMatchSnapshot& snapshot,
+                      std::unordered_map<PlayerID, int>& team_completed,
+                      const auto& rowFor)
+{
+  int completed = 0;
+  for (const PlayerMatchSnapshot& line : snapshot.players)
+    completed += line.passes_completed;
+  for (const PlayerMatchSnapshot& line : snapshot.players)
+  {
+    PlayerAnalyticsRow& row = rowFor(line.player);
+    row.tracked_minutes += line.minutes;
+    row.shots += line.shots;
+    row.xg += line.xg;
+    row.passes_attempted += line.passes_attempted;
+    row.passes_completed += line.passes_completed;
+    row.key_passes += line.key_passes;
+    team_completed[line.player] += completed;
+  }
+}
+
+void addSnapshotDetail(const ManagedMatchSnapshot& snapshot, const auto& rowFor)
+{
+  const MatchDetail& detail = snapshot.detail;
+  if (detail.empty()) return;
+  for (const PlayerMatchSnapshot& line : snapshot.players)
+  {
+    const auto index = detail.indexOf(line.player);
+    if (!index.has_value()) continue;
+    const DetailPlayer& tracked = detail.players[*index];
+    PlayerAnalyticsRow& row = rowFor(line.player);
+    row.detail_minutes += line.minutes;
+    row.xa += tracked.expected_assists;
+    row.progressive_passes += tracked.progressive_passes;
+    row.pressures += tracked.pressures;
+    row.touches += tracked.touches;
+  }
+}
+}  // namespace
+
+TeamAnalytics DataHub::buildTeamAnalytics(const DataHubInput& input)
+{
+  TeamAnalytics analytics;
+  std::vector<const MatchReport*> reports;
+  for (const MatchReport& report : input.team_reports)
+  {
+    const bool involved = report.home_team_id == input.team_id ||
+                          report.away_team_id == input.team_id;
+    if (involved && hasStatistics(report)) reports.push_back(&report);
+  }
+  std::ranges::sort(reports, {}, [](const MatchReport* report)
+                    { return dayOrdinal(report->date); });
+  addTrend(analytics, reports, input);
+  addRollingXg(analytics);
+  addCumulativeLuck(analytics);
+  addLeagueMetrics(analytics, reports, input);
+  addSnapshotShots(analytics, input);
   return analytics;
 }
 
@@ -466,73 +586,14 @@ std::vector<PlayerAnalyticsRow> DataHub::buildPlayerAnalytics(
   std::ranges::sort(reports, {}, [](const MatchReport* report)
                     { return dayOrdinal(report->date); });
   for (const MatchReport* report : reports)
-  {
-    for (const PlayerMatchLine& line : report->players)
-    {
-      if (line.team_id != input.team_id || line.minutes == 0) continue;
-      PlayerAnalyticsRow& row = rowFor(line.player_id);
-      ++row.appearances;
-      row.minutes += line.minutes;
-      row.goals += line.goals;
-      row.assists += line.assists;
-      if (line.rating > 0.0f)
-      {
-        ++row.rated_matches;
-        row.average_rating += line.rating;
-        row.ratings.push_back(line.rating);
-      }
-    }
-  }
-  for (PlayerAnalyticsRow& row : rows)
-  {
-    if (row.rated_matches == 0) continue;
-    row.average_rating /= static_cast<float>(row.rated_matches);
-    const std::size_t recent = std::min<std::size_t>(3, row.ratings.size());
-    const float recent_mean =
-        std::accumulate(row.ratings.end() - static_cast<std::ptrdiff_t>(recent),
-                        row.ratings.end(), 0.0f) /
-        static_cast<float>(recent);
-    row.rating_trend =
-        row.ratings.size() > recent ? recent_mean - row.average_rating : 0.0f;
-    if (row.ratings.size() > RATING_HISTORY)
-      row.ratings.erase(
-          row.ratings.begin(),
-          row.ratings.end() - static_cast<std::ptrdiff_t>(RATING_HISTORY));
-  }
+    addReportLines(*report, input, rowFor);
+  for (PlayerAnalyticsRow& row : rows) finishRatings(row);
 
-  // Tracked matches: per-player passing and shooting. The pass share is
-  // the player's completed passes over the team's in the same matches.
   std::unordered_map<PlayerID, int> team_completed;
   for (const ManagedMatchSnapshot& snapshot : input.snapshots)
   {
-    int completed = 0;
-    for (const PlayerMatchSnapshot& line : snapshot.players)
-      completed += line.passes_completed;
-    for (const PlayerMatchSnapshot& line : snapshot.players)
-    {
-      PlayerAnalyticsRow& row = rowFor(line.player);
-      row.tracked_minutes += line.minutes;
-      row.shots += line.shots;
-      row.xg += line.xg;
-      row.passes_attempted += line.passes_attempted;
-      row.passes_completed += line.passes_completed;
-      row.key_passes += line.key_passes;
-      team_completed[line.player] += completed;
-    }
-    const MatchDetail& detail = snapshot.detail;
-    if (detail.empty()) continue;
-    for (const PlayerMatchSnapshot& line : snapshot.players)
-    {
-      const auto index = detail.indexOf(line.player);
-      if (!index.has_value()) continue;
-      const DetailPlayer& tracked = detail.players[*index];
-      PlayerAnalyticsRow& row = rowFor(line.player);
-      row.detail_minutes += line.minutes;
-      row.xa += tracked.expected_assists;
-      row.progressive_passes += tracked.progressive_passes;
-      row.pressures += tracked.pressures;
-      row.touches += tracked.touches;
-    }
+    addSnapshotLines(snapshot, team_completed, rowFor);
+    addSnapshotDetail(snapshot, rowFor);
   }
   for (PlayerAnalyticsRow& row : rows)
   {

@@ -17,6 +17,7 @@
 #include <nlohmann/json.hpp>
 #include <numbers>
 #include <sstream>
+#include <utility>
 
 #include "global/paths.h"
 
@@ -196,7 +197,9 @@ std::optional<GameXgTable> GameXgTable::fromJson(const std::string& text,
     table.layer = json.at("layer").get<std::string>();
     const std::string goal = json.at("goal").get<std::string>();
     bool known = false;
-    for (int index = 0; index <= static_cast<int>(GoalKind::POP_UP); ++index)
+    for (int index = 0;
+         index <= static_cast<int>(std::to_underlying(GoalKind::POP_UP));
+         ++index)
     {
       if (goal == goalKindName(static_cast<GoalKind>(index)))
       {
@@ -239,11 +242,11 @@ std::optional<GameXgTable> GameXgTable::fromJson(const std::string& text,
     };
     addSamples("samples_line_side_shooting_goalkeeping_shots_goals", true);
     addSamples("samples_line_side_shooting_shots_goals", false);
-    const std::size_t expected =
-        std::max<std::size_t>(1, table.goalkeeping.size()) *
-        table.shooting.size() * static_cast<std::size_t>(table.line.count) *
-        static_cast<std::size_t>(table.side.count);
-    if (table.values.size() != expected || table.shooting.empty())
+    if (const std::size_t expected =
+            std::max<std::size_t>(1, table.goalkeeping.size()) *
+            table.shooting.size() * static_cast<std::size_t>(table.line.count) *
+            static_cast<std::size_t>(table.side.count);
+        table.values.size() != expected || table.shooting.empty())
     {
       error = "the grid's size doesn't match its axes";
       return std::nullopt;
@@ -288,21 +291,22 @@ std::optional<GameXgTable> GameXgTable::load(const std::filesystem::path& path,
 
 const char* GameXgLegTable::kindName(Kind kind)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::OPPONENT_STANDING:
+    case OPPONENT_STANDING:
       return "opponent standing";
-    case Kind::OPPONENT_SIDESTEPPING:
+    case OPPONENT_SIDESTEPPING:
       return "opponent sidestepping";
-    case Kind::OPPONENT_SPRINTING:
+    case OPPONENT_SPRINTING:
       return "opponent sprinting";
-    case Kind::TEAMMATE_STANDING:
+    case TEAMMATE_STANDING:
       return "team-mate standing";
-    case Kind::TEAMMATE_SIDESTEPPING:
+    case TEAMMATE_SIDESTEPPING:
       return "team-mate sidestepping";
-    case Kind::TEAMMATE_SPRINTING:
+    case TEAMMATE_SPRINTING:
       return "team-mate sprinting";
-    case Kind::COUNT:
+    case COUNT:
       break;
   }
   return "";
@@ -325,17 +329,12 @@ float GameXgLegTable::value(Kind kind, float rating, float distanceMetres,
   {
     return 0.0F;
   }
-  const auto k = static_cast<std::size_t>(kind);
-  const std::pair<std::size_t, float> ratingAt = bracket(ratings, rating);
-  const std::pair<std::size_t, float> distanceAt =
-      bracket(distances, distanceMetres);
-  const std::pair<std::size_t, float> offsetAt = bracket(offsets, offsetMetres);
-  const std::size_t d = distanceAt.first;
-  const std::size_t o = offsetAt.first;
+  const auto k = static_cast<std::size_t>(std::to_underlying(kind));
+  const auto [r, ratingShare] = bracket(ratings, rating);
+  const auto [d, ds] = bracket(distances, distanceMetres);
+  const auto [o, os] = bracket(offsets, offsetMetres);
   const std::size_t d1 = std::min(d + 1, distances.size() - 1);
   const std::size_t o1 = std::min(o + 1, offsets.size() - 1);
-  const float ds = distanceAt.second;
-  const float os = offsetAt.second;
   const auto plane = [&](std::size_t ri)
   {
     const float a = values[index(k, ri, d, o)];
@@ -346,10 +345,9 @@ float GameXgLegTable::value(Kind kind, float rating, float distanceMetres,
     const float far = c + ((e - c) * os);
     return near + ((far - near) * ds);
   };
-  const std::size_t r = ratingAt.first;
   const float low = plane(r);
   return low +
-         ((plane(std::min(r + 1, ratings.size() - 1)) - low) * ratingAt.second);
+         ((plane(std::min(r + 1, ratings.size() - 1)) - low) * ratingShare);
 }
 
 std::string GameXgLegTable::toJson() const
@@ -549,8 +547,8 @@ const GameXgTable* table(std::string_view layer, GoalKind goal)
     auto loaded = GameXgTable::load(file(layer, goal), problem);
     found =
         shared.tables
-            .emplace(key,
-                     loaded ? std::make_unique<GameXgTable>(std::move(*loaded))
+            .try_emplace(
+                key, loaded ? std::make_unique<GameXgTable>(std::move(*loaded))
                             : nullptr)
             .first;
   }

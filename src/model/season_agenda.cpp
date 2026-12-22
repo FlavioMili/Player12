@@ -44,6 +44,49 @@ int spanFrom(const GameDateValue& from, Predicate inside, int limit)
   }
   return days;
 }
+
+void addEvent(std::vector<AgendaEvent>& events, const GameDateValue& date,
+              AgendaKind kind, int span = 1)
+{
+  AgendaEvent event;
+  event.date = date;
+  event.kind = kind;
+  event.span_days = span;
+  events.push_back(event);
+}
+
+/** The events that fall on fixed calendar days. */
+void addDateMarks(std::vector<AgendaEvent>& events, const GameDateValue& date,
+                  bool board_reviews, const GameDateValue& youth_deadline)
+{
+  using enum AgendaKind;
+  if (board_reviews && date.day == 1 &&
+      (date.month >= FIRST_REVIEW_MONTH || date.month <= LAST_REVIEW_MONTH))
+    addEvent(events, date, BoardReview);
+  for (const auto& [month, day] : CONTRACT_REMINDERS)
+    if (sameDay(date, month, day)) addEvent(events, date, ContractReminder);
+  if (sameDay(date, YouthModel::PREVIEW_MONTH, YouthModel::PREVIEW_DAY))
+    addEvent(events, date, YouthPreview);
+  if (sameDay(date, YouthModel::INTAKE_MONTH, YouthModel::INTAKE_DAY))
+    addEvent(events, date, YouthIntake);
+  if (date == youth_deadline) addEvent(events, date, YouthDecisionDeadline);
+}
+
+AgendaEvent fixtureEvent(const Match& match)
+{
+  AgendaEvent event;
+  event.date = match.getDate();
+  event.kind = AgendaKind::Fixture;
+  event.home_id = match.getHomeTeamId();
+  event.away_id = match.getAwayTeamId();
+  event.match_type = match.getMatchType();
+  event.competition_id = match.getCompetitionId();
+  event.played = match.isPlayed();
+  event.home_score = match.getHomeScore();
+  event.away_score = match.getAwayScore();
+  event.kickoff = match.getKickoff();
+  return event;
+}
 }  // namespace
 
 const char* SeasonAgenda::kindKey(AgendaKind kind)
@@ -96,13 +139,7 @@ std::vector<AgendaEvent> SeasonAgenda::build(std::uint16_t season_start_year,
       SeasonCalendar::SEASON_START_MONTH, 1);
   const auto add =
       [&events](const GameDateValue& date, AgendaKind kind, int span = 1)
-  {
-    AgendaEvent event;
-    event.date = date;
-    event.kind = kind;
-    event.span_days = span;
-    events.push_back(event);
-  };
+  { addEvent(events, date, kind, span); };
   const GameDateValue youth_deadline =
       GameDateValue(static_cast<std::uint16_t>(season_start_year + 1),
                     YouthModel::INTAKE_MONTH, YouthModel::INTAKE_DAY) +
@@ -134,33 +171,13 @@ std::vector<AgendaEvent> SeasonAgenda::build(std::uint16_t season_start_year,
           spanFrom(date, SeasonCalendar::isWinterBreak, 31));
     winter = resting;
 
-    if (board_reviews && date.day == 1 &&
-        (date.month >= FIRST_REVIEW_MONTH || date.month <= LAST_REVIEW_MONTH))
-      add(date, AgendaKind::BoardReview);
-    for (const auto& [month, day] : CONTRACT_REMINDERS)
-      if (sameDay(date, month, day)) add(date, AgendaKind::ContractReminder);
-    if (sameDay(date, YouthModel::PREVIEW_MONTH, YouthModel::PREVIEW_DAY))
-      add(date, AgendaKind::YouthPreview);
-    if (sameDay(date, YouthModel::INTAKE_MONTH, YouthModel::INTAKE_DAY))
-      add(date, AgendaKind::YouthIntake);
-    if (date == youth_deadline) add(date, AgendaKind::YouthDecisionDeadline);
+    addDateMarks(events, date, board_reviews, youth_deadline);
   }
 
   for (const Match& match : fixtures)
   {
     if (match.getDate() < first || !(match.getDate() < next_season)) continue;
-    AgendaEvent event;
-    event.date = match.getDate();
-    event.kind = AgendaKind::Fixture;
-    event.home_id = match.getHomeTeamId();
-    event.away_id = match.getAwayTeamId();
-    event.match_type = match.getMatchType();
-    event.competition_id = match.getCompetitionId();
-    event.played = match.isPlayed();
-    event.home_score = match.getHomeScore();
-    event.away_score = match.getAwayScore();
-    event.kickoff = match.getKickoff();
-    events.push_back(event);
+    events.push_back(fixtureEvent(match));
   }
   std::ranges::stable_sort(events,
                            [](const AgendaEvent& a, const AgendaEvent& b)

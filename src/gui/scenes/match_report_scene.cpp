@@ -139,7 +139,7 @@ void MatchReportScene::update(float /*deltaTime*/)
 
 void MatchReportScene::refresh()
 {
-  GameController& controller = guiView->getController();
+  const GameController& controller = guiView->getController();
   const auto home = controller.getTeamById(home_id);
   const auto away = controller.getTeamById(away_id);
   home_name = home ? home->get().getName() : std::string();

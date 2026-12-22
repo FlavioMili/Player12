@@ -74,14 +74,14 @@ GameDateValue GameDateValue::operator[](size_t i) const
   return tmp;
 }
 
-GameDateValue GameDateValue::operator+(size_t days) const
+GameDateValue operator+(const GameDateValue& date, size_t days)
 {
-  return (*this)[days];
+  return date[days];
 }
 
-GameDateValue GameDateValue::operator-(size_t days) const
+GameDateValue operator-(const GameDateValue& date, size_t days)
 {
-  GameDateValue tmp = *this;
+  GameDateValue tmp = date;
   for (size_t i = 0; i < days; ++i)
   {
     if (tmp.day > 1)
@@ -95,22 +95,10 @@ GameDateValue GameDateValue::operator-(size_t days) const
       }
       else
         tmp.month--;
-      tmp.day = daysInMonth(tmp.month, tmp.year);
+      tmp.day = GameDateValue::daysInMonth(tmp.month, tmp.year);
     }
   }
   return tmp;
-}
-
-bool GameDateValue::operator<(const GameDateValue& other) const
-{
-  if (year != other.year) return year < other.year;
-  if (month != other.month) return month < other.month;
-  return day < other.day;
-}
-
-bool GameDateValue::operator==(const GameDateValue& other) const
-{
-  return year == other.year && month == other.month && day == other.day;
 }
 
 std::string GameDateValue::toString() const

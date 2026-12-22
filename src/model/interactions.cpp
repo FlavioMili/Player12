@@ -451,6 +451,112 @@ LeagueID leagueOf(const GameData& gamedata, TeamID team_id)
   const auto team = gamedata.getTeam(team_id);
   return team ? team->get().getLeagueId() : LeagueID{0};
 }
+
+/** Why a new promise cannot be made, or None. */
+TalkBlock promiseBlock(bool already_active, bool credible)
+{
+  if (already_active) return TalkBlock::PromiseActive;
+  if (!credible) return TalkBlock::PromiseNotCredible;
+  return TalkBlock::None;
+}
+
+struct Member
+{
+  const Player* player;
+  double overall;
+};
+
+/** The squad of @p team, best first. */
+std::vector<Member> rankedMembers(const GameData& gamedata, const Team& team)
+{
+  const StatsConfig& config = gamedata.getStatsConfig();
+  std::vector<Member> members;
+  const auto& ids = team.getPlayerIDs();
+  members.reserve(ids.size());
+  for (const PlayerID player_id : ids)
+  {
+    const auto player = gamedata.getPlayer(player_id);
+    if (player)
+      members.push_back({&player->get(), player->get().getOverall(config)});
+  }
+  std::ranges::sort(members,
+                    [](const Member& a, const Member& b)
+                    {
+                      return a.overall > b.overall ||
+                             (a.overall == b.overall &&
+                              a.player->getId() < b.player->getId());
+                    });
+  return members;
+}
+
+/** Days at the club. */
+int tenureDays(std::int32_t joined, std::int32_t today, int age)
+{
+  // Arrivals before the records: established, capped by the age.
+  return joined > 0 ? today - joined
+                    : std::min(3 * 365, std::max(0, age - 17) * 365);
+}
+
+/** No minutes yet this season: the selected XI stands in. */
+void addSelectedMinutes(const Lineup& lineup, const auto& relationOf,
+                        std::int32_t today, double& minutes_total,
+                        double& minutes_new)
+{
+  std::vector<const Player*> starters;
+  starters.push_back(lineup.getGoalkeeper());
+  for (const auto& positioned : lineup.getOutfieldPlayers())
+    starters.push_back(positioned.player);
+  for (const Player* starter : starters)
+  {
+    if (starter == nullptr) continue;
+    const PlayerRelation* rel = relationOf(starter->getId());
+    minutes_total += 1.0;
+    minutes_new += static_cast<double>(
+        Interactions::newness(rel != nullptr ? rel->joined_day : 0, today));
+  }
+}
+
+std::vector<LeaderInfo> topLeaders(std::vector<LeaderInfo> ranked)
+{
+  std::ranges::sort(ranked,
+                    [](const LeaderInfo& a, const LeaderInfo& b)
+                    {
+                      return a.score > b.score ||
+                             (a.score == b.score && a.player_id < b.player_id);
+                    });
+  ranked.resize(std::min(LEADER_COUNT, ranked.size()));
+  if (!ranked.empty()) ranked.front().captain = true;
+  return ranked;
+}
+
+/** The largest same-language groups of the squad. */
+void addSocialGroups(
+    std::vector<SocialGroup>& groups,
+    std::unordered_map<Language, std::vector<PlayerID>>& by_nation)
+{
+  for (auto& [nation, group] : by_nation)
+  {
+    if (group.size() < GROUP_MIN_SIZE) continue;
+    std::ranges::sort(group);
+    groups.emplace_back(nation, std::move(group));
+  }
+  std::ranges::sort(groups,
+                    [](const SocialGroup& a, const SocialGroup& b)
+                    {
+                      return a.members.size() > b.members.size() ||
+                             (a.members.size() == b.members.size() &&
+                              a.nationality < b.nationality);
+                    });
+  if (groups.size() > MAX_GROUPS) groups.resize(MAX_GROUPS);
+}
+
+DressingMood moodFor(float team_morale)
+{
+  if (team_morale >= 70.0f) return DressingMood::Buoyant;
+  if (team_morale >= 55.0f) return DressingMood::Settled;
+  if (team_morale >= 42.0f) return DressingMood::Uneasy;
+  return DressingMood::Tense;
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -904,7 +1010,7 @@ TalkOutcome evaluateTalk(const TalkContext& context, TalkOption option,
 
 std::vector<TeamTalkPrediction> predictTeamTalk(const TeamTalkContext& context)
 {
-  static const std::vector<TalkListener> NEUTRAL_SQUAD = {TalkListener{}};
+  static const std::vector NEUTRAL_SQUAD = {TalkListener{}};
   const std::vector<TalkListener>& listeners =
       context.listeners.empty() ? NEUTRAL_SQUAD : context.listeners;
   std::vector<TeamTalkPrediction> predictions;
@@ -1154,20 +1260,20 @@ TalkBlock InteractionSystem::optionBlockFor(const Player& player,
       break;
     case PromisePlayingTime:
       if (context.injured) return TalkBlock::Injured;
-      if (hasActivePromise(player.getId(), PromiseType::PlayingTime))
-        return TalkBlock::PromiseActive;
-      if (!context.promise_credible) return TalkBlock::PromiseNotCredible;
-      break;
+      return promiseBlock(
+          hasActivePromise(player.getId(), PromiseType::PlayingTime),
+          context.promise_credible);
     case PromiseContract:
       if (context.contract_years > 2) return TalkBlock::ContractLong;
-      if (hasActivePromise(player.getId(), PromiseType::NewContract))
-        return TalkBlock::PromiseActive;
-      if (!context.promise_credible) return TalkBlock::PromiseNotCredible;
-      break;
+      return promiseBlock(
+          hasActivePromise(player.getId(), PromiseType::NewContract),
+          context.promise_credible);
     case PromiseSigning:
-      if (hasActivePromise(player.getId(), PromiseType::Signing))
-        return TalkBlock::PromiseActive;
-      if (!context.promise_credible) return TalkBlock::PromiseNotCredible;
+      if (const TalkBlock promise = promiseBlock(
+              hasActivePromise(player.getId(), PromiseType::Signing),
+              context.promise_credible);
+          promise != TalkBlock::None)
+        return promise;
       if (!signingDeadline(date, leagueOf(*gamedata, managed_team_id)))
         return TalkBlock::NoWindowAhead;
       break;
@@ -1929,29 +2035,8 @@ DressingRoom InteractionSystem::dressingRoom(TeamID team_id,
   const auto team = gamedata->getTeam(team_id);
   if (!team) return room;
   const std::int32_t today = dayOrdinal(date);
-  const StatsConfig& config = gamedata->getStatsConfig();
-  struct Member
-  {
-    const Player* player;
-    double overall;
-  };
-  std::vector<Member> members;
-  const auto& ids = team->get().getPlayerIDs();
-  members.reserve(ids.size());
-  for (const PlayerID player_id : ids)
-  {
-    const auto player = gamedata->getPlayer(player_id);
-    if (player)
-      members.push_back({&player->get(), player->get().getOverall(config)});
-  }
+  const std::vector<Member> members = rankedMembers(*gamedata, team->get());
   if (members.empty()) return room;
-  std::ranges::sort(members,
-                    [](const Member& a, const Member& b)
-                    {
-                      return a.overall > b.overall ||
-                             (a.overall == b.overall &&
-                              a.player->getId() < b.player->getId());
-                    });
 
   std::vector<LeaderInfo> ranked;
   ranked.reserve(members.size());
@@ -1965,10 +2050,7 @@ DressingRoom InteractionSystem::dressingRoom(TeamID team_id,
     const PlayerDynamics& dynamics = player.getDynamics();
     const PlayerRelation* rel = relation(player.getId());
     const std::int32_t joined = rel != nullptr ? rel->joined_day : 0;
-    // Arrivals before the records: established, capped by the age.
-    const int tenure =
-        joined > 0 ? today - joined
-                   : std::min(3 * 365, std::max(0, player.getAge() - 17) * 365);
+    const int tenure = tenureDays(joined, today, player.getAge());
     const float standing =
         members.size() <= 1 ? 1.0f
                             : 1.0f - static_cast<float>(rank) /
@@ -1991,52 +2073,17 @@ DressingRoom InteractionSystem::dressingRoom(TeamID team_id,
   room.team_morale = morale_total / static_cast<float>(members.size());
 
   if (minutes_total <= 0.0)
-  {
-    // No minutes yet this season: the selected XI stands in.
-    const Lineup& lineup = team->get().getLineup();
-    std::vector<const Player*> starters;
-    starters.push_back(lineup.getGoalkeeper());
-    for (const auto& positioned : lineup.getOutfieldPlayers())
-      starters.push_back(positioned.player);
-    for (const Player* starter : starters)
-    {
-      if (starter == nullptr) continue;
-      const PlayerRelation* rel = relation(starter->getId());
-      minutes_total += 1.0;
-      minutes_new += static_cast<double>(
-          Interactions::newness(rel != nullptr ? rel->joined_day : 0, today));
-    }
-  }
+    addSelectedMinutes(
+        team->get().getLineup(), [this](PlayerID player_id)
+        { return relation(player_id); }, today, minutes_total, minutes_new);
   room.new_share = minutes_total > 0.0
                        ? static_cast<float>(minutes_new / minutes_total)
                        : 0.0f;
   room.cohesion = 1.0f - room.new_share;
   room.cohesion_modifier = Interactions::cohesionModifier(room.new_share);
 
-  std::ranges::sort(ranked,
-                    [](const LeaderInfo& a, const LeaderInfo& b)
-                    {
-                      return a.score > b.score ||
-                             (a.score == b.score && a.player_id < b.player_id);
-                    });
-  ranked.resize(std::min(LEADER_COUNT, ranked.size()));
-  if (!ranked.empty()) ranked.front().captain = true;
-  room.leaders = std::move(ranked);
-
-  for (auto& [nation, group] : by_nation)
-  {
-    if (group.size() < GROUP_MIN_SIZE) continue;
-    std::ranges::sort(group);
-    room.groups.emplace_back(nation, std::move(group));
-  }
-  std::ranges::sort(room.groups,
-                    [](const SocialGroup& a, const SocialGroup& b)
-                    {
-                      return a.members.size() > b.members.size() ||
-                             (a.members.size() == b.members.size() &&
-                              a.nationality < b.nationality);
-                    });
-  if (room.groups.size() > MAX_GROUPS) room.groups.resize(MAX_GROUPS);
+  room.leaders = topLeaders(std::move(ranked));
+  addSocialGroups(room.groups, by_nation);
 
   for (const Promise& promise : state.promises)
   {
@@ -2044,14 +2091,7 @@ DressingRoom InteractionSystem::dressingRoom(TeamID team_id,
     const auto player = gamedata->getPlayer(promise.player_id);
     if (player && player->get().getTeamId() == team_id) ++room.active_promises;
   }
-  if (room.team_morale >= 70.0f)
-    room.mood = DressingMood::Buoyant;
-  else if (room.team_morale >= 55.0f)
-    room.mood = DressingMood::Settled;
-  else if (room.team_morale >= 42.0f)
-    room.mood = DressingMood::Uneasy;
-  else
-    room.mood = DressingMood::Tense;
+  room.mood = moodFor(room.team_morale);
   return room;
 }
 

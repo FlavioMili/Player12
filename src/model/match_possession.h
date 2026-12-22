@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "global/types.h"
@@ -75,19 +76,20 @@ enum class PossessionMode : std::uint8_t
 
 constexpr std::string_view possessionModeName(PossessionMode mode)
 {
+  using enum PossessionMode;
   switch (mode)
   {
-    case PossessionMode::UNCONTROLLED:
+    case UNCONTROLLED:
       return "uncontrolled";
-    case PossessionMode::TOUCH_CLAIM:
+    case TOUCH_CLAIM:
       return "touch-claim";
-    case PossessionMode::FOOT_CONTROL:
+    case FOOT_CONTROL:
       return "collected-touch";
-    case PossessionMode::KEEPER_HANDS:
+    case KEEPER_HANDS:
       return "keeper-hands";
-    case PossessionMode::LEGACY_ATTACHED:
+    case LEGACY_ATTACHED:
       return "legacy-attached";
-    case PossessionMode::RESTART_OWNER:
+    case RESTART_OWNER:
       return "restart-owner";
   }
   return "unknown";
@@ -142,27 +144,27 @@ struct PossessionSnapshot
  * Invalid combinations remain available to possessionIssues for diagnosis. */
 constexpr PossessionSnapshot interpretLegacyPossession(PossessionSnapshot state)
 {
+  using enum PossessionMode;
   state.controller = 0;
   state.claimant = state.inTouch ? state.legacyOwner : 0;
-  state.mode = PossessionMode::UNCONTROLLED;
+  state.mode = UNCONTROLLED;
   if (state.legacyOwner == 0)
   {
     return state;
   }
   if (!state.openPlay)
   {
-    state.mode = PossessionMode::RESTART_OWNER;
+    state.mode = RESTART_OWNER;
   }
   else if (state.inHands)
   {
-    state.mode = PossessionMode::KEEPER_HANDS;
+    state.mode = KEEPER_HANDS;
     state.controller = state.legacyOwner;
   }
   else if (state.inTouch)
   {
     const bool controlled = state.footControlled.value_or(state.collected);
-    state.mode =
-        controlled ? PossessionMode::FOOT_CONTROL : PossessionMode::TOUCH_CLAIM;
+    state.mode = controlled ? FOOT_CONTROL : TOUCH_CLAIM;
     if (controlled)
     {
       state.controller = state.legacyOwner;
@@ -170,7 +172,7 @@ constexpr PossessionSnapshot interpretLegacyPossession(PossessionSnapshot state)
   }
   else
   {
-    state.mode = PossessionMode::LEGACY_ATTACHED;
+    state.mode = LEGACY_ATTACHED;
   }
   return state;
 }
@@ -201,7 +203,7 @@ constexpr std::uint32_t possessionIssues(const PossessionSnapshot& state)
   {
     if (failed)
     {
-      issues |= static_cast<std::uint32_t>(issue);
+      issues |= std::to_underlying(issue);
     }
   };
   add(state.inTouch && state.legacyOwner == 0,
@@ -335,35 +337,36 @@ enum class PossessionContactGate : std::uint8_t
 
 constexpr std::string_view possessionGateName(PossessionContactGate gate)
 {
+  using enum PossessionContactGate;
   switch (gate)
   {
-    case PossessionContactGate::OWNER_NOT_COLLECTED:
+    case OWNER_NOT_COLLECTED:
       return "owner-not-collected";
-    case PossessionContactGate::OWNER_PROTECTED:
+    case OWNER_PROTECTED:
       return "owner-in-reach";
-    case PossessionContactGate::FRIENDLY_CLAIM:
+    case FRIENDLY_CLAIM:
       return "friendly-claim-distance";
-    case PossessionContactGate::FRIENDLY_PASS:
+    case FRIENDLY_PASS:
       return "friendly-pass-intended-for-another";
-    case PossessionContactGate::KICKER_LOCKOUT:
+    case KICKER_LOCKOUT:
       return "kicker-lockout";
-    case PossessionContactGate::ALREADY_ATTEMPTED:
+    case ALREADY_ATTEMPTED:
       return "already-attempted";
-    case PossessionContactGate::FOOT_RECOVERING:
+    case FOOT_RECOVERING:
       return "foot-recovering";
-    case PossessionContactGate::WAIT_FOR_CLOSER:
+    case WAIT_FOR_CLOSER:
       return "wait-for-closer";
-    case PossessionContactGate::CONTACT_NOT_COMMITTED:
+    case CONTACT_NOT_COMMITTED:
       return "path-too-new-to-commit";
-    case PossessionContactGate::KEEPER_NOT_READY:
+    case KEEPER_NOT_READY:
       return "keeper-gather-not-ready";
-    case PossessionContactGate::OUT_OF_REACH:
+    case OUT_OF_REACH:
       return "outside-contact-reach";
-    case PossessionContactGate::BEHIND_REACH:
+    case BEHIND_REACH:
       return "behind-contact-reach";
-    case PossessionContactGate::SHIELDED:
+    case SHIELDED:
       return "shielded-by-a-body";
-    case PossessionContactGate::PHYSICAL_RECOVERY:
+    case PHYSICAL_RECOVERY:
       return "trapping-airborne-fallen-or-diving";
   }
   return "unknown";

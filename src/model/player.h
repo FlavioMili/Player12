@@ -329,7 +329,8 @@ class Player
     }
     MarketValueCache& operator=(MarketValueCache&& other) noexcept
     {
-      return *this = other;
+      *this = other;
+      return *this;
     }
     uint32_t load() const noexcept { return value.load(); }
     void store(uint32_t next) const noexcept { value.store(next); }

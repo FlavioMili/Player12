@@ -287,11 +287,14 @@ std::vector<PlayerID> MatchdaySquad::ineligible(const Lineup& lineup,
   return result;
 }
 
-std::size_t MatchdaySquad::replaceIneligible(
-    Lineup& lineup, std::span<const Player* const> squad,
-    const Eligibility& eligible, const StatsConfig& config)
+namespace
 {
-  // Unselected eligible players, best first.
+/** Unselected eligible players, best first. */
+std::vector<const Player*> unselectedPool(const Lineup& lineup,
+                                          std::span<const Player* const> squad,
+                                          const auto& eligible,
+                                          const StatsConfig& config)
+{
   std::vector<std::pair<double, const Player*>> ranked;
   for (const Player* player : squad)
   {
@@ -312,6 +315,81 @@ std::size_t MatchdaySquad::replaceIneligible(
     static_cast<void>(score);
     pool.push_back(player);
   }
+  return pool;
+}
+
+/** The role of the outfield slot @p starter holds. */
+PlayerRole roleOfSlot(const Lineup& lineup, const Player* starter)
+{
+  PlayerRole role = PlayerRole::GK;
+  for (const Lineup::PositionedPlayer& slot : lineup.getOutfieldPlayers())
+    if (slot.player == starter) role = Lineup::roleAt(slot.position);
+  return role;
+}
+
+struct Replacement
+{
+  const Player* player = nullptr;
+  bool from_pool = false;
+};
+
+// The best fit for the slot among the substitutes and the players left
+// out; substitutes win ties. A keeper slot takes a keeper, and only when
+// none is left the weakest outfielder; an outfield slot never takes one.
+Replacement bestReplacement(const Lineup& lineup,
+                            const std::vector<const Player*>& pool,
+                            const auto& eligible, bool keeperSlot,
+                            PlayerRole slotRole, const StatsConfig& config)
+{
+  Replacement found;
+  float best = -1.0f;
+  const auto consider = [&](const Player* candidate, bool pooled)
+  {
+    if (candidate == nullptr || !eligible(*candidate)) return;
+    const bool keeper = candidate->getRole() == PlayerRole::GK;
+    if (!keeperSlot && keeper) return;
+    // Emergency keepers rank below every real one, weakest first.
+    const float score =
+        keeperSlot && !keeper
+            ? -1.0f - static_cast<float>(candidate->getOverall(config))
+            : MatchdaySquad::slotScore(*candidate, slotRole, config);
+    if (found.player != nullptr && score <= best) return;
+    found.player = candidate;
+    found.from_pool = pooled;
+    best = score;
+  };
+  for (const Player* reserve : lineup.getReserves()) consider(reserve, false);
+  for (const Player* candidate : pool) consider(candidate, true);
+  return found;
+}
+
+// Unavailable reserves (including the starters just benched) leave the
+// squad; the best remaining players fill the bench back up.
+void refillBench(Lineup& lineup, const std::vector<const Player*>& pool,
+                 const auto& eligible, std::size_t reserveCount)
+{
+  std::vector<const Player*> bench;
+  bench.reserve(reserveCount);
+  for (const Player* reserve : lineup.getReserves())
+  {
+    if (reserve && eligible(*reserve)) bench.push_back(reserve);
+  }
+  if (bench.size() == lineup.getReserves().size()) return;
+  for (const Player* candidate : pool)
+  {
+    if (bench.size() >= reserveCount) break;
+    bench.push_back(candidate);
+  }
+  lineup.setReserves(bench);
+}
+}  // namespace
+
+std::size_t MatchdaySquad::replaceIneligible(
+    Lineup& lineup, std::span<const Player* const> squad,
+    const Eligibility& eligible, const StatsConfig& config)
+{
+  std::vector<const Player*> pool =
+      unselectedPool(lineup, squad, eligible, config);
 
   const std::size_t before = ineligible(lineup, eligible).size();
   const std::size_t reserveCount = lineup.getReserves().size();
@@ -325,34 +403,11 @@ std::size_t MatchdaySquad::replaceIneligible(
   {
     if (eligible(*starter)) continue;
     const bool keeperSlot = starter == lineup.getGoalkeeper();
-    PlayerRole slotRole = PlayerRole::GK;
-    if (!keeperSlot)
-      for (const Lineup::PositionedPlayer& slot : lineup.getOutfieldPlayers())
-        if (slot.player == starter) slotRole = Lineup::roleAt(slot.position);
+    const PlayerRole slotRole =
+        keeperSlot ? PlayerRole::GK : roleOfSlot(lineup, starter);
 
-    // The best fit for the slot among the substitutes and the players left
-    // out; substitutes win ties. A keeper slot takes a keeper, and only when
-    // none is left the weakest outfielder; an outfield slot never takes one.
-    const Player* replacement = nullptr;
-    bool fromPool = false;
-    float best = -1.0f;
-    const auto consider = [&](const Player* candidate, bool pooled)
-    {
-      if (candidate == nullptr || !eligible(*candidate)) return;
-      const bool keeper = candidate->getRole() == PlayerRole::GK;
-      if (!keeperSlot && keeper) return;
-      // Emergency keepers rank below every real one, weakest first.
-      const float score =
-          keeperSlot && !keeper
-              ? -1.0f - static_cast<float>(candidate->getOverall(config))
-              : slotScore(*candidate, slotRole, config);
-      if (replacement != nullptr && score <= best) return;
-      replacement = candidate;
-      fromPool = pooled;
-      best = score;
-    };
-    for (const Player* reserve : lineup.getReserves()) consider(reserve, false);
-    for (const Player* candidate : pool) consider(candidate, true);
+    const auto [replacement, fromPool] =
+        bestReplacement(lineup, pool, eligible, keeperSlot, slotRole, config);
     if (replacement == nullptr) continue;
     // From outside the matchday squad he takes the starter's place outright
     // (the bench is full); from the bench the two swap.
@@ -365,23 +420,7 @@ std::size_t MatchdaySquad::replaceIneligible(
       lineup.swapPlayers(replacement->getId(), starter->getId());
   }
 
-  // Unavailable reserves (including the starters just benched) leave the
-  // squad; the best remaining players fill the bench back up.
-  std::vector<const Player*> bench;
-  bench.reserve(reserveCount);
-  for (const Player* reserve : lineup.getReserves())
-  {
-    if (reserve && eligible(*reserve)) bench.push_back(reserve);
-  }
-  if (bench.size() != lineup.getReserves().size())
-  {
-    for (const Player* candidate : pool)
-    {
-      if (bench.size() >= reserveCount) break;
-      bench.push_back(candidate);
-    }
-    lineup.setReserves(bench);
-  }
+  refillBench(lineup, pool, eligible, reserveCount);
   return before - ineligible(lineup, eligible).size();
 }
 
@@ -391,8 +430,8 @@ namespace
  * does, or nullptr. */
 const Player* betterStandIn(const Lineup& lineup,
                             std::span<const Player* const> squad,
-                            const MatchdaySquad::Eligibility& eligible,
-                            PlayerID standIn, const StatsConfig& config)
+                            const auto& eligible, PlayerID standIn,
+                            const StatsConfig& config)
 {
   // Small differences do not reshuffle the side.
   constexpr float UPGRADE_MARGIN = 2.0f;
@@ -427,6 +466,25 @@ const Player* betterStandIn(const Lineup& lineup,
   for (const Player* candidate : squad) consider(candidate);
   return best;
 }
+
+// While the regular is out, a clearly better fit who can play again takes over
+// from the stand-in.
+Lineup::StandIn updatedStandIn(Lineup& lineup,
+                               std::span<const Player* const> squad,
+                               const auto& eligible,
+                               const Lineup::StandIn& entry,
+                               const StatsConfig& config)
+{
+  Lineup::StandIn current = entry;
+  const Player* better =
+      betterStandIn(lineup, squad, eligible, entry.stand_in, config);
+  if (!better) return current;
+  const bool benched = std::ranges::contains(lineup.getReserves(), better);
+  if (benched ? lineup.swapPlayers(better->getId(), entry.stand_in)
+              : lineup.bringIn(better, entry.stand_in))
+    current.stand_in = better->getId();
+  return current;
+}
 }  // namespace
 
 std::size_t MatchdaySquad::recallRegulars(Lineup& lineup,
@@ -446,19 +504,7 @@ std::size_t MatchdaySquad::recallRegulars(Lineup& lineup,
     if (regular == squad.end()) continue;
     if (!eligible(**regular))
     {
-      // While he is out, a clearly better fit who can play again takes over
-      // from the stand-in.
-      Lineup::StandIn current = entry;
-      if (const Player* better =
-              betterStandIn(lineup, squad, eligible, entry.stand_in, config))
-      {
-        const bool benched =
-            std::ranges::contains(lineup.getReserves(), better);
-        if (benched ? lineup.swapPlayers(better->getId(), entry.stand_in)
-                    : lineup.bringIn(better, entry.stand_in))
-          current.stand_in = better->getId();
-      }
-      kept.push_back(current);
+      kept.push_back(updatedStandIn(lineup, squad, eligible, entry, config));
       continue;
     }
     const bool onBench = std::ranges::contains(lineup.getReserves(), *regular);

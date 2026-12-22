@@ -196,6 +196,44 @@ std::string serializeLineup(const Lineup& lineup)
   return text;
 }
 
+void readOutfield(const nlohmann::json& value, StoredLineup& lineup)
+{
+  if (value.contains("outfield") && value["outfield"].is_array())
+  {
+    for (const auto& positioned : value["outfield"])
+    {
+      if (!positioned.is_object()) continue;
+      lineup.outfield.push_back(
+          {positioned.at("player_id").get<PlayerID>(),
+           {positioned.at("x").get<float>(), positioned.at("y").get<float>()}});
+    }
+  }
+}
+
+void readSetPieces(const nlohmann::json& value, StoredLineup& lineup)
+{
+  if (value.contains("set_pieces") && value["set_pieces"].is_array())
+  {
+    const auto& duties = value["set_pieces"];
+    for (size_t duty = 0;
+         duty < std::min(duties.size(), lineup.designations.size()); ++duty)
+      if (duties[duty].is_number_unsigned())
+        lineup.designations[duty] = duties[duty].get<PlayerID>();
+  }
+}
+
+void readStandIns(const nlohmann::json& value, StoredLineup& lineup)
+{
+  if (value.contains("stand_ins") && value["stand_ins"].is_array())
+  {
+    for (const auto& entry : value["stand_ins"])
+      if (entry.is_array() && entry.size() == 2 &&
+          entry[0].is_number_unsigned() && entry[1].is_number_unsigned())
+        lineup.standIns.push_back(
+            {entry[0].get<PlayerID>(), entry[1].get<PlayerID>()});
+  }
+}
+
 StoredLineup deserializeLineup(const unsigned char* lineupText)
 {
   StoredLineup lineup;
@@ -211,37 +249,14 @@ StoredLineup deserializeLineup(const unsigned char* lineupText)
     if (value.contains("goalkeeper") &&
         value["goalkeeper"].is_number_unsigned())
       lineup.goalkeeperId = value["goalkeeper"].get<PlayerID>();
-    if (value.contains("outfield") && value["outfield"].is_array())
-    {
-      for (const auto& positioned : value["outfield"])
-      {
-        if (!positioned.is_object()) continue;
-        lineup.outfield.push_back({positioned.at("player_id").get<PlayerID>(),
-                                   {positioned.at("x").get<float>(),
-                                    positioned.at("y").get<float>()}});
-      }
-    }
+    readOutfield(value, lineup);
     if (value.contains("reserves") && value["reserves"].is_array())
     {
       for (const auto& reserve : value["reserves"])
         lineup.reserves.push_back(reserve.get<PlayerID>());
     }
-    if (value.contains("set_pieces") && value["set_pieces"].is_array())
-    {
-      const auto& duties = value["set_pieces"];
-      for (size_t duty = 0;
-           duty < std::min(duties.size(), lineup.designations.size()); ++duty)
-        if (duties[duty].is_number_unsigned())
-          lineup.designations[duty] = duties[duty].get<PlayerID>();
-    }
-    if (value.contains("stand_ins") && value["stand_ins"].is_array())
-    {
-      for (const auto& entry : value["stand_ins"])
-        if (entry.is_array() && entry.size() == 2 &&
-            entry[0].is_number_unsigned() && entry[1].is_number_unsigned())
-          lineup.standIns.push_back(
-              {entry[0].get<PlayerID>(), entry[1].get<PlayerID>()});
-    }
+    readSetPieces(value, lineup);
+    readStandIns(value, lineup);
   }
   catch (const nlohmann::json::exception&)
   {

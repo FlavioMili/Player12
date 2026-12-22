@@ -217,6 +217,98 @@ void labelled(const char* label)
   ImGui::TextUnformatted(label);
   ImGui::SameLine(FILTER_LABEL_WIDTH * dpi());
 }
+
+template <class Column, class Line>
+int compareSearch(Column column, const Line& a, const Line& b)
+{
+  switch (column)
+  {
+    case Column::NAME:
+      return UI::compare(a.name_lower, b.name_lower);
+    case Column::CLUB:
+      return UI::compare(a.club, b.club);
+    case Column::ROLE:
+      return UI::compare(a.row.role, b.row.role);
+    case Column::AGE:
+      return UI::compare(a.row.age, b.row.age);
+    case Column::ABILITY:
+      return UI::compare(a.row.overall, b.row.overall);
+    case Column::POTENTIAL:
+      return UI::compare(a.row.potential_high, b.row.potential_high);
+    case Column::KNOWLEDGE:
+      return UI::compare(a.row.knowledge, b.row.knowledge);
+    case Column::VALUE:
+      return UI::compare(a.row.estimated_value, b.row.estimated_value);
+  }
+  return 0;
+}
+
+// Follow the header every frame: the table keeps its sort across visits
+// and column changes while the scene starts from its own default.
+template <class Column, class Apply>
+void followSearchSort(bool sortable, Column& sort_column, bool& sort_ascending,
+                      const Apply& apply)
+{
+  ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
+  if (!sortable || specs == nullptr || specs->SpecsCount <= 0) return;
+  const auto column = static_cast<Column>(specs->Specs[0].ColumnUserID);
+  if (const bool ascending =
+          specs->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
+      specs->SpecsDirty || column != sort_column || ascending != sort_ascending)
+  {
+    sort_column = column;
+    sort_ascending = ascending;
+    apply();
+  }
+  specs->SpecsDirty = false;
+}
+
+/** The columns between the name and the badges. */
+template <class Line>
+void searchFigures(const Line& line, UI::ColumnMask mask)
+{
+  const auto& row = line.row;
+  if (UI::cell(mask, 1)) ImGui::TextUnformatted(line.club.c_str());
+  if (UI::cell(mask, 2)) ImGui::TextUnformatted(line.role.c_str());
+  if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
+  if (UI::cell(mask, 4))
+  {
+    UI::ratingChip(static_cast<double>(row.overall));
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("%s", fmt::sprintf(LOC("SCOUTING_ESTIMATE_HINT"),
+                                           line.ability_range.c_str())
+                                  .c_str());
+  }
+  if (UI::cell(mask, 5))
+    ImGui::TextColored(
+        Theme::ratingColor(
+            static_cast<double>(row.potential_low + row.potential_high) * 0.5),
+        "%s", line.potential_text.c_str());
+  if (UI::cell(mask, 6)) knowledgeBar(row.knowledge);
+  if (UI::cell(mask, 7)) UI::textRight(line.value_text.c_str());
+}
+
+template <class Line>
+void searchBadges(const Line& line)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const auto& row = line.row;
+  const auto badge = [](const char* key, const ImVec4& color)
+  {
+    UI::badge(LOC(key), color);
+    ImGui::SameLine();
+  };
+  if (line.stage)
+    badge(shortlistStageKey(*line.stage), stageColor(*line.stage));
+  else if (row.shortlisted)
+    badge("SCOUTING_BADGE_SHORTLISTED", palette.accent);
+  if (row.matches_focus) badge("SCOUTING_BADGE_FOCUS", palette.info);
+  if (row.listed) badge("SCOUTING_BADGE_LISTED", palette.positive);
+  if (row.contract_years <= 1 && row.team_id != FREE_AGENTS_TEAM_ID)
+    badge("SCOUTING_BADGE_EXPIRING", palette.warning);
+  if (row.injured) badge("SCOUTING_BADGE_INJURED", palette.negative);
+  ImGui::NewLine();
+}
 }  // namespace
 
 bool ScoutingUi::rolePicker(const char* id, int* index)
@@ -348,34 +440,10 @@ void ScoutingScene::rebuildSearch()
 
 void ScoutingScene::sortSearch()
 {
-  const auto key = [this](const PlayerLine& a, const PlayerLine& b)
-  {
-    using enum SearchColumn;
-    switch (sort_column)
-    {
-      case NAME:
-        return UI::compare(a.name_lower, b.name_lower);
-      case CLUB:
-        return UI::compare(a.club, b.club);
-      case ROLE:
-        return UI::compare(a.row.role, b.row.role);
-      case AGE:
-        return UI::compare(a.row.age, b.row.age);
-      case ABILITY:
-        return UI::compare(a.row.overall, b.row.overall);
-      case POTENTIAL:
-        return UI::compare(a.row.potential_high, b.row.potential_high);
-      case KNOWLEDGE:
-        return UI::compare(a.row.knowledge, b.row.knowledge);
-      case VALUE:
-        return UI::compare(a.row.estimated_value, b.row.estimated_value);
-    }
-    return 0;
-  };
   std::ranges::stable_sort(search_rows,
-                           [&](const PlayerLine& a, const PlayerLine& b)
+                           [this](const PlayerLine& a, const PlayerLine& b)
                            {
-                             const int order = key(a, b);
+                             const int order = compareSearch(sort_column, a, b);
                              return sort_ascending ? order < 0 : order > 0;
                            });
 }
@@ -738,7 +806,6 @@ void ScoutingScene::renderPlayerTable(const char* id,
                                       std::vector<PlayerLine>& lines,
                                       float height, bool sortable)
 {
-  const Theme::Palette& palette = Theme::palette();
   // Low-priority and user-hidden columns drop out instead of scrolling
   // sideways.
   std::array<UI::Column, 9> columns = playerColumns();
@@ -756,23 +823,8 @@ void ScoutingScene::renderPlayerTable(const char* id,
           sortable ? UI::TableHeader::SORTABLE : UI::TableHeader::STATIC,
           ImVec2(0.0f, height)))
     return;
-  // Follow the header every frame: the table keeps its sort across visits
-  // and column changes while the scene starts from its own default.
-  if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
-      sortable && specs != nullptr && specs->SpecsCount > 0)
-  {
-    const auto column = static_cast<SearchColumn>(specs->Specs[0].ColumnUserID);
-    if (const bool ascending =
-            specs->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
-        specs->SpecsDirty || column != sort_column ||
-        ascending != sort_ascending)
-    {
-      sort_column = column;
-      sort_ascending = ascending;
-      sortSearch();
-    }
-    specs->SpecsDirty = false;
-  }
+  followSearchSort(sortable, sort_column, sort_ascending,
+                   [this] { sortSearch(); });
 
   ImGuiListClipper clipper;
   clipper.Begin(static_cast<int>(lines.size()));
@@ -785,41 +837,8 @@ void ScoutingScene::renderPlayerTable(const char* id,
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       playerCell(row.player_id, line.name, selected_player == row.player_id);
-      if (UI::cell(mask, 1)) ImGui::TextUnformatted(line.club.c_str());
-      if (UI::cell(mask, 2)) ImGui::TextUnformatted(line.role.c_str());
-      if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
-      if (UI::cell(mask, 4))
-      {
-        UI::ratingChip(static_cast<double>(row.overall));
-        if (ImGui::IsItemHovered())
-          ImGui::SetTooltip("%s", fmt::sprintf(LOC("SCOUTING_ESTIMATE_HINT"),
-                                               line.ability_range.c_str())
-                                      .c_str());
-      }
-      if (UI::cell(mask, 5))
-        ImGui::TextColored(
-            Theme::ratingColor(
-                static_cast<double>(row.potential_low + row.potential_high) *
-                0.5),
-            "%s", line.potential_text.c_str());
-      if (UI::cell(mask, 6)) knowledgeBar(row.knowledge);
-      if (UI::cell(mask, 7)) UI::textRight(line.value_text.c_str());
-      if (!UI::cell(mask, 8)) continue;
-      const auto badge = [](const char* key, const ImVec4& color)
-      {
-        UI::badge(LOC(key), color);
-        ImGui::SameLine();
-      };
-      if (line.stage)
-        badge(shortlistStageKey(*line.stage), stageColor(*line.stage));
-      else if (row.shortlisted)
-        badge("SCOUTING_BADGE_SHORTLISTED", palette.accent);
-      if (row.matches_focus) badge("SCOUTING_BADGE_FOCUS", palette.info);
-      if (row.listed) badge("SCOUTING_BADGE_LISTED", palette.positive);
-      if (row.contract_years <= 1 && row.team_id != FREE_AGENTS_TEAM_ID)
-        badge("SCOUTING_BADGE_EXPIRING", palette.warning);
-      if (row.injured) badge("SCOUTING_BADGE_INJURED", palette.negative);
-      ImGui::NewLine();
+      searchFigures(line, mask);
+      if (UI::cell(mask, 8)) searchBadges(line);
     }
   }
   ImGui::EndTable();

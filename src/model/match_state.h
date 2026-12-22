@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <utility>
 
 /**
  * The match's state words that views read as well as the engine: what the
@@ -69,7 +70,7 @@ enum class PlayerIntent
   GOALKEEP
 };
 inline constexpr std::size_t PLAYER_INTENT_COUNT =
-    static_cast<std::size_t>(PlayerIntent::GOALKEEP) + 1;
+    static_cast<std::size_t>(std::to_underlying(PlayerIntent::GOALKEEP)) + 1;
 
 /** Semantic goalkeeper state. Animation stays out of the engine. */
 enum class GoalkeeperState
@@ -108,7 +109,7 @@ enum class TouchlineRole : std::uint8_t
 /** Whether a touchline role is one of the match officials. */
 constexpr bool isOfficial(TouchlineRole role)
 {
-  return role == TouchlineRole::REFEREE ||
-         role == TouchlineRole::ASSISTANT_REFEREE ||
-         role == TouchlineRole::FOURTH_OFFICIAL;
+  using enum TouchlineRole;
+  return role == REFEREE || role == ASSISTANT_REFEREE ||
+         role == FOURTH_OFFICIAL;
 }

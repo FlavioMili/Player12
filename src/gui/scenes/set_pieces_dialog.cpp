@@ -32,6 +32,74 @@ std::string nameOf(const GameController& controller, PlayerID id)
   const auto player = data && id != 0 ? data->getPlayer(id) : std::nullopt;
   return player ? player->get().getName() : std::string();
 }
+
+/** The dressing room's standing first, then experience. */
+std::vector<const Player*> leadershipOrder(const GameController& controller,
+                                           const std::vector<const Player*>& xi)
+{
+  std::vector<const Player*> leaders;
+  for (const LeaderInfo& leader : controller.getDressingRoom().leaders)
+    for (const Player* player : xi)
+      if (player->getId() == leader.player_id) leaders.push_back(player);
+  std::vector<const Player*> rest = xi;
+  std::ranges::sort(rest, [](const Player* a, const Player* b)
+                    { return a->getAge() > b->getAge(); });
+  for (const Player* player : rest)
+    if (std::ranges::find(leaders, player) == leaders.end())
+      leaders.push_back(player);
+  return leaders;
+}
+
+/**
+ * What "automatic" means: the top of the hierarchy (the next one for the
+ * vice-captain, after whoever captains).
+ */
+PlayerID automaticLeader(const GameController& controller, SetPieceDuty duty,
+                         const std::vector<const Player*>& leaders)
+{
+  const PlayerID captain =
+      controller.getEffectiveSetPieceTaker(SetPieceDuty::Captain);
+  if (duty != SetPieceDuty::ViceCaptain)
+    return leaders.empty() ? 0 : leaders.front()->getId();
+  for (const Player* player : leaders)
+    if (player->getId() != captain) return player->getId();
+  return 0;
+}
+
+/** Lists the starters for a taking duty; returns the automatic preview. */
+template <class Choices>
+std::string fillTakers(SetPieceDuty duty, const std::vector<const Player*>& xi,
+                       Choices& list)
+{
+  std::vector<std::pair<float, const Player*>> ranked;
+  for (const Player* player : xi)
+    if (const float value = SetPieces::score(duty, *player); value > 0.0f)
+      ranked.emplace_back(value, player);
+  std::ranges::sort(
+      ranked, [](const auto& a, const auto& b) { return a.first > b.first; });
+  for (const auto& [value, player] : ranked)
+    list.emplace_back(player->getId(),
+                      std::format("{}  ·  {:.0f}", player->getName(), value));
+  const Player* best = SetPieces::best(duty, xi);
+  return formatLocalized(
+      "SET_PIECES_AUTOMATIC",
+      {best ? best->getName() : std::string(LOC("SET_PIECES_NOBODY"))});
+}
+
+/** The entries of an open taker combo; true when the designation changed. */
+template <class Choices>
+bool takerChoices(GameController& controller, SetPieceDuty duty,
+                  const std::string& automatic, const Choices& choices)
+{
+  bool changed = false;
+  const PlayerID designated = controller.getSetPieceDesignation(duty);
+  if (ImGui::Selectable(automatic.c_str(), designated == 0))
+    changed |= controller.setSetPieceDesignation(duty, 0);
+  for (const auto& choice : choices)
+    if (ImGui::Selectable(choice.label.c_str(), designated == choice.id))
+      changed |= controller.setSetPieceDesignation(duty, choice.id);
+  return changed;
+}
 }  // namespace
 
 std::string SetPiecesDialog::captainSummary(const GameController& controller)
@@ -52,16 +120,7 @@ void SetPiecesDialog::rebuild(const GameController& controller)
   const std::vector<const Player*> xi = lineup.starters();
 
   // Leadership: the dressing room's standing first, then experience.
-  std::vector<const Player*> leaders;
-  for (const LeaderInfo& leader : controller.getDressingRoom().leaders)
-    for (const Player* player : xi)
-      if (player->getId() == leader.player_id) leaders.push_back(player);
-  std::vector<const Player*> rest = xi;
-  std::ranges::sort(rest, [](const Player* a, const Player* b)
-                    { return a->getAge() > b->getAge(); });
-  for (const Player* player : rest)
-    if (std::ranges::find(leaders, player) == leaders.end())
-      leaders.push_back(player);
+  const std::vector<const Player*> leaders = leadershipOrder(controller, xi);
 
   for (std::size_t index = 0; index < SET_PIECE_DUTY_COUNT; ++index)
   {
@@ -73,40 +132,13 @@ void SetPiecesDialog::rebuild(const GameController& controller)
         list.emplace_back(
             player->getId(),
             std::format("{}  ·  {}", player->getName(), player->getAge()));
-      // What "automatic" means: the top of the hierarchy (the next one for
-      // the vice-captain, after whoever captains).
-      const PlayerID captain =
-          controller.getEffectiveSetPieceTaker(SetPieceDuty::Captain);
-      PlayerID pick = leaders.empty() ? 0 : leaders.front()->getId();
-      if (duty == SetPieceDuty::ViceCaptain)
-      {
-        pick = 0;
-        for (const Player* player : leaders)
-          if (player->getId() != captain)
-          {
-            pick = player->getId();
-            break;
-          }
-      }
+      const PlayerID pick = automaticLeader(controller, duty, leaders);
       automatic[index] =
           formatLocalized("SET_PIECES_AUTOMATIC", {nameOf(controller, pick)});
     }
     else
     {
-      std::vector<std::pair<float, const Player*>> ranked;
-      for (const Player* player : xi)
-        if (const float value = SetPieces::score(duty, *player); value > 0.0f)
-          ranked.emplace_back(value, player);
-      std::ranges::sort(ranked, [](const auto& a, const auto& b)
-                        { return a.first > b.first; });
-      for (const auto& [value, player] : ranked)
-        list.emplace_back(
-            player->getId(),
-            std::format("{}  ·  {:.0f}", player->getName(), value));
-      const Player* best = SetPieces::best(duty, xi);
-      automatic[index] = formatLocalized(
-          "SET_PIECES_AUTOMATIC",
-          {best ? best->getName() : std::string(LOC("SET_PIECES_NOBODY"))});
+      automatic[index] = fillTakers(duty, xi, list);
     }
     const PlayerID designated = lineup.getDesignated(duty);
     const bool starts = lineup.isStarter(designated);
@@ -169,12 +201,8 @@ bool SetPiecesDialog::render(GameController& controller)
     if (ImGui::BeginCombo("##taker", current[index].c_str(),
                           ImGuiComboFlags_HeightLarge))
     {
-      const PlayerID designated = controller.getSetPieceDesignation(duty);
-      if (ImGui::Selectable(automatic[index].c_str(), designated == 0))
-        changed |= controller.setSetPieceDesignation(duty, 0);
-      for (const Choice& choice : choices[index])
-        if (ImGui::Selectable(choice.label.c_str(), designated == choice.id))
-          changed |= controller.setSetPieceDesignation(duty, choice.id);
+      changed |=
+          takerChoices(controller, duty, automatic[index], choices[index]);
       ImGui::EndCombo();
     }
     ImGui::PopID();

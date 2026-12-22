@@ -20,7 +20,22 @@
 
 namespace
 {
-using enum TacticalRole;
+using TacticalRole::Anchor;
+using TacticalRole::BoxToBox;
+using TacticalRole::CoverDefender;
+using TacticalRole::FalseNine;
+using TacticalRole::InsideForward;
+using TacticalRole::InsideFullBack;
+using TacticalRole::LineKeeper;
+using TacticalRole::Playmaker;
+using TacticalRole::Poacher;
+using TacticalRole::PressingForward;
+using TacticalRole::SecondStriker;
+using TacticalRole::Standard;
+using TacticalRole::Stopper;
+using TacticalRole::SweeperKeeper;
+using TacticalRole::TargetForward;
+using TacticalRole::TouchlineWinger;
 
 // Slot classification (lineup coordinates, own goal at x = 0).
 constexpr float DEFENCE_LINE_X = 0.30f;

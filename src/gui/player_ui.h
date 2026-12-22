@@ -84,12 +84,18 @@ inline void detailPanel(const char* id, const Player* player,
   }
   ImGui::PushStyleColor(ImGuiCol_Text, palette.muted);
   const Foot foot_value = player->getFoot();
+  const char* footKey = "PLAYER_FOOT_RIGHT";
+  if (foot_value == Foot::Left)
+  {
+    footKey = "PLAYER_FOOT_LEFT";
+  }
+  else if (foot_value == Foot::Both)
+  {
+    footKey = "PLAYER_FOOT_BOTH";
+  }
   ImGui::TextWrapped("%s  ·  %s %d  ·  %d cm  ·  %s",
                      RoleUtils::longName(player->getRole()), LOC("PLAYER_AGE"),
-                     player->getAge(), player->getHeight(),
-                     foot_value == Foot::Left   ? LOC("PLAYER_FOOT_LEFT")
-                     : foot_value == Foot::Both ? LOC("PLAYER_FOOT_BOTH")
-                                                : LOC("PLAYER_FOOT_RIGHT"));
+                     player->getAge(), player->getHeight(), LOC(footKey));
   ImGui::PopStyleColor();
 
   const float keyWidth = 130.0f * dpi;

@@ -63,35 +63,129 @@ std::size_t index(PlannerGroup group)
 {
   return static_cast<std::size_t>(std::to_underlying(group));
 }
+
+/** Adds one squad member to the plan of the viewed season. */
+void addPlayer(SquadPlan& plan, const PlannerPlayer& player, int& age_total)
+{
+  // A contract of n seasons covers n - 1 seasons after the current one.
+  if (plan.season_offset > 0 && player.contract_years <= plan.season_offset)
+  {
+    plan.departures.push_back(player.id);
+    return;
+  }
+  DepthEntry entry;
+  entry.player = SquadPlanner::project(player, plan.season_offset);
+  entry.expiring = entry.player.contract_years <= 1;
+  entry.ageing = entry.player.age >= AGEING_AGE;
+  ++plan.age_bands[ageBand(entry.player.age)];
+  age_total += entry.player.age;
+  ++plan.squad_size;
+  const auto years = std::max(1, entry.player.contract_years);
+  auto expiry =
+      std::ranges::find(plan.expiries, years, &ContractExpiry::years_left);
+  if (expiry == plan.expiries.end())
+    expiry =
+        plan.expiries.insert(plan.expiries.end(), ContractExpiry{years, {}});
+  expiry->players.push_back(player.id);
+  plan.groups[index(SquadPlanner::groupOf(player.role))].players.push_back(
+      std::move(entry));
+}
+
+/** Orders a group and fills its tiers; returns the first choices' total
+ * ability and count. */
+std::pair<float, int> rankGroup(GroupDepth& depth)
+{
+  // Selected players first (the manager's choice), then by ability.
+  std::ranges::sort(
+      depth.players,
+      [](const DepthEntry& a, const DepthEntry& b)
+      {
+        return std::tuple(!a.player.in_xi, -a.player.overall, a.player.id) <
+               std::tuple(!b.player.in_xi, -b.player.overall, b.player.id);
+      });
+  int counted = 0;
+  float first_total = 0.0f;
+  int first_count = 0;
+  for (std::size_t rank = 0; rank < depth.players.size(); ++rank)
+  {
+    DepthEntry& entry = depth.players[rank];
+    if (!entry.player.listed) ++counted;
+    if (static_cast<int>(rank) < depth.starters)
+    {
+      entry.tier = DepthTier::FirstChoice;
+      first_total += entry.player.overall;
+      ++first_count;
+    }
+    else
+    {
+      entry.tier =
+          entry.player.age <= 21 ? DepthTier::Prospect : DepthTier::Backup;
+    }
+  }
+  depth.missing = std::max(0, depth.target - counted);
+  depth.surplus = std::max(0, counted - depth.target);
+  depth.first_choice_average =
+      first_count > 0 ? first_total / static_cast<float>(first_count) : 0.0f;
+  return {first_total, first_count};
+}
+
+/** Needs: missing depth first, then weak first choices, successions and
+ * finally surplus players. */
+void addNeeds(SquadPlan& plan, float xi_average)
+{
+  for (const GroupDepth& depth : plan.groups)
+    if (depth.missing > 0)
+      plan.needs.push_back({depth.group, NeedKind::Missing, depth.missing, 0});
+  for (const GroupDepth& depth : plan.groups)
+  {
+    if (!depth.players.empty() &&
+        depth.first_choice_average < xi_average - UPGRADE_GAP)
+      plan.needs.push_back({depth.group, NeedKind::Upgrade, 1, 0});
+  }
+  for (const GroupDepth& depth : plan.groups)
+  {
+    for (const DepthEntry& entry : depth.players)
+    {
+      if (entry.tier != DepthTier::FirstChoice) break;
+      if (entry.player.age >= SUCCESSION_AGE || entry.expiring)
+        plan.needs.push_back(
+            {depth.group, NeedKind::Succession, 1, entry.player.id});
+    }
+  }
+  for (const GroupDepth& depth : plan.groups)
+    if (depth.surplus >= SURPLUS_MARGIN)
+      plan.needs.push_back({depth.group, NeedKind::Surplus, depth.surplus, 0});
+}
 }  // namespace
 
 PlannerGroup SquadPlanner::groupOf(PlayerRole role)
 {
   using enum PlayerRole;
+  using enum PlannerGroup;
   switch (role)
   {
     case GK:
-      return PlannerGroup::Goalkeeper;
+      return Goalkeeper;
     case CB:
-      return PlannerGroup::CentreBack;
+      return CentreBack;
     case LB:
-      return PlannerGroup::LeftBack;
+      return LeftBack;
     case RB:
-      return PlannerGroup::RightBack;
+      return RightBack;
     case LM:
     case RM:
     case LW:
     case RW:
-      return PlannerGroup::Wide;
+      return Wide;
     case ST:
-      return PlannerGroup::Striker;
+      return Striker;
     case CDM:
     case CM:
     case CAM:
     case UNKNOWN:
       break;
   }
-  return PlannerGroup::Midfield;
+  return Midfield;
 }
 
 const char* SquadPlanner::groupKey(PlannerGroup group)
@@ -160,31 +254,7 @@ SquadPlan SquadPlanner::build(
   }
 
   int age_total = 0;
-  for (const PlannerPlayer& player : squad)
-  {
-    // A contract of n seasons covers n - 1 seasons after the current one.
-    if (plan.season_offset > 0 && player.contract_years <= plan.season_offset)
-    {
-      plan.departures.push_back(player.id);
-      continue;
-    }
-    DepthEntry entry;
-    entry.player = project(player, plan.season_offset);
-    entry.expiring = entry.player.contract_years <= 1;
-    entry.ageing = entry.player.age >= AGEING_AGE;
-    ++plan.age_bands[ageBand(entry.player.age)];
-    age_total += entry.player.age;
-    ++plan.squad_size;
-    const auto years = std::max(1, entry.player.contract_years);
-    auto expiry =
-        std::ranges::find(plan.expiries, years, &ContractExpiry::years_left);
-    if (expiry == plan.expiries.end())
-      expiry =
-          plan.expiries.insert(plan.expiries.end(), ContractExpiry{years, {}});
-    expiry->players.push_back(player.id);
-    plan.groups[index(groupOf(player.role))].players.push_back(
-        std::move(entry));
-  }
+  for (const PlannerPlayer& player : squad) addPlayer(plan, player, age_total);
   plan.average_age =
       plan.squad_size > 0
           ? static_cast<float>(age_total) / static_cast<float>(plan.squad_size)
@@ -195,66 +265,13 @@ SquadPlan SquadPlanner::build(
   int xi_count = 0;
   for (GroupDepth& depth : plan.groups)
   {
-    // Selected players first (the manager's choice), then by ability.
-    std::ranges::sort(
-        depth.players,
-        [](const DepthEntry& a, const DepthEntry& b)
-        {
-          return std::tuple(!a.player.in_xi, -a.player.overall, a.player.id) <
-                 std::tuple(!b.player.in_xi, -b.player.overall, b.player.id);
-        });
-    int counted = 0;
-    float first_total = 0.0f;
-    int first_count = 0;
-    for (std::size_t rank = 0; rank < depth.players.size(); ++rank)
-    {
-      DepthEntry& entry = depth.players[rank];
-      if (!entry.player.listed) ++counted;
-      if (static_cast<int>(rank) < depth.starters)
-      {
-        entry.tier = DepthTier::FirstChoice;
-        first_total += entry.player.overall;
-        ++first_count;
-      }
-      else
-      {
-        entry.tier =
-            entry.player.age <= 21 ? DepthTier::Prospect : DepthTier::Backup;
-      }
-    }
-    depth.missing = std::max(0, depth.target - counted);
-    depth.surplus = std::max(0, counted - depth.target);
-    depth.first_choice_average =
-        first_count > 0 ? first_total / static_cast<float>(first_count) : 0.0f;
+    const auto [first_total, first_count] = rankGroup(depth);
     xi_total += first_total;
     xi_count += first_count;
   }
 
-  // Needs: missing depth first, then weak first choices, successions and
-  // finally surplus players.
   const float xi_average =
       xi_count > 0 ? xi_total / static_cast<float>(xi_count) : 0.0f;
-  for (const GroupDepth& depth : plan.groups)
-    if (depth.missing > 0)
-      plan.needs.push_back({depth.group, NeedKind::Missing, depth.missing, 0});
-  for (const GroupDepth& depth : plan.groups)
-  {
-    if (!depth.players.empty() &&
-        depth.first_choice_average < xi_average - UPGRADE_GAP)
-      plan.needs.push_back({depth.group, NeedKind::Upgrade, 1, 0});
-  }
-  for (const GroupDepth& depth : plan.groups)
-  {
-    for (const DepthEntry& entry : depth.players)
-    {
-      if (entry.tier != DepthTier::FirstChoice) break;
-      if (entry.player.age >= SUCCESSION_AGE || entry.expiring)
-        plan.needs.push_back(
-            {depth.group, NeedKind::Succession, 1, entry.player.id});
-    }
-  }
-  for (const GroupDepth& depth : plan.groups)
-    if (depth.surplus >= SURPLUS_MARGIN)
-      plan.needs.push_back({depth.group, NeedKind::Surplus, depth.surplus, 0});
+  addNeeds(plan, xi_average);
   return plan;
 }

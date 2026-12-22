@@ -110,11 +110,12 @@ SquadStatus SquadStatusModel::expectation(SquadStatus assigned,
 
 SquadStatus SquadStatusModel::deserved(std::size_t rank, int age)
 {
-  if (rank < 3) return SquadStatus::Star;
-  if (rank < 6) return SquadStatus::Important;
-  if (rank < 11) return SquadStatus::Regular;
-  if (rank < 16) return SquadStatus::Rotation;
-  return age <= PROSPECT_MAX_AGE ? SquadStatus::Prospect : SquadStatus::Backup;
+  using enum SquadStatus;
+  if (rank < 3) return Star;
+  if (rank < 6) return Important;
+  if (rank < 11) return Regular;
+  if (rank < 16) return Rotation;
+  return age <= PROSPECT_MAX_AGE ? Prospect : Backup;
 }
 
 float SquadStatusModel::moraleOffset(SquadStatus assigned, SquadStatus deserved,

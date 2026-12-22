@@ -14,6 +14,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "model/match_pitch.h"
@@ -143,7 +144,8 @@ class GameXgLegTable
     TEAMMATE_SPRINTING,
     COUNT
   };
-  static constexpr std::size_t KINDS = static_cast<std::size_t>(Kind::COUNT);
+  static constexpr std::size_t KINDS =
+      static_cast<std::size_t>(std::to_underlying(Kind::COUNT));
   [[nodiscard]] static const char* kindName(Kind kind);
 
   std::string measured;

@@ -182,6 +182,22 @@ void CompetitionManager::startContinentalSeason(const GameDateValue& today)
   continental.startSeason(SeasonCalendar::seasonStartYear(today), today);
 }
 
+namespace
+{
+/** Winner of each country's cup, by its top league. */
+std::map<LeagueID, TeamID> domesticCupWinners(const Calendar& calendar,
+                                              const GameData& gamedata)
+{
+  std::map<LeagueID, TeamID> winners;
+  for (const LeagueID root : Competitions::countryRoots(gamedata))
+  {
+    const auto status = Competitions::cupStatus(calendar, gamedata, root);
+    if (status.winner.has_value()) winners[root] = *status.winner;
+  }
+  return winners;
+}
+}  // namespace
+
 void CompetitionManager::closeSeason(const Calendar& calendar, uint16_t season,
                                      uint16_t start_year)
 {
@@ -198,12 +214,8 @@ void CompetitionManager::closeSeason(const Calendar& calendar, uint16_t season,
 
   // Continental coefficients and next season's clubs, from the final tables
   // (before promotion and relegation) and the domestic cup winners.
-  std::map<LeagueID, TeamID> cup_winners;
-  for (const LeagueID root : Competitions::countryRoots(*gamedata))
-  {
-    const auto status = Competitions::cupStatus(calendar, *gamedata, root);
-    if (status.winner.has_value()) cup_winners[root] = *status.winner;
-  }
+  const std::map<LeagueID, TeamID> cup_winners =
+      domesticCupWinners(calendar, *gamedata);
   continental.closeSeason(calendar, start_year, tables, cup_winners);
   for (const ContinentalCompetitions::Season& competition :
        continental.getSeasons())
@@ -377,6 +389,29 @@ void CompetitionManager::refreshLeaguePoints(const Calendar& calendar,
     league->second.setPoints(row.team_id, row.points);
 }
 
+namespace
+{
+/** An eligible reserve of the same role, else one of the same kind (keeper or
+ * outfield). */
+template <typename Reserves, typename Eligible>
+auto findReplacement(const Reserves& reserves, const Player& starter,
+                     const Eligible& eligible)
+{
+  const bool keeper = starter.getRole() == PlayerRole::GK;
+  const auto same_role = std::ranges::find_if(
+      reserves, [&](const Player* reserve)
+      { return eligible(reserve) && reserve->getRole() == starter.getRole(); });
+  if (same_role != reserves.end()) return same_role;
+  return std::ranges::find_if(reserves,
+                              [&](const Player* reserve)
+                              {
+                                return eligible(reserve) &&
+                                       (reserve->getRole() == PlayerRole::GK) ==
+                                           keeper;
+                              });
+}
+}  // namespace
+
 std::vector<CompetitionManager::LineupSwap>
 CompetitionManager::benchSuspendedPlayers(const Match& match)
 {
@@ -402,23 +437,8 @@ CompetitionManager::benchSuspendedPlayers(const Match& match)
     for (const Player* starter : starters)
     {
       if (!discipline.isSuspended(starter->getId(), scope)) continue;
-      const bool keeper = starter->getRole() == PlayerRole::GK;
       const auto& reserves = lineup.getReserves();
-      auto replacement = std::ranges::find_if(reserves,
-                                              [&](const Player* reserve)
-                                              {
-                                                return eligible(reserve) &&
-                                                       reserve->getRole() ==
-                                                           starter->getRole();
-                                              });
-      if (replacement == reserves.end())
-        replacement = std::ranges::find_if(
-            reserves,
-            [&](const Player* reserve)
-            {
-              return eligible(reserve) &&
-                     (reserve->getRole() == PlayerRole::GK) == keeper;
-            });
+      const auto replacement = findReplacement(reserves, *starter, eligible);
       if (replacement == reserves.end()) continue;
       const PlayerID replacement_id = (*replacement)->getId();
       if (lineup.swapPlayers(replacement_id, starter->getId()))

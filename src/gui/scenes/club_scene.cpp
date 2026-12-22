@@ -69,6 +69,75 @@ std::string joinTeams(const GameController& controller,
   }
   return joined;
 }
+
+bool isClubSeason(const GameController& controller,
+                  const SeasonHistoryEntry& entry, const Team& club,
+                  LeagueID cup, std::optional<uint16_t>& finish)
+{
+  const TeamID club_id = club.getId();
+  bool relevant = false;
+  if (entry.competition_type == MatchType::LEAGUE)
+  {
+    if (const auto placing =
+            controller.getArchivedPlacing(entry.season, club_id))
+    {
+      relevant = placing->first == entry.competition_id;
+      if (relevant) finish = placing->second;
+    }
+    else if (controller.getSeasonStartYear(entry.season) == 0)
+    {
+      // Seasons from before the tables were archived.
+      relevant = entry.competition_id == club.getLeagueId() ||
+                 entry.champion_id == club_id ||
+                 std::ranges::contains(entry.promoted, club_id) ||
+                 std::ranges::contains(entry.relegated, club_id);
+    }
+  }
+  else if (entry.competition_type == MatchType::CUP)
+    relevant = entry.competition_id == cup;
+  else
+    relevant = entry.champion_id == club_id || entry.runner_up_id == club_id;
+  return relevant;
+}
+
+template <typename Row, typename Data>
+Row historyLine(const GameController& controller, const Data& data,
+                const SeasonHistoryEntry& entry, LeagueID cup,
+                const std::optional<uint16_t>& finish)
+{
+  Row line;
+  line.season =
+      std::format("{}/{:02}", entry.start_year, (entry.start_year + 1) % 100);
+  // Named in the current language; the saved name is the fallback.
+  line.competition = entry.competition_name;
+  if (entry.competition_type == MatchType::CUP)
+    line.competition = controller.getCupName(cup);
+  else if (entry.competition_type == MatchType::LEAGUE)
+    if (const auto league = controller.getLeagueById(entry.competition_id))
+      line.competition = Competitions::leagueName(league->get());
+  if (finish.has_value())
+    line.competition =
+        fmt::sprintf(LOC("CLUB_HISTORY_FINISH"), line.competition, *finish);
+  line.champion = teamName(controller, entry.champion_id);
+  line.runner_up = teamName(controller, entry.runner_up_id);
+  if (entry.top_scorer_id != 0 && data)
+  {
+    const auto scorer = data->getPlayer(entry.top_scorer_id);
+    line.top_scorer = std::format(
+        "{} ({})", scorer ? scorer->get().getName() : std::string("–"),
+        entry.top_scorer_goals);
+  }
+  if (!entry.promoted.empty())
+    line.movements += fmt::sprintf(LOC("CLUB_PROMOTED"),
+                                   joinTeams(controller, entry.promoted));
+  if (!entry.relegated.empty())
+  {
+    if (!line.movements.empty()) line.movements += "  ·  ";
+    line.movements += fmt::sprintf(LOC("CLUB_RELEGATED"),
+                                   joinTeams(controller, entry.relegated));
+  }
+  return line;
+}
 }  // namespace
 
 ClubScene::ClubScene(GUIView* parent) : ManagementScene(parent) {}
@@ -113,8 +182,8 @@ void ClubScene::refresh()
     for (const SupporterReason& reason : mood.reasons)
     {
       if (supporter_reasons.size() == SUPPORTER_REASONS_SHOWN) break;
-      supporter_reasons.push_back(
-          {LOC(SupporterModel::reasonKey(reason)), reason.points});
+      supporter_reasons.emplace_back(LOC(SupporterModel::reasonKey(reason)),
+                                     reason.points);
     }
   }
 
@@ -131,66 +200,12 @@ void ClubScene::refresh()
   const auto data = controller.getGameData();
   const LeagueID cup =
       data ? Competitions::rootLeague(*data, club.getLeagueId()) : 0;
-  const TeamID club_id = club.getId();
   const auto& entries = controller.getSeasonHistory();
   for (auto entry = entries.rbegin(); entry != entries.rend(); ++entry)
   {
     std::optional<uint16_t> finish;
-    bool relevant = false;
-    if (entry->competition_type == MatchType::LEAGUE)
-    {
-      if (const auto placing =
-              controller.getArchivedPlacing(entry->season, club_id))
-      {
-        relevant = placing->first == entry->competition_id;
-        if (relevant) finish = placing->second;
-      }
-      else if (controller.getSeasonStartYear(entry->season) == 0)
-      {
-        // Seasons from before the tables were archived.
-        relevant = entry->competition_id == club.getLeagueId() ||
-                   entry->champion_id == club_id ||
-                   std::ranges::contains(entry->promoted, club_id) ||
-                   std::ranges::contains(entry->relegated, club_id);
-      }
-    }
-    else if (entry->competition_type == MatchType::CUP)
-      relevant = entry->competition_id == cup;
-    else
-      relevant =
-          entry->champion_id == club_id || entry->runner_up_id == club_id;
-    if (!relevant) continue;
-    HistoryRow line;
-    line.season = std::format("{}/{:02}", entry->start_year,
-                              (entry->start_year + 1) % 100);
-    // Named in the current language; the saved name is the fallback.
-    line.competition = entry->competition_name;
-    if (entry->competition_type == MatchType::CUP)
-      line.competition = controller.getCupName(cup);
-    else if (entry->competition_type == MatchType::LEAGUE)
-      if (const auto league = controller.getLeagueById(entry->competition_id))
-        line.competition = Competitions::leagueName(league->get());
-    if (finish.has_value())
-      line.competition =
-          fmt::sprintf(LOC("CLUB_HISTORY_FINISH"), line.competition, *finish);
-    line.champion = teamName(controller, entry->champion_id);
-    line.runner_up = teamName(controller, entry->runner_up_id);
-    if (entry->top_scorer_id != 0 && data)
-    {
-      const auto scorer = data->getPlayer(entry->top_scorer_id);
-      line.top_scorer = std::format(
-          "{} ({})", scorer ? scorer->get().getName() : std::string("–"),
-          entry->top_scorer_goals);
-    }
-    if (!entry->promoted.empty())
-      line.movements += fmt::sprintf(LOC("CLUB_PROMOTED"),
-                                     joinTeams(controller, entry->promoted));
-    if (!entry->relegated.empty())
-    {
-      if (!line.movements.empty()) line.movements += "  ·  ";
-      line.movements += fmt::sprintf(LOC("CLUB_RELEGATED"),
-                                     joinTeams(controller, entry->relegated));
-    }
+    if (!isClubSeason(controller, *entry, club, cup, finish)) continue;
+    auto line = historyLine<HistoryRow>(controller, data, *entry, cup, finish);
     history.emplace_back(std::move(line));
   }
 }

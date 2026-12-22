@@ -600,8 +600,8 @@ class StandBuilder
     fringe.colors[2] = clear;
     fringe.colors[3] = clear;
     geometry.standShadows.push_back(fringe);
-    geometry.shadowAreas.emplace_back(
-        std::array<Vec3, 4>{leftFront, rightFront, rightEdge, leftEdge});
+    geometry.shadowAreas.push_back(
+        {leftFront, rightFront, rightEdge, leftEdge});
   }
 
   /// A profile face in night and day colours (`dayNear`/`dayFar` are the
@@ -712,6 +712,169 @@ class StandBuilder
     flag.phase = dot.phase;
   }
 
+  struct ClumpTally
+  {
+    int cheersHome = 0;
+    int cheersAway = 0;
+    std::array<float, 3> sum{};
+  };
+
+  struct TierTally
+  {
+    std::array<float, 3> nearSum{};
+    std::array<float, 3> farSum{};
+    float nearCount = 0.0F;
+    float farCount = 0.0F;
+  };
+
+  /// The rows and seats of one clump of a tier.
+  struct ClumpSpan
+  {
+    std::uint32_t tier;
+    ProfilePoint from;
+    ProfilePoint to;
+    float frontLight;
+    float backLight;
+    Vec3 normal;
+    int firstRow;
+    int endRow;
+    int firstSeat;
+    int endSeat;
+    int seats;
+  };
+
+  struct SeatRow
+  {
+    int row;
+    int seats;
+    std::uint32_t tier;
+    ProfilePoint point;
+    Vec3 left;
+    Vec3 right;
+    float rowT;
+    float rowLight;
+  };
+
+  static ProfilePoint rowPoint(ProfilePoint from, ProfilePoint to, int row)
+  {
+    using C = Tuning::Crowd;
+    const float d = from.d + ((static_cast<float>(row) + 0.5F) * C::ROW_DEPTH);
+    const float t = (d - from.d) / (to.d - from.d);
+    return ProfilePoint{.d = d, .z = from.z + ((to.z - from.z) * t)};
+  }
+
+  static void accumulate(std::array<float, 3>& sum, ImU32 color)
+  {
+    sum[0] += static_cast<float>((color >> IM_COL32_R_SHIFT) & 0xFFU);
+    sum[1] += static_cast<float>((color >> IM_COL32_G_SHIFT) & 0xFFU);
+    sum[2] += static_cast<float>((color >> IM_COL32_B_SHIFT) & 0xFFU);
+  }
+
+  static ImU32 average(const std::array<float, 3>& sum, float count)
+  {
+    const auto channel = [count](float value)
+    { return static_cast<int>((value / count) + 0.5F); };
+    return IM_COL32(channel(sum[0]), channel(sum[1]), channel(sum[2]), 255);
+  }
+
+  void addSpectator(const SectionShape& shape, const SeatRow& slot, int seat,
+                    ClumpTally& clumpTally, TierTally& tierTally)
+  {
+    using C = Tuning::Crowd;
+    constexpr std::array<ImU32, 4> SKIN{
+        IM_COL32(236, 196, 164, 255), IM_COL32(204, 150, 112, 255),
+        IM_COL32(150, 100, 70, 255), IM_COL32(96, 64, 44, 255)};
+    const std::uint32_t key = (((sectionCounter * 4U + slot.tier) * 128U +
+                                static_cast<std::uint32_t>(slot.row)) *
+                               1024U) +
+                              static_cast<std::uint32_t>(seat);
+    if (unitHash(key, 1U, 0U) < C::EMPTY_SEAT_RATIO)
+    {
+      return;
+    }
+    const float jitter = (unitHash(key, 2U, 0U) - 0.5F) * C::JITTER * 2.0F;
+    const Vec3 base =
+        RenderMath::lerp(slot.left, slot.right,
+                         (static_cast<float>(seat) + 0.5F + jitter) /
+                             static_cast<float>(slot.seats));
+    const float noiseX = (base.x + base.y) / (C::NOISE_SEATS * C::SEAT_SPACING);
+    const float noiseY =
+        (slot.point.d + static_cast<float>(slot.tier) * 50.0F) /
+        (C::NOISE_ROWS * C::ROW_DEPTH);
+    bool teamFan = false;
+    const ImU32 clothes =
+        crowdClothes(shape, key, valueNoise(noiseX, noiseY, 11U), teamFan);
+    const ImU32 skin =
+        SKIN[static_cast<std::size_t>(unitHash(key, 6U, 0U) * 4.0F) %
+             SKIN.size()];
+    const float light =
+        slot.rowLight *
+        (1.0F +
+         C::LIGHT_SWING * (valueNoise(noiseX * 0.7F, noiseY, 23U) - 0.5F) *
+             2.0F +
+         C::LIGHT_JITTER * (unitHash(key, 7U, 0U) - 0.5F) * 2.0F);
+    CrowdDot& dot = geometry.crowd.emplace_back();
+    dot.base = base;
+    dot.body = shadeColor(clothes, light);
+    dot.head = shadeColor(skin, light);
+    dot.phase = static_cast<std::uint8_t>(
+        static_cast<std::size_t>(unitHash(key, 8U, 0U) *
+                                 static_cast<float>(CROWD_PHASES)) %
+        CROWD_PHASES);
+    dot.flags = supporterFlags(shape, key, teamFan);
+    if ((dot.flags & CrowdFlags::CHEERS_HOME) != std::byte{})
+    {
+      ++clumpTally.cheersHome;
+    }
+    if ((dot.flags & CrowdFlags::CHEERS_AWAY) != std::byte{})
+    {
+      ++clumpTally.cheersAway;
+    }
+    addFlag(shape, key, dot, slot.right - slot.left, teamFan);
+    const ImU32 look = mixColor(dot.body, dot.head, 0.25F);
+    accumulate(clumpTally.sum, look);
+    if (slot.rowT < 0.5F)
+    {
+      accumulate(tierTally.nearSum, look);
+      tierTally.nearCount += 1.0F;
+    }
+    else
+    {
+      accumulate(tierTally.farSum, look);
+      tierTally.farCount += 1.0F;
+    }
+  }
+
+  void fillClump(const SectionShape& shape, const ClumpSpan& span,
+                 ClumpTally& clumpTally, TierTally& tierTally)
+  {
+    for (int row = span.endRow - 1; row >= span.firstRow; --row)
+    {
+      const ProfilePoint point = rowPoint(span.from, span.to, row);
+      const Vec3 left = shape.left(point);
+      const Vec3 right = shape.right(point);
+      const float rowT =
+          (point.d - span.from.d) / std::max(span.to.d - span.from.d, 1e-3F);
+      // Spectators face the pitch: lit by the floodlights at night, by
+      // the sun (or only the sky under the roof) by day.
+      const float rowLight =
+          day ? sunlight(span.normal, inRoofShadow(shape, point))
+              : std::lerp(span.frontLight, span.backLight, rowT);
+      const SeatRow slot{.row = row,
+                         .seats = span.seats,
+                         .tier = span.tier,
+                         .point = point,
+                         .left = left,
+                         .right = right,
+                         .rowT = rowT,
+                         .rowLight = rowLight};
+      for (int seat = span.firstSeat; seat < span.endSeat; ++seat)
+      {
+        addSpectator(shape, slot, seat, clumpTally, tierTally);
+      }
+    }
+  }
+
   /// Fills a tier with spectators grouped in clumps (back rows first) and
   /// tints the tier face with the crowd's average colour, so the stand looks
   /// full even where no spectator is drawn.
@@ -720,35 +883,10 @@ class StandBuilder
                 float backLight)
   {
     using C = Tuning::Crowd;
-    constexpr std::array<ImU32, 4> SKIN{
-        IM_COL32(236, 196, 164, 255), IM_COL32(204, 150, 112, 255),
-        IM_COL32(150, 100, 70, 255), IM_COL32(96, 64, 44, 255)};
     face.clumpBegin = static_cast<std::uint32_t>(geometry.clumps.size());
     face.flagBegin = static_cast<std::uint32_t>(geometry.flags.size());
     const auto rows = static_cast<int>((to.d - from.d) / C::ROW_DEPTH);
-    const auto rowPoint = [&](int row)
-    {
-      const float d =
-          from.d + ((static_cast<float>(row) + 0.5F) * C::ROW_DEPTH);
-      const float t = (d - from.d) / (to.d - from.d);
-      return ProfilePoint{.d = d, .z = from.z + ((to.z - from.z) * t)};
-    };
-    std::array<float, 3> nearSum{};
-    std::array<float, 3> farSum{};
-    float nearCount = 0.0F;
-    float farCount = 0.0F;
-    const auto accumulate = [](std::array<float, 3>& sum, ImU32 color)
-    {
-      sum[0] += static_cast<float>((color >> IM_COL32_R_SHIFT) & 0xFFU);
-      sum[1] += static_cast<float>((color >> IM_COL32_G_SHIFT) & 0xFFU);
-      sum[2] += static_cast<float>((color >> IM_COL32_B_SHIFT) & 0xFFU);
-    };
-    const auto average = [](const std::array<float, 3>& sum, float count)
-    {
-      const auto channel = [count](float value)
-      { return static_cast<int>((value / count) + 0.5F); };
-      return IM_COL32(channel(sum[0]), channel(sum[1]), channel(sum[2]), 255);
-    };
+    TierTally tierTally;
 
     const Vec3 spectatorNormal =
         RenderMath::normalize(shape.outward * -0.8F + UP * 0.6F);
@@ -757,7 +895,7 @@ class StandBuilder
     {
       const int firstRow = pair * C::CLUMP_ROWS;
       const int endRow = std::min(firstRow + C::CLUMP_ROWS, rows);
-      const ProfilePoint front = rowPoint(firstRow);
+      const ProfilePoint front = rowPoint(from, to, firstRow);
       const float rowLength =
           RenderMath::length(shape.right(front) - shape.left(front));
       const auto seats = static_cast<int>(rowLength / C::SEAT_SPACING);
@@ -766,85 +904,20 @@ class StandBuilder
         const int endSeat = std::min(firstSeat + C::CLUMP_SEATS, seats);
         CrowdClump clump;
         clump.dotBegin = static_cast<std::uint32_t>(geometry.crowd.size());
-        int cheersHome = 0;
-        int cheersAway = 0;
-        std::array<float, 3> clumpSum{};
-        for (int row = endRow - 1; row >= firstRow; --row)
-        {
-          const ProfilePoint point = rowPoint(row);
-          const Vec3 left = shape.left(point);
-          const Vec3 right = shape.right(point);
-          const float rowT =
-              (point.d - from.d) / std::max(to.d - from.d, 1e-3F);
-          // Spectators face the pitch: lit by the floodlights at night, by
-          // the sun (or only the sky under the roof) by day.
-          const float rowLight =
-              day ? sunlight(spectatorNormal, inRoofShadow(shape, point))
-                  : std::lerp(frontLight, backLight, rowT);
-          for (int seat = firstSeat; seat < endSeat; ++seat)
-          {
-            const std::uint32_t key = (((sectionCounter * 4U + tier) * 128U +
-                                        static_cast<std::uint32_t>(row)) *
-                                       1024U) +
-                                      static_cast<std::uint32_t>(seat);
-            if (unitHash(key, 1U, 0U) < C::EMPTY_SEAT_RATIO)
-            {
-              continue;
-            }
-            const float jitter =
-                (unitHash(key, 2U, 0U) - 0.5F) * C::JITTER * 2.0F;
-            const Vec3 base =
-                RenderMath::lerp(left, right,
-                                 (static_cast<float>(seat) + 0.5F + jitter) /
-                                     static_cast<float>(seats));
-            const float noiseX =
-                (base.x + base.y) / (C::NOISE_SEATS * C::SEAT_SPACING);
-            const float noiseY = (point.d + static_cast<float>(tier) * 50.0F) /
-                                 (C::NOISE_ROWS * C::ROW_DEPTH);
-            bool teamFan = false;
-            const ImU32 clothes = crowdClothes(
-                shape, key, valueNoise(noiseX, noiseY, 11U), teamFan);
-            const ImU32 skin =
-                SKIN[static_cast<std::size_t>(unitHash(key, 6U, 0U) * 4.0F) %
-                     SKIN.size()];
-            const float light =
-                rowLight *
-                (1.0F +
-                 C::LIGHT_SWING *
-                     (valueNoise(noiseX * 0.7F, noiseY, 23U) - 0.5F) * 2.0F +
-                 C::LIGHT_JITTER * (unitHash(key, 7U, 0U) - 0.5F) * 2.0F);
-            CrowdDot& dot = geometry.crowd.emplace_back();
-            dot.base = base;
-            dot.body = shadeColor(clothes, light);
-            dot.head = shadeColor(skin, light);
-            dot.phase = static_cast<std::uint8_t>(
-                static_cast<std::size_t>(unitHash(key, 8U, 0U) *
-                                         static_cast<float>(CROWD_PHASES)) %
-                CROWD_PHASES);
-            dot.flags = supporterFlags(shape, key, teamFan);
-            if ((dot.flags & CrowdFlags::CHEERS_HOME) != std::byte{})
-            {
-              ++cheersHome;
-            }
-            if ((dot.flags & CrowdFlags::CHEERS_AWAY) != std::byte{})
-            {
-              ++cheersAway;
-            }
-            addFlag(shape, key, dot, right - left, teamFan);
-            const ImU32 look = mixColor(dot.body, dot.head, 0.25F);
-            accumulate(clumpSum, look);
-            if (rowT < 0.5F)
-            {
-              accumulate(nearSum, look);
-              nearCount += 1.0F;
-            }
-            else
-            {
-              accumulate(farSum, look);
-              farCount += 1.0F;
-            }
-          }
-        }
+        ClumpTally clumpTally;
+        fillClump(shape,
+                  {.tier = tier,
+                   .from = from,
+                   .to = to,
+                   .frontLight = frontLight,
+                   .backLight = backLight,
+                   .normal = spectatorNormal,
+                   .firstRow = firstRow,
+                   .endRow = endRow,
+                   .firstSeat = firstSeat,
+                   .endSeat = endSeat,
+                   .seats = seats},
+                  clumpTally, tierTally);
         clump.dotEnd = static_cast<std::uint32_t>(geometry.crowd.size());
         if (clump.dotEnd == clump.dotBegin)
         {
@@ -856,19 +929,19 @@ class StandBuilder
             static_cast<float>(seats);
         clump.base =
             RenderMath::lerp(shape.left(front), shape.right(front), centre);
-        const ProfilePoint beyond = rowPoint(endRow);
+        const ProfilePoint beyond = rowPoint(from, to, endRow);
         clump.top =
             RenderMath::lerp(shape.left(beyond), shape.right(beyond), centre) +
             UP * (C::DOT_HEIGHT * C::CLUMP_TOP_SHARE);
         clump.halfWidth = seatCount * C::SEAT_SPACING * 0.5F;
         clump.color = average(
-            clumpSum, static_cast<float>(clump.dotEnd - clump.dotBegin));
+            clumpTally.sum, static_cast<float>(clump.dotEnd - clump.dotBegin));
         const auto members = static_cast<int>(clump.dotEnd - clump.dotBegin);
-        if (cheersHome * 2 > members)
+        if (clumpTally.cheersHome * 2 > members)
         {
           clump.flags |= CrowdFlags::CHEERS_HOME;
         }
-        if (cheersAway * 2 > members)
+        if (clumpTally.cheersAway * 2 > members)
         {
           clump.flags |= CrowdFlags::CHEERS_AWAY;
         }
@@ -879,17 +952,21 @@ class StandBuilder
     face.clumpEnd = static_cast<std::uint32_t>(geometry.clumps.size());
     face.flagEnd = static_cast<std::uint32_t>(geometry.flags.size());
     const float crowdShare = 1.0F - C::SEAT_SHOW_THROUGH;
-    if (nearCount > 0.0F)
+    if (tierTally.nearCount > 0.0F)
     {
       const ImU32 nearColor =
-          mixColor(face.colors[0], average(nearSum, nearCount), crowdShare);
-      face.colors[0] = face.colors[1] = nearColor;
+          mixColor(face.colors[0],
+                   average(tierTally.nearSum, tierTally.nearCount), crowdShare);
+      face.colors[1] = nearColor;
+      face.colors[0] = nearColor;
     }
-    if (farCount > 0.0F)
+    if (tierTally.farCount > 0.0F)
     {
       const ImU32 farColor =
-          mixColor(face.colors[3], average(farSum, farCount), crowdShare);
-      face.colors[2] = face.colors[3] = farColor;
+          mixColor(face.colors[3],
+                   average(tierTally.farSum, tierTally.farCount), crowdShare);
+      face.colors[3] = farColor;
+      face.colors[2] = farColor;
     }
   }
 
@@ -969,6 +1046,35 @@ class StandBuilder
   }
 };
 
+/** The sides of a floodlight mast. */
+void addMastFaces(Geometry& geometry, const Box& mast, bool day)
+{
+  using F = Tuning::Floodlight;
+  for (std::size_t faceIndex = 0; faceIndex < BOX_FACES.size() - 2; ++faceIndex)
+  {
+    Face& face = geometry.faces.emplace_back();
+    for (std::size_t corner = 0; corner < 4; ++corner)
+    {
+      face.corners[corner] = mast.corners[BOX_FACES[faceIndex][corner]];
+      face.colors[corner] = shadeColor(
+          F::MAST_COLOR, face.corners[corner].z > 1.0F ? 1.0F : 0.6F);
+    }
+    face.normal = RenderMath::normalize(RenderMath::cross(
+        face.corners[2] - face.corners[0], face.corners[3] - face.corners[1]));
+    if (!day)
+    {
+      continue;
+    }
+    for (std::size_t corner = 0; corner < 4; ++corner)
+    {
+      face.colors[corner] =
+          shadeColor(Tuning::Day::MAST_COLOR,
+                     sunlight(face.normal, false) *
+                         (face.corners[corner].z > 1.0F ? 1.0F : 0.75F));
+    }
+  }
+}
+
 void buildFloodlights(Geometry& geometry, bool day)
 {
   using F = Tuning::Floodlight;
@@ -990,30 +1096,7 @@ void buildFloodlights(Geometry& geometry, bool day)
         {.x = position[0] - half, .y = position[1] - half, .z = 0.0F},
         {.x = position[0] + half, .y = position[1] + half, .z = F::MAST_HEIGHT},
         F::MAST_COLOR);
-    for (std::size_t faceIndex = 0; faceIndex < BOX_FACES.size() - 2;
-         ++faceIndex)
-    {
-      Face& face = geometry.faces.emplace_back();
-      for (std::size_t corner = 0; corner < 4; ++corner)
-      {
-        face.corners[corner] = mast.corners[BOX_FACES[faceIndex][corner]];
-        face.colors[corner] = shadeColor(
-            F::MAST_COLOR, face.corners[corner].z > 1.0F ? 1.0F : 0.6F);
-      }
-      face.normal = RenderMath::normalize(
-          RenderMath::cross(face.corners[2] - face.corners[0],
-                            face.corners[3] - face.corners[1]));
-      if (day)
-      {
-        for (std::size_t corner = 0; corner < 4; ++corner)
-        {
-          face.colors[corner] =
-              shadeColor(Tuning::Day::MAST_COLOR,
-                         sunlight(face.normal, false) *
-                             (face.corners[corner].z > 1.0F ? 1.0F : 0.75F));
-        }
-      }
-    }
+    addMastFaces(geometry, mast, day);
 
     const Vec3 toCentre =
         RenderMath::normalize(Vec3{.x = HALF_LENGTH - position[0],

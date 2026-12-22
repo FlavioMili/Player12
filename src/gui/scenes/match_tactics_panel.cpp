@@ -201,12 +201,9 @@ bool MatchTacticsPanel::render(const TouchlineContext& context, bool embedded)
   renderFooter(context);
 
   const bool open = popup_opened;
-  if (!open)
+  if (!open && !embedded)
   {
-    if (!embedded)
-    {
-      ImGui::CloseCurrentPopup();
-    }
+    ImGui::CloseCurrentPopup();
   }
   if (!embedded)
   {

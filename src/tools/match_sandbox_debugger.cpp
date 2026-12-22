@@ -115,13 +115,13 @@ class RowDescriber
     {
       text += std::format(" (was {})", name(item.previous));
     }
-    if (item.player != 0U &&
-        (item.job == PRESSER_1 || item.job == PRESSER_2))
+    if (item.player != 0U && (item.job == PRESSER_1 || item.job == PRESSER_2))
     {
       text += std::format(" · arrives in {:.2f} s", item.score);
     }
-    else if (item.player != 0U && (item.job == RUNNER_1 ||
-                                   item.job == RUNNER_2 || item.job == RUNNER_3))
+    else if (item.player != 0U &&
+             (item.job == RUNNER_1 || item.job == RUNNER_2 ||
+              item.job == RUNNER_3))
     {
       text += std::format(" · run priority {:.2f}", item.score);
     }

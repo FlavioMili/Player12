@@ -22,7 +22,10 @@ namespace World
 {
 namespace
 {
-constexpr std::size_t slot(Kind kind) { return static_cast<std::size_t>(kind); }
+constexpr std::size_t slot(Kind kind)
+{
+  return static_cast<std::size_t>(std::to_underlying(kind));
+}
 
 const json& nullJson()
 {
@@ -46,27 +49,28 @@ std::string text(const json& entity, const char* key)
 
 std::string_view sectionKey(Kind kind)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
+    case Language:
       return "languages";
-    case Kind::Confederation:
+    case Confederation:
       return "confederations";
-    case Kind::Region:
+    case Region:
       return "regions";
-    case Kind::Country:
+    case Country:
       return "countries";
-    case Kind::City:
+    case City:
       return "cities";
-    case Kind::Travel:
+    case Travel:
       return "travel";
-    case Kind::League:
+    case League:
       return "leagues";
-    case Kind::Club:
+    case Club:
       return "clubs";
-    case Kind::Player:
+    case Player:
       return "players";
-    case Kind::COUNT:
+    case COUNT:
       break;
   }
   return "";
@@ -74,27 +78,28 @@ std::string_view sectionKey(Kind kind)
 
 std::string_view kindLabel(Kind kind)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
+    case Language:
       return "WORLD_KIND_LANGUAGES";
-    case Kind::Confederation:
+    case Confederation:
       return "WORLD_KIND_CONFEDERATIONS";
-    case Kind::Region:
+    case Region:
       return "WORLD_KIND_REGIONS";
-    case Kind::Country:
+    case Country:
       return "WORLD_KIND_COUNTRIES";
-    case Kind::City:
+    case City:
       return "WORLD_KIND_CITIES";
-    case Kind::Travel:
+    case Travel:
       return "WORLD_KIND_TRAVEL";
-    case Kind::League:
+    case League:
       return "WORLD_KIND_LEAGUES";
-    case Kind::Club:
+    case Club:
       return "WORLD_KIND_CLUBS";
-    case Kind::Player:
+    case Player:
       return "WORLD_KIND_PLAYERS";
-    case Kind::COUNT:
+    case COUNT:
       break;
   }
   return "";
@@ -104,27 +109,28 @@ std::int64_t minId(Kind kind) { return kind == Kind::Travel ? 0 : 1; }
 
 std::int64_t maxId(Kind kind)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
+    case Language:
       return std::numeric_limits<LanguageID>::max();
-    case Kind::Confederation:
+    case Confederation:
       return std::numeric_limits<ConfederationID>::max();
-    case Kind::Region:
+    case Region:
       return std::numeric_limits<RegionID>::max();
-    case Kind::Country:
+    case Country:
       return std::numeric_limits<CountryID>::max();
-    case Kind::League:
+    case League:
       // 250 and above are the continental competitions.
       return 249;
-    case Kind::City:
+    case City:
       return std::numeric_limits<std::uint16_t>::max();
-    case Kind::Club:
+    case Club:
       return std::numeric_limits<TeamID>::max();
-    case Kind::Player:
+    case Player:
       return std::numeric_limits<std::int32_t>::max();
-    case Kind::Travel:
-    case Kind::COUNT:
+    case Travel:
+    case COUNT:
       break;
   }
   return 0;
@@ -132,14 +138,15 @@ std::int64_t maxId(Kind kind)
 
 std::string_view parentKey(Kind kind)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return "country_id";
-    case Kind::Club:
+    case Club:
       return "league_id";
-    case Kind::Player:
+    case Player:
       return "team_id";
     default:
       return "";
@@ -148,15 +155,16 @@ std::string_view parentKey(Kind kind)
 
 std::optional<Kind> parentKind(Kind kind)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::City:
-    case Kind::League:
-      return Kind::Country;
-    case Kind::Club:
-      return Kind::League;
-    case Kind::Player:
-      return Kind::Club;
+    case City:
+    case League:
+      return Country;
+    case Club:
+      return League;
+    case Player:
+      return Club;
     default:
       return std::nullopt;
   }
@@ -406,13 +414,13 @@ std::optional<std::size_t> Document::indexOf(Kind kind, std::int64_t id) const
 json* Document::find(Kind kind, std::int64_t id)
 {
   const auto position = indexOf(kind, id);
-  return position ? &section(kind)[*position] : nullptr;
+  return position.has_value() ? &section(kind)[*position] : nullptr;
 }
 
 const json* Document::find(Kind kind, std::int64_t id) const
 {
   const auto position = indexOf(kind, id);
-  return position ? &section(kind)[*position] : nullptr;
+  return position.has_value() ? &section(kind)[*position] : nullptr;
 }
 
 std::int64_t Document::highestId(Kind kind) const

@@ -42,11 +42,12 @@ void MatchEngine::bounceOffWalls()
   };
   // The end walls are open at the goal mouths (between the posts' outer
   // edges, under the bar's top): the frame and the net take it from there.
-  const bool throughMouth = pitch.goal.present() &&
-                            std::abs(ball.position.y - (0.5F * pitch.width)) <
-                                pitch.goal.halfWidth + pitch.goal.post &&
-                            ball.z < pitch.goal.crossbar + pitch.goal.post;
-  if (!throughMouth)
+  if (const bool throughMouth =
+          pitch.goal.present() &&
+          std::abs(ball.position.y - (0.5F * pitch.width)) <
+              pitch.goal.halfWidth + pitch.goal.post &&
+          ball.z < pitch.goal.crossbar + pitch.goal.post;
+      !throughMouth)
   {
     bounce(ball.position.x, ball.velocity.x, RADIUS, pitch.length - RADIUS);
   }
@@ -58,15 +59,15 @@ void MatchEngine::bounceOffWalls()
     const bool right = ball.position.x > pitch.length;
     const float line = right ? pitch.length : 0.0F;
     const float behind = right ? 1.0F : -1.0F;
-    const float back = std::max(0.0F, pitch.goal.netDepth - RADIUS);
-    if ((ball.position.x - line) * behind > back)
+    if (const float back = std::max(0.0F, pitch.goal.netDepth - RADIUS);
+        (ball.position.x - line) * behind > back)
     {
       ball.position.x = line + behind * back;
       ball.velocity.x = 0.0F;
     }
     const float centre = 0.5F * pitch.width;
-    const float side = std::max(0.0F, pitch.goal.halfWidth - RADIUS);
-    if (std::abs(ball.position.y - centre) > side)
+    if (const float side = std::max(0.0F, pitch.goal.halfWidth - RADIUS);
+        std::abs(ball.position.y - centre) > side)
     {
       ball.position.y = centre + (ball.position.y > centre ? side : -side);
       ball.velocity.y = 0.0F;
@@ -379,15 +380,16 @@ void MatchEngine::holdAfterGoal()
 
 bool MatchEngine::serveSideFor(bool home) const
 {
+  using enum ServeSide;
   switch (pitch.laws.serveSide)
   {
-    case ServeSide::CONCEDED_OR_FOULED:
+    case CONCEDED_OR_FOULED:
       return home;
-    case ServeSide::ALTERNATE:
+    case ALTERNATE:
       return !lastServeHome;
-    case ServeSide::HOME:
+    case HOME:
       return true;
-    case ServeSide::AWAY:
+    case AWAY:
       return false;
   }
   return home;
@@ -568,16 +570,16 @@ void MatchEngine::updateCentreServe(float dt)
     holdForServe(dt);
     advanceClock(dt);
     serveRemaining = std::max(0.0F, serveRemaining - dt);
-    const bool allArrived = std::ranges::all_of(
-        players,
-        [this](const MatchPlayer& player)
-        {
-          return !active(player) ||
-                 (!player.fallen &&
-                  distance(player.position, player.movementTarget) <=
-                      ARRIVAL_METRES);
-        });
-    if (serveRemaining > 0.0F || !allArrived)
+    if (const bool allArrived = std::ranges::all_of(
+            players,
+            [this](const MatchPlayer& player)
+            {
+              return !active(player) ||
+                     (!player.fallen &&
+                      distance(player.position, player.movementTarget) <=
+                          ARRIVAL_METRES);
+            });
+        serveRemaining > 0.0F || !allArrived)
     {
       return;
     }
@@ -629,6 +631,25 @@ PitchPoint MatchEngine::serveStart() const
                     std::clamp(pitch.serveStation.y, IN, pitch.width - IN)};
 }
 
+namespace
+{
+/** How far the nearest active opponent of `player` is (the float maximum
+ * with none). */
+float nearestOpponentMetres(const std::vector<MatchPlayer>& players,
+                            const MatchPlayer& player, bool home)
+{
+  float nearest = std::numeric_limits<float>::max();
+  for (const auto& other : players)
+  {
+    if (active(other) && other.isHomeTeam != home)
+    {
+      nearest = std::min(nearest, distance(player.position, other.position));
+    }
+  }
+  return nearest;
+}
+}  // namespace
+
 MatchPlayer* MatchEngine::serveReceiverOn(bool home, PitchPoint from)
 {
   MatchPlayer* best = nullptr;
@@ -645,16 +666,8 @@ MatchPlayer* MatchEngine::serveReceiverOn(bool home, PitchPoint from)
     {
       // Farthest from his nearest opponent (nobody against him: nearest
       // the coach).
-      float nearest = std::numeric_limits<float>::max();
-      for (const auto& other : players)
-      {
-        if (active(other) && other.isHomeTeam != home)
-        {
-          nearest =
-              std::min(nearest, distance(player.position, other.position));
-        }
-      }
-      if (nearest < std::numeric_limits<float>::max())
+      if (const float nearest = nearestOpponentMetres(players, player, home);
+          nearest < std::numeric_limits<float>::max())
       {
         score = nearest;
       }
@@ -672,7 +685,7 @@ void MatchEngine::deliverServe()
 {
   using P = MatchTuning::Passing;
   const PitchPoint from = serveStart();
-  MatchPlayer* receiver = serveReceiverOn(serveHome, from);
+  const MatchPlayer* receiver = serveReceiverOn(serveHome, from);
   const PitchPoint to =
       (receiver != nullptr)
           ? receiver->position
@@ -814,8 +827,7 @@ std::optional<float> dummyContactShare(const PitchKit::Dummy& dummy,
 std::optional<std::pair<std::size_t, float>> MatchEngine::dummyInPath(
     float seconds) const
 {
-  const auto& dummies = kit.dummies;
-  if (dummies.empty())
+  if (const auto& dummies = kit.dummies; dummies.empty())
   {
     return std::nullopt;
   }
@@ -973,6 +985,57 @@ std::optional<PitchPoint> MatchEngine::steerRoundDummies(
   return steer;
 }
 
+namespace
+{
+/** Whether this dummy stands in the way of the pass from `from`. */
+template <typename Option>
+bool dummyBlocksPass(const PitchKit::Dummy& dummy, const Option& option,
+                     PitchPoint from, float wayX, float wayY,
+                     float lengthSquared, float metres)
+{
+  constexpr float BALL = MatchTuning::Units::BALL_RADIUS_METRES;
+  const PitchKit::DummyShape shape = PitchKit::dummyShape(dummy.kind);
+  // Between them, and his line within its reach.
+  const float along =
+      ((dummy.at.x - from.x) * wayX + (dummy.at.y - from.y) * wayY) /
+      lengthSquared;
+  if (along <= 0.0F || along >= 1.0F)
+  {
+    return false;
+  }
+  const float sideways = std::hypot(from.x + (wayX * along) - dummy.at.x,
+                                    from.y + (wayY * along) - dummy.at.y);
+  if (sideways >= shape.radius + BALL)
+  {
+    return false;
+  }
+  if (!option.lofted)
+  {
+    return true;
+  }
+  // Lofted: launched as the lofted pass is (a set pace along, lift to
+  // drop at the receiver's chest, a cross at head height), its height
+  // where it passes the dummy against the dummy's top there.
+  using P = MatchTuning::Passing;
+  constexpr float G = MatchTuning::Ball::GRAVITY;
+  const float arrival = option.intent == PassIntent::CROSS
+                            ? MatchTuning::Aerial::ARRIVAL_HEIGHT_METRES
+                            : P::LOFTED_ARRIVAL_HEIGHT_METRES;
+  const float speed =
+      P::LOFTED_BASE_SPEED + (metres * P::LOFTED_SPEED_PER_METRE);
+  const float flight = metres / speed;
+  const float lift = ((arrival - BALL) / flight) + (0.5F * G * flight);
+  const float seconds = along * flight;
+  const float height = BALL + (lift * seconds) - (0.5F * G * seconds * seconds);
+  // The dummy's top where the ball passes: its dome falls away to the side.
+  const float shoulder = shape.height - shape.radius;
+  const float offset = std::min(sideways, shape.radius);
+  const float top =
+      shoulder + std::sqrt((shape.radius * shape.radius) - (offset * offset));
+  return height - BALL < top;
+}
+}  // namespace
+
 bool MatchEngine::passBlockedByDummy(const MatchPlayer& passer,
                                      const PassOption& option) const
 {
@@ -980,7 +1043,6 @@ bool MatchEngine::passBlockedByDummy(const MatchPlayer& passer,
   {
     return false;
   }
-  constexpr float BALL = MatchTuning::Units::BALL_RADIUS_METRES;
   const PitchPoint from = passer.position;
   const PitchPoint to = option.targetPoint;
   const float wayX = to.x - from.x;
@@ -991,51 +1053,11 @@ bool MatchEngine::passBlockedByDummy(const MatchPlayer& passer,
     return false;
   }
   const float metres = std::sqrt(lengthSquared);
-  for (const PitchKit::Dummy& dummy : kit.dummies)
-  {
-    const PitchKit::DummyShape shape = PitchKit::dummyShape(dummy.kind);
-    // Between them, and his line within its reach.
-    const float along =
-        ((dummy.at.x - from.x) * wayX + (dummy.at.y - from.y) * wayY) /
-        lengthSquared;
-    if (along <= 0.0F || along >= 1.0F)
-    {
-      continue;
-    }
-    const float sideways = std::hypot(from.x + (wayX * along) - dummy.at.x,
-                                      from.y + (wayY * along) - dummy.at.y);
-    if (sideways >= shape.radius + BALL)
-    {
-      continue;
-    }
-    if (!option.lofted)
-    {
-      return true;
-    }
-    // Lofted: launched as the lofted pass is (a set pace along, lift to
-    // drop at the receiver's chest, a cross at head height), its height
-    // where it passes the dummy against the dummy's top there.
-    using P = MatchTuning::Passing;
-    constexpr float G = MatchTuning::Ball::GRAVITY;
-    const float arrival = option.intent == PassIntent::CROSS
-                              ? MatchTuning::Aerial::ARRIVAL_HEIGHT_METRES
-                              : P::LOFTED_ARRIVAL_HEIGHT_METRES;
-    const float speed =
-        P::LOFTED_BASE_SPEED + (metres * P::LOFTED_SPEED_PER_METRE);
-    const float flight = metres / speed;
-    const float lift = ((arrival - BALL) / flight) + (0.5F * G * flight);
-    const float seconds = along * flight;
-    const float height =
-        BALL + (lift * seconds) - (0.5F * G * seconds * seconds);
-    // The dummy's top where the ball passes: its dome falls away to the side.
-    const float shoulder = shape.height - shape.radius;
-    const float offset = std::min(sideways, shape.radius);
-    const float top =
-        shoulder + std::sqrt((shape.radius * shape.radius) - (offset * offset));
-    if (height - BALL < top)
-    {
-      return true;
-    }
-  }
-  return false;
+  return std::ranges::any_of(kit.dummies,
+                             [&](const PitchKit::Dummy& dummy)
+                             {
+                               return dummyBlocksPass(dummy, option, from, wayX,
+                                                      wayY, lengthSquared,
+                                                      metres);
+                             });
 }

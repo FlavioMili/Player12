@@ -26,7 +26,11 @@
 namespace
 {
 /** Section whose tip is on screen during the current visit. */
-NavSection shown_tip = NavSection::NONE;
+NavSection& shownTip()
+{
+  static NavSection section = NavSection::NONE;
+  return section;
+}
 
 std::uint64_t tipBit(NavSection section)
 {
@@ -269,20 +273,20 @@ void renderScreenTip(NavSection section)
   if (key == nullptr || !settings.screen_tips)
   {
     // A visit elsewhere ends the tip's visit: it does not come back.
-    shown_tip = NavSection::NONE;
+    shownTip() = NavSection::NONE;
     return;
   }
-  if (shown_tip != section)
+  if (shownTip() != section)
   {
     if ((settings.screen_tips_seen & tipBit(section)) != 0)
     {
-      shown_tip = NavSection::NONE;
+      shownTip() = NavSection::NONE;
       return;
     }
     // Seen from now on; it stays visible for the rest of this visit.
     settings.screen_tips_seen |= tipBit(section);
     SettingsManager::instance()->save();
-    shown_tip = section;
+    shownTip() = section;
   }
 
   const Theme::Palette& palette = Theme::palette();
@@ -321,13 +325,13 @@ void renderScreenTip(NavSection section)
   ImGui::SetCursorScreenPos(
       ImVec2(start.x + width - buttons - padding, buttonY));
   if (UI::secondaryButton(gotIt, ImVec2(0.0f, 0.0f), UI::ButtonSize::COMPACT))
-    shown_tip = NavSection::NONE;
+    shownTip() = NavSection::NONE;
   ImGui::SameLine();
   if (UI::secondaryButton(turnOff, ImVec2(0.0f, 0.0f), UI::ButtonSize::COMPACT))
   {
     settings.screen_tips = false;
     SettingsManager::instance()->save();
-    shown_tip = NavSection::NONE;
+    shownTip() = NavSection::NONE;
   }
   ImGui::PopID();
   ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + rowHeight));

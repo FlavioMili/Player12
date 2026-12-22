@@ -69,7 +69,7 @@ struct Settings
 
   // Controls: action id -> chord names (primary, alternate); only bindings
   // that differ from the defaults (see src/gui/input_actions.h).
-  std::map<std::string, std::vector<std::string>> key_bindings;
+  std::map<std::string, std::vector<std::string>, std::less<>> key_bindings;
 
   // Table views: table key -> label keys of the columns the user hid.
   std::map<std::string, std::vector<std::string>, std::less<>> hidden_columns;
@@ -102,7 +102,7 @@ class SettingsManager
    * @brief Applies the current settings to the given SDL window.
    * @param window Pointer to the SDL_Window to apply settings to.
    */
-  void apply(SDL_Window* window);
+  void apply(SDL_Window* window) const;
 
   /**
    * @brief Gets a reference to the current settings.

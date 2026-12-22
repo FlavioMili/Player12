@@ -44,6 +44,40 @@ std::string teamName(const GameController& controller, TeamID id)
   const auto team = controller.getTeamById(id);
   return team ? team->get().getName() : std::string("-");
 }
+
+// Speed and skip while the draw runs; Reduced motion has nothing to wait.
+void drawPlaybackControls(bool running, int& speed_index, bool& skipped)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (running)
+  {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(palette.muted, "%s", LOC("DRAW_SPEED"));
+    ImGui::SameLine();
+    UI::segmented("##draw_speed", speed_index, SPEED_LABELS, scaled(150.0f));
+    const char* skip = LOC("DRAW_REVEAL_ALL");
+    UI::sameLineIfFits(UI::buttonWidth(skip));
+    if (UI::secondaryButton(skip)) skipped = true;
+  }
+  else
+  {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(palette.muted, "%s", LOC("DRAW_COMPLETE"));
+  }
+}
+
+bool closeRequested(bool done)
+{
+  const char* close = LOC("TALK_CLOSE");
+  const ImVec2 closeSize(
+      std::min(scaled(150.0f), ImGui::GetContentRegionAvail().x), 0.0f);
+  ImGui::SetCursorPosX(
+      ImGui::GetCursorPosX() +
+      std::max(0.0f, ImGui::GetContentRegionAvail().x - closeSize.x));
+  return (done ? UI::primaryButton(close, closeSize)
+               : UI::secondaryButton(close, closeSize)) ||
+         ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+}
 }  // namespace
 
 void DrawCeremonyDialog::open(const DrawCeremony& ceremony,
@@ -206,22 +240,7 @@ void DrawCeremonyDialog::render(GUIView* view)
   UI::textFitted(subtitle, ImGui::GetContentRegionAvail().x, palette.muted);
   ImGui::Dummy(ImVec2(0.0f, scaled(Theme::Space::XS)));
 
-  // Speed and skip while the draw runs; Reduced motion has nothing to wait.
-  if (!done && !reduced)
-  {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(palette.muted, "%s", LOC("DRAW_SPEED"));
-    ImGui::SameLine();
-    UI::segmented("##draw_speed", speed_index, SPEED_LABELS, scaled(150.0f));
-    const char* skip = LOC("DRAW_REVEAL_ALL");
-    UI::sameLineIfFits(UI::buttonWidth(skip));
-    if (UI::secondaryButton(skip)) skipped = true;
-  }
-  else
-  {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(palette.muted, "%s", LOC("DRAW_COMPLETE"));
-  }
+  drawPlaybackControls(!done && !reduced, speed_index, skipped);
   ImGui::Separator();
 
   // The list is the dialog's only scrolling area.
@@ -259,15 +278,7 @@ void DrawCeremonyDialog::render(GUIView* view)
     ImGui::EndPopup();
     return;
   }
-  const char* close = LOC("TALK_CLOSE");
-  const ImVec2 closeSize(
-      std::min(scaled(150.0f), ImGui::GetContentRegionAvail().x), 0.0f);
-  ImGui::SetCursorPosX(
-      ImGui::GetCursorPosX() +
-      std::max(0.0f, ImGui::GetContentRegionAvail().x - closeSize.x));
-  if ((done ? UI::primaryButton(close, closeSize)
-            : UI::secondaryButton(close, closeSize)) ||
-      ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+  if (closeRequested(done))
   {
     ImGui::CloseCurrentPopup();
     visible = false;

@@ -262,6 +262,36 @@ bool presetCard(Theme::Preset preset, bool selected, float width)
   ImGui::PopFont();
   return pressed;
 }
+
+template <class Preview>
+void colorVisionCombo(Settings& settings, const Preview& preview)
+{
+  const auto count =
+      static_cast<int>(std::to_underlying(Theme::ColorVision::COUNT));
+  if (const int current = std::clamp(settings.color_vision, 0, count - 1);
+      ImGui::BeginCombo(
+          "##color_vision",
+          LOC(Theme::colorVisionKey(static_cast<Theme::ColorVision>(current)))))
+  {
+    for (int index = 0; index < count; ++index)
+      if (ImGui::Selectable(LOC(Theme::colorVisionKey(
+                                static_cast<Theme::ColorVision>(index))),
+                            index == current))
+      {
+        settings.color_vision = index;
+        preview();
+      }
+    ImGui::EndCombo();
+  }
+  rowTooltip(LOC("SETTINGS_COLOR_VISION_HELP"));
+}
+
+const char* bindingSlotHint(bool rebindable, bool waiting)
+{
+  if (!rebindable) return "CONTROLS_FIXED";
+  if (waiting) return "CONTROLS_CAPTURE_HELP";
+  return "CONTROLS_SLOT_HELP";
+}
 }  // namespace
 
 void SettingsScene::render()
@@ -471,26 +501,7 @@ void SettingsScene::renderAppearance()
   }
 
   settingLabel(LOC("SETTINGS_COLOR_VISION"), LOC("SETTINGS_COLOR_VISION_HELP"));
-  {
-    const auto count =
-        static_cast<int>(std::to_underlying(Theme::ColorVision::COUNT));
-    if (const int current = std::clamp(settings.color_vision, 0, count - 1);
-        ImGui::BeginCombo("##color_vision",
-                          LOC(Theme::colorVisionKey(
-                              static_cast<Theme::ColorVision>(current)))))
-    {
-      for (int index = 0; index < count; ++index)
-        if (ImGui::Selectable(LOC(Theme::colorVisionKey(
-                                  static_cast<Theme::ColorVision>(index))),
-                              index == current))
-        {
-          settings.color_vision = index;
-          previewAppearance();
-        }
-      ImGui::EndCombo();
-    }
-    rowTooltip(LOC("SETTINGS_COLOR_VISION_HELP"));
-  }
+  colorVisionCombo(settings, [this] { previewAppearance(); });
 
   settingLabel(LOC("SETTINGS_UI_SCALE"), LOC("SETTINGS_UI_SCALE_HELP"));
   bool automatic = settings.ui_scale <= 0.0f;
@@ -688,9 +699,8 @@ void SettingsScene::renderControlRow(Input::ActionId id,
     ImGui::EndDisabled();
     if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort |
                              ImGuiHoveredFlags_AllowWhenDisabled))
-      ImGui::SetTooltip("%s", LOC(!action.def.rebindable ? "CONTROLS_FIXED"
-                                  : waiting ? "CONTROLS_CAPTURE_HELP"
-                                            : "CONTROLS_SLOT_HELP"));
+      ImGui::SetTooltip("%s",
+                        LOC(bindingSlotHint(action.def.rebindable, waiting)));
     if (pressed && capture_end_frame != ImGui::GetFrameCount())
     {
       capture = Capture{id, slot};

@@ -11,6 +11,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 
 /**
  * Central tuning values for the renderer-independent match simulation.
@@ -74,8 +75,10 @@ struct MatchTuning final
     static constexpr float SIDESTEP_TOGETHER = 0.12F;
     /** The swing foot's rise (m), walk / jog / run / sprint: opening or
      * closing, and passing under him (heel folding up). */
-    static constexpr float SWING_RISE_PART[4] = {0.02F, 0.05F, 0.1F, 0.15F};
-    static constexpr float SWING_RISE_PASSING[4] = {0.05F, 0.15F, 0.3F, 0.4F};
+    static constexpr std::array<float, 4> SWING_RISE_PART = {0.02F, 0.05F, 0.1F,
+                                                             0.15F};
+    static constexpr std::array<float, 4> SWING_RISE_PASSING = {0.05F, 0.15F,
+                                                                0.3F, 0.4F};
     /** Passing: the swing knee this far ahead of the hip, the swing ankle
      * this far behind it (m). */
     static constexpr float PASSING_KNEE_AHEAD = 0.2F;
@@ -83,8 +86,10 @@ struct MatchTuning final
     /** Time share at full spread and opening or closing (passing is the
      * rest), walk / jog / run / sprint; sidestep wide / half (together the
      * rest; my placeholder). Backpedal as a walk. */
-    static constexpr float SHARE_FULL[4] = {0.30F, 0.35F, 0.40F, 0.45F};
-    static constexpr float SHARE_PART[4] = {0.40F, 0.40F, 0.40F, 0.40F};
+    static constexpr std::array<float, 4> SHARE_FULL = {0.30F, 0.35F, 0.40F,
+                                                        0.45F};
+    static constexpr std::array<float, 4> SHARE_PART = {0.40F, 0.40F, 0.40F,
+                                                        0.40F};
     static constexpr float SIDESTEP_SHARE_WIDE = 0.35F;
     static constexpr float SIDESTEP_SHARE_HALF = 0.40F;
     /** Noise: on the spread (share), each foot side to side (m), the legs'
@@ -144,10 +149,10 @@ struct MatchTuning final
      * (the head's as the heading model's spring, Aerial::HEADER_SPRING; its
      * along-kept as a shin's, my placeholder).
      */
-    static constexpr float SPRING_BACK[7] = {0.35F, 0.35F, 0.50F, 0.55F,
-                                             0.60F, 0.35F, 0.35F};
-    static constexpr float ALONG_KEPT[7] = {0.80F, 0.80F, 0.85F, 0.85F,
-                                            0.85F, 0.80F, 0.80F};
+    static constexpr std::array<float, 7> SPRING_BACK = {
+        0.35F, 0.35F, 0.50F, 0.55F, 0.60F, 0.35F, 0.35F};
+    static constexpr std::array<float, 7> ALONG_KEPT = {
+        0.80F, 0.80F, 0.85F, 0.85F, 0.85F, 0.80F, 0.80F};
     /** A leg put out with the foot meeting it (agreed: a little aim): its
      * face turned up to this far (degrees, about the vertical) to send it
      * away from his goal; Tackling 1 to 99 (my placeholder). */
@@ -948,7 +953,7 @@ struct MatchTuning final
     static constexpr float FALL_DECELERATION = 5.5F;
     /** One turn of his body rolls him this far (m): its circumference. */
     static constexpr float ROLL_METRES_PER_TURN =
-        3.14159265F * Body::DIAMETER_METRES;
+        std::numbers::pi_v<float> * Body::DIAMETER_METRES;
     /** The chance of a big hit, by the jolt: none at the first, certain at
      * the second (m/s). Only if he fell. */
     static constexpr float BIG_HIT_JOLT_FROM = 4.0F;

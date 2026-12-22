@@ -28,6 +28,140 @@
 
 using namespace MatchEngineInternal;
 
+namespace
+{
+/** One player's claim to be replaced. */
+struct Need
+{
+  MatchPlayer* player = nullptr;
+  float score = 0.0F;
+  SubstitutionReason reason = SubstitutionReason::FATIGUE;
+  int wantedGroup = 2;
+};
+
+/** How tired, and how clearly needed, a change must be at this minute. */
+struct NeedLimits
+{
+  float fatigueThreshold = 0.0F;
+  float minimumNeed = 0.0F;
+  int reserve = 0;
+};
+
+NeedLimits needLimits(float minute)
+{
+  const float fatigueThreshold =
+      MatchTuning::Substitution::FATIGUE_THRESHOLD +
+      (minute >= MatchTuning::Substitution::LATE_GAME_MINUTE
+           ? MatchTuning::Substitution::FATIGUE_THRESHOLD_LATE_GAIN
+           : 0.0F);
+  const float minimumNeed =
+      MatchTuning::Substitution::MINIMUM_NEED *
+      (minute >= MatchTuning::Substitution::LATE_GAME_MINUTE
+           ? MatchTuning::Substitution::LATE_NEED_SHARE
+           : 1.0F);
+  // Keep one change in reserve for late injuries until the final minutes.
+  const int reserve =
+      minute < MatchTuning::Substitution::LATE_GAME_MINUTE ? 1 : 0;
+  return {.fatigueThreshold = fatigueThreshold,
+          .minimumNeed = minimumNeed,
+          .reserve = reserve};
+}
+
+Need substitutionNeed(MatchPlayer& player, float minute, float fatigueThreshold,
+                      int goalDifference)
+{
+  const PlayerRole role = player.player->getRole();
+  Need need{.player = &player,
+            .score = 0.0F,
+            .reason = SubstitutionReason::FATIGUE,
+            .wantedGroup = roleGroup(role)};
+  need.score =
+      std::max(0.0F, fatigueThreshold - player.stamina) *
+          MatchTuning::Substitution::FATIGUE_NEED_SCALE *
+          (isAttackingRole(role)
+               ? MatchTuning::Substitution::ATTACKER_FATIGUE_NEED_FACTOR
+               : 1.0F) +
+      (minute - MatchTuning::Substitution::EARLIEST_TACTICAL_MINUTE) *
+          MatchTuning::Substitution::MINUTE_NEED_GAIN * (1.0F - player.stamina);
+  if (isAttackingRole(role) &&
+      minute >= MatchTuning::Substitution::ATTACKER_ROTATION_MINUTE)
+  {
+    need.score +=
+        (minute - MatchTuning::Substitution::ATTACKER_ROTATION_MINUTE) *
+        MatchTuning::Substitution::ATTACKER_ROTATION_NEED_PER_MINUTE *
+        (1.0F - player.stamina);
+  }
+  if (player.yellowCards > 0 && !isAttackingRole(role) &&
+      minute >= MatchTuning::Substitution::CARD_RISK_MINUTE)
+  {
+    need.score += MatchTuning::Substitution::CARD_RISK_NEED;
+    need.reason = SubstitutionReason::CARD_RISK;
+  }
+  if (goalDifference < 0 && isDefensiveRole(role) &&
+      minute >= MatchTuning::Substitution::TRAILING_CHASE_MINUTE)
+  {
+    need.score += MatchTuning::Substitution::TACTICAL_NEED;
+    need.reason = SubstitutionReason::TACTICAL;
+    need.wantedGroup = 3;
+  }
+  else if (goalDifference > 0 && isAttackingRole(role) &&
+           minute >= MatchTuning::Substitution::LEADING_PROTECT_MINUTE)
+  {
+    need.score += MatchTuning::Substitution::TACTICAL_NEED;
+    need.reason = SubstitutionReason::TACTICAL;
+    need.wantedGroup = 1;
+  }
+  return need;
+}
+
+/** Keeps the clearest needs, the strongest first. */
+void rankNeed(std::array<Need, 3>& picks, const Need& need)
+{
+  for (std::size_t slot = 0; slot < picks.size(); ++slot)
+  {
+    if (need.score <= picks[slot].score)
+    {
+      continue;
+    }
+    for (std::size_t shifted = picks.size() - 1; shifted > slot; --shifted)
+    {
+      picks[shifted] = picks[shifted - 1];
+    }
+    picks[slot] = need;
+    break;
+  }
+}
+
+PlayerRole wantedRoleFor(const Need& need)
+{
+  if (need.wantedGroup == 3)
+  {
+    return PlayerRole::ST;
+  }
+  if (need.wantedGroup == 1)
+  {
+    return PlayerRole::CB;
+  }
+  return need.player->player->getRole();
+}
+
+/** Like for like; an injured keeper with no keeper on the bench gets anyone. */
+template <typename CanChange, typename Choose>
+const Player* injuryReplacement(const MatchPlayer& player,
+                                const CanChange& canChange,
+                                const Choose& choose)
+{
+  const Player* replacement =
+      canChange() ? choose(player.player->getRole(), player.isGoalkeeper)
+                  : nullptr;
+  if ((replacement == nullptr) && player.isGoalkeeper && canChange())
+  {
+    replacement = choose(player.player->getRole(), false);
+  }
+  return replacement;
+}
+}  // namespace
+
 void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
 {
   // Injured players leave at the first stoppage: replaced when possible, or
@@ -46,17 +180,10 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
     }
     // Treatment and the walk off hold up the restart.
     extendRestart(MatchTuning::Timing::INJURY_DELAY_SECONDS);
-    const Player* replacement =
-        canSubstitute(homeTeam)
-            ? chooseReplacementAardvark(homeTeam, player.player->getRole(),
-                                        player.isGoalkeeper)
-            : nullptr;
-    if ((replacement == nullptr) && player.isGoalkeeper &&
-        canSubstitute(homeTeam))
-    {
-      replacement =
-          chooseReplacementAardvark(homeTeam, player.player->getRole(), false);
-    }
+    const Player* replacement = injuryReplacement(
+        player, [&] { return canSubstitute(homeTeam); },
+        [&](PlayerRole role, bool keeper)
+        { return chooseReplacementAardvark(homeTeam, role, keeper); });
     if ((replacement == nullptr) ||
         !performSubstitution(player, replacement, SubstitutionReason::INJURY))
     {
@@ -78,94 +205,23 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
   const int goalDifference =
       homeTeam ? homeScore - awayScore : awayScore - homeScore;
   const float minute = matchTimeMinutes;
-  const float fatigueThreshold =
-      MatchTuning::Substitution::FATIGUE_THRESHOLD +
-      (minute >= MatchTuning::Substitution::LATE_GAME_MINUTE
-           ? MatchTuning::Substitution::FATIGUE_THRESHOLD_LATE_GAIN
-           : 0.0F);
-  struct Need
-  {
-    MatchPlayer* player = nullptr;
-    float score = 0.0F;
-    SubstitutionReason reason = SubstitutionReason::FATIGUE;
-    int wantedGroup = 2;
-  };
+  const auto [fatigueThreshold, minimumNeed, reserve] = needLimits(minute);
   std::array<Need, 3> picks{};
-  const float minimumNeed =
-      MatchTuning::Substitution::MINIMUM_NEED *
-      (minute >= MatchTuning::Substitution::LATE_GAME_MINUTE
-           ? MatchTuning::Substitution::LATE_NEED_SHARE
-           : 1.0F);
   for (auto& player : players)
   {
     if (!active(player) || player.isHomeTeam != homeTeam || player.isGoalkeeper)
     {
       continue;
     }
-    const PlayerRole role = player.player->getRole();
-    Need need{.player = &player,
-              .score = 0.0F,
-              .reason = SubstitutionReason::FATIGUE,
-              .wantedGroup = roleGroup(role)};
-    need.score =
-        std::max(0.0F, fatigueThreshold - player.stamina) *
-            MatchTuning::Substitution::FATIGUE_NEED_SCALE *
-            (isAttackingRole(role)
-                 ? MatchTuning::Substitution::ATTACKER_FATIGUE_NEED_FACTOR
-                 : 1.0F) +
-        (minute - MatchTuning::Substitution::EARLIEST_TACTICAL_MINUTE) *
-            MatchTuning::Substitution::MINUTE_NEED_GAIN *
-            (1.0F - player.stamina);
-    if (isAttackingRole(role) &&
-        minute >= MatchTuning::Substitution::ATTACKER_ROTATION_MINUTE)
-    {
-      need.score +=
-          (minute - MatchTuning::Substitution::ATTACKER_ROTATION_MINUTE) *
-          MatchTuning::Substitution::ATTACKER_ROTATION_NEED_PER_MINUTE *
-          (1.0F - player.stamina);
-    }
-    if (player.yellowCards > 0 && !isAttackingRole(role) &&
-        minute >= MatchTuning::Substitution::CARD_RISK_MINUTE)
-    {
-      need.score += MatchTuning::Substitution::CARD_RISK_NEED;
-      need.reason = SubstitutionReason::CARD_RISK;
-    }
-    if (goalDifference < 0 && isDefensiveRole(role) &&
-        minute >= MatchTuning::Substitution::TRAILING_CHASE_MINUTE)
-    {
-      need.score += MatchTuning::Substitution::TACTICAL_NEED;
-      need.reason = SubstitutionReason::TACTICAL;
-      need.wantedGroup = 3;
-    }
-    else if (goalDifference > 0 && isAttackingRole(role) &&
-             minute >= MatchTuning::Substitution::LEADING_PROTECT_MINUTE)
-    {
-      need.score += MatchTuning::Substitution::TACTICAL_NEED;
-      need.reason = SubstitutionReason::TACTICAL;
-      need.wantedGroup = 1;
-    }
+    const Need need =
+        substitutionNeed(player, minute, fatigueThreshold, goalDifference);
     if (need.score < minimumNeed * MatchTuning::Substitution::WINDOW_NEED_SHARE)
     {
       continue;
     }
-    for (std::size_t slot = 0; slot < picks.size(); ++slot)
-    {
-      if (need.score <= picks[slot].score)
-      {
-        continue;
-      }
-      for (std::size_t shifted = picks.size() - 1; shifted > slot; --shifted)
-      {
-        picks[shifted] = picks[shifted - 1];
-      }
-      picks[slot] = need;
-      break;
-    }
+    rankNeed(picks, need);
   }
 
-  // Keep one change in reserve for late injuries until the final minutes.
-  const int reserve =
-      minute < MatchTuning::Substitution::LATE_GAME_MINUTE ? 1 : 0;
   // The clearest need opens a window; a second or third change joins it at
   // a lower need, as managers make double changes to save windows.
   if (picks[0].score < minimumNeed)
@@ -174,29 +230,13 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
   }
   for (const Need& need : picks)
   {
-    if ((need.player == nullptr) || !canSubstitute(homeTeam))
+    const Player* replacement = nullptr;
+    if ((need.player != nullptr) && canSubstitute(homeTeam) &&
+        getSubstitutionsUsed(homeTeam) < maxSubstitutions() - reserve)
     {
-      break;
+      replacement =
+          chooseReplacementAardvark(homeTeam, wantedRoleFor(need), false);
     }
-    if (getSubstitutionsUsed(homeTeam) >= maxSubstitutions() - reserve)
-    {
-      break;
-    }
-    PlayerRole wantedRole;
-    if (need.wantedGroup == 3)
-    {
-      wantedRole = PlayerRole::ST;
-    }
-    else if (need.wantedGroup == 1)
-    {
-      wantedRole = PlayerRole::CB;
-    }
-    else
-    {
-      wantedRole = need.player->player->getRole();
-    }
-    const Player* replacement =
-        chooseReplacementAardvark(homeTeam, wantedRole, false);
     if (replacement == nullptr)
     {
       break;

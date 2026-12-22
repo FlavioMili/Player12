@@ -114,8 +114,8 @@ std::array<double, N> parseNumbers(std::string_view text, std::size_t& count)
         std::errc{})
       break;
     values[count++] = value;
-    if (comma == std::string_view::npos) break;
-    text.remove_prefix(comma + 1);
+    text.remove_prefix(comma == std::string_view::npos ? text.size()
+                                                       : comma + 1);
   }
   return values;
 }
@@ -209,6 +209,12 @@ void appendStats(std::string& out, const std::map<std::string, float>& stats)
   out.push_back('}');
 }
 
+std::string_view footName(Foot foot)
+{
+  if (foot == Foot::Left) return "Left";
+  return foot == Foot::Both ? "Both" : "Right";
+}
+
 /**
  * Encodes and binds the columns of a player row (team_id ... squad_number).
  * Buffers are reused across rows and must outlive the statement step.
@@ -232,9 +238,7 @@ class PlayerRowBinder
       nationality = "English";
     }
     const Foot foot_value = player.getFoot();
-    const std::string_view foot = foot_value == Foot::Left   ? "Left"
-                                  : foot_value == Foot::Both ? "Both"
-                                                             : "Right";
+    const std::string_view foot = footName(foot_value);
 
     sqlite3_bind_int(stmt, index++, static_cast<int>(player.getTeamId()));
     bindText(stmt, index++, player.getFirstName());

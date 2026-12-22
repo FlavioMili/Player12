@@ -92,6 +92,13 @@ std::string termsLine(const TransferNegotiation::OfferTerms& terms)
                          static_cast<int>(terms.sell_on_percent));
   return text;
 }
+/** Terms of a round; a walk-out has none. */
+std::string roundDetail(bool loan, const OfferRound& round)
+{
+  if (round.move == BuyerNegotiation::Move::WalkedAway) return {};
+  return loan ? TransferTermsEditor::loanTermsLine(round.loan_terms)
+              : termsLine(round.terms);
+}
 }  // namespace
 
 void OfferNegotiationDialog::open(GameController& controller, std::uint32_t id)
@@ -205,10 +212,7 @@ void OfferNegotiationDialog::rebuild(const GameController& controller)
         line.buyer ? offer.buyer_name : std::string(LOC("OFFER_WHO_CLUB"));
     line.text = fmt::sprintf("%s · %s", Format::dayMonth(round.date),
                              LOC(BuyerNegotiation::moveKey(round.move)));
-    if (round.move != BuyerNegotiation::Move::WalkedAway)
-      line.detail = offer.loan
-                        ? TransferTermsEditor::loanTermsLine(round.loan_terms)
-                        : termsLine(round.terms);
+    line.detail = roundDetail(offer.loan, round);
     rounds.push_back(std::move(line));
   }
 

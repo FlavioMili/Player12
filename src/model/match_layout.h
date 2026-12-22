@@ -88,13 +88,14 @@ struct DummyShape
  * pole 150-172 cm and 25-34 mm; the middles of the ranges. */
 [[nodiscard]] constexpr DummyShape dummyShape(DummyKind kind)
 {
+  using enum DummyKind;
   switch (kind)
   {
-    case DummyKind::MANNEQUIN:
+    case MANNEQUIN:
       return {.radius = 0.25F, .height = 1.8F};
-    case DummyKind::JUNIOR_MANNEQUIN:
+    case JUNIOR_MANNEQUIN:
       return {.radius = 0.17F, .height = 1.2F};
-    case DummyKind::POLE:
+    case POLE:
       return {.radius = 0.015F, .height = 1.6F};
   }
   return {.radius = 0.25F, .height = 1.8F};

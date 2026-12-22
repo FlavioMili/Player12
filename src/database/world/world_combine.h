@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "database/world/world_document.h"
@@ -103,10 +104,14 @@ struct CombineResult
   std::vector<Addition> additions;
   /** Incoming id -> combined id, per kind. */
   std::array<std::unordered_map<std::int64_t, std::int64_t>,
-             static_cast<std::size_t>(Kind::COUNT)>
+             static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
       id_map;
-  std::array<std::size_t, static_cast<std::size_t>(Kind::COUNT)> added{};
-  std::array<std::size_t, static_cast<std::size_t>(Kind::COUNT)> merged{};
+  std::array<std::size_t,
+             static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
+      added{};
+  std::array<std::size_t,
+             static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
+      merged{};
 };
 
 /** Pure: neither input is modified. The manifest stays the base one. */
@@ -147,7 +152,7 @@ void resolveFields(Document& document, const Conflict& conflict,
 /** Resolves every conflict: KeepIncoming where incoming_source == source,
  * else KeepBase; clears the list. */
 void resolveAll(Document& document, std::vector<Conflict>& conflicts,
-                const std::string& source);
+                std::string_view source);
 /** Moves everything referencing drop_id to keep_id and removes drop_id. */
 void mergeInto(Document& document, Kind kind, std::int64_t keep_id,
                std::int64_t drop_id);

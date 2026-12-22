@@ -63,7 +63,62 @@ struct AppliedCounters
   GameDateValue date;
   std::vector<bool> applied;
 };
-AppliedCounters applied_counters;
+
+AppliedCounters& appliedCounters()
+{
+  static AppliedCounters counters;
+  return counters;
+}
+/** True when the counter changes a slider or marks a player. */
+bool isActionable(const CounterTactic& counter)
+{
+  const StrategySliders& shift = counter.shift;
+  return counter.mark != 0 || shift.pressing != 0.0f ||
+         shift.riskTaking != 0.0f || shift.offensiveBias != 0.0f ||
+         shift.widthUsage != 0.0f || shift.compactness != 0.0f;
+}
+
+template <typename Instructions, typename Players>
+void readInstructions(Instructions& instructions, const Players& players,
+                      GameController& controller, TeamID opponent)
+{
+  for (std::size_t row = 0; row < players.size(); ++row)
+    instructions[row] =
+        controller.getOppositionInstruction(opponent, players[row].player);
+}
+
+void estimateCell(const OppositionPlayer& player)
+{
+  ImGui::AlignTextToFramePadding();
+  const std::string estimate = player.estimate >= 0.0f
+                                   ? std::format("{:.0f}", player.estimate)
+                                   : std::string("?");
+  UI::textRight(estimate.c_str());
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+    ImGui::SetTooltip("%s", fmt::sprintf(LOC("OPPOSITION_ESTIMATE_HELP"),
+                                         static_cast<int>(player.knowledge))
+                                .c_str());
+}
+
+void footCell(const OppositionPlayer& player)
+{
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(LOC(player.right_footed ? "OPPOSITION_FOOT_RIGHT"
+                                                 : "OPPOSITION_FOOT_LEFT"));
+}
+
+/** True once another instruction was picked. */
+template <typename Labels>
+bool instructionCombo(OppositionInstruction& instruction, const Labels& labels)
+{
+  auto selected = static_cast<int>(std::to_underlying(instruction));
+  ImGui::SetNextItemWidth(-FLT_MIN);
+  if (!ImGui::Combo("##instruction", &selected, labels.data(),
+                    static_cast<int>(labels.size())))
+    return false;
+  instruction = static_cast<OppositionInstruction>(selected);
+  return true;
+}
 }  // namespace
 
 OppositionScene::OppositionScene(GUIView* parent) : ManagementScene(parent) {}
@@ -82,12 +137,13 @@ void OppositionScene::refresh()
   for (const OppositionPlayer& player : report.likely_xi)
     instructions.push_back(
         controller.getOppositionInstruction(fixture->opponent, player.player));
-  if (applied_counters.opponent != fixture->opponent ||
-      !(applied_counters.date == fixture->date) ||
-      applied_counters.applied.size() != report.counters.size())
-    applied_counters = {fixture->opponent, fixture->date,
-                        std::vector<bool>(report.counters.size(), false)};
-  applied = applied_counters.applied;
+  AppliedCounters& counters = appliedCounters();
+  if (counters.opponent != fixture->opponent ||
+      !(counters.date == fixture->date) ||
+      counters.applied.size() != report.counters.size())
+    counters = {fixture->opponent, fixture->date,
+                std::vector<bool>(report.counters.size(), false)};
+  applied = counters.applied;
 }
 
 void OppositionScene::renderContent()
@@ -192,12 +248,7 @@ void OppositionScene::renderCounters(float width)
       ImGui::PopTextWrapPos();
     }
     note(GuidanceUI::text(counter.reason));
-    const StrategySliders& shift = counter.shift;
-    if (const bool actionable =
-            counter.mark != 0 || shift.pressing != 0.0f ||
-            shift.riskTaking != 0.0f || shift.offensiveBias != 0.0f ||
-            shift.widthUsage != 0.0f || shift.compactness != 0.0f;
-        actionable)
+    if (isActionable(counter))
     {
       ImGui::BeginDisabled(applied[index]);
       if (UI::secondaryButton(
@@ -206,10 +257,9 @@ void OppositionScene::renderCounters(float width)
           controller.applyCounterTactic(counter))
       {
         applied[index] = true;
-        applied_counters.applied = applied;
-        for (std::size_t row = 0; row < report.likely_xi.size(); ++row)
-          instructions[row] = controller.getOppositionInstruction(
-              fixture->opponent, report.likely_xi[row].player);
+        appliedCounters().applied = applied;
+        readInstructions(instructions, report.likely_xi, controller,
+                         fixture->opponent);
         showToast(LOC("OPPOSITION_APPLIED_TOAST"));
       }
       ImGui::EndDisabled();
@@ -311,38 +361,12 @@ void OppositionScene::renderLikelyXi(float width)
       ImGui::SameLine();
       ImGui::TextColored(palette.faint, "%s",
                          RoleUtils::shortName(player.role));
-      if (UI::cell(mask, 1))
+      if (UI::cell(mask, 1)) estimateCell(player);
+      if (UI::cell(mask, 2)) footCell(player);
+      if (UI::cell(mask, 3) && instructionCombo(instructions[index], labels))
       {
-        ImGui::AlignTextToFramePadding();
-        const std::string estimate =
-            player.estimate >= 0.0f ? std::format("{:.0f}", player.estimate)
-                                    : std::string("?");
-        UI::textRight(estimate.c_str());
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-          ImGui::SetTooltip("%s",
-                            fmt::sprintf(LOC("OPPOSITION_ESTIMATE_HELP"),
-                                         static_cast<int>(player.knowledge))
-                                .c_str());
-      }
-      if (UI::cell(mask, 2))
-      {
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(LOC(player.right_footed
-                                       ? "OPPOSITION_FOOT_RIGHT"
-                                       : "OPPOSITION_FOOT_LEFT"));
-      }
-      if (UI::cell(mask, 3))
-      {
-        auto selected =
-            static_cast<int>(std::to_underlying(instructions[index]));
-        ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::Combo("##instruction", &selected, labels.data(),
-                         static_cast<int>(labels.size())))
-        {
-          instructions[index] = static_cast<OppositionInstruction>(selected);
-          guiView->getController().setOppositionInstruction(
-              fixture->opponent, player.player, instructions[index]);
-        }
+        guiView->getController().setOppositionInstruction(
+            fixture->opponent, player.player, instructions[index]);
       }
       ImGui::PopID();
     }

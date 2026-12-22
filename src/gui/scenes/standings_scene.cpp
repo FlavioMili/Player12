@@ -192,6 +192,14 @@ constexpr float SCORERS_WIDTH = 300.0f;
 constexpr float SCORERS_MIN_WIDTH = 980.0f;
 constexpr float TIE_WIDTH = 230.0f;
 
+/** One archived season of the combo; true when it is picked. */
+bool seasonOption(uint16_t season, const std::string& label, bool selected)
+{
+  ImGui::PushID(season);
+  const bool picked = ImGui::Selectable(label.c_str(), selected);
+  ImGui::PopID();
+  return picked;
+}
 }  // namespace
 
 StandingsScene::StandingsScene(GUIView* parent) : ManagementScene(parent) {}
@@ -496,15 +504,12 @@ void StandingsScene::renderSeasonSelector()
       }
       for (const uint16_t season : past_seasons)
       {
-        ImGui::PushID(season);
-        if (ImGui::Selectable(
-                seasonLabel(season).c_str(),
-                past_season.has_value() && *past_season == season))
+        if (seasonOption(season, seasonLabel(season),
+                         past_season.has_value() && *past_season == season))
         {
           past_season = season;
           refresh();
         }
-        ImGui::PopID();
       }
       ImGui::EndCombo();
     }
