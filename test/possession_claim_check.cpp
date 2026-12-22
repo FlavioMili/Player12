@@ -13,12 +13,16 @@
 
 namespace
 {
-int failures = 0;
+int& failureCount()
+{
+  static int failures = 0;
+  return failures;
+}
 void check(bool value, const char* message)
 {
   if (!value)
   {
-    ++failures;
+    ++failureCount();
     std::cerr << "FAIL: " << message << '\n';
   }
 }
@@ -98,10 +102,10 @@ int main()
   check(travelBudget(5.0F, 5.0F, 4.0F, 2.0F) == 10.0F &&
             travelBudget(0.0F, 0.0F, 4.0F, 2.0F) == 0.0F,
         "travel budget respects top-speed caps and an immobile actor");
-  if (failures == 0)
+  if (failureCount() == 0)
   {
     std::cout
         << "PASS: recovery, grace, age-limit and unavailable claim scenarios\n";
   }
-  return (failures != 0) ? 1 : 0;
+  return (failureCount() != 0) ? 1 : 0;
 }

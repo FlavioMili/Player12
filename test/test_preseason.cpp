@@ -68,9 +68,9 @@ bool oncePerClub(const GameController& controller, const GameDateValue& date)
 std::vector<OpponentOption> anyOpponents(const GameController& controller,
                                          const GameDateValue& date, bool abroad)
 {
+  using enum OpponentLevel;
   std::vector<OpponentOption> all;
-  for (const OpponentLevel level :
-       {OpponentLevel::Similar, OpponentLevel::Weaker, OpponentLevel::Stronger})
+  for (const OpponentLevel level : {Similar, Weaker, Stronger})
   {
     const auto options = controller.getFriendlyOpponents(date, level, abroad);
     all.insert(all.end(), options.begin(), options.end());
@@ -170,7 +170,8 @@ TEST(Preseason, OpponentsFromAnotherDayOfTheWeekSwapCleanly)
       SeasonCalendar::addDays(date, -SeasonCalendar::dayOfWeek(date));
   for (int offset = 0; offset < 7; ++offset)
     week[static_cast<size_t>(offset)] = SeasonCalendar::addDays(monday, offset);
-  const auto dayOf = [&](TeamID team) -> std::optional<GameDateValue>
+  const auto dayOf = [&calendar,
+                      &week](TeamID team) -> std::optional<GameDateValue>
   {
     for (const GameDateValue& day : week)
       for (const Match& match : calendar.getMatchesForDate(day))
@@ -291,7 +292,7 @@ TEST(Preseason, CampSharpensTheFitSquad)
   Player& player = gamedata->getPlayers().at(player_id);
   player.mutableDynamics().sharpness = 50.0f;
   player.mutableDynamics().injury_days = 0;
-  Game* game = const_cast<Game*>(controller->getGame());
+  auto* game = controller->getGame();
   const float familiarity = gamedata->getTraining().plan(managed).familiarity;
   game->getWorld().getPreseason().onDay(*gamedata, quote.end, managed,
                                         game->getWorld().getInbox());

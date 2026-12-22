@@ -15,6 +15,7 @@
 #include <cstring>
 #include <format>
 #include <numbers>
+#include <span>
 
 #include "gui/render/imatch_renderer.h"
 #include "gui/view_models/formation.h"
@@ -76,7 +77,7 @@ std::map<std::string, float> drillPlayerStats(const StatsConfig& config,
 }
 
 /** A player into his slot: in goal for the first, else the shape's place. */
-void placeInSlot(Lineup& lineup, Player* player, std::size_t slot,
+void placeInSlot(Lineup& lineup, const Player* player, std::size_t slot,
                  const Formation::Preset& shape)
 {
   if (slot == 0)
@@ -93,13 +94,14 @@ void placeInSlot(Lineup& lineup, Player* player, std::size_t slot,
 Player* DrillRun::playerFor(const Slot& at,
                             const std::vector<DrillPlayerSpec>& specs,
                             const StatsConfig& config,
-                            const std::vector<Player*>& squad, PlayerID& nextId)
+                            std::span<Player* const> squad, PlayerID& nextId)
 {
   const Formation::Preset& shape = Formation::PRESETS[0];
   const bool keeperSlot = at.slot == 0;
-  const DrillPlayerSpec* spec = at.spec ? &specs.at(*at.spec) : nullptr;
+  const DrillPlayerSpec* spec =
+      at.spec.has_value() ? &specs.at(*at.spec) : nullptr;
   // A session's own player in a drill player's place (section 23).
-  if (at.spec && !squad.empty())
+  if (at.spec.has_value() && !squad.empty())
   {
     Player* own = *at.spec < squad.size() ? squad[*at.spec] : nullptr;
     if (own != nullptr)
@@ -122,7 +124,7 @@ Player* DrillRun::playerFor(const Slot& at,
                                                   : DEFAULT_HEIGHT_CM),
       (spec != nullptr) ? spec->foot : Foot::Right,
       drillPlayerStats(config, spec));
-  if (at.spec)
+  if (at.spec.has_value())
   {
     drillIds[*at.spec] = player->getId();
   }
@@ -210,7 +212,7 @@ void DrillRun::prepareEngine(const std::vector<DrillPlayerSpec>& specs,
 DrillRun::DrillRun(Drill& drill_ref, const StatsConfig& config, bool record,
                    const std::function<void(MatchEngine&)>& prepare,
                    const std::vector<Player*>& squad)
-    : drill(drill_ref), log(std::make_unique<SandboxRecorder>())
+    : drill(drill_ref)
 {
   // Two full squads of reference players, the drill's own players in the
   // first slots of their side (a keeper in goal). The whole squads count
@@ -280,7 +282,28 @@ bool DrillRun::step(const CoachWhistle& coachWhistle)
   return !over;
 }
 
-bool Drill::applyPreset(const std::string& name)
+namespace
+{
+/** The preset's values into the settings it names. */
+void applySettings(const DrillPreset& preset,
+                   const std::vector<DrillParameter>& parameters)
+{
+  for (const DrillParameter& parameter : parameters)
+  {
+    if (parameter.value == nullptr)
+    {
+      continue;
+    }
+    if (const auto found = preset.settings.find(parameter.name);
+        found != preset.settings.end())
+    {
+      *parameter.value = found->second;
+    }
+  }
+}
+}  // namespace
+
+bool Drill::applyPreset(std::string_view name)
 {
   for (const DrillPreset& preset : presets())
   {
@@ -288,17 +311,7 @@ bool Drill::applyPreset(const std::string& name)
     {
       continue;
     }
-    for (const DrillParameter& parameter : parameters())
-    {
-      if (parameter.value != nullptr)
-      {
-        if (const auto found = preset.settings.find(parameter.name);
-            found != preset.settings.end())
-        {
-          *parameter.value = found->second;
-        }
-      }
-    }
+    applySettings(preset, parameters());
     return true;
   }
   return false;
@@ -453,7 +466,7 @@ void settingControl(const DrillParameter& parameter, const std::string& id)
   float& value = *parameter.value;
   if (!parameter.choices.empty())
   {
-    int index = static_cast<int>(value);
+    auto index = static_cast<int>(value);
     if (SandboxPageUI::combo(id.c_str(), &index, parameter.choices.data(),
                              static_cast<int>(parameter.choices.size())))
     {
@@ -462,7 +475,7 @@ void settingControl(const DrillParameter& parameter, const std::string& id)
   }
   else if (parameter.integer)
   {
-    int whole = static_cast<int>(std::lround(value));
+    auto whole = static_cast<int>(std::lround(value));
     if (ImGui::SliderInt(id.c_str(), &whole, static_cast<int>(parameter.min),
                          static_cast<int>(parameter.max)))
     {

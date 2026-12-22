@@ -99,11 +99,11 @@ std::optional<float> toFloat(std::string_view text)
   return value;
 }
 
-std::string csvField(const std::string& text)
+std::string csvField(std::string_view text)
 {
   if (text.find_first_of(",\"\n") == std::string::npos)
   {
-    return text;
+    return std::string(text);
   }
   std::string quoted = "\"";
   for (const char c : text)
@@ -119,7 +119,9 @@ std::string csvField(const std::string& text)
 
 std::string timestamp()
 {
-  const std::time_t now = std::time(nullptr);
+  const std::time_t now = std::chrono::system_clock::to_time_t(
+      std::chrono::floor<std::chrono::seconds>(
+          std::chrono::system_clock::now()));
   std::tm local{};
 #if defined(_WIN32)
   localtime_s(&local, &now);
@@ -129,6 +131,20 @@ std::string timestamp()
   std::array<char, TIMESTAMP_BYTES> text{};
   std::strftime(text.data(), text.size(), "%Y-%m-%d %H%M%S", &local);
   return text.data();
+}
+
+/** The CSV cell of one metric in a run; empty if it did not report it. */
+std::string metricCells(const MeasureRun& run, std::string_view name)
+{
+  std::string cell;
+  for (const DrillMetric& metric : run.metrics)
+  {
+    if (metric.name == name)
+    {
+      cell += std::format("{:.4f}", metric.value);
+    }
+  }
+  return cell;
 }
 }  // namespace
 
@@ -191,7 +207,7 @@ std::optional<MeasureAxis> parseMeasureAxis(Drill& drill,
     return axis;
   }
   const std::string values = text.substr(equals + 1);
-  if (values.find(':') != std::string::npos)
+  if (values.contains(':'))
   {
     // from:to:count
     std::vector<float> parts;
@@ -201,7 +217,7 @@ std::optional<MeasureAxis> parseMeasureAxis(Drill& drill,
       const std::size_t end = std::min(values.find(':', start), values.size());
       const auto value =
           toFloat(std::string_view(values).substr(start, end - start));
-      if (!value)
+      if (!value.has_value())
       {
         break;
       }
@@ -224,7 +240,7 @@ std::optional<MeasureAxis> parseMeasureAxis(Drill& drill,
     const std::size_t end = std::min(values.find(',', start), values.size());
     const auto value =
         toFloat(std::string_view(values).substr(start, end - start));
-    if (!value)
+    if (!value.has_value())
     {
       error = std::format("\"{}\": expected numbers", values);
       return std::nullopt;
@@ -252,12 +268,7 @@ std::filesystem::path measurePath(const std::string& drill,
   // a slash is not).
   std::string name = std::format("{} by {} {}.csv", drill, sweep, timestamp());
   std::ranges::replace_if(
-      name,
-      [](char c)
-      {
-        return std::string_view("/\\:*?\"<>|").find(c) !=
-               std::string_view::npos;
-      },
+      name, [](char c) { return std::string_view(R"(/\:*?"<>|)").contains(c); },
       '-');
   return measureFolder() / name;
 }
@@ -277,10 +288,10 @@ void DrillMeasure::keepHeadless()
   { return std::ranges::find(allowed, value) != allowed.end(); };
   const bool onAxis = setup.sweep.parameter == "Who runs" ||
                       (setup.by && setup.by->parameter == "Who runs");
-  const float path = setup.fixed.contains("Who runs")
-                         ? setup.fixed.at("Who runs")
-                         : saved.at("Who runs");
-  if (!onAxis && !allowed.empty() && !headless(path))
+  if (const float path = setup.fixed.contains("Who runs")
+                             ? setup.fixed.at("Who runs")
+                             : saved.at("Who runs");
+      !onAxis && !allowed.empty() && !headless(path))
   {
     setup.fixed["Who runs"] = allowed.front();
     notes.emplace_back("\"You\" can't run headless: measured with the AI.");
@@ -290,7 +301,7 @@ void DrillMeasure::keepHeadless()
     if ((axis != nullptr) && axis->parameter == "Who runs")
     {
       std::erase_if(axis->values,
-                    [&](float value) { return !headless(value); });
+                    [&headless](float value) { return !headless(value); });
     }
   }
 }
@@ -330,9 +341,8 @@ DrillMeasure::DrillMeasure(Drill& drill_ref, const StatsConfig& config_ref,
   keepHeadless();
   setup.repeats = std::max(1, setup.repeats);
   const std::size_t groups = setup.by ? setup.by->values.size() : 1;
-  const bool unknown =
-      std::ranges::any_of(notes, [](const std::string& note)
-                          { return note.starts_with("Unknown"); });
+  const bool unknown = std::ranges::any_of(
+      notes, [](std::string_view note) { return note.starts_with("Unknown"); });
   total = unknown ? 0
                   : groups * setup.sweep.values.size() *
                         static_cast<std::size_t>(setup.repeats);
@@ -364,7 +374,7 @@ void DrillMeasure::apply(std::size_t index)
   const std::size_t repeat = index % repeats;
   const std::size_t x = index / repeats % xs;
   const std::size_t group = index / repeats / xs;
-  std::map<std::string, float> values = saved;
+  auto values = saved;
   for (const auto& [name, value] : setup.fixed)
   {
     values[name] = value;
@@ -400,6 +410,7 @@ bool DrillMeasure::work(double budgetSeconds)
       DrillRun run(drill, config, false);
       while (run.step())
       {
+        // Each step advances the run; nothing else to do until it ends.
       }
       results.back().metrics = drill.metrics();
     }
@@ -525,13 +536,7 @@ std::string DrillMeasure::csv() const
     for (const std::string& name : names)
     {
       text += ",";
-      for (const DrillMetric& metric : run.metrics)
-      {
-        if (metric.name == name)
-        {
-          text += std::format("{:.4f}", metric.value);
-        }
-      }
+      text += metricCells(run, name);
     }
     text += "\n";
   }
@@ -567,11 +572,12 @@ MeasureOptionRead fixMeasureSetting(Drill& drill, const std::string& value,
                                     MeasureSpec& spec, std::string& error)
 {
   const std::size_t equals = value.find('=');
-  const auto parameter = lookUp(drill, value.substr(0, equals));
+  const auto parameter =
+      lookUp(drill, std::string_view(value).substr(0, equals));
   const auto number = equals == std::string::npos
                           ? std::nullopt
                           : toFloat(std::string_view(value).substr(equals + 1));
-  if (!parameter || !number)
+  if (!parameter || !number.has_value())
   {
     error = std::format("--set \"{}\": expected Setting=value", value);
     return {.stop = true};
@@ -581,7 +587,7 @@ MeasureOptionRead fixMeasureSetting(Drill& drill, const std::string& value,
 }
 
 /** The options that only set a value. */
-bool readMeasureValue(const std::string& argument, MeasureCommand& command,
+bool readMeasureValue(std::string_view argument, MeasureCommand& command,
                       const std::string& value)
 {
   if (argument == "--repeats")
@@ -658,7 +664,8 @@ MeasureOptionRead readMeasureOption(Drill& drill, const std::string& argument,
 void readMeasureOptions(Drill& drill, const std::vector<std::string>& arguments,
                         MeasureCommand& command, std::string& error)
 {
-  for (std::size_t index = 0; index < arguments.size(); ++index)
+  std::size_t index = 0;
+  while (index < arguments.size())
   {
     const std::string* value =
         index + 1 < arguments.size() ? &arguments.at(index + 1) : nullptr;
@@ -668,16 +675,13 @@ void readMeasureOptions(Drill& drill, const std::vector<std::string>& arguments,
     {
       return;
     }
-    if (read.usedValue)
-    {
-      ++index;
-    }
+    index += read.usedValue ? 2 : 1;
   }
 }
 
 /** A preset fills in settings; any --set (whatever its place) wins over it. */
-void applyPreset(Drill& drill, const std::string& presetName, MeasureSpec& spec,
-                 std::string& error)
+void applyPreset(const Drill& drill, const std::string& presetName,
+                 MeasureSpec& spec, std::string& error)
 {
   const auto list = drill.presets();
   const auto found = std::ranges::find(list, presetName, &DrillPreset::name);
@@ -711,7 +715,7 @@ int runMeasureTrace(Drill& drill, const StatsConfig& config,
     }
   }
   drill.seed = spec.firstSeed;
-  const int ticks = static_cast<int>(std::lround(
+  const auto ticks = static_cast<int>(std::lround(
       command.traceSeconds / MatchTuning::Timing::FIXED_STEP_SECONDS));
   std::ofstream out(tracePath, std::ios::binary);
   if (!out)

@@ -79,16 +79,18 @@ void renderTermDiff(const ScoreBreakdown& before, const ScoreBreakdown& after)
   std::map<std::pair<int, std::string>, std::pair<float, float>> terms;
   for (const ScoreTerm& term : before.terms)
   {
-    terms[{static_cast<int>(term.source), term.name}].first += term.value;
+    terms[{static_cast<int>(std::to_underlying(term.source)), term.name}]
+        .first += term.value;
   }
   for (const ScoreTerm& term : after.terms)
   {
-    terms[{static_cast<int>(term.source), term.name}].second += term.value;
+    terms[{static_cast<int>(std::to_underlying(term.source)), term.name}]
+        .second += term.value;
   }
-  constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg |
-                                    ImGuiTableFlags_BordersInnerV |
-                                    ImGuiTableFlags_SizingStretchProp;
-  if (!ImGui::BeginTable("##terms", 4, flags))
+  if (constexpr ImGuiTableFlags flags = ImGuiTableFlags_RowBg |
+                                        ImGuiTableFlags_BordersInnerV |
+                                        ImGuiTableFlags_SizingStretchProp;
+      !ImGui::BeginTable("##terms", 4, flags))
   {
     return;
   }
@@ -156,7 +158,8 @@ bool RecordingComparison::render(const MatchRecording& recording,
           .c_str());
   ImGui::Separator();
 
-  if (!replay.divergedAt && !replay.firstDifferentDecision)
+  if (!replay.divergedAt.has_value() &&
+      !replay.firstDifferentDecision.has_value())
   {
     SandboxText::coloredText(Theme::palette().positive,
                              "Replays exactly: every tick and every decision "
@@ -164,7 +167,7 @@ bool RecordingComparison::render(const MatchRecording& recording,
     return false;
   }
 
-  if (replay.divergedAt)
+  if (replay.divergedAt.has_value())
   {
     SandboxText::coloredText(
         Theme::palette().warning,
@@ -182,7 +185,7 @@ bool RecordingComparison::render(const MatchRecording& recording,
       "Everything after the first difference is a different match: compare "
       "the first decision that changed, not later ones.");
 
-  if (replay.firstDifferentDecision)
+  if (replay.firstDifferentDecision.has_value())
   {
     ImGui::SeparatorText("First decision made differently");
     const std::size_t index = *replay.firstDifferentDecision;

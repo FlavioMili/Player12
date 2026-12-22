@@ -235,6 +235,21 @@ nlohmann::json languageFile(const char* file)
 }
 }  // namespace
 
+namespace
+{
+/** No commentary line may leak an internal side name. */
+void expectNoSideNames(const nlohmann::json& english,
+                       const nlohmann::json& italian, const char* key)
+{
+  for (const nlohmann::json* language : {&english, &italian})
+  {
+    const std::string line = (*language)[key].get<std::string>();
+    EXPECT_EQ(line.find(" home"), std::string::npos) << line;
+    EXPECT_EQ(line.find(" away"), std::string::npos) << line;
+  }
+}
+}  // namespace
+
 TEST(MatchCommentaryTest, EveryEventHasALineInBothLanguages)
 {
   const nlohmann::json english = languageFile("English.json");
@@ -260,13 +275,7 @@ TEST(MatchCommentaryTest, EveryEventHasALineInBothLanguages)
         const char* key = MatchCommentary::key(event);
         ASSERT_TRUE(english.contains(key)) << key;
         ASSERT_TRUE(italian.contains(key)) << key;
-        // No line may leak an internal side name.
-        for (const nlohmann::json* language : {&english, &italian})
-        {
-          const std::string line = (*language)[key].get<std::string>();
-          EXPECT_EQ(line.find(" home"), std::string::npos) << line;
-          EXPECT_EQ(line.find(" away"), std::string::npos) << line;
-        }
+        expectNoSideNames(english, italian, key);
       }
     }
   }

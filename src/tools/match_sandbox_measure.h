@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -73,7 +74,7 @@ struct MeasurePoint
   float by = 0.0F;
   int runs = 0;
   int completed = 0;
-  std::map<std::string, MeasureStat> stats;
+  std::map<std::string, MeasureStat, std::less<>> stats;
 };
 
 /**
@@ -134,10 +135,10 @@ class DrillMeasure
   std::vector<std::string> names;
   std::vector<std::string> notes;
   /** The drill's own settings and seed, put back at the end. */
-  std::map<std::string, float> saved;
+  std::map<std::string, float, std::less<>> saved;
   std::uint32_t savedSeed = 1;
   /** Choice names of each choice setting, for display and CSV. */
-  std::map<std::string, std::vector<std::string>> choiceNames;
+  std::map<std::string, std::vector<std::string>, std::less<>> choiceNames;
   bool restored = false;
 };
 

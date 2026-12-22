@@ -18,8 +18,7 @@ inline ImFont* regular()
 {
   for (auto* font : ImGui::GetIO().Fonts->Fonts)
   {
-    if (std::string_view(font->GetDebugName()).find("Manrope-Regular.ttf") !=
-        std::string_view::npos)
+    if (std::string_view(font->GetDebugName()).contains("Manrope-Regular.ttf"))
     {
       return font;
     }
@@ -30,8 +29,7 @@ inline ImFont* bold()
 {
   for (auto* font : ImGui::GetIO().Fonts->Fonts)
   {
-    if (std::string_view(font->GetDebugName()).find("Manrope-Bold.ttf") !=
-        std::string_view::npos)
+    if (std::string_view(font->GetDebugName()).contains("Manrope-Bold.ttf"))
     {
       return font;
     }
@@ -45,9 +43,9 @@ inline bool button(const char* label, bool selected = false)
   {
     visible.resize(at);
   }
-  const float width =
-      SandboxPageUI::buttonWidth(visible.c_str(), Theme::scale(), bold());
-  if (ImGui::GetCursorScreenPos().x + width >
+  if (const float width =
+          SandboxPageUI::buttonWidth(visible.c_str(), Theme::scale(), bold());
+      ImGui::GetCursorScreenPos().x + width >
       ImGui::GetWindowPos().x + ImGui::GetWindowContentRegionMax().x)
   {
     ImGui::NewLine();

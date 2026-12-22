@@ -51,8 +51,7 @@ void ZoneReplayScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -72,10 +71,16 @@ void ZoneReplayScene::onEnter()
   debugger.reset();
   inspector.reset();
   // Nothing to step: the replay is complete.
-  debugger.stepper = [](int) {};
+  debugger.stepper = [](int)
+  {
+    // No stepping.
+  };
 }
 
-void ZoneReplayScene::update(float /*deltaTime*/) {}
+void ZoneReplayScene::update(float /*deltaTime*/)
+{
+  // The replay was played through on entry: nothing advances.
+}
 
 void ZoneReplayScene::render()
 {
@@ -162,7 +167,7 @@ void ZoneReplayScene::renderPanel(float width)
               static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS),
           engine.getHomeScore(), engine.getAwayScore())
           .c_str());
-  if (replay->divergedAt)
+  if (replay->divergedAt.has_value())
   {
     ImGui::TextUnformatted(
         std::format(
@@ -192,7 +197,7 @@ void ZoneReplayScene::renderPanel(float width)
       (review.shownEngine() != nullptr) ? review.shownEngine() : &live;
   debugger.renderContents(replay->run->recorder(), &live, &paused,
                           review.cursor(), inspected, inspector);
-  if (const auto tick = debugger.takeSeekRequest())
+  if (const auto tick = debugger.takeSeekRequest(); tick.has_value())
   {
     review.seek(replay->run->recorder(), *tick);
   }

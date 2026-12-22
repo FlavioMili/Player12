@@ -14,6 +14,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "global/types.h"
@@ -96,8 +97,8 @@ class EngineDebugger
   PlayerID player_filter = 0;
   /** The player filter follows the inspector's selection. */
   bool only_selected = false;
-  std::array<bool, static_cast<std::size_t>(Kind::COUNT)> shown{
-      true, true, true, true, true, true, true, true};
+  std::array<bool, static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
+      shown{true, true, true, true, true, true, true, true};
   bool follow = true;
   /** Fractional wheel input accumulates until a whole row can move. */
   float wheel_rows = 0.0F;

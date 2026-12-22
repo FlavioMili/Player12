@@ -121,14 +121,14 @@ void frames(GUIView& view, int count)
   for (int index = 0; index < count; ++index) Bridge::frame(view);
 }
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
   EXPECT_TRUE(view.captureScreenshot(path.string())) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -569,6 +569,18 @@ TEST(OnboardingUiTest, SettingsControlsRebindWithConflictPersistAndReset)
 // ---- Contrast
 // ----------------------------------------------------------------
 
+namespace
+{
+/** Every status colour of @p palette against one ground. */
+void expectStatusContrast(const Theme::Palette& palette, const ImVec4& ground,
+                          float minimum, const std::string& where)
+{
+  for (const ImVec4* status :
+       {&palette.positive, &palette.warning, &palette.negative, &palette.info})
+    EXPECT_GE(Theme::contrastRatio(*status, ground), minimum) << where;
+}
+}  // namespace
+
 TEST(AccessibilityTest, EveryThemeMeetsWcagContrast)
 {
   const ImVec4 accent(0.130f, 0.650f, 0.390f, 1.0f);
@@ -593,14 +605,9 @@ TEST(AccessibilityTest, EveryThemeMeetsWcagContrast)
         EXPECT_GE(Theme::contrastRatio(p.text, *ground), BODY_TEXT) << where;
         EXPECT_GE(Theme::contrastRatio(p.muted, *ground), BODY_TEXT) << where;
         EXPECT_GE(Theme::contrastRatio(p.faint, *ground), NON_TEXT) << where;
-        for (const ImVec4* status :
-             {&p.positive, &p.warning, &p.negative, &p.info})
-          EXPECT_GE(Theme::contrastRatio(*status, *ground), NON_TEXT) << where;
+        expectStatusContrast(p, *ground, NON_TEXT, where);
       }
-      for (const ImVec4* status :
-           {&p.positive, &p.warning, &p.negative, &p.info})
-        EXPECT_GE(Theme::contrastRatio(*status, p.background), BODY_TEXT)
-            << where;
+      expectStatusContrast(p, p.background, BODY_TEXT, where);
       // The safe modes tell good from bad on the axis the player still sees:
       // blue against orange for red-green, red against teal for blue-yellow.
       if (vision == 1)
@@ -658,21 +665,31 @@ std::string preparedSource(const std::filesystem::path& path)
   return out;
 }
 
+/** Index of the quote closing the literal opened at @p start. */
+std::size_t closingQuote(const std::string& text, std::size_t start)
+{
+  std::size_t index = start + 1;
+  while (index < text.size() && text[index] != '"')
+    index += text[index] == '\\' ? 2 : 1;
+  return index;
+}
+
 /** Arguments of the call whose '(' is at @p open, split at top level. */
 std::vector<std::string> callArguments(const std::string& text,
                                        std::size_t open)
 {
   std::vector<std::string> args(1);
   int depth = 0;
-  for (std::size_t index = open; index < text.size(); ++index)
+  std::size_t index = open;
+  while (index < text.size())
   {
-    const char c = text[index];
+    const std::size_t at = index++;
+    const char c = text[at];
     if (c == '"')
     {
-      const std::size_t start = index;
-      for (++index; index < text.size() && text[index] != '"'; ++index)
-        if (text[index] == '\\') ++index;
-      if (depth >= 1) args.back() += text.substr(start, index - start + 1);
+      const std::size_t end = closingQuote(text, at);
+      if (depth >= 1) args.back() += text.substr(at, end - at + 1);
+      index = end + 1;
       continue;
     }
     if (c == '(' || c == '[' || c == '{')

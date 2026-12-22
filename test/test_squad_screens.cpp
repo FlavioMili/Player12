@@ -126,7 +126,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const std::string& name)
+void capture(const GUIView& view, const std::string& name)
 {
   const auto path = RuntimePaths::capturePath(name.c_str());
   std::filesystem::remove(path);
@@ -134,7 +134,7 @@ void capture(GUIView& view, const std::string& name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -151,7 +151,7 @@ void frames(GUIView& view, int count)
 }
 
 template <typename Scene>
-Scene* active(GUIView& view)
+Scene* active(const GUIView& view)
 {
   return dynamic_cast<Scene*>(Bridge::activeScene(view));
 }
@@ -328,7 +328,7 @@ void pressKey(GUIView& view, ImGuiKey key)
   frames(view, 2);
 }
 
-SceneID activeId(GUIView& view)
+SceneID activeId(const GUIView& view)
 {
   const GUIScene* scene = Bridge::activeScene(view);
   return scene != nullptr ? scene->getID() : SceneID::MAIN_MENU;
@@ -344,7 +344,7 @@ std::vector<ImVec2> hubTabPoints(GUIView& view)
   {
     const std::string_view name(window->Name);
     if (window->Active && name.starts_with(PREFIX) &&
-        name.find('/', PREFIX.size()) == std::string_view::npos)
+        !name.substr(PREFIX.size()).contains('/'))
       content = window;
   }
   if (content == nullptr) return {};
@@ -376,8 +376,7 @@ std::vector<ImVec2> sidebarEntryPoints(GUIView& view)
   const ImGuiWindow* nav = nullptr;
   for (const ImGuiWindow* window : GImGui->Windows)
     if (window->Active &&
-        std::string_view(window->Name).find("/##sidebar_nav") !=
-            std::string_view::npos)
+        std::string_view(window->Name).contains("/##sidebar_nav"))
       nav = window;
   if (nav == nullptr) return {};
   const float x = nav->Pos.x + nav->Size.x * 0.5f;
@@ -460,9 +459,9 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
   // sidebar without scrolling at 1280x720 and at 2560x1440 with scale 2.
   const auto everyHubFits = [&](const char* size)
   {
+    using enum NavSection;
     for (const NavSection section :
-         {NavSection::SQUAD, NavSection::TRAINING, NavSection::FIXTURES,
-          NavSection::TRANSFERS, NavSection::CLUB, NavSection::MANAGER})
+         {SQUAD, TRAINING, FIXTURES, TRANSFERS, CLUB, MANAGER})
     {
       Navigation::open(&view, section);
       frames(view, 3);
@@ -529,8 +528,8 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
   {
     const ImGuiWindow* topbar = nullptr;
     for (const ImGuiWindow* window : GImGui->Windows)
-      if (window->Active && std::string_view(window->Name).find("/##topbar") !=
-                                std::string_view::npos)
+      if (window->Active &&
+          std::string_view(window->Name).contains("/##topbar"))
         topbar = window;
     ASSERT_NE(topbar, nullptr);
     click(view, ImVec2(topbar->Pos.x + topbar->Size.x * 0.45f,

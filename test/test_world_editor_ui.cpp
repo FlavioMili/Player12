@@ -13,7 +13,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <format>
 #include <memory>
+#include <utility>
 
 #include "controller/game_controller.h"
 #include "database/world/world_io.h"
@@ -40,13 +42,13 @@ class GameFlowTest_GUIFlowLifecycle_Test
 
 struct WorldEditorTestAccess
 {
-  static WorldEditorScene& scene(GUIView& view)
+  static WorldEditorScene& scene(const GUIView& view)
   {
     auto* scene = dynamic_cast<WorldEditorScene*>(view.getTopScene());
     EXPECT_NE(scene, nullptr);
     return *scene;
   }
-  static WorldEditorScene::State& state(GUIView& view)
+  static WorldEditorScene::State& state(const GUIView& view)
   {
     auto* scene = dynamic_cast<WorldEditorScene*>(view.getTopScene());
     EXPECT_NE(scene, nullptr);
@@ -92,21 +94,41 @@ void setField(State& state, const std::string& name, std::string text)
 
 World::Document otherWorld()
 {
+  using enum World::Kind;
   World::Document other = World::Document::empty("Other World");
-  other.add(Kind::Country,
+  other.add(Country,
             {{"id", 7}, {"name", "Freeland"}, {"nationality", "English"}});
-  other.add(Kind::League,
+  other.add(League,
             {{"id", 3}, {"name", "Freeland League"}, {"country_id", 7}});
-  other.add(Kind::Club, {{"id", 9},
-                         {"league_id", 3},
-                         {"name", "Northport"},
-                         {"short_name", "NOR"},
-                         {"nickname", "The Ports"}});
-  other.add(Kind::Club, {{"id", 10},
-                         {"league_id", 3},
-                         {"name", "Midtown"},
-                         {"short_name", "MID"}});
+  other.add(Club, {{"id", 9},
+                   {"league_id", 3},
+                   {"name", "Northport"},
+                   {"short_name", "NOR"},
+                   {"nickname", "The Ports"}});
+  other.add(Club, {{"id", 10},
+                   {"league_id", 3},
+                   {"name", "Midtown"},
+                   {"short_name", "MID"}});
   return other;
+}
+
+/** Opens a page, selects its first entry if it has one and draws it. */
+void showPage(GUIView& view, State& state, int page)
+{
+  state.setPage(static_cast<State::Page>(page));
+  if (state.kind() && state.rows.empty())
+  {
+    state.rebuildRows();
+  }
+  if (state.kind() && !state.rows.empty())
+  {
+    state.select(
+        *state.kind(),
+        State::kindOf(state.page) == Kind::Travel
+            ? 0
+            : World::entityId(state.doc.section(*state.kind())[state.rows[0]]));
+  }
+  frames(view, 2);
 }
 }  // namespace
 
@@ -294,22 +316,11 @@ TEST(WorldEditorUI, EveryPageFitsSmallAndLargeWindowsInBothLanguages)
     {
       SDL_SetWindowSize(view->getWindow(), static_cast<int>(size.x),
                         static_cast<int>(size.y));
-      for (int page = 0; page <= static_cast<int>(State::Page::Conflicts);
+      for (int page = 0;
+           page <= static_cast<int>(std::to_underlying(State::Page::Conflicts));
            ++page)
       {
-        state.setPage(static_cast<State::Page>(page));
-        if (state.kind() && state.rows.empty())
-        {
-          state.rebuildRows();
-        }
-        if (state.kind() && !state.rows.empty())
-        {
-          state.select(*state.kind(), State::kindOf(state.page) == Kind::Travel
-                                          ? 0
-                                          : World::entityId(state.doc.section(
-                                                *state.kind())[state.rows[0]]));
-        }
-        frames(*view, 2);
+        showPage(*view, state, page);
       }
     }
   }
@@ -318,6 +329,7 @@ TEST(WorldEditorUI, EveryPageFitsSmallAndLargeWindowsInBothLanguages)
 
 TEST(WorldEditorUI, DialogsFitInBothLanguages)
 {
+  using enum State::Popup;
   GameController controller;
   auto view = openEditor(controller, World::templateDocument());
   State& state = WorldEditorTestAccess::state(*view);
@@ -329,10 +341,9 @@ TEST(WorldEditorUI, DialogsFitInBothLanguages)
     state.select(Kind::League, 1);
     state.add();
     state.select(Kind::League, 1);
-    for (const auto popup : {State::Popup::New, State::Popup::Chooser,
-                             State::Popup::Delete, State::Popup::Discard})
+    for (const auto popup : {New, Chooser, Delete, Discard})
     {
-      if (popup == State::Popup::Delete)
+      if (popup == Delete)
       {
         state.popup_text = "x";
       }
@@ -355,7 +366,7 @@ TEST(WorldEditorUI, FifteenThousandPlayersStayResponsive)
     big.add(Kind::Player, {{"id", i},
                            {"team_id", 101 + i % 4},
                            {"first_name", "Player"},
-                           {"last_name", "Number" + std::to_string(i)},
+                           {"last_name", std::format("Number{}", i)},
                            {"age", 20 + i % 15},
                            {"role", "CM"},
                            {"stats", {{"Pace", 50}, {"Passing", 60}}}});
@@ -428,7 +439,9 @@ TEST(WorldEditorUI, SwitchingPagesAfterAddingALeagueNeverShowsStaleRows)
   state.setPage(State::Page::City);
   EXPECT_TRUE(state.rows.empty());
   frames(*view, 2);
-  for (int page = 0; page <= static_cast<int>(State::Page::Player); ++page)
+  for (int page = 0;
+       page <= static_cast<int>(std::to_underlying(State::Page::Player));
+       ++page)
   {
     state.setPage(static_cast<State::Page>(page));
     if (const auto kind = state.kind())
@@ -496,7 +509,9 @@ TEST(WorldEditorUI, LanguagesConfederationsAndRegionsAreEditedLikeAnyPage)
     EXPECT_NE(descriptor.label, "PROFILE_NATIONALITY");
   }
   // Every page still draws after the edits.
-  for (int page = 0; page <= static_cast<int>(State::Page::Player); ++page)
+  for (int page = 0;
+       page <= static_cast<int>(std::to_underlying(State::Page::Player));
+       ++page)
   {
     state.setPage(static_cast<State::Page>(page));
     frames(*view, 2);

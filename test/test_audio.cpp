@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -194,9 +195,15 @@ void writeWav(const std::string& path, const std::vector<float>& samples)
 {
   std::ofstream out(path, std::ios::binary);
   const auto put32 = [&out](std::uint32_t value)
-  { out.write(reinterpret_cast<const char*>(&value), 4); };
+  {
+    const auto bytes = std::bit_cast<std::array<char, 4>>(value);
+    out.write(bytes.data(), 4);
+  };
   const auto put16 = [&out](std::uint16_t value)
-  { out.write(reinterpret_cast<const char*>(&value), 2); };
+  {
+    const auto bytes = std::bit_cast<std::array<char, 2>>(value);
+    out.write(bytes.data(), 2);
+  };
   const auto dataBytes = static_cast<std::uint32_t>(samples.size() * 2);
   out.write("RIFF", 4);
   put32(36 + dataBytes);

@@ -91,7 +91,10 @@ class GameFlowTest_GUIFlowLifecycle_Test
 class GameFlowTest_ManagedMatchIntegration_Test
 {
  public:
-  static MatchEngine* engine(MatchScene& scene) { return scene.engine.get(); }
+  static MatchEngine* engine(const MatchScene& scene)
+  {
+    return scene.engine.get();
+  }
   static void setFocus(MatchScene& scene, bool focus)
   {
     scene.setPitchFocus(focus);
@@ -136,7 +139,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -153,7 +156,7 @@ void frames(GUIView& view, int count)
 }
 
 /** Writes the current frame as <folder>/<name>.png. */
-void capture(GUIView& view, const std::filesystem::path& folder,
+void capture(const GUIView& view, const std::filesystem::path& folder,
              const char* name, int width = WIDTH)
 {
   const auto path = folder / (std::string(name) + ".png");
@@ -428,7 +431,7 @@ TEST(ShowcaseCaptures, ReadmeScreens)
 /** Test access to the World editor (see WorldEditorScene). */
 struct WorldEditorTestAccess
 {
-  static WorldEditorScene::State& state(GUIView& view)
+  static WorldEditorScene::State& state(const GUIView& view)
   {
     return *dynamic_cast<WorldEditorScene&>(*Bridge::activeScene(view)).state;
   }
@@ -462,15 +465,16 @@ void selectTab(const char* label)
 /** The example world with more clubs and a few named players. */
 World::Document showcaseWorld()
 {
+  using enum World::Kind;
   World::Document world = World::templateDocument();
   const std::array<const char*, 6> clubs = {"Harbour Town", "Ironbridge",
                                             "Lakeside",     "Marlow Park",
                                             "Oldcastle",    "Redhill"};
   for (const char* name : clubs)
   {
-    const auto id = World::create(world, Kind::Club, 1);
-    world.find(Kind::Club, id)->operator[]("name") = name;
-    world.find(Kind::Club, id)->operator[]("short_name") =
+    const auto id = World::create(world, Club, 1);
+    world.find(Club, id)->operator[]("name") = name;
+    world.find(Club, id)->operator[]("short_name") =
         std::string(name).substr(0, 3);
   }
   const std::array<std::pair<const char*, const char*>, 8> players = {{
@@ -486,8 +490,8 @@ World::Document showcaseWorld()
   const std::array<const char*, 4> roles = {"GK", "CB", "CM", "ST"};
   for (std::size_t i = 0; i < players.size(); ++i)
   {
-    const auto id = World::create(world, Kind::Player, 101 + i % 4);
-    auto& player = *world.find(Kind::Player, id);
+    const auto id = World::create(world, Player, 101 + i % 4);
+    auto& player = *world.find(Player, id);
     player["first_name"] = players[i].first;
     player["last_name"] = players[i].second;
     player["role"] = roles[i % roles.size()];

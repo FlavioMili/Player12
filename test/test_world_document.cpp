@@ -10,7 +10,9 @@
 
 #include <chrono>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <functional>
 #include <set>
 #include <string>
 
@@ -68,20 +70,21 @@ json playerJson(std::int64_t id, std::int64_t team)
 /** A world of @p players spread over 20-club divisions. */
 World::Document bigWorld(int players)
 {
+  using enum World::Kind;
   World::Document document = World::templateDocument();
-  document.setSection(Kind::Player, json::array());
-  document.setSection(Kind::Club, json::array());
+  document.setSection(Player, json::array());
+  document.setSection(Club, json::array());
   for (int club = 1; club <= 500; ++club)
   {
-    document.add(Kind::Club, {{"id", 1000 + club},
-                              {"league_id", 1},
-                              {"name", "Club " + std::to_string(club)},
-                              {"short_name", "C" + std::to_string(club % 99)},
-                              {"colours", {{"primary", "#112233"}}}});
+    document.add(Club, {{"id", 1000 + club},
+                        {"league_id", 1},
+                        {"name", std::format("Club {}", club)},
+                        {"short_name", std::format("C{}", club % 99)},
+                        {"colours", {{"primary", "#112233"}}}});
   }
   for (int id = 1; id <= players; ++id)
   {
-    document.add(Kind::Player, playerJson(id, 1001 + (id % 500)));
+    document.add(Player, playerJson(id, 1001 + (id % 500)));
   }
   return document;
 }
@@ -169,19 +172,18 @@ TEST(WorldDocument, ValidationReportsEveryFieldWithLocation)
 
 TEST(WorldDocument, PlayabilityBlocksUnfinishedStructures)
 {
+  using enum World::Kind;
   World::Document document = World::templateDocument();
   EXPECT_TRUE(World::playability(document).empty());
-  document.remove(Kind::Club, 104);
+  document.remove(Club, 104);
   auto issues = World::playability(document);
   EXPECT_TRUE(hasIssue(issues, IssueCode::TooFewClubs));
   EXPECT_TRUE(hasIssue(issues, IssueCode::NoPlayableLeague));
 
   document = World::templateDocument();
-  document.add(Kind::League,
-               {{"id", 2}, {"name", "Second"}, {"parent_league", 3}});
-  document.add(Kind::League,
-               {{"id", 3}, {"name", "Third"}, {"parent_league", 2}});
-  (*document.find(Kind::Club, 102))["short_name"] = "NOR";
+  document.add(League, {{"id", 2}, {"name", "Second"}, {"parent_league", 3}});
+  document.add(League, {{"id", 3}, {"name", "Third"}, {"parent_league", 2}});
+  (*document.find(Club, 102))["short_name"] = "NOR";
   issues = World::playability(document);
   EXPECT_TRUE(hasIssue(issues, IssueCode::ParentCycle));
   EXPECT_TRUE(hasIssue(issues, IssueCode::DuplicateShortName));
@@ -237,25 +239,23 @@ TEST(WorldDocument, FileRoundTripWithUnicodePath)
 
 TEST(WorldDocument, RejectsBrokenInputWithoutThrowing)
 {
+  using enum World::IssueCode;
   const std::vector<std::pair<std::string, IssueCode>> cases = {
-      {"", IssueCode::NotJson},
-      {"{\"manifest\": {\"name\": \"x\"", IssueCode::NotJson},
-      {"[1, 2, 3]", IssueCode::NotJson},
-      {"{\"clubs\": []}", IssueCode::NoManifest},
-      {"{\"manifest\": 5}", IssueCode::NoManifest},
-      {"{\"manifest\": {\"name\": \"x\", \"schema\": \"two\"}}",
-       IssueCode::NoManifest},
-      {"{\"manifest\": {\"name\": \"x\", \"schema\": 99, "
-       "\"min_game_version\": \"9.0\"}}",
-       IssueCode::NewerSchema},
-      {"{\"manifest\": {\"name\": \"x\"}, \"clubs\": 7}", IssueCode::NotAList},
-      {"{\"manifest\": {\"name\": \"x\"}, \"clubs\": [7]}",
-       IssueCode::NotAnObject},
-      {"{\"manifest\": {\"name\": \"x\"}, \"clubs\": [{\"id\": -3}]}",
-       IssueCode::BadId},
-      {"{\"manifest\": {\"name\": \"x\"}, \"first_names\": {\"names\": []}}",
-       IssueCode::WrongType},
-      {"\xff\xfe garbage", IssueCode::NotJson},
+      {"", NotJson},
+      {R"({"manifest": {"name": "x")", NotJson},
+      {"[1, 2, 3]", NotJson},
+      {R"({"clubs": []})", NoManifest},
+      {R"({"manifest": 5})", NoManifest},
+      {R"({"manifest": {"name": "x", "schema": "two"}})", NoManifest},
+      {R"({"manifest": {"name": "x", "schema": 99, )"
+       R"("min_game_version": "9.0"}})",
+       NewerSchema},
+      {R"({"manifest": {"name": "x"}, "clubs": 7})", NotAList},
+      {R"({"manifest": {"name": "x"}, "clubs": [7]})", NotAnObject},
+      {R"({"manifest": {"name": "x"}, "clubs": [{"id": -3}]})", BadId},
+      {R"({"manifest": {"name": "x"}, "first_names": {"names": []}})",
+       WrongType},
+      {"\x{ff}\x{fe} garbage", NotJson},
   };
   for (const auto& [text, code] : cases)
   {
@@ -265,7 +265,7 @@ TEST(WorldDocument, RejectsBrokenInputWithoutThrowing)
     EXPECT_TRUE(hasIssue(result.issues, code)) << text;
   }
   EXPECT_TRUE(hasIssue(World::readFile(scratchFile("missing.fmdb")).issues,
-                       IssueCode::CannotRead));
+                       CannotRead));
 }
 
 TEST(WorldDocument, TruncatedFilesNeverCrash)
@@ -360,9 +360,9 @@ void useWithoutThrowing(const std::string& text, const std::string& label)
 }
 
 /** Top-level keys an entity of @p kind has or may have. */
-std::set<std::string> fieldKeys(Kind kind, const json& entity)
+std::set<std::string, std::less<>> fieldKeys(Kind kind, const json& entity)
 {
-  std::set<std::string> keys;
+  std::set<std::string, std::less<>> keys;
   if (entity.is_object())
   {
     for (const auto& item : entity.items())
@@ -372,9 +372,31 @@ std::set<std::string> fieldKeys(Kind kind, const json& entity)
   }
   for (const World::FieldSpec& spec : World::fields(kind))
   {
-    keys.insert(std::string(spec.path.substr(0, spec.path.find('.'))));
+    keys.emplace(spec.path.substr(0, spec.path.find('.')));
   }
   return keys;
+}
+
+/** @p original with @p field of every entity in section @p key set to
+ * @p wrong. */
+json withWrongField(const json& original, const std::string& key,
+                    const std::string& field, const json& wrong)
+{
+  json root = original;
+  if (!root.contains(key))
+  {
+    root[key] = json::array({json::object()});
+  }
+  // Every entity of the section carries the wrong value, so that whichever
+  // one a code path looks at is the broken one.
+  for (json& item : root[key])
+  {
+    if (item.is_object())
+    {
+      item[field] = wrong;
+    }
+  }
+  return root;
 }
 }  // namespace
 
@@ -419,20 +441,7 @@ TEST(WorldWrongTypes, EveryFieldOfEveryKindWithEveryWrongType)
     {
       for (const json& wrong : wrongValues())
       {
-        json root = original;
-        if (!root.contains(key))
-        {
-          root[key] = json::array({json::object()});
-        }
-        // Every entity of the section carries the wrong value, so that
-        // whichever one a code path looks at is the broken one.
-        for (json& item : root[key])
-        {
-          if (item.is_object())
-          {
-            item[field] = wrong;
-          }
-        }
+        const json root = withWrongField(original, key, field, wrong);
         useWithoutThrowing(root.dump(),
                            key + "." + field + " = " + wrong.dump());
       }

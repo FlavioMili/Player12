@@ -276,7 +276,8 @@ TEST(WorldDataTest, NewGameLoadsNamesAndIdentities)
       for (const Player& player : data.getPlayersForTeam(id))
       {
         ++players;
-        if (player.getNationality() == country) ++domestic;
+        domestic +=
+            static_cast<std::size_t>(player.getNationality() == country);
       }
     }
     ASSERT_GT(players, 0u) << int(root);

@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <optional>
@@ -129,6 +130,13 @@ struct LabReport
 {
   static constexpr int SCHEMA_VERSION = 1;
 
+  LabReport() = default;
+  LabReport(const LabReport&) = default;
+  LabReport(LabReport&&) noexcept = default;
+  LabReport& operator=(const LabReport&) = default;
+  LabReport& operator=(LabReport&&) noexcept = default;
+  ~LabReport() = default;
+
   std::string mode;
   std::uint64_t seed = 0;
   /** Sampling units: matches, or seasons for season runs. */
@@ -138,7 +146,7 @@ struct LabReport
   double ms_per_match = 0.0;
   double seconds_per_season = 0.0;
   /** Mode parameters (ratings, leagues, pairing...) for reproduction. */
-  std::map<std::string, std::string> parameters;
+  std::map<std::string, std::string, std::less<>> parameters;
   std::vector<ReportRow> rows;
   std::vector<TextTable> tables;
   /** Findings outside the target table (definitions, caveats). */

@@ -12,6 +12,7 @@
 #include <cmath>
 #include <format>
 #include <string>
+#include <utility>
 
 #include "gui/render/imatch_renderer.h"
 #include "gui/render/match_kit_colors.h"
@@ -107,10 +108,9 @@ void MatchTrueView::renderSettings(const MatchEngine& engine)
   ImGui::PopTextWrapPos();
 
   ImGui::SeparatorText("Technique");
-  int techniqueIndex = static_cast<int>(technique);
-  if (SandboxPageUI::combo("##technique", &techniqueIndex,
-                           TrueView::TECHNIQUE_NAMES.data(),
-                           static_cast<int>(TrueView::TECHNIQUE_NAMES.size())))
+  if (auto techniqueIndex = std::to_underlying(technique); SandboxPageUI::combo(
+          "##technique", &techniqueIndex, TrueView::TECHNIQUE_NAMES.data(),
+          static_cast<int>(TrueView::TECHNIQUE_NAMES.size())))
   {
     technique = static_cast<TrueView::Technique>(techniqueIndex);
   }

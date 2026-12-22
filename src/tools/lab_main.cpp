@@ -26,6 +26,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "global/logger.h"
@@ -191,6 +192,13 @@ rate below 90%, 3 invalid arguments, 4 simulation error.
 
 struct Arguments
 {
+  Arguments() = default;
+  Arguments(const Arguments&) = default;
+  Arguments(Arguments&&) noexcept = default;
+  Arguments& operator=(const Arguments&) = default;
+  Arguments& operator=(Arguments&&) noexcept = default;
+  ~Arguments() = default;
+
   std::string mode;
   std::map<std::string, std::string, std::less<>> values;
   std::vector<std::string> flags;
@@ -211,6 +219,12 @@ struct Arguments
 };
 
 class UsageError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
+
+class TraceFileError : public std::runtime_error
 {
  public:
   using std::runtime_error::runtime_error;
@@ -244,9 +258,10 @@ Arguments parseArguments(int argc, char** argv)
   {
     arguments.mode = "season";
   }
-  for (int i = 2; i < argc; ++i)
+  int i = 2;
+  while (i < argc)
   {
-    const std::string_view arg = argv[i];
+    const std::string_view arg = argv[i++];
     if (std::ranges::find(FLAGS, arg) != FLAGS.end())
     {
       arguments.flags.emplace_back(arg);
@@ -256,11 +271,11 @@ Arguments parseArguments(int argc, char** argv)
     {
       throw UsageError(std::format("unknown option '{}'", arg));
     }
-    if (i + 1 >= argc)
+    if (i >= argc)
     {
       throw UsageError(std::format("option '{}' needs a value", arg));
     }
-    arguments.values[std::string(arg)] = argv[++i];
+    arguments.values[std::string(arg)] = argv[i++];
   }
   return arguments;
 }
@@ -416,6 +431,32 @@ std::array<BrainId, 2> brainPair(const Arguments& arguments)
   return *brains;
 }
 
+/** The preset formation of that name; a usage error lists the names. */
+Lab::FormationSlots formationByName(std::string_view name)
+{
+  for (const Formation::Preset& preset : Formation::PRESETS)
+  {
+    if (name != preset.name)
+    {
+      continue;
+    }
+    Lab::FormationSlots slots;
+    for (std::size_t index = 0; index < slots.size(); ++index)
+    {
+      slots[index] = {.role = preset.slots[index].role,
+                      .position = preset.slots[index].position};
+    }
+    return slots;
+  }
+  std::string known;
+  for (const Formation::Preset& preset : Formation::PRESETS)
+  {
+    known += known.empty() ? "" : ", ";
+    known += preset.name;
+  }
+  throw UsageError(std::format("--formation: unknown '{}' ({})", name, known));
+}
+
 /** --formation F (both sides) or HOME,AWAY: the game's formation presets
  * (Formation::PRESETS); none given, the lab's 4-4-2. */
 std::array<std::optional<Lab::FormationSlots>, 2> formationPair(
@@ -426,38 +467,13 @@ std::array<std::optional<Lab::FormationSlots>, 2> formationPair(
   {
     return {};
   }
-  const auto lookup = [](std::string_view name)
-  {
-    for (const Formation::Preset& preset : Formation::PRESETS)
-    {
-      if (name != preset.name)
-      {
-        continue;
-      }
-      Lab::FormationSlots slots;
-      for (std::size_t index = 0; index < slots.size(); ++index)
-      {
-        slots[index] = {.role = preset.slots[index].role,
-                        .position = preset.slots[index].position};
-      }
-      return slots;
-    }
-    std::string known;
-    for (const Formation::Preset& preset : Formation::PRESETS)
-    {
-      known += known.empty() ? "" : ", ";
-      known += preset.name;
-    }
-    throw UsageError(
-        std::format("--formation: unknown '{}' ({})", name, known));
-  };
   const std::size_t comma = text->find(',');
   if (comma == std::string::npos)
   {
-    return {lookup(*text), lookup(*text)};
+    return {formationByName(*text), formationByName(*text)};
   }
-  return {lookup(std::string_view(*text).substr(0, comma)),
-          lookup(std::string_view(*text).substr(comma + 1))};
+  return {formationByName(std::string_view(*text).substr(0, comma)),
+          formationByName(std::string_view(*text).substr(comma + 1))};
 }
 
 /** --bodies HOME,AWAY (or one body for both sides); default binturong, as
@@ -777,14 +793,14 @@ int runTraceMode(const Arguments& arguments)
   {
     throw UsageError("trace: --out FILE is required");
   }
-  const int ticks = static_cast<int>(
+  const auto ticks = static_cast<int>(
       std::lround(seconds / MatchTuning::Timing::FIXED_STEP_SECONDS));
   const std::vector<Lab::MatchJob> jobs = matchJobs(options);
   const StatsConfig config = Lab::loadStatsConfig();
   std::ofstream out(*path, std::ios::binary);
   if (!out)
   {
-    throw std::runtime_error("trace: cannot write " + *path);
+    throw TraceFileError("trace: cannot write " + *path);
   }
   Lab::writeTraceHeader(out);
   for (std::size_t index = 0; index < jobs.size(); ++index)
@@ -863,7 +879,7 @@ Lab::LabReport runMatchesMode(const Arguments& arguments, unsigned threads)
   report.tables = Lab::matchTables(samples);
   report.tables.push_back(Lab::ratingGapTable(samples));
   report.tables.push_back(Lab::perSideTable(samples));
-  report.notes.push_back(
+  report.notes.emplace_back(
       "Synthetic 4-4-2 squads (lab_fixtures.cpp), default strategies, full "
       "condition; per-match seeds are splitmix64(seed, index).");
   if (!spread)
@@ -972,6 +988,167 @@ void writeReport(const Lab::LabReport& report,
 }
 }  // namespace
 
+namespace
+{
+/** Applies one of the options choosing what the sandbox plays with; false
+ * when `option` is none of them. */
+bool applySandboxChoice(const std::string& option, const std::string& value)
+{
+  if (option == "--brains")
+  {
+    const auto brains = parseBrainPair(value);
+    if (!brains)
+    {
+      throw UsageError("--brains must be HOME,AWAY or one brain");
+    }
+    sandboxBrains() = *brains;
+  }
+  else if (option == "--bodies")
+  {
+    const auto bodies = parseBodyPair(value);
+    if (!bodies)
+    {
+      throw UsageError("--bodies must be HOME,AWAY or one body");
+    }
+    sandboxBodies() = *bodies;
+  }
+  else if (option == "--handshake")
+  {
+    const auto handshake = handshakeFromKey(value);
+    if (!handshake)
+    {
+      throw UsageError("--handshake must be aardvark or binturong");
+    }
+    sandboxHandshake() = *handshake;
+  }
+  else if (option == "--referee")
+  {
+    const auto referee = refereeFromKey(value);
+    if (!referee)
+    {
+      throw UsageError("--referee must be aardvark or binturong");
+    }
+    sandboxReferee() = *referee;
+  }
+  else if (option == "--managers")
+  {
+    const auto managers = parseManagerPair(value);
+    if (!managers)
+    {
+      throw UsageError("--managers must be HOME,AWAY or one manager");
+    }
+    sandboxManagers() = *managers;
+  }
+  else if (option == "--ball")
+  {
+    const auto ball = ballPhysicsFromKey(value);
+    if (!ball)
+    {
+      throw UsageError("--ball must be aardvark or binturong");
+    }
+    sandboxBallPhysics() = *ball;
+  }
+  else if (option == "--possession")
+  {
+    const auto version = possessionFromKey(value);
+    if (!version)
+    {
+      throw UsageError("--possession must be aardvark or binturong");
+    }
+    sandboxPossession() = *version;
+  }
+  else if (option == "--out-of-play")
+  {
+    const auto version = outOfPlayFromKey(value);
+    if (!version)
+    {
+      throw UsageError("--out-of-play must be aardvark or binturong");
+    }
+    sandboxOutOfPlay() = *version;
+  }
+  else
+  {
+    return false;
+  }
+  return true;
+}
+
+/** A walled training pitch, LENGTHxWIDTH in metres (plan section 18). */
+void applyDrillPitch(const std::string& value)
+{
+  float length = 0.0F;
+  float width = 0.0F;
+  const std::size_t cross = value.find_first_of("xX");
+  try
+  {
+    if (cross == std::string::npos)
+    {
+      throw std::invalid_argument("no x");
+    }
+    length = std::stof(value.substr(0, cross));
+    width = std::stof(value.substr(cross + 1));
+  }
+  catch (const std::exception&)
+  {
+    throw UsageError("--pitch must be LENGTHxWIDTH in metres, e.g. 40x30");
+  }
+  if (length < 5.0F || width < 5.0F || length > 120.0F || width > 90.0F)
+  {
+    throw UsageError("--pitch: 5 to 120 m long and 5 to 90 m wide");
+  }
+  sandboxDrillPitch() = MatchPitch::training(length, width);
+}
+
+/** The goal named for each end of the --pitch training pitch (plan section
+ * 19). */
+GoalKind parseDrillGoal(const std::string& value)
+{
+  std::optional<GoalKind> kind;
+  for (int kindIndex = 0;
+       kindIndex <= static_cast<int>(std::to_underlying(GoalKind::POP_UP));
+       ++kindIndex)
+  {
+    if (value == goalKindName(static_cast<GoalKind>(kindIndex)))
+    {
+      kind = static_cast<GoalKind>(kindIndex);
+    }
+  }
+  if (!kind)
+  {
+    throw UsageError(
+        "--goal must be none, full, 9v9, 7v7, futsal, 5-a-side, small or "
+        "pop-up");
+  }
+  return *kind;
+}
+
+void applyDrillOption(const std::string& option, const std::string& value,
+                      std::optional<GoalKind>& drillGoal)
+{
+  if (applySandboxChoice(option, value))
+  {
+    return;
+  }
+  if (option == "--pitch")
+  {
+    applyDrillPitch(value);
+  }
+  else if (option == "--goal")
+  {
+    drillGoal = parseDrillGoal(value);
+  }
+  else
+  {
+    throw UsageError(std::format(
+        "drill: '{}' before the drill's name (only --brains, --bodies, "
+        "--handshake, --referee, --managers, --ball, --out-of-play, "
+        "--possession, "
+        "--pitch and --goal go there)",
+        option));
+  }
+}
+}  // namespace
+
 /**
  * fm_lab drill: a match sandbox drill measured headless. The match options
  * come first, then the drill's name, then the measure's own options, which
@@ -986,132 +1163,7 @@ int runDrillMode(int argc, char** argv)
   {
     const std::string& option = rest[index];
     const std::string& value = rest[index + 1];
-    if (option == "--brains")
-    {
-      const auto brains = parseBrainPair(value);
-      if (!brains)
-      {
-        throw UsageError("--brains must be HOME,AWAY or one brain");
-      }
-      sandboxBrains() = *brains;
-    }
-    else if (option == "--bodies")
-    {
-      const auto bodies = parseBodyPair(value);
-      if (!bodies)
-      {
-        throw UsageError("--bodies must be HOME,AWAY or one body");
-      }
-      sandboxBodies() = *bodies;
-    }
-    else if (option == "--handshake")
-    {
-      const auto handshake = handshakeFromKey(value);
-      if (!handshake)
-      {
-        throw UsageError("--handshake must be aardvark or binturong");
-      }
-      sandboxHandshake() = *handshake;
-    }
-    else if (option == "--referee")
-    {
-      const auto referee = refereeFromKey(value);
-      if (!referee)
-      {
-        throw UsageError("--referee must be aardvark or binturong");
-      }
-      sandboxReferee() = *referee;
-    }
-    else if (option == "--managers")
-    {
-      const auto managers = parseManagerPair(value);
-      if (!managers)
-      {
-        throw UsageError("--managers must be HOME,AWAY or one manager");
-      }
-      sandboxManagers() = *managers;
-    }
-    else if (option == "--ball")
-    {
-      const auto ball = ballPhysicsFromKey(value);
-      if (!ball)
-      {
-        throw UsageError("--ball must be aardvark or binturong");
-      }
-      sandboxBallPhysics() = *ball;
-    }
-    else if (option == "--possession")
-    {
-      const auto version = possessionFromKey(value);
-      if (!version)
-      {
-        throw UsageError("--possession must be aardvark or binturong");
-      }
-      sandboxPossession() = *version;
-    }
-    else if (option == "--out-of-play")
-    {
-      const auto version = outOfPlayFromKey(value);
-      if (!version)
-      {
-        throw UsageError("--out-of-play must be aardvark or binturong");
-      }
-      sandboxOutOfPlay() = *version;
-    }
-    else if (option == "--pitch")
-    {
-      // A walled training pitch, LENGTHxWIDTH in metres (plan section 18).
-      float length = 0.0F;
-      float width = 0.0F;
-      const std::size_t cross = value.find_first_of("xX");
-      try
-      {
-        if (cross == std::string::npos)
-        {
-          throw std::invalid_argument("no x");
-        }
-        length = std::stof(value.substr(0, cross));
-        width = std::stof(value.substr(cross + 1));
-      }
-      catch (const std::exception&)
-      {
-        throw UsageError("--pitch must be LENGTHxWIDTH in metres, e.g. 40x30");
-      }
-      if (length < 5.0F || width < 5.0F || length > 120.0F || width > 90.0F)
-      {
-        throw UsageError("--pitch: 5 to 120 m long and 5 to 90 m wide");
-      }
-      sandboxDrillPitch() = MatchPitch::training(length, width);
-    }
-    else if (option == "--goal")
-    {
-      // A goal at each end of the --pitch training pitch (plan section 19).
-      std::optional<GoalKind> kind;
-      for (int kindIndex = 0; kindIndex <= static_cast<int>(GoalKind::POP_UP);
-           ++kindIndex)
-      {
-        if (value == goalKindName(static_cast<GoalKind>(kindIndex)))
-        {
-          kind = static_cast<GoalKind>(kindIndex);
-        }
-      }
-      if (!kind)
-      {
-        throw UsageError(
-            "--goal must be none, full, 9v9, 7v7, futsal, 5-a-side, small or "
-            "pop-up");
-      }
-      drillGoal = *kind;
-    }
-    else
-    {
-      throw UsageError(std::format(
-          "drill: '{}' before the drill's name (only --brains, --bodies, "
-          "--handshake, --referee, --managers, --ball, --out-of-play, "
-          "--possession, "
-          "--pitch and --goal go there)",
-          option));
-    }
+    applyDrillOption(option, value, drillGoal);
   }
   if (drillGoal)
   {
@@ -1137,6 +1189,108 @@ int runDrillMode(int argc, char** argv)
              : Lab::ExitCode::INVALID_ARGUMENTS;
 }
 
+namespace
+{
+struct ZoneComponent
+{
+  bool brain = true;
+  std::string zone;
+  std::string key;
+};
+/** Applies a session option that takes a value; false when `option` is none
+ * of them. */
+bool applySessionOption(const std::string& option, const std::string& value,
+                        std::uint32_t& seed,
+                        std::vector<ZoneComponent>& zoneComponents)
+{
+  if (option == "--brains")
+  {
+    const auto brains = parseBrainPair(value);
+    if (!brains)
+    {
+      throw UsageError("--brains must be HOME,AWAY or one brain");
+    }
+    sandboxBrains() = *brains;
+  }
+  else if (option == "--bodies")
+  {
+    const auto bodies = parseBodyPair(value);
+    if (!bodies)
+    {
+      throw UsageError("--bodies must be HOME,AWAY or one body");
+    }
+    sandboxBodies() = *bodies;
+  }
+  else if (option == "--seed")
+  {
+    seed = static_cast<std::uint32_t>(std::stoul(value));
+  }
+  else if (option == "--zone-brain" || option == "--zone-body")
+  {
+    // "ZONE=key": every zone of that name runs that brain or body (T7e).
+    const std::size_t equals = value.rfind('=');
+    if (equals == std::string::npos)
+    {
+      throw UsageError(std::format("{} must be \"ZONE=key\"", option));
+    }
+    zoneComponents.push_back({.brain = option == "--zone-brain",
+                              .zone = value.substr(0, equals),
+                              .key = value.substr(equals + 1)});
+  }
+  else
+  {
+    return false;
+  }
+  return true;
+}
+
+/** The brain or body the choice names, set on one zone. */
+void applyZoneComponent(SessionZone& zone, const ZoneComponent& choice)
+{
+  if (choice.brain)
+  {
+    const auto brain = brainFromKey(choice.key);
+    if (!brain)
+    {
+      throw UsageError("--zone-brain: aardvark, binturong or capybara");
+    }
+    zone.brain = *brain;
+    return;
+  }
+  const auto body = bodyFromKey(choice.key);
+  if (!body)
+  {
+    throw UsageError("--zone-body: aardvark or binturong");
+  }
+  zone.body = *body;
+}
+
+void applyZoneComponents(SessionPlan& plan,
+                         const std::vector<ZoneComponent>& zoneComponents)
+{
+  for (const ZoneComponent& choice : zoneComponents)
+  {
+    bool named = false;
+    for (SessionExercise& exercise : plan.exercises)
+    {
+      for (SessionZone& zone : exercise.zones)
+      {
+        if (zone.name == choice.zone)
+        {
+          named = true;
+          applyZoneComponent(zone, choice);
+        }
+      }
+    }
+    if (!named)
+    {
+      throw UsageError(
+          std::format("session: no zone called \"{}\"", choice.zone));
+    }
+  }
+}
+}  // namespace
+
 /** fm_lab session: runs a training session headless (training ground plan
  * section 23) and prints each exercise's zones' outcomes (with --full,
  * their whole reports), then the session's time. */
@@ -1146,12 +1300,6 @@ int runSessionMode(int argc, char** argv)
   std::uint32_t seed = 1;
   bool full = false;
   std::string name;
-  struct ZoneComponent
-  {
-    bool brain = true;
-    std::string zone;
-    std::string key;
-  };
   std::vector<ZoneComponent> zoneComponents;
   for (std::size_t index = 0; index < rest.size(); ++index)
   {
@@ -1171,40 +1319,10 @@ int runSessionMode(int argc, char** argv)
     {
       full = true;
     }
-    else if (option == "--brains" && hasValue)
+    else if (hasValue &&
+             applySessionOption(option, rest[index + 1], seed, zoneComponents))
     {
-      const auto brains = parseBrainPair(rest[++index]);
-      if (!brains)
-      {
-        throw UsageError("--brains must be HOME,AWAY or one brain");
-      }
-      sandboxBrains() = *brains;
-    }
-    else if (option == "--bodies" && hasValue)
-    {
-      const auto bodies = parseBodyPair(rest[++index]);
-      if (!bodies)
-      {
-        throw UsageError("--bodies must be HOME,AWAY or one body");
-      }
-      sandboxBodies() = *bodies;
-    }
-    else if (option == "--seed" && hasValue)
-    {
-      seed = static_cast<std::uint32_t>(std::stoul(rest[++index]));
-    }
-    else if ((option == "--zone-brain" || option == "--zone-body") && hasValue)
-    {
-      // "ZONE=key": every zone of that name runs that brain or body (T7e).
-      const std::string& value = rest[++index];
-      const std::size_t equals = value.rfind('=');
-      if (equals == std::string::npos)
-      {
-        throw UsageError(std::format("{} must be \"ZONE=key\"", option));
-      }
-      zoneComponents.push_back({.brain = option == "--zone-brain",
-                                .zone = value.substr(0, equals),
-                                .key = value.substr(equals + 1)});
+      ++index;
     }
     else if (!option.starts_with("--") && name.empty())
     {
@@ -1233,58 +1351,22 @@ int runSessionMode(int argc, char** argv)
     throw UsageError(std::format("session \"{}\": {}", name, *problem));
   }
   SessionPlan plan = *found;
-  for (const ZoneComponent& choice : zoneComponents)
-  {
-    bool named = false;
-    for (SessionExercise& exercise : plan.exercises)
-    {
-      for (SessionZone& zone : exercise.zones)
-      {
-        if (zone.name != choice.zone)
-        {
-          continue;
-        }
-        named = true;
-        if (choice.brain)
-        {
-          const auto brain = brainFromKey(choice.key);
-          if (!brain)
-          {
-            throw UsageError("--zone-brain: aardvark, binturong or capybara");
-          }
-          zone.brain = *brain;
-        }
-        else
-        {
-          const auto body = bodyFromKey(choice.key);
-          if (!body)
-          {
-            throw UsageError("--zone-body: aardvark or binturong");
-          }
-          zone.body = *body;
-        }
-      }
-    }
-    if (!named)
-    {
-      throw UsageError(
-          std::format("session: no zone called \"{}\"", choice.zone));
-    }
-  }
+  applyZoneComponents(plan, zoneComponents);
   const ScratchRuntime runtime;
   quietLogging();
   const StatsConfig config = Lab::loadStatsConfig();
   SessionRun run(plan, config, seed);
   while (run.step())
   {
+    // Each step advances the session; nothing else to do per step.
   }
   for (std::size_t exercise = 0; exercise < run.history().size(); ++exercise)
   {
     std::cout << found->exercises[exercise].name << "\n";
     for (const std::string& line : run.history()[exercise])
     {
-      if (full || line.find("OUTCOME") != std::string::npos ||
-          line.starts_with("Squad:") || line.starts_with("Change:"))
+      if (full || line.contains("OUTCOME") || line.starts_with("Squad:") ||
+          line.starts_with("Change:"))
       {
         std::cout << "  " << line << "\n";
       }
@@ -1294,82 +1376,102 @@ int runSessionMode(int argc, char** argv)
   return Lab::ExitCode::OK;
 }
 
+namespace
+{
+/** Runs a sandbox command, turning its errors into exit codes. */
+template <typename Command>
+int guarded(const Command& command)
+{
+  try
+  {
+    return command();
+  }
+  catch (const std::exception& error)
+  {
+    std::cerr << "fm_lab: " << error.what() << "\n";
+    return Lab::ExitCode::SIMULATION_ERROR;
+  }
+}
+
+/** As guarded(), for the modes that also report bad usage. */
+int guardedUsage(int (*mode)(int, char**), int argc, char** argv)
+{
+  try
+  {
+    return mode(argc, argv);
+  }
+  catch (const UsageError& error)
+  {
+    std::cerr << "fm_lab: " << error.what() << "\n\n" << USAGE;
+    return Lab::ExitCode::INVALID_ARGUMENTS;
+  }
+  catch (const std::exception& error)
+  {
+    std::cerr << "fm_lab: " << error.what() << "\n";
+    return Lab::ExitCode::SIMULATION_ERROR;
+  }
+}
+
+int runTouchSensitivityMode(int argc, char** argv)
+{
+  const ScratchRuntime runtime;
+  quietLogging();
+  return runTouchSensitivity(Lab::loadStatsConfig(),
+                             std::vector<std::string>(argv + 2, argv + argc)) ==
+                 0
+             ? Lab::ExitCode::OK
+             : Lab::ExitCode::INVALID_ARGUMENTS;
+}
+
+/** The game xG sweep (game xG plan): Capybara's brain, as the map is for
+ * Capybara, with the sandbox's defaults for the rest. */
+int runGameXgMode(int argc, char** argv)
+{
+  sandboxBrains() = {BrainId::CAPYBARA, BrainId::CAPYBARA};
+  sandboxPossession() = PossessionId::BINTURONG;
+  const ScratchRuntime runtime;
+  quietLogging();
+  return runGameXgCommand(Lab::loadStatsConfig(),
+                          std::vector<std::string>(argv + 2, argv + argc)) == 0
+             ? Lab::ExitCode::OK
+             : Lab::ExitCode::INVALID_ARGUMENTS;
+}
+
+/** The modes with their own arguments; nullopt for the others. */
+std::optional<int> runCommandMode(int argc, char** argv)
+{
+  if (argc < 2)
+  {
+    return std::nullopt;
+  }
+  const std::string_view mode = argv[1];
+  if (mode == "touch-sensitivity")
+  {
+    return guarded([argc, argv]
+                   { return runTouchSensitivityMode(argc, argv); });
+  }
+  if (mode == "game-xg")
+  {
+    return guarded([argc, argv] { return runGameXgMode(argc, argv); });
+  }
+  if (mode == "session")
+  {
+    return guardedUsage(runSessionMode, argc, argv);
+  }
+  if (mode == "drill")
+  {
+    return guardedUsage(runDrillMode, argc, argv);
+  }
+  return std::nullopt;
+}
+}  // namespace
+
 int main(int argc, char** argv)
 {
   // Lab commands play the match sandbox's defaults (Binturong throughout).
-  if (argc >= 2 && std::string_view(argv[1]) == "touch-sensitivity")
+  if (const std::optional<int> code = runCommandMode(argc, argv))
   {
-    try
-    {
-      const ScratchRuntime runtime;
-      quietLogging();
-      return runTouchSensitivity(
-                 Lab::loadStatsConfig(),
-                 std::vector<std::string>(argv + 2, argv + argc)) == 0
-                 ? Lab::ExitCode::OK
-                 : Lab::ExitCode::INVALID_ARGUMENTS;
-    }
-    catch (const std::exception& error)
-    {
-      std::cerr << "fm_lab: " << error.what() << "\n";
-      return Lab::ExitCode::SIMULATION_ERROR;
-    }
-  }
-  if (argc >= 2 && std::string_view(argv[1]) == "game-xg")
-  {
-    // The game xG sweep (game xG plan): Capybara's brain, as the map is
-    // for Capybara, with the sandbox's defaults for the rest.
-    try
-    {
-      sandboxBrains() = {BrainId::CAPYBARA, BrainId::CAPYBARA};
-      sandboxPossession() = PossessionId::BINTURONG;
-      const ScratchRuntime runtime;
-      quietLogging();
-      return runGameXgCommand(
-                 Lab::loadStatsConfig(),
-                 std::vector<std::string>(argv + 2, argv + argc)) == 0
-                 ? Lab::ExitCode::OK
-                 : Lab::ExitCode::INVALID_ARGUMENTS;
-    }
-    catch (const std::exception& error)
-    {
-      std::cerr << "fm_lab: " << error.what() << "\n";
-      return Lab::ExitCode::SIMULATION_ERROR;
-    }
-  }
-  if (argc >= 2 && std::string_view(argv[1]) == "session")
-  {
-    try
-    {
-      return runSessionMode(argc, argv);
-    }
-    catch (const UsageError& error)
-    {
-      std::cerr << "fm_lab: " << error.what() << "\n\n" << USAGE;
-      return Lab::ExitCode::INVALID_ARGUMENTS;
-    }
-    catch (const std::exception& error)
-    {
-      std::cerr << "fm_lab: " << error.what() << "\n";
-      return Lab::ExitCode::SIMULATION_ERROR;
-    }
-  }
-  if (argc >= 2 && std::string_view(argv[1]) == "drill")
-  {
-    try
-    {
-      return runDrillMode(argc, argv);
-    }
-    catch (const UsageError& error)
-    {
-      std::cerr << "fm_lab: " << error.what() << "\n\n" << USAGE;
-      return Lab::ExitCode::INVALID_ARGUMENTS;
-    }
-    catch (const std::exception& error)
-    {
-      std::cerr << "fm_lab: " << error.what() << "\n";
-      return Lab::ExitCode::SIMULATION_ERROR;
-    }
+    return *code;
   }
   Arguments arguments;
   try

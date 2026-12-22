@@ -145,10 +145,12 @@ std::vector<Language> smallNations(GameController& controller)
   const NationalTeams& teams = controller.getGame()->getNationalTeams();
   const std::vector<Language> ranking = teams.ranking();
   std::vector<Language> nations;
-  for (auto it = ranking.rbegin(); it != ranking.rend() && nations.size() < 5;
-       ++it)
+  for (auto it = ranking.rbegin(); it != ranking.rend(); ++it)
+  {
+    if (nations.size() >= 5) break;
     if (teams.eligiblePool(*it, controller.getCurrentDate()).size() >= 40)
       nations.push_back(*it);
+  }
   return nations;
 }
 
@@ -677,10 +679,11 @@ TEST(NationalJobTest, OfferAcceptanceCallUpsAndResults)
   // The next window: the squad is announced a week before and Continue
   // stops there for the head coach.
   bool announced = false;
-  for (int day = 0; day < 120 && !announced; ++day)
+  for (int day = 0; day < 120; ++day)
   {
     controller->advanceDay();
     announced = game->getLastNationalEvents().squad_to_pick;
+    if (announced) break;
   }
   ASSERT_TRUE(announced);
   EXPECT_TRUE(hasMessage(controller->getInbox(), "INBOX_NT_CALLUP_TITLE"));
@@ -704,7 +707,7 @@ TEST(NationalJobTest, OfferAcceptanceCallUpsAndResults)
   }
   ASSERT_GE(keepers.size(), 2u);
   ASSERT_GE(outfield.size(), view.limit);
-  std::vector<PlayerID> squad = {keepers[0], keepers[1]};
+  std::vector squad = {keepers[0], keepers[1]};
   squad.insert(squad.end(), outfield.begin(), outfield.begin() + 18);
   std::vector<PlayerID> too_many = squad;
   too_many.insert(too_many.end(), outfield.begin() + 18,
@@ -903,7 +906,7 @@ TEST(ReservePerformanceTest, BusyDayWithU21MatchesStaysCheap)
   // Into the season: the U18 and U21 leagues are running.
   while (controller->getCurrentDate() < GameDateValue(2025, 9, 20))
     controller->advanceDay();
-  YouthAcademy& academy = controller->getGame()->getWorld().getYouth();
+  const YouthAcademy& academy = controller->getGame()->getWorld().getYouth();
   const auto timeDay = [&]
   {
     const auto started = std::chrono::steady_clock::now();

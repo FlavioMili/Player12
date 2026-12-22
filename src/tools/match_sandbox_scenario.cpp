@@ -32,19 +32,20 @@ constexpr int SECONDS_PER_MINUTE = 60;
 
 const char* actionEnum(ScenarioAction action)
 {
+  using enum ScenarioAction;
   switch (action)
   {
-    case ScenarioAction::NONE:
+    case NONE:
       return "ScenarioAction::NONE";
-    case ScenarioAction::SHOT:
+    case SHOT:
       return "ScenarioAction::SHOT";
-    case ScenarioAction::PASS:
+    case PASS:
       return "ScenarioAction::PASS";
-    case ScenarioAction::CARRY:
+    case CARRY:
       return "ScenarioAction::CARRY";
-    case ScenarioAction::SHIELD:
+    case SHIELD:
       return "ScenarioAction::SHIELD";
-    case ScenarioAction::CLEAR:
+    case CLEAR:
       return "ScenarioAction::CLEAR";
   }
   return "ScenarioAction::NONE";
@@ -177,7 +178,7 @@ std::string ScenarioExport::testCase(const MatchEngine& before,
   const std::optional<std::size_t> receiverSlot =
       slotOfPlayer(placed, bestReceiver);
 
-  const int seconds = static_cast<int>(std::floor(minute * 60.0F));
+  const auto seconds = static_cast<int>(std::floor(minute * 60.0F));
   std::string text = std::format(
       "// Exported from the match sandbox at tick {} ({:02}:{:02}).\n", tick,
       seconds / SECONDS_PER_MINUTE, seconds % SECONDS_PER_MINUTE);
@@ -207,7 +208,7 @@ std::string ScenarioExport::testCase(const MatchEngine& before,
       "  ScenarioSpec spec;\n";
   text += layoutLines(placed);
   text += std::format("  spec.carrierId = slotId(ids, {});\n\n",
-                      carrierSlot ? *carrierSlot : 0);
+                      carrierSlot.value_or(0));
   text += std::format(
       "  MatchEngine engine = buildEngine(home, away, config);\n"
       "  ASSERT_TRUE(engine.applyScenario(buildScenario(spec)));\n"
@@ -227,8 +228,7 @@ std::filesystem::path ScenarioExport::save(const std::string& text,
   std::filesystem::create_directories(folder, problem);
   std::filesystem::path path =
       folder / std::format("scenario tick {}.cpp.txt", tick);
-  std::ofstream file(path, std::ios::binary);
-  if (!file || !(file << text))
+  if (std::ofstream file(path, std::ios::binary); !file || !(file << text))
   {
     error = "cannot write " + path.string();
     return {};

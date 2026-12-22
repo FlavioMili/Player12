@@ -131,10 +131,11 @@ class DebugInspector
   /** Full detail up to the engine's tick; a line about its stretch. */
   void ensureDetail(const SandboxRecorder& recorder, const MatchEngine& engine);
   void renderRankingDetail(const SandboxRecorder& recorder, bool home,
-                           std::uint64_t tick);
+                           std::uint64_t tick) const;
   [[nodiscard]] const DetailRecorder::At<MatchDecisionDetail>*
   renderDecisionList(const SandboxRecorder& recorder);
-  void renderDuelDetail(const SandboxRecorder& recorder, std::uint64_t tick);
+  void renderDuelDetail(const SandboxRecorder& recorder,
+                        std::uint64_t tick) const;
   static void renderDecisionTree(
       const SandboxRecorder& recorder,
       const DetailRecorder::At<MatchDecisionDetail>& at);

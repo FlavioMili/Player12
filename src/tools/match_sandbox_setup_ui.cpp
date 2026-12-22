@@ -28,9 +28,15 @@ namespace
 // Design pixels, from player-profile-2/SPEC.md §§2–4 and 6.
 // Settings need the reference's compact 440px card, not its wider attribute
 // grid.
-constexpr float GAP = 6, HOME_W = 440, AWAY_W = 440, SIDE_W = 440;
-constexpr float HEADER_H = 160, ENGINE_H = 268, SHARED_H = 404;
-constexpr float SIMULATION_H = 400, NOTE_H = 112;
+constexpr float GAP = 6;
+constexpr float HOME_W = 440;
+constexpr float AWAY_W = 440;
+constexpr float SIDE_W = 440;
+constexpr float HEADER_H = 160;
+constexpr float ENGINE_H = 268;
+constexpr float SHARED_H = 404;
+constexpr float SIMULATION_H = 400;
+constexpr float NOTE_H = 112;
 constexpr ImU32 PAGE = IM_COL32(22, 19, 16, 255);
 constexpr ImU32 LIGHT = IM_COL32(42, 35, 28, 255);
 constexpr ImU32 MID = IM_COL32(31, 26, 21, 255);
@@ -142,7 +148,10 @@ constexpr float NOTE_TEXT_TOP = 38;
 
 struct Card
 {
-  float x, y, w, h;
+  float x;
+  float y;
+  float w;
+  float h;
 };
 
 struct SetupPainter

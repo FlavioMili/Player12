@@ -22,6 +22,7 @@
 #include <numbers>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "controller/game_controller.h"
 #include "global/paths.h"
@@ -73,15 +74,15 @@ constexpr float GOAL_DRAWN_DEPTH_METRES = 1.2F;
 constexpr float QUARTER_TURN = std::numbers::pi_v<float> / 2.0F;
 constexpr int ARC_SEGMENTS = 24;
 
-enum View : std::uint8_t
+enum class View : std::uint8_t
 {
   CONVERSION,
   ENGINE_XG,
   DIFFERENCE,
   ON_TARGET,
-  SHOT_TAKEN,
-  VIEW_COUNT
+  SHOT_TAKEN
 };
+constexpr int VIEW_COUNT = 5;
 constexpr std::array<const char*, VIEW_COUNT> VIEW_NAMES{
     "Conversion (goals per shot)", "Engine xG (mean per shot)",
     "Conversion minus xG", "On target (per shot)",
@@ -99,8 +100,9 @@ double metricOf(const MeasureRun& run, std::string_view name, double fallback)
   return fallback;
 }
 
-std::optional<double> cellValue(const ShotMapCell& cell, int view)
+std::optional<double> cellValue(const ShotMapCell& cell, View view)
 {
+  using enum View;
   if (view == SHOT_TAKEN)
   {
     return cell.runs > 0
@@ -140,7 +142,7 @@ ImU32 heatColour(double value, bool diverging)
     constexpr int COOL_GREEN_OFFSET = 105;
     constexpr int WARM_CHANNEL_OFFSET = 175;
     constexpr int DIFFERENCE_ALPHA = 220;
-    const float t =
+    const auto t =
         static_cast<float>(std::clamp(value / FULL_DIFFERENCE, -1.0, 1.0));
     if (t < 0.0F)
     {
@@ -161,7 +163,7 @@ ImU32 heatColour(double value, bool diverging)
   constexpr float MIDPOINT_SHARE = 0.5F;
   constexpr float HALF_SCALE = 1.0F / MIDPOINT_SHARE;
   constexpr int HEAT_ALPHA = 225;
-  const float t = static_cast<float>(std::clamp(value, 0.0, 1.0));
+  const auto t = static_cast<float>(std::clamp(value, 0.0, 1.0));
   const float s = std::sqrt(t);  // more contrast at the low end
   const auto mix = [](float a, float b, float u) { return a + ((b - a) * u); };
   const auto rgb = [&]() -> std::array<float, 3>
@@ -225,7 +227,7 @@ std::optional<Range> parseRange(const std::string& text)
   const auto b =
       number(std::string_view(text).substr(first + 1, second - first - 1));
   const auto c = number(std::string_view(text).substr(second + 1));
-  if (!a || !b || !c || *c < 1.0F)
+  if (!a.has_value() || !b.has_value() || !c.has_value() || *c < 1.0F)
   {
     return std::nullopt;
   }
@@ -388,8 +390,7 @@ void ShotMapScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -466,9 +467,8 @@ void ShotMapScene::render()
   const float gutter =
       (SandboxPageUI::PANEL_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
   const bool columns = available.x >= 1000 * scale;
-  const float panel =
-      columns ? (available.x >= 1400 * scale ? 440.0F : 400.0F) * scale
-              : available.x - gutter;
+  const float columnWidth = available.x >= 1400 * scale ? 440.0F : 400.0F;
+  const float panel = columns ? columnWidth * scale : available.x - gutter;
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   if (columns)
   {
@@ -609,7 +609,7 @@ void ShotMapScene::renderShotFields()
     shotField("Runs per spot");
     ImGui::SliderInt("##repeats", &spec.repeats, 1, MAX_RUNS_PER_SPOT);
     shotField("First seed");
-    int seed = int(spec.firstSeed);
+    auto seed = int(spec.firstSeed);
     if (ImGui::InputInt("##seed", &seed))
     {
       spec.firstSeed = std::uint32_t(std::max(0, seed));
@@ -763,17 +763,18 @@ void ShotMapScene::renderMap(ImVec2 size)
   // Keep coarse edge cells inside the pitch.
   draw.PushClipRect(at(-width * CENTRE, 0.0F), at(width * CENTRE, depth), true);
   // Cells.
-  const bool diverging = view == DIFFERENCE;
+  const auto shown = static_cast<View>(view);
+  const bool diverging = shown == View::DIFFERENCE;
   const float halfLine = map->lineStep() * CENTRE;
   const float halfSide = map->sideStep() * CENTRE;
   const ImVec2 mouse = ImGui::GetIO().MousePos;
   const ShotMapCell* hovered = nullptr;
   for (const ShotMapCell& cell : map->cells())
   {
-    const auto value = cellValue(cell, view);
+    const auto value = cellValue(cell, shown);
     const ImVec2 a = at(cell.side - halfSide, cell.line - halfLine);
     const ImVec2 b = at(cell.side + halfSide, cell.line + halfLine);
-    if (value)
+    if (value.has_value())
     {
       draw.AddRectFilled(a, b, heatColour(*value, diverging));
       const std::string text =
@@ -829,7 +830,7 @@ void ShotMapScene::renderMap(ImVec2 size)
 
   // Choice mode: where the shots were actually taken.
   const bool moved = shotsMoved();
-  if (moved || view == SHOT_TAKEN)
+  if (moved || view == std::to_underlying(View::SHOT_TAKEN))
   {
     for (const ShotMapShot& shot : map->shots())
     {
@@ -1046,7 +1047,7 @@ std::string fixSetting(const std::string& value, Drill& shotDrill,
   {
     known = known || name == parameter.name;
   }
-  if (!parsed || !known)
+  if (!parsed.has_value() || !known)
   {
     return std::format("--set \"{}\": expected Setting=value", value);
   }
@@ -1119,7 +1120,8 @@ OptionRead readShotMapOption(const std::string& argument,
 std::string readShotMapOptions(const std::vector<std::string>& arguments,
                                Drill& shotDrill, ShotMapCommand& command)
 {
-  for (std::size_t index = 0; index < arguments.size(); ++index)
+  std::size_t index = 0;
+  while (index < arguments.size())
   {
     const std::string* value =
         index + 1 < arguments.size() ? &arguments.at(index + 1) : nullptr;
@@ -1129,10 +1131,7 @@ std::string readShotMapOptions(const std::vector<std::string>& arguments,
     {
       return read.error;
     }
-    if (read.usedValue)
-    {
-      ++index;
-    }
+    index += read.usedValue ? 2 : 1;
   }
   return {};
 }
@@ -1160,7 +1159,7 @@ struct GridSpot
 };
 
 /** One spot's text in a grid: "-" where it has no value. */
-std::string gridCell(ShotMap& map, GridSpot spot, int view)
+std::string gridCell(ShotMap& map, GridSpot spot, View view)
 {
   std::string text = "     -";
   for (const ShotMapCell& cell : map.cells())
@@ -1169,9 +1168,9 @@ std::string gridCell(ShotMap& map, GridSpot spot, int view)
     {
       continue;
     }
-    if (const auto value = cellValue(cell, view))
+    if (const auto value = cellValue(cell, view); value.has_value())
     {
-      text = view == DIFFERENCE
+      text = view == View::DIFFERENCE
                  ? std::format("{:>+6.0f}", *value * PERCENT_SCALE)
                  : std::format("{:>6.0f}", *value * PERCENT_SCALE);
     }
@@ -1180,7 +1179,7 @@ std::string gridCell(ShotMap& map, GridSpot spot, int view)
 }
 
 /** One view as a grid: rows by distance, columns by side. */
-void printShotMapGrid(ShotMap& map, const char* title, int view)
+void printShotMapGrid(ShotMap& map, const char* title, View view)
 {
   const std::vector<float> sides = distinctCellValues(map, &ShotMapCell::side);
   std::cout << '\n'
@@ -1245,7 +1244,7 @@ bool shooterChooses(const ShotMapSpec& spec)
 }
 
 /** Writes the runs to the CSV asked for; false if it could not. */
-bool writeShotMapCsv(ShotMap& map, const std::filesystem::path& path)
+bool writeShotMapCsv(const ShotMap& map, const std::filesystem::path& path)
 {
   std::error_code ignored;
   if (path.has_parent_path())
@@ -1273,8 +1272,9 @@ int runShotMapCommand(const StatsConfig& config,
     return 2;
   }
   ShotMapCommand command;
-  const std::string error = readShotMapOptions(arguments, *shotDrill, command);
-  if (!error.empty())
+  if (const std::string error =
+          readShotMapOptions(arguments, *shotDrill, command);
+      !error.empty())
   {
     std::cerr << "Shot map: " << error << "\nShot settings:";
     for (const DrillParameter& parameter : shotDrill->parameters())
@@ -1300,12 +1300,12 @@ int runShotMapCommand(const StatsConfig& config,
   }
   std::cout << std::format("Done in {:.2f} s.\n", map.runs().seconds());
 
-  printShotMapGrid(map, "Conversion", CONVERSION);
-  printShotMapGrid(map, "Engine xG", ENGINE_XG);
-  printShotMapGrid(map, "Conversion minus xG", DIFFERENCE);
+  printShotMapGrid(map, "Conversion", View::CONVERSION);
+  printShotMapGrid(map, "Engine xG", View::ENGINE_XG);
+  printShotMapGrid(map, "Conversion minus xG", View::DIFFERENCE);
   if (shooterChooses(spec))
   {
-    printShotMapGrid(map, "Shot taken", SHOT_TAKEN);
+    printShotMapGrid(map, "Shot taken", View::SHOT_TAKEN);
   }
   printShotMapCalibration(map);
 

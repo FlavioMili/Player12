@@ -81,7 +81,10 @@ class GameFlowTest_GUIFlowLifecycle_Test
 class GameFlowTest_ManagedMatchIntegration_Test
 {
  public:
-  static MatchEngine* engine(MatchScene& scene) { return scene.engine.get(); }
+  static MatchEngine* engine(const MatchScene& scene)
+  {
+    return scene.engine.get();
+  }
   static bool analysisOpen(const MatchScene& scene)
   {
     return scene.analysis_panel.isOpen();
@@ -174,19 +177,21 @@ bool matchControlHoverable(GUIView& view, const char* label)
   const float bottom = top + 3.0f * ImGui::GetFrameHeightWithSpacing();
   bool found = false;
   for (int y_index = 0;
-       top + 3.0f + 6.0f * static_cast<float>(y_index) < bottom && !found;
-       ++y_index)
+       top + 3.0f + 6.0f * static_cast<float>(y_index) < bottom; ++y_index)
+  {
+    if (found) break;
     for (int x_index = 0;
-         4.0f + 24.0f * static_cast<float>(x_index) < io.DisplaySize.x &&
-         !found;
+         4.0f + 24.0f * static_cast<float>(x_index) < io.DisplaySize.x;
          ++x_index)
     {
+      if (found) break;
       const float y = top + 3.0f + 6.0f * static_cast<float>(y_index);
       const float x = 4.0f + 24.0f * static_cast<float>(x_index);
       io.AddMousePosEvent(x, y);
       Bridge::frame(view);
       found = GImGui->HoveredId == button;
     }
+  }
   io.AddMousePosEvent(-FLT_MAX, -FLT_MAX);
   Bridge::frame(view);
   return found;
@@ -226,8 +231,9 @@ int playManagedMatches(GameController& controller, int count,
 {
   int played = 0;
   const TeamID club = controller.getManagedTeam()->get().getId();
-  for (int attempt = 0; attempt < count * 3 && played < count; ++attempt)
+  for (int attempt = 0; attempt < count * 3; ++attempt)
   {
+    if (played >= count) break;
     controller.advanceToNextManagedFixture(60);
     const auto fixture = controller.getNextManagedFixture();
     if (!fixture || !(fixture->date == controller.getCurrentDate())) continue;

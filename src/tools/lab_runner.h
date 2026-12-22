@@ -18,6 +18,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "global/stats_config.h"
@@ -43,14 +44,14 @@ namespace Lab
 inline constexpr std::size_t GOAL_TIME_BINS = 6;
 
 /** Leading by one, level, trailing by one (team perspective). */
-enum GameStateIndex : std::uint8_t
+enum class GameStateIndex : std::uint8_t
 {
   LEAD_BY_ONE = 0,
   LEVEL = 1,
   TRAIL_BY_ONE = 2
 };
 /** Fewer players, equal numbers, more players (team perspective). */
-enum StrengthIndex : std::uint8_t
+enum class StrengthIndex : std::uint8_t
 {
   MAN_DOWN = 0,
   EVEN = 1,
@@ -238,7 +239,8 @@ struct MatchSample
    * full reach (per defender), and what came of it once he reacted
    * (ShotLegOutcome order); the rest, the ball got to him first. */
   int shot_leg_chances = 0;
-  std::array<int, static_cast<std::size_t>(ShotLegOutcome::COUNT)>
+  std::array<int, static_cast<std::size_t>(
+                      std::to_underlying(ShotLegOutcome::COUNT))>
       shot_leg_outcomes{};
   /** Tackling plan step 5: steps defenders went into a contest, those on
    * the carrier's free foot, steps held, and the intents chosen. */

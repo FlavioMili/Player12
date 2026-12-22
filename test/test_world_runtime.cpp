@@ -10,9 +10,12 @@
 #include <sqlite3.h>
 
 #include <algorithm>
+#include <format>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
+#include <utility>
 
 #include "controller/game_controller.h"
 #include "database/gamedata.h"
@@ -68,8 +71,8 @@ std::shared_ptr<const World::Document> customWorld()
   {
     document.add(Kind::Club, {{"id", 200 + i},
                               {"league_id", 2},
-                              {"name", "Lowtown " + std::to_string(i)},
-                              {"short_name", "LO" + std::to_string(i)},
+                              {"name", std::format("Lowtown {}", i)},
+                              {"short_name", std::format("LO{}", i)},
                               {"colours", {{"primary", "#334455"}}}});
   }
   json first = {{"names", {"Aldo", "Bram"}}};
@@ -88,8 +91,8 @@ std::shared_ptr<const World::Document> fantasyWorld()
   json last = json::array();
   for (int i = 0; i < 40; ++i)
   {
-    first.push_back("Aegon" + std::to_string(i));
-    last.push_back("Velar" + std::to_string(i));
+    first.push_back(std::format("Aegon{}", i));
+    last.push_back(std::format("Velar{}", i));
   }
   document.add(Kind::Language, {{"id", 1},
                                 {"name", "Valyrian"},
@@ -121,7 +124,7 @@ std::shared_ptr<const World::Document> fantasyWorld()
   for (int country = 1; country <= 2; ++country)
   {
     document.add(Kind::League, {{"id", country},
-                                {"name", "League " + std::to_string(country)},
+                                {"name", std::format("League {}", country)},
                                 {"country_id", country},
                                 {"tiebreak", "goal_difference"}});
     for (int i = 1; i <= 12; ++i)
@@ -132,7 +135,7 @@ std::shared_ptr<const World::Document> fantasyWorld()
           static_cast<char>('A' + i / 10) + static_cast<char>('A' + i % 10);
       document.add(Kind::Club, {{"id", id},
                                 {"league_id", country},
-                                {"name", "Club " + std::to_string(id)},
+                                {"name", std::format("Club {}", id)},
                                 {"short_name", code},
                                 {"colours", {{"primary", "#334455"}}}});
     }
@@ -153,8 +156,8 @@ std::shared_ptr<const World::Document> wideWorld()
   json last = json::array();
   for (int i = 0; i < 40; ++i)
   {
-    first.push_back("Aldo" + std::to_string(i));
-    last.push_back("Brun" + std::to_string(i));
+    first.push_back(std::format("Aldo{}", i));
+    last.push_back(std::format("Brun{}", i));
   }
   document.add(Kind::Language, {{"id", 1},
                                 {"name", "Common"},
@@ -164,18 +167,18 @@ std::shared_ptr<const World::Document> wideWorld()
   {
     document.add(Kind::Confederation,
                  {{"id", i},
-                  {"name", "Union " + std::to_string(i)},
-                  {"cups", {{{"name", "Cup " + std::to_string(i)}}}}});
+                  {"name", std::format("Union {}", i)},
+                  {"cups", {{{"name", std::format("Cup {}", i)}}}}});
     document.add(Kind::Region, {{"id", 1000 + i},
-                                {"name", "Region " + std::to_string(i)},
+                                {"name", std::format("Region {}", i)},
                                 {"confederation_id", i}});
   }
   for (int i = 1; i <= COUNTRIES; ++i)
   {
     document.add(Kind::Country,
                  {{"id", i},
-                  {"name", "Land " + std::to_string(i)},
-                  {"demonym", "People " + std::to_string(i)},
+                  {"name", std::format("Land {}", i)},
+                  {"demonym", std::format("People {}", i)},
                   {"language", 1},
                   {"region_id", 1000 + (i - 1) % CONFEDERATIONS + 1},
                   {"reputation", 50}});
@@ -183,7 +186,7 @@ std::shared_ptr<const World::Document> wideWorld()
   for (int country = 1; country <= CONFEDERATIONS; ++country)
   {
     document.add(Kind::League, {{"id", country},
-                                {"name", "League " + std::to_string(country)},
+                                {"name", std::format("League {}", country)},
                                 {"country_id", country}});
     for (int i = 1; i <= 12; ++i)
     {
@@ -193,7 +196,7 @@ std::shared_ptr<const World::Document> wideWorld()
           static_cast<char>('A' + i / 10) + static_cast<char>('A' + i % 10);
       document.add(Kind::Club, {{"id", id},
                                 {"league_id", country},
-                                {"name", "Club " + std::to_string(id)},
+                                {"name", std::format("Club {}", id)},
                                 {"short_name", code},
                                 {"colours", {{"primary", "#334455"}}}});
     }
@@ -518,18 +521,39 @@ TEST(WorldPeoples, BadCupsAndRoutesAreReportedWithTheirFieldPaths)
                             {"prizes", {{"win", -5}}}},
                            5};
   confederation["routes"] = {{{"to", "Nowhere"}, {"km", 70'000}}, {{"km", 5}}};
-  std::set<std::string> fields;
+  std::set<std::string, std::less<>> fields;
   for (const World::Issue& issue : World::validate(document))
   {
     EXPECT_EQ(issue.kind, Kind::Confederation);
     fields.insert(issue.field);
   }
   EXPECT_EQ(fields,
-            (std::set<std::string>{
+            (std::set<std::string, std::less<>>{
                 "national_finals", "cups[1].clubs", "cups[1].places",
                 "cups[1].weekday_offsets", "cups[1].prizes.win", "cups[2]",
                 "routes[0].to", "routes[0].km", "routes[1].to"}));
 }
+
+namespace
+{
+/** Whether the first club of any of the ten leagues played a cup match. */
+bool playedContinentalMatch(const GameController& controller)
+{
+  for (int league = 1; league <= 10; ++league)
+  {
+    const auto club = static_cast<TeamID>(league * 100 + 1);
+    if (std::ranges::any_of(controller.getTeamFixtures(club),
+                            [](const Match& match)
+                            {
+                              return match.getMatchType() ==
+                                         MatchType::CONTINENTAL &&
+                                     match.isPlayed();
+                            }))
+      return true;
+  }
+  return false;
+}
+}  // namespace
 
 TEST(WorldPeoples, SixteenBitIdsHoldHundredsOfPeoplesAndManyCups)
 {
@@ -546,19 +570,13 @@ TEST(WorldPeoples, SixteenBitIdsHoldHundredsOfPeoplesAndManyCups)
   EXPECT_EQ(cups.back().continent, 10);
   controller->selectManagedTeam(101);
   bool played = false;
-  for (int days = 0; days < 220 && !played; ++days)
+  for (int days = 0; days < 220; ++days)
   {
     controller->advanceDay();
-    for (int league = 1; league <= 10 && !played; ++league)
+    if (playedContinentalMatch(*controller))
     {
-      const TeamID club = static_cast<TeamID>(league * 100 + 1);
-      played = std::ranges::any_of(controller->getTeamFixtures(club),
-                                   [](const Match& match)
-                                   {
-                                     return match.getMatchType() ==
-                                                MatchType::CONTINENTAL &&
-                                            match.isPlayed();
-                                   });
+      played = true;
+      break;
     }
   }
   EXPECT_TRUE(played);

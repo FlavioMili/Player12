@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -40,9 +42,9 @@ struct Slot
   int slot;
 };
 
-std::set<std::string> clubNames(const GameController& controller)
+std::set<std::string, std::less<>> clubNames(const GameController& controller)
 {
-  std::set<std::string> names;
+  std::set<std::string, std::less<>> names;
   for (const auto& team : controller.getTeams())
   {
     if (team.get().getId() != FREE_AGENTS_TEAM_ID)
@@ -51,6 +53,18 @@ std::set<std::string> clubNames(const GameController& controller)
     }
   }
   return names;
+}
+
+/** Sets every field of @p entity but the id to @p wrong. */
+void overwriteFields(nlohmann::json& entity, const nlohmann::json& wrong)
+{
+  for (auto& [field, value] : entity.items())
+  {
+    if (field != "id")
+    {
+      value = wrong;
+    }
+  }
 }
 }  // namespace
 
@@ -132,7 +146,7 @@ TEST(WorldFlow, ImportedTemplateWorldStartsACareer)
   GameController controller;
   controller.newGame(slot.slot, SEED,
                      std::make_shared<const World::Document>(*stored.document));
-  std::set<std::string> expected;
+  std::set<std::string, std::less<>> expected;
   for (const auto& club : tmpl.section(Kind::Club))
   {
     expected.insert(club.at("name").get<std::string>());
@@ -151,13 +165,13 @@ TEST(WorldLibrary, ListNeverThrowsForAnyFile)
   const auto drop = [&](const std::string& text)
   {
     const fs::path file =
-        dir / ("fm_wrongtype_" + std::to_string(files.size()) + ".fmdb");
+        dir / std::format("fm_wrongtype_{}.fmdb", files.size());
     std::ofstream(file, std::ios::binary) << text;
     files.push_back(file);
   };
   drop(R"({"manifest":{"name":"x","schema":99,"min_game_version":3}})");
   drop(R"({"manifest":{"name":"x","schema":1},"leagues":[5]})");
-  drop("\xff\xfe not json");
+  drop("\x{ff}\x{fe} not json");
   drop("");
   // A valid world with one club's short name replaced by a number.
   nlohmann::json valid = World::templateDocument().root();
@@ -178,13 +192,7 @@ TEST(WorldLibrary, ListNeverThrowsForAnyFile)
       }
       for (nlohmann::json& entity : section)
       {
-        for (auto& [field, value] : entity.items())
-        {
-          if (field != "id")
-          {
-            value = wrong;
-          }
-        }
+        overwriteFields(entity, wrong);
       }
     }
     drop(root.dump());

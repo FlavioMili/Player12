@@ -119,6 +119,13 @@ double meanPotential(const IntakeInputs& inputs, int years)
   }
   return total / count;
 }
+
+void expectSeniorOutfield(const Team& team)
+{
+  for (const auto& positioned : team.getLineup().getOutfieldPlayers())
+    if (positioned.player)
+      EXPECT_FALSE(positioned.player->isAcademyPlayer()) << team.getName();
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -848,12 +855,7 @@ TEST(YouthAcademyTest, TwoSeasonsKeepSeniorSquadsAndU18sApart)
       EXPECT_TRUE(player.isAcademyPlayer());
     }
     // Automatic line-ups pick seniors while the senior squad is big enough.
-    if (seniors >= 14)
-    {
-      for (const auto& positioned : team.getLineup().getOutfieldPlayers())
-        if (positioned.player)
-          EXPECT_FALSE(positioned.player->isAcademyPlayer()) << team.getName();
-    }
+    if (seniors >= 14) expectSeniorOutfield(team);
   }
   const double mean_seniors = seniors_total / static_cast<double>(clubs);
   const double mean_u18 = u18_total / static_cast<double>(clubs);
@@ -1058,8 +1060,8 @@ TEST(YouthSelectionTest, ExperiencedPlayersStartAtSimilarAbility)
   for (const auto& positioned : outfield)
   {
     if (!positioned.player || positioned.player->getAge() < 24) continue;
-    const double overall = positioned.player->getOverall(config);
-    if (std::ranges::any_of(outfield,
+    if (const double overall = positioned.player->getOverall(config);
+        std::ranges::any_of(outfield,
                             [&](const auto& other)
                             {
                               return other.player &&

@@ -11,6 +11,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
 #include <format>
 #include <memory>
 
@@ -319,13 +320,15 @@ TEST(Holiday, SackingOnTheLastHolidayDayIsReportedAsSacking)
 TEST(Holiday, NoSackingJustBelowTheDismissalThresholds)
 {
   using Tuning = WorldTuning::Board;
-  const struct
+  struct Edge
   {
     int low_reviews;
     int matches;
-  } cases[] = {
-      {Tuning::DISMISSAL_REVIEWS - 2, Tuning::MIN_MATCHES_FOR_DISMISSAL},
-      {Tuning::DISMISSAL_REVIEWS - 1, Tuning::MIN_MATCHES_FOR_DISMISSAL - 1}};
+  };
+  const std::array cases{
+      Edge{Tuning::DISMISSAL_REVIEWS - 2, Tuning::MIN_MATCHES_FOR_DISMISSAL},
+      Edge{Tuning::DISMISSAL_REVIEWS - 1,
+           Tuning::MIN_MATCHES_FOR_DISMISSAL - 1}};
   int index = 0;
   for (const auto& edge : cases)
   {

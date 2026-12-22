@@ -26,12 +26,12 @@ SeasonHistoryEntry entry(MatchType type, TeamID champion)
 
 TEST(ClubStature, CollectsTrophiesPromotionAndRelegation)
 {
-  SeasonHistoryEntry top = entry(MatchType::LEAGUE, 1);
+  using enum MatchType;
+  SeasonHistoryEntry top = entry(LEAGUE, 1);
   top.relegated = {2};
-  SeasonHistoryEntry second = entry(MatchType::LEAGUE, 3);
+  SeasonHistoryEntry second = entry(LEAGUE, 3);
   second.promoted = {3, 4};
-  const std::vector<SeasonHistoryEntry> season = {top, second,
-                                                  entry(MatchType::CUP, 1)};
+  const std::vector<SeasonHistoryEntry> season = {top, second, entry(CUP, 1)};
 
   auto honours = ClubStature::collect(season);
 

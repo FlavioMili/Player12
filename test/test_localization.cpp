@@ -95,6 +95,22 @@ class LanguageFormatTest : public ::testing::Test
     ASSERT_TRUE(LanguageManager::instance().loadLanguage(Language::IT));
   }
 };
+
+/** Every {n:..} names a preposition, every {n|..} offers two forms. */
+void expectPrepositionForms(
+    const std::string& text, const std::regex& spec,
+    const std::set<std::string, std::less<>>& prepositions,
+    const std::string& key)
+{
+  for (auto match = std::sregex_iterator(text.begin(), text.end(), spec);
+       match != std::sregex_iterator(); ++match)
+  {
+    if ((*match)[1].str() == ":")
+      EXPECT_TRUE(prepositions.contains((*match)[2].str())) << key;
+    else
+      EXPECT_NE((*match)[2].str().find('|'), std::string::npos) << key;
+  }
+}
 }  // namespace
 
 TEST(LanguageFilesTest, BothLanguagesHaveTheSameKeysAndPlaceholders)
@@ -115,14 +131,7 @@ TEST(LanguageFilesTest, BothLanguagesHaveTheSameKeysAndPlaceholders)
       EXPECT_EQ(printfConversions(en), printfConversions(it)) << key;
     for (const std::string& text : {en, it})
     {
-      for (auto match = std::sregex_iterator(text.begin(), text.end(), SPEC);
-           match != std::sregex_iterator(); ++match)
-      {
-        if ((*match)[1].str() == ":")
-          EXPECT_TRUE(PREPOSITIONS.contains((*match)[2].str())) << key;
-        else
-          EXPECT_NE((*match)[2].str().find('|'), std::string::npos) << key;
-      }
+      expectPrepositionForms(text, SPEC, PREPOSITIONS, key);
     }
   }
 }
@@ -300,7 +309,7 @@ constexpr std::array<MoneyCase, 56> MONEY_CASES = {{
     {"€ 2,25 mln", 2'250'000, 2'250'000},
     {"€2.25 mln", 2'250'000, 2'250'000},
     {"1,5 mln €", 1'500'000, 1'500'000},
-    {"€\u00A01,5\u00A0mln", 1'500'000, 1'500'000},
+    {"€\u{A0}1,5\u{A0}mln", 1'500'000, 1'500'000},
     {"0,5m", 500'000, 500'000},
     {",5m", 500'000, 500'000},
     {"15m", 15'000'000, 15'000'000},
@@ -314,7 +323,7 @@ constexpr std::array<MoneyCase, 56> MONEY_CASES = {{
     {"1 500 000", 1'500'000, 1'500'000},
     {"1'500'000", 1'500'000, 1'500'000},
     {"€1,250,000", 1'250'000, 1'250'000},
-    {"€\u00A01.250.000", 1'250'000, 1'250'000},
+    {"€\u{A0}1.250.000", 1'250'000, 1'250'000},
     {"1.234.567,89", 1'234'568, 1'234'568},
     {"1,234,567.89", 1'234'568, 1'234'568},
     {"14.500", 14'500, 14'500},
@@ -458,7 +467,7 @@ TEST_F(LanguageFormatTest, ABrokenLanguageFileFallsBackToEnglish)
   const std::filesystem::path truncated = writeFile(
       "fm_lang_truncated.json", italianText.substr(0, italianText.size() / 2));
   const std::filesystem::path garbage =
-      writeFile("fm_lang_garbage.json", "\001\002 not json {");
+      writeFile("fm_lang_garbage.json", "\o{1}\o{2} not json {");
   const std::filesystem::path list = writeFile("fm_lang_list.json", "[1, 2]");
   const std::filesystem::path missing =
       RuntimePaths::root() / "fm_lang_missing.json";

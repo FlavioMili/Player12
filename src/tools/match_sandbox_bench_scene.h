@@ -140,7 +140,8 @@ class TechniqueBenchScene : public GUIScene
   BenchCatalogue catalogue;
   std::vector<bool> ticked;
   /** Tag key -> values let through (empty: all). */
-  std::map<std::string, std::set<std::string>> filters;
+  std::map<std::string, std::set<std::string, std::less<>>, std::less<>>
+      filters;
   /** Tag keys and their values, in catalogue order. */
   std::vector<std::pair<std::string, std::vector<std::string>>> tagValues;
 
@@ -161,7 +162,7 @@ class TechniqueBenchScene : public GUIScene
   /** Select this tab next frame (-1: none). */
   int selectView = -1;
   /** Each Watch drill's own settings, put back before a test's. */
-  std::map<Drill*, std::map<std::string, float>> watchDefaults;
+  std::map<Drill*, std::map<std::string, float, std::less<>>> watchDefaults;
   std::string status;
 
   /** 0 success rate, else 1 + index into the shown run's metric names. */

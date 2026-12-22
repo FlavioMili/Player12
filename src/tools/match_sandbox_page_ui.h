@@ -12,6 +12,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <utility>
 
 #include "tools/match_sandbox_typography.h"
@@ -107,13 +108,19 @@ inline float matchPageWidth(float available, float scale, float gutter)
 struct ActivityLayout
 {
   bool columns;
-  float details, catalogue, page;
+  float details;
+  float catalogue;
+  float page;
   ActivityLayout(float available, float scale)
   {
     const float usable = std::max(scale, available - (6 * scale));
     columns = usable >= 1072 * scale;
-    details = columns ? (usable >= 1152 * scale ? 886 : 806) * scale : usable;
-    if (!columns)
+    details = usable;
+    if (columns)
+    {
+      details = (usable >= 1152 * scale ? 886 : 806) * scale;
+    }
+    else
     {
       for (float width : {886.0F, 806.0F, 660.0F})
       {
@@ -136,40 +143,41 @@ struct Style
   Style(ImFont* regular, float scale)
   {
     ImGui::PushFont(regular, 16);
-    const struct
+    struct StyleColor
     {
       ImGuiCol id;
       ImU32 value;
-    } colors[] = {
-        {.id = ImGuiCol_Text, .value = CREAM},
-        {.id = ImGuiCol_TextDisabled, .value = MUTED},
-        {.id = ImGuiCol_ChildBg, .value = PAGE},
-        {.id = ImGuiCol_PopupBg, .value = MID},
-        {.id = ImGuiCol_Border, .value = IM_COL32(92, 81, 68, 255)},
-        {.id = ImGuiCol_FrameBg, .value = DARK},
-        {.id = ImGuiCol_FrameBgHovered, .value = MID},
-        {.id = ImGuiCol_FrameBgActive, .value = IM_COL32(46, 39, 32, 255)},
-        {.id = ImGuiCol_CheckMark, .value = INK},
-        {.id = ImGuiCol_CheckboxSelectedBg, .value = LIME},
-        {.id = ImGuiCol_SliderGrab, .value = LIME},
-        {.id = ImGuiCol_SliderGrabActive,
-         .value = IM_COL32(170, 215, 130, 255)},
-        {.id = ImGuiCol_Button, .value = DARK},
-        {.id = ImGuiCol_ButtonHovered, .value = MID},
-        {.id = ImGuiCol_ButtonActive, .value = IM_COL32(46, 39, 32, 255)},
-        {.id = ImGuiCol_Header, .value = IM_COL32(46, 39, 32, 255)},
-        {.id = ImGuiCol_HeaderHovered, .value = MID},
-        {.id = ImGuiCol_HeaderActive, .value = MID},
-        {.id = ImGuiCol_Separator, .value = RULE},
-        {.id = ImGuiCol_TableHeaderBg, .value = MID},
-        {.id = ImGuiCol_TableBorderStrong, .value = RULE},
-        {.id = ImGuiCol_TableBorderLight, .value = RULE},
-        {.id = ImGuiCol_TableRowBg, .value = IM_COL32(0, 0, 0, 0)},
-        {.id = ImGuiCol_TableRowBgAlt, .value = IM_COL32(255, 255, 255, 5)},
-        {.id = ImGuiCol_ScrollbarBg, .value = SCROLL_TRACK},
-        {.id = ImGuiCol_ScrollbarGrab, .value = SCROLL_GRAB},
-        {.id = ImGuiCol_ScrollbarGrabHovered, .value = SCROLL_HOVER},
-        {.id = ImGuiCol_ScrollbarGrabActive, .value = SCROLL_HOVER}};
+    };
+    const auto colors = std::to_array<StyleColor>(
+        {{.id = ImGuiCol_Text, .value = CREAM},
+         {.id = ImGuiCol_TextDisabled, .value = MUTED},
+         {.id = ImGuiCol_ChildBg, .value = PAGE},
+         {.id = ImGuiCol_PopupBg, .value = MID},
+         {.id = ImGuiCol_Border, .value = IM_COL32(92, 81, 68, 255)},
+         {.id = ImGuiCol_FrameBg, .value = DARK},
+         {.id = ImGuiCol_FrameBgHovered, .value = MID},
+         {.id = ImGuiCol_FrameBgActive, .value = IM_COL32(46, 39, 32, 255)},
+         {.id = ImGuiCol_CheckMark, .value = INK},
+         {.id = ImGuiCol_CheckboxSelectedBg, .value = LIME},
+         {.id = ImGuiCol_SliderGrab, .value = LIME},
+         {.id = ImGuiCol_SliderGrabActive,
+          .value = IM_COL32(170, 215, 130, 255)},
+         {.id = ImGuiCol_Button, .value = DARK},
+         {.id = ImGuiCol_ButtonHovered, .value = MID},
+         {.id = ImGuiCol_ButtonActive, .value = IM_COL32(46, 39, 32, 255)},
+         {.id = ImGuiCol_Header, .value = IM_COL32(46, 39, 32, 255)},
+         {.id = ImGuiCol_HeaderHovered, .value = MID},
+         {.id = ImGuiCol_HeaderActive, .value = MID},
+         {.id = ImGuiCol_Separator, .value = RULE},
+         {.id = ImGuiCol_TableHeaderBg, .value = MID},
+         {.id = ImGuiCol_TableBorderStrong, .value = RULE},
+         {.id = ImGuiCol_TableBorderLight, .value = RULE},
+         {.id = ImGuiCol_TableRowBg, .value = IM_COL32(0, 0, 0, 0)},
+         {.id = ImGuiCol_TableRowBgAlt, .value = IM_COL32(255, 255, 255, 5)},
+         {.id = ImGuiCol_ScrollbarBg, .value = SCROLL_TRACK},
+         {.id = ImGuiCol_ScrollbarGrab, .value = SCROLL_GRAB},
+         {.id = ImGuiCol_ScrollbarGrabHovered, .value = SCROLL_HOVER},
+         {.id = ImGuiCol_ScrollbarGrabActive, .value = SCROLL_HOVER}});
     for (const auto& color : colors)
     {
       ImGui::PushStyleColor(color.id, color.value);
@@ -233,7 +241,9 @@ inline void header(const char* title, const char* subtitle, float width,
                    float scale, ImFont* bold, ImFont* regular,
                    const char* context = nullptr, bool fitText = false)
 {
-  float height = 160 * scale, contextY = 116 * scale, subtitleY = 82 * scale;
+  float height = 160 * scale;
+  float contextY = 116 * scale;
+  float subtitleY = 82 * scale;
   if (fitText)
   {
     ImGui::PushFont(bold, 42);
@@ -260,7 +270,8 @@ inline void header(const char* title, const char* subtitle, float width,
       ImGui::PopFont();
     }
   }
-  const ImVec2 a = ImGui::GetCursorScreenPos(), b(a.x + width, a.y + height);
+  const ImVec2 a = ImGui::GetCursorScreenPos();
+  const ImVec2 b(a.x + width, a.y + height);
   auto* draw = ImGui::GetWindowDrawList();
   draw->AddRectFilled(a, b, LIGHT);
   draw->PushClipRect(a, b, true);
@@ -308,7 +319,8 @@ inline void beginCard(const char* id, const char* title, float width,
 
 inline void endCard(float scale)
 {
-  const auto a = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+  const auto a = ImGui::GetWindowPos();
+  const auto size = ImGui::GetWindowSize();
   fade(ImGui::GetWindowDrawList(), a, ImVec2(a.x + size.x, a.y + size.y),
        scale);
   ImGui::EndChild();

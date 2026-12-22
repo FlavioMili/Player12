@@ -48,7 +48,8 @@ constexpr float CURSOR_ALIGNMENT = 0.5F;
 constexpr int LOG_COLUMN_COUNT = 6;
 constexpr int SUMMARY_TAB_INDEX = 5;
 
-constexpr std::array<const char*, static_cast<std::size_t>(Kind::COUNT)>
+constexpr std::array<const char*,
+                     static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
     KIND_NAMES{"Phase",  "Job",        "Intent", "Decision",
                "Action", "Possession", "Keeper", "Event"};
 
@@ -432,8 +433,8 @@ void EngineDebugger::renderFilters(const SandboxRecorder& recorder,
     filters_changed = true;
   }
   ImGui::SetNextItemWidth(TEAM_FILTER_WIDTH * Theme::scale());
-  constexpr std::array<const char*, 3> TEAMS{"Both teams", "Home", "Away"};
-  if (SandboxPageUI::combo("##team", &team_filter, TEAMS.data(),
+  if (constexpr std::array<const char*, 3> TEAMS{"Both teams", "Home", "Away"};
+      SandboxPageUI::combo("##team", &team_filter, TEAMS.data(),
                            static_cast<int>(TEAMS.size())))
   {
     filters_changed = true;
@@ -441,19 +442,19 @@ void EngineDebugger::renderFilters(const SandboxRecorder& recorder,
   SandboxAnalysisUI::next(PLAYER_FILTER_WIDTH);
 
   // Every player seen in the match, by name.
-  std::map<std::string, PlayerID> players;
+  std::map<std::string, PlayerID, std::less<>> players;
   {
     const auto guard = recorder.lock();
     for (const auto& [id, name] : recorder.knownPlayers())
     {
-      players.emplace(name, id);
+      players.try_emplace(name, id);
     }
   }
   ImGui::SetNextItemWidth(PLAYER_FILTER_WIDTH * Theme::scale());
-  const std::string current = (player_filter != 0U)
-                                  ? recorder.playerName(player_filter)
-                                  : "All players";
-  if (SandboxPageUI::beginCombo("##player", current.c_str(),
+  if (const std::string current = (player_filter != 0U)
+                                      ? recorder.playerName(player_filter)
+                                      : "All players";
+      SandboxPageUI::beginCombo("##player", current.c_str(),
                                 ImGuiComboFlags_HeightLarge))
   {
     if (ImGui::Selectable("All players", player_filter == 0))
@@ -545,7 +546,7 @@ EngineDebugger::LogView EngineDebugger::prepareLogView(
   const auto& entries = recorder.entries();
   // The last row at or before the reviewed tick; scrolled to when it moves.
   std::optional<int> cursorRow;
-  if (cursor)
+  if (cursor.has_value())
   {
     const auto after = std::ranges::upper_bound(
         visible, *cursor, {},
@@ -555,7 +556,7 @@ EngineDebugger::LogView EngineDebugger::prepareLogView(
       cursorRow = static_cast<int>(after - visible.begin()) - 1;
     }
   }
-  const bool scrollToCursor = cursor && cursor != scrolled_cursor;
+  const bool scrollToCursor = cursor.has_value() && cursor != scrolled_cursor;
   scrolled_cursor = cursor;
   if (scrollToCursor)
   {
@@ -577,8 +578,8 @@ EngineDebugger::LogView EngineDebugger::prepareLogView(
             ? window->ScrollTarget.y - (window->ScrollTargetCenterRatio.y *
                                         (window->SizeFull.y - decorations))
             : window->Scroll.y;
-    const auto& io = ImGui::GetIO();
-    if (io.MouseWheel != 0 && !io.KeyCtrl && !io.KeyShift &&
+    if (const auto& io = ImGui::GetIO();
+        io.MouseWheel != 0 && !io.KeyCtrl && !io.KeyShift &&
         ImGui::GetCurrentContext()->HoveredWindow == window)
     {
       wheel_rows -= io.MouseWheel * ROWS_PER_WHEEL_TICK;
@@ -609,11 +610,11 @@ void EngineDebugger::renderLog(const SandboxRecorder& recorder,
   const auto& cursorRow = view.cursorRow;
   const bool scrollToCursor = view.scrollToCursor;
   const float rowHeight = view.rowHeight;
-  constexpr ImGuiTableFlags flags =
-      ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
-      ImGuiTableFlags_ScrollX | ImGuiTableFlags_BordersInnerV |
-      ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingFixedFit;
-  if (!ImGui::BeginTable("##log", LOG_COLUMN_COUNT, flags, ImVec2(0.0F, 0.0F)))
+  if (constexpr ImGuiTableFlags flags =
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
+          ImGuiTableFlags_ScrollX | ImGuiTableFlags_BordersInnerV |
+          ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingFixedFit;
+      !ImGui::BeginTable("##log", LOG_COLUMN_COUNT, flags, ImVec2(0.0F, 0.0F)))
   {
     return;
   }
@@ -630,10 +631,19 @@ void EngineDebugger::renderLog(const SandboxRecorder& recorder,
 
   ImGuiListClipper clipper;
   clipper.Begin(static_cast<int>(visible.size()), rowHeight);
-  if (scrollToCursor && cursorRow)
+  if (scrollToCursor && cursorRow.has_value())
   {
     clipper.IncludeItemByIndex(*cursorRow);
   }
+  const auto selectEntry = [&](const Recorder::Entry& entry, PlayerID player)
+  {
+    seek_request = entry.tick;
+    follow = false;
+    if (player != 0)
+    {
+      inspector.selected = player;
+    }
+  };
   while (clipper.Step())
   {
     for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row)
@@ -644,19 +654,14 @@ void EngineDebugger::renderLog(const SandboxRecorder& recorder,
       ImGui::TableNextColumn();
       // The whole row selects: clicking it rewinds the review to its tick.
       ImGui::PushID(row);
-      const bool atCursor =
-          cursorRow &&
-          entries[visible[static_cast<std::size_t>(*cursorRow)]].tick ==
-              entry.tick;
-      if (ImGui::Selectable(clock(entry.minute).c_str(), atCursor,
+      if (const bool atCursor =
+              cursorRow.has_value() &&
+              entries[visible[static_cast<std::size_t>(*cursorRow)]].tick ==
+                  entry.tick;
+          ImGui::Selectable(clock(entry.minute).c_str(), atCursor,
                             ImGuiSelectableFlags_SpanAllColumns))
       {
-        seek_request = entry.tick;
-        follow = false;
-        if (described.player != 0)
-        {
-          inspector.selected = described.player;
-        }
+        selectEntry(entry, described.player);
       }
       if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
       {

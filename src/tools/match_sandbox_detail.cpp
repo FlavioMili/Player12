@@ -76,7 +76,7 @@ void DetailSession::ensure(const SandboxRecorder& recording, std::uint64_t tick)
   {
     if (const auto at = MatchRewind::stepForward(
             recording, *engine, tick - engine->getSimulatedSteps());
-        at && !diverged)
+        at.has_value() && !diverged.has_value())
     {
       diverged = at;
     }

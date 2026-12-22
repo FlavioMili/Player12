@@ -78,8 +78,7 @@ void ZoneSessionScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -261,8 +260,8 @@ void ZoneSessionScene::renderViewControls(float scale)
   ImGui::TextUnformatted("Speed");
   ImGui::SameLine();
   ImGui::SetNextItemWidth(SPEED_COMBO_WIDTH * scale);
-  const std::string speedLabel = std::format("{:g}x", speed);
-  if (SandboxPageUI::beginCombo("##zone_speed", speedLabel.c_str()))
+  if (const std::string speedLabel = std::format("{:g}x", speed);
+      SandboxPageUI::beginCombo("##zone_speed", speedLabel.c_str()))
   {
     for (const float option : SPEEDS)
     {
@@ -341,7 +340,7 @@ void ZoneSessionScene::renderPlayback(float width, float scale)
   }
   ImGui::EndDisabled();
   renderViewControls(scale);
-  const int seconds = static_cast<int>(run->seconds());
+  const auto seconds = static_cast<int>(run->seconds());
   const char* state = "Running";
   if (over)
   {
@@ -490,7 +489,7 @@ void ZoneSessionScene::renderSessionPlan(float width, float scale)
     }
     for (const std::string& line : run->history()[exercise])
     {
-      if (line.find("OUTCOME") != std::string::npos)
+      if (line.contains("OUTCOME"))
       {
         UI::textDisabled("  {}", line.c_str());
       }

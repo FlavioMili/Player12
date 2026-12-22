@@ -16,6 +16,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -58,7 +59,7 @@ class SandboxRecorder : public MatchRecorder
     COVER_OUTLET
   };
   static constexpr std::size_t JOB_COUNT =
-      static_cast<std::size_t>(Job::COVER_OUTLET) + 1;
+      static_cast<std::size_t>(std::to_underlying(Job::COVER_OUTLET)) + 1;
 
   struct PhaseChange
   {
@@ -182,7 +183,7 @@ class SandboxRecorder : public MatchRecorder
   [[nodiscard]] bool finished() const { return fullTime; }
 
  private:
-  void append(const MatchEngine& engine, Payload payload);
+  void append(const MatchEngine& engine, const Payload& payload);
   void recordIntents(const MatchEngine& engine);
   /** Possession: only a new owner is a change (a kicked ball is in flight). */
   void recordPossession(const MatchEngine& engine);

@@ -30,8 +30,8 @@ namespace
 /** Distance in units in the last place between two finite doubles. */
 std::int64_t ulpDistance(double a, double b)
 {
-  std::int64_t x = std::bit_cast<std::int64_t>(a);
-  std::int64_t y = std::bit_cast<std::int64_t>(b);
+  auto x = std::bit_cast<std::int64_t>(a);
+  auto y = std::bit_cast<std::int64_t>(b);
   if (x < 0) x = std::numeric_limits<std::int64_t>::min() - x;
   if (y < 0) y = std::numeric_limits<std::int64_t>::min() - y;
   return x > y ? x - y : y - x;
@@ -210,7 +210,10 @@ TEST(PortableRng, DrawRngMatchesStandardMersenneTwister)
   std::vector<int> a(40);
   std::vector<int> b(40);
   for (int i = 0; i < 40; ++i)
-    a[static_cast<std::size_t>(i)] = b[static_cast<std::size_t>(i)] = i;
+  {
+    b[static_cast<std::size_t>(i)] = i;
+    a[static_cast<std::size_t>(i)] = i;
+  }
   std::ranges::shuffle(a, first);
   std::ranges::shuffle(b, second);
   EXPECT_EQ(a, b);

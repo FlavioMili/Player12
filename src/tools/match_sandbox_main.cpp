@@ -49,6 +49,7 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
+#include <format>
 #include <iostream>
 #include <memory>
 #include <optional>
@@ -85,14 +86,21 @@ constexpr int DEFAULT_TRACE_MATCH_CASES = 12;
 /** The longest possession trace: a whole hour of play. */
 constexpr double MAX_TRACE_POSSESSION_SECONDS = 3600.0;
 
+/** The environment refused the sandbox's own runtime directory. */
+class RuntimeDirectoryError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 void useOwnRuntimeRoot(const std::filesystem::path& root)
 {
 #if !defined(_WIN32)
   if (setenv("FM_RUNTIME_ROOT", root.c_str(), 1) != 0)
-    throw std::runtime_error("Cannot set the sandbox runtime directory");
+    throw RuntimeDirectoryError("Cannot set the sandbox runtime directory");
 #else
   if (_putenv_s("FM_RUNTIME_ROOT", root.string().c_str()) != 0)
-    throw std::runtime_error("Cannot set the sandbox runtime directory");
+    throw RuntimeDirectoryError("Cannot set the sandbox runtime directory");
 #endif
 }
 /** What the command line asked for. */
@@ -209,8 +217,8 @@ std::optional<T> wholeNumber(std::string_view text)
 /** A home advantage scale in range. */
 std::optional<float> homeAdvantageScale(std::string_view text)
 {
-  float scale = 0.0F;
-  if (std::from_chars(text.data(), text.data() + text.size(), scale).ec ==
+  if (float scale = 0.0F;
+      std::from_chars(text.data(), text.data() + text.size(), scale).ec ==
           std::errc() &&
       scale >= 0.0F && scale <= MatchTuning::Context::MAX_HOME_ADVANTAGE_SCALE)
   {
@@ -278,13 +286,14 @@ Parsed parseEngineChoice(CommandLine& line, SandboxOptions& options)
 /** Which view the window opens on, and the drill in it. */
 Parsed parseViewChoice(CommandLine& line, SandboxOptions& options)
 {
+  using enum SandboxOpenView;
   const std::string_view argument = line.current();
   if ((argument == "--measure-view" || argument == "--drill") && line.has(1))
   {
     options.drill = line.take();
     if (argument == "--measure-view")
     {
-      options.drillView = SandboxOpenView::MEASURE;
+      options.drillView = MEASURE;
     }
     return Parsed::DONE;
   }
@@ -293,10 +302,10 @@ Parsed parseViewChoice(CommandLine& line, SandboxOptions& options)
     options.drill = "shot";
   }
   static constexpr std::array<std::pair<std::string_view, SandboxOpenView>, 4>
-      VIEWS{{{"--contact-view", SandboxOpenView::CONTACT},
-             {"--bench-view", SandboxOpenView::BENCH},
-             {"--true-view", SandboxOpenView::TRUE_VIEW},
-             {"--shot-map-view", SandboxOpenView::SHOT_MAP}}};
+      VIEWS{{{"--contact-view", CONTACT},
+             {"--bench-view", BENCH},
+             {"--true-view", TRUE_VIEW},
+             {"--shot-map-view", SHOT_MAP}}};
   for (const auto& [flag, view] : VIEWS)
   {
     if (argument == flag)
@@ -313,9 +322,9 @@ Parsed parseTracePossession(CommandLine& line, SandboxOptions& options)
 {
   const std::string_view duration = line.take();
   double seconds = 0.0;
-  const auto parsed = std::from_chars(
-      duration.data(), duration.data() + duration.size(), seconds);
-  if (parsed.ec != std::errc() ||
+  if (const auto parsed = std::from_chars(
+          duration.data(), duration.data() + duration.size(), seconds);
+      parsed.ec != std::errc() ||
       parsed.ptr != duration.data() + duration.size() ||
       !std::isfinite(seconds) || seconds <= 0.0 ||
       seconds > MAX_TRACE_POSSESSION_SECONDS)
@@ -332,8 +341,8 @@ Parsed parseTracePossession(CommandLine& line, SandboxOptions& options)
 /** --trace-match SECONDS [CASES [KIND]] and --trace-laps SECONDS [PLAYER]. */
 Parsed parseTrace(CommandLine& line, SandboxOptions& options)
 {
-  const std::string_view argument = line.current();
-  if (argument == "--trace-match")
+  if (const std::string_view argument = line.current();
+      argument == "--trace-match")
   {
     options.traceMatchSeconds = std::stod(std::string(line.take()));
     if (line.nextIsValue())
@@ -467,30 +476,32 @@ void printUsage(std::string_view program)
  * should end here (bad usage). */
 std::optional<int> parseCommandLine(CommandLine& line, SandboxOptions& options)
 {
-  for (; !line.done(); line.skip())
+  using enum Parsed;
+  while (!line.done())
   {
     Parsed parsed = parseEngineChoice(line, options);
-    if (parsed == Parsed::NOT_MINE)
+    if (parsed == NOT_MINE)
     {
       parsed = parseViewChoice(line, options);
     }
-    if (parsed == Parsed::NOT_MINE)
+    if (parsed == NOT_MINE)
     {
       parsed = parseCommand(line, options);
     }
-    if (parsed == Parsed::STOP)
+    if (parsed == STOP)
     {
       break;
     }
-    if (parsed == Parsed::FAILED)
+    if (parsed == FAILED)
     {
       return 2;
     }
-    if (parsed != Parsed::DONE)
+    if (parsed != DONE)
     {
       printUsage(line.program());
       return 2;
     }
+    line.skip();
   }
   return std::nullopt;
 }
@@ -500,7 +511,7 @@ std::optional<int> parseCommandLine(CommandLine& line, SandboxOptions& options)
  * with the Binturong handshake unless asked. */
 void applyCheckDefaults(const SandboxOptions& options)
 {
-  if (!options.checkMatches)
+  if (!options.checkMatches.has_value())
   {
     return;
   }
@@ -560,34 +571,34 @@ std::vector<TrainingPlayer> tieredTrainees(const GameController& controller)
 std::optional<int> runPlainWorldCommand(GameController& controller,
                                         const SandboxOptions& options)
 {
-  if (options.checkMatches)
+  if (options.checkMatches.has_value())
   {
     return runSandboxChecks(controller, *options.checkMatches,
                             options.checkGroup);
   }
-  if (options.tracePossessionSeconds)
+  if (options.tracePossessionSeconds.has_value())
   {
     return runPossessionTrace(controller, *options.tracePossessionSeconds,
                               options.tracePossessionPath);
   }
-  if (options.traceMatchSeconds)
+  if (options.traceMatchSeconds.has_value())
   {
     return runMatchTrace(controller, *options.traceMatchSeconds,
                          options.traceMatchCases, options.traceMatchKind);
   }
-  if (options.shotMapArguments)
+  if (options.shotMapArguments.has_value())
   {
     return runShotMapCommand(controller.getStatsConfig(),
                              *options.shotMapArguments);
   }
-  if (options.benchArguments)
+  if (options.benchArguments.has_value())
   {
     // The technique bench measures the Binturong body's technique.
     defaultToBinturong(options);
     return runBenchCommand(controller.getStatsConfig(),
                            *options.benchArguments);
   }
-  if (options.measureDrill)
+  if (options.measureDrill.has_value())
   {
     return runMeasureCommand(controller.getStatsConfig(), *options.measureDrill,
                              options.measureArguments);
@@ -598,10 +609,13 @@ std::optional<int> runPlainWorldCommand(GameController& controller,
 /** Normal startup: the window opens before the world is generated. */
 bool opensOnSplash(const SandboxOptions& options)
 {
-  return !options.checkMatches && !options.tracePossessionSeconds &&
-         !options.traceMatchSeconds && !options.traceLapsSeconds &&
-         !options.zoneRoundTrip && !options.shotMapArguments &&
-         !options.benchArguments && !options.measureDrill && !options.kickOff &&
+  return !options.checkMatches.has_value() &&
+         !options.tracePossessionSeconds.has_value() &&
+         !options.traceMatchSeconds.has_value() &&
+         !options.traceLapsSeconds.has_value() && !options.zoneRoundTrip &&
+         !options.shotMapArguments.has_value() &&
+         !options.benchArguments.has_value() &&
+         !options.measureDrill.has_value() && !options.kickOff &&
          options.drill.empty() && options.drillView == SandboxOpenView::WATCH;
 }
 
@@ -609,8 +623,8 @@ bool opensOnSplash(const SandboxOptions& options)
 int runWithOptions(const SandboxOptions& options)
 {
   GameController controller;
-  Logger::info("Match sandbox: generating world " +
-               std::to_string(options.worldSeed));
+  Logger::info(
+      std::format("Match sandbox: generating world {}", options.worldSeed));
   // Normal startup opens the window before generating the world. Diagnostic
   // commands and explicit match/drill entry points retain their direct path.
   if (opensOnSplash(options))
@@ -632,7 +646,8 @@ int runWithOptions(const SandboxOptions& options)
     return 0;
   }
   controller.newGame(SANDBOX_SAVE_SLOT, options.worldSeed);
-  if (const auto code = runPlainWorldCommand(controller, options))
+  if (const auto code = runPlainWorldCommand(controller, options);
+      code.has_value())
   {
     return *code;
   }
@@ -644,7 +659,7 @@ int runWithOptions(const SandboxOptions& options)
   {
     return runZoneRoundTrip(controller.getStatsConfig());
   }
-  if (options.traceLapsSeconds)
+  if (options.traceLapsSeconds.has_value())
   {
     // Diagnostic: Team Tiered's laps, headless.
     return runLapsTrace(tieredTrainees(controller), controller.getStatsConfig(),
@@ -667,14 +682,17 @@ int runSandbox(int argc, char** argv)
 {
   CommandLine line(std::span<char*>(argv, static_cast<std::size_t>(argc)));
   SandboxOptions options;
-  if (const auto code = parseCommandLine(line, options))
+  if (const auto code = parseCommandLine(line, options); code.has_value())
   {
     return *code;
   }
-  if (options.tracePossessionSeconds &&
-      (options.checkMatches || options.traceMatchSeconds ||
-       options.traceLapsSeconds || options.measureDrill ||
-       options.shotMapArguments || options.benchArguments || options.kickOff ||
+  if (options.tracePossessionSeconds.has_value() &&
+      (options.checkMatches.has_value() ||
+       options.traceMatchSeconds.has_value() ||
+       options.traceLapsSeconds.has_value() ||
+       options.measureDrill.has_value() ||
+       options.shotMapArguments.has_value() ||
+       options.benchArguments.has_value() || options.kickOff ||
        !options.drill.empty()))
   {
     std::cerr << "--trace-possession must be used without another run mode.\n";
@@ -684,16 +702,20 @@ int runSandbox(int argc, char** argv)
 
   // Before anything resolves a runtime path (logs, settings, saves).
   std::optional<ScratchDirectory> checkRuntime;
-  if (options.checkMatches || options.zoneRoundTrip)
+  if (options.checkMatches.has_value() || options.zoneRoundTrip)
     checkRuntime.emplace("sandbox-check-runtime");
   useOwnRuntimeRoot(
       checkRuntime ? checkRuntime->path
                    : RuntimePaths::preferenceRoot("FootballManagementSandbox"));
   // Close the log before removing a check's runtime directory on Windows.
-  const struct LogCleanup
+  struct LogCleanup
   {
+    LogCleanup() = default;
+    LogCleanup(const LogCleanup&) = delete;
+    LogCleanup& operator=(const LogCleanup&) = delete;
     ~LogCleanup() { Logger::shutdown(); }
-  } logCleanup;
+  };
+  const LogCleanup logCleanup;
   Logger::init();
   try
   {

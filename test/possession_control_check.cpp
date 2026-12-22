@@ -22,12 +22,16 @@ const MatchPitch& PITCH = MatchPitch::matchSize();
 
 namespace
 {
-int failures = 0;
+int& failureCount()
+{
+  static int failures = 0;
+  return failures;
+}
 void check(bool condition, const char* message)
 {
   if (!condition)
   {
-    ++failures;
+    ++failureCount();
     std::cerr << "FAIL: " << message << '\n';
   }
 }
@@ -128,10 +132,10 @@ int main()
       evaluate(false, 0.2F, atFeet, 0.1F).newlyCollected &&
           evaluate(false, 0.2F, atFeet, 0.1F).separationSeconds == 0.0F,
       "actual recollection establishes control with a fresh tolerance window");
-  if (failures == 0)
+  if (failureCount() == 0)
   {
     std::cout << "PASS: foot-control acquisition, retention, loss and "
                  "recollection scenarios\n";
   }
-  return (failures != 0) ? 1 : 0;
+  return (failureCount() != 0) ? 1 : 0;
 }

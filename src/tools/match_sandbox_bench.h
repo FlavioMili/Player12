@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -76,9 +77,9 @@ struct BenchTest
   std::string section;
   std::string drill;
   /** By the drill's setting names (choices as their index). */
-  std::map<std::string, float> settings;
+  std::map<std::string, float, std::less<>> settings;
   /** Filter tags, e.g. family=pass, type=ground, range=short. */
-  std::map<std::string, std::string> tags;
+  std::map<std::string, std::string, std::less<>> tags;
   /** The setting swept as the skill ("Passing", "Shooting"). */
   std::string skill;
   BenchSuccess success;
@@ -128,7 +129,7 @@ struct BenchCell
   int successes = 0;
   /** Strike tolerances used, for their mean. */
   BenchStat tolerance;
-  std::map<std::string, BenchStat> metrics;
+  std::map<std::string, BenchStat, std::less<>> metrics;
 
   /** Share of the finished runs that succeeded (0-1); none if none
    * finished. */
@@ -177,7 +178,7 @@ class BenchResults
   std::vector<BenchRow> all;
   std::vector<std::string> names;
   /** By test id, then skill. */
-  std::map<std::string, std::map<float, BenchCell>> cells;
+  std::map<std::string, std::map<float, BenchCell>, std::less<>> cells;
 };
 
 struct BenchSpec

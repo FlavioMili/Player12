@@ -97,7 +97,7 @@ struct SlotCleanup
   SlotCleanup& operator=(const SlotCleanup&) = delete;
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -105,7 +105,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -216,8 +216,10 @@ int playManagedMatches(GameController& controller, int count, PlayedMatch& last)
 {
   int played = 0;
   const TeamID club = controller.getManagedTeam()->get().getId();
-  for (int attempt = 0; attempt < count * 3 && played < count; ++attempt)
+  int attempt = 0;
+  while (attempt < count * 3 && played < count)
   {
+    ++attempt;
     controller.advanceToNextManagedFixture(60);
     const auto fixture = controller.getNextManagedFixture();
     if (!fixture || !(fixture->date == controller.getCurrentDate())) continue;

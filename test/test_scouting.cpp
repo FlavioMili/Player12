@@ -149,12 +149,13 @@ TEST(ScoutingTest, ConcurrentConstQueriesKeepSnapshotsAndPriorsStable)
   auto state = scouting.getState();
   scouting.restore(
       std::move(state));  // Cold prior cache for the parallel reads.
-  std::atomic<bool> consistent{true};
+  std::atomic consistent{true};
   std::latch start(8);
   std::vector<std::jthread> readers;
   for (int thread = 0; thread < 8; ++thread)
     readers.emplace_back(
-        [&, thread]
+        [&start, thread, &scouting, &target, &expected, &expected_count,
+         &consistent]
         {
           start.arrive_and_wait();
           for (int attempt = 0; attempt < 20; ++attempt)

@@ -51,8 +51,8 @@ MatchRewind::Result MatchRewind::rebuild(const SandboxRecorder& recording,
   result.engine->continueReplay(std::move(commands), std::move(inputs));
   result.startTick = result.engine->getSimulatedSteps();
   result.engine->setRecorder(attach);
-  const std::uint64_t target = std::min(tick, lastTick);
-  if (result.engine->getSimulatedSteps() < target)
+  if (const std::uint64_t target = std::min(tick, lastTick);
+      result.engine->getSimulatedSteps() < target)
   {
     result.divergedAt = stepForward(
         recording, *result.engine, target - result.engine->getSimulatedSteps());
@@ -68,7 +68,7 @@ std::optional<std::uint64_t> MatchRewind::stepForward(
        step < ticks && engine.getState() != MatchState::FULL_TIME; ++step)
   {
     engine.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
-    if (diverged)
+    if (diverged.has_value())
     {
       continue;
     }

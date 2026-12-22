@@ -120,7 +120,25 @@ constexpr std::array<SliderInfo, 5> SLIDERS{{
      .helpKey = "TACTIC_COMPACTNESS_HELP"},
 }};
 
-std::optional<std::reference_wrapper<Team>> mutableTeam(GUIView* view,
+/** "Home 2 - 1 Away", with the shoot-out's score if there was one. */
+std::string finalScore(const GameController& controller, TeamID homeId,
+                       TeamID awayId, const MatchEngine& engine)
+{
+  const auto home = controller.getTeamById(homeId);
+  const auto away = controller.getTeamById(awayId);
+  std::string score =
+      std::format("{} {} - {} {}", home ? home->get().getName() : "Home",
+                  engine.getHomeScore(), engine.getAwayScore(),
+                  away ? away->get().getName() : "Away");
+  if (engine.hasShootout())
+  {
+    score += std::format(" ({} - {} pens)", engine.getShootoutScore(true),
+                         engine.getShootoutScore(false));
+  }
+  return score;
+}
+
+std::optional<std::reference_wrapper<Team>> mutableTeam(const GUIView* view,
                                                         TeamID id)
 {
   const auto data = view->getController().getGameData();
@@ -356,6 +374,59 @@ constexpr std::array<SidebarItem, 6> SIDEBAR_ITEMS{
      {.label = "REVIEW", .page = SandboxPage::REVIEW, .icon = &REVIEW_ICON}}};
 constexpr SidebarItem SETUP_ITEM{
     .label = "SET-UP", .page = SandboxPage::SETUP, .icon = &SETUP_ICON};
+
+/** A sidebar row's background, selection bar and focus outline. */
+void drawSidebarRow(ImDrawList* draw, ImVec2 row, ImVec2 rowEnd, bool selected,
+                    float scale, ImU32 white)
+{
+  if (selected || ImGui::IsItemHovered())
+  {
+    draw->AddRectFilled(
+        row, rowEnd,
+        selected ? IM_COL32(46, 39, 32, 255) : IM_COL32(31, 26, 21, 255));
+  }
+  if (selected)
+  {
+    draw->AddRectFilled(
+        row, ImVec2(row.x + (SELECTED_BAR_WIDTH * scale), rowEnd.y), white);
+  }
+  if (ImGui::IsItemFocused())
+  {
+    draw->AddRect(row, rowEnd, IM_COL32(133, 122, 110, 255), 0, 0, scale);
+  }
+}
+
+/** A sidebar row's icon, drawn on its own grid. */
+void drawSidebarIcon(ImDrawList* draw, const SidebarIcon& icon, ImVec2 row,
+                     float scale, ImU32 ink, ImU32 bg)
+{
+  const float stroke = ICON_STROKE * scale;
+  const auto pt = [&](float x, float y)
+  {
+    return ImVec2(row.x + ((ICON_LEFT + x * ICON_PIXELS / ICON_GRID) * scale),
+                  row.y + ((ICON_TOP + y * ICON_PIXELS / ICON_GRID) * scale));
+  };
+  if (icon.framed)
+  {
+    const auto [left, top, right, bottom] = icon.frame;
+    draw->AddRect(pt(left, top), pt(right, bottom), ink, 0, 0, stroke);
+  }
+  for (const auto& [x1, y1, x2, y2] : icon.segments)
+  {
+    draw->AddLine(pt(x1, y1), pt(x2, y2), ink, stroke);
+  }
+  if (icon.ringRadius > 0.0F)
+  {
+    draw->AddCircle(pt(icon.ringAt.x, icon.ringAt.y), icon.ringRadius * scale,
+                    ink, icon.ringSegments, stroke);
+  }
+  for (const ImVec2 knob : icon.knobs)
+  {
+    draw->AddCircleFilled(pt(knob.x, knob.y), KNOB_RADIUS * scale, bg);
+    draw->AddCircle(pt(knob.x, knob.y), KNOB_RADIUS * scale, ink,
+                    SMALL_CIRCLE_SEGMENTS, stroke);
+  }
+}
 }  // namespace
 
 MatchSandboxScene::MatchSandboxScene(GUIView* guiView_ptr, bool kick_off_now,
@@ -467,27 +538,30 @@ void MatchSandboxScene::update(float /*deltaTime*/)
                              { return static_cast<char>(std::tolower(c)); });
       return text;
     };
+    const auto openDrill = [this](Drill& drill)
+    {
+      if (drill_view == SandboxOpenView::SHOT_MAP)
+      {
+        guiView->overlayScene(
+            std::make_unique<ShotMapScene>(guiView, drill, true));
+      }
+      else if (drill_view == SandboxOpenView::MEASURE)
+      {
+        guiView->overlayScene(
+            std::make_unique<DrillMeasureScene>(guiView, drill, true));
+      }
+      else
+      {
+        guiView->overlayScene(std::make_unique<DrillScene>(guiView, drill));
+      }
+    };
     for (std::size_t index = 0; index < drills.size(); ++index)
     {
       if (lower(drills[index]->name()) == lower(drill_pending))
       {
         mode = SandboxPage::DRILLS;
         drill_index = static_cast<int>(index);
-        if (drill_view == SandboxOpenView::SHOT_MAP)
-        {
-          guiView->overlayScene(
-              std::make_unique<ShotMapScene>(guiView, *drills[index], true));
-        }
-        else if (drill_view == SandboxOpenView::MEASURE)
-        {
-          guiView->overlayScene(std::make_unique<DrillMeasureScene>(
-              guiView, *drills[index], true));
-        }
-        else
-        {
-          guiView->overlayScene(
-              std::make_unique<DrillScene>(guiView, *drills[index]));
-        }
+        openDrill(*drills[index]);
       }
     }
     drill_pending.clear();
@@ -695,49 +769,9 @@ void MatchSandboxScene::renderSidebar()
     {
       mode = entry.page;
     }
-    if (selected || ImGui::IsItemHovered())
-    {
-      draw->AddRectFilled(
-          row, rowEnd,
-          selected ? IM_COL32(46, 39, 32, 255) : IM_COL32(31, 26, 21, 255));
-    }
-    if (selected)
-    {
-      draw->AddRectFilled(
-          row, ImVec2(row.x + (SELECTED_BAR_WIDTH * scale), rowEnd.y), white);
-    }
-    if (ImGui::IsItemFocused())
-    {
-      draw->AddRect(row, rowEnd, IM_COL32(133, 122, 110, 255), 0, 0, scale);
-    }
+    drawSidebarRow(draw, row, rowEnd, selected, scale, white);
     const ImU32 ink = selected ? white : IM_COL32(196, 186, 174, 255);
-    const float stroke = ICON_STROKE * scale;
-    const auto pt = [&](float x, float y)
-    {
-      return ImVec2(row.x + ((ICON_LEFT + x * ICON_PIXELS / ICON_GRID) * scale),
-                    row.y + ((ICON_TOP + y * ICON_PIXELS / ICON_GRID) * scale));
-    };
-    const SidebarIcon& icon = *entry.icon;
-    if (icon.framed)
-    {
-      const auto [left, top, right, bottom] = icon.frame;
-      draw->AddRect(pt(left, top), pt(right, bottom), ink, 0, 0, stroke);
-    }
-    for (const auto& [x1, y1, x2, y2] : icon.segments)
-    {
-      draw->AddLine(pt(x1, y1), pt(x2, y2), ink, stroke);
-    }
-    if (icon.ringRadius > 0.0F)
-    {
-      draw->AddCircle(pt(icon.ringAt.x, icon.ringAt.y), icon.ringRadius * scale,
-                      ink, icon.ringSegments, stroke);
-    }
-    for (const ImVec2 knob : icon.knobs)
-    {
-      draw->AddCircleFilled(pt(knob.x, knob.y), KNOB_RADIUS * scale, bg);
-      draw->AddCircle(pt(knob.x, knob.y), KNOB_RADIUS * scale, ink,
-                      SMALL_CIRCLE_SEGMENTS, stroke);
-    }
+    drawSidebarIcon(draw, *entry.icon, row, scale, ink, bg);
     SandboxTypography::label(draw, sidebar_font, SandboxPageUI::BOLD_FONT_SIZE,
                              entry.label, row, rowEnd, selected ? white : cream,
                              ITEM_LABEL_TRACKING * scale, false,
@@ -778,9 +812,11 @@ void MatchSandboxScene::pickDrillCategory(DrillCategory to)
 {
   const DrillCategory from =
       drills[static_cast<std::size_t>(drill_index)]->category;
-  category_drill_indices.at(static_cast<std::size_t>(from)) = drill_index;
-  const int previous = category_drill_indices.at(static_cast<std::size_t>(to));
-  if (previous >= 0 && static_cast<std::size_t>(previous) < drills.size() &&
+  category_drill_indices.at(
+      static_cast<std::size_t>(std::to_underlying(from))) = drill_index;
+  if (const int previous = category_drill_indices.at(
+          static_cast<std::size_t>(std::to_underlying(to)));
+      previous >= 0 && static_cast<std::size_t>(previous) < drills.size() &&
       drills[static_cast<std::size_t>(previous)]->category == to)
   {
     drill_index = previous;
@@ -806,7 +842,7 @@ DrillCategory MatchSandboxScene::renderDrillCategories(float width)
                   sidebar_font);
   const float rowWidth = ImGui::GetContentRegionAvail().x;
   float usedWidth = 0;
-  for (int c = 0; c < static_cast<int>(DrillCategory::Count); ++c)
+  for (int c = 0; c < std::to_underlying(DrillCategory::Count); ++c)
   {
     const auto candidate = static_cast<DrillCategory>(c);
     const auto* label = drillCategoryName(candidate);
@@ -910,8 +946,8 @@ void MatchSandboxScene::renderDrills()
                      sidebar_font))
     {
       drill_index = static_cast<int>(index);
-      category_drill_indices.at(static_cast<std::size_t>(category)) =
-          drill_index;
+      category_drill_indices.at(
+          static_cast<std::size_t>(std::to_underlying(category))) = drill_index;
     }
   }
   Page::endCard(scale);
@@ -1142,8 +1178,8 @@ void MatchSandboxScene::renderZoneRecordingList(float width, float scale)
   Page::beginCard("##zone_recordings", "ZONE RECORDINGS", width, Page::LIGHT,
                   scale, sidebar_font);
   static std::vector<std::filesystem::path> zoneFiles;
-  static bool zoneFilesListed = false;
-  if (!zoneFilesListed || Page::button("Refresh", false, scale, sidebar_font))
+  if (static bool zoneFilesListed = false;
+      !zoneFilesListed || Page::button("Refresh", false, scale, sidebar_font))
   {
     zoneFiles = ZoneRecordings::list();
     zoneFilesListed = true;
@@ -1155,8 +1191,7 @@ void MatchSandboxScene::renderZoneRecordingList(float width, float scale)
   }
   for (const std::filesystem::path& file : zoneFiles)
   {
-    const std::string label = file.filename().string();
-    if (!Page::choice(
+    if (const std::string label = file.filename().string(); !Page::choice(
             label
                 .substr(0, label.size() - std::string_view(" zone.json").size())
                 .c_str(),
@@ -1419,7 +1454,8 @@ void MatchSandboxScene::renderTraining()
   ImGui::EndGroup();
 }
 
-void MatchSandboxScene::renderMatchPanel(MatchEngine& engine, bool& paused)
+void MatchSandboxScene::renderMatchPanel(const MatchEngine& engine,
+                                         bool& paused)
 {
   if (match_true_view &&
       ImGui::CollapsingHeader("True view", ImGuiTreeNodeFlags_DefaultOpen))
@@ -1543,7 +1579,7 @@ void MatchSandboxScene::renderFormation(Team& team)
       suggestRoles(team.getStrategy(), lineup);
     }
   }
-  if (!active)
+  if (!active.has_value())
   {
     std::vector<PlayerRole> roles;
     for (const auto& positioned : lineup.getOutfieldPlayers())
@@ -1576,7 +1612,9 @@ void MatchSandboxScene::renderFormation(Team& team)
   if (SandboxPageUI::beginCombo("##shape", LOC("TACTIC_SHAPE_PRESETS")))
   {
     for (std::size_t index = 0;
-         index < static_cast<std::size_t>(PossessionShape::COUNT); ++index)
+         index <
+         static_cast<std::size_t>(std::to_underlying(PossessionShape::COUNT));
+         ++index)
     {
       const auto shape = static_cast<PossessionShape>(index);
       if (ImGui::Selectable(LOC(Tactics::possessionShapeKey(shape))))
@@ -1782,7 +1820,8 @@ void xiDutyPicker(Strategy& strategy, SlotInstruction& instruction,
                                 LOC(Tactics::dutyKey(instruction.duty))))
   {
     for (std::size_t index = 0;
-         index < static_cast<std::size_t>(RoleDuty::COUNT); ++index)
+         index < static_cast<std::size_t>(std::to_underlying(RoleDuty::COUNT));
+         ++index)
     {
       const auto duty = static_cast<RoleDuty>(index);
       if (ImGui::Selectable(LOC(Tactics::dutyKey(duty)),
@@ -1843,8 +1882,7 @@ void MatchSandboxScene::renderSelection(Team& team)
   ImGui::PushStyleVar(ImGuiStyleVar_CellPadding,
                       ImVec2(XI_CELL_PADDING.x * Theme::scale(),
                              XI_CELL_PADDING.y * Theme::scale()));
-  const bool table = ImGui::BeginTable("##xi", 5, flags);
-  if (!table)
+  if (const bool table = ImGui::BeginTable("##xi", 5, flags); !table)
   {
     ImGui::PopStyleVar();
     return;
@@ -2361,7 +2399,7 @@ void MatchSandboxScene::renderReviewPage()
   ImGui::PopStyleVar();
   if (recorder)
   {
-    if (const auto tick = debugger.takeSeekRequest())
+    if (const auto tick = debugger.takeSeekRequest(); tick.has_value())
     {
       review.seek(*recorder, *tick);
       reviewTab = 0;
@@ -2380,7 +2418,7 @@ void MatchSandboxScene::renderMatchDebugPanel(MatchEngine& engine, bool& paused)
       *recorder, &engine, &paused, review.cursor(),
       (review.shownEngine() != nullptr) ? review.shownEngine() : &engine,
       inspector);
-  if (const auto tick = debugger.takeSeekRequest())
+  if (const auto tick = debugger.takeSeekRequest(); tick.has_value())
   {
     paused = true;
     review.seek(*recorder, *tick);
@@ -2457,8 +2495,7 @@ void MatchSandboxScene::kickOff()
   sandbox.engine_tools_visible = [this](bool value)
   { match_engine_tools = value; };
   sandbox.set_true_view = [this](bool value) { match_true_view = value; };
-  sandbox.shown_engine = [this]() -> const MatchEngine*
-  { return review.shownEngine(); };
+  sandbox.shown_engine = [this] { return review.shownEngine(); };
   sandbox.true_view = [this] { return match_true_view; };
   sandbox.on_view_overlay = [this](const IMatchRenderer& renderer,
                                    const MatchEngine& engine,
@@ -2478,18 +2515,8 @@ void MatchSandboxScene::kickOff()
   sandbox.on_finish = [this, seed, brains, bodies, handshake,
                        homeAdvantage](const MatchEngine& engine)
   {
-    const GameController& gameController = guiView->getController();
-    const auto home = gameController.getTeamById(sides[HOME].team);
-    const auto away = gameController.getTeamById(sides[AWAY].team);
-    std::string score =
-        std::format("{} {} - {} {}", home ? home->get().getName() : "Home",
-                    engine.getHomeScore(), engine.getAwayScore(),
-                    away ? away->get().getName() : "Away");
-    if (engine.hasShootout())
-    {
-      score += std::format(" ({} - {} pens)", engine.getShootoutScore(true),
-                           engine.getShootoutScore(false));
-    }
+    const std::string score = finalScore(
+        guiView->getController(), sides[HOME].team, sides[AWAY].team, engine);
     last_result = std::format(
         "{}  (seed {}; brains {}; bodies {}; handshake {}; home advantage "
         "{:.2f})",
