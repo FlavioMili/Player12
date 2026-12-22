@@ -195,6 +195,7 @@ add_executable(core_unit_tests
   test_staggered_rounds.cpp
   test_finances.cpp
   test_world_sim.cpp
+  test_match_fast.cpp
   test_match_scheduler.cpp
   test_scouting.cpp
   test_training.cpp

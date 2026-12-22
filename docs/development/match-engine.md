@@ -309,6 +309,15 @@ ball integration after a goal can resolve a second contact against dead play.
 | `simulateToEnd(BACKGROUND)` | Unwatched fixtures; merge up to three ticks only during selected dead-ball waits; disable detailed tracking |
 | `advancePlayback(wallSeconds)` | Live full-match/highlight presentation, including skips between predicted highlights |
 
+In a career only the manager's own unwatched matches use `BACKGROUND`. Matches
+between other clubs are played by the fast model in `match_fast.cpp`, which has
+no ball or movement: it draws goals, shots, cards, injuries and changes minute
+by minute from tables fitted to seasons of the full engine with its default
+components. After a balance change in that engine, compare
+`fm_lab season --full-engine` with `fm_lab season` and refit the tables if they
+have drifted apart. The fast model ignores tactics, team talks and individual
+instructions; computer clubs all play neutral tactics.
+
 `BACKGROUND` uses the same open-play engine and rules, but its seeded result
 need not equal `FULL`: different restart stepping can change later play.
 Compare distributions with the lab, not scores seed by seed across fidelities.

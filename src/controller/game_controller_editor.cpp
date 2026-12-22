@@ -228,6 +228,7 @@ void GameController::replaceEditorDatabase(
   auto data = std::make_shared<GameData>();
   auto replacement = std::make_unique<Game>(data, connection);
   replacement->setSimulationThreads(game->getSimulationThreads());
+  replacement->setFullMatchEngineOnly(game->isFullMatchEngineOnly());
   auto listings = data->loadAllTransferListings();
   for (auto& [id, listing] : listings)
   {

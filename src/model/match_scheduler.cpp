@@ -14,6 +14,7 @@
 
 #include "model/match.h"
 #include "model/match_engine.h"
+#include "model/match_fast.h"
 #include "model/world_tuning.h"
 
 namespace
@@ -60,6 +61,16 @@ MatchContext MatchSimulation::leagueContext(LeagueID league_id)
 
 MatchSimulationResult MatchSimulation::run(const MatchSimulationInput& input,
                                            const StatsConfig& config)
+{
+  if (input.model == MatchModel::FAST)
+    return FastMatch::run(
+        input, input.context_override.value_or(leagueContext(input.league_id)),
+        config);
+  return runFullEngine(input, config);
+}
+
+MatchSimulationResult MatchSimulation::runFullEngine(
+    const MatchSimulationInput& input, const StatsConfig& config)
 {
   MatchEngine engine(input.home_lineup, input.away_lineup, input.home_strategy,
                      input.away_strategy, config, input.seed);
@@ -136,7 +147,10 @@ std::vector<MatchSimulationResult> MatchScheduler::run(
                   std::memory_order_relaxed);
   const auto simulate = [this, &results, &inputs, &config](std::size_t index)
   {
-    results[index] = MatchSimulation::run(inputs[index], config);
+    const MatchSimulationInput& input = inputs[index];
+    results[index] = full_engine_only
+                         ? MatchSimulation::runFullEngine(input, config)
+                         : MatchSimulation::run(input, config);
     completed.fetch_add(1, std::memory_order_relaxed);
   };
 

@@ -348,6 +348,7 @@ class SeasonRunner
     const auto started = std::chrono::steady_clock::now();
     controller.newGame(LAB_SAVE_SLOT, options.seed);
     controller.setSimulationThreads(options.threads);
+    controller.setFullMatchEngineOnly(options.full_engine);
     leagues = selectLeagues(controller, options.leagues);
     for (int season = 0; season < options.seasons; ++season) runSeason();
     if (options.vitals) *options.vitals = trend;
@@ -735,6 +736,7 @@ class SeasonRunner
                            std::chrono::steady_clock::now() - started)
                            .count();
       controller.setSimulationThreads(options.threads);
+      controller.setFullMatchEngineOnly(options.full_engine);
     }
     trend.push_back(vitals);
     // One JSON line per season keeps a partial run readable.
@@ -1395,6 +1397,7 @@ class SeasonRunner
                                     static_cast<double>(totals.world_matches);
     report.seconds_per_season =
         totals.wall_seconds / std::max(options.seasons, 1);
+    report.parameters["match_engine"] = options.full_engine ? "full" : "fast";
     report.parameters["leagues"] = options.leagues;
     report.parameters["league_ids"] = [&]
     {

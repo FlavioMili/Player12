@@ -79,7 +79,8 @@ Usage:
                  [--knobs "Name=value;Name=value"] [--out-dir DIR]
   fm_lab trace   [the matches options] --out FILE [--seconds S]
   fm_lab season  [--leagues all|top|ID,ID...] [--seasons N] [--seed S]
-                 [--threads T] [--max-days D] [--reload] [--out-dir DIR]
+                 [--threads T] [--max-days D] [--reload] [--full-engine]
+                 [--out-dir DIR]
   fm_lab tactics [--n SEEDS_PER_PAIR] [--seed S] [--rating X] [--threads T]
                  [--fidelity full|background] [--brains HOME,AWAY]
                  [--bodies HOME,AWAY] [--handshake H] [--referee R]
@@ -111,7 +112,8 @@ season   whole AI-only world via GameController in a scratch directory
          ("seasons" is accepted too); the soak trend table tracks
          population, ability, finances by tier, competitions, save size and
          day timings season by season; --reload saves and reloads the career
-         after every season
+         after every season; matches use the fast model, as unwatched
+         matches do in the game, unless --full-engine is given
 trace    the first --seconds (default 10) of each match matches would play
          with the same options: every player and the ball in metres after
          every fixed step, as CSV (run,tick,who,x,y,z,facing) in --out; for
@@ -232,8 +234,9 @@ class TraceFileError : public std::runtime_error
 
 Arguments parseArguments(int argc, char** argv)
 {
-  static constexpr std::array<std::string_view, 6> FLAGS = {
-      "--spread", "--uniform", "--knockout", "--reload", "--help", "-h"};
+  static constexpr std::array<std::string_view, 7> FLAGS = {
+      "--spread",      "--uniform", "--knockout", "--reload",
+      "--full-engine", "--help",    "-h"};
   static constexpr std::array<std::string_view, 26> OPTIONS = {
       "--formation",   "--n",
       "--seed",        "--home-rating",
@@ -971,6 +974,7 @@ Lab::LabReport runSeasonMode(const Arguments& arguments, unsigned threads)
   options.threads = threads;
   options.progress = &std::cerr;
   options.reload = arguments.has("--reload");
+  options.full_engine = arguments.has("--full-engine");
   return Lab::runSeasons(options);
 }
 

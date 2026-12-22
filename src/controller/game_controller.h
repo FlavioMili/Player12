@@ -334,6 +334,10 @@ class GameController
   /** Threads simulating a matchday in the current game (1 = sequential). */
   void setSimulationThreads(unsigned threads);
 
+  /** Plays every fixture of the current game with the full match engine, not
+   * only the manager's (slow: for realism checks and the lab). */
+  void setFullMatchEngineOnly(bool only);
+
   bool setMatchResult(GameDateValue date, uint16_t home_id, uint16_t away_id,
                       uint8_t home_score, uint8_t away_score);
 

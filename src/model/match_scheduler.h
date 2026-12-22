@@ -27,6 +27,15 @@
 #include "model/strategy.h"
 #include "model/world_simulation.h"
 
+/** How an unwatched match is played. */
+enum class MatchModel : std::uint8_t
+{
+  /** The full match engine: every player and the ball. */
+  FULL,
+  /** The statistical model of match_fast.h, hundreds of times cheaper. */
+  FAST
+};
+
 /**
  * Everything a headless match needs, captured on the thread that owns the
  * game state. Simulating it only reads the Player objects the lineups point
@@ -65,6 +74,8 @@ struct MatchSimulationInput
    * This is a C++ experiment/modding seam, not a saved career or JSON setting.
    */
   std::optional<MatchContext> context_override;
+  /** The career asks for FAST only between clubs nobody manages. */
+  MatchModel model = MatchModel::FULL;
 };
 
 /** Final score, engine summary and physical outcome of one match. */
@@ -92,9 +103,14 @@ namespace MatchSimulation
  */
 MatchContext leagueContext(LeagueID league_id);
 
-/** Runs one match to full time. Thread-safe for distinct inputs. */
+/** Runs one match to full time, as input.model asks. Thread-safe for
+ * distinct inputs. */
 MatchSimulationResult run(const MatchSimulationInput& input,
                           const StatsConfig& config);
+
+/** The same with the full engine, whatever input.model says. */
+MatchSimulationResult runFullEngine(const MatchSimulationInput& input,
+                                    const StatsConfig& config);
 }  // namespace MatchSimulation
 
 /** Matches simulated and scheduled since the last progress reset. */
@@ -121,6 +137,11 @@ class MatchScheduler
   void setThreadCount(unsigned thread_count);
   unsigned getThreadCount() const { return threads; }
 
+  /** Plays every match with the full engine whatever its input says (for
+   * realism checks and the lab). */
+  void setFullEngineOnly(bool only) { full_engine_only = only; }
+  bool isFullEngineOnly() const { return full_engine_only; }
+
   /** Simulates every input; result i belongs to inputs[i]. */
   std::vector<MatchSimulationResult> run(
       const std::vector<MatchSimulationInput>& inputs,
@@ -141,6 +162,7 @@ class MatchScheduler
 
  private:
   unsigned threads = 1;
+  bool full_engine_only = false;
   std::unique_ptr<ThreadPool> pool;
   std::atomic<uint32_t> completed{0};
   std::atomic<uint32_t> total{0};

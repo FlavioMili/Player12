@@ -235,6 +235,10 @@ class Game
   {
     scheduler.setThreadCount(threads);
   }
+  /** Plays every fixture with the full match engine, not only the manager's
+   * (slow: for realism checks and the lab). */
+  void setFullMatchEngineOnly(bool only) { scheduler.setFullEngineOnly(only); }
+  bool isFullMatchEngineOnly() const { return scheduler.isFullEngineOnly(); }
   unsigned getSimulationThreads() const { return scheduler.getThreadCount(); }
 
   /**
