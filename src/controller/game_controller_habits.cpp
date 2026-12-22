@@ -35,13 +35,13 @@ SkillTrainingError GameController::startSkillTraining(PlayerID player_id,
                                                       SkillTrainingKind kind,
                                                       std::uint8_t target)
 {
+  using enum SkillTrainingError;
   const auto team = managedClub();
-  if (!team || !gamedata) return SkillTrainingError::UnknownPlayer;
+  if (!team || !gamedata) return UnknownPlayer;
   auto& players = gamedata->getPlayers();
   const auto found = players.find(player_id);
-  if (found == players.end()) return SkillTrainingError::UnknownPlayer;
-  if (found->second.getTeamId() != team->get().getId())
-    return SkillTrainingError::NotYourPlayer;
+  if (found == players.end()) return UnknownPlayer;
+  if (found->second.getTeamId() != team->get().getId()) return NotYourPlayer;
   return SkillTrainingSystem::start(*gamedata, found->second, kind, target,
                                     dayOrdinal(getCurrentDate()));
 }

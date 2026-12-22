@@ -303,10 +303,11 @@ class MonthlyMarket
     const std::uint32_t wage = roundWage(openingWage(gamedata, *best, club_id));
     const std::int64_t compensation = StaffModel::severance(*best);
     const bool replaces = counts[club_id][index(role)] >= target;
-    const std::int64_t cost =
-        compensation +
-        (replaces && old != nullptr ? StaffModel::severance(*old) : 0);
-    if (!affordable(club_id, cost, wage)) return;
+    if (const std::int64_t cost =
+            compensation +
+            (replaces && old != nullptr ? StaffModel::severance(*old) : 0);
+        !affordable(club_id, cost, wage))
+      return;
     if (best->team_id == managed)
     {
       approach(*best, club_id, wage, compensation);
@@ -360,15 +361,15 @@ void settleApproaches(GameData& gamedata, const GameDateValue& date,
   StaffRoster& roster = gamedata.getStaff();
   if (roster.getApproaches().empty()) return;
   const std::int32_t today = dayOrdinal(date);
-  std::erase_if(roster.mutableApproaches(),
-                [&](const StaffApproach& approach)
-                {
-                  const StaffMember* member =
-                      std::as_const(roster).find(approach.staff_id);
-                  return member == nullptr ||
-                         member->team_id != managed_team_id ||
-                         !gamedata.getTeam(approach.club_id);
-                });
+  std::erase_if(
+      roster.mutableApproaches(),
+      [&roster, &gamedata, managed_team_id](const StaffApproach& approach)
+      {
+        const StaffMember* member =
+            std::as_const(roster).find(approach.staff_id);
+        return member == nullptr || member->team_id != managed_team_id ||
+               !gamedata.getTeam(approach.club_id);
+      });
   std::vector<StaffApproach> overdue;
   std::ranges::copy_if(roster.getApproaches(), std::back_inserter(overdue),
                        [today](const StaffApproach& approach)
@@ -524,7 +525,8 @@ bool setLead(StaffRoster& roster, TeamID club_id, CoachingArea area,
   const auto bit = 1U << std::to_underlying(area);
   for (const StaffMember* member : roster.clubStaff(club_id))
   {
-    const unsigned others = member->lead_areas & ~bit;
+    const unsigned areas = member->lead_areas;
+    const unsigned others = areas & ~bit;
     roster.find(member->id)->lead_areas = static_cast<std::uint8_t>(
         member->id == staff_id ? others | bit : others);
   }
@@ -547,19 +549,20 @@ const StaffMember* leadOf(const StaffRoster& roster, TeamID club_id,
 
 std::uint8_t dutySkill(const StaffMember& member, Duty duty)
 {
+  using enum Duty;
   switch (duty)
   {
-    case Duty::TrainingSchedule:
+    case TrainingSchedule:
       return member.attribute(Attr::Fitness);
-    case Duty::ContractRenewals:
-    case Duty::ScoutingAssignments:
+    case ContractRenewals:
+    case ScoutingAssignments:
       return member.attribute(Attr::JudgingAbility);
-    case Duty::YouthContracts:
+    case YouthContracts:
       return member.attribute(Attr::JudgingPotential);
-    case Duty::LineupFixes:
-    case Duty::Substitutions:
-    case Duty::Friendlies:
-    case Duty::COUNT:
+    case LineupFixes:
+    case Substitutions:
+    case Friendlies:
+    case COUNT:
       break;
   }
   return member.attribute(Attr::Tactical);
@@ -628,9 +631,9 @@ Demand demandFor(const GameData& gamedata, const StaffMember& member,
                  TeamID club_id, std::int32_t today)
 {
   Demand demand;
-  const bool employed_elsewhere =
-      member.team_id != FREE_AGENTS_TEAM_ID && member.team_id != club_id;
-  if (employed_elsewhere)
+  if (const bool employed_elsewhere =
+          member.team_id != FREE_AGENTS_TEAM_ID && member.team_id != club_id;
+      employed_elsewhere)
   {
     demand.interested = reputationOf(gamedata, member.team_id) -
                             reputationOf(gamedata, club_id) <=
@@ -661,10 +664,10 @@ TalkReply propose(const GameData& gamedata, StaffMember& member, TeamID club_id,
                           : int{years};
   const double mismatch =
       YEARS_MISMATCH * std::abs(offered - static_cast<int>(demand.years));
-  const double floor = openingWage(gamedata, member, club_id) *
-                       floorShare(gamedata, member) * (1.0 + mismatch);
   // The wage he names himself is always enough.
-  if (wage >= demand.wage || static_cast<double>(wage) >= floor)
+  if (const double floor = openingWage(gamedata, member, club_id) *
+                           floorShare(gamedata, member) * (1.0 + mismatch);
+      wage >= demand.wage || static_cast<double>(wage) >= floor)
   {
     member.talk_rounds = 0;
     member.talk_day = 0;

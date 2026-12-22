@@ -431,6 +431,26 @@ bool drawNationalDetail(const Row& row, bool applyDisabled)
   ImGui::PopID();
   return apply;
 }
+ImVec4 balanceColor(int balance)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (balance > 0) return palette.positive;
+  return balance < 0 ? palette.negative : palette.text;
+}
+
+ImVec4 managerColor(bool vacant, bool human)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (vacant) return palette.warning;
+  return human ? palette.positive : palette.text;
+}
+
+ImVec4 securityColor(float confidence)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (confidence >= SECURE_CONFIDENCE) return palette.positive;
+  return confidence < STABLE_CONFIDENCE ? palette.warning : palette.text;
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -1088,14 +1108,7 @@ void ManagerScene::renderOpponents() const
       UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
       if (UI::cell(mask, 1)) ImGui::TextUnformatted(row.played.c_str());
       if (UI::cell(mask, 2))
-      {
-        ImVec4 color = palette.text;
-        if (row.balance > 0)
-          color = palette.positive;
-        else if (row.balance < 0)
-          color = palette.negative;
-        ImGui::TextColored(color, "%s", row.record.c_str());
-      }
+        ImGui::TextColored(balanceColor(row.balance), "%s", row.record.c_str());
       if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.goals.c_str());
       if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.win_rate.c_str());
     }
@@ -1122,28 +1135,16 @@ void ManagerScene::renderLeagueManagers() const
       ImGui::TableNextColumn();
       UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
       if (UI::cell(mask, 1))
-      {
-        ImVec4 color = palette.text;
-        if (row.vacant)
-          color = palette.warning;
-        else if (row.human)
-          color = palette.positive;
-        UI::textFitted(row.name, ImGui::GetContentRegionAvail().x, color);
-      }
+        UI::textFitted(row.name, ImGui::GetContentRegionAvail().x,
+                       managerColor(row.vacant, row.human));
       if (UI::cell(mask, 2))
         UI::textFitted(row.vacant ? "" : LOC(row.style_key),
                        ImGui::GetContentRegionAvail().x, palette.muted);
       if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.reputation.c_str());
       if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.expires.c_str());
       if (UI::cell(mask, 5) && !row.vacant)
-      {
-        ImVec4 color = palette.text;
-        if (row.confidence >= SECURE_CONFIDENCE)
-          color = palette.positive;
-        else if (row.confidence < STABLE_CONFIDENCE)
-          color = palette.warning;
-        ImGui::TextColored(color, "%s", LOC(row.security_key));
-      }
+        ImGui::TextColored(securityColor(row.confidence), "%s",
+                           LOC(row.security_key));
     }
     ImGui::EndTable();
   }
@@ -1563,7 +1564,8 @@ void ManagerScene::renderConfirmations()
 
 void ManagerScene::runPendingAction()
 {
-  if (pending.kind == PendingAction::Kind::NONE) return;
+  using enum PendingAction::Kind;
+  if (pending.kind == NONE) return;
   GameController& controller = guiView->getController();
   const PendingAction action = pending;
   pending = {};
@@ -1574,7 +1576,7 @@ void ManagerScene::runPendingAction()
   }
   switch (action.kind)
   {
-    case PendingAction::Kind::APPLY:
+    case APPLY:
     {
       const ApplyResult result =
           controller.applyForJob(static_cast<TeamID>(action.id));
@@ -1585,7 +1587,7 @@ void ManagerScene::runPendingAction()
           result != ApplyResult::Ok);
       break;
     }
-    case PendingAction::Kind::ACCEPT:
+    case ACCEPT:
       if (controller.acceptJobOffer(action.id))
       {
         showToast(LOC("JOB_ACCEPTED_TOAST"));
@@ -1596,11 +1598,11 @@ void ManagerScene::runPendingAction()
         showToast(LOC("JOB_OFFER_GONE_TOAST"), true);
       }
       break;
-    case PendingAction::Kind::DECLINE:
+    case DECLINE:
       controller.declineJobOffer(action.id);
       showToast(LOC("JOB_DECLINED_TOAST"));
       break;
-    case PendingAction::Kind::NEGOTIATE:
+    case NEGOTIATE:
     {
       const OfferReply reply =
           controller.negotiateJobOffer(action.id, counterDemand());
@@ -1608,7 +1610,7 @@ void ManagerScene::runPendingAction()
       showToast(LOC(replyKey(reply)), reply == OfferReply::Withdrawn);
       break;
     }
-    case PendingAction::Kind::RENEWAL_NEGOTIATE:
+    case RENEWAL_NEGOTIATE:
     {
       const OfferReply reply =
           controller.negotiateContractRenewal(counterDemand());
@@ -1616,32 +1618,32 @@ void ManagerScene::runPendingAction()
       showToast(LOC(replyKey(reply)), reply == OfferReply::Withdrawn);
       break;
     }
-    case PendingAction::Kind::RENEWAL_REQUEST:
+    case RENEWAL_REQUEST:
     {
       const RenewalAnswer answer = controller.requestContractRenewal();
       showToast(LOC(ManagerContractModel::renewalAnswerKey(answer)),
                 answer != RenewalAnswer::Opened);
       break;
     }
-    case PendingAction::Kind::RENEWAL_ACCEPT:
+    case RENEWAL_ACCEPT:
     {
       const bool agreed = controller.acceptContractRenewal();
       showToast(LOC(agreed ? "CONTRACT_SIGNED_TOAST" : "JOB_OFFER_GONE_TOAST"),
                 !agreed);
       break;
     }
-    case PendingAction::Kind::RENEWAL_DECLINE:
+    case RENEWAL_DECLINE:
       controller.declineContractRenewal();
       showToast(LOC("CONTRACT_DECLINED_TOAST"));
       break;
-    case PendingAction::Kind::RESIGN:
+    case RESIGN:
       if (controller.resignFromClub())
       {
         showToast(LOC("MANAGER_RESIGNED_TOAST"));
         tab = Tab::JOB_CENTRE;
       }
       break;
-    case PendingAction::Kind::INTERVIEW:
+    case INTERVIEW:
     {
       std::array<std::uint8_t, INTERVIEW_TOPICS> answers{};
       for (std::size_t topic = 0; topic < INTERVIEW_TOPICS; ++topic)
@@ -1656,12 +1658,12 @@ void ManagerScene::runPendingAction()
       }
       break;
     }
-    case PendingAction::Kind::NATIONAL_APPLY:
-    case PendingAction::Kind::NATIONAL_ACCEPT:
-    case PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB:
-    case PendingAction::Kind::NATIONAL_DECLINE:
-    case PendingAction::Kind::NATIONAL_RESIGN:
-    case PendingAction::Kind::NONE:
+    case NATIONAL_APPLY:
+    case NATIONAL_ACCEPT:
+    case NATIONAL_ACCEPT_LEAVING_CLUB:
+    case NATIONAL_DECLINE:
+    case NATIONAL_RESIGN:
+    case NONE:
       break;
   }
   refresh();
@@ -1970,8 +1972,9 @@ void ManagerScene::renderNationalConfirmation()
     resign_national_requested = false;
     ImGui::OpenPopup(POPUP_ID);
   }
-  const std::string body = formatLocalized("NT_RESIGN_BODY", {national_value});
-  if (UI::confirmDialog(POPUP_ID, LOC("NT_RESIGN"), body.c_str(),
+  if (const std::string body =
+          formatLocalized("NT_RESIGN_BODY", {national_value});
+      UI::confirmDialog(POPUP_ID, LOC("NT_RESIGN"), body.c_str(),
                         LOC("NT_RESIGN"),
                         LOC("SETTINGS_CANCEL")) == UI::DialogResult::CONFIRM)
     pending = {PendingAction::Kind::NATIONAL_RESIGN, 0};
@@ -1994,10 +1997,11 @@ void ManagerScene::renderNationalConfirmation()
 
 bool ManagerScene::runNationalAction(const PendingAction& action)
 {
+  using enum PendingAction::Kind;
   GameController& controller = guiView->getController();
   switch (action.kind)
   {
-    case PendingAction::Kind::NATIONAL_APPLY:
+    case NATIONAL_APPLY:
     {
       const NationalApplyResult result =
           controller.applyForNationalJob(static_cast<Language>(action.id));
@@ -2005,11 +2009,11 @@ bool ManagerScene::runNationalAction(const PendingAction& action)
                 result != NationalApplyResult::Ok);
       return true;
     }
-    case PendingAction::Kind::NATIONAL_ACCEPT:
-    case PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB:
+    case NATIONAL_ACCEPT:
+    case NATIONAL_ACCEPT_LEAVING_CLUB:
     {
       const NationalApplyResult result =
-          action.kind == PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB
+          action.kind == NATIONAL_ACCEPT_LEAVING_CLUB
               ? controller.acceptNationalJobLeavingClub(action.id)
               : controller.acceptNationalJobOffer(action.id);
       showToast(LOC(result == NationalApplyResult::Ok
@@ -2019,11 +2023,11 @@ bool ManagerScene::runNationalAction(const PendingAction& action)
       if (result == NationalApplyResult::Ok) tab = Tab::PROFILE;
       return true;
     }
-    case PendingAction::Kind::NATIONAL_DECLINE:
+    case NATIONAL_DECLINE:
       controller.declineNationalJobOffer(action.id);
       showToast(LOC("JOB_DECLINED_TOAST"));
       return true;
-    case PendingAction::Kind::NATIONAL_RESIGN:
+    case NATIONAL_RESIGN:
       if (controller.resignNationalJob()) showToast(LOC("NT_RESIGNED_TOAST"));
       return true;
     default:

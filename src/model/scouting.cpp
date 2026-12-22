@@ -1005,16 +1005,14 @@ std::vector<PlayerID> ScoutingSystem::coverage(
       addTeam(FREE_AGENTS_TEAM_ID);
       break;
     case ScoutTargetKind::Competition:
-      if (competition_provider)
-      {
-        for (const TeamID team_id :
-             competition_provider(static_cast<LeagueID>(assignment.target_id)))
-          addTeam(team_id);
-      }
+      if (!competition_provider) break;
+      for (const TeamID team_id :
+           competition_provider(static_cast<LeagueID>(assignment.target_id)))
+        addTeam(team_id);
       break;
   }
   if (!assignment.brief.empty())
-    std::erase_if(players, [&](PlayerID player_id)
+    std::erase_if(players, [this, &assignment](PlayerID player_id)
                   { return !withinBrief(assignment.brief, player_id); });
   return players;
 }
@@ -1566,14 +1564,12 @@ ShortlistStage ScoutingSystem::automaticStage(PlayerID player_id) const
 
 bool ScoutingSystem::decideShortlisted(PlayerID player_id, ShortlistStage stage)
 {
-  if (stage != ShortlistStage::New && stage != ShortlistStage::Target &&
-      stage != ShortlistStage::Passed)
-    return false;
+  using enum ShortlistStage;
+  if (stage != New && stage != Target && stage != Passed) return false;
   const auto found =
       std::ranges::find(state.shortlist, player_id, &ShortlistEntry::player_id);
   if (found == state.shortlist.end()) return false;
-  found->stage =
-      stage == ShortlistStage::New ? automaticStage(player_id) : stage;
+  found->stage = stage == New ? automaticStage(player_id) : stage;
   return true;
 }
 
@@ -1839,19 +1835,16 @@ std::vector<TargetCountry> ScoutingSystem::targetCountries(
       }
       break;
     case Competition:
-      if (competition_provider)
+      if (!competition_provider) break;
+      // Countries count once each, however many clubs they send.
+      for (const TeamID team_id :
+           competition_provider(static_cast<LeagueID>(target_id)))
       {
-        // Countries count once each, however many clubs they send.
-        for (const TeamID team_id :
-             competition_provider(static_cast<LeagueID>(target_id)))
-        {
-          if (const auto team = gamedata->getTeam(team_id))
-            countries.push_back(countryOf(team->get().getLeagueId()));
-        }
-        std::ranges::sort(countries);
-        const auto repeated = std::ranges::unique(countries);
-        countries.erase(repeated.begin(), repeated.end());
+        if (const auto team = gamedata->getTeam(team_id))
+          countries.push_back(countryOf(team->get().getLeagueId()));
       }
+      std::ranges::sort(countries);
+      countries.erase(std::ranges::unique(countries).begin(), countries.end());
       break;
     case FreeAgents:
       break;

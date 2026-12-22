@@ -76,7 +76,8 @@ class HabitSet
 
   static constexpr PlayerHabit opposite(PlayerHabit habit)
   {
-    return static_cast<PlayerHabit>(std::to_underlying(habit) ^ 1U);
+    const auto index = static_cast<unsigned>(std::to_underlying(habit));
+    return static_cast<PlayerHabit>(index ^ 1U);
   }
 
   constexpr bool has(PlayerHabit habit) const

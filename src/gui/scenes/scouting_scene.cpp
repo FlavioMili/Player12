@@ -194,21 +194,31 @@ constexpr float STAGE_FILTER_WIDTH = 190.0f;
 ImVec4 stageColor(ShortlistStage stage)
 {
   const Theme::Palette& palette = Theme::palette();
+  using enum ShortlistStage;
   switch (stage)
   {
-    case ShortlistStage::Scouting:
+    case Scouting:
       return palette.warning;
-    case ShortlistStage::Assessed:
+    case Assessed:
       return palette.info;
-    case ShortlistStage::Target:
+    case Target:
       return palette.positive;
-    case ShortlistStage::Passed:
+    case Passed:
       return palette.negative;
-    case ShortlistStage::New:
-    case ShortlistStage::COUNT:
+    case New:
+    case COUNT:
       break;
   }
   return palette.accent;
+}
+
+/** A badge naming that the player has traits, listed on hover. */
+void traitsBadge(const std::string& traits)
+{
+  if (traits.empty()) return;
+  UI::badge(LOC("PROFILE_TRAITS"), Theme::palette().info);
+  if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", traits.c_str());
+  ImGui::SameLine();
 }
 
 void labelled(const char* label)
@@ -683,13 +693,7 @@ void ScoutingScene::renderReports()
       reason(report.fits_need, "SCOUTING_REASON_FITS_SHORT");
       reason(report.affordable, "SCOUTING_REASON_AFFORDABLE_SHORT");
       reason(report.available, "SCOUTING_REASON_AVAILABLE_SHORT");
-      if (!line.traits_text.empty())
-      {
-        UI::badge(LOC("PROFILE_TRAITS"), palette.info);
-        if (ImGui::IsItemHovered())
-          ImGui::SetTooltip("%s", line.traits_text.c_str());
-        ImGui::SameLine();
-      }
+      traitsBadge(line.traits_text);
       ImGui::NewLine();
     }
   }
@@ -896,9 +900,9 @@ void ScoutingScene::renderShortlistWorkflow()
   UI::sameLineIfFits(UI::buttonWidth(scoutAll));
   if (UI::primaryButton(scoutAll))
   {
-    const GameController::ShortlistScouting result =
-        controller.scoutShortlist(static_cast<uint16_t>(send_days));
-    if (result.sent > 0)
+    if (const GameController::ShortlistScouting result =
+            controller.scoutShortlist(static_cast<uint16_t>(send_days));
+        result.sent > 0)
       showToast(formatLocalized(
           "SCOUTING_SHORTLIST_SENT",
           {std::to_string(result.sent), std::to_string(result.waiting)}));

@@ -189,6 +189,23 @@ const Row* staffLine(const Row& row, UI::ColumnMask mask, bool market,
   ImGui::PopID();
   return selected == row.id ? &row : nullptr;
 }
+/** The coach picker of an area: the pick of this frame, 0 for automatic. */
+std::optional<StaffID> leadCombo(
+    const std::string& preview, StaffID current,
+    const std::vector<std::pair<StaffID, std::string>>& coaches)
+{
+  std::optional<StaffID> chosen;
+  if (!ImGui::BeginCombo("##lead", preview.c_str())) return chosen;
+  if (ImGui::Selectable(LOC("STAFF_LEAD_AUTOMATIC"), current == 0)) chosen = 0;
+  for (const auto& [id, label] : coaches)
+  {
+    ImGui::PushID(static_cast<int>(id));
+    if (ImGui::Selectable(label.c_str(), id == current)) chosen = id;
+    ImGui::PopID();
+  }
+  ImGui::EndCombo();
+  return chosen;
+}
 }  // namespace
 
 StaffScene::StaffScene(GUIView* parent) : ManagementScene(parent) {}
@@ -239,7 +256,7 @@ void StaffScene::refresh()
 
   // Who covers each area (the coach in charge, else the best specialist,
   // else the assistant).
-  const auto holder = [&](StaffRole role) -> std::string
+  const auto areaLead = [&controller](StaffRole role) -> const StaffMember*
   {
     for (std::size_t i = 0; i < COACHING_AREA_COUNT; ++i)
     {
@@ -248,8 +265,13 @@ void StaffScene::refresh()
           StaffCareers::naturalRole(area) != role)
         continue;
       if (const StaffMember* lead = controller.getCoachingLead(area))
-        return lead->name();
+        return lead;
     }
+    return nullptr;
+  };
+  const auto holder = [&](StaffRole role) -> std::string
+  {
+    if (const StaffMember* lead = areaLead(role)) return lead->name();
     for (const StaffMember* member : staff)
     {
       if (member->role == role) return member->name();
@@ -597,20 +619,11 @@ void StaffScene::renderLeads(float width)
     ImGui::SameLine(keyWidth);
     ImGui::SetNextItemWidth(std::min(LEAD_COMBO_MAX_WIDTH * Theme::scale(),
                                      ImGui::GetContentRegionAvail().x));
-    if (ImGui::BeginCombo("##lead", choice.label.c_str()))
-    {
-      if (ImGui::Selectable(LOC("STAFF_LEAD_AUTOMATIC"), choice.current == 0))
-        pending = {.kind = PendingAction::Kind::LEAD, .area = choice.area};
-      for (const auto& [id, label] : choice.coaches)
-      {
-        ImGui::PushID(static_cast<int>(id));
-        if (ImGui::Selectable(label.c_str(), id == choice.current))
-          pending = {
-              .kind = PendingAction::Kind::LEAD, .id = id, .area = choice.area};
-        ImGui::PopID();
-      }
-      ImGui::EndCombo();
-    }
+    if (const std::optional<StaffID> chosen =
+            leadCombo(choice.label, choice.current, choice.coaches))
+      pending = {.kind = PendingAction::Kind::LEAD,
+                 .id = *chosen,
+                 .area = choice.area};
     ImGui::PopID();
   }
   UI::endCard();
@@ -846,9 +859,9 @@ void StaffScene::renderFilters()
 {
   const Theme::Palette& palette = Theme::palette();
   bool filters_changed = false;
-  const std::array<const char*, 2> sources = {LOC("STAFF_SOURCE_AVAILABLE"),
-                                              LOC("STAFF_SOURCE_CLUBS")};
-  if (UI::segmented("##source", market_source, sources))
+  if (const std::array<const char*, 2> sources = {LOC("STAFF_SOURCE_AVAILABLE"),
+                                                  LOC("STAFF_SOURCE_CLUBS")};
+      UI::segmented("##source", market_source, sources))
   {
     selected = 0;
     talk_answer.clear();

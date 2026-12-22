@@ -407,7 +407,7 @@ void signTrialists(GameController& controller, Inbox& inbox, TeamID club_id,
   std::string names;
   for (const std::string& name : signed_names)
     names += (names.empty() ? "" : ", ") + name;
-  std::vector<std::string> args = {std::to_string(signed_names.size()), names};
+  std::vector args = {std::to_string(signed_names.size()), names};
   const char* body = delegateText(
       controller.getNamedDutyHolder(Duty::YouthContracts),
       "INBOX_DELEGATE_YOUTH_BODY", "INBOX_DELEGATE_YOUTH_NAMED_BODY", args);

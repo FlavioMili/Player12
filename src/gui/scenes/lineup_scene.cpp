@@ -185,13 +185,14 @@ LineupScene::LineupScene(GUIView* parent, PlayerID focusPlayer)
 
 const char* LineupScene::unavailabilityKey(Unavailability reason)
 {
+  using enum Unavailability;
   switch (reason)
   {
-    case Unavailability::INJURED:
+    case INJURED:
       return "ROSTER_BADGE_INJURED";
-    case Unavailability::SUSPENDED:
+    case SUSPENDED:
       return "ROSTER_BADGE_SUSPENDED";
-    case Unavailability::UNREGISTERED:
+    case UNREGISTERED:
       return "ROSTER_BADGE_UNREGISTERED";
   }
   return "ROSTER_BADGE_SUSPENDED";

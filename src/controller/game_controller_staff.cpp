@@ -229,9 +229,11 @@ GameController::ShortlistScouting GameController::scoutShortlist(uint16_t days)
         });
     if (open && !watched) targets.push_back(entry.player_id);
   }
-  for (const ScoutSummary& scout : getScoutSummaries())
+  const std::vector<ScoutSummary> scouts = getScoutSummaries();
+  for (auto scout_it = scouts.begin();
+       scout_it != scouts.end() && !targets.empty(); ++scout_it)
   {
-    if (targets.empty()) break;
+    const ScoutSummary& scout = *scout_it;
     if (scout.status == ScoutStatus::OnAssignment) continue;
     const auto best = std::ranges::max_element(
         targets, {},
@@ -241,9 +243,9 @@ GameController::ShortlistScouting GameController::scoutShortlist(uint16_t days)
                                        ScoutTargetKind::Player, player_id)
               .multiplier;
         });
-    const ScoutAssignError error = startScoutAssignment(
-        scout.profile.id, ScoutTargetKind::Player, *best, days);
-    if (error != ScoutAssignError::None)
+    if (const ScoutAssignError error = startScoutAssignment(
+            scout.profile.id, ScoutTargetKind::Player, *best, days);
+        error != ScoutAssignError::None)
     {
       result.error = error;
       break;

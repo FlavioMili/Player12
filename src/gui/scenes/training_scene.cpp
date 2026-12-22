@@ -261,6 +261,17 @@ void renderTeachingCell(const auto& row, const auto& openDialog)
     ImGui::SetTooltip("%s", row.teaching.empty() ? LOC("SKILL_BUTTON_HELP")
                                                  : row.teaching_help.c_str());
 }
+/** Progress of a running teaching programme, if any. */
+template <class Row>
+void fillTeaching(Row& row, const Player& player)
+{
+  const SkillTraining& training = player.getSkillset().training;
+  if (!training.active()) return;
+  row.teaching = std::format("{:.0f}%", training.progress * 100.0f);
+  row.teaching_help =
+      std::format("{}: {}", LOC(HabitModel::kindKey(training.kind)),
+                  HabitModel::targetName(training.kind, training.target));
+}
 }  // namespace
 
 TrainingScene::TrainingScene(GUIView* parent) : ManagementScene(parent) {}
@@ -318,14 +329,7 @@ void TrainingScene::refresh()
       ++fit;
       if (row.risk == WorkloadRisk::High) ++at_risk;
     }
-    if (const SkillTraining& training = player.getSkillset().training;
-        training.active())
-    {
-      row.teaching = std::format("{:.0f}%", training.progress * 100.0f);
-      row.teaching_help =
-          std::format("{}: {}", LOC(HabitModel::kindKey(training.kind)),
-                      HabitModel::targetName(training.kind, training.target));
-    }
+    fillTeaching(row, player);
     rows.push_back(std::move(row));
   }
   average_condition =
@@ -692,6 +696,25 @@ void TrainingScene::renderPlayers()
   }
   std::array<UI::Column, COLUMN_COUNT> columns = playerColumns();
   for (UI::Column& column : columns) column.label = LOC(column.label);
+  const auto renderRow = [&](PlayerRow& row, UI::ColumnMask mask)
+  {
+    ImGui::PushID(static_cast<int>(row.id));
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    if (UI::link(row.name.c_str(), "##player"))
+      Navigation::openPlayer(guiView, row.id);
+    renderStatusCells(row, mask, palette);
+    ImGui::TableNextColumn();
+    if (enumCombo("##focus", row.focus, TRAINING_FOCUS_COUNT,
+                  TrainingModel::focusKey, -FLT_MIN) &&
+        controller.setPlayerTrainingFocus(row.id, row.focus))
+      showToast(LOC("TRAINING_FOCUS_TOAST"));
+    // Teaching a position or a trait: a dialog, with the progress of a
+    // running programme on its button.
+    renderTeachingCell(row, [this](PlayerID id) { skill_dialog.open(id); });
+    ImGui::PopID();
+  };
   // No inner scrolling: the table grows and the page scrolls (the clipper
   // still skips rows outside the page viewport).
   if (const UI::ColumnMask mask =
@@ -711,23 +734,7 @@ void TrainingScene::renderPlayers()
       for (int index = clipper.DisplayStart; index < clipper.DisplayEnd;
            ++index)
       {
-        PlayerRow& row = rows[static_cast<std::size_t>(index)];
-        ImGui::PushID(static_cast<int>(row.id));
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        if (UI::link(row.name.c_str(), "##player"))
-          Navigation::openPlayer(guiView, row.id);
-        renderStatusCells(row, mask, palette);
-        ImGui::TableNextColumn();
-        if (enumCombo("##focus", row.focus, TRAINING_FOCUS_COUNT,
-                      TrainingModel::focusKey, -FLT_MIN) &&
-            controller.setPlayerTrainingFocus(row.id, row.focus))
-          showToast(LOC("TRAINING_FOCUS_TOAST"));
-        // Teaching a position or a trait: a dialog, with the progress of a
-        // running programme on its button.
-        renderTeachingCell(row, [this](PlayerID id) { skill_dialog.open(id); });
-        ImGui::PopID();
+        renderRow(rows[static_cast<std::size_t>(index)], mask);
       }
     }
     ImGui::EndTable();

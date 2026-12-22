@@ -140,6 +140,36 @@ void collectSquad(const GameData& gamedata, const Team& team,
     }
   }
 }
+/** The table order of a league, leader first. */
+std::vector<TeamID> standingOrder(CompetitionManager& competitions,
+                                  Calendar& calendar, LeagueID league_id)
+{
+  std::vector<TeamID> order;
+  for (const StandingRow& row : competitions.getStandings(calendar, league_id))
+    order.push_back(row.team_id);
+  return order;
+}
+
+/** The clubs entered in a continental competition. */
+std::vector<TeamID> continentalClubs(CompetitionManager& competitions,
+                                     LeagueID competition_id)
+{
+  std::vector<TeamID> clubs;
+  for (const auto& season : competitions.getContinental().getSeasons())
+  {
+    if (season.competition_id != competition_id) continue;
+    for (const auto& entrant : season.entrants)
+      clubs.push_back(entrant.team_id);
+  }
+  return clubs;
+}
+
+/** The final position of a club, 0 when it is in no table. */
+int positionIn(const std::unordered_map<TeamID, int>& positions, TeamID team_id)
+{
+  const auto found = positions.find(team_id);
+  return found == positions.end() ? 0 : found->second;
+}
 }  // namespace
 
 Game::Game(std::shared_ptr<GameData> gd,
@@ -191,13 +221,7 @@ Game::Game(std::shared_ptr<GameData> gd,
       { return international.injuryRiskMultiplier(player_id, date); });
   world.setStandingsProvider(
       [this](LeagueID league_id)
-      {
-        std::vector<TeamID> order;
-        for (const StandingRow& row :
-             competitions.getStandings(calendar, league_id))
-          order.push_back(row.team_id);
-        return order;
-      });
+      { return standingOrder(competitions, calendar, league_id); });
   world.setLoanCheck([this](PlayerID player_id)
                      { return transfers.findLoan(player_id) != nullptr; });
   world.setSeasonHistoryProvider(
@@ -216,16 +240,7 @@ Game::Game(std::shared_ptr<GameData> gd,
       { return transfers.spendableBudget(team_id, currentDate); });
   world.getScouting().setCompetitionProvider(
       [this](LeagueID competition_id)
-      {
-        std::vector<TeamID> clubs;
-        for (const auto& season : competitions.getContinental().getSeasons())
-        {
-          if (season.competition_id != competition_id) continue;
-          for (const auto& entrant : season.entrants)
-            clubs.push_back(entrant.team_id);
-        }
-        return clubs;
-      });
+      { return continentalClubs(competitions, competition_id); });
   world.setFixtureOutlookProvider(
       [this](const GameDateValue& date, TrainingSystem::FixtureOutlook& outlook)
       {
@@ -690,7 +705,7 @@ std::optional<Lineup> Game::registeredLineup(TeamID team_id,
   Lineup lineup = selected;
   MatchdaySquad::replaceIneligible(
       lineup, squad,
-      [&](const Player& player)
+      [&eligible, keeper](const Player& player)
       {
         return eligible(player) ||
                (!keeper && player.getRole() == PlayerRole::GK &&
@@ -847,12 +862,8 @@ void Game::endSeason()
   beginSeasonReview(final_tables, start_year);
   // The boards call in the promises before they judge the season.
   board_requests.onSeasonEnd(
-      boardAccess(), start_year,
-      [&final_positions](TeamID team_id)
-      {
-        const auto found = final_positions.find(team_id);
-        return found == final_positions.end() ? 0 : found->second;
-      },
+      boardAccess(), start_year, [&final_positions](TeamID team_id)
+      { return positionIn(final_positions, team_id); },
       [this](TeamID team_id) { return youngRegulars(team_id); });
   competitions.closeSeason(calendar, current_season, start_year);
   std::vector<SeasonHistoryEntry> finished;
@@ -875,13 +886,9 @@ void Game::endSeason()
   }
   if (const bool contract_ran_out = career.onSeasonEnd(
           currentDate, managed_team_id, managing ? board.expected_position : 0,
-          confidence,
-          [&final_positions](TeamID team_id)
-          {
-            const auto found = final_positions.find(team_id);
-            return found == final_positions.end() ? 0 : found->second;
-          },
-          finished, world.getInbox());
+          confidence, [&final_positions](TeamID team_id)
+          { return positionIn(final_positions, team_id); }, finished,
+          world.getInbox());
       contract_ran_out)
     leaveManagedTeam(DepartureReason::ContractExpired);
   else if (sacked)

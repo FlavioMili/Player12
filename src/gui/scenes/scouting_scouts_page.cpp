@@ -19,6 +19,7 @@
 #include <format>
 #include <map>
 #include <memory>
+#include <string_view>
 #include <utility>
 
 #include "controller/game_controller.h"
@@ -633,7 +634,7 @@ ScoutBrief ScoutingScene::sendBrief() const
 std::string ScoutingScene::briefText(const ScoutBrief& brief)
 {
   std::string text;
-  const auto append = [&text](const std::string& part)
+  const auto append = [&text](std::string_view part)
   {
     if (!text.empty()) text += " · ";
     text += part;

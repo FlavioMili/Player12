@@ -411,8 +411,8 @@ void checkRegistration(const Context& context)
     if (Json::integer(*rules, key) > places)
     {
       context.add(Severity::Error, IssueCode::OutOfRange,
-                  std::string("registration.") + key,
-                  "0-" + std::to_string(places));
+                  std::format("registration.{}", key),
+                  std::format("0-{}", places));
     }
   }
   const json* peoples = Json::field(*rules, "local_nationalities");

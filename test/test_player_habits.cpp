@@ -50,13 +50,17 @@ int uniqueSlot() { return 5'000'000 + getpid() % 100'000 * 10; }
 Player makePlayer(PlayerID id, PlayerRole role, int age = 25,
                   TeamID team_id = 1)
 {
-  const std::map<std::string, float> stats = {
-      {"Pace", 70.0f},      {"Shooting", 70.0f},  {"Passing", 70.0f},
-      {"Dribbling", 70.0f}, {"Defending", 70.0f}, {"Physicality", 70.0f},
-      {"Stamina", 70.0f},   {"Vision", 70.0f},    {"Goalkeeping", 70.0f}};
   return Player(id, team_id, "First", std::to_string(id), role, Language::EN,
                 100'000, 0, static_cast<std::uint8_t>(age), 3, 180, Foot::Right,
-                stats);
+                {{"Pace", 70.0f},
+                 {"Shooting", 70.0f},
+                 {"Passing", 70.0f},
+                 {"Dribbling", 70.0f},
+                 {"Defending", 70.0f},
+                 {"Physicality", 70.0f},
+                 {"Stamina", 70.0f},
+                 {"Vision", 70.0f},
+                 {"Goalkeeping", 70.0f}});
 }
 
 void setProfessionalism(Player& player, std::uint8_t value)
@@ -268,18 +272,18 @@ TEST(PlayerHabits, ScoutsReportHabitsAsTheyLearnMore)
 
 TEST(PlayerHabits, TaughtPositionRaisesTheSlotRating)
 {
+  using enum PlayerRole;
   const StatsConfig config = matchConfig();
-  Player player = makePlayer(1, PlayerRole::CM);
-  const float before = MatchdaySquad::slotScore(player, PlayerRole::RB, config);
+  Player player = makePlayer(1, CM);
+  const float before = MatchdaySquad::slotScore(player, RB, config);
   auto& familiarity = player.mutableSkillset().familiarity;
-  familiarity[id(PlayerRole::RB)] = 50.0f;
-  const float halfway =
-      MatchdaySquad::slotScore(player, PlayerRole::RB, config);
-  familiarity[id(PlayerRole::RB)] = PlayerSkillset::FULL_FAMILIARITY;
+  familiarity[id(RB)] = 50.0f;
+  const float halfway = MatchdaySquad::slotScore(player, RB, config);
+  familiarity[id(RB)] = PlayerSkillset::FULL_FAMILIARITY;
   EXPECT_GT(halfway, before);
-  EXPECT_FLOAT_EQ(MatchdaySquad::slotScore(player, PlayerRole::RB, config),
-                  MatchdaySquad::slotScore(player, PlayerRole::CM, config));
-  EXPECT_TRUE(player.getSkillset().knows(PlayerRole::RB));
+  EXPECT_FLOAT_EQ(MatchdaySquad::slotScore(player, RB, config),
+                  MatchdaySquad::slotScore(player, CM, config));
+  EXPECT_TRUE(player.getSkillset().knows(RB));
 }
 
 TEST(PlayerHabits, EffectsAreBoundedAndNoneWithoutHabits)
@@ -431,7 +435,7 @@ TEST(PlayerHabits, CareerTeachesSavesAndRestores)
   // The position is learnt in the end; the habit sticks or does not.
   bool learnt = false;
   bool finished = false;
-  for (int week = 5; week < 120 && !(learnt && finished); ++week)
+  for (int week = 5; week < 120; ++week)
   {
     for (const SkillTrainingEvent& event :
          SkillTrainingSystem::onWeek(data, DAY + week * 7, managed))
@@ -443,6 +447,7 @@ TEST(PlayerHabits, CareerTeachesSavesAndRestores)
                 data.getPlayers().at(pupil).getSkillset().habits.has(
                     PlayerHabit::TriesKillerBalls));
     }
+    if (learnt && finished) break;
   }
   EXPECT_TRUE(learnt);
   EXPECT_TRUE(finished);

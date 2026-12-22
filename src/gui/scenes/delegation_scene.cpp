@@ -107,10 +107,10 @@ void DelegationScene::renderHolder(Duty duty, float width)
                        StaffCareers::dutySkill(member, duty));
   };
   ImGui::SetNextItemWidth(std::min(width, HOLDER_WIDTH * Theme::scale()));
-  const std::string current =
-      named != nullptr ? label(*named)
-                       : std::string(LOC("DELEGATION_HOLDER_DEFAULT"));
-  if (ImGui::BeginCombo("##holder", current.c_str()))
+  if (const std::string current =
+          named != nullptr ? label(*named)
+                           : std::string(LOC("DELEGATION_HOLDER_DEFAULT"));
+      ImGui::BeginCombo("##holder", current.c_str()))
   {
     std::optional<StaffID> chosen;
     if (ImGui::Selectable(LOC("DELEGATION_HOLDER_DEFAULT"), named == nullptr))
