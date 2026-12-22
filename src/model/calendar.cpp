@@ -1115,7 +1115,7 @@ void assignRound(const Pairings& pairs, std::vector<RoundDay>& days,
   // Most constrained matches pick first; otherwise a seeded order.
   std::vector<size_t> order(pairs.size());
   std::iota(order.begin(), order.end(), size_t{0});
-  std::mt19937 day_rng(seed);
+  std::mt19937 day_rng(seed);                          // NOSONAR: seeded
   PortableRandom::shuffle(day_rng, std::span(order));  // NOSONAR: seeded
   std::vector<size_t> options(pairs.size(), 0);
   for (size_t pair = 0; pair < pairs.size(); ++pair)
