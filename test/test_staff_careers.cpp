@@ -441,8 +441,8 @@ TEST(StaffCareersTest, OlderSavesGetDefaults)
                          "ALTER TABLE Staff DROP COLUMN talk_day; "
                          "ALTER TABLE ScoutShortlist DROP COLUMN stage; "
                          "ALTER TABLE ScoutAssignments DROP COLUMN brief_role; "
-                         "DELETE FROM schema_migrations WHERE number >= 19; "
-                         "UPDATE save_meta SET schema_version = 18;",
+                         "DELETE FROM schema_migrations WHERE number >= 17; "
+                         "UPDATE save_meta SET schema_version = 16;",
                          nullptr, nullptr, nullptr),
             SQLITE_OK);
   sqlite3_close(db);

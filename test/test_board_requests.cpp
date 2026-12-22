@@ -220,10 +220,10 @@ TEST(BoardRequestFlow, ConditionsBecomePromisesThatMoveTrust)
   }
   const BoardRequests fresh = desk;
   BoardRequestRecord record;
-  for (float confidence = 5.0f; confidence < 100.0f; confidence += 5.0f)
+  for (int confidence_pct = 5; confidence_pct < 100; confidence_pct += 5)
   {
     desk = fresh;
-    setConfidence(game, confidence);
+    setConfidence(game, static_cast<float>(confidence_pct));
     record = desk.submit(game.boardAccess(), kind, 0);
     if (record.verdict != BoardVerdict::Refused) break;
   }
