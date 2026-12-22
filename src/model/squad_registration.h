@@ -199,19 +199,19 @@ enum class RegistrationPhase : std::uint8_t
 struct RegistrationList
 {
   /** Flags of a player on record (persisted). */
-  enum Flag : std::uint8_t
-  {
-    REGISTERED = 1, /*!< On the list. */
-    BASE = 2,       /*!< On the list submitted before the season. */
-    LEFT_OUT = 4,   /*!< At the club at a deadline without a place. */
-    NOTIFIED = 8    /*!< The manager was told he has no place. */
-  };
+  static constexpr std::byte REGISTERED{1}; /*!< On the list. */
+  /** On the list submitted before the season. */
+  static constexpr std::byte BASE{2};
+  /** At the club at a deadline without a place. */
+  static constexpr std::byte LEFT_OUT{4};
+  /** The manager was told he has no place. */
+  static constexpr std::byte NOTIFIED{8};
 
   RegistrationPhase phase = RegistrationPhase::Open;
   bool touched = false; /*!< The manager edited it this season. */
-  std::map<PlayerID, std::uint8_t> players;
+  std::map<PlayerID, std::byte> players;
 
-  [[nodiscard]] bool has(PlayerID player, std::uint8_t flag) const;
+  [[nodiscard]] bool has(PlayerID player, std::byte flag) const;
 
   bool operator==(const RegistrationList&) const = default;
 };
@@ -356,13 +356,18 @@ class SquadRegistration
   /** Submits lists whose deadline has passed. */
   void closeWindows(const GameDateValue& date, TeamID managed_team_id,
                     Inbox* inbox);
+  /** Submits one list and moves it to the phase @p next. */
+  void submit(const ListKey& key, RegistrationList& list,
+              RegistrationPhase next, bool managed);
   /** Replaces the registered names by @p names. */
   static void apply(RegistrationList& list, const std::vector<PlayerID>& names,
                     bool base);
   /** Gives empty places to players who joined after a deadline; @p winter
    * while the mid-season window is open. True when somebody got one. */
-  bool fillEmptyPlaces(const ListKey& key, RegistrationList& list, bool winter);
-  void remind(const GameDateValue& date, TeamID managed_team_id, Inbox& inbox);
+  bool fillEmptyPlaces(const ListKey& key, RegistrationList& list,
+                       bool winter) const;
+  void remind(const GameDateValue& date, TeamID managed_team_id,
+              Inbox& inbox) const;
   void announceNewcomers(const ListKey& key, RegistrationList& list,
                          const GameDateValue& date, Inbox& inbox);
   void postSubmitted(const ListKey& key, const RegistrationList& list,

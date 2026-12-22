@@ -1793,6 +1793,22 @@ void ManagerCareer::monthlyAiReviews(
   }
 }
 
+namespace
+{
+/** The most reputable club with a vacancy that would fit, if any. */
+TeamID bestFit(const auto& vacancies, const auto& fits,
+               const auto& reputation_of)
+{
+  TeamID pick = FREE_AGENTS_TEAM_ID;
+  for (const auto& vacancy : vacancies)
+    if (fits(vacancy.team_id) &&
+        (pick == FREE_AGENTS_TEAM_ID ||
+         reputation_of(vacancy.team_id) > reputation_of(pick)))
+      pick = vacancy.team_id;
+  return pick;
+}
+}  // namespace
+
 void ManagerCareer::monthlyManagerReview(
     const GameDateValue& date, TeamID managed_team_id, float board_confidence,
     int board_expected_position, const PositionProvider& positions,
@@ -1820,15 +1836,15 @@ void ManagerCareer::monthlyManagerReview(
   // more so once his contract runs down.
   const bool overachieving =
       board_confidence >= 70.0f && position <= target - 2;
-  const bool valued =
-      board_confidence >= VALUED_CONFIDENCE && position <= target;
-  if (!overachieving && !valued) return;
+  if (const bool valued =
+          board_confidence >= VALUED_CONFIDENCE && position <= target;
+      !overachieving && !valued)
+    return;
   double chance = overachieving ? APPROACH_OVERACHIEVING : APPROACH_VALUED;
   if (daysBetween(date, profile.contract.expires) < 365)
     chance += APPROACH_FINAL_YEAR;
   if (uniform(*gamedata, dayOrdinal(date), 0x504F'4143ULL) >= chance) return;
   const std::uint8_t own = clubReputation(managed_team_id);
-  TeamID pick = FREE_AGENTS_TEAM_ID;
   const float reach = overachieving ? 20.0f : 10.0f;
   const auto fits = [this, own, reach](TeamID team_id)
   {
@@ -1836,11 +1852,8 @@ void ManagerCareer::monthlyManagerReview(
     return reputation > own + 3 && !findOfferFrom(team_id) &&
            static_cast<float>(reputation) <= profile.reputation + reach;
   };
-  for (const Vacancy& vacancy : vacancies)
-    if (fits(vacancy.team_id) &&
-        (pick == FREE_AGENTS_TEAM_ID ||
-         clubReputation(vacancy.team_id) > clubReputation(pick)))
-      pick = vacancy.team_id;
+  TeamID pick = bestFit(vacancies, fits, [this](TeamID team_id)
+                        { return clubReputation(team_id); });
   if (pick == FREE_AGENTS_TEAM_ID && overachieving)
   {
     // A club whose board has lost faith in its manager makes the change.
@@ -1871,15 +1884,16 @@ void addResult(ManagerStint& stint, int own, int other)
   else
     ++stint.lost;
 }
+
+float matchPoints(int own, int other)
+{
+  if (own > other) return 3.0f;
+  return own == other ? 1.0f : 0.0f;
+}
 }  // namespace
 
 void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
 {
-  const auto points = [](int own, int other)
-  {
-    if (own > other) return 3.0f;
-    return own == other ? 1.0f : 0.0f;
-  };
   const auto updateManagedResult = [this, &match](TeamID team_id, int own,
                                                   int other, float earned,
                                                   float expected)
@@ -1904,23 +1918,22 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
   const auto updateAiResult =
       [this, &match](TeamID team_id, float earned, float expected)
   {
-    for (AiManager& manager : managers)
-    {
-      if (manager.team_id != team_id) continue;
-      if (earned > 1.0f) ++manager.contract.terms.unpaid_wins;
-      if (!match.league_match) break;
-      manager.confidence =
-          updateConfidence(manager.confidence, manager.form, earned, expected);
-      manager.reputation = std::clamp(
-          manager.reputation + 0.03f * (earned - expected), 1.0f, 99.0f);
-      ++manager.matches;
-      break;
-    }
+    const auto found =
+        std::ranges::find(managers, team_id, &AiManager::team_id);
+    if (found == managers.end()) return;
+    AiManager& manager = *found;
+    if (earned > 1.0f) ++manager.contract.terms.unpaid_wins;
+    if (!match.league_match) return;
+    manager.confidence =
+        updateConfidence(manager.confidence, manager.form, earned, expected);
+    manager.reputation = std::clamp(
+        manager.reputation + 0.03f * (earned - expected), 1.0f, 99.0f);
+    ++manager.matches;
   };
-  const auto apply = [&points, &updateManagedResult, &updateAiResult](
+  const auto apply = [&updateManagedResult, &updateAiResult](
                          TeamID team_id, int own, int other, float expected)
   {
-    const float earned = points(own, other);
+    const float earned = matchPoints(own, other);
     if (updateManagedResult(team_id, own, other, earned, expected)) return;
     updateAiResult(team_id, earned, expected);
   };
@@ -2349,8 +2362,9 @@ void ManagerCareer::reviewRenewal(const GameDateValue& date,
       dayOrdinal(date) < renewal.next_talks_day ||
       board_confidence < ManagerContractModel::RENEWAL_OFFER_CONFIDENCE)
     return;
-  const int weeks = ManagerContractModel::weeksLeft(profile.contract, date);
-  if (weeks == 0 || weeks > RENEWAL_REVIEW_WEEKS) return;
+  if (const int weeks = ManagerContractModel::weeksLeft(profile.contract, date);
+      weeks == 0 || weeks > RENEWAL_REVIEW_WEEKS)
+    return;
   openRenewal(date, board_confidence, false);
   post(inbox, date,
        {InboxCategory::Board,

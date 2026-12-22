@@ -69,9 +69,7 @@ TeamID firstClubOf(const GameData& data, LeagueID league)
 struct Desk
 {
   explicit Desk(TeamID managed_team = 0)
-      : world(TestWorlds::defaultWorld()),
-        registration(world.data),
-        managed(managed_team)
+      : registration(world.data), managed(managed_team)
   {
     registration.setContinentalProvider([this](TeamID team)
                                         { return team == continental_club; });
@@ -87,7 +85,7 @@ struct Desk
         inbox.getMessages(), title, &InboxMessage::title_key));
   }
 
-  TestWorlds::World world;
+  TestWorlds::World world = TestWorlds::defaultWorld();
   Inbox inbox;
   SquadRegistration registration;
   TeamID managed;
@@ -100,7 +98,7 @@ void expectLegal(const SquadRegistration& registration, TeamID team,
   const RegistrationOverview view = registration.overview(team, scope, date);
   ASSERT_TRUE(view.available) << team;
   const RegistrationRules& rules = view.rules;
-  if (rules.foreign_limit)
+  if (rules.foreign_limit.has_value())
   {
     EXPECT_LE(view.used.foreign, *rules.foreign_limit) << team;
   }
@@ -112,6 +110,16 @@ void expectLegal(const SquadRegistration& registration, TeamID team,
   EXPECT_LE(view.used.total - view.used.club_trained,
             rules.squad_size - rules.club_trained_min)
       << team;
+}
+
+/** Players of a club who may take part in a league match. */
+int selectableFor(const Desk& desk, TeamID team)
+{
+  int selectable = 0;
+  for (const auto& player : desk.world.data->getPlayersForTeam(team))
+    if (desk.registration.mayPlay(player.get(), MatchType::LEAGUE))
+      ++selectable;
+  return selectable;
 }
 }  // namespace
 
@@ -272,11 +280,7 @@ TEST(SquadRegistration, EveryClubSubmitsALegalListAtTheDeadline)
       ASSERT_EQ(desk.registration.list(team, LEAGUE)->phase,
                 RegistrationPhase::Season);
       expectLegal(desk.registration, team, LEAGUE, AUTUMN);
-      int selectable = 0;
-      for (const auto& player : desk.world.data->getPlayersForTeam(team))
-        if (desk.registration.mayPlay(player.get(), MatchType::LEAGUE))
-          ++selectable;
-      EXPECT_GE(selectable, 11) << team;
+      EXPECT_GE(selectableFor(desk, team), 11) << team;
     }
   }
 }

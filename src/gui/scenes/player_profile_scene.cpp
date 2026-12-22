@@ -296,6 +296,37 @@ void appendTransfers(Lines& lines, const std::vector<TransferRecord>& history,
         teamName(record->to_team), transferKindKey(record->kind),
         record->fee > 0 ? Format::money(record->fee) : std::string("–"));
 }
+
+/** Taught positions; scouts only notice the ones he has mastered. */
+std::string taughtPositions(const PlayerSkillset& skills, bool scouted)
+{
+  std::string positions;
+  for (std::size_t index = 0; index < PlayerSkillset::ROLE_COUNT; ++index)
+  {
+    const auto role = static_cast<PlayerRole>(index);
+    const float taught = skills.familiarityWith(role);
+    if (taught <= 0.0f || (scouted && !skills.knows(role))) continue;
+    if (!positions.empty()) positions += ", ";
+    positions += RoleUtils::shortName(role);
+    if (!skills.knows(role)) positions += std::format(" ({:.0f}%)", taught);
+  }
+  return positions;
+}
+
+/** One line per habit: its name and what it does. */
+std::string habitHelp(const HabitSet& habits)
+{
+  std::string help;
+  for (std::size_t index = 0; index < PLAYER_HABIT_COUNT; ++index)
+  {
+    const auto habit = static_cast<PlayerHabit>(index);
+    if (!habits.has(habit)) continue;
+    if (!help.empty()) help += '\n';
+    help += std::format("{}: {}", LOC(HabitModel::nameKey(habit)),
+                        LOC(HabitModel::descriptionKey(habit)));
+  }
+  return help;
+}
 }  // namespace
 
 PlayerProfileScene::PlayerProfileScene(GUIView* parent, PlayerID playerId)
@@ -777,18 +808,8 @@ void PlayerProfileScene::renderSkills(const Player& current,
   const PlayerSkillset& skills = current.getSkillset();
   const bool judged = !scouted || static_cast<int>(knowledge) >=
                                       HabitModel::SOME_HABITS_KNOWLEDGE;
-  // Taught positions; scouts only notice the ones he has mastered.
-  std::string positions;
-  for (std::size_t index = 0; judged && index < PlayerSkillset::ROLE_COUNT;
-       ++index)
-  {
-    const auto role = static_cast<PlayerRole>(index);
-    const float taught = skills.familiarityWith(role);
-    if (taught <= 0.0f || (scouted && !skills.knows(role))) continue;
-    if (!positions.empty()) positions += ", ";
-    positions += RoleUtils::shortName(role);
-    if (!skills.knows(role)) positions += std::format(" ({:.0f}%)", taught);
-  }
+  const std::string positions =
+      judged ? taughtPositions(skills, scouted) : std::string();
   if (!positions.empty())
     keyValueWrapped(LOC("PROFILE_TAUGHT_POSITIONS"), positions.c_str(),
                     keyWidth);
@@ -802,18 +823,7 @@ void PlayerProfileScene::renderSkills(const Player& current,
     traits = LOC(judged ? "PROFILE_TRAITS_NONE" : "PROFILE_TRAITS_UNKNOWN");
   keyValueWrapped(LOC("PROFILE_TRAITS"), traits.c_str(), keyWidth);
   if (!habits.empty() && ImGui::IsItemHovered())
-  {
-    std::string help;
-    for (std::size_t index = 0; index < PLAYER_HABIT_COUNT; ++index)
-    {
-      const auto habit = static_cast<PlayerHabit>(index);
-      if (!habits.has(habit)) continue;
-      if (!help.empty()) help += '\n';
-      help += std::format("{}: {}", LOC(HabitModel::nameKey(habit)),
-                          LOC(HabitModel::descriptionKey(habit)));
-    }
-    ImGui::SetTooltip("%s", help.c_str());
-  }
+    ImGui::SetTooltip("%s", habitHelp(habits).c_str());
   if (!scouted && skills.training.active())
   {
     const std::string learning = std::format(

@@ -395,6 +395,15 @@ int aiRenewalYears(int age)
   if (age < 31) return 2;
   return 1;
 }
+const char* skillBodyKey(const SkillTrainingEvent& event)
+{
+  if (!event.success) return "INBOX_SKILL_FAILED_BODY";
+  if (event.kind == SkillTrainingKind::LearnPosition)
+    return "INBOX_SKILL_POSITION_BODY";
+  return event.kind == SkillTrainingKind::LearnHabit
+             ? "INBOX_SKILL_LEARNT_BODY"
+             : "INBOX_SKILL_UNLEARNT_BODY";
+}
 }  // namespace
 
 const char* squadRoleKey(SquadRole role)
@@ -784,19 +793,9 @@ void WorldSimulation::processWeekly(const GameDateValue& date,
     if (!player || managed_team_id == FREE_AGENTS_TEAM_ID ||
         player->get().getTeamId() != managed_team_id)
       continue;
-    const char* body = "INBOX_SKILL_FAILED_BODY";
-    if (event.success)
-    {
-      if (event.kind == SkillTrainingKind::LearnPosition)
-        body = "INBOX_SKILL_POSITION_BODY";
-      else
-        body = event.kind == SkillTrainingKind::LearnHabit
-                   ? "INBOX_SKILL_LEARNT_BODY"
-                   : "INBOX_SKILL_UNLEARNT_BODY";
-    }
     post(date, InboxCategory::General,
          event.success ? "INBOX_SKILL_DONE_TITLE" : "INBOX_SKILL_FAILED_TITLE",
-         body,
+         skillBodyKey(event),
          {player->get().getName(),
           HabitModel::targetArg(event.kind, event.target)},
          event.player_id, managed_team_id);

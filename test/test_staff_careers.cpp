@@ -90,7 +90,7 @@ void setAttribute(StaffMember& member, StaffAttribute attribute,
       value;
 }
 
-StaffRoster& rosterOf(GameController& controller)
+StaffRoster& rosterOf(const GameController& controller)
 {
   return controller.getGameData()->getStaff();
 }
@@ -348,7 +348,7 @@ TEST(StaffCareersTest, AiClubsMoveStaffDeterministically)
   for (std::uint8_t month = 8; month <= 12; ++month)
   {
     const GameDateValue date(2025, month, 1);
-    for (GameController* controller : {first.get(), second.get()})
+    for (const GameController* controller : {first.get(), second.get()})
       StaffCareers::onDayAdvanced(*controller->getGameData(), date, managed,
                                   inbox);
   }

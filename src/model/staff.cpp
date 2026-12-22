@@ -225,7 +225,8 @@ std::optional<float> ledQuality(std::span<const StaffMember* const> staff,
 float area(std::span<const StaffMember* const> staff, StaffRole specialist,
            CoachingArea coaching_area)
 {
-  if (const auto led = ledQuality(staff, coaching_area)) return *led;
+  if (const auto led = ledQuality(staff, coaching_area); led.has_value())
+    return *led;
   const Attr attribute = StaffCareers::attributeOf(coaching_area);
   const AreaScan specialists = scanCoaches(staff, specialist, coaching_area);
   const AreaScan assistant =
@@ -414,7 +415,7 @@ StaffEffects computeEffects(std::span<const StaffMember* const> staff)
   effects.coaching_goalkeeping =
       area(staff, GoalkeepingCoach, CoachingArea::Goalkeeping);
   effects.coaching_youth = area(staff, YouthCoach, CoachingArea::Youth);
-  if (!ledQuality(staff, CoachingArea::Youth))
+  if (!ledQuality(staff, CoachingArea::Youth).has_value())
     effects.coaching_youth =
         std::max(effects.coaching_youth,
                  0.9f * scan(staff, HeadOfYouth, Attr::YouthDevelopment).best);
@@ -424,7 +425,8 @@ StaffEffects computeEffects(std::span<const StaffMember* const> staff)
                 0.9f * scan(staff, AttackingCoach, Attr::Tactical).best,
                 0.9f * scan(staff, DefendingCoach, Attr::Tactical).best,
                 NO_STAFF_QUALITY});
-  if (const auto led = ledQuality(staff, CoachingArea::Tactics))
+  if (const auto led = ledQuality(staff, CoachingArea::Tactics);
+      led.has_value())
     effects.coaching_tactical = *led;
   // Nobody works on set pieces full time unless he is put in charge.
   effects.coaching_set_pieces = std::max(
@@ -433,7 +435,8 @@ StaffEffects computeEffects(std::span<const StaffMember* const> staff)
        0.8f *
            scanCoaches(staff, AssistantManager, CoachingArea::SetPieces).best,
        NO_STAFF_QUALITY});
-  if (const auto led = ledQuality(staff, CoachingArea::SetPieces))
+  if (const auto led = ledQuality(staff, CoachingArea::SetPieces);
+      led.has_value())
     effects.coaching_set_pieces = *led;
   effects.training_quality =
       (effects.coaching_fitness + effects.coaching_attacking +
@@ -498,6 +501,7 @@ float typicalLevel(std::uint8_t reputation) { return clubLevel(reputation); }
 
 void completeProfiles(GameData& gamedata)
 {
+  using enum StaffRole;
   constexpr auto SET_PIECES =
       static_cast<std::size_t>(std::to_underlying(Attr::SetPieces));
   StaffRoster& roster = gamedata.getStaff();
@@ -509,17 +513,18 @@ void completeProfiles(GameData& gamedata)
   if (incomplete.empty()) return;
   for (const StaffID id : incomplete)
   {
+    using enum StaffAttribute;
     StaffMember& member = *roster.find(id);
     WorldRng rng = WorldRng::stream(gamedata.getWorldSeed(), RngDomain::Staff,
                                     id, PROFILE_KEY_B);
-    const float level = (static_cast<float>(member.attribute(Attr::Attacking)) +
-                         static_cast<float>(member.attribute(Attr::Defending)) +
-                         static_cast<float>(member.attribute(Attr::Tactical))) /
+    const float level = (static_cast<float>(member.attribute(Attacking)) +
+                         static_cast<float>(member.attribute(Defending)) +
+                         static_cast<float>(member.attribute(Tactical))) /
                         3.0f;
     // Some outfield coaches are set-piece enthusiasts, most are not. [P]
-    const bool outfield_coach = member.role == StaffRole::AssistantManager ||
-                                member.role == StaffRole::AttackingCoach ||
-                                member.role == StaffRole::DefendingCoach;
+    const bool outfield_coach = member.role == AssistantManager ||
+                                member.role == AttackingCoach ||
+                                member.role == DefendingCoach;
     member.attributes[SET_PIECES] =
         clampAttribute(outfield_coach ? level + rng.normal(-2.0f, 13.0f)
                                       : level + rng.normal(-10.0f, 8.0f));

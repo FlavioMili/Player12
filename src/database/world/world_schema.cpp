@@ -125,7 +125,7 @@ void addRegistrationFields(std::vector<FieldSpec>& specs)
 
 std::vector<FieldSpec> confederationFields()
 {
-  std::vector<FieldSpec> specs = {
+  std::vector specs = {
       required(field("name", Text, "WORLD_FIELD_NAME", GENERAL, 1, 64)),
       field("nationalities", List, "WORLD_FIELD_NATIONALITIES", GENERAL),
       field("national_finals", Boolean, "WORLD_FIELD_NATIONAL_FINALS", GENERAL),
@@ -223,7 +223,7 @@ std::vector<FieldSpec> travelFields()
 
 std::vector<FieldSpec> leagueFields()
 {
-  std::vector<FieldSpec> specs = {
+  std::vector specs = {
       required(field("name", Text, "WORLD_FIELD_NAME", GENERAL, 1, 64)),
       reference("country_id", Kind::Country, "WORLD_FIELD_COUNTRY", GENERAL),
       reference("parent_league", Kind::League, "WORLD_FIELD_PARENT_LEAGUE",

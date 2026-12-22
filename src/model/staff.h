@@ -117,7 +117,8 @@ struct StaffMember
   bool leads(CoachingArea area) const
   {
     const auto bit = 1U << std::to_underlying(area);
-    return (lead_areas & bit) != 0U;
+    const unsigned areas = lead_areas;
+    return (areas & bit) != 0U;
   }
 
   /** Forgets the tasks and talks of the club he is leaving (or joining). */

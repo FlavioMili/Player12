@@ -110,6 +110,53 @@ void wrapped(const ImVec4& color, const std::string& text)
 }
 
 void gap() { ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale())); }
+
+std::string requestAbout(const GameController::BoardDeskView& desk,
+                         BoardRequestKind kind)
+{
+  std::string about = LOC(aboutKey(kind));
+  if (kind == BoardRequestKind::StaffBudget)
+    about += " " + formatLocalized("BOARD_REQ_STAFF_NOW",
+                                   {Format::money(desk.staff_wages),
+                                    Format::money(desk.staff_budget)});
+  return about;
+}
+
+const char* sizeKey(const BoardAsk& ask)
+{
+  if (ask.kind == BoardRequestKind::YouthInvestment)
+    return YOUTH_KEYS[std::min<std::size_t>(ask.size, 1)];
+  return SIZE_KEYS[std::min<std::size_t>(ask.size, 2)];
+}
+
+std::string requestDetail(const BoardAsk& ask)
+{
+  const std::string amount = amountText(ask.kind, ask.amount);
+  return ask.days > 0 ? formatLocalized("BOARD_REQ_DETAIL_WORKS",
+                                        {amount, Format::money(ask.cost),
+                                         BoardText::months(ask.days)})
+                      : formatLocalized("BOARD_REQ_DETAIL_BUDGET",
+                                        {amount, Format::money(ask.cost)});
+}
+
+std::string offerTerms(const BoardRequestRecord& record)
+{
+  if (record.promise == BoardPromiseKind::None)
+    return formatLocalized("BOARD_OFFER_LESS",
+                           {amountText(record.kind, record.asked)});
+  return formatLocalized(
+      "BOARD_OFFER_ONLY_IF",
+      {BoardText::promise(record.promise, record.promise_value)});
+}
+
+std::string promiseStateText(const BoardPromise& promise)
+{
+  if (promise.state == BoardPromiseState::Open)
+    return formatLocalized("BOARD_PROMISE_DUE",
+                           {std::format("{}/{:02}", promise.due_year,
+                                        (promise.due_year + 1) % 100)});
+  return LOC(BoardRequestModel::promiseStateKey(promise.state));
+}
 }  // namespace
 
 BoardRequestsScene::BoardRequestsScene(GUIView* parent)
@@ -120,7 +167,7 @@ BoardRequestsScene::BoardRequestsScene(GUIView* parent)
 void BoardRequestsScene::refresh()
 {
   using enum BoardRequestKind;
-  GameController& controller = guiView->getController();
+  const GameController& controller = guiView->getController();
   const GameController::BoardDeskView desk = controller.getBoardDesk();
   has_club = desk.has_club;
   trust = desk.trust.total();
@@ -158,27 +205,14 @@ void BoardRequestsScene::refresh()
       RequestLine line;
       line.kind = ask.kind;
       line.name = LOC(BoardRequestModel::kindKey(ask.kind));
-      line.about = LOC(aboutKey(ask.kind));
-      if (ask.kind == StaffBudget)
-        line.about += " " + formatLocalized("BOARD_REQ_STAFF_NOW",
-                                            {Format::money(desk.staff_wages),
-                                             Format::money(desk.staff_budget)});
+      line.about = requestAbout(desk, ask.kind);
       requests.push_back(std::move(line));
     }
     OptionLine line;
     line.size = ask.size;
     line.blocked = blocked;
-    if (ask.kind == YouthInvestment)
-      line.label = LOC(YOUTH_KEYS[std::min<std::size_t>(ask.size, 1)]);
-    else
-      line.label = LOC(SIZE_KEYS[std::min<std::size_t>(ask.size, 2)]);
-    const std::string amount = amountText(ask.kind, ask.amount);
-    line.detail = ask.days > 0
-                      ? formatLocalized("BOARD_REQ_DETAIL_WORKS",
-                                        {amount, Format::money(ask.cost),
-                                         BoardText::months(ask.days)})
-                      : formatLocalized("BOARD_REQ_DETAIL_BUDGET",
-                                        {amount, Format::money(ask.cost)});
+    line.label = LOC(sizeKey(ask));
+    line.detail = requestDetail(ask);
     requests.back().options.push_back(std::move(line));
   }
 
@@ -192,13 +226,7 @@ void BoardRequestsScene::refresh()
       line.title = formatLocalized(
           "BOARD_OFFER_TITLE", {name, amountText(record.kind, record.offered)});
       line.reason = LOC(BoardRequestModel::reasonKey(record.reason));
-      line.terms =
-          record.promise == BoardPromiseKind::None
-              ? formatLocalized("BOARD_OFFER_LESS",
-                                {amountText(record.kind, record.asked)})
-              : formatLocalized(
-                    "BOARD_OFFER_ONLY_IF",
-                    {BoardText::promise(record.promise, record.promise_value)});
+      line.terms = offerTerms(record);
       line.expires =
           formatLocalized("BOARD_OFFER_EXPIRES",
                           {Format::date(SeasonCalendar::addDays(
@@ -224,13 +252,7 @@ void BoardRequestsScene::refresh()
     PromiseLine line;
     line.value = promise.state;
     line.text = BoardText::promise(promise.kind, promise.value);
-    line.state =
-        promise.state == BoardPromiseState::Open
-            ? formatLocalized("BOARD_PROMISE_DUE",
-                              {std::format("{}/{:02}", promise.due_year,
-                                           (promise.due_year + 1) % 100)})
-            : std::string(
-                  LOC(BoardRequestModel::promiseStateKey(promise.state)));
+    line.state = promiseStateText(promise);
     promises.push_back(std::move(line));
   }
 
@@ -392,7 +414,7 @@ void BoardRequestsScene::renderLicence(float width)
   refresh();
 }
 
-void BoardRequestsScene::renderPromises(float width)
+void BoardRequestsScene::renderPromises(float width) const
 {
   const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("board_promises", LOC("BOARD_PROMISES_TITLE"), width);
@@ -411,7 +433,7 @@ void BoardRequestsScene::renderPromises(float width)
   UI::endCard();
 }
 
-void BoardRequestsScene::renderHistory(float width)
+void BoardRequestsScene::renderHistory(float width) const
 {
   const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("board_history", LOC("BOARD_HISTORY_TITLE"), width);
