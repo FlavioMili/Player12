@@ -24,18 +24,45 @@
 
 using namespace MatchEngineInternal;
 
+namespace
+{
+/** A play mode half length within its limits; 0 keeps the match's own. */
+int clampedHalfMinutes(int minutes)
+{
+  if (minutes == 0)
+  {
+    return 0;
+  }
+  return std::clamp(minutes, MatchTuning::Timing::MIN_PLAY_HALF_MINUTES,
+                    MatchTuning::Timing::MAX_PLAY_HALF_MINUTES);
+}
+
+/** The slot of this player if the user can control him now. */
+template <typename Players>
+std::optional<std::size_t> controllableSlot(const Players& players,
+                                            PlayerID playerId)
+{
+  for (std::size_t slot = 0; slot < players.size(); ++slot)
+  {
+    const MatchPlayer& candidate = players[slot];
+    if (active(candidate) && !candidate.isGoalkeeper &&
+        candidate.player->getId() == playerId)
+    {
+      return slot;
+    }
+  }
+  return std::nullopt;
+}
+}  // namespace
+
 bool MatchEngine::isControlled(const MatchPlayer& player) const
 {
-  return controlledIndex && &player == &players[*controlledIndex];
+  return controlledIndex.has_value() && &player == &players[*controlledIndex];
 }
 
 void MatchEngine::setPlayHalfMinutes(int minutes)
 {
-  pendingPlayHalfMinutes =
-      minutes == 0
-          ? 0
-          : std::clamp(minutes, MatchTuning::Timing::MIN_PLAY_HALF_MINUTES,
-                       MatchTuning::Timing::MAX_PLAY_HALF_MINUTES);
+  pendingPlayHalfMinutes = clampedHalfMinutes(minutes);
   const PlayerID player = getControlledPlayer();
   inputLog.resize(inputCursor);
   inputLog.push_back({.step = stepCounter + 1,
@@ -49,8 +76,8 @@ bool MatchEngine::setControlledPlayer(PlayerID playerId)
 {
   if (playerId != 0)
   {
-    const auto found = std::find_if(
-        players.begin(), players.end(), [&](const MatchPlayer& candidate)
+    const auto found = std::ranges::find_if(
+        players, [&](const MatchPlayer& candidate)
         { return active(candidate) && candidate.player->getId() == playerId; });
     if (found == players.end() || found->isGoalkeeper)
     {
@@ -78,11 +105,12 @@ PlayerID MatchEngine::getControlledPlayer() const
   {
     scheduled = inputLog[index].player;
   }
-  if (scheduled)
+  if (scheduled.has_value())
   {
     return *scheduled;
   }
-  return controlledIndex ? players[*controlledIndex].player->getId() : 0;
+  return controlledIndex.has_value() ? players[*controlledIndex].player->getId()
+                                     : 0;
 }
 
 void MatchEngine::submitInput(const MatchPlayerInput& input)
@@ -102,9 +130,8 @@ void MatchEngine::submitInput(const MatchPlayerInput& input)
 
 void MatchEngine::loadInputReplay(std::vector<MatchInputRecord> log)
 {
-  std::stable_sort(
-      log.begin(), log.end(),
-      [](const MatchInputRecord& first, const MatchInputRecord& second)
+  std::ranges::stable_sort(
+      log, [](const MatchInputRecord& first, const MatchInputRecord& second)
       { return first.step < second.step; });
   inputLog = std::move(log);
   inputCursor = 0;
@@ -118,12 +145,7 @@ void MatchEngine::applyDueInputs()
          inputLog[inputCursor].step <= stepCounter)
   {
     const MatchInputRecord& record = inputLog[inputCursor++];
-    playHalfMinutes =
-        record.playHalfMinutes == 0
-            ? 0
-            : std::clamp(record.playHalfMinutes,
-                         MatchTuning::Timing::MIN_PLAY_HALF_MINUTES,
-                         MatchTuning::Timing::MAX_PLAY_HALF_MINUTES);
+    playHalfMinutes = clampedHalfMinutes(record.playHalfMinutes);
     pendingPlayHalfMinutes = playHalfMinutes;
     // An action fires on the press, not while the button stays held.
     const bool pressed = record.input.action != MatchInputAction::NONE &&
@@ -131,7 +153,7 @@ void MatchEngine::applyDueInputs()
     lastInputAction = record.input.action;
     // A buffered press survives stick updates but not a change of player.
     const bool samePlayer =
-        controlledIndex &&
+        controlledIndex.has_value() &&
         players[*controlledIndex].player->getId() == record.player;
     const MatchInputAction pending =
         samePlayer ? controlInput.action : MatchInputAction::NONE;
@@ -143,22 +165,13 @@ void MatchEngine::applyDueInputs()
     {
       continue;
     }
-    for (std::size_t slot = 0; slot < players.size(); ++slot)
-    {
-      const MatchPlayer& candidate = players[slot];
-      if (active(candidate) && !candidate.isGoalkeeper &&
-          candidate.player->getId() == record.player)
-      {
-        controlledIndex = slot;
-        controlledPlayerId = record.player;
-        everControlled[candidate.isHomeTeam ? 0 : 1] = true;
-        break;
-      }
-    }
-    if (!controlledIndex)
+    controlledIndex = controllableSlot(players, record.player);
+    if (!controlledIndex.has_value())
     {
       continue;
     }
+    controlledPlayerId = record.player;
+    everControlled[players[*controlledIndex].isHomeTeam ? 0 : 1] = true;
     controlInput = record.input;
     if (pressed)
     {
@@ -337,8 +350,8 @@ bool MatchEngine::performControlledAction(MatchPlayer& carrier)
     aim = normalized(aim);
     const float forward = carrier.isHomeTeam ? 1.0F : -1.0F;
     // Only a stick pointing at least roughly at the goal aims the shot.
-    constexpr float MIN_GOALWARD_AIM = 0.2F;
-    if (aim.x * forward > MIN_GOALWARD_AIM)
+    if (constexpr float MIN_GOALWARD_AIM = 0.2F;
+        aim.x * forward > MIN_GOALWARD_AIM)
     {
       const Vector2F from = asVector(carrier.position);
       const float goalLine = carrier.isHomeTeam ? pitch.length : 0.0F;
@@ -503,7 +516,7 @@ void MatchEngine::shapeControlledShot(const MatchPlayer& shooter,
   {
     return;
   }
-  if (controlledShot.aimMetres)
+  if (controlledShot.aimMetres.has_value())
   {
     const float inside = std::max(0.0F, halfGoal - inset);
     aimY = std::clamp(*controlledShot.aimMetres, -inside, inside);
@@ -545,7 +558,7 @@ float MatchEngine::switchSeconds(const MatchPlayer& candidate) const
   const float stopSeconds = (carrier != nullptr)
                                 ? std::numeric_limits<float>::infinity()
                                 : speed / C::SWITCH_BALL_DECELERATION;
-  constexpr int SAMPLES = static_cast<int>(
+  constexpr auto SAMPLES = static_cast<int>(
       (C::SWITCH_HORIZON_SECONDS / C::SWITCH_SAMPLE_SECONDS) + 0.5F);
   float best = std::numeric_limits<float>::infinity();
   for (int sample = 0; sample <= SAMPLES; ++sample)

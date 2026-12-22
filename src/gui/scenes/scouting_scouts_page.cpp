@@ -98,6 +98,158 @@ std::string multiplierText(float multiplier)
 {
   return std::format("×{:.2f}", static_cast<double>(multiplier));
 }
+
+std::string spokenList(const ScoutExpertise& expertise)
+{
+  std::string list;
+  for (const SpokenLanguage language : languagesOf(expertise))
+  {
+    if (!list.empty()) list += ", ";
+    list += LOC(spokenLanguageKey(language));
+  }
+  return list;
+}
+
+/** The leagues the scout knows best, longest first. */
+std::vector<std::string> experienceLines(const GameController& controller,
+                                         const ScoutExpertise& expertise)
+{
+  std::vector<std::pair<LeagueID, uint16_t>> experience(
+      expertise.league_days.begin(), expertise.league_days.end());
+  std::ranges::sort(experience, [](const auto& a, const auto& b)
+                    { return a.second > b.second; });
+  std::vector<std::string> lines;
+  for (const auto& [league_id, days] : experience)
+  {
+    if (lines.size() >= EXPERTISE_LINES) break;
+    const auto league = controller.getLeagueById(league_id);
+    if (!league) continue;
+    lines.push_back(
+        days >= 60
+            ? fmt::sprintf(LOC("SCOUTING_EXPERIENCE_YEARS"),
+                           Competitions::leagueName(league->get()).c_str(),
+                           static_cast<double>(days / DAYS_PER_YEAR))
+            : fmt::sprintf(LOC("SCOUTING_EXPERIENCE_DAYS"),
+                           Competitions::leagueName(league->get()).c_str(),
+                           static_cast<int>(days)));
+  }
+  return lines;
+}
+
+/** Effectiveness of every picker entry, through `remember(kind, id)`. */
+template <class Competitions_, class World_, class Remember>
+void rememberTargets(const Competitions_& competitions, const World_& world,
+                     const Remember& remember)
+{
+  remember(ScoutTargetKind::FreeAgents, 0);
+  for (const auto& [id, name] : competitions)
+    remember(ScoutTargetKind::Competition, id);
+  for (const auto& continent : world)
+  {
+    remember(ScoutTargetKind::Region,
+             static_cast<uint32_t>(std::to_underlying(continent.continent)));
+    for (const auto& country : continent.countries)
+    {
+      remember(ScoutTargetKind::Country, country.id);
+      for (const auto& [league_id, name] : country.divisions)
+        remember(ScoutTargetKind::League, league_id);
+    }
+  }
+}
+
+/** Suggest the country where he will do best. */
+template <class World_>
+void suggestCountry(const World_& world,
+                    std::unordered_map<uint64_t, float>& multipliers,
+                    ScoutTargetKind& kind, uint32_t& target)
+{
+  float best = 0.0f;
+  for (const auto& continent : world)
+  {
+    for (const auto& country : continent.countries)
+    {
+      const float multiplier =
+          multipliers[pickerKey(ScoutTargetKind::Country, country.id)];
+      if (multiplier <= best) continue;
+      best = multiplier;
+      kind = ScoutTargetKind::Country;
+      target = country.id;
+    }
+  }
+}
+
+/** The last column of a report: on the shortlist, or the button to add it. */
+template <class Line, class Add>
+void shortlistCell(const Line& line, const Add& add)
+{
+  if (line.shortlisted)
+    UI::badge(LOC("SCOUTING_BADGE_SHORTLISTED"), Theme::palette().accent);
+  else if (ImGui::SmallButton(LOC("SCOUTING_SHORTLIST_ACTION")))
+    add(line.report.player_id);
+}
+
+/** Grade, estimates, fee and date of one report. */
+template <class Line>
+void reportCells(const Line& line)
+{
+  const ScoutReport& report = line.report;
+  ImGui::TableNextColumn();
+  UI::badge(gradeLabel(report.grade), gradeColor(report.grade));
+  if (ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", LOC(scoutGradeKey(report.grade)));
+  ImGui::TableNextColumn();
+  ImGui::TextColored(Theme::ratingColor(static_cast<double>(report.overall)),
+                     "%s", line.ability_text.c_str());
+  if (ImGui::IsItemHovered())
+    ImGui::SetTooltip(
+        "%s", fmt::sprintf(LOC("SCOUTING_CONFIDENCE_HINT"), report.confidence)
+                  .c_str());
+  ImGui::TableNextColumn();
+  ImGui::TextUnformatted(line.potential_text.c_str());
+  ImGui::TableNextColumn();
+  UI::textRight(line.fee_text.c_str());
+  ImGui::TableNextColumn();
+  ImGui::TextUnformatted(line.date_text.c_str());
+}
+
+/** A country of the world picker with its divisions. */
+template <class Country, class Branch, class Leaf>
+void countryNode(const Country& country, const Branch& branch, const Leaf& leaf)
+{
+  ImGui::PushID(country.id);
+  if (const std::string label =
+          fmt::sprintf(LOC("SCOUTING_COUNTRY_NODE"), country.name.c_str());
+      branch(label.c_str(), ScoutTargetKind::Country, country.id, false))
+  {
+    for (const auto& [league_id, name] : country.divisions)
+    {
+      ImGui::PushID(league_id);
+      leaf(name.c_str(), ScoutTargetKind::League, league_id);
+      ImGui::PopID();
+    }
+    ImGui::TreePop();
+  }
+  ImGui::PopID();
+}
+
+template <class World_, class Branch, class Leaf>
+void continentNodes(const World_& world, Continent home, const Branch& branch,
+                    const Leaf& leaf)
+{
+  for (const auto& continent : world)
+  {
+    ImGui::PushID(static_cast<int>(std::to_underlying(continent.continent)));
+    if (branch(continent.name.c_str(), ScoutTargetKind::Region,
+               static_cast<uint32_t>(std::to_underlying(continent.continent)),
+               continent.continent == home))
+    {
+      for (const auto& country : continent.countries)
+        countryNode(country, branch, leaf);
+      ImGui::TreePop();
+    }
+    ImGui::PopID();
+  }
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -240,32 +392,8 @@ void ScoutingScene::rebuildScoutDetail()
   const uint32_t scoutId = selected_scout;
 
   selected_expertise = controller.getScoutExpertise(scoutId);
-  languages_full.clear();
-  for (const SpokenLanguage language : languagesOf(selected_expertise))
-  {
-    if (!languages_full.empty()) languages_full += ", ";
-    languages_full += LOC(spokenLanguageKey(language));
-  }
-  std::vector<std::pair<LeagueID, uint16_t>> experience(
-      selected_expertise.league_days.begin(),
-      selected_expertise.league_days.end());
-  std::ranges::sort(experience, [](const auto& a, const auto& b)
-                    { return a.second > b.second; });
-  expertise_lines.clear();
-  for (const auto& [league_id, days] : experience)
-  {
-    if (expertise_lines.size() >= EXPERTISE_LINES) break;
-    const auto league = controller.getLeagueById(league_id);
-    if (!league) continue;
-    expertise_lines.push_back(
-        days >= 60
-            ? fmt::sprintf(LOC("SCOUTING_EXPERIENCE_YEARS"),
-                           Competitions::leagueName(league->get()).c_str(),
-                           static_cast<double>(days / DAYS_PER_YEAR))
-            : fmt::sprintf(LOC("SCOUTING_EXPERIENCE_DAYS"),
-                           Competitions::leagueName(league->get()).c_str(),
-                           static_cast<int>(days)));
-  }
+  languages_full = spokenList(selected_expertise);
+  expertise_lines = experienceLines(controller, selected_expertise);
 
   // Reports he filed that were never opened are highlighted while the page
   // stays open, then count as read.
@@ -304,20 +432,7 @@ void ScoutingScene::rebuildScoutDetail()
     picker_multipliers[pickerKey(kind, id)] =
         controller.getScoutEffectiveness(scoutId, kind, id).multiplier;
   };
-  remember(ScoutTargetKind::FreeAgents, 0);
-  for (const auto& [id, name] : competitions)
-    remember(ScoutTargetKind::Competition, id);
-  for (const ContinentNode& continent : world)
-  {
-    remember(ScoutTargetKind::Region,
-             static_cast<uint32_t>(std::to_underlying(continent.continent)));
-    for (const CountryNode& country : continent.countries)
-    {
-      remember(ScoutTargetKind::Country, country.id);
-      for (const auto& [league_id, name] : country.divisions)
-        remember(ScoutTargetKind::League, league_id);
-    }
-  }
+  rememberTargets(competitions, world, remember);
 
   if (line->summary.status == ScoutStatus::OnAssignment)
   {
@@ -332,20 +447,7 @@ void ScoutingScene::rebuildScoutDetail()
   }
   else if (send_target == 0 && send_kind != ScoutTargetKind::FreeAgents)
   {
-    // Suggest the country where he will do best.
-    float best = 0.0f;
-    for (const ContinentNode& continent : world)
-    {
-      for (const CountryNode& country : continent.countries)
-      {
-        const float multiplier =
-            picker_multipliers[pickerKey(ScoutTargetKind::Country, country.id)];
-        if (multiplier <= best) continue;
-        best = multiplier;
-        send_kind = ScoutTargetKind::Country;
-        send_target = country.id;
-      }
-    }
+    suggestCountry(world, picker_multipliers, send_kind, send_target);
   }
   rebuildScoutReportList();
   send_dirty = true;
@@ -986,47 +1088,25 @@ void ScoutingScene::renderScoutReports(const char* id, float height)
       }
       playerCell(report.player_id, line.player_name,
                  selected_player == report.player_id);
+      reportCells(line);
       ImGui::TableNextColumn();
-      UI::badge(gradeLabel(report.grade), gradeColor(report.grade));
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", LOC(scoutGradeKey(report.grade)));
-      ImGui::TableNextColumn();
-      ImGui::TextColored(
-          Theme::ratingColor(static_cast<double>(report.overall)), "%s",
-          line.ability_text.c_str());
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", fmt::sprintf(LOC("SCOUTING_CONFIDENCE_HINT"),
-                                             report.confidence)
-                                    .c_str());
-      ImGui::TableNextColumn();
-      ImGui::TextUnformatted(line.potential_text.c_str());
-      ImGui::TableNextColumn();
-      UI::textRight(line.fee_text.c_str());
-      ImGui::TableNextColumn();
-      ImGui::TextUnformatted(line.date_text.c_str());
-      ImGui::TableNextColumn();
-      if (line.shortlisted)
-      {
-        UI::badge(LOC("SCOUTING_BADGE_SHORTLISTED"), palette.accent);
-      }
-      else if (ImGui::SmallButton(LOC("SCOUTING_SHORTLIST_ACTION")))
-      {
-        if (controller.addToShortlist(report.player_id))
-        {
-          for (ReportLine& other : scout_reports)
-          {
-            if (other.report.player_id == report.player_id)
-              other.shortlisted = true;
-          }
-          showToast(LOC("SCOUTING_SHORTLIST_ADDED"));
-          rebuildShortlist();
-          search_dirty = true;
-        }
-        else
-        {
-          showToast(LOC("SCOUTING_SHORTLIST_REFUSED"), true);
-        }
-      }
+      shortlistCell(line,
+                    [this, &controller](PlayerID player_id)
+                    {
+                      if (!controller.addToShortlist(player_id))
+                      {
+                        showToast(LOC("SCOUTING_SHORTLIST_REFUSED"), true);
+                        return;
+                      }
+                      for (ReportLine& other : scout_reports)
+                      {
+                        if (other.report.player_id == player_id)
+                          other.shortlisted = true;
+                      }
+                      showToast(LOC("SCOUTING_SHORTLIST_ADDED"));
+                      rebuildShortlist();
+                      search_dirty = true;
+                    });
       ImGui::PopID();
     }
   }
@@ -1156,34 +1236,7 @@ void ScoutingScene::renderWorldPicker(float width, float height)
     }
   }
   const Continent home = homeContinent(selected_expertise.nationality);
-  for (const ContinentNode& continent : world)
-  {
-    ImGui::PushID(static_cast<int>(std::to_underlying(continent.continent)));
-    if (branch(continent.name.c_str(), ScoutTargetKind::Region,
-               static_cast<uint32_t>(std::to_underlying(continent.continent)),
-               continent.continent == home))
-    {
-      for (const CountryNode& country : continent.countries)
-      {
-        ImGui::PushID(country.id);
-        if (const std::string label = fmt::sprintf(LOC("SCOUTING_COUNTRY_NODE"),
-                                                   country.name.c_str());
-            branch(label.c_str(), ScoutTargetKind::Country, country.id, false))
-        {
-          for (const auto& [league_id, name] : country.divisions)
-          {
-            ImGui::PushID(league_id);
-            leaf(name.c_str(), ScoutTargetKind::League, league_id);
-            ImGui::PopID();
-          }
-          ImGui::TreePop();
-        }
-        ImGui::PopID();
-      }
-      ImGui::TreePop();
-    }
-    ImGui::PopID();
-  }
+  continentNodes(world, home, branch, leaf);
   ImGui::EndTable();
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * dpi()));
   ImGui::PushTextWrapPos(0.0f);

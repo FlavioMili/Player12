@@ -7,6 +7,7 @@
 // -----------------------------------------------------------------------------
 
 #pragma once
+#include <compare>
 #include <cstdint>
 #include <string>
 
@@ -57,29 +58,27 @@ struct GameDateValue
    * @param days Days to add.
    * @return The new date.
    */
-  GameDateValue operator+(size_t days) const;
+  friend GameDateValue operator+(const GameDateValue& date, size_t days);
   /**
    * @brief Subtracts a specified number of days from the date.
    * @param days Days to subtract.
    * @return The new date.
    */
-  GameDateValue operator-(size_t days) const;
+  friend GameDateValue operator-(const GameDateValue& date, size_t days);
 
   // ----------------------
   // Comparisons
   // ----------------------
   /**
-   * @brief Checks if this date is earlier than another.
-   * @param other The date to compare against.
-   * @return True if earlier, false otherwise.
+   * @brief Orders dates chronologically (year, then month, then day).
    */
-  bool operator<(const GameDateValue& other) const;
+  std::strong_ordering operator<=>(const GameDateValue& other) const = default;
   /**
    * @brief Checks if this date is equal to another.
    * @param other The date to compare against.
    * @return True if equal, false otherwise.
    */
-  bool operator==(const GameDateValue& other) const;
+  bool operator==(const GameDateValue& other) const = default;
 
   // ----------------------
   // String/DB conversion
@@ -146,9 +145,9 @@ class GameDate
   void nextMonth() { current.nextMonth(); }
 
  private:
-  GameDate() : current(2025, 7, 1) {}
+  GameDate() = default;
   GameDate(const GameDate&) = delete;
   GameDate& operator=(const GameDate&) = delete;
 
-  GameDateValue current;
+  GameDateValue current{2025, 7, 1};
 };

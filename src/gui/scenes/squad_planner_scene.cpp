@@ -85,6 +85,141 @@ const std::array<UI::Column, 6>& depthColumns()
   }};
   return columns;
 }
+
+template <class Row>
+Row depthRow(const GameController& controller, const DepthEntry& entry,
+             std::string name, int season_offset)
+{
+  Row row;
+  row.id = entry.player.id;
+  row.name = std::move(name);
+  row.role = RoleUtils::shortName(entry.player.role);
+  row.age_value = entry.player.age;
+  row.age = std::to_string(entry.player.age);
+  row.overall_value = entry.player.overall;
+  row.overall = std::format("{}{:.0f}", season_offset > 0 ? "~" : "",
+                            entry.player.overall);
+  row.contract =
+      entry.player.contract_years <= 1
+          ? std::string(LOC("PLANNER_CONTRACT_ENDS"))
+          : formatLocalized("STAFF_CONTRACT_YEARS",
+                            {std::to_string(entry.player.contract_years)});
+  row.tier = entry.tier;
+  row.expiring = entry.expiring;
+  row.ageing = entry.ageing;
+  row.injured = entry.player.injured;
+  row.given = controller.getSquadStatus(entry.player.id);
+  row.deserved = controller.getDeservedSquadStatus(entry.player.id);
+  row.status = row.given ? LOC(SquadStatusModel::nameKey(*row.given))
+                         : LOC(SquadStatusModel::nameKey(row.deserved));
+  return row;
+}
+
+template <class Line, class Name>
+Line needLine(const PlannerNeed& need, const SquadPlan& plan,
+              const Name& nameOf)
+{
+  Line line;
+  line.kind = need.kind;
+  line.group = need.group;
+  const std::string group = LOC(SquadPlanner::groupKey(need.group));
+  const GroupDepth& depth =
+      plan.groups[static_cast<std::size_t>(std::to_underlying(need.group))];
+  line.min_ability = depth.first_choice_average;
+  switch (need.kind)
+  {
+    case NeedKind::Missing:
+      line.text =
+          formatLocalized(Format::plural("PLANNER_NEED_MISSING", need.count),
+                          {std::to_string(need.count), group});
+      line.min_ability = depth.first_choice_average - 6.0f;
+      break;
+    case NeedKind::Upgrade:
+      line.text = formatLocalized("PLANNER_NEED_UPGRADE", {group});
+      line.min_ability = depth.first_choice_average + 3.0f;
+      break;
+    case NeedKind::Succession:
+    {
+      const auto found =
+          std::ranges::find_if(depth.players, [&](const DepthEntry& entry)
+                               { return entry.player.id == need.player_id; });
+      const bool contract = found != depth.players.end() && found->expiring;
+      const std::string age = found != depth.players.end()
+                                  ? std::to_string(found->player.age)
+                                  : std::string();
+      line.text = contract
+                      ? formatLocalized("PLANNER_NEED_SUCCESSION_CONTRACT",
+                                        {nameOf(need.player_id), group})
+                      : formatLocalized("PLANNER_NEED_SUCCESSION_AGE",
+                                        {nameOf(need.player_id), age, group});
+      break;
+    }
+    case NeedKind::Surplus:
+      line.text = formatLocalized("PLANNER_NEED_SURPLUS",
+                                  {std::to_string(need.count), group});
+      break;
+  }
+  return line;
+}
+
+/** One player of the depth chart; true while its detail is selected. */
+template <class Row>
+bool depthLine(const Row& row, UI::ColumnMask mask, PlayerID& selected)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(static_cast<int>(row.id));
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  const bool isSelected = selected == row.id;
+  if (ImGui::Selectable(row.name.c_str(), isSelected,
+                        ImGuiSelectableFlags_SpanAllColumns))
+    selected = isSelected ? 0 : row.id;
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s  ·  %s", row.role.c_str(), LOC("PLANNER_ROW_HINT"));
+  if (UI::cell(mask, 1))
+    ImGui::TextColored(
+        row.tier == DepthTier::FirstChoice ? palette.text : palette.muted, "%s",
+        LOC(tierKey(row.tier)));
+  if (UI::cell(mask, 2))
+    ImGui::TextColored(row.ageing ? palette.warning : palette.text, "%s",
+                       row.age.c_str());
+  if (UI::cell(mask, 3))
+    ImGui::TextColored(
+        Theme::ratingColor(static_cast<double>(row.overall_value)), "%s",
+        row.overall.c_str());
+  if (UI::cell(mask, 4))
+    ImGui::TextColored(row.expiring ? palette.warning : palette.text, "%s",
+                       row.contract.c_str());
+  if (UI::cell(mask, 5))
+    ImGui::TextColored(row.given ? palette.text : palette.faint, "%s",
+                       row.status.c_str());
+  ImGui::PopID();
+  return isSelected;
+}
+
+/** The entries of the open status combo; the status picked, if any. */
+template <class Row>
+std::optional<std::optional<SquadStatus>> statusChoices(const Row& row,
+                                                        const std::string& none)
+{
+  std::optional<std::optional<SquadStatus>> chosen;
+  if (ImGui::Selectable(none.c_str(), !row.given)) chosen.emplace(std::nullopt);
+  for (std::size_t index = 0; index < SQUAD_STATUS_COUNT; ++index)
+  {
+    const auto status = static_cast<SquadStatus>(index);
+    const bool allowed = status != SquadStatus::Prospect ||
+                         row.age_value <= SquadStatusModel::PROSPECT_MAX_AGE;
+    ImGui::BeginDisabled(!allowed);
+    if (ImGui::Selectable(LOC(SquadStatusModel::nameKey(status)),
+                          row.given == status))
+      chosen = std::optional<SquadStatus>(status);
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort |
+                             ImGuiHoveredFlags_AllowWhenDisabled))
+      ImGui::SetTooltip("%s", LOC(SquadStatusModel::expectationKey(status)));
+  }
+  return chosen;
+}
 }  // namespace
 
 SquadPlannerScene::SquadPlannerScene(GUIView* parent) : ManagementScene(parent)
@@ -145,28 +280,8 @@ void SquadPlannerScene::build(View& view, int season_offset) const
                     depth.players.size(), depth.target);
     for (const DepthEntry& entry : depth.players)
     {
-      Row row;
-      row.id = entry.player.id;
-      row.name = nameOf(entry.player.id);
-      row.role = RoleUtils::shortName(entry.player.role);
-      row.age_value = entry.player.age;
-      row.age = std::to_string(entry.player.age);
-      row.overall_value = entry.player.overall;
-      row.overall = std::format("{}{:.0f}", season_offset > 0 ? "~" : "",
-                                entry.player.overall);
-      row.contract =
-          entry.player.contract_years <= 1
-              ? std::string(LOC("PLANNER_CONTRACT_ENDS"))
-              : formatLocalized("STAFF_CONTRACT_YEARS",
-                                {std::to_string(entry.player.contract_years)});
-      row.tier = entry.tier;
-      row.expiring = entry.expiring;
-      row.ageing = entry.ageing;
-      row.injured = entry.player.injured;
-      row.given = controller.getSquadStatus(entry.player.id);
-      row.deserved = controller.getDeservedSquadStatus(entry.player.id);
-      row.status = row.given ? LOC(SquadStatusModel::nameKey(*row.given))
-                             : LOC(SquadStatusModel::nameKey(row.deserved));
+      Row row = depthRow<Row>(controller, entry, nameOf(entry.player.id),
+                              season_offset);
       view.expiring += entry.expiring ? 1 : 0;
       group.rows.push_back(std::move(row));
     }
@@ -174,47 +289,7 @@ void SquadPlannerScene::build(View& view, int season_offset) const
 
   for (const PlannerNeed& need : plan.needs)
   {
-    Need line;
-    line.kind = need.kind;
-    line.group = need.group;
-    const std::string group = LOC(SquadPlanner::groupKey(need.group));
-    const GroupDepth& depth =
-        plan.groups[static_cast<std::size_t>(std::to_underlying(need.group))];
-    line.min_ability = depth.first_choice_average;
-    switch (need.kind)
-    {
-      case NeedKind::Missing:
-        line.text =
-            formatLocalized(Format::plural("PLANNER_NEED_MISSING", need.count),
-                            {std::to_string(need.count), group});
-        line.min_ability = depth.first_choice_average - 6.0f;
-        break;
-      case NeedKind::Upgrade:
-        line.text = formatLocalized("PLANNER_NEED_UPGRADE", {group});
-        line.min_ability = depth.first_choice_average + 3.0f;
-        break;
-      case NeedKind::Succession:
-      {
-        const auto found =
-            std::ranges::find_if(depth.players, [&](const DepthEntry& entry)
-                                 { return entry.player.id == need.player_id; });
-        const bool contract = found != depth.players.end() && found->expiring;
-        const std::string age = found != depth.players.end()
-                                    ? std::to_string(found->player.age)
-                                    : std::string();
-        line.text = contract
-                        ? formatLocalized("PLANNER_NEED_SUCCESSION_CONTRACT",
-                                          {nameOf(need.player_id), group})
-                        : formatLocalized("PLANNER_NEED_SUCCESSION_AGE",
-                                          {nameOf(need.player_id), age, group});
-        break;
-      }
-      case NeedKind::Surplus:
-        line.text = formatLocalized("PLANNER_NEED_SURPLUS",
-                                    {std::to_string(need.count), group});
-        break;
-    }
-    view.needs.push_back(std::move(line));
+    view.needs.push_back(needLine<Need>(need, plan, nameOf));
   }
 
   const int end_year = season_year + season_offset;
@@ -344,35 +419,7 @@ void SquadPlannerScene::renderGroup(const Group& group)
     while (next < group.rows.size() && opened == nullptr)
     {
       const Row& row = group.rows[next++];
-      ImGui::PushID(static_cast<int>(row.id));
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      const bool isSelected = selected == row.id;
-      if (ImGui::Selectable(row.name.c_str(), isSelected,
-                            ImGuiSelectableFlags_SpanAllColumns))
-        selected = isSelected ? 0 : row.id;
-      if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-        ImGui::SetTooltip("%s  ·  %s", row.role.c_str(),
-                          LOC("PLANNER_ROW_HINT"));
-      if (UI::cell(mask, 1))
-        ImGui::TextColored(
-            row.tier == DepthTier::FirstChoice ? palette.text : palette.muted,
-            "%s", LOC(tierKey(row.tier)));
-      if (UI::cell(mask, 2))
-        ImGui::TextColored(row.ageing ? palette.warning : palette.text, "%s",
-                           row.age.c_str());
-      if (UI::cell(mask, 3))
-        ImGui::TextColored(
-            Theme::ratingColor(static_cast<double>(row.overall_value)), "%s",
-            row.overall.c_str());
-      if (UI::cell(mask, 4))
-        ImGui::TextColored(row.expiring ? palette.warning : palette.text, "%s",
-                           row.contract.c_str());
-      if (UI::cell(mask, 5))
-        ImGui::TextColored(row.given ? palette.text : palette.faint, "%s",
-                           row.status.c_str());
-      ImGui::PopID();
-      if (isSelected) opened = &row;
+      if (depthLine(row, mask, selected)) opened = &row;
     }
     ImGui::EndTable();
     if (opened != nullptr) renderDetail(*opened);
@@ -402,24 +449,7 @@ void SquadPlannerScene::renderDetail(const Row& row)
     std::optional<std::optional<SquadStatus>> chosen;
     if (ImGui::BeginCombo("##status", preview))
     {
-      if (ImGui::Selectable(none.c_str(), !row.given))
-        chosen.emplace(std::nullopt);
-      for (std::size_t index = 0; index < SQUAD_STATUS_COUNT; ++index)
-      {
-        const auto status = static_cast<SquadStatus>(index);
-        const bool allowed =
-            status != SquadStatus::Prospect ||
-            row.age_value <= SquadStatusModel::PROSPECT_MAX_AGE;
-        ImGui::BeginDisabled(!allowed);
-        if (ImGui::Selectable(LOC(SquadStatusModel::nameKey(status)),
-                              row.given == status))
-          chosen = std::optional<SquadStatus>(status);
-        ImGui::EndDisabled();
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort |
-                                 ImGuiHoveredFlags_AllowWhenDisabled))
-          ImGui::SetTooltip("%s",
-                            LOC(SquadStatusModel::expectationKey(status)));
-      }
+      chosen = statusChoices(row, none);
       ImGui::EndCombo();
     }
     if (chosen && controller.setSquadStatus(row.id, *chosen))

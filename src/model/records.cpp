@@ -9,6 +9,8 @@
 #include "model/records.h"
 
 #include <algorithm>
+#include <optional>
+#include <stdexcept>
 #include <utility>
 
 #include "database/gamedata.h"
@@ -53,6 +55,191 @@ std::string playerName(const GameData& gamedata, PlayerID player_id)
 {
   const auto player = gamedata.getPlayer(player_id);
   return player ? player->get().getName() : std::string();
+}
+
+/** One side of a report: its club, goals and the opponent's goals. */
+struct SideResult
+{
+  TeamID team_id;
+  int own;
+  int other;
+};
+
+SideResult sideResult(const MatchReport& report, bool home)
+{
+  return {home ? report.home_team_id : report.away_team_id,
+          home ? report.home_goals : report.away_goals,
+          home ? report.away_goals : report.home_goals};
+}
+
+std::uint32_t leaguePoints(int own, int other)
+{
+  if (own > other) return 3;
+  if (own == other) return 1;
+  return 0;
+}
+
+void addResult(AllTimeRow& row, int own, int other, std::uint32_t points)
+{
+  ++row.played;
+  row.won += own > other ? 1 : 0;
+  row.drawn += own == other ? 1 : 0;
+  row.lost += own < other ? 1 : 0;
+  row.goals_for += static_cast<std::uint32_t>(own);
+  row.goals_against += static_cast<std::uint32_t>(other);
+  row.points += points;
+}
+
+void markSeason(ClubPlayerTotal& totals, std::uint16_t year)
+{
+  if (totals.first_year == 0) totals.first_year = year;
+  totals.last_year = year;
+}
+
+/** Club of a scorer: the one on the player line, else the current one. */
+TeamID scorerTeam(const GameData& gamedata, const MatchReport& report,
+                  PlayerID player_id)
+{
+  const auto line =
+      std::ranges::find(report.players, player_id, &PlayerMatchLine::player_id);
+  TeamID team_id = line != report.players.end() ? line->team_id : 0;
+  if (team_id == 0)
+    if (const auto player = gamedata.getPlayer(player_id))
+      team_id = player->get().getTeamId();
+  return team_id;
+}
+
+RecordEntry matchSide(const MatchReport& report, std::uint16_t year, bool home)
+{
+  RecordEntry entry;
+  entry.team_id = home ? report.home_team_id : report.away_team_id;
+  entry.opponent_id = home ? report.away_team_id : report.home_team_id;
+  entry.goals_for = home ? report.home_goals : report.away_goals;
+  entry.goals_against = home ? report.away_goals : report.home_goals;
+  entry.home = home;
+  entry.date = report.date;
+  entry.season_year = year;
+  return entry;
+}
+
+void addClubEntry(std::vector<RecordEntry>& entries, RecordEntry entry)
+{
+  entry.scope = RecordScope::Club;
+  entry.scope_id = entry.team_id;
+  entries.push_back(std::move(entry));
+}
+
+/** @p league_id is 0 outside league matches. */
+void addLeagueEntry(std::vector<RecordEntry>& entries, RecordEntry entry,
+                    LeagueID league_id)
+{
+  entry.scope = RecordScope::League;
+  entry.scope_id = league_id;
+  entries.push_back(std::move(entry));
+}
+
+void addClubAndLeagueEntry(std::vector<RecordEntry>& entries,
+                           const RecordEntry& entry, bool league,
+                           LeagueID league_id)
+{
+  addClubEntry(entries, entry);
+  if (league) addLeagueEntry(entries, entry, league_id);
+}
+
+void addMarginEntry(std::vector<RecordEntry>& entries, RecordEntry entry,
+                    bool league, LeagueID league_id)
+{
+  const int own = entry.goals_for;
+  const int other = entry.goals_against;
+  if (own == other) return;
+  entry.kind = own > other ? RecordKind::BiggestWin : RecordKind::BiggestDefeat;
+  entry.value = std::abs(own - other);
+  entry.value2 = own > other ? own : other;
+  // League records keep the winner's side only.
+  if (own > other)
+    addClubAndLeagueEntry(entries, entry, league, league_id);
+  else
+    addClubEntry(entries, std::move(entry));
+}
+
+/** The match records a report challenges, in the order they are offered. */
+std::vector<RecordEntry> matchEntries(const MatchReport& report,
+                                      std::uint16_t year, LeagueID league_id)
+{
+  const bool league = report.match_type == MatchType::LEAGUE;
+  std::vector<RecordEntry> entries;
+  for (const bool home : {true, false})
+  {
+    addMarginEntry(entries, matchSide(report, year, home), league, league_id);
+    RecordEntry total = matchSide(report, year, home);
+    total.kind = RecordKind::HighestScoringMatch;
+    total.value = total.goals_for + total.goals_against;
+    addClubEntry(entries, std::move(total));
+  }
+  if (league)
+  {
+    RecordEntry total = matchSide(report, year, true);
+    total.kind = RecordKind::HighestScoringMatch;
+    total.value = report.home_goals + report.away_goals;
+    addLeagueEntry(entries, std::move(total), league_id);
+  }
+  if (report.attendance > 0)
+  {
+    RecordEntry crowd = matchSide(report, year, true);
+    crowd.kind = RecordKind::HighestAttendance;
+    crowd.value = report.attendance;
+    addClubAndLeagueEntry(entries, crowd, league, league_id);
+  }
+  return entries;
+}
+
+/** A stored MatchReports row; nothing when its date cannot be read. */
+std::optional<MatchReport> reportFromRow(sqlite3_stmt* stmt)
+{
+  using namespace SqliteRows;
+  MatchReport report;
+  try
+  {
+    report.date = GameDateValue::fromString(columnText(stmt, 0));
+  }
+  catch (const std::invalid_argument&)
+  {
+    return std::nullopt;
+  }
+  report.home_team_id = column<TeamID>(stmt, 1);
+  report.away_team_id = column<TeamID>(stmt, 2);
+  report.match_type = static_cast<MatchType>(column<int>(stmt, 3));
+  report.competition_id = column<LeagueID>(stmt, 4);
+  report.home_goals = column<std::uint8_t>(stmt, 5);
+  report.away_goals = column<std::uint8_t>(stmt, 6);
+  report.attendance = column<std::uint32_t>(stmt, 7);
+  report.eventsFromJson(columnText(stmt, 8));
+  report.playersFromJson(columnText(stmt, 9));
+  return report;
+}
+
+/** A stored RecordEntries row whose kind has been checked. */
+RecordEntry entryFromRow(sqlite3_stmt* stmt, std::uint8_t kind)
+{
+  using namespace SqliteRows;
+  RecordEntry entry;
+  entry.scope =
+      column<int>(stmt, 0) == 0 ? RecordScope::Club : RecordScope::League;
+  entry.scope_id = column<std::uint32_t>(stmt, 1);
+  entry.kind = static_cast<RecordKind>(kind);
+  entry.value = column<std::int64_t>(stmt, 3);
+  entry.value2 = column<std::int32_t>(stmt, 4);
+  entry.team_id = column<TeamID>(stmt, 5);
+  entry.opponent_id = column<TeamID>(stmt, 6);
+  entry.player_id = column<PlayerID>(stmt, 7);
+  entry.name = columnText(stmt, 8);
+  if (const std::string date = columnText(stmt, 9); !date.empty())
+    entry.date = GameDateValue::fromString(date);
+  entry.season_year = column<std::uint16_t>(stmt, 10);
+  entry.goals_for = column<std::uint8_t>(stmt, 11);
+  entry.goals_against = column<std::uint8_t>(stmt, 12);
+  entry.home = column<int>(stmt, 13) != 0;
+  return entry;
 }
 }  // namespace
 
@@ -133,72 +320,8 @@ void RecordBook::onMatchPlayed(const GameData& gamedata,
     if (const auto home = gamedata.getTeam(report.home_team_id))
       league_id = home->get().getLeagueId();
 
-  const auto side = [&report, year](bool home)
-  {
-    RecordEntry entry;
-    entry.team_id = home ? report.home_team_id : report.away_team_id;
-    entry.opponent_id = home ? report.away_team_id : report.home_team_id;
-    entry.goals_for = home ? report.home_goals : report.away_goals;
-    entry.goals_against = home ? report.away_goals : report.home_goals;
-    entry.home = home;
-    entry.date = report.date;
-    entry.season_year = year;
-    return entry;
-  };
-  const auto offerBoth = [this, league, league_id](RecordEntry entry)
-  {
-    entry.scope = RecordScope::Club;
-    entry.scope_id = entry.team_id;
-    offer(entry);
-    if (!league) return;
-    entry.scope = RecordScope::League;
-    entry.scope_id = league_id;
+  for (RecordEntry& entry : matchEntries(report, year, league_id))
     offer(std::move(entry));
-  };
-  for (const bool home : {true, false})
-  {
-    RecordEntry entry = side(home);
-    const int own = entry.goals_for;
-    const int other = entry.goals_against;
-    if (own != other)
-    {
-      entry.kind =
-          own > other ? RecordKind::BiggestWin : RecordKind::BiggestDefeat;
-      entry.value = std::abs(own - other);
-      entry.value2 = own > other ? own : other;
-      // League records keep the winner's side only.
-      if (own > other)
-        offerBoth(entry);
-      else
-      {
-        entry.scope = RecordScope::Club;
-        entry.scope_id = entry.team_id;
-        offer(entry);
-      }
-    }
-    RecordEntry total = side(home);
-    total.kind = RecordKind::HighestScoringMatch;
-    total.value = own + other;
-    total.scope = RecordScope::Club;
-    total.scope_id = total.team_id;
-    offer(total);
-  }
-  if (league)
-  {
-    RecordEntry total = side(true);
-    total.kind = RecordKind::HighestScoringMatch;
-    total.value = report.home_goals + report.away_goals;
-    total.scope = RecordScope::League;
-    total.scope_id = league_id;
-    offer(std::move(total));
-  }
-  if (report.attendance > 0)
-  {
-    RecordEntry crowd = side(true);
-    crowd.kind = RecordKind::HighestAttendance;
-    crowd.value = report.attendance;
-    offerBoth(std::move(crowd));
-  }
 
   const auto goals = scorers(report);
   for (const PlayerMatchLine& line : report.players)
@@ -211,17 +334,11 @@ void RecordBook::onMatchPlayed(const GameData& gamedata,
         !name.empty())
       totals.name = name;
     ++totals.appearances;
-    if (totals.first_year == 0) totals.first_year = year;
-    totals.last_year = year;
+    markSeason(totals, year);
   }
   for (const auto& [player_id, count] : goals)
   {
-    const auto line = std::ranges::find(report.players, player_id,
-                                        &PlayerMatchLine::player_id);
-    TeamID team_id = line != report.players.end() ? line->team_id : 0;
-    if (team_id == 0)
-      if (const auto player = gamedata.getPlayer(player_id))
-        team_id = player->get().getTeamId();
+    const TeamID team_id = scorerTeam(gamedata, report, player_id);
     if (team_id != report.home_team_id && team_id != report.away_team_id)
       continue;
     ClubPlayerTotal& totals = club_players[{team_id, player_id}];
@@ -229,8 +346,7 @@ void RecordBook::onMatchPlayed(const GameData& gamedata,
     totals.player_id = player_id;
     if (totals.name.empty()) totals.name = playerName(gamedata, player_id);
     totals.goals = static_cast<std::uint16_t>(totals.goals + count);
-    if (totals.first_year == 0) totals.first_year = year;
-    totals.last_year = year;
+    markSeason(totals, year);
     season_scorers[{team_id, player_id}] = static_cast<std::uint16_t>(
         season_scorers[{team_id, player_id}] + count);
   }
@@ -238,24 +354,12 @@ void RecordBook::onMatchPlayed(const GameData& gamedata,
   if (!league) return;
   for (const bool home : {true, false})
   {
-    const TeamID team_id = home ? report.home_team_id : report.away_team_id;
-    const int own = home ? report.home_goals : report.away_goals;
-    const int other = home ? report.away_goals : report.home_goals;
-    std::uint32_t points = 0;
-    if (own > other)
-      points = 3;
-    else if (own == other)
-      points = 1;
+    const auto [team_id, own, other] = sideResult(report, home);
+    const std::uint32_t points = leaguePoints(own, other);
     AllTimeRow& row = all_time[{league_id, team_id}];
     row.league_id = league_id;
     row.team_id = team_id;
-    ++row.played;
-    row.won += own > other ? 1 : 0;
-    row.drawn += own == other ? 1 : 0;
-    row.lost += own < other ? 1 : 0;
-    row.goals_for += static_cast<std::uint32_t>(own);
-    row.goals_against += static_cast<std::uint32_t>(other);
-    row.points += points;
+    addResult(row, own, other, points);
     SeasonTeam& season = season_teams[team_id];
     season.league_id = league_id;
     ++season.played;
@@ -486,25 +590,8 @@ void RecordBook::rebuild(const std::shared_ptr<DatabaseConnection>& db_conn,
           "FROM MatchReports ORDER BY game_date;",
           [this, &gamedata](sqlite3_stmt* stmt)
           {
-            MatchReport report;
-            try
-            {
-              report.date = GameDateValue::fromString(columnText(stmt, 0));
-            }
-            catch (const std::exception&)
-            {
-              return;
-            }
-            report.home_team_id = column<TeamID>(stmt, 1);
-            report.away_team_id = column<TeamID>(stmt, 2);
-            report.match_type = static_cast<MatchType>(column<int>(stmt, 3));
-            report.competition_id = column<LeagueID>(stmt, 4);
-            report.home_goals = column<std::uint8_t>(stmt, 5);
-            report.away_goals = column<std::uint8_t>(stmt, 6);
-            report.attendance = column<std::uint32_t>(stmt, 7);
-            report.eventsFromJson(columnText(stmt, 8));
-            report.playersFromJson(columnText(stmt, 9));
-            onMatchPlayed(gamedata, report);
+            if (const auto report = reportFromRow(stmt))
+              onMatchPlayed(gamedata, *report);
           });
   forEach(*db_conn,
           "SELECT player_id, game_date, from_team_id, to_team_id, fee FROM "
@@ -548,23 +635,7 @@ void RecordBook::load(const std::shared_ptr<DatabaseConnection>& db_conn,
           {
             const auto kind = column<std::uint8_t>(stmt, 2);
             if (kind >= std::to_underlying(RecordKind::COUNT)) return;
-            RecordEntry entry;
-            entry.scope = column<int>(stmt, 0) == 0 ? RecordScope::Club
-                                                    : RecordScope::League;
-            entry.scope_id = column<std::uint32_t>(stmt, 1);
-            entry.kind = static_cast<RecordKind>(kind);
-            entry.value = column<std::int64_t>(stmt, 3);
-            entry.value2 = column<std::int32_t>(stmt, 4);
-            entry.team_id = column<TeamID>(stmt, 5);
-            entry.opponent_id = column<TeamID>(stmt, 6);
-            entry.player_id = column<PlayerID>(stmt, 7);
-            entry.name = columnText(stmt, 8);
-            if (const std::string date = columnText(stmt, 9); !date.empty())
-              entry.date = GameDateValue::fromString(date);
-            entry.season_year = column<std::uint16_t>(stmt, 10);
-            entry.goals_for = column<std::uint8_t>(stmt, 11);
-            entry.goals_against = column<std::uint8_t>(stmt, 12);
-            entry.home = column<int>(stmt, 13) != 0;
+            RecordEntry entry = entryFromRow(stmt, kind);
             records[{entry.scope, entry.scope_id, entry.kind}] =
                 std::move(entry);
           });

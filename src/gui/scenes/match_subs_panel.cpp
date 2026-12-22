@@ -15,7 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <format>
 #include <optional>
 #include <string_view>
 
@@ -119,6 +119,279 @@ const char* fitLabel(float fit)
   }
   return LOC("SUBSTITUTION_FIT_POOR");
 }
+
+void swapToggle(bool& swapMode)
+{
+  if (UI::toggleButton(LOC("SUBSTITUTION_SWAP"), swapMode, ImVec2(0, 0),
+                       UI::ButtonSize::COMPACT))
+  {
+    swapMode = !swapMode;
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("SUBSTITUTION_SWAP_HINT"));
+  }
+}
+
+const Player* reserveById(const Lineup* lineup, PlayerID id)
+{
+  if (!lineup)
+  {
+    return nullptr;
+  }
+  for (const Player* reserve : lineup->getReserves())
+  {
+    if (reserve && reserve->getId() == id)
+    {
+      return reserve;
+    }
+  }
+  return nullptr;
+}
+
+/** A marker can be dragged onto another, and takes bench or pitch drops. */
+void markerDragDrop(MatchSubsPanel& panel, const TouchlineContext& context,
+                    const PlayerID markerId, const Player& player)
+{
+  if (ImGui::BeginDragDropSource())
+  {
+    ImGui::SetDragDropPayload(PITCH_PAYLOAD, &markerId, sizeof(markerId));
+    ImGui::TextUnformatted(player.getLastName().c_str());
+    ImGui::EndDragDropSource();
+  }
+  if (!ImGui::BeginDragDropTarget())
+  {
+    return;
+  }
+  if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(BENCH_PAYLOAD))
+  {
+    const PlayerID incoming = *static_cast<const PlayerID*>(payload->Data);
+    panel.plan(context, markerId, incoming);
+  }
+  else if (const ImGuiPayload* moved =
+               ImGui::AcceptDragDropPayload(PITCH_PAYLOAD))
+  {
+    const PlayerID other = *static_cast<const PlayerID*>(moved->Data);
+    if (other != markerId)
+    {
+      panel.swapPositions(context, other, markerId);
+    }
+  }
+  ImGui::EndDragDropTarget();
+}
+
+template <typename Marker>
+void markerTooltip(const Marker& marker, const StatsConfig& config)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::BeginTooltip();
+  ImGui::TextUnformatted(marker.player->getName().c_str());
+  ImGui::TextColored(palette.muted, "%s  ·  %s %.0f%%  ·  %s %.1f",
+                     RoleUtils::shortName(marker.player->getRole()),
+                     LOC("ROSTER_COL_CONDITION"),
+                     static_cast<double>(marker.condition * 100.0F),
+                     LOC("STATS_COL_RATING"),
+                     static_cast<double>(marker.rating));
+  PlayerUI::outOfPositionLines(*marker.player, marker.slot, config);
+  if (marker.injured)
+  {
+    ImGui::TextColored(palette.negative, "%s", LOC("SUBSTITUTION_INJURED"));
+  }
+  if (marker.yellow_cards > 0)
+  {
+    ImGui::TextColored(palette.warning, "%s", LOC("SUBSTITUTION_BOOKED"));
+  }
+  ImGui::TextColored(palette.faint, "%s", LOC("SUBSTITUTION_MARKER_HINT"));
+  ImGui::EndTooltip();
+}
+
+/** Shirt with the selection or planned-change ring. */
+void drawMarkerShirt(ImDrawList* drawList, ImVec2 centre, float radius,
+                     ImU32 kit, bool highlighted, bool replaced)
+{
+  const Theme::Palette& palette = Theme::palette();
+  drawList->AddCircleFilled(centre, radius, kit);
+  drawList->AddCircle(centre, radius, IM_COL32(255, 255, 255, 220), 0,
+                      scaled(1.5F));
+  if (highlighted)
+  {
+    drawList->AddCircle(centre, radius + scaled(3.0F),
+                        Theme::toU32(palette.accent), 0, scaled(2.5F));
+  }
+  if (replaced)
+  {
+    drawList->AddCircle(centre, radius + scaled(3.0F),
+                        Theme::toU32(palette.warning), 0, scaled(2.5F));
+  }
+}
+
+/** Rating beside the shirt. */
+void drawRating(ImDrawList* drawList, ImVec2 centre, float radius, float value)
+{
+  std::array<char, 8> rating{};
+  const auto formatted = std::format_to_n(
+      rating.data(), static_cast<std::ptrdiff_t>(rating.size() - 1), "{:.1f}",
+      static_cast<double>(value));
+  rating[std::min(static_cast<std::size_t>(formatted.size),
+                  rating.size() - 1)] = '\0';
+  const ImVec2 ratingAt(centre.x + radius + scaled(3.0F), centre.y - radius);
+  const ImVec2 ratingSize = ImGui::CalcTextSize(rating.data());
+  drawList->AddRectFilled(ImVec2(ratingAt.x - scaled(2.0F), ratingAt.y),
+                          ImVec2(ratingAt.x + ratingSize.x + scaled(2.0F),
+                                 ratingAt.y + ratingSize.y),
+                          IM_COL32(0, 0, 0, 150), scaled(3.0F));
+  drawList->AddText(ratingAt, IM_COL32(255, 255, 255, 235), rating.data());
+}
+
+/** The planned replacement under the player, after a small arrow. */
+void drawIncoming(ImDrawList* drawList, const Player& incoming, float centreX,
+                  float nameTop, float labelWidth)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const std::string& inName = incoming.getLastName();
+  const float arrow = scaled(4.0F);
+  const float inWidth = std::min(ImGui::CalcTextSize(inName.c_str()).x,
+                                 labelWidth - (3.0F * arrow));
+  const float top = nameTop + ImGui::GetTextLineHeight() +
+                    scaled(CONDITION_BAR_HEIGHT) + scaled(4.0F);
+  const float left = centreX - ((inWidth + 3.0F * arrow) * 0.5F);
+  drawList->AddRectFilled(ImVec2(left - scaled(3.0F), top),
+                          ImVec2(left + inWidth + (3.0F * arrow) + scaled(3.0F),
+                                 top + ImGui::GetTextLineHeight()),
+                          IM_COL32(0, 0, 0, 150), scaled(3.0F));
+  const float mid = top + (ImGui::GetTextLineHeight() * 0.5F);
+  drawList->AddTriangleFilled(
+      ImVec2(left, mid + arrow), ImVec2(left + (2.0F * arrow), mid + arrow),
+      ImVec2(left + arrow, mid - arrow), Theme::toU32(palette.warning));
+  UI::drawTextFitted(drawList, ImVec2(left + (3.0F * arrow), top),
+                     Theme::toU32(palette.warning), inName, inWidth);
+}
+
+/** Position code, rating, name, condition and the planned replacement. */
+template <typename Marker>
+void drawMarkerLabels(ImDrawList* drawList, const Marker& marker, ImVec2 centre,
+                      float radius, float labelWidth, ImU32 kitText,
+                      const Player* incoming)
+{
+  Theme::ScopedText caption(Theme::Text::CAPTION);
+  // The slot's position; an amber ring marks a player out of position
+  // (the tooltip names his own).
+  const char* code = RoleUtils::shortName(marker.slot);
+  const ImVec2 codeSize = ImGui::CalcTextSize(code);
+  drawList->AddText(
+      ImVec2(centre.x - (codeSize.x * 0.5F), centre.y - (codeSize.y * 0.5F)),
+      kitText, code);
+  if (PlayerUI::outOfPosition(*marker.player, marker.slot))
+  {
+    drawList->AddCircle(centre, radius - scaled(1.5F),
+                        Theme::toU32(Theme::palette().warning), 0,
+                        scaled(2.0F));
+  }
+  drawRating(drawList, centre, radius, marker.rating);
+  // Name and condition under the shirt.
+  const std::string& lastName = marker.player->getLastName();
+  const float nameWidth =
+      std::min(ImGui::CalcTextSize(lastName.c_str()).x, labelWidth);
+  const float nameTop = centre.y + radius + scaled(2.0F);
+  drawList->AddRectFilled(
+      ImVec2(centre.x - (nameWidth * 0.5F) - scaled(3.0F), nameTop),
+      ImVec2(centre.x + (nameWidth * 0.5F) + scaled(3.0F),
+             nameTop + ImGui::GetTextLineHeight()),
+      IM_COL32(0, 0, 0, 110), scaled(3.0F));
+  UI::drawTextFitted(drawList, ImVec2(centre.x - (nameWidth * 0.5F), nameTop),
+                     IM_COL32(255, 255, 255, 240), lastName, labelWidth);
+  conditionBar(drawList,
+               ImVec2(centre.x - (scaled(CONDITION_BAR_WIDTH) * 0.5F),
+                      nameTop + ImGui::GetTextLineHeight() + scaled(2.0F)),
+               scaled(CONDITION_BAR_WIDTH), scaled(CONDITION_BAR_HEIGHT),
+               marker.condition);
+  if (incoming)
+  {
+    drawIncoming(drawList, *incoming, centre.x, nameTop, labelWidth);
+  }
+}
+
+/** Booking and injury marks on the shirt's shoulder. */
+void drawMarkerBadges(ImDrawList* drawList, ImVec2 centre, float radius,
+                      bool booked, bool injured)
+{
+  const ImVec2 corner(centre.x - radius - scaled(2.0F),
+                      centre.y - radius - scaled(2.0F));
+  if (booked)
+  {
+    drawList->AddRectFilled(
+        corner, ImVec2(corner.x + scaled(6.0F), corner.y + scaled(8.0F)),
+        IM_COL32(245, 200, 40, 255), scaled(1.0F));
+  }
+  if (injured)
+  {
+    const ImVec2 cross(corner.x + scaled(12.0F), corner.y + scaled(4.0F));
+    const float arm = scaled(4.0F);
+    const ImU32 red = IM_COL32(230, 60, 60, 255);
+    drawList->AddLine(ImVec2(cross.x - arm, cross.y),
+                      ImVec2(cross.x + arm, cross.y), red, scaled(2.5F));
+    drawList->AddLine(ImVec2(cross.x, cross.y - arm),
+                      ImVec2(cross.x, cross.y + arm), red, scaled(2.5F));
+  }
+}
+
+/** The substitute takes the slot, whatever the outgoing player's own
+ * position. */
+template <typename Markers>
+PlayerRole slotOf(const Markers& markers, PlayerID id)
+{
+  PlayerRole position = PlayerRole::UNKNOWN;
+  for (const auto& marker : markers)
+  {
+    if (marker.id == id)
+    {
+      position = marker.slot;
+    }
+  }
+  return position;
+}
+
+void unavailableTooltip(bool used, bool planned)
+{
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
+      (used || planned))
+  {
+    ImGui::SetTooltip("%s", used ? LOC("SUBSTITUTION_ALREADY_PLAYED")
+                                 : LOC("SUBSTITUTION_IN_PLAN"));
+  }
+}
+
+void conditionCell(const Player& reserve)
+{
+  const float condition = reserve.getDynamics().condition / 100.0F;
+  const ImVec2 at = ImGui::GetCursorScreenPos();
+  const float barHeight = scaled(CONDITION_BAR_HEIGHT) * 1.5F;
+  conditionBar(
+      ImGui::GetWindowDrawList(),
+      ImVec2(at.x, at.y + ((ImGui::GetTextLineHeight() - barHeight) * 0.5F)),
+      scaled(BENCH_BAR_WIDTH), barHeight, condition);
+  ImGui::Dummy(ImVec2(scaled(BENCH_BAR_WIDTH), ImGui::GetTextLineHeight()));
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%.0f%%", static_cast<double>(condition * 100.0F));
+  }
+}
+
+void fitCell(const Player& reserve, PlayerRole position)
+{
+  const Theme::Palette& palette = Theme::palette();
+  float fit = 0.0F;
+  if (reserve.getRole() == PlayerRole::GK || position == PlayerRole::GK)
+  {
+    fit = reserve.getRole() == position ? 1.0F : 0.0F;
+  }
+  else
+  {
+    fit = MatchChanges::positionFit(reserve, position);
+  }
+  ImGui::TextColored(fit >= 0.7F ? palette.text : palette.muted, "%s",
+                     fitLabel(fit));
+}
 }  // namespace
 
 void MatchSubsPanel::resetSelection()
@@ -158,7 +431,7 @@ bool MatchSubsPanel::plan(const TouchlineContext& context, PlayerID out,
 }
 
 bool MatchSubsPanel::substituteNow(const TouchlineContext& context,
-                                   PlayerID out, PlayerID in)
+                                   PlayerID out, PlayerID in) const
 {
   const auto team = context.controller.getTeamById(context.team_id);
   if (!team)
@@ -346,8 +619,8 @@ void MatchSubsPanel::collectMarkers(const TouchlineContext& context)
 bool MatchSubsPanel::render(const TouchlineContext& context, bool embedded)
 {
   std::array<char, 128> title{};
-  std::snprintf(title.data(), title.size(), "%s%s", LOC("SUBSTITUTION_TITLE"),
-                WINDOW_ID);
+  std::format_to_n(title.data(), static_cast<std::ptrdiff_t>(title.size() - 1),
+                   "{}{}", LOC("SUBSTITUTION_TITLE"), WINDOW_ID);
   if (!embedded && !Touchline::beginDialog(title.data(), popup_opened,
                                            DIALOG_WIDTH, DIALOG_HEIGHT))
   {
@@ -463,40 +736,17 @@ void MatchSubsPanel::renderUsage(const TouchlineContext& context) const
 
 void MatchSubsPanel::renderPitch(const TouchlineContext& context, float width)
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::sectionLabel(LOC("SUBSTITUTION_ON_PITCH"));
   // Swapping works on the selected player; it needs two outfield players.
   if (selected_out != 0 &&
       context.engine.getFormationSlot(selected_out).has_value())
   {
     ImGui::SameLine();
-    if (UI::toggleButton(LOC("SUBSTITUTION_SWAP"), swap_mode, ImVec2(0, 0),
-                         UI::ButtonSize::COMPACT))
-    {
-      swap_mode = !swap_mode;
-    }
-    if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%s", LOC("SUBSTITUTION_SWAP_HINT"));
-    }
+    swapToggle(swap_mode);
   }
 
   const auto team = context.controller.getTeamById(context.team_id);
-  const auto benchPlayer = [&team](PlayerID id) -> const Player*
-  {
-    if (!team)
-    {
-      return nullptr;
-    }
-    for (const Player* reserve : team->get().getLineup().getReserves())
-    {
-      if (reserve && reserve->getId() == id)
-      {
-        return reserve;
-      }
-    }
-    return nullptr;
-  };
+  const Lineup* squad = team ? &team->get().getLineup() : nullptr;
   // Short windows (or a big UI scale) keep the whole XI in view.
   const float height =
       std::min({width * PITCH_ASPECT, scaled(PITCH_MAX_HEIGHT),
@@ -543,163 +793,20 @@ void MatchSubsPanel::renderPitch(const TouchlineContext& context, float width)
         selectionChanged(context);
       }
     }
-    if (ImGui::BeginDragDropSource())
-    {
-      ImGui::SetDragDropPayload(PITCH_PAYLOAD, &marker.id, sizeof(marker.id));
-      ImGui::TextUnformatted(marker.player->getLastName().c_str());
-      ImGui::EndDragDropSource();
-    }
-    if (ImGui::BeginDragDropTarget())
-    {
-      if (const ImGuiPayload* payload =
-              ImGui::AcceptDragDropPayload(BENCH_PAYLOAD))
-      {
-        const PlayerID incoming = *static_cast<const PlayerID*>(payload->Data);
-        plan(context, marker.id, incoming);
-      }
-      else if (const ImGuiPayload* moved =
-                   ImGui::AcceptDragDropPayload(PITCH_PAYLOAD))
-      {
-        const PlayerID other = *static_cast<const PlayerID*>(moved->Data);
-        if (other != marker.id)
-        {
-          swapPositions(context, other, marker.id);
-        }
-      }
-      ImGui::EndDragDropTarget();
-    }
+    markerDragDrop(*this, context, marker.id, *marker.player);
     if (hovered)
     {
-      ImGui::BeginTooltip();
-      ImGui::TextUnformatted(marker.player->getName().c_str());
-      ImGui::TextColored(palette.muted, "%s  ·  %s %.0f%%  ·  %s %.1f",
-                         RoleUtils::shortName(marker.player->getRole()),
-                         LOC("ROSTER_COL_CONDITION"),
-                         static_cast<double>(marker.condition * 100.0F),
-                         LOC("STATS_COL_RATING"),
-                         static_cast<double>(marker.rating));
-      PlayerUI::outOfPositionLines(*marker.player, marker.slot,
-                                   context.controller.getStatsConfig());
-      if (marker.injured)
-      {
-        ImGui::TextColored(palette.negative, "%s", LOC("SUBSTITUTION_INJURED"));
-      }
-      if (marker.yellow_cards > 0)
-      {
-        ImGui::TextColored(palette.warning, "%s", LOC("SUBSTITUTION_BOOKED"));
-      }
-      ImGui::TextColored(palette.faint, "%s", LOC("SUBSTITUTION_MARKER_HINT"));
-      ImGui::EndTooltip();
+      markerTooltip(marker, context.controller.getStatsConfig());
     }
     ImGui::PopID();
 
-    // Shirt with the position code, selection or planned-change ring.
-    drawList->AddCircleFilled(centre, radius, context.kit);
-    drawList->AddCircle(centre, radius, IM_COL32(255, 255, 255, 220), 0,
-                        scaled(1.5F));
-    if (selected || hovered)
-    {
-      drawList->AddCircle(centre, radius + scaled(3.0F),
-                          Theme::toU32(palette.accent), 0, scaled(2.5F));
-    }
-    if (replacement != 0)
-    {
-      drawList->AddCircle(centre, radius + scaled(3.0F),
-                          Theme::toU32(palette.warning), 0, scaled(2.5F));
-    }
-    {
-      Theme::ScopedText caption(Theme::Text::CAPTION);
-      // The slot's position; an amber ring marks a player out of position
-      // (the tooltip names his own).
-      const char* code = RoleUtils::shortName(marker.slot);
-      const ImVec2 codeSize = ImGui::CalcTextSize(code);
-      drawList->AddText(ImVec2(centre.x - (codeSize.x * 0.5F),
-                               centre.y - (codeSize.y * 0.5F)),
-                        kitText, code);
-      if (PlayerUI::outOfPosition(*marker.player, marker.slot))
-      {
-        drawList->AddCircle(centre, radius - scaled(1.5F),
-                            Theme::toU32(palette.warning), 0, scaled(2.0F));
-      }
-      // Rating beside the shirt.
-      std::array<char, 8> rating{};
-      const auto formatted = std::format_to_n(
-          rating.data(), static_cast<std::ptrdiff_t>(rating.size() - 1),
-          "{:.1f}", static_cast<double>(marker.rating));
-      rating[std::min(static_cast<std::size_t>(formatted.size),
-                      rating.size() - 1)] = '\0';
-      const ImVec2 ratingAt(centre.x + radius + scaled(3.0F),
-                            centre.y - radius);
-      const ImVec2 ratingSize = ImGui::CalcTextSize(rating.data());
-      drawList->AddRectFilled(ImVec2(ratingAt.x - scaled(2.0F), ratingAt.y),
-                              ImVec2(ratingAt.x + ratingSize.x + scaled(2.0F),
-                                     ratingAt.y + ratingSize.y),
-                              IM_COL32(0, 0, 0, 150), scaled(3.0F));
-      drawList->AddText(ratingAt, IM_COL32(255, 255, 255, 235), rating.data());
-      // Name and condition under the shirt.
-      const std::string& lastName = marker.player->getLastName();
-      const float nameWidth =
-          std::min(ImGui::CalcTextSize(lastName.c_str()).x, labelWidth);
-      const float nameTop = centre.y + radius + scaled(2.0F);
-      drawList->AddRectFilled(
-          ImVec2(centre.x - (nameWidth * 0.5F) - scaled(3.0F), nameTop),
-          ImVec2(centre.x + (nameWidth * 0.5F) + scaled(3.0F),
-                 nameTop + ImGui::GetTextLineHeight()),
-          IM_COL32(0, 0, 0, 110), scaled(3.0F));
-      UI::drawTextFitted(drawList,
-                         ImVec2(centre.x - (nameWidth * 0.5F), nameTop),
-                         IM_COL32(255, 255, 255, 240), lastName, labelWidth);
-      conditionBar(drawList,
-                   ImVec2(centre.x - (scaled(CONDITION_BAR_WIDTH) * 0.5F),
-                          nameTop + ImGui::GetTextLineHeight() + scaled(2.0F)),
-                   scaled(CONDITION_BAR_WIDTH), scaled(CONDITION_BAR_HEIGHT),
-                   marker.condition);
-      // The planned replacement under the player, after a small arrow.
-      if (replacement != 0)
-      {
-        if (const Player* incoming = benchPlayer(replacement))
-        {
-          const std::string& inName = incoming->getLastName();
-          const float arrow = scaled(4.0F);
-          const float inWidth = std::min(ImGui::CalcTextSize(inName.c_str()).x,
-                                         labelWidth - (3.0F * arrow));
-          const float top = nameTop + ImGui::GetTextLineHeight() +
-                            scaled(CONDITION_BAR_HEIGHT) + scaled(4.0F);
-          const float left = centre.x - ((inWidth + 3.0F * arrow) * 0.5F);
-          drawList->AddRectFilled(
-              ImVec2(left - scaled(3.0F), top),
-              ImVec2(left + inWidth + (3.0F * arrow) + scaled(3.0F),
-                     top + ImGui::GetTextLineHeight()),
-              IM_COL32(0, 0, 0, 150), scaled(3.0F));
-          const float mid = top + (ImGui::GetTextLineHeight() * 0.5F);
-          drawList->AddTriangleFilled(
-              ImVec2(left, mid + arrow),
-              ImVec2(left + (2.0F * arrow), mid + arrow),
-              ImVec2(left + arrow, mid - arrow), Theme::toU32(palette.warning));
-          UI::drawTextFitted(drawList, ImVec2(left + (3.0F * arrow), top),
-                             Theme::toU32(palette.warning), inName, inWidth);
-        }
-      }
-    }
-    // Booking and injury marks on the shirt's shoulder.
-    const ImVec2 corner(centre.x - radius - scaled(2.0F),
-                        centre.y - radius - scaled(2.0F));
-    if (marker.yellow_cards > 0)
-    {
-      drawList->AddRectFilled(
-          corner, ImVec2(corner.x + scaled(6.0F), corner.y + scaled(8.0F)),
-          IM_COL32(245, 200, 40, 255), scaled(1.0F));
-    }
-    if (marker.injured)
-    {
-      const ImVec2 cross(corner.x + scaled(12.0F), corner.y + scaled(4.0F));
-      const float arm = scaled(4.0F);
-      const ImU32 red = IM_COL32(230, 60, 60, 255);
-      drawList->AddLine(ImVec2(cross.x - arm, cross.y),
-                        ImVec2(cross.x + arm, cross.y), red, scaled(2.5F));
-      drawList->AddLine(ImVec2(cross.x, cross.y - arm),
-                        ImVec2(cross.x, cross.y + arm), red, scaled(2.5F));
-    }
+    drawMarkerShirt(drawList, centre, radius, context.kit, selected || hovered,
+                    replacement != 0);
+    drawMarkerLabels(
+        drawList, marker, centre, radius, labelWidth, kitText,
+        replacement != 0 ? reserveById(squad, replacement) : nullptr);
+    drawMarkerBadges(drawList, centre, radius, marker.yellow_cards > 0,
+                     marker.injured);
   }
   ImGui::SetCursorScreenPos(cursor);
   ImGui::Dummy(ImVec2(width, height));
@@ -711,16 +818,7 @@ void MatchSubsPanel::renderBench(const TouchlineContext& context,
   const Theme::Palette& palette = Theme::palette();
   UI::sectionLabel(LOC("SUBSTITUTION_BENCH"));
   const StatsConfig& config = context.controller.getStatsConfig();
-  PlayerRole position = PlayerRole::UNKNOWN;
-  for (const PitchMarker& marker : markers)
-  {
-    if (marker.id == selected_out)
-    {
-      // The substitute takes the slot, whatever the outgoing player's own
-      // position.
-      position = marker.slot;
-    }
-  }
+  const PlayerRole position = slotOf(markers, selected_out);
   const bool showFit = position != PlayerRole::UNKNOWN;
 
   if (const ImGuiTableFlags flags = ImGuiTableFlags_RowBg |
@@ -771,46 +869,20 @@ void MatchSubsPanel::renderBench(const TouchlineContext& context,
       ImGui::EndDragDropSource();
     }
     ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) &&
-        (used || planned))
-    {
-      ImGui::SetTooltip("%s", used ? LOC("SUBSTITUTION_ALREADY_PLAYED")
-                                   : LOC("SUBSTITUTION_IN_PLAN"));
-    }
+    unavailableTooltip(used, planned);
     ImGui::PopID();
 
     ImGui::TableNextColumn();
     UI::textFitted(reserve->getName(), ImGui::GetContentRegionAvail().x,
                    used || planned ? palette.faint : palette.text);
     ImGui::TableNextColumn();
-    const float condition = reserve->getDynamics().condition / 100.0F;
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    const float barHeight = scaled(CONDITION_BAR_HEIGHT) * 1.5F;
-    conditionBar(
-        ImGui::GetWindowDrawList(),
-        ImVec2(at.x, at.y + ((ImGui::GetTextLineHeight() - barHeight) * 0.5F)),
-        scaled(BENCH_BAR_WIDTH), barHeight, condition);
-    ImGui::Dummy(ImVec2(scaled(BENCH_BAR_WIDTH), ImGui::GetTextLineHeight()));
-    if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%.0f%%", static_cast<double>(condition * 100.0F));
-    }
+    conditionCell(*reserve);
     ImGui::TableNextColumn();
     ImGui::Text("%.0f", reserve->getOverall(config));
     if (showFit)
     {
       ImGui::TableNextColumn();
-      float fit = 0.0F;
-      if (reserve->getRole() == PlayerRole::GK || position == PlayerRole::GK)
-      {
-        fit = reserve->getRole() == position ? 1.0F : 0.0F;
-      }
-      else
-      {
-        fit = MatchChanges::positionFit(*reserve, position);
-      }
-      ImGui::TextColored(fit >= 0.7F ? palette.text : palette.muted, "%s",
-                         fitLabel(fit));
+      fitCell(*reserve, position);
     }
   }
   ImGui::EndTable();

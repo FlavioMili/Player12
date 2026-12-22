@@ -15,11 +15,11 @@
 #include <nlohmann/json.hpp>
 #include <vector>
 
-struct sqlite3;
-
 #include "database/world/world_document.h"
 #include "global/nationality.h"
 #include "model/world_tuning.h"
+
+struct sqlite3;
 
 /**
  * The world the running (or starting) career is built from. A new career

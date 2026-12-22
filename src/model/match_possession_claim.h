@@ -69,11 +69,12 @@ inline bool canRecoverAt(float distanceMetres, float towardSpeed,
 constexpr Decision evaluate(bool available, bool controlled, bool recoverable,
                             float age, float unrecoverable, float dt)
 {
+  using enum Expiry;
   if (!available)
   {
     return {.uncontrolledSeconds = 0.0F,
             .unrecoverableSeconds = 0.0F,
-            .expiry = Expiry::UNAVAILABLE};
+            .expiry = UNAVAILABLE};
   }
   if (controlled)
   {
@@ -83,11 +84,15 @@ constexpr Decision evaluate(bool available, bool controlled, bool recoverable,
   const float nextAge = std::max(0.0F, age) + elapsed;
   const float nextUnrecoverable =
       recoverable ? 0.0F : std::max(0.0F, unrecoverable) + elapsed;
-  const auto reason = nextAge + 1e-6F >= MAX_UNCONTROLLED_SECONDS
-                          ? Expiry::AGE_LIMIT
-                      : nextUnrecoverable + 1e-6F >= UNRECOVERABLE_GRACE_SECONDS
-                          ? Expiry::UNRECOVERABLE
-                          : Expiry::NONE;
+  auto reason = NONE;
+  if (nextAge + 1e-6F >= MAX_UNCONTROLLED_SECONDS)
+  {
+    reason = AGE_LIMIT;
+  }
+  else if (nextUnrecoverable + 1e-6F >= UNRECOVERABLE_GRACE_SECONDS)
+  {
+    reason = UNRECOVERABLE;
+  }
   return {.uncontrolledSeconds = nextAge,
           .unrecoverableSeconds = nextUnrecoverable,
           .expiry = reason};

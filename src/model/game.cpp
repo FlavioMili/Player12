@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <format>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -51,6 +52,93 @@ bool hasKeeper(std::span<const Player* const> squad,
   return std::ranges::any_of(
       squad, [&eligible](const Player* player)
       { return player->getRole() == PlayerRole::GK && eligible(*player); });
+}
+
+bool involves(const Match& match, TeamID team_id)
+{
+  return match.getHomeTeamId() == team_id || match.getAwayTeamId() == team_id;
+}
+
+/** Hands the played minutes and injuries on to the world and the medics. */
+void applyConsequences(GameData& gamedata, WorldSimulation& world,
+                       MedicalDesk& medical, const GameDateValue& date,
+                       const std::vector<PlayerMatchConsequence>& consequences,
+                       TeamID managed_team_id)
+{
+  for (const PlayerMatchConsequence& consequence : consequences)
+    if (world.applyMatchConsequences(date, consequence, managed_team_id))
+      medical.afterMatch(gamedata, date, consequence.player_id,
+                         consequence.minutes_played, consequence.injured,
+                         managed_team_id, world.getInbox());
+}
+
+/**
+ * Puts the registered line-up of each computer-run club of @p match in place
+ * and returns the selections it replaced.
+ */
+std::vector<std::pair<TeamID, Lineup>> benchUnregistered(
+    GameData& gamedata, const Match& match, TeamID managed_team_id,
+    const auto& registeredLineup)
+{
+  std::vector<std::pair<TeamID, Lineup>> replaced;
+  for (const TeamID team_id : {match.getHomeTeamId(), match.getAwayTeamId()})
+  {
+    if (team_id == managed_team_id) continue;
+    if (auto lineup = registeredLineup(team_id))
+    {
+      Lineup& selected = gamedata.getTeam(team_id)->get().getLineup();
+      replaced.emplace_back(team_id, selected);
+      selected = std::move(*lineup);
+    }
+  }
+  return replaced;
+}
+
+void restoreLineups(GameData& gamedata,
+                    const std::vector<std::pair<TeamID, Lineup>>& selections)
+{
+  for (const auto& [team_id, lineup] : selections)
+    gamedata.getTeam(team_id)->get().getLineup() = lineup;
+}
+
+/** The managed club's team talks and medical limits of an unwatched match. */
+void prepareManagedInput(MatchSimulationInput& input, const Match& match,
+                         TeamID managed_team_id,
+                         const InteractionSystem& interactions,
+                         const MedicalDesk& medical)
+{
+  auto& talk = match.getHomeTeamId() == managed_team_id ? input.home_talk
+                                                        : input.away_talk;
+  for (int half = 1; half <= 2; ++half)
+    talk[static_cast<std::size_t>(half - 1)] =
+        interactions.teamTalkModifier(managed_team_id, match.getDate(), half);
+  // The medical staff's minute limits hold in unwatched matches too.
+  input.medical_flags = MatchdaySquad::medicalFlags(
+      medical, match.getHomeTeamId() == managed_team_id ? input.home_lineup
+                                                        : input.away_lineup);
+}
+
+/**
+ * The first team and academy of @p team: everyone, and the squad without the
+ * trialists of the academy intake.
+ */
+void collectSquad(const GameData& gamedata, const Team& team,
+                  const YouthAcademy& academy,
+                  std::vector<const Player*>& squad,
+                  std::vector<const Player*>& everyone)
+{
+  for (const auto* ids : {&team.getPlayerIDs(), &team.getAcademyIDs()})
+  {
+    for (const PlayerID player_id : *ids)
+    {
+      const auto player = gamedata.getPlayer(player_id);
+      if (!player) continue;
+      everyone.push_back(&player->get());
+      const YouthRecord* youth = academy.record(player_id);
+      if (!youth || youth->status != YouthStatus::Candidate)
+        squad.push_back(&player->get());
+    }
+  }
 }
 }  // namespace
 
@@ -224,8 +312,8 @@ void Game::loadGame()
     // Saves from before the continental competitions join them next
     // season unless the league phase can still be drawn.
     competitions.startContinentalSeason(currentDate);
-    Logger::debug("Game loaded. Date: " + game_date_str +
-                  ", Season: " + std::to_string(current_season));
+    Logger::debug(std::format("Game loaded. Date: {}, Season: {}",
+                              game_date_str, current_season));
   }
   else
   {
@@ -408,33 +496,29 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
   std::vector<Match*> batch;
   std::vector<MatchSimulationInput> inputs;
   std::vector<TeamID> batch_teams;
+  const auto apply = [&](Match& match, MatchSimulationResult&& simulated)
+  {
+    const std::vector<PlayerMatchConsequence> consequences =
+        std::move(simulated.consequences);
+    MatchReport report = match.applySimulation(std::move(simulated));
+    settleLevelTie(match, report);
+    applyConsequences(*gamedata, world, medical, match.getDate(), consequences,
+                      managed_team_id);
+    world.onMatchPlayed(match, report, managed_team_id);
+    recordCareerMatch(match);
+    // A first match played by the assistant (holiday, missed fixture)
+    // still ticks the first-week checklist.
+    if (involves(match, managed_team_id))
+      guidance.onboarding.complete(OnboardingTask::PlayFirstMatch);
+    competitions.recordResult(match, std::move(report));
+  };
   const auto flush = [&]
   {
     if (inputs.empty()) return;
     std::vector<MatchSimulationResult> results =
         scheduler.run(inputs, gamedata->getStatsConfig());
     for (std::size_t i = 0; i < batch.size(); ++i)
-    {
-      Match& match = *batch[i];
-      const std::vector<PlayerMatchConsequence> consequences =
-          std::move(results[i].consequences);
-      MatchReport report = match.applySimulation(std::move(results[i]));
-      settleLevelTie(match, report);
-      for (const PlayerMatchConsequence& consequence : consequences)
-        if (world.applyMatchConsequences(match.getDate(), consequence,
-                                         managed_team_id))
-          medical.afterMatch(*gamedata, match.getDate(), consequence.player_id,
-                             consequence.minutes_played, consequence.injured,
-                             managed_team_id, world.getInbox());
-      world.onMatchPlayed(match, report, managed_team_id);
-      recordCareerMatch(match);
-      // A first match played by the assistant (holiday, missed fixture)
-      // still ticks the first-week checklist.
-      if (match.getHomeTeamId() == managed_team_id ||
-          match.getAwayTeamId() == managed_team_id)
-        guidance.onboarding.complete(OnboardingTask::PlayFirstMatch);
-      competitions.recordResult(match, std::move(report));
-    }
+      apply(*batch[i], std::move(results[i]));
     batch.clear();
     inputs.clear();
     batch_teams.clear();
@@ -443,8 +527,7 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
 
   for (auto& match : matches)
   {
-    const bool managed = match.getHomeTeamId() == managed_team_id ||
-                         match.getAwayTeamId() == managed_team_id;
+    const bool managed = involves(match, managed_team_id);
     if (match.isPlayed() || (managed && !include_managed))
     {
       continue;
@@ -464,24 +547,15 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
         fixMatchdaySquad(managed_team_id, match.getMatchType());
       }
     }
-    // Computer-run clubs leave out whoever is not on their list.
-    std::vector<std::pair<TeamID, Lineup>> unregistered_benched;
-    for (const TeamID team_id : {match.getHomeTeamId(), match.getAwayTeamId()})
-    {
-      if (team_id == managed_team_id) continue;
-      if (auto lineup = registeredLineup(team_id, match.getMatchType()))
-      {
-        Lineup& selected = gamedata->getTeam(team_id)->get().getLineup();
-        unregistered_benched.emplace_back(team_id, selected);
-        selected = std::move(*lineup);
-      }
-    }
+    std::vector<std::pair<TeamID, Lineup>> unregistered_benched =
+        benchUnregistered(
+            *gamedata, match, managed_team_id, [this, &match](TeamID team_id)
+            { return registeredLineup(team_id, match.getMatchType()); });
     const auto swaps = competitions.benchSuspendedPlayers(match);
     std::optional<MatchSimulationInput> input =
         match.prepareSimulation(*gamedata);
     competitions.restoreLineups(swaps);
-    for (const auto& [team_id, lineup] : unregistered_benched)
-      gamedata->getTeam(team_id)->get().getLineup() = lineup;
+    restoreLineups(*gamedata, unregistered_benched);
     if (managed_selection)
       gamedata->getTeam(managed_team_id)->get().getLineup() =
           *managed_selection;
@@ -490,21 +564,9 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
     // the manager's record and the season statistics see the final result.
     if (const auto rules = competitions.knockoutRules(calendar, match))
       input->knockout = *rules;
-    // A team talk given before an unwatched match still counts.
     if (managed)
-    {
-      auto& talk = match.getHomeTeamId() == managed_team_id ? input->home_talk
-                                                            : input->away_talk;
-      for (int half = 1; half <= 2; ++half)
-        talk[static_cast<std::size_t>(half - 1)] =
-            world.getInteractions().teamTalkModifier(managed_team_id,
-                                                     match.getDate(), half);
-      // The medical staff's minute limits hold in unwatched matches too.
-      input->medical_flags = MatchdaySquad::medicalFlags(
-          medical, match.getHomeTeamId() == managed_team_id
-                       ? input->home_lineup
-                       : input->away_lineup);
-    }
+      prepareManagedInput(*input, match, managed_team_id,
+                          world.getInteractions(), medical);
     batch.push_back(&match);
     inputs.push_back(std::move(*input));
     batch_teams.push_back(match.getHomeTeamId());
@@ -685,19 +747,7 @@ std::size_t Game::fillMatchdaySquad(Lineup& lineup, TeamID team_id,
   // Trialists of the academy intake are the last fit players to be asked.
   std::vector<const Player*> squad;
   std::vector<const Player*> everyone;
-  for (const auto* ids :
-       {&team->get().getPlayerIDs(), &team->get().getAcademyIDs()})
-  {
-    for (const PlayerID player_id : *ids)
-    {
-      const auto player = gamedata->getPlayer(player_id);
-      if (!player) continue;
-      everyone.push_back(&player->get());
-      const YouthRecord* youth = world.getYouth().record(player_id);
-      if (!youth || youth->status != YouthStatus::Candidate)
-        squad.push_back(&player->get());
-    }
-  }
+  collectSquad(*gamedata, team->get(), world.getYouth(), squad, everyone);
   const StatsConfig& config = gamedata->getStatsConfig();
   const Lineup before = lineup;
   // Suspensions and national-team duty are rules; an injury is a risk.

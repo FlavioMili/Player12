@@ -27,7 +27,11 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <process.h>
+#ifdef _MSC_VER
+#include <Windows.h>
+#else
 #include <windows.h>
+#endif
 #else
 #include <sys/stat.h>
 #include <unistd.h>
@@ -35,6 +39,13 @@
 
 namespace
 {
+/** No unused directory name is left for a tool run. */
+class ToolDirectoryError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 std::string environmentValue(const char* name)
 {
 #if defined(_WIN32)
@@ -128,7 +139,7 @@ std::filesystem::path createToolDirectory(const char* category,
                                               path, error);
 #endif
   }
-  throw std::runtime_error("Cannot allocate a unique tool directory");
+  throw ToolDirectoryError("Cannot allocate a unique tool directory");
 }
 
 /**

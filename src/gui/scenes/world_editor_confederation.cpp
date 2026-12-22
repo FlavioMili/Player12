@@ -11,6 +11,9 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <format>
+#include <iterator>
+#include <memory>
 
 #include "database/runtime_editor.h"
 #include "database/world/world_json.h"
@@ -60,15 +63,15 @@ std::optional<std::int64_t> wholeNumber(std::string_view text)
 }
 
 /** "4, 4, 3" as a list of numbers; nullopt when an entry is not a number. */
-std::optional<json> numberList(const std::string& text)
+std::optional<json> numberList(std::string_view text)
 {
   json list = json::array();
   std::size_t start = 0;
   while (start <= text.size())
   {
     auto end = text.find(',', start);
-    end = end == std::string::npos ? text.size() : end;
-    std::string part = text.substr(start, end - start);
+    end = end == std::string_view::npos ? text.size() : end;
+    std::string part(text.substr(start, end - start));
     std::erase(part, ' ');
     if (!part.empty())
     {
@@ -84,15 +87,108 @@ std::optional<json> numberList(const std::string& text)
   return list;
 }
 
-EditorField cupField(std::string column, const std::string& label,
-                     const std::string& section)
+EditorField cupField(std::string column, std::string_view label,
+                     std::string_view section)
 {
   EditorField field;
   field.column = std::move(column);
   field.label = label;
   field.section = section;
-  field.hint = label + "_HINT";
+  field.hint = std::format("{}_HINT", label);
   return field;
+}
+
+/** The finishing places of a cup as "1, 2, 3": its own, else the preset's. */
+std::string placesText(const json& item, const json& preset)
+{
+  const json* own = World::get(item, PLACES);
+  const json& places = own != nullptr && own->is_array() && !own->empty()
+                           ? *own
+                           : *World::get(preset, PLACES);
+  std::string text;
+  for (const json& number : places)
+  {
+    std::format_to(std::back_inserter(text), "{}{}", text.empty() ? "" : ", ",
+                   static_cast<int>(numberOf(&number, 0)));
+  }
+  return text;
+}
+
+/**
+ * @brief An edited cup value as JSON; nullopt when it cannot be read.
+ * @p text gives the text of another field, @p target the path to write.
+ */
+std::optional<json> parseCupValue(const std::string& path,
+                                  const std::string& value, const auto& text,
+                                  std::string& target)
+{
+  if (path == PLACES)
+  {
+    std::optional<json> list = numberList(value);
+    if (list && list->empty())
+    {
+      list = json();
+    }
+    return list;
+  }
+  if (path == FIRST_DAY || path == SECOND_DAY)
+  {
+    const auto first = wholeNumber(text(FIRST_DAY));
+    const auto second = wholeNumber(text(SECOND_DAY));
+    target = WEEKDAYS;
+    if (!first || !second) return std::nullopt;
+    return json::array({*first, *second});
+  }
+  const auto spec =
+      std::ranges::find(World::cupFields(), path, &World::FieldSpec::path);
+  if (spec->type == World::FieldType::Text)
+  {
+    return value.empty() ? json() : json(value);
+  }
+  if (spec->type == World::FieldType::Integer)
+  {
+    const auto number = wholeNumber(value);
+    return number ? std::optional<json>(*number) : std::nullopt;
+  }
+  double number = 0;
+  const auto done =
+      std::from_chars(value.data(), value.data() + value.size(), number);
+  return done.ec == std::errc() && done.ptr == value.data() + value.size()
+             ? std::optional<json>(number)
+             : std::nullopt;
+}
+
+/** The destination list of a route; @p pick takes a chosen name. */
+void routeCombo(const std::string& to, const std::vector<std::string>& others,
+                const auto& pick)
+{
+  if (!ImGui::BeginCombo("##to", to.c_str())) return;
+  std::vector<std::string> choices = others;
+  if (std::ranges::find(choices, to) == choices.end())
+  {
+    choices.push_back(to);  // A name the world does not have (yet).
+  }
+  for (const std::string& choice : choices)
+  {
+    if (ImGui::Selectable(choice.c_str(), choice == to))
+    {
+      pick(choice);
+    }
+  }
+  ImGui::EndCombo();
+}
+
+/** One number cell of a route; @p set takes an edited value. */
+void routeNumber(const json& route, const char* key, int maximum,
+                 const auto& set)
+{
+  ImGui::TableNextColumn();
+  ImGui::SetNextItemWidth(-1);
+  auto value = static_cast<int>(numberOf(World::get(route, key), 0));
+  if (ImGui::InputInt((std::string("##") + key).c_str(), &value, 0, 0))
+  {
+    set(key, std::clamp(value, 0, maximum));
+  }
 }
 }  // namespace
 
@@ -108,7 +204,9 @@ json* State::confederationList(const char* key, bool create)
     (*confederation)[key] = json::array();
   }
   const auto found = confederation->find(key);
-  return found != confederation->end() && found->is_array() ? &*found : nullptr;
+  return found != confederation->end() && found->is_array()
+             ? std::to_address(found)
+             : nullptr;
 }
 
 std::string State::cupName(std::size_t index)
@@ -244,18 +342,9 @@ void State::buildCup()
     spec(s);
     if (s.path == "matches")
     {
-      const json* own = World::get(item, PLACES);
-      const json& places = own != nullptr && own->is_array() && !own->empty()
-                               ? *own
-                               : *World::get(preset, PLACES);
-      std::string text;
-      for (const json& number : places)
-      {
-        text += (text.empty() ? "" : ", ") +
-                std::to_string(static_cast<int>(numberOf(&number, 0)));
-      }
-      add(cupField(PLACES, "WORLD_CUP_PLACES", "WORLD_SECTION_GENERAL"), text,
-          SQLITE_TEXT);
+      std::string text = placesText(item, preset);
+      add(cupField(PLACES, "WORLD_CUP_PLACES", "WORLD_SECTION_GENERAL"),
+          std::move(text), SQLITE_TEXT);
     }
   }
   for (const auto& value : cup_values)
@@ -286,51 +375,13 @@ bool State::applyCup()
     {
       continue;
     }
-    std::optional<json> parsed;
     std::string target = path;
-    if (path == PLACES)
-    {
-      parsed = numberList(value);
-      if (parsed && parsed->empty())
-      {
-        parsed = json();
-      }
-    }
-    else if (path == FIRST_DAY || path == SECOND_DAY)
-    {
-      const auto first = wholeNumber(text(FIRST_DAY));
-      const auto second = wholeNumber(text(SECOND_DAY));
-      parsed = first && second
-                   ? std::optional<json>(json::array({*first, *second}))
-                   : std::nullopt;
-      target = WEEKDAYS;
-    }
-    else if (const auto spec = std::ranges::find(World::cupFields(), path,
-                                                 &World::FieldSpec::path);
-             spec->type == World::FieldType::Text)
-    {
-      parsed = value.empty() ? json() : json(value);
-    }
-    else if (spec->type == World::FieldType::Integer)
-    {
-      const auto number = wholeNumber(value);
-      parsed = number ? std::optional<json>(*number) : std::nullopt;
-    }
-    else
-    {
-      double number = 0;
-      const auto done =
-          std::from_chars(value.data(), value.data() + value.size(), number);
-      parsed = done.ec == std::errc() && done.ptr == value.data() + value.size()
-                   ? std::optional<json>(number)
-                   : std::nullopt;
-    }
+    const std::optional<json> parsed = parseCupValue(path, value, text, target);
     if (!parsed)
     {
       continue;
     }
-    snapshot("cup:" + std::to_string(selected) + ":" + std::to_string(cup) +
-             ":" + target);
+    snapshot(std::format("cup:{}:{}:{}", selected, cup, target));
     World::set(item, target, *parsed);
     cup_original[i] = value;
     // A tier changes what every field left out stands for.
@@ -387,8 +438,7 @@ void State::setRoute(std::size_t index, const char* key, json value)
   {
     return;
   }
-  snapshot("route:" + std::to_string(selected) + ":" + std::to_string(index) +
-           ":" + key);
+  snapshot(std::format("route:{}:{}:{}", selected, index, key));
   if (!(*list)[index].is_object())
   {
     (*list)[index] = json::object();
@@ -412,7 +462,7 @@ void State::renderCups()
   {
     for (std::size_t i = 0; i < count; ++i)
     {
-      const std::string label = cupName(i) + "###cup" + std::to_string(i);
+      const std::string label = std::format("{}###cup{}", cupName(i), i);
       if (ImGui::Selectable(label.c_str(), static_cast<int>(i) == cup))
       {
         selectCup(static_cast<int>(i));
@@ -481,34 +531,12 @@ void State::renderRoutes()
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       ImGui::SetNextItemWidth(-1);
-      if (ImGui::BeginCombo("##to", to.c_str()))
-      {
-        std::vector<std::string> choices = others;
-        if (std::ranges::find(choices, to) == choices.end())
-        {
-          choices.push_back(to);  // A name the world does not have (yet).
-        }
-        for (const std::string& choice : choices)
-        {
-          if (ImGui::Selectable(choice.c_str(), choice == to))
-          {
-            setRoute(i, "to", choice);
-          }
-        }
-        ImGui::EndCombo();
-      }
-      const auto number = [&](const char* key, int maximum)
-      {
-        ImGui::TableNextColumn();
-        ImGui::SetNextItemWidth(-1);
-        auto value = static_cast<int>(numberOf(World::get(route, key), 0));
-        if (ImGui::InputInt((std::string("##") + key).c_str(), &value, 0, 0))
-        {
-          setRoute(i, key, std::clamp(value, 0, maximum));
-        }
-      };
-      number("km", 65'535);
-      number("hours", 255);
+      routeCombo(to, others, [this, i](const std::string& choice)
+                 { setRoute(i, "to", choice); });
+      const auto setNumber = [this, i](const char* key, int value)
+      { setRoute(i, key, value); };
+      routeNumber(route, "km", 65'535, setNumber);
+      routeNumber(route, "hours", 255, setNumber);
       ImGui::TableNextColumn();
       if (UI::secondaryButton(LOC("WORLD_BTN_DELETE"), {},
                               UI::ButtonSize::COMPACT))
@@ -516,8 +544,8 @@ void State::renderRoutes()
         removeRoute(i);
       }
       ImGui::PopID();
-      if (list = confederationList("routes");
-          list == nullptr || i >= list->size())
+      list = confederationList("routes");
+      if (list == nullptr || i >= list->size())
       {
         break;  // The row was removed.
       }

@@ -101,13 +101,14 @@ inline SpeedBand speedBandFrom(MovementMode mode, float transition,
   const SpeedBandTops tops = speedBandTops(transition, critical, top);
   switch (mode)
   {
-    case MovementMode::WALK:
+    using enum MovementMode;
+    case WALK:
       return {.low = 0.0F, .high = tops.walk};
-    case MovementMode::JOG:
+    case JOG:
       return {.low = tops.walk, .high = tops.jog};
-    case MovementMode::RUN:
+    case RUN:
       return {.low = tops.jog, .high = tops.run};
-    case MovementMode::SPRINT:
+    case SPRINT:
       return {.low = tops.run, .high = top};
   }
   return {.low = 0.0F, .high = tops.walk};
@@ -139,7 +140,7 @@ inline float modeTargetSpeed(MovementMode mode, float distance,
                              const std::array<float, 4>& tops)
 {
   const auto top = [&tops](MovementMode band)
-  { return tops[static_cast<std::size_t>(band)]; };
+  { return tops[std::to_underlying(band)]; };
   if (mode != MovementMode::JOG)
   {
     return top(mode);
@@ -160,7 +161,7 @@ inline const char* movementModeName(MovementMode mode)
 {
   constexpr std::array<const char*, MOVEMENT_MODE_COUNT> NAMES{"walk", "jog",
                                                                "run", "sprint"};
-  return NAMES[static_cast<std::size_t>(mode)];
+  return NAMES[std::to_underlying(mode)];
 }
 
 /** Tactical purpose of the most recently executed pass. */
@@ -480,7 +481,7 @@ struct MatchPlayer
                 "derivedOverrides holds a bit per derived stat");
   float derivedStat(DerivedStat stat) const
   {
-    return derived[static_cast<std::size_t>(stat)];
+    return derived[std::to_underlying(stat)];
   }
 
   /** False once sent off or forced off injured with no substitute left. */
@@ -835,10 +836,19 @@ struct ContactFactor
 
   [[nodiscard]] float weightFor(ContactJob job) const
   {
-    return job == ContactJob::ANGLE      ? angleWeight
-           : job == ContactJob::WEIGHT   ? weightWeight
-           : job == ContactJob::VERTICAL ? verticalWeight
-                                         : spinWeight;
+    switch (job)
+    {
+      using enum ContactJob;
+      case ANGLE:
+        return angleWeight;
+      case WEIGHT:
+        return weightWeight;
+      case VERTICAL:
+        return verticalWeight;
+      case SPIN:
+        break;
+    }
+    return spinWeight;
   }
 };
 
@@ -887,10 +897,19 @@ struct ContactAssessment
   {
     if (index == WEAK_FOOT_FACTOR)
     {
-      return job == ContactJob::ANGLE      ? weakFootAngle
-             : job == ContactJob::WEIGHT   ? weakFootWeight
-             : job == ContactJob::VERTICAL ? weakFootVertical
-                                           : weakFootSpin;
+      switch (job)
+      {
+        using enum ContactJob;
+        case ANGLE:
+          return weakFootAngle;
+        case WEIGHT:
+          return weakFootWeight;
+        case VERTICAL:
+          return weakFootVertical;
+        case SPIN:
+          break;
+      }
+      return weakFootSpin;
     }
     const ContactFactor& factor = factors[index];
     return factor.value * factor.weightFor(job);
@@ -898,10 +917,19 @@ struct ContactAssessment
   /** A job's difficulty (0-1). */
   [[nodiscard]] float difficulty(ContactJob job) const
   {
-    return job == ContactJob::ANGLE      ? angleDifficulty
-           : job == ContactJob::WEIGHT   ? weightDifficulty
-           : job == ContactJob::VERTICAL ? verticalDifficulty
-                                         : spinDifficulty;
+    switch (job)
+    {
+      using enum ContactJob;
+      case ANGLE:
+        return angleDifficulty;
+      case WEIGHT:
+        return weightDifficulty;
+      case VERTICAL:
+        return verticalDifficulty;
+      case SPIN:
+        break;
+    }
+    return spinDifficulty;
   }
 };
 
@@ -1171,8 +1199,8 @@ enum class ShotBodyPart : std::uint8_t
 /** A thigh, shin or foot. */
 constexpr bool isLegPart(ShotBodyPart part)
 {
-  return part == ShotBodyPart::THIGH || part == ShotBodyPart::SHIN ||
-         part == ShotBodyPart::FOOT;
+  using enum ShotBodyPart;
+  return part == THIGH || part == SHIN || part == FOOT;
 }
 
 /** Where a shot meets his body (shot block plan §3c-3): how far along the
@@ -1687,15 +1715,13 @@ struct MatchStats
    * spot or the receiver) and run past the spot. */
   int passesLooseOffTarget = 0;
   int passesLooseRanPast = 0;
-  std::array<int, static_cast<std::size_t>(TackleTechnique::COUNT)>
-      tackleTouches{};
+  std::array<int, std::to_underlying(TackleTechnique::COUNT)> tackleTouches{};
   /** Open-play shots blocked by a Binturong body, by what they met
    * (ShotBodyPart: torso, thigh, shin, foot). */
-  std::array<int, static_cast<std::size_t>(ShotBodyPart::COUNT)>
-      shotBlocksByPart{};
+  std::array<int, std::to_underlying(ShotBodyPart::COUNT)> shotBlocksByPart{};
   /** Shots meeting the defending keeper's body, arms or hands in his area
    * (goalkeeper plan steps 1 and 2), by what they met. */
-  std::array<int, static_cast<std::size_t>(ShotBodyPart::COUNT)>
+  std::array<int, std::to_underlying(ShotBodyPart::COUNT)>
       keeperBodyHitsByPart{};
   /** Of those, still going in afterwards. */
   int keeperBodyStillOnGoal = 0;
@@ -1760,8 +1786,7 @@ struct MatchStats
    * wasn't played by, by part (ShotBodyPart order); of those, off a leg he
    * put out; an opponent's pass blocked; off a team-mate's or nobody's ball
    * (a deflection). */
-  std::array<int, static_cast<std::size_t>(ShotBodyPart::COUNT)>
-      ballBodyHitsByPart{};
+  std::array<int, std::to_underlying(ShotBodyPart::COUNT)> ballBodyHitsByPart{};
   int ballReactionBlocks = 0;
   int passesBlocked = 0;
   int ballDeflections = 0;
@@ -1781,8 +1806,7 @@ struct MatchStats
    * of it once he reacted (ShotLegOutcome; the rest: the ball got to him
    * first). */
   int shotLegChances = 0;
-  std::array<int, static_cast<std::size_t>(ShotLegOutcome::COUNT)>
-      shotLegOutcomes{};
+  std::array<int, std::to_underlying(ShotLegOutcome::COUNT)> shotLegOutcomes{};
   /** Collision plan: players running into each other (Binturong bodies),
    * and those where either was jolted by 2 m/s or more, and by 4 or more
    * (where a big hit becomes possible). */
@@ -3533,7 +3557,7 @@ class MatchEngine
   };
   std::vector<DrillTarget> drillTargets;
   /** Puts a player on a held drill target (and its route). */
-  void holdDrillTarget(MatchPlayer& player, const DrillTarget& held);
+  void holdDrillTarget(MatchPlayer& player, const DrillTarget& held) const;
   /** A forced shot waiting for its shooter to be able to act (0: none). */
   PlayerID forcedShooter = 0;
   /** A forced shot's spot in the goal and share of his power (forceShot),

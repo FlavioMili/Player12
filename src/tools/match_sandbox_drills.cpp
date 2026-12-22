@@ -975,7 +975,8 @@ class SprintDrill final : public MovementDrill
     }
     lastX = x;
     // Over half a second after the finish, or a minute at most.
-    return (!finishTime.has_value() || now <= *finishTime + FINISH_DELAY_SECONDS) &&
+    return (!finishTime.has_value() ||
+            now <= *finishTime + FINISH_DELAY_SECONDS) &&
            now < MAX_DURATION_SECONDS;
   }
 
@@ -2190,15 +2191,15 @@ class SlalomDrill final : public CourseDrill
 
   void passGates(MatchEngine& engine, const MatchPlayer& player)
   {
-    if (const std::size_t due = reachedTimes().size();
-        due < conePoints.size())
+    if (const std::size_t due = reachedTimes().size(); due < conePoints.size())
     {
       passConeGate(engine, player, due);
       return;
     }
     if (const auto share = crossingShare(
             {.from = previous, .to = player.position},
-            {.point = coursePoints().back(), .direction = finishDirection()}); share.has_value())
+            {.point = coursePoints().back(), .direction = finishDirection()});
+        share.has_value())
     {
       recordCoursePoint(
           secondsOf(engine) - static_cast<double>(STEP) +
@@ -2319,7 +2320,8 @@ class RepeatedSprintsDrill final : public MovementDrill
       const PitchPoint from = lines.at(done.size() % 2);
       if (const auto share = crossingShare(
               {.from = previous, .to = player->position},
-              {.point = to, .direction = directionBetween(from, to)}); share.has_value())
+              {.point = to, .direction = directionBetween(from, to)});
+          share.has_value())
       {
         crossedAt = now - static_cast<double>(STEP) +
                     (static_cast<double>(STEP) * static_cast<double>(*share));
@@ -2335,7 +2337,8 @@ class RepeatedSprintsDrill final : public MovementDrill
       startRep(engine);
     }
     previous = player->position;
-    const bool over = static_cast<int>(done.size()) >= repCount && crossedAt.has_value() &&
+    const bool over = static_cast<int>(done.size()) >= repCount &&
+                      crossedAt.has_value() &&
                       now > *crossedAt + FINISH_DELAY_SECONDS;
     return !over && now < static_cast<double>(repCount) *
                               (static_cast<double>(rest + REP_TIMEOUT_SECONDS));
@@ -2349,9 +2352,10 @@ class RepeatedSprintsDrill final : public MovementDrill
     const float middle = PITCH.atY(TRACK_CENTRE_SHARE);
     for (std::size_t index = 0; index < 2; ++index)
     {
-      const ImU32 colour = (done.size() + 1) % 2 == index && !crossedAt.has_value()
-                               ? COURSE_FINISH_COLOUR
-                               : INACTIVE_TRACK_COLOUR;
+      const ImU32 colour =
+          (done.size() + 1) % 2 == index && !crossedAt.has_value()
+              ? COURSE_FINISH_COLOUR
+              : INACTIVE_TRACK_COLOUR;
       DrillDraw::line(renderer, draw,
                       PitchPoint{lines.at(index).x, middle - half},
                       PitchPoint{lines.at(index).x, middle + half}, colour,
@@ -2381,7 +2385,8 @@ class RepeatedSprintsDrill final : public MovementDrill
       worst = std::max(worst, rep.seconds);
       total += rep.seconds;
     }
-    if (!crossedAt.has_value() && static_cast<int>(done.size()) < repCount && sentSignal)
+    if (!crossedAt.has_value() && static_cast<int>(done.size()) < repCount &&
+        sentSignal)
     {
       out.push_back(std::format("{:>2}. running…", done.size() + 1));
     }
@@ -3012,7 +3017,8 @@ class TurnAndRunDrill final : public MovementDrill
     {
       if (const auto share = crossingShare(
               {.from = previous, .to = player->position},
-              {.point = linePoint, .direction = {.x = 1.0F, .y = 0.0F}}); share.has_value())
+              {.point = linePoint, .direction = {.x = 1.0F, .y = 0.0F}});
+          share.has_value())
       {
         // The line: the new way of moving.
         switchedAt = at(share);
@@ -3049,13 +3055,15 @@ class TurnAndRunDrill final : public MovementDrill
     {
       if (const auto share = crossingShare(
               {.from = previous, .to = player->position},
-              {.point = finishPoint, .direction = secondDirection}); share.has_value())
+              {.point = finishPoint, .direction = secondDirection});
+          share.has_value())
       {
         finishTime = at(share);
       }
     }
     previous = player->position;
-    return (!finishTime.has_value() || now <= *finishTime + FINISH_DELAY_SECONDS) &&
+    return (!finishTime.has_value() ||
+            now <= *finishTime + FINISH_DELAY_SECONDS) &&
            now < MAX_DURATION_SECONDS;
   }
 
@@ -3103,7 +3111,8 @@ class TurnAndRunDrill final : public MovementDrill
 
   [[nodiscard]] std::vector<DrillMetric> metrics() const override
   {
-    if (!finishTime.has_value() || !switchedAt.has_value() || !settledAt.has_value())
+    if (!finishTime.has_value() || !switchedAt.has_value() ||
+        !settledAt.has_value())
     {
       return {};
     }
@@ -3390,7 +3399,8 @@ class OvertakeDrill final : public Drill
       }
       if (const auto share = crossingShare(
               {.from = from, .to = to},
-              {.point = finishLine, .direction = {.x = 1.0F, .y = 0.0F}}); share.has_value())
+              {.point = finishLine, .direction = {.x = 1.0F, .y = 0.0F}});
+          share.has_value())
       {
         time = now - static_cast<double>(STEP) +
                (static_cast<double>(STEP) * static_cast<double>(*share));
@@ -4925,10 +4935,11 @@ class CollisionDrill final : public Drill
     }
     observeFallenBall(engine, {playerA, playerB}, now);
     // On until both are on their feet again (and the ball has had time).
-    const bool bothUp =
-        (!wentDown.at(0) || upAt.at(0).has_value()) && (!wentDown.at(1) || upAt.at(1).has_value());
-    const bool ballDone = ballDelay <= 0.0F ||
-                          (ballFedAt.has_value() && now > *ballFedAt + BALL_WATCH_SECONDS);
+    const bool bothUp = (!wentDown.at(0) || upAt.at(0).has_value()) &&
+                        (!wentDown.at(1) || upAt.at(1).has_value());
+    const bool ballDone =
+        ballDelay <= 0.0F ||
+        (ballFedAt.has_value() && now > *ballFedAt + BALL_WATCH_SECONDS);
     ended = (first && bothUp && ballDone && now > firstAt + AFTER_SECONDS) ||
             now >= TIME_LIMIT_SECONDS;
     return !ended;
@@ -5065,9 +5076,10 @@ class CollisionDrill final : public Drill
           {.name = who + "lies across",
            .value = side.outcome == 2 && side.lyingAcross ? 1.0 : 0.0});
       const std::size_t which = id == aId ? 0 : 1;
-      out.push_back(
-          {.name = who + "down (s)",
-           .value = upAt.at(which).has_value() ? *upAt.at(which) - firstAt : 0.0});
+      out.push_back({.name = who + "down (s)",
+                     .value = upAt.at(which).has_value()
+                                  ? *upAt.at(which) - firstAt
+                                  : 0.0});
     }
     out.push_back(
         {.name = "Run-ins", .value = static_cast<double>(hits.size())});
@@ -6687,7 +6699,8 @@ class ShotBlockDrill final : public Drill
                          ? "his"
                          : "shooter's";
       }
-      if (afterBlock.empty() && endAt.has_value() && now >= *endAt + BLOCK_WATCH_SECONDS)
+      if (afterBlock.empty() && endAt.has_value() &&
+          now >= *endAt + BLOCK_WATCH_SECONDS)
       {
         afterBlock = "loose";
       }
@@ -6699,7 +6712,8 @@ class ShotBlockDrill final : public Drill
    * part the shot met. */
   void noteBodyMet(const MatchEngine& engine)
   {
-    if (!shotAt.has_value() || metPart >= 0 || engine.lastShotBounce().at <= bounceBefore)
+    if (!shotAt.has_value() || metPart >= 0 ||
+        engine.lastShotBounce().at <= bounceBefore)
     {
       return;
     }
@@ -6822,7 +6836,8 @@ class ShotBlockDrill final : public Drill
     {
       outcome = "no shot";
     }
-    if (outcome.empty() && shotAt.has_value() && now >= *shotAt + FLIGHT_TIMEOUT_SECONDS)
+    if (outcome.empty() && shotAt.has_value() &&
+        now >= *shotAt + FLIGHT_TIMEOUT_SECONDS)
     {
       outcome = "no outcome";
     }
@@ -10585,9 +10600,9 @@ class BullseyePassDrill : public PassTargetDrill
     }
     if (lastStrike())
     {
-      lines.push_back(
-          std::format("Peak {:.1f} m; {:.0f} m out {}", peak, CLEAR_METRES,
-                      clearHeight.has_value() ? std::format("{:.1f} m up", *clearHeight)
+      lines.push_back(std::format(
+          "Peak {:.1f} m; {:.0f} m out {}", peak, CLEAR_METRES,
+          clearHeight.has_value() ? std::format("{:.1f} m up", *clearHeight)
                                   : std::string("already down")));
     }
     reportOutcome(lines, landing && landing->score > 0);
@@ -10691,8 +10706,9 @@ class BullseyePassDrill : public PassTargetDrill
     // the ground. Where it came down is worked out from the last step,
     // falling under gravity (drag is small over a step).
     const bool bounced = was.lift < 0.0F && previous.lift > 0.0F;
-    if (const bool grounded = previous.height <= LANDING_HEIGHT_EPSILON_METRES &&
-                              previous.lift <= 0.0F;
+    if (const bool grounded =
+            previous.height <= LANDING_HEIGHT_EPSILON_METRES &&
+            previous.lift <= 0.0F;
         !bounced && !grounded)
     {
       return {};
@@ -12793,8 +12809,8 @@ class HeaderTargetDrill final : public Drill
     out.push_back({.name = "Body off its line (deg)",
                    .value = static_cast<double>(header->bodyOff)});
     out.push_back({.name = "Jumped", .value = flag(tookOff.has_value())});
-    out.push_back(
-        {.name = "Running jump", .value = flag(tookOff.has_value() && tookOffRunning)});
+    out.push_back({.name = "Running jump",
+                   .value = flag(tookOff.has_value() && tookOffRunning)});
     out.push_back({.name = "Feet at meet (m)",
                    .value = static_cast<double>(header->feet)});
     out.push_back({.name = "Speed at meet (m/s)",
@@ -13990,7 +14006,8 @@ class LooseHighBallDrill final : public Drill
     {
       endAt = now;
     }
-    return (!endAt.has_value() || now < *endAt) && now < fedAt + BALL_WATCH_SECONDS;
+    return (!endAt.has_value() || now < *endAt) &&
+           now < fedAt + BALL_WATCH_SECONDS;
   }
 
   [[nodiscard]] std::vector<std::string> report() const override

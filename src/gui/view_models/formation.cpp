@@ -39,11 +39,84 @@ bool sameSide(PlayerRole a, PlayerRole b)
   return (isLeft(a) && isLeft(b)) || (isRight(a) && isRight(b));
 }
 
+constexpr float UNRELATED_FIT = 0.2f;
+
+float wideMidfielderFit(PlayerRole actual, PlayerRole expected)
+{
+  if (isWinger(actual) && sameSide(actual, expected)) return 0.8f;
+  if (isWideMidfielder(actual) || isWinger(actual)) return 0.6f;
+  if (isDefender(actual) && sameSide(actual, expected)) return 0.55f;
+  if (isCentral(actual)) return 0.55f;
+  return UNRELATED_FIT;
+}
+
+float wingerFit(PlayerRole actual, PlayerRole expected)
+{
+  if (isWideMidfielder(actual) && sameSide(actual, expected)) return 0.8f;
+  if (isWinger(actual)) return 0.7f;
+  if (actual == ST) return 0.6f;
+  if (actual == CAM || isWideMidfielder(actual)) return 0.5f;
+  return UNRELATED_FIT;
+}
+
 struct Assignment
 {
   const Player* player;
   size_t slot;
 };
+
+struct Pick
+{
+  size_t slot = 0;
+  size_t candidate = 0;
+};
+
+// The best (slot, player) pair among the free slots and unused players.
+Pick bestPick(const Formation::Preset& preset,
+              std::span<const Player* const> candidates,
+              const std::vector<double>& overall,
+              const std::array<bool, 10>& filled, const std::vector<bool>& used)
+{
+  double bestScore = -1.0;
+  Pick best;
+  for (size_t slot = 0; slot < preset.slots.size(); ++slot)
+  {
+    if (filled[slot]) continue;
+    for (size_t index = 0; index < candidates.size(); ++index)
+    {
+      if (used[index]) continue;
+      const PlayerRole role = preset.slots[slot].role;
+      const auto fit =
+          static_cast<double>(candidates[index]->getSkillset().fitWith(
+              role, Formation::roleFit(candidates[index]->getRole(), role)));
+      const double score = overall[index] * (BASE_WEIGHT + FIT_WEIGHT * fit);
+      if (score > bestScore)
+      {
+        bestScore = score;
+        best = {slot, index};
+      }
+    }
+  }
+  return best;
+}
+
+// Takes the first free slot of the preset lying at this position, if any.
+bool claimSlot(const Formation::Preset& preset, std::array<bool, 10>& taken,
+               const Vector2F& position)
+{
+  for (size_t slot = 0; slot < preset.slots.size(); ++slot)
+  {
+    if (taken[slot]) continue;
+    const Vector2F& target = preset.slots[slot].position;
+    if (std::abs(target.x - position.x) <= MATCH_TOLERANCE &&
+        std::abs(target.y - position.y) <= MATCH_TOLERANCE)
+    {
+      taken[slot] = true;
+      return true;
+    }
+  }
+  return false;
+}
 
 // Global greedy matching: repeatedly takes the best remaining (slot, player)
 // pair. Weighted overall keeps natural roles strongly preferred while still
@@ -63,28 +136,8 @@ std::vector<Assignment> assign(const Formation::Preset& preset,
   const size_t picks = std::min(preset.slots.size(), candidates.size());
   for (size_t pick = 0; pick < picks; ++pick)
   {
-    double bestScore = -1.0;
-    size_t bestSlot = 0;
-    size_t bestCandidate = 0;
-    for (size_t slot = 0; slot < preset.slots.size(); ++slot)
-    {
-      if (filled[slot]) continue;
-      for (size_t index = 0; index < candidates.size(); ++index)
-      {
-        if (used[index]) continue;
-        const PlayerRole role = preset.slots[slot].role;
-        const auto fit =
-            static_cast<double>(candidates[index]->getSkillset().fitWith(
-                role, Formation::roleFit(candidates[index]->getRole(), role)));
-        const double score = overall[index] * (BASE_WEIGHT + FIT_WEIGHT * fit);
-        if (score > bestScore)
-        {
-          bestScore = score;
-          bestSlot = slot;
-          bestCandidate = index;
-        }
-      }
-    }
+    const auto [bestSlot, bestCandidate] =
+        bestPick(preset, candidates, overall, filled, used);
     filled[bestSlot] = true;
     used[bestCandidate] = true;
     result.push_back({candidates[bestCandidate], bestSlot});
@@ -167,23 +220,11 @@ float roleFit(PlayerRole actual, PlayerRole expected)
     return expected == CB || actual == CB ? 0.6f : 0.75f;
   if (expected == CB && actual == CDM) return 0.55f;
   if (isCentral(expected) && isCentral(actual)) return 0.8f;
-  if (isWideMidfielder(expected))
-  {
-    if (isWinger(actual) && sameSide(actual, expected)) return 0.8f;
-    if (isWideMidfielder(actual) || isWinger(actual)) return 0.6f;
-    if (isDefender(actual) && sameSide(actual, expected)) return 0.55f;
-    if (isCentral(actual)) return 0.55f;
-  }
-  if (isWinger(expected))
-  {
-    if (isWideMidfielder(actual) && sameSide(actual, expected)) return 0.8f;
-    if (isWinger(actual)) return 0.7f;
-    if (actual == ST) return 0.6f;
-    if (actual == CAM || isWideMidfielder(actual)) return 0.5f;
-  }
+  if (isWideMidfielder(expected)) return wideMidfielderFit(actual, expected);
+  if (isWinger(expected)) return wingerFit(actual, expected);
   if (expected == ST && (isWinger(actual) || actual == CAM)) return 0.6f;
   if (expected == CAM && (isWinger(actual) || actual == ST)) return 0.55f;
-  return 0.2f;
+  return UNRELATED_FIT;
 }
 
 void applyPreset(Lineup& lineup, const Preset& preset,
@@ -296,27 +337,9 @@ int detectPreset(const Lineup& lineup)
   {
     const Preset& preset = PRESETS[presetIndex];
     std::array<bool, 10> taken{};
-    bool matches = true;
-    for (const auto& positioned : outfield)
-    {
-      bool found = false;
-      for (size_t slot = 0; slot < preset.slots.size() && !found; ++slot)
-      {
-        if (taken[slot]) continue;
-        const Vector2F& target = preset.slots[slot].position;
-        if (std::abs(target.x - positioned.position.x) <= MATCH_TOLERANCE &&
-            std::abs(target.y - positioned.position.y) <= MATCH_TOLERANCE)
-        {
-          taken[slot] = true;
-          found = true;
-        }
-      }
-      if (!found)
-      {
-        matches = false;
-        break;
-      }
-    }
+    const bool matches = std::ranges::all_of(
+        outfield, [&preset, &taken](const auto& positioned)
+        { return claimSlot(preset, taken, positioned.position); });
     if (matches) return static_cast<int>(presetIndex);
   }
   return -1;

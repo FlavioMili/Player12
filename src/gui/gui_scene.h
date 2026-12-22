@@ -19,7 +19,6 @@
 /**
  * @brief Identifiers for different GUI scenes.
  */
-// TODO add scene types
 enum class SceneID : uint8_t
 {
   MAIN_MENU,       /**< Main menu scene */

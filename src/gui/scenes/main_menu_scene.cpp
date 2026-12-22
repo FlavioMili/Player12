@@ -70,6 +70,178 @@ std::string folderUrl(const std::filesystem::path& folder)
   }
   return url;
 }
+
+/** Runs on the loading worker. */
+bool openSlot(GameController& controller, int slot, bool createNewGame,
+              const std::filesystem::path& restore,
+              const std::shared_ptr<const World::Document>& world)
+{
+  if (createNewGame)
+  {
+    controller.newGame(slot, std::nullopt, world);
+    return true;
+  }
+  if (!restore.empty()) return controller.restoreBackup(slot, restore);
+  return controller.loadGame(slot);
+}
+
+GameController::SaveSlotMetadata slotMetadata(
+    const std::vector<GameController::SaveSlotMetadata>& cached, int slot)
+{
+  if (cached.size() >= static_cast<size_t>(slot))
+    return cached[static_cast<size_t>(slot - 1)];
+  return {};
+}
+
+std::string slotDetail(const GameController::SaveSlotMetadata& metadata)
+{
+  if (!metadata.exists) return LOC("MENU_SAVE_SLOT_EMPTY");
+  if (metadata.team_name.empty()) return LOC("MENU_SAVE_SLOT_NOT_STARTED");
+  std::string detail = metadata.team_name;
+  if (!metadata.game_date.empty())
+    detail += "  ·  " + localizedDate(metadata.game_date);
+  return detail;
+}
+
+/** Status badge in the slot's top-right corner. */
+void drawSlotStatus(ImDrawList* drawList, SaveStatus status,
+                    const ImVec2& slotStart, const ImVec2& slotSize)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  Theme::ScopedText caption(Theme::Text::CAPTION);
+  // A short label; the full explanation belongs to the load dialog.
+  const char* key = "SAVE_STATUS_DAMAGED";
+  if (status == SaveStatus::FutureVersion)
+    key = "SAVE_STATUS_NEWER";
+  else if (status == SaveStatus::Incomplete)
+    key = "SAVE_STATUS_INCOMPLETE";
+  const char* label = LOC(key);
+  const ImVec2 textSize = ImGui::CalcTextSize(label);
+  const ImVec2 pad(6.0f * scale, 2.0f * scale);
+  const ImVec2 badgeMin(
+      slotStart.x + slotSize.x - textSize.x - 2.0f * pad.x - 10.0f * scale,
+      slotStart.y + 8.0f * scale);
+  const ImVec4 tone =
+      status == SaveStatus::FutureVersion ? palette.warning : palette.negative;
+  drawList->AddRectFilled(badgeMin,
+                          ImVec2(badgeMin.x + textSize.x + 2.0f * pad.x,
+                                 badgeMin.y + textSize.y + 2.0f * pad.y),
+                          Theme::toU32(tone, 0.2f), 3.0f * scale);
+  drawList->AddText(ImVec2(badgeMin.x + pad.x, badgeMin.y + pad.y),
+                    Theme::toU32(tone), label);
+}
+
+/** One save slot of the picker; returns whether its button is hovered. */
+template <typename OnClick>
+bool drawSlotEntry(int slot, const GameController::SaveSlotMetadata& metadata,
+                   bool newGame, const ImVec2& slotSize, const OnClick& onClick)
+{
+  const float scale = Theme::scale();
+  const Theme::Palette& palette = Theme::palette();
+  const std::string detail = slotDetail(metadata);
+
+  const bool disableButton = !newGame && !metadata.exists;
+  ImGui::BeginDisabled(disableButton);
+  ImGui::PushID(slot);
+  const ImVec2 slotStart = ImGui::GetCursorScreenPos();
+  if (ImGui::Button("##slot", slotSize)) onClick();
+  const bool hovered = ImGui::IsItemHovered();
+  ImGui::PopID();
+  ImDrawList* drawList = ImGui::GetWindowDrawList();
+  const std::string slotLabel = fmt::sprintf(LOC("MENU_SLOT_LABEL"), slot);
+  drawList->AddText(
+      ImVec2(slotStart.x + 14.0f * scale, slotStart.y + 8.0f * scale),
+      Theme::toU32(palette.text), slotLabel.c_str());
+  UI::drawTextFitted(drawList,
+                     ImVec2(slotStart.x + 14.0f * scale,
+                            slotStart.y + slotSize.y -
+                                ImGui::GetTextLineHeight() - 8.0f * scale),
+                     Theme::toU32(palette.muted), detail,
+                     slotSize.x - 28.0f * scale);
+  if (metadata.exists && metadata.status != SaveStatus::Ok)
+    drawSlotStatus(drawList, metadata.status, slotStart, slotSize);
+  ImGui::EndDisabled();
+  return hovered;
+}
+
+/** Why a damaged or newer save cannot load. */
+std::string unloadableText(const GameController::SaveSlotMetadata& metadata)
+{
+  return formatLocalized(metadata.status_key[0] != '\0' ? metadata.status_key
+                                                        : "SAVE_ERROR_CORRUPT",
+                         {std::to_string(metadata.schema_version),
+                          std::to_string(metadata.supported_schema_version)});
+}
+
+enum class SlotClick
+{
+  OVERWRITE,
+  EXPLAIN, /*!< The save cannot load. */
+  START
+};
+
+SlotClick slotClickAction(bool newGame,
+                          const GameController::SaveSlotMetadata& metadata)
+{
+  if (newGame && metadata.exists) return SlotClick::OVERWRITE;
+  if (!newGame && metadata.status != SaveStatus::Ok) return SlotClick::EXPLAIN;
+  return SlotClick::START;
+}
+
+/**
+ * Cancel button and Escape. Escape belongs to whichever dialog is on top: a
+ * confirmation or the backups list opened from the picker closes first.
+ */
+bool slotPickerDismissed(int overwriteSlot, int deleteSlot, float width)
+{
+  const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+                      overwriteSlot == 0 && deleteSlot == 0 &&
+                      !ImGui::IsPopupOpen("##save_backups");
+  return UI::secondaryButton(LOC("SETTINGS_CANCEL"), ImVec2(width, 0.0f)) ||
+         escape;
+}
+
+/** Overwriting a save is irreversible: ask first. */
+UI::DialogResult confirmOverwrite(
+    int overwriteSlot,
+    const std::vector<GameController::SaveSlotMetadata>& cached)
+{
+  if (overwriteSlot > 0 && !ImGui::IsPopupOpen("##confirm_overwrite"))
+    ImGui::OpenPopup("##confirm_overwrite");
+  const auto& target =
+      cached[static_cast<size_t>(std::max(overwriteSlot, 1) - 1)];
+  const std::string body = fmt::sprintf(
+      LOC("MENU_OVERWRITE_BODY"), std::max(overwriteSlot, 1),
+      target.team_name.empty() ? std::string(LOC("MENU_SAVE_SLOT_NOT_STARTED"))
+                               : target.team_name);
+  return UI::confirmDialog("##confirm_overwrite", LOC("MENU_OVERWRITE_TITLE"),
+                           body.c_str(), LOC("MENU_OVERWRITE_CONFIRM"),
+                           LOC("SETTINGS_CANCEL"));
+}
+
+/** Deleting a save (and its backups) is permanent: ask first. */
+template <typename OnDeleted>
+void confirmDeletion(GameController& controller, int& deleteSlot,
+                     const std::string& text, const OnDeleted& onDeleted)
+{
+  if (deleteSlot > 0 && !ImGui::IsPopupOpen("##confirm_delete"))
+    ImGui::OpenPopup("##confirm_delete");
+  if (const UI::DialogResult deletion = UI::confirmDialog(
+          "##confirm_delete", LOC("SAVE_DELETE_TITLE"), text.c_str(),
+          LOC("SAVE_DELETE"), LOC("SETTINGS_CANCEL"));
+      deletion == UI::DialogResult::CONFIRM)
+  {
+    if (!controller.deleteSave(deleteSlot))
+      Logger::error(std::format("Could not delete slot {}", deleteSlot));
+    deleteSlot = 0;
+    onDeleted();
+  }
+  else if (deletion == UI::DialogResult::CANCEL)
+  {
+    deleteSlot = 0;
+  }
+}
 }  // namespace
 
 void MainMenuScene::onEnter()
@@ -246,14 +418,7 @@ void MainMenuScene::update(float deltaTime)
           loading_worker,
           [controller, slot, createNewGame, restore, world]()
           {
-            if (createNewGame)
-            {
-              controller->newGame(slot, std::nullopt, world);
-              return true;
-            }
-            if (!restore.empty())
-              return controller->restoreBackup(slot, restore);
-            return controller->loadGame(slot);
+            return openSlot(*controller, slot, createNewGame, restore, world);
           });
       loading_operation_started = true;
       return;
@@ -739,6 +904,28 @@ void MainMenuScene::renderSlotPicker()
   const std::string popupTitle =
       std::string(LOC(is_new_game ? "MENU_NEW_GAME" : "MENU_LOAD_GAME")) +
       "###select_save_slot";
+  const auto onSlotClick =
+      [this](int slot, const GameController::SaveSlotMetadata& metadata)
+  {
+    switch (slotClickAction(is_new_game, metadata))
+    {
+      case SlotClick::OVERWRITE:
+        overwrite_slot = slot;
+        break;
+      case SlotClick::EXPLAIN:
+        // Explain why and offer the newest backup that does load.
+        showLoadError(slot, unloadableText(metadata));
+        ImGui::CloseCurrentPopup();
+        break;
+      case SlotClick::START:
+        if (is_new_game)
+          beginNewCareer(slot);
+        else
+          startSlot(slot, false);
+        ImGui::CloseCurrentPopup();
+        break;
+    }
+  };
   if (slot_picker_requested)
   {
     ImGui::OpenPopup("###select_save_slot");
@@ -755,91 +942,10 @@ void MainMenuScene::renderSlotPicker()
     const ImVec2 slotSize(440.0f * scale, 58.0f * scale);
     for (int i = 1; i <= 3; ++i)
     {
-      const auto& metadata = (cached_metadata.size() >= static_cast<size_t>(i))
-                                 ? cached_metadata[static_cast<size_t>(i - 1)]
-                                 : GameController::SaveSlotMetadata{};
-      std::string detail;
-      if (!metadata.exists)
-        detail = LOC("MENU_SAVE_SLOT_EMPTY");
-      else if (metadata.team_name.empty())
-        detail = LOC("MENU_SAVE_SLOT_NOT_STARTED");
-      else
-      {
-        detail = metadata.team_name;
-        if (!metadata.game_date.empty())
-          detail += "  ·  " + localizedDate(metadata.game_date);
-      }
-
-      const bool disableButton = !is_new_game && !metadata.exists;
-      ImGui::BeginDisabled(disableButton);
-      ImGui::PushID(i);
-      const ImVec2 slotStart = ImGui::GetCursorScreenPos();
-      if (ImGui::Button("##slot", slotSize))
-      {
-        if (is_new_game && metadata.exists)
-        {
-          overwrite_slot = i;
-        }
-        else if (!is_new_game && metadata.status != SaveStatus::Ok)
-        {
-          // A damaged or newer save cannot load: explain why and offer the
-          // newest backup that does.
-          showLoadError(
-              i, formatLocalized(
-                     metadata.status_key[0] != '\0' ? metadata.status_key
-                                                    : "SAVE_ERROR_CORRUPT",
-                     {std::to_string(metadata.schema_version),
-                      std::to_string(metadata.supported_schema_version)}));
-          ImGui::CloseCurrentPopup();
-        }
-        else
-        {
-          if (is_new_game)
-            beginNewCareer(i);
-          else
-            startSlot(i, false);
-          ImGui::CloseCurrentPopup();
-        }
-      }
-      const bool hovered = ImGui::IsItemHovered();
-      ImGui::PopID();
-      ImDrawList* drawList = ImGui::GetWindowDrawList();
-      const std::string slotLabel = fmt::sprintf(LOC("MENU_SLOT_LABEL"), i);
-      drawList->AddText(
-          ImVec2(slotStart.x + 14.0f * scale, slotStart.y + 8.0f * scale),
-          Theme::toU32(palette.text), slotLabel.c_str());
-      UI::drawTextFitted(drawList,
-                         ImVec2(slotStart.x + 14.0f * scale,
-                                slotStart.y + slotSize.y -
-                                    ImGui::GetTextLineHeight() - 8.0f * scale),
-                         Theme::toU32(palette.muted), detail,
-                         slotSize.x - 28.0f * scale);
-      if (metadata.exists && metadata.status != SaveStatus::Ok)
-      {
-        // Status badge in the slot's top-right corner.
-        Theme::ScopedText caption(Theme::Text::CAPTION);
-        // A short label; the full explanation belongs to the load dialog.
-        const char* status = LOC(metadata.status == SaveStatus::FutureVersion
-                                     ? "SAVE_STATUS_NEWER"
-                                 : metadata.status == SaveStatus::Incomplete
-                                     ? "SAVE_STATUS_INCOMPLETE"
-                                     : "SAVE_STATUS_DAMAGED");
-        const ImVec2 textSize = ImGui::CalcTextSize(status);
-        const ImVec2 pad(6.0f * scale, 2.0f * scale);
-        const ImVec2 badgeMin(slotStart.x + slotSize.x - textSize.x -
-                                  2.0f * pad.x - 10.0f * scale,
-                              slotStart.y + 8.0f * scale);
-        const ImVec4 tone = metadata.status == SaveStatus::FutureVersion
-                                ? palette.warning
-                                : palette.negative;
-        drawList->AddRectFilled(badgeMin,
-                                ImVec2(badgeMin.x + textSize.x + 2.0f * pad.x,
-                                       badgeMin.y + textSize.y + 2.0f * pad.y),
-                                Theme::toU32(tone, 0.2f), 3.0f * scale);
-        drawList->AddText(ImVec2(badgeMin.x + pad.x, badgeMin.y + pad.y),
-                          Theme::toU32(tone), status);
-      }
-      ImGui::EndDisabled();
+      const auto& metadata = slotMetadata(cached_metadata, i);
+      const bool hovered = drawSlotEntry(i, metadata, is_new_game, slotSize,
+                                         [&onSlotClick, &metadata, i]
+                                         { onSlotClick(i, metadata); });
       renderSlotActions(i, metadata);
 
       if (metadata.exists && !metadata.real_date.empty() && hovered)
@@ -853,43 +959,13 @@ void MainMenuScene::renderSlotPicker()
     ImGui::Spacing();
     // Escape belongs to whichever dialog is on top: a confirmation or the
     // backups list opened from here closes first.
-    if (const bool escape = ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
-                            overwrite_slot == 0 && delete_slot == 0 &&
-                            !ImGui::IsPopupOpen("##save_backups");
-        UI::secondaryButton(LOC("SETTINGS_CANCEL"), ImVec2(slotSize.x, 0.0f)) ||
-        escape)
+    if (slotPickerDismissed(overwrite_slot, delete_slot, slotSize.x))
       ImGui::CloseCurrentPopup();
 
-    // Overwriting a save is irreversible: ask first.
-    if (overwrite_slot > 0 && !ImGui::IsPopupOpen("##confirm_overwrite"))
-      ImGui::OpenPopup("##confirm_overwrite");
-    const auto& target =
-        cached_metadata[static_cast<size_t>(std::max(overwrite_slot, 1) - 1)];
-    const std::string body =
-        fmt::sprintf(LOC("MENU_OVERWRITE_BODY"), std::max(overwrite_slot, 1),
-                     target.team_name.empty()
-                         ? std::string(LOC("MENU_SAVE_SLOT_NOT_STARTED"))
-                         : target.team_name);
-    const UI::DialogResult result = UI::confirmDialog(
-        "##confirm_overwrite", LOC("MENU_OVERWRITE_TITLE"), body.c_str(),
-        LOC("MENU_OVERWRITE_CONFIRM"), LOC("SETTINGS_CANCEL"));
-    // Deleting a save (and its backups) is permanent: ask first.
-    if (delete_slot > 0 && !ImGui::IsPopupOpen("##confirm_delete"))
-      ImGui::OpenPopup("##confirm_delete");
-    if (const UI::DialogResult deletion = UI::confirmDialog(
-            "##confirm_delete", LOC("SAVE_DELETE_TITLE"), delete_text.c_str(),
-            LOC("SAVE_DELETE"), LOC("SETTINGS_CANCEL"));
-        deletion == UI::DialogResult::CONFIRM)
-    {
-      if (!guiView->getController().deleteSave(delete_slot))
-        Logger::error(std::format("Could not delete slot {}", delete_slot));
-      delete_slot = 0;
-      loadCachedMetadata();
-    }
-    else if (deletion == UI::DialogResult::CANCEL)
-    {
-      delete_slot = 0;
-    }
+    const UI::DialogResult result =
+        confirmOverwrite(overwrite_slot, cached_metadata);
+    confirmDeletion(guiView->getController(), delete_slot, delete_text,
+                    [this] { loadCachedMetadata(); });
     renderBackups();
     if (result == UI::DialogResult::CONFIRM)
     {

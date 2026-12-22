@@ -143,6 +143,159 @@ void rangeBar(const char* label, float estimate, float low, float high,
 }
 
 constexpr uint16_t SCOUT_DAYS = 14;
+/** A disabled button says why on hover. */
+void blockTooltip(GameController::PlayerActionBlock block)
+{
+  if (block != GameController::PlayerActionBlock::None &&
+      ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+    ImGui::SetTooltip("%s", LOC(GameController::playerActionBlockKey(block)));
+}
+
+template <typename Unlist>
+void listingButton(bool listed, GameController& controller, PlayerID id,
+                   Unlist&& unlist, bool& confirmRequested)
+{
+  if (listed)
+  {
+    if (ImGui::SmallButton(LOC("TRANSFER_UNLIST"))) unlist();
+    return;
+  }
+  // Disabled with the reason when the club cannot list him now.
+  const GameController::PlayerActionBlock block =
+      controller.getListingBlock(id);
+  ImGui::BeginDisabled(block != GameController::PlayerActionBlock::None);
+  if (ImGui::SmallButton(LOC("PROFILE_TRANSFER_LIST"))) confirmRequested = true;
+  ImGui::EndDisabled();
+  blockTooltip(block);
+}
+
+void renewalButton(GameController::PlayerActionBlock block, bool& requested)
+{
+  ImGui::BeginDisabled(block != GameController::PlayerActionBlock::None);
+  if (ImGui::SmallButton(LOC("PROFILE_RENEW"))) requested = true;
+  ImGui::EndDisabled();
+  blockTooltip(block);
+}
+
+template <typename Toast>
+void toggleFollow(bool following, GameController& controller, PlayerID id,
+                  const std::string& name, Toast&& toast)
+{
+  if (following ? controller.unfollowPlayer(id) : controller.followPlayer(id))
+    toast(fmt::sprintf(LOC(following ? "INBOX_UNFOLLOWED" : "INBOX_FOLLOWING"),
+                       name),
+          false);
+  else
+    toast(fmt::sprintf(LOC("INBOX_FOLLOW_LIMIT"),
+                       static_cast<int>(Stories::MAX_FOLLOWS)),
+          true);
+}
+
+template <typename Attributes, typename Scouted>
+void addScoutedAttributes(Attributes& attributes, const Scouted& scouted)
+{
+  for (const ScoutedAttribute& attribute : scouted)
+    attributes.push_back({attribute.name,
+                          {PlayerView::statLabel(attribute.name),
+                           attribute.estimate, attribute.low, attribute.high}});
+}
+
+/** Summary of the report with the given id, if it is still on file. */
+template <typename Summary, typename Reports, typename Id>
+std::optional<Summary> findReport(const Reports& reports, const Id& id,
+                                  const Player* reported)
+{
+  std::optional<Summary> found;
+  for (const ScoutReport& report : reports)
+  {
+    if (report.id != id) continue;
+    Summary summary;
+    summary.heading =
+        std::format("{}  ·  {}", Format::date(report.date), report.scout_name);
+    summary.grade = static_cast<char>(
+        'A' + static_cast<int>(std::to_underlying(report.grade)));
+    summary.grade_key = scoutGradeKey(report.grade);
+    summary.ability =
+        std::format("{:.0f}", static_cast<double>(report.overall));
+    summary.potential = std::format("{:.0f} – {:.0f}",
+                                    static_cast<double>(report.potential_low),
+                                    static_cast<double>(report.potential_high));
+    summary.fee = Format::money(report.estimated_fee);
+    if (reported != nullptr)
+      summary.traits = HabitModel::listNames(HabitModel::reportedHabits(
+          reported->getSkillset().habits, static_cast<int>(report.knowledge)));
+    found = std::move(summary);
+  }
+  return found;
+}
+
+template <typename Attributes, typename Sections>
+void groupAttributes(const Attributes& attributes, Sections& sections)
+{
+  using Section = typename Sections::value_type;
+  std::vector<bool> grouped(attributes.size(), false);
+  for (const PlayerView::AttributeGroup& group : PlayerView::ATTRIBUTE_GROUPS)
+  {
+    Section section{group.title_key, {}};
+    for (const std::string_view statName : group.stats)
+    {
+      for (size_t index = 0; index < attributes.size(); ++index)
+      {
+        if (attributes[index].first != statName) continue;
+        grouped[index] = true;
+        section.lines.push_back(attributes[index].second);
+      }
+    }
+    if (!section.lines.empty()) sections.push_back(std::move(section));
+  }
+  // Attributes added by future systems still show up, in their own group.
+  Section other{"PROFILE_GROUP_OTHER", {}};
+  for (size_t index = 0; index < attributes.size(); ++index)
+    if (!grouped[index]) other.lines.push_back(attributes[index].second);
+  if (!other.lines.empty()) sections.push_back(std::move(other));
+}
+
+/** Career: one line per season and club, all competitions combined. */
+template <typename Seasons>
+auto totalsBySeason(const Seasons& seasons)
+{
+  std::map<std::pair<uint16_t, TeamID>, PlayerSeasonStats> bySeason;
+  for (const PlayerSeasonStats& season : seasons)
+  {
+    PlayerSeasonStats& total = bySeason[{season.season, season.team_id}];
+    total.season = season.season;
+    total.team_id = season.team_id;
+    total.appearances += season.appearances;
+    total.starts += season.starts;
+    total.minutes += season.minutes;
+    total.goals += season.goals;
+    total.assists += season.assists;
+    total.yellow_cards += season.yellow_cards;
+    total.red_cards += season.red_cards;
+    total.rating_total += season.rating_total;
+    total.rated_matches += season.rated_matches;
+  }
+  return bySeason;
+}
+
+/** Transfer history, latest move first. */
+template <typename Lines>
+void appendTransfers(Lines& lines, const std::vector<TransferRecord>& history,
+                     GameController& controller)
+{
+  const auto teamName = [&controller](TeamID team_id)
+  {
+    const auto team = controller.getTeamById(team_id);
+    return team_id == FREE_AGENTS_TEAM_ID || !team
+               ? std::string(LOC("TRANSFER_FREE_AGENT_LABEL"))
+               : team->get().getName();
+  };
+  for (auto record = history.rbegin(); record != history.rend(); ++record)
+    lines.emplace_back(
+        Format::date(record->date), teamName(record->from_team),
+        teamName(record->to_team), transferKindKey(record->kind),
+        record->fee > 0 ? Format::money(record->fee) : std::string("–"));
+}
 }  // namespace
 
 PlayerProfileScene::PlayerProfileScene(GUIView* parent, PlayerID playerId)
@@ -210,50 +363,34 @@ void PlayerProfileScene::refresh()
   if (scouted)
   {
     const auto view = controller.getScoutedView(player_id);
-    knowledge = view ? view->knowledge : 0;
-    row.overall = view ? view->overall : 0.0f;
-    overall_range = view ? std::format("{:.0f} – {:.0f}",
-                                       static_cast<double>(view->overall_low),
-                                       static_cast<double>(view->overall_high))
-                         : std::string();
-    row.market_value = view ? static_cast<uint32_t>(std::clamp<int64_t>(
-                                  view->estimated_value, 0, UINT32_MAX))
-                            : 0;
-    row.value_text = Format::money(row.market_value);
-    potential_low = view ? view->potential_low : 0.0f;
-    potential_high = view ? view->potential_high : 0.0f;
     if (view)
     {
-      for (const ScoutedAttribute& attribute : view->attributes)
-        attributes.push_back(
-            {attribute.name,
-             {PlayerView::statLabel(attribute.name), attribute.estimate,
-              attribute.low, attribute.high}});
+      knowledge = view->knowledge;
+      row.overall = view->overall;
+      overall_range =
+          std::format("{:.0f} – {:.0f}", static_cast<double>(view->overall_low),
+                      static_cast<double>(view->overall_high));
+      row.market_value = static_cast<uint32_t>(
+          std::clamp<int64_t>(view->estimated_value, 0, UINT32_MAX));
+      potential_low = view->potential_low;
+      potential_high = view->potential_high;
+      addScoutedAttributes(attributes, view->attributes);
       if (view->latest_report_id.has_value())
       {
-        for (const ScoutReport& report : controller.getScoutReports())
-        {
-          if (report.id != *view->latest_report_id) continue;
-          ReportSummary summary;
-          summary.heading = std::format("{}  ·  {}", Format::date(report.date),
-                                        report.scout_name);
-          summary.grade = static_cast<char>(
-              'A' + static_cast<int>(std::to_underlying(report.grade)));
-          summary.grade_key = scoutGradeKey(report.grade);
-          summary.ability =
-              std::format("{:.0f}", static_cast<double>(report.overall));
-          summary.potential = std::format(
-              "{:.0f} – {:.0f}", static_cast<double>(report.potential_low),
-              static_cast<double>(report.potential_high));
-          summary.fee = Format::money(report.estimated_fee);
-          if (const Player* reported = player(); reported != nullptr)
-            summary.traits = HabitModel::listNames(
-                HabitModel::reportedHabits(reported->getSkillset().habits,
-                                           static_cast<int>(report.knowledge)));
-          latest_report = std::move(summary);
-        }
+        latest_report = findReport<ReportSummary>(
+            controller.getScoutReports(), *view->latest_report_id, player());
       }
     }
+    else
+    {
+      knowledge = 0;
+      row.overall = 0.0f;
+      overall_range.clear();
+      row.market_value = 0;
+      potential_low = 0.0f;
+      potential_high = 0.0f;
+    }
+    row.value_text = Format::money(row.market_value);
     shortlisted = controller.isShortlisted(player_id);
     being_scouted = std::ranges::any_of(
         controller.getScoutAssignments(),
@@ -277,49 +414,14 @@ void PlayerProfileScene::refresh()
           {name, {PlayerView::statLabel(name), value, value, value}});
   }
 
-  std::vector<bool> grouped(attributes.size(), false);
-  for (const PlayerView::AttributeGroup& group : PlayerView::ATTRIBUTE_GROUPS)
-  {
-    AttributeSection section{group.title_key, {}};
-    for (const std::string_view statName : group.stats)
-    {
-      for (size_t index = 0; index < attributes.size(); ++index)
-      {
-        if (attributes[index].first != statName) continue;
-        grouped[index] = true;
-        section.lines.push_back(attributes[index].second);
-      }
-    }
-    if (!section.lines.empty()) sections.push_back(std::move(section));
-  }
-  // Attributes added by future systems still show up, in their own group.
-  AttributeSection other{"PROFILE_GROUP_OTHER", {}};
-  for (size_t index = 0; index < attributes.size(); ++index)
-    if (!grouped[index]) other.lines.push_back(attributes[index].second);
-  if (!other.lines.empty()) sections.push_back(std::move(other));
+  groupAttributes(attributes, sections);
 
   for (const PlayerSeasonStats& season :
        controller.getPlayerSeasonStats(player_id))
     season_rows.emplace_back(
         LOC(CompetitionView::matchTypeKey(season.competition_type)), season);
 
-  // Career: one line per season and club, all competitions combined.
-  std::map<std::pair<uint16_t, TeamID>, PlayerSeasonStats> bySeason;
-  for (const PlayerSeasonStats& season : controller.getPlayerCareer(player_id))
-  {
-    PlayerSeasonStats& total = bySeason[{season.season, season.team_id}];
-    total.season = season.season;
-    total.team_id = season.team_id;
-    total.appearances += season.appearances;
-    total.starts += season.starts;
-    total.minutes += season.minutes;
-    total.goals += season.goals;
-    total.assists += season.assists;
-    total.yellow_cards += season.yellow_cards;
-    total.red_cards += season.red_cards;
-    total.rating_total += season.rating_total;
-    total.rated_matches += season.rated_matches;
-  }
+  const auto bySeason = totalsBySeason(controller.getPlayerCareer(player_id));
   for (auto entry = bySeason.rbegin(); entry != bySeason.rend(); ++entry)
   {
     const auto team = controller.getTeamById(entry->first.second);
@@ -329,23 +431,10 @@ void PlayerProfileScene::refresh()
         entry->second);
   }
 
-  // Transfer history, latest move first.
   if (const Game* game = controller.getGame())
   {
-    const auto teamName = [&controller](TeamID team_id)
-    {
-      const auto team = controller.getTeamById(team_id);
-      return team_id == FREE_AGENTS_TEAM_ID || !team
-                 ? std::string(LOC("TRANSFER_FREE_AGENT_LABEL"))
-                 : team->get().getName();
-    };
-    std::vector<TransferRecord> history =
-        game->getTransfers().historyFor(player_id);
-    for (auto record = history.rbegin(); record != history.rend(); ++record)
-      transfers.emplace_back(
-          Format::date(record->date), teamName(record->from_team),
-          teamName(record->to_team), transferKindKey(record->kind),
-          record->fee > 0 ? Format::money(record->fee) : std::string("–"));
+    appendTransfers(transfers, game->getTransfers().historyFor(player_id),
+                    controller);
   }
 }
 
@@ -519,42 +608,20 @@ void PlayerProfileScene::renderActions()
   GameController& controller = guiView->getController();
   if (!scouted)
   {
-    if (row.listed)
-    {
-      if (ImGui::SmallButton(LOC("TRANSFER_UNLIST")))
-      {
-        controller.removePlayerFromTransfer(player_id);
-        showToast(LOC("PROFILE_UNLISTED_TOAST"));
-        refresh();
-      }
-    }
-    else
-    {
-      // Disabled with the reason when the club cannot list him now.
-      const GameController::PlayerActionBlock block =
-          controller.getListingBlock(player_id);
-      ImGui::BeginDisabled(block != GameController::PlayerActionBlock::None);
-      if (ImGui::SmallButton(LOC("PROFILE_TRANSFER_LIST")))
-        list_confirm_requested = true;
-      ImGui::EndDisabled();
-      if (block != GameController::PlayerActionBlock::None &&
-          ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("%s",
-                          LOC(GameController::playerActionBlockKey(block)));
-    }
+    listingButton(
+        row.listed, controller, player_id,
+        [&]
+        {
+          controller.removePlayerFromTransfer(player_id);
+          showToast(LOC("PROFILE_UNLISTED_TOAST"));
+          refresh();
+        },
+        list_confirm_requested);
     ImGui::SameLine();
     if (ImGui::SmallButton(LOC("PROFILE_OPEN_LINEUP")))
       guiView->navigateTo(std::make_unique<LineupScene>(guiView, player_id));
     ImGui::SameLine();
-    const GameController::PlayerActionBlock renewal =
-        controller.getRenewalBlock(player_id);
-    ImGui::BeginDisabled(renewal != GameController::PlayerActionBlock::None);
-    if (ImGui::SmallButton(LOC("PROFILE_RENEW"))) renew_requested = true;
-    ImGui::EndDisabled();
-    if (renewal != GameController::PlayerActionBlock::None &&
-        ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-      ImGui::SetTooltip("%s",
-                        LOC(GameController::playerActionBlockKey(renewal)));
+    renewalButton(controller.getRenewalBlock(player_id), renew_requested);
     UI::sameLineIfFits(UI::buttonWidth(LOC("TALK_ACTION")));
     if (ImGui::SmallButton(LOC("TALK_ACTION")))
       talk_dialog.open(controller, player_id);
@@ -606,14 +673,9 @@ void PlayerProfileScene::renderActions()
   UI::sameLineIfFits(UI::buttonWidth(followLabel));
   if (ImGui::SmallButton(followLabel))
   {
-    if (following ? controller.unfollowPlayer(player_id)
-                  : controller.followPlayer(player_id))
-      showToast(fmt::sprintf(
-          LOC(following ? "INBOX_UNFOLLOWED" : "INBOX_FOLLOWING"), row.name));
-    else
-      showToast(fmt::sprintf(LOC("INBOX_FOLLOW_LIMIT"),
-                             static_cast<int>(Stories::MAX_FOLLOWS)),
-                true);
+    toggleFollow(following, controller, player_id, row.name,
+                 [this](std::string message, bool isError)
+                 { showToast(std::move(message), isError); });
   }
   if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
     ImGui::SetTooltip("%s", LOC("INBOX_FOLLOW_HELP"));

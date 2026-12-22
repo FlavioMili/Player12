@@ -2493,21 +2493,19 @@ void TransferMarket::addContractExtras(PlayerID player_id, TeamID club_id,
     using enum ObligationKind;
     return kind == WageRise || kind == AppearanceFee || kind == GoalFee;
   };
-  std::erase_if(pending_obligations,
-                [player_id, club_id, &extra,
-                 &contract](const TransferObligation& obligation)
-                {
-                  using enum ObligationKind;
-                  return obligation.player_id == player_id &&
-                         extra(obligation.kind) &&
-                         (obligation.payer != club_id ||
-                          (obligation.kind == WageRise &&
-                           contract.yearly_rise > 0) ||
-                          (obligation.kind == AppearanceFee &&
-                           contract.appearance_bonus > 0) ||
-                          (obligation.kind == GoalFee &&
-                           contract.goal_bonus > 0));
-                });
+  std::erase_if(
+      pending_obligations,
+      [player_id, club_id, &extra,
+       &contract](const TransferObligation& obligation)
+      {
+        using enum ObligationKind;
+        return obligation.player_id == player_id && extra(obligation.kind) &&
+               (obligation.payer != club_id ||
+                (obligation.kind == WageRise && contract.yearly_rise > 0) ||
+                (obligation.kind == AppearanceFee &&
+                 contract.appearance_bonus > 0) ||
+                (obligation.kind == GoalFee && contract.goal_bonus > 0));
+      });
   if (contract.yearly_rise > 0 && contract.years > 1)
   {
     TransferObligation rise;

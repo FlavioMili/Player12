@@ -15,11 +15,9 @@
 
 #include "global/global.h"
 
-Strategy::Strategy()
+Strategy::Strategy() : sliders{}, goalkeeper{0.5f, 0.5f, 1}
 {
-  sliders = StrategySliders{};
-  goalkeeper = RoleWeights{0.5f, 0.5f, 1};
-  for (int i = 0; i < 10; ++i) outfield[i] = RoleWeights{0.5f, 0.5f, 1};
+  for (RoleWeights& role : outfield) role = RoleWeights{0.5f, 0.5f, 1};
 }
 
 // -------------------- Attack/Defense Weight Queries --------------------
@@ -27,7 +25,8 @@ float Strategy::getAttackWeight(int roleIndex, int gridPosition) const
 {
   if (roleIndex < 0 || roleIndex > 10) return 0.0f;  // invalid index
   const RoleWeights* role =
-      (roleIndex == 0) ? &goalkeeper : &outfield[roleIndex - 1];
+      (roleIndex == 0) ? &goalkeeper
+                       : &outfield[static_cast<std::size_t>(roleIndex - 1)];
   int defaultPosition = (roleIndex == 0) ? 0 : roleIndex - 1;
   auto [roleRow, roleCol] = toRowCol(defaultPosition);
   auto [cellRow, cellCol] = toRowCol(gridPosition);
@@ -39,7 +38,8 @@ float Strategy::getDefenseWeight(int roleIndex, int gridPosition) const
 {
   if (roleIndex < 0 || roleIndex > 10) return 0.0f;  // invalid index
   const RoleWeights* role =
-      (roleIndex == 0) ? &goalkeeper : &outfield[roleIndex - 1];
+      (roleIndex == 0) ? &goalkeeper
+                       : &outfield[static_cast<std::size_t>(roleIndex - 1)];
   int defaultPosition = (roleIndex == 0) ? 0 : roleIndex - 1;
   auto [roleRow, roleCol] = toRowCol(defaultPosition);
   auto [cellRow, cellCol] = toRowCol(gridPosition);
@@ -64,9 +64,12 @@ void Strategy::setOutfieldWeights(int playerIndex, float attack, float defense,
                                   int radius)
 {
   if (playerIndex < 0 || playerIndex >= 10) return;
-  outfield[playerIndex].attackWeight = std::clamp(attack, 0.0f, 1.0f);
-  outfield[playerIndex].defenseWeight = std::clamp(defense, 0.0f, 1.0f);
-  outfield[playerIndex].movementRadius = std::max(0, radius);
+  outfield[static_cast<std::size_t>(playerIndex)].attackWeight =
+      std::clamp(attack, 0.0f, 1.0f);
+  outfield[static_cast<std::size_t>(playerIndex)].defenseWeight =
+      std::clamp(defense, 0.0f, 1.0f);
+  outfield[static_cast<std::size_t>(playerIndex)].movementRadius =
+      std::max(0, radius);
 }
 
 void Strategy::setAllOutfieldWeights(float attack, float defense, int radius)
@@ -78,13 +81,15 @@ void Strategy::setAllOutfieldWeights(float attack, float defense, int radius)
 RoleWeights& Strategy::getRole(int roleIndex)
 {
   roleIndex = std::clamp(roleIndex, 0, 10);
-  return (roleIndex == 0) ? goalkeeper : outfield[roleIndex - 1];
+  return (roleIndex == 0) ? goalkeeper
+                          : outfield[static_cast<std::size_t>(roleIndex - 1)];
 }
 
 const RoleWeights& Strategy::getRole(int roleIndex) const
 {
   roleIndex = std::clamp(roleIndex, 0, 10);
-  return (roleIndex == 0) ? goalkeeper : outfield[roleIndex - 1];
+  return (roleIndex == 0) ? goalkeeper
+                          : outfield[static_cast<std::size_t>(roleIndex - 1)];
 }
 
 // -------------------- Roles and in-possession shape --------------------
@@ -122,7 +127,8 @@ SlotInstruction sanitized(SlotInstruction instruction)
 }
 }  // namespace
 
-void Strategy::setSlotInstructions(std::vector<SlotInstruction> instructions)
+void Strategy::setSlotInstructions(
+    const std::vector<SlotInstruction>& instructions)
 {
   slots.clear();
   for (const SlotInstruction& instruction : instructions) setSlot(instruction);

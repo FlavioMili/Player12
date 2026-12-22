@@ -208,6 +208,359 @@ float segmentDistance(ImVec2 point, ImVec2 a, ImVec2 b)
           : 0.0F;
   return std::hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
+
+/** Final-third touches of one side, one value per timeline bucket. */
+void readPressure(const MatchDetail& detail, std::size_t side,
+                  std::vector<int>& values, int& top)
+{
+  for (std::size_t bucket = 0; bucket < values.size(); ++bucket)
+  {
+    values[bucket] = detail.final_third[side][bucket];
+    top = std::max(top, values[bucket]);
+  }
+}
+
+/** xG of both sides up to the end of a timeline bucket. */
+template <typename Shots>
+std::string bucketTooltip(const Shots& shots, int start, int end,
+                          const std::string& homeName,
+                          const std::string& awayName)
+{
+  std::array<float, 2> sofar{};
+  for (const ShotRecord& shot : shots)
+  {
+    if (axisMinute(shot.minute, shot.period) < static_cast<float>(end))
+    {
+      sofar[shot.home ? 0 : 1] += shot.xg;
+    }
+  }
+  return fmt::sprintf(LOC("INSIGHT_BUCKET_TOOLTIP"), start, end,
+                      homeName.c_str(), std::format("{:.2f}", sofar[0]).c_str(),
+                      awayName.c_str(),
+                      std::format("{:.2f}", sofar[1]).c_str());
+}
+
+std::string shotTooltip(const ShotRecord& shot, const std::string& shooter)
+{
+  std::string kind;
+  if (shot.penalty)
+  {
+    kind = LOC("INSIGHT_SHOT_PENALTY");
+  }
+  else if (shot.set_piece)
+  {
+    kind = LOC("INSIGHT_SHOT_SET_PIECE");
+  }
+  if (shot.header)
+  {
+    kind +=
+        (kind.empty() ? "" : ", ") + std::string(LOC("INSIGHT_SHOT_HEADER"));
+  }
+  const std::string minute = MatchClock::minuteLabel(
+      shot.minute, shot.period,
+      shot.minute >= static_cast<float>(regulationEnd(shot.period)));
+  std::string tooltip = fmt::sprintf(
+      LOC("INSIGHT_SHOT_TOOLTIP"), minute.c_str(), shooter.c_str(),
+      std::format("{:.2f}", shot.xg).c_str(), LOC(outcomeKey(shot.outcome)));
+  if (!kind.empty())
+  {
+    tooltip += "\n" + kind;
+  }
+  return tooltip;
+}
+
+/** Second line of a key moment: who else was involved, and the chance. */
+template <typename NameOf>
+std::string momentDetail(const KeyMoment& moment, const NameOf& nameOf)
+{
+  std::string detail;
+  if (moment.kind == KeyMoment::Kind::Substitution)
+  {
+    detail =
+        fmt::sprintf(LOC("INSIGHT_MOMENT_OFF"), nameOf(moment.other).c_str());
+  }
+  else if (moment.kind == KeyMoment::Kind::Goal && moment.other != 0)
+  {
+    detail = fmt::sprintf(LOC("INSIGHT_MOMENT_ASSIST"),
+                          nameOf(moment.other).c_str());
+  }
+  if (moment.shot >= 0)
+  {
+    const std::string xg = fmt::sprintf(
+        LOC("INSIGHT_MOMENT_XG"), std::format("{:.2f}", moment.xg).c_str());
+    detail += detail.empty() ? xg : " · " + xg;
+  }
+  return detail;
+}
+
+template <typename NameOf>
+std::string nodeTooltip(const MatchDetail& detail, std::size_t index,
+                        const std::string& name, const NameOf& nameOf)
+{
+  const DetailPlayer& line = detail.players[index];
+  int passes = 0;
+  const PassLink* partner = nullptr;
+  for (const PassLink& link : detail.links)
+  {
+    if (link.from != index)
+    {
+      continue;
+    }
+    passes += link.count;
+    if (partner == nullptr || link.count > partner->count)
+    {
+      partner = &link;
+    }
+  }
+  std::string tooltip =
+      fmt::sprintf(LOC("INSIGHT_NODE_TOOLTIP"), name.c_str(), line.touches,
+                   passes, line.progressive_passes, line.pressures);
+  if (partner != nullptr)
+  {
+    tooltip +=
+        "\n" + fmt::sprintf(LOC("INSIGHT_NODE_PARTNER"),
+                            nameOf(detail.players[partner->to].player).c_str(),
+                            partner->count);
+  }
+  return tooltip;
+}
+
+/** Adds the side's starters; returns each detail line's node (-1: none). */
+template <typename Network, typename NameOf>
+std::vector<int> addNetworkNodes(Network& network, const MatchDetail& detail,
+                                 bool home, const NameOf& nameOf)
+{
+  std::vector node_of(detail.players.size(), -1);
+  int most_touches = 1;
+  for (const DetailPlayer& line : detail.players)
+  {
+    if (line.home == home)
+    {
+      most_touches = std::max(most_touches, static_cast<int>(line.touches));
+    }
+  }
+  for (std::size_t index = 0; index < detail.players.size(); ++index)
+  {
+    const DetailPlayer& line = detail.players[index];
+    // Starters only: a substitute takes over his man's spot and would sit
+    // on top of him.
+    if (const bool substitute = std::ranges::any_of(
+            detail.substitutions, [&line](const DetailSubstitution& change)
+            { return change.on == line.player; });
+        line.home != home || line.touches == 0 || substitute)
+    {
+      continue;
+    }
+    node_of[index] = static_cast<int>(network.nodes.size());
+    typename decltype(network.nodes)::value_type node;
+    node.x = line.avg_x;
+    node.y = line.avg_y;
+    node.weight =
+        static_cast<float>(line.touches) / static_cast<float>(most_touches);
+    node.detail_index = index;
+    const std::string name = nameOf(line.player);
+    node.label = lastName(name);
+    node.tooltip = nodeTooltip(detail, index, name, nameOf);
+    network.nodes.push_back(std::move(node));
+  }
+  return node_of;
+}
+
+/** Passes between two players of a pair, in each direction. */
+std::pair<int, int> pairPasses(const MatchDetail& detail, std::size_t a,
+                               std::size_t b)
+{
+  int forward = 0;
+  int back = 0;
+  for (const PassLink& link : detail.links)
+  {
+    if (link.from == a && link.to == b)
+    {
+      forward = link.count;
+    }
+    if (link.from == b && link.to == a)
+    {
+      back = link.count;
+    }
+  }
+  return {forward, back};
+}
+
+template <typename Network, typename NameOf>
+void addNetworkEdges(Network& network, const MatchDetail& detail,
+                     const std::vector<int>& node_of, const NameOf& nameOf)
+{
+  using Edge = typename decltype(network.edges)::value_type;
+  // Both directions of a pair make one line.
+  for (const PassLink& link : detail.links)
+  {
+    const int a = node_of[link.from];
+    const int b = node_of[link.to];
+    if (a < 0 || b < 0 || a == b)
+    {
+      continue;
+    }
+    const auto low = static_cast<std::size_t>(std::min(a, b));
+    const auto high = static_cast<std::size_t>(std::max(a, b));
+    auto found =
+        std::ranges::find_if(network.edges, [&](const Edge& edge)
+                             { return edge.a == low && edge.b == high; });
+    if (found == network.edges.end())
+    {
+      network.edges.push_back({.a = low, .b = high, .total = 0, .tooltip = {}});
+      found = network.edges.end() - 1;
+    }
+    found->total += link.count;
+  }
+  std::erase_if(network.edges,
+                [](const Edge& edge) { return edge.total < MIN_LINK; });
+  for (Edge& edge : network.edges)
+  {
+    network.busiest = std::max(network.busiest, edge.total);
+    const std::size_t a = network.nodes[edge.a].detail_index;
+    const std::size_t b = network.nodes[edge.b].detail_index;
+    const auto [forward, back] = pairPasses(detail, a, b);
+    edge.tooltip = fmt::sprintf(
+        LOC("INSIGHT_EDGE_TOOLTIP"), nameOf(detail.players[a].player).c_str(),
+        nameOf(detail.players[b].player).c_str(), edge.total, forward, back);
+  }
+  // Strong links on top.
+  std::ranges::sort(network.edges, {}, &Edge::total);
+  network.note = fmt::sprintf(LOC("INSIGHT_NETWORK_NOTE"), MIN_LINK);
+}
+
+/** Touch maps of one side: the team, then its players by touches. */
+template <typename Choice, typename NameOf>
+void addHeatChoices(std::vector<Choice>& choices,
+                    std::vector<std::size_t>& detailIndices,
+                    const MatchDetail& detail, bool home,
+                    const std::string& teamName, const NameOf& nameOf)
+{
+  Choice team;
+  team.label = fmt::sprintf(LOC("INSIGHT_HEAT_TEAM"), teamName.c_str());
+  std::vector<std::size_t> order;
+  for (std::size_t index = 0; index < detail.players.size(); ++index)
+  {
+    const DetailPlayer& line = detail.players[index];
+    if (line.home != home || line.touches == 0)
+    {
+      continue;
+    }
+    order.push_back(index);
+    for (std::size_t cell = 0; cell < T::CELLS; ++cell)
+    {
+      team.cells[cell] += line.cells[cell];
+    }
+  }
+  std::ranges::stable_sort(order, std::greater{}, [&](std::size_t index)
+                           { return detail.players[index].touches; });
+  choices.push_back(std::move(team));
+  detailIndices.push_back(detail.players.size());
+  for (const std::size_t index : order)
+  {
+    const DetailPlayer& line = detail.players[index];
+    Choice choice;
+    choice.label = fmt::sprintf(LOC("INSIGHT_HEAT_PLAYER"),
+                                nameOf(line.player).c_str(), line.touches);
+    for (std::size_t cell = 0; cell < T::CELLS; ++cell)
+    {
+      choice.cells[cell] = line.cells[cell];
+    }
+    choices.push_back(std::move(choice));
+    detailIndices.push_back(index);
+  }
+  for (Choice& choice : choices)
+  {
+    for (const int value : choice.cells)
+    {
+      choice.total += value;
+      choice.most = std::max(choice.most, value);
+    }
+  }
+}
+
+/** Final-third touches per bucket: home above the line, away below. */
+void drawPressureBars(ImDrawList* drawList,
+                      const std::array<std::vector<int>, 2>& pressure,
+                      int pressure_top, float left, float bucketWidth,
+                      float barGap, float pressMid, float pressHalf)
+{
+  const std::size_t buckets = pressure[0].size();
+  for (std::size_t bucket = 0; bucket < buckets; ++bucket)
+  {
+    const float x0 = left + (bucketWidth * static_cast<float>(bucket)) + barGap;
+    const float x1 = x0 + bucketWidth - (2.0F * barGap);
+    for (std::size_t side = 0; side < 2; ++side)
+    {
+      const float value = static_cast<float>(pressure[side][bucket]) /
+                          static_cast<float>(pressure_top);
+      if (value <= 0.0F)
+      {
+        continue;
+      }
+      const float extent = pressHalf * value;
+      const ImVec2 a(x0, side == 0 ? pressMid - extent : pressMid + 1.0F);
+      const ImVec2 b(x1, side == 0 ? pressMid - 1.0F : pressMid + extent);
+      drawList->AddRectFilled(a, b, Theme::toU32(sideColor(side), 0.75F),
+                              scaled(2.0F),
+                              side == 0 ? ImDrawFlags_RoundCornersTop
+                                        : ImDrawFlags_RoundCornersBottom);
+    }
+  }
+}
+
+template <typename Data>
+std::string playerName(const Data& data, PlayerID id)
+{
+  if (!data || id == 0)
+  {
+    return {};
+  }
+  const auto player = std::as_const(*data).getPlayer(id);
+  return player ? player->get().getName() : std::string();
+}
+
+/** Cumulative xG steps of both sides; returns the two totals. */
+template <typename Steps, typename Shots>
+std::array<float, 2> buildXgRace(Steps& steps,
+                                 std::array<std::string, 2>& labels,
+                                 const Shots& shots, float axisEnd)
+{
+  std::array<float, 2> totals{};
+  for (std::size_t side = 0; side < 2; ++side)
+  {
+    steps[side].push_back({.axis = 0.0F, .total = 0.0F});
+  }
+  for (const ShotRecord& shot : shots)
+  {
+    const std::size_t side = shot.home ? 0 : 1;
+    const float axis = std::min(axisMinute(shot.minute, shot.period), axisEnd);
+    steps[side].push_back({.axis = axis, .total = totals[side]});
+    totals[side] += shot.xg;
+    steps[side].push_back({.axis = axis, .total = totals[side]});
+  }
+  for (std::size_t side = 0; side < 2; ++side)
+  {
+    steps[side].push_back({.axis = axisEnd, .total = totals[side]});
+    labels[side] = std::format("{:.2f}", totals[side]);
+  }
+  return totals;
+}
+
+/** A shot on the pitch and the timeline (without its tooltip). */
+template <typename Mark>
+Mark shotMark(const ShotRecord& shot, float axisEnd)
+{
+  Mark mark;
+  mark.home = shot.home;
+  // Shots are stored in the shooter's attacking frame.
+  mark.x = shot.home ? shot.x : 1.0F - shot.x;
+  mark.y = shot.home ? shot.y : 1.0F - shot.y;
+  mark.xg = shot.xg;
+  mark.axis = std::min(axisMinute(shot.minute, shot.period), axisEnd);
+  mark.goal = shot.outcome == ShotOutcome::Goal;
+  return mark;
+}
 }  // namespace
 
 // ---- View model
@@ -228,15 +581,7 @@ void MatchInsightsView::build(
   names = {home_name, away_name};
   const MatchDetail& detail = snapshot->detail;
   const auto data = controller.getGameData();
-  const auto name_of = [&data](PlayerID id) -> std::string
-  {
-    if (!data || id == 0)
-    {
-      return {};
-    }
-    const auto player = std::as_const(*data).getPlayer(id);
-    return player ? player->get().getName() : std::string();
-  };
+  const auto name_of = [&data](PlayerID id) { return playerName(data, id); };
   const auto nameOrUnknown = [&name_of](PlayerID id)
   {
     std::string name = name_of(id);
@@ -256,24 +601,8 @@ void MatchInsightsView::build(
 
   // ---- xG race and final-third pressure
   axis_end = report.extra_time ? 120.0F : 90.0F;
-  std::array<float, 2> totals{};
-  for (std::size_t side = 0; side < 2; ++side)
-  {
-    xg_steps[side].push_back({.axis = 0.0F, .total = 0.0F});
-  }
-  for (const ShotRecord& shot : snapshot->shots)
-  {
-    const std::size_t side = shot.home ? 0 : 1;
-    const float axis = std::min(axisMinute(shot.minute, shot.period), axis_end);
-    xg_steps[side].push_back({.axis = axis, .total = totals[side]});
-    totals[side] += shot.xg;
-    xg_steps[side].push_back({.axis = axis, .total = totals[side]});
-  }
-  for (std::size_t side = 0; side < 2; ++side)
-  {
-    xg_steps[side].push_back({.axis = axis_end, .total = totals[side]});
-    xg_totals[side] = std::format("{:.2f}", totals[side]);
-  }
+  const std::array<float, 2> totals =
+      buildXgRace(xg_steps, xg_totals, snapshot->shots, axis_end);
   xg_top =
       std::max(0.5F, std::ceil(std::max(totals[0], totals[1]) * 2.0F) / 2.0F);
   const auto buckets = static_cast<std::size_t>(axis_end) / T::BUCKET_MINUTES;
@@ -282,29 +611,15 @@ void MatchInsightsView::build(
     pressure[side].assign(buckets, 0);
     if (has_detail)
     {
-      for (std::size_t bucket = 0; bucket < buckets; ++bucket)
-      {
-        pressure[side][bucket] = detail.final_third[side][bucket];
-        pressure_top = std::max(pressure_top, pressure[side][bucket]);
-      }
+      readPressure(detail, side, pressure[side], pressure_top);
     }
   }
   for (std::size_t bucket = 0; bucket < buckets; ++bucket)
   {
     const auto start = static_cast<int>(bucket) * T::BUCKET_MINUTES;
     const auto end = start + T::BUCKET_MINUTES;
-    std::array<float, 2> sofar{};
-    for (const ShotRecord& shot : snapshot->shots)
-    {
-      if (axisMinute(shot.minute, shot.period) < static_cast<float>(end))
-      {
-        sofar[shot.home ? 0 : 1] += shot.xg;
-      }
-    }
-    std::string text = fmt::sprintf(
-        LOC("INSIGHT_BUCKET_TOOLTIP"), start, end, home_name.c_str(),
-        std::format("{:.2f}", sofar[0]).c_str(), away_name.c_str(),
-        std::format("{:.2f}", sofar[1]).c_str());
+    std::string text =
+        bucketTooltip(snapshot->shots, start, end, home_name, away_name);
     if (has_detail)
     {
       text += "\n" + fmt::sprintf(LOC("INSIGHT_BUCKET_PRESSURE"),
@@ -322,40 +637,12 @@ void MatchInsightsView::build(
   int goals = 0;
   for (const ShotRecord& shot : snapshot->shots)
   {
-    ShotMark mark;
-    mark.home = shot.home;
-    // Shots are stored in the shooter's attacking frame.
-    mark.x = shot.home ? shot.x : 1.0F - shot.x;
-    mark.y = shot.home ? shot.y : 1.0F - shot.y;
-    mark.xg = shot.xg;
-    mark.axis = std::min(axisMinute(shot.minute, shot.period), axis_end);
-    mark.goal = shot.outcome == ShotOutcome::Goal;
-    goals += mark.goal ? 1 : 0;
-    std::string kind;
-    if (shot.penalty)
+    auto mark = shotMark<ShotMark>(shot, axis_end);
+    if (mark.goal)
     {
-      kind = LOC("INSIGHT_SHOT_PENALTY");
+      ++goals;
     }
-    else if (shot.set_piece)
-    {
-      kind = LOC("INSIGHT_SHOT_SET_PIECE");
-    }
-    if (shot.header)
-    {
-      kind +=
-          (kind.empty() ? "" : ", ") + std::string(LOC("INSIGHT_SHOT_HEADER"));
-    }
-    const std::string minute = MatchClock::minuteLabel(
-        shot.minute, shot.period,
-        shot.minute >= static_cast<float>(regulationEnd(shot.period)));
-    mark.tooltip = fmt::sprintf(LOC("INSIGHT_SHOT_TOOLTIP"), minute.c_str(),
-                                nameOrUnknown(shot.player).c_str(),
-                                std::format("{:.2f}", shot.xg).c_str(),
-                                LOC(outcomeKey(shot.outcome)));
-    if (!kind.empty())
-    {
-      mark.tooltip += "\n" + kind;
-    }
+    mark.tooltip = shotTooltip(shot, nameOrUnknown(shot.player));
     shots.push_back(std::move(mark));
   }
   shot_note = fmt::sprintf(LOC("INSIGHT_SHOTS_NOTE"), shots.size(), goals);
@@ -375,22 +662,7 @@ void MatchInsightsView::build(
                         axis_end);
     row.text = fmt::sprintf(LOC(momentKey(moment.kind)),
                             nameOrUnknown(moment.player).c_str());
-    if (moment.kind == KeyMoment::Kind::Substitution)
-    {
-      row.detail = fmt::sprintf(LOC("INSIGHT_MOMENT_OFF"),
-                                nameOrUnknown(moment.other).c_str());
-    }
-    else if (moment.kind == KeyMoment::Kind::Goal && moment.other != 0)
-    {
-      row.detail = fmt::sprintf(LOC("INSIGHT_MOMENT_ASSIST"),
-                                nameOrUnknown(moment.other).c_str());
-    }
-    if (moment.shot >= 0)
-    {
-      const std::string xg = fmt::sprintf(
-          LOC("INSIGHT_MOMENT_XG"), std::format("{:.2f}", moment.xg).c_str());
-      row.detail += row.detail.empty() ? xg : " · " + xg;
-    }
+    row.detail = momentDetail(moment, nameOrUnknown);
     moments.push_back(std::move(row));
   }
 
@@ -402,164 +674,16 @@ void MatchInsightsView::build(
   for (std::size_t side = 0; side < 2; ++side)
   {
     Network& network = networks[side];
-    const bool home = side == 0;
-    std::vector node_of(detail.players.size(), -1);
-    int most_touches = 1;
-    for (const DetailPlayer& line : detail.players)
-    {
-      if (line.home == home)
-      {
-        most_touches = std::max(most_touches, static_cast<int>(line.touches));
-      }
-    }
-    for (std::size_t index = 0; index < detail.players.size(); ++index)
-    {
-      const DetailPlayer& line = detail.players[index];
-      // Starters only: a substitute takes over his man's spot and would sit
-      // on top of him.
-      if (const bool substitute = std::ranges::any_of(
-              detail.substitutions, [&line](const DetailSubstitution& change)
-              { return change.on == line.player; });
-          line.home != home || line.touches == 0 || substitute)
-      {
-        continue;
-      }
-      node_of[index] = static_cast<int>(network.nodes.size());
-      NetworkNode node;
-      node.x = line.avg_x;
-      node.y = line.avg_y;
-      node.weight =
-          static_cast<float>(line.touches) / static_cast<float>(most_touches);
-      node.detail_index = index;
-      const std::string name = nameOrUnknown(line.player);
-      node.label = lastName(name);
-      int passes = 0;
-      const PassLink* partner = nullptr;
-      for (const PassLink& link : detail.links)
-      {
-        if (link.from != index)
-        {
-          continue;
-        }
-        passes += link.count;
-        if (partner == nullptr || link.count > partner->count)
-        {
-          partner = &link;
-        }
-      }
-      node.tooltip =
-          fmt::sprintf(LOC("INSIGHT_NODE_TOOLTIP"), name.c_str(), line.touches,
-                       passes, line.progressive_passes, line.pressures);
-      if (partner != nullptr)
-      {
-        node.tooltip +=
-            "\n" +
-            fmt::sprintf(
-                LOC("INSIGHT_NODE_PARTNER"),
-                nameOrUnknown(detail.players[partner->to].player).c_str(),
-                partner->count);
-      }
-      network.nodes.push_back(std::move(node));
-    }
-    // Both directions of a pair make one line.
-    for (const PassLink& link : detail.links)
-    {
-      const int a = node_of[link.from];
-      const int b = node_of[link.to];
-      if (a < 0 || b < 0 || a == b)
-      {
-        continue;
-      }
-      const auto low = static_cast<std::size_t>(std::min(a, b));
-      const auto high = static_cast<std::size_t>(std::max(a, b));
-      auto found =
-          std::ranges::find_if(network.edges, [&](const NetworkEdge& edge)
-                               { return edge.a == low && edge.b == high; });
-      if (found == network.edges.end())
-      {
-        network.edges.push_back(
-            {.a = low, .b = high, .total = 0, .tooltip = {}});
-        found = network.edges.end() - 1;
-      }
-      found->total += link.count;
-    }
-    std::erase_if(network.edges, [](const NetworkEdge& edge)
-                  { return edge.total < MIN_LINK; });
-    for (NetworkEdge& edge : network.edges)
-    {
-      network.busiest = std::max(network.busiest, edge.total);
-      const std::size_t a = network.nodes[edge.a].detail_index;
-      const std::size_t b = network.nodes[edge.b].detail_index;
-      int forward = 0;
-      int back = 0;
-      for (const PassLink& link : detail.links)
-      {
-        if (link.from == a && link.to == b)
-        {
-          forward = link.count;
-        }
-        if (link.from == b && link.to == a)
-        {
-          back = link.count;
-        }
-      }
-      edge.tooltip =
-          fmt::sprintf(LOC("INSIGHT_EDGE_TOOLTIP"),
-                       nameOrUnknown(detail.players[a].player).c_str(),
-                       nameOrUnknown(detail.players[b].player).c_str(),
-                       edge.total, forward, back);
-    }
-    // Strong links on top.
-    std::ranges::sort(network.edges, {}, &NetworkEdge::total);
-    network.note = fmt::sprintf(LOC("INSIGHT_NETWORK_NOTE"), MIN_LINK);
+    const std::vector<int> node_of =
+        addNetworkNodes(network, detail, side == 0, nameOrUnknown);
+    addNetworkEdges(network, detail, node_of, nameOrUnknown);
   }
 
   // ---- Touch maps: the whole side, then players by touches.
   for (std::size_t side = 0; side < 2; ++side)
   {
-    const bool home = side == 0;
-    HeatChoice team;
-    team.label = fmt::sprintf(LOC("INSIGHT_HEAT_TEAM"), names[side].c_str());
-    std::vector<std::size_t> order;
-    for (std::size_t index = 0; index < detail.players.size(); ++index)
-    {
-      const DetailPlayer& line = detail.players[index];
-      if (line.home != home || line.touches == 0)
-      {
-        continue;
-      }
-      order.push_back(index);
-      for (std::size_t cell = 0; cell < T::CELLS; ++cell)
-      {
-        team.cells[cell] += line.cells[cell];
-      }
-    }
-    std::ranges::stable_sort(order, std::greater{}, [&](std::size_t index)
-                             { return detail.players[index].touches; });
-    heat[side].push_back(std::move(team));
-    heat_detail[side].push_back(detail.players.size());
-    for (const std::size_t index : order)
-    {
-      const DetailPlayer& line = detail.players[index];
-      HeatChoice choice;
-      choice.label =
-          fmt::sprintf(LOC("INSIGHT_HEAT_PLAYER"),
-                       nameOrUnknown(line.player).c_str(), line.touches);
-      for (std::size_t cell = 0; cell < T::CELLS; ++cell)
-      {
-        choice.cells[cell] = line.cells[cell];
-      }
-      heat[side].push_back(std::move(choice));
-      heat_detail[side].push_back(index);
-    }
-    for (HeatChoice& choice : heat[side])
-    {
-      for (const int value : choice.cells)
-      {
-        choice.total += value;
-        choice.most = std::max(choice.most, value);
-      }
-    }
+    addHeatChoices(heat[side], heat_detail[side], detail, side == 0,
+                   names[side], nameOrUnknown);
   }
   heat_side = snapshot->managed_home ? 0 : 1;
   network_side = heat_side;
@@ -781,27 +905,8 @@ void MatchInsightsView::renderTimeline(float width)
   const float bucketWidth =
       buckets > 0 ? (right - left) / static_cast<float>(buckets) : 0.0F;
   const float barGap = std::min(scaled(2.0F), bucketWidth * 0.2F);
-  for (std::size_t bucket = 0; bucket < buckets; ++bucket)
-  {
-    const float x0 = left + (bucketWidth * static_cast<float>(bucket)) + barGap;
-    const float x1 = x0 + bucketWidth - (2.0F * barGap);
-    for (std::size_t side = 0; side < 2; ++side)
-    {
-      const float value = static_cast<float>(pressure[side][bucket]) /
-                          static_cast<float>(pressure_top);
-      if (value <= 0.0F)
-      {
-        continue;
-      }
-      const float extent = pressHalf * value;
-      const ImVec2 a(x0, side == 0 ? pressMid - extent : pressMid + 1.0F);
-      const ImVec2 b(x1, side == 0 ? pressMid - 1.0F : pressMid + extent);
-      drawList->AddRectFilled(a, b, Theme::toU32(sideColor(side), 0.75F),
-                              scaled(2.0F),
-                              side == 0 ? ImDrawFlags_RoundCornersTop
-                                        : ImDrawFlags_RoundCornersBottom);
-    }
-  }
+  drawPressureBars(drawList, pressure, pressure_top, left, bucketWidth, barGap,
+                   pressMid, pressHalf);
 
   // xG race as steps, goals as filled dots on the step.
   for (std::size_t side = 0; side < 2; ++side)

@@ -42,6 +42,81 @@ PlayAutoSwitch autoSwitchFrom(int value)
 {
   return static_cast<PlayAutoSwitch>(std::clamp(value, 0, 2));
 }
+
+/** Closed from outside the popup (full time, hand-back): close it in ImGui
+ * too, so it does not block the other dialogs. */
+void discardPlayMenuPopup(const char* id)
+{
+  if (ImGui::IsPopupOpen(id) &&
+      ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoSavedSettings))
+  {
+    ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+  }
+}
+
+/** Opens and begins the modal pause menu; false while it is not shown. */
+bool beginPlayMenuPopup(const char* id)
+{
+  if (!ImGui::IsPopupOpen(id))
+  {
+    ImGui::OpenPopup(id);
+  }
+  const ImGuiViewport* viewport = ImGui::GetMainViewport();
+  ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always,
+                          ImVec2(0.5F, 0.5F));
+  ImGui::SetNextWindowSize(
+      ImVec2(std::min(scaled(560.0F), viewport->WorkSize.x * 0.92F), 0.0F));
+  const std::string title = std::string(LOC("PLAY_MENU_TITLE")) + id;
+  return ImGui::BeginPopupModal(
+      title.c_str(), nullptr,
+      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize);
+}
+
+/** Keeps the next menu button on the line (wrapping when embedded). */
+void nextMenuButton(bool embedded)
+{
+  if (embedded)
+  {
+    UI::sameLineIfFits(scaled(130.0F));
+  }
+  else
+  {
+    ImGui::SameLine();
+  }
+}
+
+/** A labelled three-way radio row. */
+void renderAssistChoice(const char* label, int& value,
+                        const std::array<const char*, 3>& options,
+                        bool embedded, bool& changed)
+{
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted(label);
+  for (int index = 0; index < 3; ++index)
+  {
+    if (!embedded)
+    {
+      ImGui::SameLine();
+    }
+    else if (index > 0)
+    {
+      UI::sameLineIfFits(
+          ImGui::CalcTextSize(options[static_cast<std::size_t>(index)]).x +
+          scaled(32));
+    }
+    ImGui::PushID(label);
+    ImGui::PushID(index);
+    if (ImGui::RadioButton(options[static_cast<std::size_t>(index)],
+                           value == index))
+    {
+      value = index;
+      changed = true;
+    }
+    ImGui::PopID();
+    ImGui::PopID();
+  }
+}
 }  // namespace
 
 MatchPlayController::Options MatchScene::playOptions() const
@@ -488,40 +563,15 @@ void MatchScene::renderPlayMenu()
   constexpr const char* ID = "###play_menu";
   if (!play_menu)
   {
-    // Closed from outside the popup (full time, hand-back): close it in
-    // ImGui too, so it does not block the other dialogs.
-    if (!embedded && ImGui::IsPopupOpen(ID) &&
-        ImGui::BeginPopupModal(ID, nullptr, ImGuiWindowFlags_NoSavedSettings))
+    if (!embedded)
     {
-      if (!embedded)
-      {
-        ImGui::CloseCurrentPopup();
-      }
-      if (!embedded)
-      {
-        ImGui::EndPopup();
-      }
+      discardPlayMenuPopup(ID);
     }
     return;
   }
-  if (!embedded)
+  if (!embedded && !beginPlayMenuPopup(ID))
   {
-    if (!ImGui::IsPopupOpen(ID))
-    {
-      ImGui::OpenPopup(ID);
-    }
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always,
-                            ImVec2(0.5F, 0.5F));
-    ImGui::SetNextWindowSize(
-        ImVec2(std::min(scaled(560.0F), viewport->WorkSize.x * 0.92F), 0.0F));
-    const std::string title = std::string(LOC("PLAY_MENU_TITLE")) + ID;
-    if (!ImGui::BeginPopupModal(
-            title.c_str(), nullptr,
-            ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoResize))
-    {
-      return;
-    }
+    return;
   }
   const auto close = [this, embedded]
   {
@@ -536,40 +586,19 @@ void MatchScene::renderPlayMenu()
     close();
     is_paused = false;
   }
-  if (embedded)
-  {
-    UI::sameLineIfFits(scaled(130.0F));
-  }
-  else
-  {
-    ImGui::SameLine();
-  }
+  nextMenuButton(embedded);
   if (UI::secondaryButton(LOC("MATCH_TACTICS_TITLE")))
   {
     close();
     play_menu_next = PlayMenuNext::TACTICS;
   }
-  if (embedded)
-  {
-    UI::sameLineIfFits(scaled(130.0F));
-  }
-  else
-  {
-    ImGui::SameLine();
-  }
+  nextMenuButton(embedded);
   if (UI::secondaryButton(LOC("SUBSTITUTION_TITLE")))
   {
     close();
     play_menu_next = PlayMenuNext::SUBSTITUTIONS;
   }
-  if (embedded)
-  {
-    UI::sameLineIfFits(scaled(130.0F));
-  }
-  else
-  {
-    ImGui::SameLine();
-  }
+  nextMenuButton(embedded);
   if (UI::secondaryButton(LOC("MATCH_HAND_BACK")))
   {
     close();
@@ -580,45 +609,18 @@ void MatchScene::renderPlayMenu()
   ImGui::SeparatorText(LOC("PLAY_ASSISTANCE"));
   Settings& settings = SettingsManager::instance()->get();
   bool changed = false;
-  const auto choice = [&](const char* label, int& value,
-                          const std::array<const char*, 3>& options)
-  {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted(label);
-    for (int index = 0; index < 3; ++index)
-    {
-      if (!embedded)
-      {
-        ImGui::SameLine();
-      }
-      else if (index > 0)
-      {
-        UI::sameLineIfFits(
-            ImGui::CalcTextSize(options[static_cast<std::size_t>(index)]).x +
-            scaled(32));
-      }
-      ImGui::PushID(label);
-      ImGui::PushID(index);
-      if (ImGui::RadioButton(options[static_cast<std::size_t>(index)],
-                             value == index))
-      {
-        value = index;
-        changed = true;
-      }
-      ImGui::PopID();
-      ImGui::PopID();
-    }
-  };
-  choice(LOC("PLAY_AUTO_SWITCH"), settings.play_auto_switch,
-         {LOC("PLAY_SWITCH_MANUAL"), LOC("PLAY_SWITCH_ASSISTED"),
-          LOC("PLAY_SWITCH_AUTO")});
+  renderAssistChoice(LOC("PLAY_AUTO_SWITCH"), settings.play_auto_switch,
+                     {LOC("PLAY_SWITCH_MANUAL"), LOC("PLAY_SWITCH_ASSISTED"),
+                      LOC("PLAY_SWITCH_AUTO")},
+                     embedded, changed);
   if (ImGui::IsItemHovered())
   {
     ImGui::SetTooltip("%s", LOC("PLAY_AUTO_SWITCH_HINT"));
   }
-  choice(LOC("PLAY_PASS_ASSIST"), settings.play_pass_assist,
-         {LOC("PLAY_ASSIST_NONE"), LOC("PLAY_ASSIST_NORMAL"),
-          LOC("PLAY_ASSIST_STRONG")});
+  renderAssistChoice(LOC("PLAY_PASS_ASSIST"), settings.play_pass_assist,
+                     {LOC("PLAY_ASSIST_NONE"), LOC("PLAY_ASSIST_NORMAL"),
+                      LOC("PLAY_ASSIST_STRONG")},
+                     embedded, changed);
   ImGui::AlignTextToFramePadding();
   ImGui::TextUnformatted(LOC("PLAY_DEAD_ZONE"));
   ImGui::SameLine();

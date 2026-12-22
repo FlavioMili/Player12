@@ -28,6 +28,82 @@
 
 using namespace MatchEngineInternal;
 
+namespace
+{
+/** Where, and how high, the ball crossed the line x = lineX this substep. */
+std::pair<float, float> goalLineCrossing(PitchPoint from, float fromZ,
+                                         PitchPoint to, float toZ, float lineX)
+{
+  const float span = to.x - from.x;
+  const float t = std::abs(span) > EPSILON
+                      ? std::clamp((lineX - from.x) / span, 0.0F, 1.0F)
+                      : 1.0F;
+  return {from.y + ((to.y - from.y) * t), fromZ + ((toZ - fromZ) * t)};
+}
+
+/** Whether a ball crossing the goal line there strikes a post or the bar. */
+bool hitsFrame(float lateralMetres, float height, float halfGoal, float bar)
+{
+  constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
+  const bool hitsPost =
+      std::abs(lateralMetres - halfGoal) <
+          RADIUS + MatchTuning::Shooting::WOODWORK_BAND_METRES &&
+      height < bar + RADIUS;
+  const bool hitsBar = lateralMetres < halfGoal + RADIUS &&
+                       std::abs(height - bar) <
+                           RADIUS + MatchTuning::Shooting::WOODWORK_BAND_METRES;
+  return hitsPost || hitsBar;
+}
+
+/** Names the player, and his side, on an event when there is one. */
+void creditEvent(MatchEvent& event, const MatchPlayer* player)
+{
+  if (player != nullptr)
+  {
+    event.hasTeam = true;
+    event.isHomeTeam = player->isHomeTeam;
+    event.primaryPlayerId = player->player->getId();
+  }
+}
+
+/** A shot parried or deflected in stays the shooter's goal; only a
+ * defender's own deliberate touch makes it an own goal. */
+const MatchPlayer* scorerOf(const MatchPlayer* last, const MatchPlayer* shooter,
+                            bool homeTeam)
+{
+  if ((shooter != nullptr) && shooter->isHomeTeam == homeTeam &&
+      ((last == nullptr) || last->isHomeTeam != homeTeam))
+  {
+    return shooter;
+  }
+  return last;
+}
+
+/** The team counts of how a goal was scored. */
+void countGoalKind(MatchStats& stats, const MatchPossessionState& possession,
+                   bool homeTeam, bool credited)
+{
+  // Own goals from a restart still count as set-piece goals.
+  if (possession.shotFromSetPiece)
+  {
+    ++(homeTeam ? stats.homeSetPieceGoals : stats.awaySetPieceGoals);
+  }
+
+  if (!possession.isShot || !credited)
+  {
+    return;
+  }
+  if (possession.shotIsHeader)
+  {
+    ++(homeTeam ? stats.homeHeadedGoals : stats.awayHeadedGoals);
+  }
+  if (possession.shotIsPenalty)
+  {
+    ++(homeTeam ? stats.homePenaltyGoals : stats.awayPenaltyGoals);
+  }
+}
+}  // namespace
+
 bool MatchEngine::ballInPlayAtAardvark(PitchPoint at) const
 {
   // Out once its centre is over a line; on a walled pitch only a goal line
@@ -46,14 +122,8 @@ void MatchEngine::checkOutOfBoundsAardvark()
   {
     const bool rightGoalLine = ball.position.x >= pitch.atX(1.0F);
     const float lineX = rightGoalLine ? pitch.atX(1.0F) : 0.0F;
-    const float span = ball.position.x - substepBallPosition.x;
-    const float t =
-        std::abs(span) > EPSILON
-            ? std::clamp((lineX - substepBallPosition.x) / span, 0.0F, 1.0F)
-            : 1.0F;
-    const float crossingY =
-        substepBallPosition.y + ((ball.position.y - substepBallPosition.y) * t);
-    const float crossingHeight = substepBallZ + ((ball.z - substepBallZ) * t);
+    const auto [crossingY, crossingHeight] = goalLineCrossing(
+        substepBallPosition, substepBallZ, ball.position, ball.z, lineX);
     const float lateralMetres =
         std::abs(crossingY - pitch.atY(MatchTuning::Pitch::CENTRE));
     constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
@@ -67,25 +137,12 @@ void MatchEngine::checkOutOfBoundsAardvark()
       scoreGoalAardvark(rightGoalLine);
       return;
     }
-    const bool hitsPost =
-        std::abs(lateralMetres - HALF_GOAL) <
-            RADIUS + MatchTuning::Shooting::WOODWORK_BAND_METRES &&
-        crossingHeight < BAR + RADIUS;
-    const bool hitsBar =
-        lateralMetres < HALF_GOAL + RADIUS &&
-        std::abs(crossingHeight - BAR) <
-            RADIUS + MatchTuning::Shooting::WOODWORK_BAND_METRES;
-    if (getPossessionState().isShot && (hitsPost || hitsBar))
+    if (getPossessionState().isShot &&
+        hitsFrame(lateralMetres, crossingHeight, HALF_GOAL, BAR))
     {
-      MatchPlayer* shooter =
+      const MatchPlayer* shooter =
           findMatchPlayer(getPossessionHistory().lastShooter);
-      MatchEvent& event = logEvent(MatchEventType::WOODWORK);
-      if (shooter != nullptr)
-      {
-        event.hasTeam = true;
-        event.isHomeTeam = shooter->isHomeTeam;
-        event.primaryPlayerId = shooter->player->getId();
-      }
+      creditEvent(logEvent(MatchEventType::WOODWORK), shooter);
       endDeflectedShotFlight();
       ball.position.x =
           rightGoalLine ? pitch.length - MatchTuning::Pitch::OFF_WOODWORK_METRES
@@ -100,31 +157,24 @@ void MatchEngine::checkOutOfBoundsAardvark()
     }
 
     const bool lastTouchHome = isHomePlayer(lastTouchForRestart());
-    if (!rightGoalLine)
+    // Home defends the left goal, away the right one.
+    if (!rightGoalLine && lastTouchHome)
     {
-      // Home defends the left goal.
-      if (lastTouchHome)
-      {
-        setupCornerAardvark(
-            false, ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
-      }
-      else
-      {
-        setupGoalKickAardvark(true);
-      }
+      setupCornerAardvark(
+          false, ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
+    }
+    else if (!rightGoalLine)
+    {
+      setupGoalKickAardvark(true);
+    }
+    else if (!lastTouchHome && (lastTouchForRestart() != nullptr))
+    {
+      setupCornerAardvark(
+          true, ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
     }
     else
     {
-      // Away defends the right goal.
-      if (!lastTouchHome && (lastTouchForRestart() != nullptr))
-      {
-        setupCornerAardvark(
-            true, ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
-      }
-      else
-      {
-        setupGoalKickAardvark(false);
-      }
+      setupGoalKickAardvark(false);
     }
     return;
   }
@@ -138,16 +188,10 @@ void MatchEngine::checkOutOfBoundsAardvark()
 
 void MatchEngine::scoreGoalAardvark(bool homeTeam)
 {
-  MatchPlayer* last = findMatchPlayer(getLastPossessionAttachment());
-  MatchPlayer* shooter = findMatchPlayer(getPossessionHistory().lastShooter);
-  MatchPlayer* scorer = last;
-  // A shot parried or deflected in stays the shooter's goal; only a
-  // defender's own deliberate touch makes it an own goal.
-  if ((shooter != nullptr) && shooter->isHomeTeam == homeTeam &&
-      ((last == nullptr) || last->isHomeTeam != homeTeam))
-  {
-    scorer = shooter;
-  }
+  const MatchPlayer* last = findMatchPlayer(getLastPossessionAttachment());
+  const MatchPlayer* shooter =
+      findMatchPlayer(getPossessionHistory().lastShooter);
+  const MatchPlayer* scorer = scorerOf(last, shooter, homeTeam);
   const bool ownGoal = (scorer != nullptr) && scorer->isHomeTeam != homeTeam;
 
   if (homeTeam)
@@ -160,24 +204,8 @@ void MatchEngine::scoreGoalAardvark(bool homeTeam)
   }
   slidersStale = true;
   ++stoppageLogs[static_cast<std::size_t>(period - 1)].goals;
-  // Own goals from a restart still count as set-piece goals.
-  if (getPossessionState().shotFromSetPiece)
-  {
-    ++(homeTeam ? stats.homeSetPieceGoals : stats.awaySetPieceGoals);
-  }
-
-  if (getPossessionState().isShot && (scorer != nullptr) && !ownGoal)
-  {
-    if (getPossessionState().shotIsHeader)
-    {
-      ++(homeTeam ? stats.homeHeadedGoals : stats.awayHeadedGoals);
-    }
-
-    if (getPossessionState().shotIsPenalty)
-    {
-      ++(homeTeam ? stats.homePenaltyGoals : stats.awayPenaltyGoals);
-    }
-  }
+  countGoalKind(stats, getPossessionState(), homeTeam,
+                (scorer != nullptr) && !ownGoal);
   if ((scorer != nullptr) && !ownGoal)
   {
     // Every goal is an attempt on target; a knock-down or a ball bundled in
@@ -195,7 +223,7 @@ void MatchEngine::scoreGoalAardvark(bool homeTeam)
   if ((scorer != nullptr) && !ownGoal)
   {
     ++statsOf(*scorer).goals;
-    if (MatchPlayer* assister =
+    if (const MatchPlayer* assister =
             findMatchPlayer(getPossessionHistory().shotAssistCandidate);
         (assister != nullptr) && assister != scorer &&
         assister->isHomeTeam == homeTeam)
@@ -221,8 +249,9 @@ void MatchEngine::scoreGoalAardvark(bool homeTeam)
   // The team fields describe the primary player's side, so an own goal is
   // reported for the defender's team (it counts for the other side).
   event.hasTeam = true;
-  event.isHomeTeam = (scorer != nullptr) ? scorer->isHomeTeam : homeTeam;
-  event.primaryPlayerId = (scorer != nullptr) ? scorer->player->getId() : 0;
+  event.isHomeTeam = homeTeam;
+  event.primaryPlayerId = 0;
+  creditEvent(event, scorer);
   event.secondaryPlayerId = assisterId;
   event.position = (scorer != nullptr) ? scorer->position : ball.position;
   event.xg = getPossessionState().isShot ? getPossessionState().shotXG : 0.0F;
@@ -437,7 +466,7 @@ void MatchEngine::setupPenaltyAardvark(bool homeTeam)
   beginStoppage();
   restartIsSetPiece = true;
   pendingAdvantage.active = false;
-  const PitchPoint spot = PitchPoint{
+  const auto spot = PitchPoint{
       homeTeam ? pitch.length - MatchTuning::Pitch::PENALTY_SPOT_METRES
                : MatchTuning::Pitch::PENALTY_SPOT_METRES,
       pitch.atY(MatchTuning::Pitch::CENTRE)};
@@ -603,10 +632,10 @@ void MatchEngine::completeRestartAardvark()
 
   // Corners, free kicks near goal and throw-ins in the attacking third open
   // a set-piece phase for the side taking them.
-  const float restartDepth = taker->isHomeTeam
-                                 ? pitch.fractionX(ball.position)
-                                 : 1.0F - pitch.fractionX(ball.position);
-  if (restartIsSetPiece ||
+  if (const float restartDepth = taker->isHomeTeam
+                                     ? pitch.fractionX(ball.position)
+                                     : 1.0F - pitch.fractionX(ball.position);
+      restartIsSetPiece ||
       (restartState == MatchState::THROW_IN &&
        restartDepth >= MatchTuning::Rules::HOME_FINAL_THIRD_START))
   {

@@ -8,7 +8,9 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <string_view>
@@ -66,6 +68,16 @@ struct NamePool
   static const NamePool& instance();
 };
 
+/** Hashes names held as std::string or looked up as a view. */
+struct NameHash
+{
+  using is_transparent = void;
+  std::size_t operator()(std::string_view name) const noexcept
+  {
+    return std::hash<std::string_view>{}(name);
+  }
+};
+
 /**
  * @class NameRegistry
  * @brief Full names in use in a world, so that no two players share one.
@@ -80,7 +92,7 @@ class NameRegistry
   std::size_t size() const { return names.size(); }
 
  private:
-  std::unordered_set<std::string> names;
+  std::unordered_set<std::string, NameHash, std::equal_to<>> names;
 };
 
 /**
@@ -94,7 +106,7 @@ class SquadSurnames
   void add(const std::string& last_name);
 
  private:
-  std::unordered_map<std::string, int> counts;
+  std::unordered_map<std::string, int, NameHash, std::equal_to<>> counts;
   bool repeated = false;
 };
 

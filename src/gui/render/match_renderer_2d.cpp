@@ -67,6 +67,13 @@ constexpr float GOAL_DEPTH = 2.0F;
 /** Player names are drawn at this share of the UI font size. */
 constexpr float NAME_FONT_SCALE = 0.82F;
 
+/** Spectators' clothes on the 2D stands. */
+constexpr std::array<ImU32, 8> CLOTHES{
+    IM_COL32(46, 50, 60, 255),    IM_COL32(68, 72, 82, 255),
+    IM_COL32(96, 98, 106, 255),   IM_COL32(150, 152, 158, 255),
+    IM_COL32(200, 200, 204, 255), IM_COL32(120, 64, 54, 255),
+    IM_COL32(42, 54, 92, 255),    IM_COL32(206, 178, 148, 255)};
+
 /** "0" to "99" for the tokens. */
 constexpr auto NUMBER_TEXT = []
 {
@@ -126,6 +133,32 @@ ImU32 intentDebugColor(PlayerIntent intent)
 }
 #endif
 
+/** One vertex of a grass cell: light falloff and mottling. */
+ImU32 grassVertexColor(int stripe, int band, int row, int column,
+                       float cellShade)
+{
+  using G = Tuning::Grass;
+  constexpr int SPLIT = G::CELL_SPLIT;
+  const float x =
+      LENGTH *
+      (static_cast<float>(stripe) + static_cast<float>(column) / SPLIT) /
+      static_cast<float>(G::STRIPES);
+  const float y = WIDTH *
+                  (static_cast<float>(band) + static_cast<float>(row) / SPLIT) /
+                  static_cast<float>(G::BANDS);
+  const float dx = (x / LENGTH * 2.0F) - 1.0F;
+  const float dy = (y / WIDTH * 2.0F) - 1.0F;
+  const float reach = std::min(1.0F, (0.55F * dx * dx) + (0.45F * dy * dy));
+  const float light = std::lerp(G::LIGHT_CENTRE, G::LIGHT_EDGE, reach);
+  const float mottle =
+      ((valueNoise(x / G::NOISE_METRES, y / G::NOISE_METRES, 31U) - 0.5F) *
+       G::NOISE_STRENGTH) +
+      ((valueNoise(x / G::FINE_NOISE_METRES, y / G::FINE_NOISE_METRES, 37U) -
+        0.5F) *
+       G::FINE_NOISE_STRENGTH);
+  return shadeColor(G::PITCH_COLOR, light * cellShade * (1.0F + mottle));
+}
+
 /** A point of the ball's path, in pitch metres (y from the top touchline). */
 struct PathSample
 {
@@ -155,6 +188,26 @@ struct TokenOnScreen
   ImVec2 direction;
   int number = 0;
 };
+
+/** The token nearest to the point within `reach`, or nullptr. */
+const TokenOnScreen* tokenUnder(const std::vector<TokenOnScreen>& tokens,
+                                ImVec2 point, float reach)
+{
+  const TokenOnScreen* found = nullptr;
+  float nearest = reach * reach;
+  for (const TokenOnScreen& token : tokens)
+  {
+    const float dx = point.x - token.position.x;
+    const float dy = point.y - token.position.y;
+    const float distance = (dx * dx) + (dy * dy);
+    if (distance < nearest)
+    {
+      nearest = distance;
+      found = &token;
+    }
+  }
+  return found;
+}
 }  // namespace
 
 struct MatchRenderer2D::State
@@ -290,6 +343,11 @@ struct MatchRenderer2D::State
   void prepareMatch(const MatchRenderSnapshot& snapshot);
   void buildGrassColors();
   void buildStands();
+  void addStandQuad(float x0, float y0, float x1, float y1, ImU32 color);
+  void addBoards(float from, float to, float fixed, bool alongX,
+                 std::uint32_t side);
+  void addCrowd(float x0, float y0, float x1, float y1, std::uint32_t side,
+                float fanShare, const KitColors* fans);
   void updateBall(const MatchRenderSnapshot& snapshot, float alpha);
   void updateEvents(const MatchRenderSnapshot& snapshot);
   void onRefereeEvent(const MatchEvent& event);
@@ -298,14 +356,23 @@ struct MatchRenderer2D::State
   /** Clears the beats, returning a card still to be shown (or nullopt). */
   std::optional<RefBeat> clearRefBeats();
   void updateRefereeSignal(const MatchRenderSnapshot& snapshot);
+  /** Whether the beat is over; an arrow may turn into the green whistle. */
+  bool advanceRefBeat(RefBeat& beat, const MatchRenderSnapshot& snapshot);
   void detectKick(const MatchRenderSnapshot& snapshot);
+  [[nodiscard]] const MatchRenderPlayer* findKicker(
+      const MatchRenderSnapshot& snapshot, const Player* possessor,
+      float speedJump, float fromX, float fromY) const;
   void updateFlights(const MatchRenderSnapshot& snapshot);
   void updatePressure(const MatchRenderSnapshot& snapshot, float alpha);
   [[nodiscard]] float defendingLine(const MatchRenderSnapshot& snapshot,
                                     bool attackersHome, float ballX) const;
 
+  /** The ground under the players: the stadium or the training pitch. */
+  void drawScene(const MatchViewport& ground,
+                 const MatchRenderSnapshot& snapshot, bool pressureOverlay);
   void drawStadium();
   void drawGrass();
+  void drawGrassCell(ImVec2 topLeft, ImVec2 size, std::size_t& colorIndex);
   /** A training pitch (training ground plan section 18): plain grass over
    * `ground` (the pitch and its margin), the walls, and the kit. */
   void drawTrainingGround(const MatchViewport& ground);
@@ -325,11 +392,16 @@ struct MatchRenderer2D::State
   void drawOfficialSignal(const MatchRenderTouchlinePerson& person,
                           RefBeat beat, float growth, float alpha);
   void drawTouchline(const MatchRenderSnapshot& snapshot, float alpha);
+  void drawCoachWedge(const MatchRenderTouchlinePerson& person, ImVec2 centre,
+                      float radius, float alpha);
   void drawFlights();
   void drawTrail();
   void drawTokens(const MatchRenderSnapshot& snapshot,
                   const MatchRenderOptions& options, float alpha);
   void drawToken(const TokenOnScreen& token, float radius, bool hovered);
+  /** The shirt numbers' font, added to the atlas on first use. */
+  ImFont* loadShirtFont();
+  void drawShirtNumber(const TokenOnScreen& token, float fontSize, ImU32 color);
   void drawBall();
 };
 
@@ -491,29 +563,8 @@ void MatchRenderer2D::State::buildGrassColors()
       {
         for (int column = 0; column < SIDE; ++column)
         {
-          const float x = LENGTH *
-                          (static_cast<float>(stripe) +
-                           static_cast<float>(column) / SPLIT) /
-                          static_cast<float>(G::STRIPES);
-          const float y =
-              WIDTH *
-              (static_cast<float>(band) + static_cast<float>(row) / SPLIT) /
-              static_cast<float>(G::BANDS);
-          const float dx = (x / LENGTH * 2.0F) - 1.0F;
-          const float dy = (y / WIDTH * 2.0F) - 1.0F;
-          const float reach =
-              std::min(1.0F, (0.55F * dx * dx) + (0.45F * dy * dy));
-          const float light = std::lerp(G::LIGHT_CENTRE, G::LIGHT_EDGE, reach);
-          const float mottle =
-              ((valueNoise(x / G::NOISE_METRES, y / G::NOISE_METRES, 31U) -
-                0.5F) *
-               G::NOISE_STRENGTH) +
-              ((valueNoise(x / G::FINE_NOISE_METRES, y / G::FINE_NOISE_METRES,
-                           37U) -
-                0.5F) *
-               G::FINE_NOISE_STRENGTH);
           grassColors[index++] =
-              shadeColor(G::PITCH_COLOR, light * cellShade * (1.0F + mottle));
+              grassVertexColor(stripe, band, row, column, cellShade);
         }
       }
     }
@@ -538,121 +589,120 @@ void MatchRenderer2D::State::buildStands()
   const float board = std::max(1.0F, S::BOARD_DEPTH_METRES * ppm);
   const float sideWall = P::STAND_SIDE_METRES * ppm;
   const float endWall = P::STAND_END_METRES * ppm;
-  const auto quad = [&](float x0, float y0, float x1, float y1, ImU32 color)
-  {
-    for (const ImVec2 corner :
-         {ImVec2{x0, y0}, ImVec2{x1, y0}, ImVec2{x1, y1}, ImVec2{x0, y1}})
-    {
-      ImDrawVert& vertex = standQuads.emplace_back();
-      vertex.pos = corner;
-      vertex.uv = {0.0F, 0.0F};
-      vertex.col = color;
-    }
-  };
-
   // Advertising boards, their pitch side on the engine's boards line.
-  const float boardPixels = S::BOARD_LENGTH_METRES * ppm;
-  const auto boards =
-      [&](float from, float to, float fixed, bool alongX, std::uint32_t side)
-  {
-    for (std::size_t boardIndex = 0;; ++boardIndex)
-    {
-      const float start = from + (static_cast<float>(boardIndex) * boardPixels);
-      if (!(start < to))
-      {
-        break;
-      }
-      const float end = std::min(to, start + boardPixels - px(1.0F));
-      const ImU32 color =
-          shadeColor(Stadium3D::SPONSORS[(static_cast<std::size_t>(side) * 3U +
-                                          boardIndex) %
-                                         Stadium3D::SPONSORS.size()]
-                         .background,
-                     0.85F);
-      if (alongX)
-      {
-        quad(start, fixed, end, fixed + board, color);
-      }
-      else
-      {
-        quad(fixed, start, fixed + board, end, color);
-      }
-    }
-  };
-  boards(-endBoard, width + endBoard, -sideBoard - board, true, 0U);
+  addBoards(-endBoard, width + endBoard, -sideBoard - board, true, 0U);
   // Along the bottom, open at the technical areas and the tunnel.
   for (const MatchGround::Match::Span& span : MatchGround::Match::BOTTOM_BOARDS)
   {
-    boards(span.from * ppm, span.to * ppm, height + sideBoard, true, 1U);
+    addBoards(span.from * ppm, span.to * ppm, height + sideBoard, true, 1U);
   }
-  boards(-sideBoard, height + sideBoard, -endBoard - board, false, 2U);
-  boards(-sideBoard, height + sideBoard, width + endBoard, false, 3U);
+  addBoards(-sideBoard, height + sideBoard, -endBoard - board, false, 2U);
+  addBoards(-sideBoard, height + sideBoard, width + endBoard, false, 3U);
 
-  // Spectators: a jittered seat grid (a dot a row) with club colours behind
-  // the goals.
+  // Spectators: club colours behind the goals.
+  addCrowd(-apron.x, -apron.y, width + apron.x, -sideWall, 0U,
+           S::SIDE_FAN_SHARE, &kits.home);
+  addCrowd(-apron.x, height + sideWall, width + apron.x, height + apron.y, 1U,
+           S::SIDE_FAN_SHARE, &kits.home);
+  // The home end sits behind the left goal, the away fans behind the right.
+  addCrowd(-apron.x, -sideWall, -endWall, height + sideWall, 2U,
+           S::END_FAN_SHARE, &kits.home);
+  addCrowd(width + endWall, -sideWall, width + apron.x, height + sideWall, 3U,
+           S::END_FAN_SHARE, &kits.away);
+}
+
+void MatchRenderer2D::State::addStandQuad(float x0, float y0, float x1,
+                                          float y1, ImU32 color)
+{
+  for (const ImVec2 corner :
+       {ImVec2{x0, y0}, ImVec2{x1, y0}, ImVec2{x1, y1}, ImVec2{x0, y1}})
+  {
+    ImDrawVert& vertex = standQuads.emplace_back();
+    vertex.pos = corner;
+    vertex.uv = {0.0F, 0.0F};
+    vertex.col = color;
+  }
+}
+
+void MatchRenderer2D::State::addBoards(float from, float to, float fixed,
+                                       bool alongX, std::uint32_t side)
+{
+  using S = Tuning::Stadium;
+  const float board = std::max(1.0F, S::BOARD_DEPTH_METRES * ppm);
+  const float boardPixels = S::BOARD_LENGTH_METRES * ppm;
+  for (std::size_t boardIndex = 0;; ++boardIndex)
+  {
+    const float start = from + (static_cast<float>(boardIndex) * boardPixels);
+    if (!(start < to))
+    {
+      break;
+    }
+    const float end = std::min(to, start + boardPixels - px(1.0F));
+    const ImU32 color = shadeColor(
+        Stadium3D::SPONSORS[(static_cast<std::size_t>(side) * 3U + boardIndex) %
+                            Stadium3D::SPONSORS.size()]
+            .background,
+        0.85F);
+    if (alongX)
+    {
+      addStandQuad(start, fixed, end, fixed + board, color);
+    }
+    else
+    {
+      addStandQuad(fixed, start, fixed + board, end, color);
+    }
+  }
+}
+
+void MatchRenderer2D::State::addCrowd(float x0, float y0, float x1, float y1,
+                                      std::uint32_t side, float fanShare,
+                                      const KitColors* fans)
+{
+  // A jittered seat grid (a dot a row).
+  using S = Tuning::Stadium;
   const float step = std::max(2.0F, S::ROW_METRES * ppm);
   const float dot = step * S::CROWD_SIZE_SHARE;
-  constexpr std::array<ImU32, 8> CLOTHES{
-      IM_COL32(46, 50, 60, 255),    IM_COL32(68, 72, 82, 255),
-      IM_COL32(96, 98, 106, 255),   IM_COL32(150, 152, 158, 255),
-      IM_COL32(200, 200, 204, 255), IM_COL32(120, 64, 54, 255),
-      IM_COL32(42, 54, 92, 255),    IM_COL32(206, 178, 148, 255)};
-  const auto crowd = [&](float x0, float y0, float x1, float y1,
-                         std::uint32_t side, float fanShare,
-                         const KitColors* fans)
+  if (x1 - x0 < step || y1 - y0 < step)
   {
-    if (x1 - x0 < step || y1 - y0 < step)
+    return;
+  }
+  const auto columns = static_cast<int>((x1 - x0) / step);
+  const auto rows = static_cast<int>((y1 - y0) / step);
+  const float originX =
+      x0 + (((x1 - x0) - static_cast<float>(columns) * step) * 0.5F);
+  const float originY =
+      y0 + (((y1 - y0) - static_cast<float>(rows) * step) * 0.5F);
+  for (int row = 0; row < rows; ++row)
+  {
+    for (int column = 0; column < columns; ++column)
     {
-      return;
-    }
-    const auto columns = static_cast<int>((x1 - x0) / step);
-    const auto rows = static_cast<int>((y1 - y0) / step);
-    const float originX =
-        x0 + (((x1 - x0) - static_cast<float>(columns) * step) * 0.5F);
-    const float originY =
-        y0 + (((y1 - y0) - static_cast<float>(rows) * step) * 0.5F);
-    for (int row = 0; row < rows; ++row)
-    {
-      for (int column = 0; column < columns; ++column)
+      const auto cx = static_cast<std::uint32_t>(column);
+      const auto cy = static_cast<std::uint32_t>(row) + (side * 4096U);
+      if (unitHash(cx, cy, S::SEED) < S::EMPTY_SEAT_SHARE)
       {
-        const auto cx = static_cast<std::uint32_t>(column);
-        const auto cy = static_cast<std::uint32_t>(row) + (side * 4096U);
-        if (unitHash(cx, cy, S::SEED) < S::EMPTY_SEAT_SHARE)
-        {
-          continue;
-        }
-        const float jitterX =
-            (unitHash(cx, cy, S::SEED + 1U) - 0.5F) * step * 0.3F;
-        const float jitterY =
-            (unitHash(cx, cy, S::SEED + 2U) - 0.5F) * step * 0.3F;
-        const float size =
-            dot * (0.85F + 0.3F * unitHash(cx, cy, S::SEED + 3U));
-        const float pick = unitHash(cx, cy, S::SEED + 4U);
-        ImU32 color = CLOTHES[static_cast<std::size_t>(
-            unitHash(cx, cy, S::SEED + 5U) * 7.99F)];
-        if (fans && pick < fanShare)
-        {
-          color = pick < fanShare * 0.6F ? fans->shirt : fans->trim;
-        }
-        color =
-            shadeColor(color, 0.72F + (0.2F * unitHash(cx, cy, S::SEED + 6U)));
-        const float x = originX + ((static_cast<float>(column) + 0.5F) * step) +
-                        jitterX - (size * 0.5F);
-        const float y = originY + ((static_cast<float>(row) + 0.5F) * step) +
-                        jitterY - (size * 0.5F);
-        quad(x, y, x + size, y + size, color);
+        continue;
       }
+      const float jitterX =
+          (unitHash(cx, cy, S::SEED + 1U) - 0.5F) * step * 0.3F;
+      const float jitterY =
+          (unitHash(cx, cy, S::SEED + 2U) - 0.5F) * step * 0.3F;
+      const float size = dot * (0.85F + 0.3F * unitHash(cx, cy, S::SEED + 3U));
+      const float pick = unitHash(cx, cy, S::SEED + 4U);
+      ImU32 color = CLOTHES[static_cast<std::size_t>(
+          unitHash(cx, cy, S::SEED + 5U) * 7.99F)];
+      if (fans && pick < fanShare)
+      {
+        color = pick < fanShare * 0.6F ? fans->shirt : fans->trim;
+      }
+      color =
+          shadeColor(color, 0.72F + (0.2F * unitHash(cx, cy, S::SEED + 6U)));
+      const float x = originX + ((static_cast<float>(column) + 0.5F) * step) +
+                      jitterX - (size * 0.5F);
+      const float y = originY + ((static_cast<float>(row) + 0.5F) * step) +
+                      jitterY - (size * 0.5F);
+      addStandQuad(x, y, x + size, y + size, color);
     }
-  };
-  crowd(-apron.x, -apron.y, width + apron.x, -sideWall, 0U, S::SIDE_FAN_SHARE,
-        &kits.home);
-  crowd(-apron.x, height + sideWall, width + apron.x, height + apron.y, 1U,
-        S::SIDE_FAN_SHARE, &kits.home);
-  // The home end sits behind the left goal, the away fans behind the right.
-  crowd(-apron.x, -sideWall, -endWall, height + sideWall, 2U, S::END_FAN_SHARE,
-        &kits.home);
-  crowd(width + endWall, -sideWall, width + apron.x, height + sideWall, 3U,
-        S::END_FAN_SHARE, &kits.away);
+  }
 }
 
 void MatchRenderer2D::State::updateBall(const MatchRenderSnapshot& snapshot,
@@ -929,56 +979,61 @@ void MatchRenderer2D::State::onRefereeEvent(const MatchEvent& event)
   }
 }
 
+bool MatchRenderer2D::State::advanceRefBeat(RefBeat& beat,
+                                            const MatchRenderSnapshot& snapshot)
+{
+  using enum RefIcon;
+  using R = Tuning::RefereeSignal;
+  switch (beat.icon)
+  {
+    case STOP:
+      return refBeatSeconds >= R::STOP_SECONDS;
+    case YELLOW:
+    case SECOND_YELLOW:
+    case RED:
+      return refBeatSeconds >= R::CARD_SECONDS;
+    case PLAY_ON:
+    {
+      const bool done = refBeatSeconds >= R::PLAY_ON_MIN_SECONDS &&
+                        !snapshot.advantagePending;
+      if (done)
+      {
+        markerOn = false;
+      }
+      return done;
+    }
+    case ARROW:
+      if (refBeatSeconds < R::ARROW_MIN_SECONDS)
+      {
+        break;
+      }
+      if (!refFoulRestart)
+      {
+        return snapshot.state == MatchState::PLAYING;
+      }
+      // Everyone set (or already taken): the spot goes, the whistle blows.
+      if (snapshot.restartReady || snapshot.state == MatchState::PLAYING)
+      {
+        beat.icon = GO;
+        refBeatSeconds = 0.0F;
+        markerOn = false;
+      }
+      break;
+    case GO:
+      return refBeatSeconds >= R::GO_SECONDS;
+  }
+  return false;
+}
+
 void MatchRenderer2D::State::updateRefereeSignal(
     const MatchRenderSnapshot& snapshot)
 {
-  using enum RefIcon;
   using R = Tuning::RefereeSignal;
   refBeatSeconds += frameSeconds;
   while (refBeatCount > 0)
   {
     RefBeat& beat = refBeats[0];
-    bool done = false;
-    switch (beat.icon)
-    {
-      case STOP:
-        done = refBeatSeconds >= R::STOP_SECONDS;
-        break;
-      case YELLOW:
-      case SECOND_YELLOW:
-      case RED:
-        done = refBeatSeconds >= R::CARD_SECONDS;
-        break;
-      case PLAY_ON:
-        done = refBeatSeconds >= R::PLAY_ON_MIN_SECONDS &&
-               !snapshot.advantagePending;
-        if (done)
-        {
-          markerOn = false;
-        }
-        break;
-      case ARROW:
-        if (refBeatSeconds < R::ARROW_MIN_SECONDS)
-        {
-          break;
-        }
-        if (!refFoulRestart)
-        {
-          done = snapshot.state == MatchState::PLAYING;
-          break;
-        }
-        // Everyone set (or already taken): the spot goes, the whistle blows.
-        if (snapshot.restartReady || snapshot.state == MatchState::PLAYING)
-        {
-          beat.icon = GO;
-          refBeatSeconds = 0.0F;
-          markerOn = false;
-        }
-        break;
-      case GO:
-        done = refBeatSeconds >= R::GO_SECONDS;
-        break;
-    }
+    const bool done = advanceRefBeat(beat, snapshot);
     if (!done)
     {
       break;
@@ -1012,6 +1067,44 @@ void MatchRenderer2D::State::updateRefereeSignal(
                     : std::max(markerAlpha - fade, markerTarget);
 }
 
+const MatchRenderPlayer* MatchRenderer2D::State::findKicker(
+    const MatchRenderSnapshot& snapshot, const Player* possessor,
+    float speedJump, float fromX, float fromY) const
+{
+  constexpr float SPEED_JUMP = 5.0F;
+  constexpr float REACH_METRES = 2.2F;
+  const MatchRenderPlayer* kicker = nullptr;
+  if ((lastPossessor != nullptr) && possessor != lastPossessor)
+  {
+    for (const MatchRenderPlayer& player : snapshot.players)
+    {
+      if (player.player == lastPossessor)
+      {
+        kicker = &player;
+      }
+    }
+  }
+  else if ((possessor == nullptr) && speedJump >= SPEED_JUMP)
+  {
+    float best = REACH_METRES;
+    for (const MatchRenderPlayer& player : snapshot.players)
+    {
+      if (!player.onPitch)
+      {
+        continue;
+      }
+      const float distance = std::hypot(player.previousPosition.x - fromX,
+                                        player.previousPosition.y - fromY);
+      if (distance < best)
+      {
+        best = distance;
+        kicker = &player;
+      }
+    }
+  }
+  return kicker;
+}
+
 void MatchRenderer2D::State::detectKick(const MatchRenderSnapshot& snapshot)
 {
   // The same touch heuristics as the 3D view: possession leaving a player
@@ -1039,39 +1132,11 @@ void MatchRenderer2D::State::detectKick(const MatchRenderSnapshot& snapshot)
   const bool livePlay = snapshot.state == MatchState::PLAYING;
   const MatchRenderPlayer* kicker = nullptr;
   constexpr float MIN_KICK_SPEED = 6.5F;
-  constexpr float SPEED_JUMP = 5.0F;
-  constexpr float REACH_METRES = 2.2F;
   if (constexpr float TELEPORT_METRES = 6.0F;
       livePlay && stepMetres < TELEPORT_METRES && speed >= MIN_KICK_SPEED)
   {
-    if ((lastPossessor != nullptr) && possessor != lastPossessor)
-    {
-      for (const MatchRenderPlayer& player : snapshot.players)
-      {
-        if (player.player == lastPossessor)
-        {
-          kicker = &player;
-        }
-      }
-    }
-    else if ((possessor == nullptr) && speed - previousSpeed >= SPEED_JUMP)
-    {
-      float best = REACH_METRES;
-      for (const MatchRenderPlayer& player : snapshot.players)
-      {
-        if (!player.onPitch)
-        {
-          continue;
-        }
-        const float distance = std::hypot(player.previousPosition.x - fromX,
-                                          player.previousPosition.y - fromY);
-        if (distance < best)
-        {
-          best = distance;
-          kicker = &player;
-        }
-      }
-    }
+    kicker =
+        findKicker(snapshot, possessor, speed - previousSpeed, fromX, fromY);
   }
   lastPossessor = possessor;
   if (kicker == nullptr)
@@ -1321,11 +1386,44 @@ void MatchRenderer2D::State::drawStadium()
   }
 }
 
-void MatchRenderer2D::State::drawGrass()
+void MatchRenderer2D::State::drawGrassCell(ImVec2 topLeft, ImVec2 size,
+                                           std::size_t& colorIndex)
 {
   using G = Tuning::Grass;
   constexpr int SPLIT = G::CELL_SPLIT;
   constexpr int SIDE = SPLIT + 1;
+  reserveBatch(SIDE * SIDE, SPLIT * SPLIT * 6);
+  const auto base = static_cast<ImDrawIdx>(drawList->_VtxCurrentIdx);
+  for (int row = 0; row < SIDE; ++row)
+  {
+    for (int column = 0; column < SIDE; ++column)
+    {
+      drawList->PrimWriteVtx(
+          {topLeft.x + (size.x * static_cast<float>(column) / SPLIT),
+           topLeft.y + (size.y * static_cast<float>(row) / SPLIT)},
+          whitePixel, grassColors[colorIndex++]);
+    }
+  }
+  for (int row = 0; row < SPLIT; ++row)
+  {
+    for (int column = 0; column < SPLIT; ++column)
+    {
+      const auto corner = static_cast<ImDrawIdx>(base + (row * SIDE) + column);
+      drawList->PrimWriteIdx(corner);
+      drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + 1));
+      drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + SIDE + 1));
+      drawList->PrimWriteIdx(corner);
+      drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + SIDE + 1));
+      drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + SIDE));
+    }
+  }
+  batchVertices -= SIDE * SIDE;
+  batchIndices -= SPLIT * SPLIT * 6;
+}
+
+void MatchRenderer2D::State::drawGrass()
+{
+  using G = Tuning::Grass;
   const float cellWidth = viewport.width / static_cast<float>(G::STRIPES);
   const float cellHeight = viewport.height / static_cast<float>(G::BANDS);
   std::size_t colorIndex = 0;
@@ -1335,34 +1433,7 @@ void MatchRenderer2D::State::drawGrass()
     for (int band = 0; band < G::BANDS; ++band)
     {
       const float top = viewport.y + (cellHeight * static_cast<float>(band));
-      reserveBatch(SIDE * SIDE, SPLIT * SPLIT * 6);
-      const auto base = static_cast<ImDrawIdx>(drawList->_VtxCurrentIdx);
-      for (int row = 0; row < SIDE; ++row)
-      {
-        for (int column = 0; column < SIDE; ++column)
-        {
-          drawList->PrimWriteVtx(
-              {left + (cellWidth * static_cast<float>(column) / SPLIT),
-               top + (cellHeight * static_cast<float>(row) / SPLIT)},
-              whitePixel, grassColors[colorIndex++]);
-        }
-      }
-      for (int row = 0; row < SPLIT; ++row)
-      {
-        for (int column = 0; column < SPLIT; ++column)
-        {
-          const auto corner =
-              static_cast<ImDrawIdx>(base + (row * SIDE) + column);
-          drawList->PrimWriteIdx(corner);
-          drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + 1));
-          drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + SIDE + 1));
-          drawList->PrimWriteIdx(corner);
-          drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + SIDE + 1));
-          drawList->PrimWriteIdx(static_cast<ImDrawIdx>(corner + SIDE));
-        }
-      }
-      batchVertices -= SIDE * SIDE;
-      batchIndices -= SPLIT * SPLIT * 6;
+      drawGrassCell({left, top}, {cellWidth, cellHeight}, colorIndex);
     }
   }
   releaseBatch();
@@ -1671,6 +1742,36 @@ void MatchRenderer2D::State::drawGoal(bool left)
   drawList->AddCircleFilled(postB, post * 0.9F, G::POST_COLOR);
 }
 
+void MatchRenderer2D::State::drawCoachWedge(
+    const MatchRenderTouchlinePerson& person, ImVec2 centre, float radius,
+    float alpha)
+{
+  using K = Tuning::Token;
+  using T = Tuning::Touchline;
+  const float facing = RenderMath::lerpAngle(person.previousFacingAngle,
+                                             person.currentFacingAngle, alpha);
+  const ImVec2 dir{std::cos(facing), std::sin(facing)};
+  const auto rotate = [&](float angle, float reach)
+  {
+    const float c = std::cos(angle);
+    const float s = std::sin(angle);
+    return ImVec2{centre.x + ((dir.x * c - dir.y * s) * reach),
+                  centre.y + ((dir.x * s + dir.y * c) * reach)};
+  };
+  const float outlineWidth = std::max(1.0F, px(1.0F));
+  const ImVec2 tip{centre.x + (dir.x * radius * K::WEDGE_REACH),
+                   centre.y + (dir.y * radius * K::WEDGE_REACH)};
+  const ImVec2 tipOutline{
+      centre.x + (dir.x * (radius * K::WEDGE_REACH + outlineWidth)),
+      centre.y + (dir.y * (radius * K::WEDGE_REACH + outlineWidth))};
+  drawList->AddTriangleFilled(
+      tipOutline, rotate(K::WEDGE_HALF_ANGLE + 0.08F, radius),
+      rotate(-K::WEDGE_HALF_ANGLE - 0.08F, radius), T::OUTLINE_COLOR);
+  drawList->AddTriangleFilled(tip, rotate(K::WEDGE_HALF_ANGLE, radius * 0.9F),
+                              rotate(-K::WEDGE_HALF_ANGLE, radius * 0.9F),
+                              K::WEDGE_COLOR);
+}
+
 void MatchRenderer2D::State::drawTouchline(const MatchRenderSnapshot& snapshot,
                                            float alpha)
 {
@@ -1702,29 +1803,7 @@ void MatchRenderer2D::State::drawTouchline(const MatchRenderSnapshot& snapshot,
       // players' facing wedge so his turn shows (none while he is down).
       if (!person.fallen)
       {
-        using K = Tuning::Token;
-        const float facing = RenderMath::lerpAngle(
-            person.previousFacingAngle, person.currentFacingAngle, alpha);
-        const ImVec2 dir{std::cos(facing), std::sin(facing)};
-        const auto rotate = [&](float angle, float reach)
-        {
-          const float c = std::cos(angle);
-          const float s = std::sin(angle);
-          return ImVec2{centre.x + ((dir.x * c - dir.y * s) * reach),
-                        centre.y + ((dir.x * s + dir.y * c) * reach)};
-        };
-        const float outlineWidth = std::max(1.0F, px(1.0F));
-        const ImVec2 tip{centre.x + (dir.x * radius * K::WEDGE_REACH),
-                         centre.y + (dir.y * radius * K::WEDGE_REACH)};
-        const ImVec2 tipOutline{
-            centre.x + (dir.x * (radius * K::WEDGE_REACH + outlineWidth)),
-            centre.y + (dir.y * (radius * K::WEDGE_REACH + outlineWidth))};
-        drawList->AddTriangleFilled(
-            tipOutline, rotate(K::WEDGE_HALF_ANGLE + 0.08F, radius),
-            rotate(-K::WEDGE_HALF_ANGLE - 0.08F, radius), T::OUTLINE_COLOR);
-        drawList->AddTriangleFilled(
-            tip, rotate(K::WEDGE_HALF_ANGLE, radius * 0.9F),
-            rotate(-K::WEDGE_HALF_ANGLE, radius * 0.9F), K::WEDGE_COLOR);
+        drawCoachWedge(person, centre, radius, alpha);
       }
       drawList->AddCircleFilled(centre, radius + std::max(1.0F, px(1.0F)),
                                 T::OUTLINE_COLOR);
@@ -1909,10 +1988,10 @@ void MatchRenderer2D::State::drawOfficialSignal(
     const float sn = std::sin(tilt);
     const auto corner = [&](float x, float y)
     { return ImVec2{o.x + (x * cs) - (y * sn), o.y + (x * sn) + (y * cs)}; };
-    const ImVec2 corners[4] = {corner(-w, -h), corner(w, -h), corner(w, h),
-                               corner(-w, h)};
-    drawList->AddConvexPolyFilled(corners, 4, fadedColor(color, shown));
-    drawList->AddPolyline(corners, 4, edge, ImDrawFlags_Closed,
+    const std::array<ImVec2, 4> corners{corner(-w, -h), corner(w, -h),
+                                        corner(w, h), corner(-w, h)};
+    drawList->AddConvexPolyFilled(corners.data(), 4, fadedColor(color, shown));
+    drawList->AddPolyline(corners.data(), 4, edge, ImDrawFlags_Closed,
                           std::max(1.0F, px(0.8F)));
   };
 
@@ -1939,20 +2018,21 @@ void MatchRenderer2D::State::drawOfficialSignal(
       // The way the awarded side attacks, in its colour, edged white.
       const auto p = [&](float x, float y)
       { return ImVec2{c.x + (dir * x * s), c.y + (y * s)}; };
-      const ImVec2 outlinePoints[7] = {
+      const std::array<ImVec2, 7> outlinePoints{
           p(-0.75F, -0.17F), p(0.10F, -0.17F), p(0.10F, -0.52F), p(0.80F, 0.0F),
           p(0.10F, 0.52F),   p(0.10F, 0.17F),  p(-0.75F, 0.17F)};
       drawList->AddRectFilled(dir > 0.0F ? p(-0.75F, -0.17F) : p(0.12F, -0.17F),
                               dir > 0.0F ? p(0.12F, 0.17F) : p(-0.75F, 0.17F),
                               team);
       // Clockwise on screen whichever way it points (ImGui's fringe).
-      ImVec2 head[3] = {p(0.10F, -0.52F), p(0.80F, 0.0F), p(0.10F, 0.52F)};
+      std::array<ImVec2, 3> head{p(0.10F, -0.52F), p(0.80F, 0.0F),
+                                 p(0.10F, 0.52F)};
       if (dir < 0.0F)
       {
         std::swap(head[0], head[2]);
       }
-      drawList->AddConvexPolyFilled(head, 3, team);
-      drawList->AddPolyline(outlinePoints, 7, edge, ImDrawFlags_Closed,
+      drawList->AddConvexPolyFilled(head.data(), 3, team);
+      drawList->AddPolyline(outlinePoints.data(), 7, edge, ImDrawFlags_Closed,
                             std::max(1.0F, px(0.9F)));
       break;
     }
@@ -1962,13 +2042,13 @@ void MatchRenderer2D::State::drawOfficialSignal(
       const float thick = std::max(px(1.5F), 0.2F * s);
       for (const float offset : {-0.28F, 0.22F})
       {
-        const ImVec2 chevron[3] = {
-            {c.x + (dir * (offset - 0.22F) * s), c.y - (0.48F * s)},
-            {c.x + (dir * (offset + 0.24F) * s), c.y},
-            {c.x + (dir * (offset - 0.22F) * s), c.y + (0.48F * s)}};
-        drawList->AddPolyline(chevron, 3, edge, ImDrawFlags_None,
+        const std::array<ImVec2, 3> chevron{
+            ImVec2{c.x + (dir * (offset - 0.22F) * s), c.y - (0.48F * s)},
+            ImVec2{c.x + (dir * (offset + 0.24F) * s), c.y},
+            ImVec2{c.x + (dir * (offset - 0.22F) * s), c.y + (0.48F * s)}};
+        drawList->AddPolyline(chevron.data(), 3, edge, ImDrawFlags_None,
                               thick + std::max(1.0F, px(1.6F)));
-        drawList->AddPolyline(chevron, 3, team, ImDrawFlags_None, thick);
+        drawList->AddPolyline(chevron.data(), 3, team, ImDrawFlags_None, thick);
       }
       break;
     }
@@ -2099,6 +2179,89 @@ void MatchRenderer2D::State::drawTrail()
   }
 }
 
+ImFont* MatchRenderer2D::State::loadShirtFont()
+{
+  if (shirtNumberFont != nullptr)
+  {
+    return shirtNumberFont;
+  }
+  ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+  ImFontConfig config;
+  constexpr char FONT_NAME[] = "2D shirt numbers";
+  std::ranges::copy(FONT_NAME, config.Name);
+  for (ImFont* existing : atlas->Fonts)
+  {
+    if (std::string_view(existing->GetDebugName()) == FONT_NAME)
+    {
+      shirtNumberFont = existing;
+      break;
+    }
+  }
+  if (shirtNumberFont == nullptr)
+  {
+    const auto path = AssetPaths::file("assets/fonts/Manrope-Bold.ttf");
+    config.Flags |= ImFontFlags_NoLoadError;
+    shirtNumberFont = atlas->AddFontFromFileTTF(path.c_str(), 0.0F, &config);
+  }
+  if (shirtNumberFont == nullptr)
+  {
+    shirtNumberFont = ImGui::GetFont();
+  }
+  return shirtNumberFont;
+}
+
+void MatchRenderer2D::State::drawShirtNumber(const TokenOnScreen& token,
+                                             float fontSize, ImU32 color)
+{
+  const MatchRenderPlayer& player = *token.player;
+  const ImVec2 at = token.position;
+  const char* text =
+      NUMBER_TEXT[static_cast<std::size_t>(std::clamp(token.number, 0, 99))]
+          .data();
+  ImFont* font = loadShirtFont();
+  auto* baked = font->GetFontBaked(fontSize);
+  const float scale = fontSize / baked->Size;
+  // Centre the digit shapes, excluding side bearings and line spacing.
+  ImVec2 min{FLT_MAX, FLT_MAX};
+  ImVec2 max{-FLT_MAX, -FLT_MAX};
+  float advance = 0.0F;
+  for (const char* digit = text; *digit != '\0'; ++digit)
+  {
+    const auto* glyph = baked->FindGlyph(static_cast<unsigned char>(*digit));
+    min.x = std::min(min.x, advance + glyph->X0);
+    min.y = std::min(min.y, glyph->Y0);
+    max.x = std::max(max.x, advance + glyph->X1);
+    max.y = std::max(max.y, glyph->Y1);
+    advance += glyph->AdvanceX;
+  }
+  ImVec2 origin{at.x - ((min.x + max.x) * scale * 0.5F),
+                at.y - ((min.y + max.y) * scale * 0.5F)};
+  if ((drawList->Flags & ImDrawListFlags_TextNoPixelSnap) == 0)
+  {
+    origin = {std::round(origin.x), std::round(origin.y)};
+  }
+  const int firstVertex = drawList->VtxBuffer.Size;
+  drawList->AddText(font, fontSize, origin, color, text);
+  if (!player.fallen)
+  {
+    return;
+  }
+  // Down: the number turns a quarter, clockwise on his front, the other way
+  // on his back (and over again as he rolls); getting up, it turns back
+  // upright over the time it takes.
+  const float turn = (player.onFront ? 1.0F : -1.0F) * 0.5F *
+                     std::numbers::pi_v<float> * (1.0F - player.getUpShare);
+  const float c = std::cos(turn);
+  const float s = std::sin(turn);
+  for (int index = firstVertex; index < drawList->VtxBuffer.Size; ++index)
+  {
+    ImVec2& point = drawList->VtxBuffer[index].pos;
+    const float dx = point.x - at.x;
+    const float dy = point.y - at.y;
+    point = {at.x + (dx * c) - (dy * s), at.y + (dx * s) + (dy * c)};
+  }
+}
+
 void MatchRenderer2D::State::drawToken(const TokenOnScreen& token, float radius,
                                        bool hovered)
 {
@@ -2170,77 +2333,7 @@ void MatchRenderer2D::State::drawToken(const TokenOnScreen& token, float radius,
   if (const float fontSize = radius * T::NUMBER_SHARE;
       token.number > 0 && fontSize >= px(T::MIN_NUMBER_PIXELS))
   {
-    const char* text =
-        NUMBER_TEXT[static_cast<std::size_t>(std::clamp(token.number, 0, 99))]
-            .data();
-    if (shirtNumberFont == nullptr)
-    {
-      ImFontAtlas* atlas = ImGui::GetIO().Fonts;
-      ImFontConfig config;
-      constexpr char FONT_NAME[] = "2D shirt numbers";
-      std::ranges::copy(FONT_NAME, config.Name);
-      for (ImFont* existing : atlas->Fonts)
-      {
-        if (std::string_view(existing->GetDebugName()) == FONT_NAME)
-        {
-          shirtNumberFont = existing;
-          break;
-        }
-      }
-      if (shirtNumberFont == nullptr)
-      {
-        const auto path = AssetPaths::file("assets/fonts/Manrope-Bold.ttf");
-        config.Flags |= ImFontFlags_NoLoadError;
-        shirtNumberFont =
-            atlas->AddFontFromFileTTF(path.c_str(), 0.0F, &config);
-      }
-      if (shirtNumberFont == nullptr)
-      {
-        shirtNumberFont = ImGui::GetFont();
-      }
-    }
-    ImFont* font = shirtNumberFont;
-    auto* baked = font->GetFontBaked(fontSize);
-    const float scale = fontSize / baked->Size;
-    // Centre the digit shapes, excluding side bearings and line spacing.
-    ImVec2 min{FLT_MAX, FLT_MAX};
-    ImVec2 max{-FLT_MAX, -FLT_MAX};
-    float advance = 0.0F;
-    for (const char* digit = text; *digit != '\0'; ++digit)
-    {
-      const auto* glyph = baked->FindGlyph(static_cast<unsigned char>(*digit));
-      min.x = std::min(min.x, advance + glyph->X0);
-      min.y = std::min(min.y, glyph->Y0);
-      max.x = std::max(max.x, advance + glyph->X1);
-      max.y = std::max(max.y, glyph->Y1);
-      advance += glyph->AdvanceX;
-    }
-    ImVec2 origin{at.x - ((min.x + max.x) * scale * 0.5F),
-                  at.y - ((min.y + max.y) * scale * 0.5F)};
-    if ((drawList->Flags & ImDrawListFlags_TextNoPixelSnap) == 0)
-    {
-      origin = {std::round(origin.x), std::round(origin.y)};
-    }
-    const ImU32 color = faded(kitNumberColor(kit));
-    const int firstVertex = drawList->VtxBuffer.Size;
-    drawList->AddText(font, fontSize, origin, color, text);
-    if (player.fallen)
-    {
-      // Down: the number turns a quarter, clockwise on his front, the
-      // other way on his back (and over again as he rolls); getting up,
-      // it turns back upright over the time it takes.
-      const float turn = (player.onFront ? 1.0F : -1.0F) * 0.5F *
-                         std::numbers::pi_v<float> * (1.0F - player.getUpShare);
-      const float c = std::cos(turn);
-      const float s = std::sin(turn);
-      for (int index = firstVertex; index < drawList->VtxBuffer.Size; ++index)
-      {
-        ImVec2& point = drawList->VtxBuffer[index].pos;
-        const float dx = point.x - at.x;
-        const float dy = point.y - at.y;
-        point = {at.x + (dx * c) - (dy * s), at.y + (dx * s) + (dy * c)};
-      }
-    }
+    drawShirtNumber(token, fontSize, faded(kitNumberColor(kit)));
   }
   if (player.yellowCards > 0)
   {
@@ -2312,19 +2405,7 @@ void MatchRenderer2D::State::drawTokens(const MatchRenderSnapshot& snapshot,
 
   // Hover picks the nearest token under the mouse.
   const ImVec2 mouse = ImGui::GetMousePos();
-  const TokenOnScreen* hovered = nullptr;
-  float nearest = (radius * 1.3F) * (radius * 1.3F);
-  for (const TokenOnScreen& token : tokens)
-  {
-    const float dx = mouse.x - token.position.x;
-    const float dy = mouse.y - token.position.y;
-    const float distance = (dx * dx) + (dy * dy);
-    if (distance < nearest)
-    {
-      nearest = distance;
-      hovered = &token;
-    }
-  }
+  const TokenOnScreen* hovered = tokenUnder(tokens, mouse, radius * 1.3F);
 
   // Shadows first so no token's shadow falls on a neighbour.
   // On the pitch, his reach; off it (sent off, forced off), his body only,
@@ -2627,6 +2708,42 @@ bool MatchRenderer2D::projectPitch(PitchPoint pitch, float /*heightMetres*/,
   return true;
 }
 
+void MatchRenderer2D::State::drawScene(const MatchViewport& ground,
+                                       const MatchRenderSnapshot& snapshot,
+                                       bool pressureOverlay)
+{
+  if (training)
+  {
+    drawTrainingGround(ground);
+    if (pressureOverlay)
+    {
+      drawPressure();
+    }
+    drawWalls();
+    if (goalPresent)
+    {
+      drawGoal(true);
+      drawGoal(false);
+    }
+    // A training session: each zone on the ground.
+    for (const MatchRenderZone& zone : snapshot.zones)
+    {
+      drawZone(zone);
+    }
+    return;
+  }
+  drawStadium();
+  drawGrass();
+  drawWear();
+  if (pressureOverlay)
+  {
+    drawPressure();
+  }
+  drawMarkings();
+  drawGoal(true);
+  drawGoal(false);
+}
+
 void MatchRenderer2D::render(const MatchRenderSnapshot& snapshot,
                              const MatchRenderOptions& options,
                              const MatchViewport& viewport)
@@ -2691,38 +2808,7 @@ void MatchRenderer2D::render(const MatchRenderSnapshot& snapshot,
     s.pressureValid = false;
   }
 
-  if (s.training)
-  {
-    s.drawTrainingGround(ground);
-    if (options.pressureOverlay)
-    {
-      s.drawPressure();
-    }
-    s.drawWalls();
-    if (s.goalPresent)
-    {
-      s.drawGoal(true);
-      s.drawGoal(false);
-    }
-    // A training session: each zone on the ground.
-    for (const MatchRenderZone& zone : snapshot.zones)
-    {
-      s.drawZone(zone);
-    }
-  }
-  else
-  {
-    s.drawStadium();
-    s.drawGrass();
-    s.drawWear();
-    if (options.pressureOverlay)
-    {
-      s.drawPressure();
-    }
-    s.drawMarkings();
-    s.drawGoal(true);
-    s.drawGoal(false);
-  }
+  s.drawScene(ground, snapshot, options.pressureOverlay);
   s.drawKit(snapshot);
 
 #ifdef DEBUG

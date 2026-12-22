@@ -144,6 +144,56 @@ std::uint32_t feeForValue(const OfferTerms& terms, double target, int age)
   }
   return roundFeeUp(high);
 }
+
+/** Whether the seller turns every ordinary bid down. */
+void judgeRefusal(const SaleContext& context, int raw_gap, Valuation& valuation)
+{
+  using V = TransferTuning::Valuation;
+  valuation.not_for_sale =
+      context.role == SquadRole::KeyPlayer &&
+      context.contract_years >= V::NOT_FOR_SALE_MIN_CONTRACT_YEARS &&
+      raw_gap <= -V::NOT_FOR_SALE_REPUTATION_GAP;
+  if (valuation.not_for_sale)
+  {
+    valuation.reasons.push_back(Reason::NotForSale);
+  }
+  else if (context.role == SquadRole::KeyPlayer &&
+           context.contract_years >= V::KEY_PLAYER_REFUSAL_MIN_YEARS &&
+           raw_gap < V::KEY_PLAYER_REFUSAL_BUYER_GAP &&
+           context.resolve >= 1.0f - V::KEY_PLAYER_REFUSAL_SHARE)
+  {
+    valuation.not_for_sale = true;
+    valuation.reasons.push_back(Reason::KeyPlayerNotForSale);
+  }
+}
+
+/** Compares what the offer is worth per week with the wage he asks for. */
+void judgeWage(const PlayerContext& context, const ContractOffer& offer,
+               const ContractDemand& demand, int effective,
+               std::vector<Reason>& reasons)
+{
+  using N = TransferTuning::Negotiation;
+  const double bonus_delta = static_cast<double>(offer.signing_bonus) -
+                             static_cast<double>(demand.signing_bonus);
+  // A yearly rise and appearance money count at what they are worth to
+  // him per week: the average uplift and the games he expects to play.
+  const double effective_wage =
+      static_cast<double>(offer.weekly_wage) +
+      bonus_delta / (TransferTuning::Contract::WEEKS_PER_YEAR * offer.years) +
+      yearlyRiseWorth(offer.weekly_wage, offer.yearly_rise, offer.years) +
+      (static_cast<double>(offer.appearance_bonus) +
+       static_cast<double>(offer.goal_bonus) *
+           static_cast<double>(context.goal_rate)) *
+          static_cast<double>(
+              appearanceRate(static_cast<SquadRole>(effective)));
+  const auto wanted = static_cast<double>(demand.weekly_wage);
+  if (effective_wage + 0.5 < wanted)
+    reasons.push_back(
+        effective_wage >=
+                wanted * (1.0 - static_cast<double>(N::AGENT_PUSHBACK_BAND))
+            ? Reason::AgentPushback
+            : Reason::WageTooLow);
+}
 }  // namespace
 
 const char* reasonKey(Reason reason)
@@ -263,22 +313,7 @@ Valuation valueForSale(const SaleContext& context)
       fee *= static_cast<double>(V::LATE_WINDOW_PREMIUM);
       valuation.reasons.push_back(Reason::LateWindow);
     }
-    valuation.not_for_sale =
-        context.role == SquadRole::KeyPlayer &&
-        context.contract_years >= V::NOT_FOR_SALE_MIN_CONTRACT_YEARS &&
-        raw_gap <= -V::NOT_FOR_SALE_REPUTATION_GAP;
-    if (valuation.not_for_sale)
-    {
-      valuation.reasons.push_back(Reason::NotForSale);
-    }
-    else if (context.role == SquadRole::KeyPlayer &&
-             context.contract_years >= V::KEY_PLAYER_REFUSAL_MIN_YEARS &&
-             raw_gap < V::KEY_PLAYER_REFUSAL_BUYER_GAP &&
-             context.resolve >= 1.0f - V::KEY_PLAYER_REFUSAL_SHARE)
-    {
-      valuation.not_for_sale = true;
-      valuation.reasons.push_back(Reason::KeyPlayerNotForSale);
-    }
+    judgeRefusal(context, raw_gap, valuation);
     valuation.asking_fee = std::max(roundFeeUp(fee), FEE_ROUNDING);
   }
   if (context.release_clause > 0)
@@ -514,29 +549,7 @@ ContractResponse evaluateContract(const PlayerContext& context,
        offer.release_clause > demand.max_release_clause))
     reasons.push_back(Reason::WantsReleaseClause);
 
-  if (offer.years > 0)
-  {
-    const double bonus_delta = static_cast<double>(offer.signing_bonus) -
-                               static_cast<double>(demand.signing_bonus);
-    // A yearly rise and appearance money count at what they are worth to
-    // him per week: the average uplift and the games he expects to play.
-    const double effective_wage =
-        static_cast<double>(offer.weekly_wage) +
-        bonus_delta / (TransferTuning::Contract::WEEKS_PER_YEAR * offer.years) +
-        yearlyRiseWorth(offer.weekly_wage, offer.yearly_rise, offer.years) +
-        (static_cast<double>(offer.appearance_bonus) +
-         static_cast<double>(offer.goal_bonus) *
-             static_cast<double>(context.goal_rate)) *
-            static_cast<double>(
-                appearanceRate(static_cast<SquadRole>(effective)));
-    const auto wanted = static_cast<double>(demand.weekly_wage);
-    if (effective_wage + 0.5 < wanted)
-      reasons.push_back(
-          effective_wage >=
-                  wanted * (1.0 - static_cast<double>(N::AGENT_PUSHBACK_BAND))
-              ? Reason::AgentPushback
-              : Reason::WageTooLow);
-  }
+  if (offer.years > 0) judgeWage(context, offer, demand, effective, reasons);
 
   response.accepted = std::ranges::none_of(reasons, isRefusal);
   if (!response.accepted)

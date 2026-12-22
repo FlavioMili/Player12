@@ -266,6 +266,135 @@ std::string listOrNone(const std::vector<std::string>& names)
 {
   return names.empty() ? std::string("@INBOX_NONE") : joinNames(names);
 }
+
+template <class Stats>
+void collectFocus(const RoleFocus& focus, Stats& stats)
+{
+  stats.all_weight = 0.0;
+  stats.non_physical_weight = 0.0;
+  const std::size_t count = std::min(focus.stats.size(), focus.weights.size());
+  for (std::size_t i = 0; i < count; ++i)
+  {
+    stats.all.push_back(focus.stats[i]);
+    stats.all_weight += focus.weights[i];
+    if (!isPhysicalStat(focus.stats[i]))
+    {
+      stats.non_physical.push_back(focus.stats[i]);
+      stats.non_physical_weight += focus.weights[i];
+    }
+  }
+}
+
+/** Records this month's overall of the club's players. */
+void recordMonthlyForm(GameData& gamedata, TeamID team_id)
+{
+  const StatsConfig& config = gamedata.getStatsConfig();
+  for (const auto& player : gamedata.getPlayersForTeam(team_id))
+    gamedata.getTraining()
+        .player(player.get().getId())
+        .recordMonth(static_cast<float>(player.get().getOverall(config)));
+}
+
+/** One-based place of @p team_id in @p table; 0 when it is not there. */
+int tablePosition(const std::vector<TeamID>& table, TeamID team_id)
+{
+  const auto found = std::ranges::find(table, team_id);
+  return found == table.end()
+             ? 0
+             : static_cast<int>(std::distance(table.begin(), found)) + 1;
+}
+
+/** Monthly chance that an unsigned player gives up and leaves the game. */
+double freeAgentExitChance(const Player& player, double overall, double level)
+{
+  using FreeAgents = WorldTuning::FreeAgents;
+  const int age = player.getAge();
+  double chance = FreeAgents::EXIT_CHANCE_VETERAN;
+  if (age <= 21)
+    chance = FreeAgents::EXIT_CHANCE_YOUNG;
+  else if (age <= 27)
+    chance = FreeAgents::EXIT_CHANCE_PRIME;
+  else if (age <= 31)
+    chance = FreeAgents::EXIT_CHANCE_LATE;
+  if (const double margin = FreeAgents::LEVEL_MARGIN; overall >= level + margin)
+    chance *= FreeAgents::ABOVE_LEVEL_FACTOR;
+  else if (overall < level - margin)
+    chance *= FreeAgents::BELOW_LEVEL_FACTOR;
+  if (age <= 21 && static_cast<double>(player.getPotential()) >=
+                       level + FreeAgents::PROSPECT_POTENTIAL_MARGIN)
+    chance *= FreeAgents::PROSPECT_FACTOR;
+  return chance;
+}
+
+/** Rating of an appearance the match engine did not rate. */
+float unratedRating(std::uint64_t seed, std::int32_t ordinal,
+                    const PlayerMatchLine& line, const Player& player,
+                    const StatsConfig& config, float points, float strength)
+{
+  WorldRng rng =
+      WorldRng::stream(seed, RngDomain::MatchRating,
+                       static_cast<std::uint64_t>(ordinal), line.player_id);
+  // [P] Result, relative ability and noise; cameos stay close to 6.
+  const float rating =
+      line.minutes < 30
+          ? rng.normal(6.2f, 0.3f)
+          : 6.4f + 0.35f * (points - 1.0f) +
+                std::clamp(
+                    (static_cast<float>(player.getOverall(config)) - strength) /
+                        12.0f,
+                    -0.6f, 0.6f) +
+                rng.normal(0.0f, 0.55f);
+  return std::round(std::clamp(rating, 3.5f, 9.8f) * 10.0f) / 10.0f;
+}
+
+/** Morale after a result; unused squad members feel it half as much. */
+template <class Players>
+void applyResultMorale(Players& players, const Team& team, std::int32_t ordinal,
+                       float points, float expected)
+{
+  for (const PlayerID player_id : team.getPlayerIDs())
+  {
+    const auto found = players.find(player_id);
+    if (found == players.end()) continue;
+    Player& player = found->second;
+    const bool played = player.getDynamics().last_match_day == ordinal;
+    const float delta = WorldTuning::Morale::RESULT_WEIGHT *
+                        (points - expected) * temperamentScale(player) *
+                        (played ? 1.0f : 0.5f);
+    PlayerDynamics& dynamics = player.mutableDynamics();
+    dynamics.morale = std::clamp(dynamics.morale + delta, 0.0f, 100.0f);
+  }
+}
+
+const char* matchResultBody(std::uint8_t own, std::uint8_t other)
+{
+  if (own > other) return "INBOX_MATCH_WIN_BODY";
+  if (own < other) return "INBOX_MATCH_LOSS_BODY";
+  return "INBOX_MATCH_DRAW_BODY";
+}
+
+/** Points taken and expected by one side of a match. */
+struct SideResult
+{
+  float points;
+  float expected;
+};
+
+void recordBoardResult(BoardState& board, bool managed_at_home,
+                       const SideResult& home, const SideResult& away)
+{
+  const SideResult& own = managed_at_home ? home : away;
+  BoardModel::recordMatch(board, own.points, own.expected);
+}
+
+/** Years an AI club adds when it renews a player of @p age. */
+int aiRenewalYears(int age)
+{
+  if (age < 24) return 4;
+  if (age < 29) return 3;
+  if (age < 31) return 2;
+  return 1;
+}
 }  // namespace
 
 const char* squadRoleKey(SquadRole role)
@@ -355,20 +484,7 @@ const WorldSimulation::FocusStats& WorldSimulation::focusFor(
     for (const auto& [category, focus] : gamedata->getStatsConfig().role_focus)
     {
       FocusStats stats;
-      stats.all_weight = 0.0;
-      stats.non_physical_weight = 0.0;
-      const std::size_t count =
-          std::min(focus.stats.size(), focus.weights.size());
-      for (std::size_t i = 0; i < count; ++i)
-      {
-        stats.all.push_back(focus.stats[i]);
-        stats.all_weight += focus.weights[i];
-        if (!isPhysicalStat(focus.stats[i]))
-        {
-          stats.non_physical.push_back(focus.stats[i]);
-          stats.non_physical_weight += focus.weights[i];
-        }
-      }
+      collectFocus(focus, stats);
       focus_by_category.try_emplace(category, std::move(stats));
     }
   }
@@ -483,16 +599,13 @@ void WorldSimulation::processDaily(const GameDateValue& date,
 
     if (dynamics.injury_days > 0)
     {
-      --dynamics.injury_days;
-      if (dynamics.injury_days == 0)
+      if (--dynamics.injury_days != 0) continue;
+      dynamics.injury = InjuryType::None;
+      if (player.getTeamId() == managed_team_id)
+        week_recoveries.push_back(player.getName());
+      else
       {
-        dynamics.injury = InjuryType::None;
-        if (player.getTeamId() == managed_team_id)
-          week_recoveries.push_back(player.getName());
-        else
-        {
-          lineup_dirty.insert(player.getTeamId());
-        }
+        lineup_dirty.insert(player.getTeamId());
       }
       continue;
     }
@@ -730,7 +843,7 @@ void WorldSimulation::developPlayer(Player& player, float training_quality,
                static_cast<float>(static_cast<double>(role_growth) / weight));
 }
 
-void WorldSimulation::updateWeeklyMorale(Team& team)
+void WorldSimulation::updateWeeklyMorale(const Team& team)
 {
   using Morale = WorldTuning::Morale;
   const StatsConfig& config = gamedata->getStatsConfig();
@@ -847,11 +960,7 @@ void WorldSimulation::processMonthly(const GameDateValue& date,
 {
   if (managed_team_id != FREE_AGENTS_TEAM_ID)
   {
-    const StatsConfig& config = gamedata->getStatsConfig();
-    for (const auto& player : gamedata->getPlayersForTeam(managed_team_id))
-      gamedata->getTraining()
-          .player(player.get().getId())
-          .recordMonth(static_cast<float>(player.get().getOverall(config)));
+    recordMonthlyForm(*gamedata, managed_team_id);
   }
   const auto economies = buildLeagueEconomies(*gamedata);
   // July is the rollover month: the parachutes of a season are paid from
@@ -919,11 +1028,7 @@ void WorldSimulation::processMonthly(const GameDateValue& date,
       (in_season && board.league_matches == 0))
     return;
   const std::vector<TeamID> table = standings(team.getLeagueId());
-  const auto found = std::ranges::find(table, managed_team_id);
-  const int position =
-      found == table.end()
-          ? 0
-          : static_cast<int>(std::distance(table.begin(), found)) + 1;
+  const int position = tablePosition(table, managed_team_id);
   const int league_size = table.empty() ? 20 : static_cast<int>(table.size());
   const BoardReviewOutcome outcome = BoardModel::monthlyReview(
       board, position, league_size, finances.getBalance() < 0,
@@ -1069,23 +1174,8 @@ void WorldSimulation::clearFreeAgentPool(const GameDateValue& date)
   {
     const Player& player = gamedata->getPlayers().at(player_id);
     if (free_agent_hold && free_agent_hold(player_id)) continue;
-    const int age = player.getAge();
-    double chance = FreeAgents::EXIT_CHANCE_VETERAN;
-    if (age <= 21)
-      chance = FreeAgents::EXIT_CHANCE_YOUNG;
-    else if (age <= 27)
-      chance = FreeAgents::EXIT_CHANCE_PRIME;
-    else if (age <= 31)
-      chance = FreeAgents::EXIT_CHANCE_LATE;
-    const double overall = player.getOverall(config);
-    if (const double margin = FreeAgents::LEVEL_MARGIN;
-        overall >= level + margin)
-      chance *= FreeAgents::ABOVE_LEVEL_FACTOR;
-    else if (overall < level - margin)
-      chance *= FreeAgents::BELOW_LEVEL_FACTOR;
-    if (age <= 21 && static_cast<double>(player.getPotential()) >=
-                         level + FreeAgents::PROSPECT_POTENTIAL_MARGIN)
-      chance *= FreeAgents::PROSPECT_FACTOR;
+    const double chance =
+        freeAgentExitChance(player, player.getOverall(config), level);
     if (WorldRng::hashUniform(seed, RngDomain::Retirement, ordinal, player_id) <
         chance)
       leaving.push_back(player_id);
@@ -1571,22 +1661,10 @@ void WorldSimulation::onMatchPlayed(const Match& match, MatchReport& report,
     if (line.rating <= 0.0f)
     {
       const bool home = line.team_id == home_id;
-      const float points = home ? home_points : away_points;
-      const float strength = home ? home_strength : away_strength;
-      WorldRng rng =
-          WorldRng::stream(gamedata->getWorldSeed(), RngDomain::MatchRating,
-                           static_cast<std::uint64_t>(ordinal), line.player_id);
-      // [P] Result, relative ability and noise; cameos stay close to 6.
-      float rating =
-          line.minutes < 30
-              ? rng.normal(6.2f, 0.3f)
-              : 6.4f + 0.35f * (points - 1.0f) +
-                    std::clamp((static_cast<float>(player.getOverall(config)) -
-                                strength) /
-                                   12.0f,
-                               -0.6f, 0.6f) +
-                    rng.normal(0.0f, 0.55f);
-      line.rating = std::round(std::clamp(rating, 3.5f, 9.8f) * 10.0f) / 10.0f;
+      line.rating =
+          unratedRating(gamedata->getWorldSeed(), ordinal, line, player, config,
+                        home ? home_points : away_points,
+                        home ? home_strength : away_strength);
     }
     player.pushMatchRating(line.rating);
   }
@@ -1595,24 +1673,10 @@ void WorldSimulation::onMatchPlayed(const Match& match, MatchReport& report,
   {
     // Morale follows results relative to expectation; unused squad members
     // feel it half as much. Deliberately small: results show no momentum.
-    const auto moraleForTeam =
-        [&](const Team& team, float points, float expected)
-    {
-      for (const PlayerID player_id : team.getPlayerIDs())
-      {
-        const auto found = players.find(player_id);
-        if (found == players.end()) continue;
-        Player& player = found->second;
-        const bool played = player.getDynamics().last_match_day == ordinal;
-        const float delta = WorldTuning::Morale::RESULT_WEIGHT *
-                            (points - expected) * temperamentScale(player) *
-                            (played ? 1.0f : 0.5f);
-        PlayerDynamics& dynamics = player.mutableDynamics();
-        dynamics.morale = std::clamp(dynamics.morale + delta, 0.0f, 100.0f);
-      }
-    };
-    moraleForTeam(home_team->get(), home_points, home_expected);
-    moraleForTeam(away_team->get(), away_points, away_expected);
+    applyResultMorale(players, home_team->get(), ordinal, home_points,
+                      home_expected);
+    applyResultMorale(players, away_team->get(), ordinal, away_points,
+                      away_expected);
     home_team->get().pushResult(outcomeFor(home_goals, away_goals));
     away_team->get().pushResult(outcomeFor(away_goals, home_goals));
   }
@@ -1625,11 +1689,7 @@ void WorldSimulation::onMatchPlayed(const Match& match, MatchReport& report,
     const bool home = home_id == managed_team_id;
     const std::uint8_t own = home ? home_goals : away_goals;
     const std::uint8_t other = home ? away_goals : home_goals;
-    const char* body = "INBOX_MATCH_DRAW_BODY";
-    if (own > other)
-      body = "INBOX_MATCH_WIN_BODY";
-    else if (own < other)
-      body = "INBOX_MATCH_LOSS_BODY";
+    const char* body = matchResultBody(own, other);
     // The manager saw the result on the match screen: filed as read.
     post(date, InboxCategory::Match, "INBOX_MATCH_TITLE", body,
          {home_team->get().getName(), std::to_string(home_goals),
@@ -1639,8 +1699,8 @@ void WorldSimulation::onMatchPlayed(const Match& match, MatchReport& report,
     if (match.getMatchType() == MatchType::LEAGUE &&
         board.team_id == managed_team_id)
     {
-      BoardModel::recordMatch(board, home ? home_points : away_points,
-                              home ? home_expected : away_expected);
+      recordBoardResult(board, home, {home_points, home_expected},
+                        {away_points, away_expected});
     }
   }
   interactions.onMatchPlayed(report, managed_team_id);
@@ -1683,10 +1743,7 @@ int WorldSimulation::leaguePosition(TeamID team_id) const
   const auto team = gamedata->getTeam(team_id);
   if (!team) return 0;
   const std::vector<TeamID> order = pointsOrder(team->get().getLeagueId());
-  const auto found = std::ranges::find(order, team_id);
-  return found == order.end()
-             ? 0
-             : static_cast<int>(std::distance(order.begin(), found)) + 1;
+  return tablePosition(order, team_id);
 }
 
 double WorldSimulation::sportingSuccess(const Team& team) const
@@ -2040,14 +2097,8 @@ void WorldSimulation::renewAiContracts(TeamID managed_team_id)
                                 static_cast<std::uint64_t>(player.getAge())) >
           0.85)
         continue;
-      int years = 1;
-      if (player.getAge() < 24)
-        years = 4;
-      else if (player.getAge() < 29)
-        years = 3;
-      else if (player.getAge() < 31)
-        years = 2;
-      player.setContractYears(static_cast<std::uint8_t>(1 + years));
+      player.setContractYears(
+          static_cast<std::uint8_t>(1 + aiRenewalYears(player.getAge())));
       if (!over_budget)
         player.setWage(player.getWage() + player.getWage() / 20);
     }
@@ -2059,7 +2110,7 @@ void WorldSimulation::trimAiSquads(TeamID managed_team_id)
   using Youth = WorldTuning::Youth;
   const StatsConfig& config = gamedata->getStatsConfig();
   std::vector<std::pair<double, Player*>> ranked;
-  for (auto& [team_id, team] : gamedata->getTeams())
+  for (const auto& [team_id, team] : gamedata->getTeams())
   {
     if (team_id == FREE_AGENTS_TEAM_ID || team_id == managed_team_id) continue;
     ranked.clear();
@@ -2075,8 +2126,9 @@ void WorldSimulation::trimAiSquads(TeamID managed_team_id)
     // Beyond the matchday squad the weakest players are not kept, except
     // prospects with room to grow: their contracts run out this summer.
     std::size_t surplus = ranked.size() - Youth::AI_SQUAD_TARGET;
-    for (std::size_t rank = ranked.size(); rank > 22 && surplus > 0; --rank)
+    for (std::size_t rank = ranked.size(); rank > 22; --rank)
     {
+      if (surplus == 0) break;
       const auto& [overall, player] = ranked[rank - 1];
       if (player->getAge() <= 20 &&
           static_cast<double>(player->getPotential()) > overall + 8.0)

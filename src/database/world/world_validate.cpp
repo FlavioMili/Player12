@@ -11,10 +11,13 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <format>
+#include <functional>
 #include <map>
 #include <set>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 #include "database/world/world_json.h"
 #include "database/world/world_schema.h"
@@ -93,8 +96,8 @@ bool hasRange(const FieldSpec& spec)
 void checkNumber(const Context& context, const FieldSpec& spec,
                  const json& value)
 {
-  const bool integer = spec.type == FieldType::Integer;
-  if (integer ? !value.is_number_integer() : !value.is_number())
+  if (const bool integer = spec.type == FieldType::Integer;
+      integer ? !value.is_number_integer() : !value.is_number())
   {
     context.add(Severity::Error, IssueCode::WrongType, std::string(spec.path),
                 integer ? "integer" : "number");
@@ -127,10 +130,10 @@ void checkChoice(const Context& context, const FieldSpec& spec,
     }
     return;
   }
-  const auto& allowed = spec.choices == ChoiceSet::Nationality
-                            ? context.nations
-                            : choiceValues(spec.choices);
-  if (std::ranges::find(allowed, text) != allowed.end())
+  if (const auto& allowed = spec.choices == ChoiceSet::Nationality
+                                ? context.nations
+                                : choiceValues(spec.choices);
+      std::ranges::find(allowed, text) != allowed.end())
   {
     return;
   }
@@ -152,8 +155,8 @@ void checkReference(const Context& context, const FieldSpec& spec,
   // A language may also be named: any built-in language.
   if (spec.reference == Kind::Language && value.is_string())
   {
-    const auto& text = value.get_ref<const std::string&>();
-    if (!stringToLanguage.contains(text))
+    if (const auto& text = value.get_ref<const std::string&>();
+        !stringToLanguage.contains(text))
     {
       context.add(Severity::Error, IssueCode::BadReference,
                   std::string(spec.path), text);
@@ -224,13 +227,14 @@ void checkField(const Context& context, const FieldSpec& spec)
     }
     return;
   }
+  using enum FieldType;
   switch (spec.type)
   {
-    case FieldType::Integer:
-    case FieldType::Number:
+    case Integer:
+    case Number:
       checkNumber(context, spec, *value);
       break;
-    case FieldType::Text:
+    case Text:
       if (!value->is_string())
       {
         context.add(Severity::Error, IssueCode::WrongType,
@@ -245,26 +249,26 @@ void checkField(const Context& context, const FieldSpec& spec)
                     std::string(spec.path), range(spec));
       }
       break;
-    case FieldType::Colour:
+    case Colour:
       if (!isColour(*value))
       {
         context.add(Severity::Error, IssueCode::BadColour,
                     std::string(spec.path));
       }
       break;
-    case FieldType::Choice:
+    case Choice:
       checkChoice(context, spec, *value);
       break;
-    case FieldType::Reference:
+    case Reference:
       checkReference(context, spec, *value);
       break;
-    case FieldType::Stats:
+    case Stats:
       checkStats(context, spec, *value);
       break;
-    case FieldType::List:
+    case List:
       checkList(context, spec, *value);
       break;
-    case FieldType::Boolean:
+    case Boolean:
       if (!value->is_boolean())
       {
         context.add(Severity::Error, IssueCode::WrongType,
@@ -327,58 +331,64 @@ void checkByteList(const Context& context, const std::string& path,
   }
 }
 
+/** A list of objects under @p key: @p extra checks each beyond @p specs. */
+template <typename Extra>
+void checkObjects(const Context& context, const char* key,
+                  const std::vector<FieldSpec>& specs, Extra&& extra)
+{
+  const auto found = context.entity.find(key);
+  if (found == context.entity.end() || found->is_null())
+  {
+    return;
+  }
+  if (!found->is_array())
+  {
+    context.add(Severity::Error, IssueCode::WrongType, key, "list");
+    return;
+  }
+  for (std::size_t i = 0; i < found->size(); ++i)
+  {
+    const std::string path = std::format("{}[{}]", key, i);
+    if (!(*found)[i].is_object())
+    {
+      context.add(Severity::Error, IssueCode::WrongType, path, "object");
+      continue;
+    }
+    checkNested(context, path, (*found)[i], specs);
+    extra(path, (*found)[i]);
+  }
+}
+
+/** A route must lead to a confederation of the world. */
+void checkRouteTarget(const Context& context, const std::string& path,
+                      const json& route)
+{
+  const std::string name = route.contains("to") && route["to"].is_string()
+                               ? route["to"].get<std::string>()
+                               : std::string();
+  const json& all = context.document.section(Kind::Confederation);
+  if (!name.empty() &&
+      std::ranges::none_of(
+          all, [&name](const json& other)
+          { return other.contains("name") && other["name"] == name; }))
+  {
+    context.add(Severity::Warning, IssueCode::BadReference, path + ".to", name);
+  }
+}
+
 /** Cups and routes of a confederation (lists of objects, read leniently). */
 void checkConfederation(const Context& context)
 {
-  const auto list =
-      [&](const char* key, const std::vector<FieldSpec>& specs, auto&& extra)
-  {
-    const auto found = context.entity.find(key);
-    if (found == context.entity.end() || found->is_null())
-    {
-      return;
-    }
-    if (!found->is_array())
-    {
-      context.add(Severity::Error, IssueCode::WrongType, key, "list");
-      return;
-    }
-    for (std::size_t i = 0; i < found->size(); ++i)
-    {
-      const std::string path = std::string(key) + "[" + std::to_string(i) + "]";
-      if (!(*found)[i].is_object())
-      {
-        context.add(Severity::Error, IssueCode::WrongType, path, "object");
-        continue;
-      }
-      checkNested(context, path, (*found)[i], specs);
-      extra(path, (*found)[i]);
-    }
-  };
-  list("cups", cupFields(),
-       [&](const std::string& path, const json& cup)
-       {
-         checkByteList(context, path + ".places", cup, "places", 0);
-         checkByteList(context, path + ".weekday_offsets", cup,
-                       "weekday_offsets", 2);
-       });
-  list("routes", routeFields(),
-       [&](const std::string& path, const json& route)
-       {
-         const std::string name =
-             route.contains("to") && route["to"].is_string()
-                 ? route["to"].get<std::string>()
-                 : std::string();
-         const json& all = context.document.section(Kind::Confederation);
-         if (!name.empty() &&
-             std::ranges::none_of(
-                 all, [&](const json& other)
-                 { return other.contains("name") && other["name"] == name; }))
-         {
-           context.add(Severity::Warning, IssueCode::BadReference, path + ".to",
-                       name);
-         }
-       });
+  checkObjects(context, "cups", cupFields(),
+               [&context](const std::string& path, const json& cup)
+               {
+                 checkByteList(context, path + ".places", cup, "places", 0);
+                 checkByteList(context, path + ".weekday_offsets", cup,
+                               "weekday_offsets", 2);
+               });
+  checkObjects(context, "routes", routeFields(),
+               [&context](const std::string& path, const json& route)
+               { checkRouteTarget(context, path, route); });
 }
 
 /** Registration rules must be an object whose quotas fit its list. */
@@ -453,9 +463,8 @@ void checkSection(const Document& document, Kind kind,
       const std::int64_t id = entityId(entity);
       if (id < minId(kind) || id > maxId(kind))
       {
-        context.add(
-            Severity::Error, IssueCode::BadId, "id",
-            std::to_string(minId(kind)) + "-" + std::to_string(maxId(kind)));
+        context.add(Severity::Error, IssueCode::BadId, "id",
+                    std::format("{}-{}", minId(kind), maxId(kind)));
       }
       else if (!ids.insert(id).second)
       {
@@ -539,38 +548,27 @@ std::int64_t integer(const json& entity, const char* key)
              ? found->get<std::int64_t>()
              : 0;
 }
-}  // namespace
 
-std::vector<Issue> validate(const Document& document)
+/** Lets short names be looked up without building a std::string. */
+struct ShortNameHash
 {
-  std::vector<Issue> issues;
-  const Manifest manifest = document.manifest();
-  if (manifest.name.empty())
+  using is_transparent = void;
+  std::size_t operator()(std::string_view name) const
   {
-    Issue issue;
-    issue.code = IssueCode::Missing;
-    issue.field = "manifest.name";
-    issues.push_back(std::move(issue));
+    return std::hash<std::string_view>{}(name);
   }
-  const std::vector<std::string> nations = nationalities(document);
-  for (const Kind kind : KINDS)
-  {
-    checkSection(document, kind, issues, nations);
-  }
-  checkNames(document, true, issues);
-  checkNames(document, false, issues);
-  return issues;
-}
+};
 
-std::vector<Issue> playability(const Document& document)
+/** Clubs without a league or with a repeated name; returns the club count of
+ * every league. */
+std::map<std::int64_t, std::size_t> checkClubs(const Document& document,
+                                               std::vector<Issue>& issues)
 {
-  std::vector<Issue> issues;
-  const json& leagues = document.section(Kind::League);
-  const json& clubs = document.section(Kind::Club);
   std::map<std::int64_t, std::size_t> clubs_per_league;
   std::map<std::int64_t, std::set<std::string>> names_per_league;
-  std::unordered_map<std::string, std::int64_t> short_names;
-  for (const json& club : clubs)
+  std::unordered_map<std::string, std::int64_t, ShortNameHash, std::equal_to<>>
+      short_names;
+  for (const json& club : document.section(Kind::Club))
   {
     const std::int64_t league = integer(club, "league_id");
     if (league == 0)
@@ -604,10 +602,41 @@ std::vector<Issue> playability(const Document& document)
                                    club, code));
     }
   }
+  return clubs_per_league;
+}
+
+/** Follows the parents; more steps than leagues means a loop. */
+void checkParentLoop(const Document& document, const json& leagues,
+                     const json& league, std::vector<Issue>& issues)
+{
+  std::int64_t parent = integer(league, "parent_league");
+  std::size_t steps = 0;
+  while (parent != 0)
+  {
+    if (parent == entityId(league) || steps > leagues.size())
+    {
+      issues.push_back(entityIssue(Severity::Blocking, IssueCode::ParentCycle,
+                                   Kind::League, league));
+      return;
+    }
+    const json* next = document.find(Kind::League, parent);
+    parent = next ? integer(*next, "parent_league") : 0;
+    ++steps;
+  }
+}
+
+/** Division sizes and parents; true when one league has enough clubs. */
+bool checkLeagueSizes(
+    const Document& document, const json& leagues,
+    const std::map<std::int64_t, std::size_t>& clubs_per_league,
+    std::vector<Issue>& issues)
+{
   bool playable = false;
   for (const json& league : leagues)
   {
-    const std::size_t count = clubs_per_league[entityId(league)];
+    const auto found = clubs_per_league.find(entityId(league));
+    const std::size_t count =
+        found != clubs_per_league.end() ? found->second : 0;
     playable = playable || count >= MIN_CLUBS;
     if (count < MIN_CLUBS)
     {
@@ -621,41 +650,69 @@ std::vector<Issue> playability(const Document& document)
                                    Kind::League, league,
                                    std::to_string(count)));
     }
-    // Follow the parents; more steps than leagues means a loop.
-    std::int64_t parent = integer(league, "parent_league");
-    for (std::size_t steps = 0; parent != 0; ++steps)
+    checkParentLoop(document, leagues, league, issues);
+  }
+  return playable;
+}
+
+void checkSquadSizes(const Document& document, std::vector<Issue>& issues)
+{
+  std::unordered_map<std::int64_t, std::size_t> squads;
+  for (const json& player : document.section(Kind::Player))
+  {
+    const std::int64_t club = integer(player, "team_id");
+    if (club == 0)
     {
-      if (parent == entityId(league) || steps > leagues.size())
-      {
-        issues.push_back(entityIssue(Severity::Blocking, IssueCode::ParentCycle,
-                                     Kind::League, league));
-        break;
-      }
-      const json* next = document.find(Kind::League, parent);
-      parent = next ? integer(*next, "parent_league") : 0;
+      continue;
+    }
+    if (++squads[club] != MAX_SQUAD + 1)
+    {
+      continue;
+    }
+    if (const json* entity = document.find(Kind::Club, club))
+    {
+      issues.push_back(entityIssue(Severity::Blocking, IssueCode::SquadTooLarge,
+                                   Kind::Club, *entity,
+                                   std::to_string(MAX_SQUAD)));
     }
   }
-  if (!playable)
+}
+}  // namespace
+
+std::vector<Issue> validate(const Document& document)
+{
+  std::vector<Issue> issues;
+  if (const Manifest manifest = document.manifest(); manifest.name.empty())
+  {
+    Issue issue;
+    issue.code = IssueCode::Missing;
+    issue.field = "manifest.name";
+    issues.push_back(std::move(issue));
+  }
+  const std::vector<std::string> nations = nationalities(document);
+  for (const Kind kind : KINDS)
+  {
+    checkSection(document, kind, issues, nations);
+  }
+  checkNames(document, true, issues);
+  checkNames(document, false, issues);
+  return issues;
+}
+
+std::vector<Issue> playability(const Document& document)
+{
+  std::vector<Issue> issues;
+  const json& leagues = document.section(Kind::League);
+  const std::map<std::int64_t, std::size_t> clubs_per_league =
+      checkClubs(document, issues);
+  if (!checkLeagueSizes(document, leagues, clubs_per_league, issues))
   {
     Issue issue;
     issue.severity = Severity::Blocking;
     issue.code = IssueCode::NoPlayableLeague;
     issues.push_back(std::move(issue));
   }
-  std::unordered_map<std::int64_t, std::size_t> squads;
-  for (const json& player : document.section(Kind::Player))
-  {
-    if (const std::int64_t club = integer(player, "team_id");
-        club != 0 && ++squads[club] == MAX_SQUAD + 1)
-    {
-      if (const json* entity = document.find(Kind::Club, club))
-      {
-        issues.push_back(entityIssue(Severity::Blocking,
-                                     IssueCode::SquadTooLarge, Kind::Club,
-                                     *entity, std::to_string(MAX_SQUAD)));
-      }
-    }
-  }
+  checkSquadSizes(document, issues);
   return issues;
 }
 
@@ -701,7 +758,8 @@ std::string describe(const Issue& issue)
       "no country",
       "no competition",
   };
-  std::string text = NAMES.at(static_cast<std::size_t>(issue.code));
+  std::string text =
+      NAMES.at(static_cast<std::size_t>(std::to_underlying(issue.code)));
   if (issue.kind)
   {
     text = std::string(sectionKey(*issue.kind)) + ": " + text;

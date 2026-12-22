@@ -15,6 +15,29 @@
 #include "database/gamedata.h"
 #include "model/transfer_negotiation.h"
 
+namespace
+{
+uint32_t nextMessageId(const Inbox& inbox)
+{
+  return inbox.getMessages().empty() ? 0 : inbox.getMessages().back().id + 1;
+}
+
+bool hasUnreadSince(const Inbox& inbox, uint32_t first_new)
+{
+  return std::ranges::any_of(
+      inbox.getMessages(), [first_new](const InboxMessage& message)
+      { return message.id >= first_new && !message.read; });
+}
+
+template <typename Fixtures>
+bool hasFixtureAhead(const Fixtures& fixtures, const GameDateValue& today)
+{
+  return std::ranges::any_of(
+      fixtures, [&today](const Match& match)
+      { return !match.isPlayed() && !(match.getDate() < today); });
+}
+}  // namespace
+
 int GameController::advanceToNextEvent(int max_days)
 {
   const std::scoped_lock runtime_lock(runtime_mutex);
@@ -24,61 +47,37 @@ int GameController::advanceToNextEvent(int max_days)
   continue_stop_requested = false;
   const TeamID managed = game->getManagedTeamId();
   const Inbox& inbox = game->getWorld().getInbox();
-  const auto nextId = [&inbox]
-  {
-    return inbox.getMessages().empty() ? 0 : inbox.getMessages().back().id + 1;
-  };
   game->resetSimulationProgress();
   continue_days_started = 0;
   // The length is not known in advance: the progress card shows the days.
   continue_days_total = 0;
   ContinueStop stop = ContinueStop::None;
   int days = 0;
-  while (stop == ContinueStop::None)
+  // Lives one day; why the run has to end there, if it does.
+  const auto liveDay = [&]() -> ContinueStop
   {
-    if (days >= max_days)
-    {
-      stop = ContinueStop::DayLimit;
-      break;
-    }
-    if (continue_stop_requested)
-    {
-      stop = ContinueStop::Requested;
-      break;
-    }
-    const uint32_t first_new = nextId();
+    using enum ContinueStop;
+    if (days >= max_days) return DayLimit;
+    if (continue_stop_requested) return Requested;
+    const uint32_t first_new = nextMessageId(inbox);
     const bool window_was_open = isTransferWindowOpen();
     simulateDay();
     ++days;
     const GameDateValue& today = game->getCurrentDate();
-    if (game->getManagedTeamId() != managed)
-    {
-      stop = ContinueStop::LostJob;
-      break;
-    }
-    if (today.month == 7 && today.day == 1)
-    {
-      stop = ContinueStop::NewSeason;
-      break;
-    }
+    if (game->getManagedTeamId() != managed) return LostJob;
+    if (today.month == 7 && today.day == 1) return NewSeason;
     // Bids for the club's players reach the inbox, one unread a week.
     if (game->getLastCareerEvents().new_offer ||
         game->getLastNationalEvents().new_offer ||
         game->getLastNationalEvents().squad_to_pick)
-      stop = ContinueStop::Decision;
-    if (stop != ContinueStop::None) break;
+      return Decision;
     // Only news that needs the manager arrives unread.
-    if (std::ranges::any_of(
-            inbox.getMessages(), [first_new](const InboxMessage& message)
-            { return message.id >= first_new && !message.read; }))
-      stop = ContinueStop::Message;
-    else if (!window_was_open && isTransferWindowOpen())
-      stop = ContinueStop::WindowOpened;
-    else if (std::ranges::any_of(
-                 getTeamFixtures(managed), [&today](const Match& match)
-                 { return !match.isPlayed() && !(match.getDate() < today); }))
-      stop = ContinueStop::Fixture;
-  }
+    if (hasUnreadSince(inbox, first_new)) return Message;
+    if (!window_was_open && isTransferWindowOpen()) return WindowOpened;
+    if (hasFixtureAhead(getTeamFixtures(managed), today)) return Fixture;
+    return None;
+  };
+  while (stop == ContinueStop::None) stop = liveDay();
   last_continue_stop = stop;
   return days;
 }

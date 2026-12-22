@@ -29,7 +29,6 @@ class RuntimeEditorDialog;
 class GUIView
 {
  public:
-  // TODO change to a unique_ptr
   /**
    * @brief Constructs a new GUIView.
    * @param controller_ref Reference to the game controller.
@@ -220,7 +219,7 @@ class GUIView
   GameController& controller;
   SDL_Window* window = nullptr;
   SDL_Renderer* renderer = nullptr;
-  bool running;
+  bool running = false;
   bool screenshotPending = false;
   bool backdropPending = false;
   std::unique_ptr<RuntimeEditorDialog> editor_dialog;
@@ -260,4 +259,10 @@ class GUIView
   PendingAction pendingAction = PendingAction::NONE;
   std::unique_ptr<GUIScene> pendingScene;
   void applyPendingSceneChanges();
+  void changeBaseScene(std::unique_ptr<GUIScene>&& scene);
+  /** Enters @p scene and stacks it above the others; null does nothing. */
+  void pushOverlay(std::unique_ptr<GUIScene>&& scene);
+  void popOverlay();
+  void replaceOverlays(std::unique_ptr<GUIScene>&& scene);
+  void exitOverlays();
 };

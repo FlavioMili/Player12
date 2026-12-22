@@ -40,6 +40,13 @@ struct RoleFocus
  */
 struct StatsConfig
 {
+  StatsConfig() = default;
+  StatsConfig(const StatsConfig&) = default;
+  StatsConfig(StatsConfig&&) noexcept = default;
+  StatsConfig& operator=(const StatsConfig&) = default;
+  StatsConfig& operator=(StatsConfig&&) noexcept = default;
+  ~StatsConfig() = default;
+
   std::map<std::string, RoleFocus, std::less<>>
       role_focus; /*!< Mapping of role names to their RoleFocus. */
   std::vector<std::string>

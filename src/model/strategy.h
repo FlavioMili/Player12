@@ -9,6 +9,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <vector>
 
 #include "model/tactics.h"
@@ -169,7 +170,7 @@ class Strategy
     return slots;
   }
   /** Replaces the slot instructions (persistence). */
-  void setSlotInstructions(std::vector<SlotInstruction> instructions);
+  void setSlotInstructions(const std::vector<SlotInstruction>& instructions);
   /**
    * Instruction of the slot at @p anchor (lineup coordinates): the nearest
    * stored one within TacticsTuning::SLOT_MATCH_DISTANCE, else nullptr.
@@ -196,7 +197,7 @@ class Strategy
 
   // Per-role weight definitions
   RoleWeights goalkeeper = {0.0f, 1.0f, 1};  // single goalkeeper
-  RoleWeights outfield[10];                  // 10 outfield players
+  std::array<RoleWeights, 10> outfield;      // 10 outfield players
 
   std::vector<SlotInstruction> slots;
   TacticalRole keeper_role = TacticalRole::Standard;

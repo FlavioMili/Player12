@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 #include "model/match_tuning.h"
 #include "model/tactics.h"
@@ -95,7 +96,7 @@ enum class TouchKnob : std::uint8_t
   COUNT
 };
 inline constexpr std::size_t TOUCH_KNOB_COUNT =
-    static_cast<std::size_t>(TouchKnob::COUNT);
+    static_cast<std::size_t>(std::to_underlying(TouchKnob::COUNT));
 
 /** A knob's name, group, default and sensible range (the sensitivity steps
  * stay inside it; a value set explicitly may go beyond). */
@@ -451,7 +452,7 @@ inline constexpr std::array<TouchKnobInfo, TOUCH_KNOB_COUNT> TOUCH_KNOBS{{
 
 inline const TouchKnobInfo& touchKnobInfo(TouchKnob knob)
 {
-  return TOUCH_KNOBS[static_cast<std::size_t>(knob)];
+  return TOUCH_KNOBS[static_cast<std::size_t>(std::to_underlying(knob))];
 }
 
 /** A knob by its name (exact, case as in the registry). */
@@ -482,10 +483,10 @@ struct FirstTouchKnobs
 
   float operator[](TouchKnob knob) const
   {
-    return values[static_cast<std::size_t>(knob)];
+    return values[static_cast<std::size_t>(std::to_underlying(knob))];
   }
   float& operator[](TouchKnob knob)
   {
-    return values[static_cast<std::size_t>(knob)];
+    return values[static_cast<std::size_t>(std::to_underlying(knob))];
   }
 };

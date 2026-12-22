@@ -15,6 +15,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <format>
 #include <nlohmann/json.hpp>
 #include <set>
 
@@ -307,7 +308,7 @@ void renderOptionalNumber(EditorForm::Value& field,
       -(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemSpacing.x));
   renderNumber(field, descriptor);
   ImGui::SameLine();
-  if (ImGui::Button("\xc3\x97", ImVec2(ImGui::GetFrameHeight(), 0)))
+  if (ImGui::Button("\x{c3}\x{97}", ImVec2(ImGui::GetFrameHeight(), 0)))
   {
     field.text.clear();
   }
@@ -342,9 +343,9 @@ void renderColour(EditorForm::Value& field)
         std::lround(std::clamp(value, 0.0F, 1.0F) * COLOUR_CHANNEL_MAX));
   };
   std::array<char, 8> buffer{};
-  std::snprintf(buffer.data(), buffer.size(), "#%02X%02X%02X",
-                channel(colour.at(0)), channel(colour.at(1)),
-                channel(colour.at(2)));
+  std::format_to_n(buffer.data(), buffer.size() - 1, "#{:02X}{:02X}{:02X}",
+                   channel(colour.at(0)), channel(colour.at(1)),
+                   channel(colour.at(2)));
   field.text = buffer.data();
 }
 

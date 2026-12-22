@@ -111,6 +111,59 @@ TacticSnapshot decodeTactic(const std::string& text)
   tactic.valid = true;
   return tactic;
 }
+
+struct StoredPlan
+{
+  int preset = 0;
+  int intensity = 0;
+  int auto_congestion = 0;
+  std::string schedule;
+  double familiarity = 0.0;
+  std::string tactic;
+  double week_load = 0.0;
+  double last_week_load = 0.0;
+  int last_match_day = 0;
+  bool seen = false;
+};
+
+struct StoredPlayer
+{
+  int focus = 0;
+  double acute = 0.0;
+  double chronic = 0.0;
+  double pending = 0.0;
+  double trend = 0.0;
+  std::string history;
+  bool seen = false;
+};
+
+/** True when the stored row already holds @p plan. */
+bool samePlan(const StoredPlan& row, const TeamTrainingPlan& plan,
+              const std::string& schedule, const std::string& tactic)
+{
+  return row.preset == static_cast<int>(std::to_underlying(plan.preset)) &&
+         row.intensity ==
+             static_cast<int>(std::to_underlying(plan.intensity)) &&
+         row.auto_congestion == (plan.auto_congestion ? 1 : 0) &&
+         row.schedule == schedule &&
+         row.familiarity == static_cast<double>(plan.familiarity) &&
+         row.tactic == tactic &&
+         row.week_load == static_cast<double>(plan.week_load) &&
+         row.last_week_load == static_cast<double>(plan.last_week_load) &&
+         row.last_match_day == plan.last_match_day;
+}
+
+/** True when the stored row already holds @p state. */
+bool samePlayer(const StoredPlayer& row, const PlayerTrainingState& state,
+                const std::string& history)
+{
+  return row.focus == static_cast<int>(std::to_underlying(state.focus)) &&
+         row.acute == static_cast<double>(state.acute) &&
+         row.chronic == static_cast<double>(state.chronic) &&
+         row.pending == static_cast<double>(state.pending) &&
+         row.trend == static_cast<double>(state.trend) &&
+         row.history == history;
+}
 }  // namespace
 
 TrainingRepository::TrainingRepository(std::shared_ptr<DatabaseConnection> conn)
@@ -181,19 +234,6 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
 {
   // Rows are compared with what is stored: only changed, new and removed
   // plans and players are written.
-  struct StoredPlan
-  {
-    int preset = 0;
-    int intensity = 0;
-    int auto_congestion = 0;
-    std::string schedule;
-    double familiarity = 0.0;
-    std::string tactic;
-    double week_load = 0.0;
-    double last_week_load = 0.0;
-    int last_match_day = 0;
-    bool seen = false;
-  };
   std::unordered_map<TeamID, StoredPlan> stored_plans;
   sqlite3_stmt* select = db_conn->prepareStatement(
       "SELECT team_id, preset, intensity, auto_congestion, schedule, "
@@ -229,17 +269,7 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
     {
       StoredPlan& row = found->second;
       row.seen = true;
-      if (row.preset == static_cast<int>(std::to_underlying(plan.preset)) &&
-          row.intensity ==
-              static_cast<int>(std::to_underlying(plan.intensity)) &&
-          row.auto_congestion == (plan.auto_congestion ? 1 : 0) &&
-          row.schedule == schedule &&
-          row.familiarity == static_cast<double>(plan.familiarity) &&
-          row.tactic == tactic &&
-          row.week_load == static_cast<double>(plan.week_load) &&
-          row.last_week_load == static_cast<double>(plan.last_week_load) &&
-          row.last_match_day == plan.last_match_day)
-        continue;
+      if (samePlan(row, plan, schedule, tactic)) continue;
     }
     sqlite3_bind_int(plan_stmt, 1, team_id);
     sqlite3_bind_int(plan_stmt, 2,
@@ -268,16 +298,6 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
   }
   sqlite3_finalize(remove_plan);
 
-  struct StoredPlayer
-  {
-    int focus = 0;
-    double acute = 0.0;
-    double chronic = 0.0;
-    double pending = 0.0;
-    double trend = 0.0;
-    std::string history;
-    bool seen = false;
-  };
   std::unordered_map<PlayerID, StoredPlayer> stored_players;
   stored_players.reserve(registry.players().size());
   select = db_conn->prepareStatement(
@@ -285,12 +305,15 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
       "PlayerTraining;");
   while (sqlite3_step(select) == SQLITE_ROW)
   {
+    StoredPlayer row;
+    row.focus = sqlite3_column_int(select, 1);
+    row.acute = sqlite3_column_double(select, 2);
+    row.chronic = sqlite3_column_double(select, 3);
+    row.pending = sqlite3_column_double(select, 4);
+    row.trend = sqlite3_column_double(select, 5);
+    row.history = columnText(select, 6);
     stored_players.try_emplace(
-        static_cast<PlayerID>(sqlite3_column_int64(select, 0)),
-        StoredPlayer{
-            sqlite3_column_int(select, 1), sqlite3_column_double(select, 2),
-            sqlite3_column_double(select, 3), sqlite3_column_double(select, 4),
-            sqlite3_column_double(select, 5), columnText(select, 6), false});
+        static_cast<PlayerID>(sqlite3_column_int64(select, 0)), std::move(row));
   }
   sqlite3_finalize(select);
 
@@ -305,13 +328,7 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
     {
       StoredPlayer& row = found->second;
       row.seen = true;
-      if (row.focus == static_cast<int>(std::to_underlying(state.focus)) &&
-          row.acute == static_cast<double>(state.acute) &&
-          row.chronic == static_cast<double>(state.chronic) &&
-          row.pending == static_cast<double>(state.pending) &&
-          row.trend == static_cast<double>(state.trend) &&
-          row.history == history)
-        continue;
+      if (samePlayer(row, state, history)) continue;
     }
     sqlite3_bind_int64(player_stmt, 1, player_id);
     sqlite3_bind_int(player_stmt, 2,

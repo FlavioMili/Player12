@@ -65,15 +65,16 @@ std::string decimal(float value) { return std::format("{:.2f}", value); }
 
 std::string metricValue(HubMetric metric, float value)
 {
-  if (metric == HubMetric::PassCompletion || metric == HubMetric::SetPieceShare)
+  using enum HubMetric;
+  if (metric == PassCompletion || metric == SetPieceShare)
   {
     return std::format("{:.0f}%", value);
   }
-  if (metric == HubMetric::Finishing || metric == HubMetric::GoalsPrevented)
+  if (metric == Finishing || metric == GoalsPrevented)
   {
     return std::format("{:+.2f}", value);
   }
-  if (metric == HubMetric::ShotsFor || metric == HubMetric::ShotsAgainst)
+  if (metric == ShotsFor || metric == ShotsAgainst)
   {
     return std::format("{:.1f}", value);
   }
@@ -122,6 +123,147 @@ void footnote(const char* text)
 }
 
 void footnote(const std::string& text) { footnote(text.c_str()); }
+
+template <typename XOf>
+std::size_t nearestToMouseX(std::size_t count, const XOf& xOf)
+{
+  const float mouse = ImGui::GetIO().MousePos.x;
+  std::size_t nearest = 0;
+  for (std::size_t index = 1; index < count; ++index)
+  {
+    if (std::abs(xOf(index) - mouse) < std::abs(xOf(nearest) - mouse))
+    {
+      nearest = index;
+    }
+  }
+  return nearest;
+}
+
+void openTrendReport(GUIView* view, const TeamTrendPoint& point, TeamID club)
+{
+  Navigation::openMatchReport(view, point.date,
+                              point.home ? club : point.opponent,
+                              point.home ? point.opponent : club);
+}
+
+std::string per90Text(float value, int minutes)
+{
+  return minutes > 0
+             ? std::format("{:.2f}", PlayerAnalyticsRow::per90(value, minutes))
+             : std::string("–");
+}
+
+template <typename Row>
+void drawPlayerName(GUIView* view, const Row& row)
+{
+  const Theme::Palette& palette = Theme::palette();
+  // Players no longer in the world (released youth) have no profile.
+  if (row.name.empty())
+  {
+    ImGui::TextColored(palette.muted, "%s", "–");
+  }
+  else if (UI::link(row.name.c_str(), "player"))
+  {
+    Navigation::openPlayer(view, row.id);
+  }
+  ImGui::SameLine();
+  ImGui::TextColored(palette.faint, "%s", row.role.c_str());
+}
+
+void drawPlayerRates(const UI::ColumnMask& mask, const PlayerAnalyticsRow& s)
+{
+  if (UI::cell(mask, 1))
+  {
+    UI::textRight(std::to_string(s.appearances).c_str());
+  }
+  if (UI::cell(mask, 2))
+  {
+    UI::textRight(std::to_string(s.minutes).c_str());
+  }
+  if (UI::cell(mask, 3))
+  {
+    UI::textRight(per90Text(static_cast<float>(s.goals), s.minutes).c_str());
+  }
+  if (UI::cell(mask, 4))
+  {
+    UI::textRight(per90Text(static_cast<float>(s.assists), s.minutes).c_str());
+  }
+  if (UI::cell(mask, 5))
+  {
+    UI::textRight(per90Text(s.xg, s.tracked_minutes).c_str());
+  }
+  if (UI::cell(mask, 6))
+  {
+    UI::textRight(
+        per90Text(static_cast<float>(s.key_passes), s.tracked_minutes).c_str());
+  }
+  if (UI::cell(mask, 7))
+  {
+    UI::textRight(per90Text(s.xa, s.detail_minutes).c_str());
+  }
+  if (UI::cell(mask, 8))
+  {
+    UI::textRight(
+        per90Text(static_cast<float>(s.progressive_passes), s.detail_minutes)
+            .c_str());
+  }
+  if (UI::cell(mask, 9))
+  {
+    UI::textRight(
+        per90Text(static_cast<float>(s.pressures), s.detail_minutes).c_str());
+  }
+}
+
+void drawPlayerShares(const UI::ColumnMask& mask, const PlayerAnalyticsRow& s)
+{
+  if (UI::cell(mask, 10))
+  {
+    const std::string pass =
+        s.passes_attempted > 0
+            ? std::format("{:.0f}%",
+                          100.0F * static_cast<float>(s.passes_completed) /
+                              static_cast<float>(s.passes_attempted))
+            : std::string("–");
+    UI::textRight(pass.c_str());
+  }
+  if (UI::cell(mask, 11))
+  {
+    const std::string share =
+        s.tracked_minutes > 0 ? std::format("{:.0f}%", 100.0F * s.pass_share)
+                              : std::string("–");
+    UI::textRight(share.c_str());
+  }
+}
+
+void drawPlayerForm(const UI::ColumnMask& mask, const PlayerAnalyticsRow& s)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (UI::cell(mask, 12))
+  {
+    if (s.rated_matches > 0)
+    {
+      UI::ratingChip(static_cast<double>(s.average_rating));
+    }
+    else
+    {
+      UI::textRight("–");
+    }
+  }
+  if (UI::cell(mask, 13) && s.ratings.size() >= 2)
+  {
+    UI::sparkline(
+        "##trend", s.ratings,
+        ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight()),
+        s.rating_trend >= 0.0F ? palette.positive : palette.negative);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+    {
+      ImGui::SetTooltip("%s", fmt::sprintf(LOC("HUB_TREND_PLAYER_TOOLTIP"),
+                                           s.rating_trend >= 0.0F ? "+" : "",
+                                           s.rating_trend, s.ratings.size())
+                                  .c_str());
+    }
+  }
+}
 }  // namespace
 
 DataHubScene::DataHubScene(GUIView* parent) : ManagementScene(parent) {}
@@ -372,15 +514,7 @@ void DataHubScene::renderPerformance(float width)
   series(team.cumulative_prevention, secondSeries());
   if (hovered && count > 0)
   {
-    const float mouse = ImGui::GetIO().MousePos.x;
-    std::size_t nearest = 0;
-    for (std::size_t index = 1; index < count; ++index)
-    {
-      if (std::abs(xOf(index) - mouse) < std::abs(xOf(nearest) - mouse))
-      {
-        nearest = index;
-      }
-    }
+    const std::size_t nearest = nearestToMouseX(count, xOf);
     drawList->AddLine(ImVec2(xOf(nearest), top), ImVec2(xOf(nearest), bottom),
                       Theme::toU32(palette.faint), 1.0F);
     ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
@@ -389,11 +523,7 @@ void DataHubScene::renderPerformance(float width)
     const auto managed = guiView->getController().getManagedTeam();
     if (clicked && managed)
     {
-      const TeamTrendPoint& point = team.trend[nearest];
-      const TeamID club = managed->get().getId();
-      Navigation::openMatchReport(guiView, point.date,
-                                  point.home ? club : point.opponent,
-                                  point.home ? point.opponent : club);
+      openTrendReport(guiView, team.trend[nearest], managed->get().getId());
     }
   }
   footnote(LOC("HUB_PERF_NOTE"));
@@ -567,22 +697,9 @@ void DataHubScene::renderTrendChart(float width)
   series(team.rolling_xg_for, false, palette.info);
   series(team.rolling_xg_against, true, palette.warning);
 
-  const auto nearestToMouse = [&]()
-  {
-    const float mouse = ImGui::GetIO().MousePos.x;
-    std::size_t nearest = 0;
-    for (std::size_t index = 1; index < count; ++index)
-    {
-      if (std::abs(xOf(index) - mouse) < std::abs(xOf(nearest) - mouse))
-      {
-        nearest = index;
-      }
-    }
-    return nearest;
-  };
   if (hovered && count > 0)
   {
-    const std::size_t nearest = nearestToMouse();
+    const std::size_t nearest = nearestToMouseX(count, xOf);
     ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
     drawList->AddLine(ImVec2(xOf(nearest), ceiling),
                       ImVec2(xOf(nearest), bottom), Theme::toU32(palette.faint),
@@ -605,11 +722,8 @@ void DataHubScene::renderTrendChart(float width)
     const auto managed = guiView->getController().getManagedTeam();
     if (managed)
     {
-      const TeamTrendPoint& point = team.trend[nearestToMouse()];
-      const TeamID club = managed->get().getId();
-      Navigation::openMatchReport(guiView, point.date,
-                                  point.home ? club : point.opponent,
-                                  point.home ? point.opponent : club);
+      openTrendReport(guiView, team.trend[nearestToMouseX(count, xOf)],
+                      managed->get().getId());
     }
   }
   small.reset();
@@ -802,7 +916,6 @@ void DataHubScene::renderComparison(float width)
 
 void DataHubScene::renderPlayers()
 {
-  const Theme::Palette& palette = Theme::palette();
   if (players.empty())
   {
     UI::emptyState(LOC("HUB_PLAYERS_EMPTY_TITLE"),
@@ -834,12 +947,6 @@ void DataHubScene::renderPlayers()
   }
   const UI::ColumnMask mask =
       UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
-  const auto per90 = [](float value, int minutes)
-  {
-    return minutes > 0 ? std::format("{:.2f}",
-                                     PlayerAnalyticsRow::per90(value, minutes))
-                       : std::string("–");
-  };
   if (UI::beginResponsiveTable("hub_player_table", columns, mask,
                                ImGuiTableFlags_RowBg))
   {
@@ -849,102 +956,10 @@ void DataHubScene::renderPlayers()
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       ImGui::PushID(static_cast<int>(row.id));
-      // Players no longer in the world (released youth) have no profile.
-      if (row.name.empty())
-      {
-        ImGui::TextColored(palette.muted, "%s", "–");
-      }
-      else if (UI::link(row.name.c_str(), "player"))
-      {
-        Navigation::openPlayer(guiView, row.id);
-      }
-      ImGui::SameLine();
-      ImGui::TextColored(palette.faint, "%s", row.role.c_str());
-      if (UI::cell(mask, 1))
-      {
-        UI::textRight(std::to_string(s.appearances).c_str());
-      }
-      if (UI::cell(mask, 2))
-      {
-        UI::textRight(std::to_string(s.minutes).c_str());
-      }
-      if (UI::cell(mask, 3))
-      {
-        UI::textRight(per90(static_cast<float>(s.goals), s.minutes).c_str());
-      }
-      if (UI::cell(mask, 4))
-      {
-        UI::textRight(per90(static_cast<float>(s.assists), s.minutes).c_str());
-      }
-      if (UI::cell(mask, 5))
-      {
-        UI::textRight(per90(s.xg, s.tracked_minutes).c_str());
-      }
-      if (UI::cell(mask, 6))
-      {
-        UI::textRight(
-            per90(static_cast<float>(s.key_passes), s.tracked_minutes).c_str());
-      }
-      if (UI::cell(mask, 7))
-      {
-        UI::textRight(per90(s.xa, s.detail_minutes).c_str());
-      }
-      if (UI::cell(mask, 8))
-      {
-        UI::textRight(
-            per90(static_cast<float>(s.progressive_passes), s.detail_minutes)
-                .c_str());
-      }
-      if (UI::cell(mask, 9))
-      {
-        UI::textRight(
-            per90(static_cast<float>(s.pressures), s.detail_minutes).c_str());
-      }
-      if (UI::cell(mask, 10))
-      {
-        const std::string pass =
-            s.passes_attempted > 0
-                ? std::format("{:.0f}%",
-                              100.0F * static_cast<float>(s.passes_completed) /
-                                  static_cast<float>(s.passes_attempted))
-                : std::string("–");
-        UI::textRight(pass.c_str());
-      }
-      if (UI::cell(mask, 11))
-      {
-        const std::string share =
-            s.tracked_minutes > 0
-                ? std::format("{:.0f}%", 100.0F * s.pass_share)
-                : std::string("–");
-        UI::textRight(share.c_str());
-      }
-      if (UI::cell(mask, 12))
-      {
-        if (s.rated_matches > 0)
-        {
-          UI::ratingChip(static_cast<double>(s.average_rating));
-        }
-        else
-        {
-          UI::textRight("–");
-        }
-      }
-      if (UI::cell(mask, 13) && s.ratings.size() >= 2)
-      {
-        UI::sparkline(
-            "##trend", s.ratings,
-            ImVec2(ImGui::GetContentRegionAvail().x,
-                   ImGui::GetTextLineHeight()),
-            s.rating_trend >= 0.0F ? palette.positive : palette.negative);
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-        {
-          ImGui::SetTooltip("%s",
-                            fmt::sprintf(LOC("HUB_TREND_PLAYER_TOOLTIP"),
-                                         s.rating_trend >= 0.0F ? "+" : "",
-                                         s.rating_trend, s.ratings.size())
-                                .c_str());
-        }
-      }
+      drawPlayerName(guiView, row);
+      drawPlayerRates(mask, s);
+      drawPlayerShares(mask, s);
+      drawPlayerForm(mask, s);
       ImGui::PopID();
     }
     ImGui::EndTable();

@@ -37,6 +37,168 @@ std::string teamName(const GameController& controller, TeamID id)
 }
 
 int months(std::uint16_t days) { return std::max(1, (days + 15) / 30); }
+
+/** The assistant's pick for a date it would fill differently, else empty. */
+template <class Picks>
+std::string assistantPick(const GameController& controller,
+                          const FriendlySlot& slot, const Picks& suggestion)
+{
+  if (const auto pick =
+          std::ranges::find(suggestion, slot.date, &FriendlySuggestion::date);
+      slot.editable && pick != suggestion.end() &&
+      pick->opponent_id != slot.opponent_id)
+    return fmt::sprintf(LOC("PLANNING_ASSISTANT_PICK"),
+                        teamName(controller, pick->opponent_id).c_str());
+  return {};
+}
+
+template <class Quotes>
+std::string campStatus(const PreseasonState& state, const Quotes& quotes)
+{
+  if (state.camp == TrainingCamp::None) return {};
+  const CampQuote& quote =
+      quotes[static_cast<size_t>(std::to_underlying(state.camp))];
+  if (state.camp_applied) return std::string(LOC("PLANNING_CAMP_DONE"));
+  return fmt::sprintf(LOC("PLANNING_CAMP_BOOKED"),
+                      LOC(CAMP_KEYS[static_cast<size_t>(state.camp)]),
+                      Format::dayMonth(quote.start).c_str(),
+                      Format::dayMonth(quote.end).c_str());
+}
+
+std::string projectLevel(const GameController& controller, const Team& club,
+                         FacilityProjectType type)
+{
+  const ClubProfile& profile = club.getProfile();
+  using enum FacilityProjectType;
+  switch (type)
+  {
+    case TrainingGround:
+      return fmt::sprintf(LOC("PLANNING_LEVEL"), profile.training_facilities);
+    case MedicalCentre:
+      return fmt::sprintf(LOC("PLANNING_LEVEL"),
+                          controller.getMedicalLevel(club.getId()));
+    case StadiumExpansion:
+    case COUNT:
+      break;
+  }
+  return fmt::sprintf(LOC("PLANNING_SEATS"),
+                      Format::thousands(profile.stadium_capacity).c_str());
+}
+
+std::string projectQuoteText(const ProjectQuote& quote, bool stadium)
+{
+  return stadium ? fmt::sprintf(LOC("PLANNING_QUOTE_STADIUM"),
+                                Format::thousands(quote.amount).c_str(),
+                                Format::money(quote.cost).c_str(),
+                                months(quote.days),
+                                Format::thousands(quote.disruption).c_str())
+                 : fmt::sprintf(LOC("PLANNING_QUOTE_LEVELS"), quote.amount,
+                                Format::money(quote.cost).c_str(),
+                                months(quote.days));
+}
+
+/** The running work of the line's type, or whether it can be asked for. */
+template <class Line>
+void describeProjectState(Line& line, const GameController& controller,
+                          const std::vector<FacilityProject>& all,
+                          const ProjectQuote& quote)
+{
+  for (const FacilityProject& project : all)
+  {
+    if (project.completed || project.type != line.type) continue;
+    line.running = project;
+    line.status = fmt::sprintf(LOC("PLANNING_PROJECT_RUNNING"),
+                               Format::date(project.end).c_str(),
+                               Format::money(project.paid).c_str(),
+                               Format::money(project.cost).c_str());
+  }
+  if (line.running) return;
+  if (const auto cooldown = controller.getProjectCooldown(line.type))
+    line.status = fmt::sprintf(LOC("PLANNING_PROJECT_COOLDOWN"),
+                               Format::date(*cooldown).c_str());
+  else if (quote.amount == 0)
+    line.status = LOC("PROJECT_VERDICT_MAXIMUM");
+  line.can_request =
+      quote.amount > 0 && !controller.getProjectCooldown(line.type);
+}
+
+std::vector<std::string> mentoringSummaries(const GameController& controller)
+{
+  std::vector<std::string> lines;
+  const auto gamedata = controller.getGameData();
+  const auto nameOf = [&](PlayerID id)
+  {
+    const auto player = gamedata->getPlayer(id);
+    return player ? player->get().getName() : std::string("–");
+  };
+  for (const MentoringGroup& group : controller.getMentoringGroups())
+  {
+    std::string mentees;
+    for (const MenteeState& mentee : group.mentees)
+    {
+      if (!mentees.empty()) mentees += ", ";
+      mentees += nameOf(mentee.player_id);
+    }
+    if (mentees.empty()) mentees = LOC("PLANNING_MENTORING_NOBODY");
+    lines.push_back(fmt::sprintf(LOC("PLANNING_MENTORING_LINE"),
+                                 nameOf(group.mentor_id).c_str(),
+                                 mentees.c_str()));
+  }
+  return lines;
+}
+
+/** One friendly in the table; `pick` runs when its opponent is clicked. */
+template <class Line, class Pick>
+void friendlyRow(const Line& line, size_t index, bool selected,
+                 UI::ColumnMask mask, const Pick& pick)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(static_cast<int>(index));
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  ImGui::TextColored(palette.muted, "%s", line.date.c_str());
+  ImGui::TableNextColumn();
+  ImGui::BeginDisabled(!line.slot.editable);
+  if (ImGui::Selectable(line.opponent.c_str(), selected,
+                        ImGuiSelectableFlags_SpanAllColumns))
+    pick();
+  ImGui::EndDisabled();
+  if (UI::cell(mask, 2))
+    ImGui::TextUnformatted(
+        LOC(line.slot.home ? "PLANNING_HOME" : "PLANNING_AWAY"));
+  if (UI::cell(mask, 3))
+  {
+    const std::string note =
+        line.slot.tour ? std::string(LOC("PLANNING_TOUR")) : line.suggestion;
+    UI::textFitted(note, ImGui::GetContentRegionAvail().x,
+                   line.slot.tour ? palette.text : palette.faint);
+  }
+  ImGui::PopID();
+}
+
+/** Controls of an idle project; true when the board is asked for it. */
+template <class Line>
+bool askBoardControls(const Line& line, float full, int& seats_choice,
+                      const std::array<std::string, 3>& seat_labels,
+                      bool& dirty)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (line.type == FacilityProjectType::StadiumExpansion)
+  {
+    const std::array<const char*, 3> seats = {
+        seat_labels[0].c_str(), seat_labels[1].c_str(), seat_labels[2].c_str()};
+    if (UI::segmented("##seats", seats_choice, seats,
+                      std::min(full, 300.0f * Theme::scale())))
+      dirty = true;
+  }
+  if (!line.quote.empty()) UI::textFitted(line.quote, full, palette.text);
+  if (!line.status.empty()) UI::textFitted(line.status, full, palette.faint);
+  ImGui::BeginDisabled(!line.can_request);
+  const bool asked = UI::secondaryButton(LOC("PLANNING_ASK_BOARD"),
+                                         ImVec2(0, 0), UI::ButtonSize::COMPACT);
+  ImGui::EndDisabled();
+  return asked;
+}
 }  // namespace
 
 PreseasonScene::PreseasonScene(GUIView* parent) : ManagementScene(parent) {}
@@ -59,13 +221,7 @@ void PreseasonScene::refresh()
     line.slot = slot;
     line.date = Format::dayMonth(slot.date);
     line.opponent = teamName(controller, slot.opponent_id);
-    if (const auto pick =
-            std::ranges::find(suggestion, slot.date, &FriendlySuggestion::date);
-        slot.editable && pick != suggestion.end() &&
-        pick->opponent_id != slot.opponent_id)
-      line.suggestion =
-          fmt::sprintf(LOC("PLANNING_ASSISTANT_PICK"),
-                       teamName(controller, pick->opponent_id).c_str());
+    line.suggestion = assistantPick(controller, slot, suggestion);
     friendlies.push_back(std::move(line));
   }
   if (selected_friendly >= static_cast<int>(friendlies.size()) ||
@@ -81,19 +237,7 @@ void PreseasonScene::refresh()
   camp_open = camp_quotes[1].available &&
               controller.getCurrentDate() < camp_quotes[1].start &&
               !state.camp_applied;
-  camp_status.clear();
-  if (state.camp != TrainingCamp::None)
-  {
-    const CampQuote& quote =
-        camp_quotes[static_cast<size_t>(std::to_underlying(state.camp))];
-    camp_status =
-        state.camp_applied
-            ? std::string(LOC("PLANNING_CAMP_DONE"))
-            : fmt::sprintf(LOC("PLANNING_CAMP_BOOKED"),
-                           LOC(CAMP_KEYS[static_cast<size_t>(state.camp)]),
-                           Format::dayMonth(quote.start).c_str(),
-                           Format::dayMonth(quote.end).c_str());
-  }
+  camp_status = campStatus(state, camp_quotes);
   camp_suggestion = fmt::sprintf(
       LOC("PLANNING_CAMP_SUGGESTION"),
       LOC(CAMP_KEYS[static_cast<size_t>(controller.getSuggestedCamp())]));
@@ -101,7 +245,6 @@ void PreseasonScene::refresh()
   for (size_t index = 0; index < seat_labels.size(); ++index)
     seat_labels[index] = Format::thousands(SEAT_OPTIONS[index]);
   const std::vector<FacilityProject> all = controller.getFacilityProjects();
-  const ClubProfile& profile = club.getProfile();
   using enum FacilityProjectType;
   for (const FacilityProjectType type :
        {TrainingGround, MedicalCentre, StadiumExpansion})
@@ -112,52 +255,9 @@ void PreseasonScene::refresh()
     const bool stadium = type == StadiumExpansion;
     const ProjectQuote quote = controller.getProjectQuote(
         type, stadium ? SEAT_OPTIONS[static_cast<size_t>(seats_choice)] : 0);
-    switch (type)
-    {
-      case TrainingGround:
-        line.level =
-            fmt::sprintf(LOC("PLANNING_LEVEL"), profile.training_facilities);
-        break;
-      case MedicalCentre:
-        line.level = fmt::sprintf(LOC("PLANNING_LEVEL"),
-                                  controller.getMedicalLevel(club.getId()));
-        break;
-      case StadiumExpansion:
-      case COUNT:
-        line.level =
-            fmt::sprintf(LOC("PLANNING_SEATS"),
-                         Format::thousands(profile.stadium_capacity).c_str());
-        break;
-    }
-    if (quote.amount > 0)
-      line.quote =
-          stadium ? fmt::sprintf(LOC("PLANNING_QUOTE_STADIUM"),
-                                 Format::thousands(quote.amount).c_str(),
-                                 Format::money(quote.cost).c_str(),
-                                 months(quote.days),
-                                 Format::thousands(quote.disruption).c_str())
-                  : fmt::sprintf(LOC("PLANNING_QUOTE_LEVELS"), quote.amount,
-                                 Format::money(quote.cost).c_str(),
-                                 months(quote.days));
-    for (const FacilityProject& project : all)
-    {
-      if (project.completed || project.type != type) continue;
-      line.running = project;
-      line.status = fmt::sprintf(LOC("PLANNING_PROJECT_RUNNING"),
-                                 Format::date(project.end).c_str(),
-                                 Format::money(project.paid).c_str(),
-                                 Format::money(project.cost).c_str());
-    }
-    if (!line.running)
-    {
-      if (const auto cooldown = controller.getProjectCooldown(type))
-        line.status = fmt::sprintf(LOC("PLANNING_PROJECT_COOLDOWN"),
-                                   Format::date(*cooldown).c_str());
-      else if (quote.amount == 0)
-        line.status = LOC("PROJECT_VERDICT_MAXIMUM");
-      line.can_request =
-          quote.amount > 0 && !controller.getProjectCooldown(type);
-    }
+    line.level = projectLevel(controller, club, type);
+    if (quote.amount > 0) line.quote = projectQuoteText(quote, stadium);
+    describeProjectState(line, controller, all, quote);
     projects.push_back(std::move(line));
   }
   for (const FacilityProject& project : all)
@@ -168,25 +268,7 @@ void PreseasonScene::refresh()
                        Format::date(project.end).c_str(),
                        Format::money(project.cost).c_str()));
 
-  const auto gamedata = controller.getGameData();
-  const auto nameOf = [&](PlayerID id)
-  {
-    const auto player = gamedata->getPlayer(id);
-    return player ? player->get().getName() : std::string("–");
-  };
-  for (const MentoringGroup& group : controller.getMentoringGroups())
-  {
-    std::string mentees;
-    for (const MenteeState& mentee : group.mentees)
-    {
-      if (!mentees.empty()) mentees += ", ";
-      mentees += nameOf(mentee.player_id);
-    }
-    if (mentees.empty()) mentees = LOC("PLANNING_MENTORING_NOBODY");
-    mentoring_lines.push_back(fmt::sprintf(LOC("PLANNING_MENTORING_LINE"),
-                                           nameOf(group.mentor_id).c_str(),
-                                           mentees.c_str()));
-  }
+  mentoring_lines = mentoringSummaries(controller);
 }
 
 void PreseasonScene::loadOpponents()
@@ -273,36 +355,17 @@ void PreseasonScene::renderPreseason(float width)
     {
       const FriendlyLine& line = friendlies[index];
       any_editable = any_editable || line.slot.editable;
-      ImGui::PushID(static_cast<int>(index));
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      ImGui::TextColored(palette.muted, "%s", line.date.c_str());
-      ImGui::TableNextColumn();
-      ImGui::BeginDisabled(!line.slot.editable);
-      if (ImGui::Selectable(line.opponent.c_str(),
-                            selected_friendly == static_cast<int>(index),
-                            ImGuiSelectableFlags_SpanAllColumns))
-      {
-        selected_friendly = selected_friendly == static_cast<int>(index)
-                                ? -1
-                                : static_cast<int>(index);
-        venue = line.slot.home ? 0 : 1;
-        tour = line.slot.tour;
-        loadOpponents();
-      }
-      ImGui::EndDisabled();
-      if (UI::cell(mask, 2))
-        ImGui::TextUnformatted(
-            LOC(line.slot.home ? "PLANNING_HOME" : "PLANNING_AWAY"));
-      if (UI::cell(mask, 3))
-      {
-        const std::string note = line.slot.tour
-                                     ? std::string(LOC("PLANNING_TOUR"))
-                                     : line.suggestion;
-        UI::textFitted(note, ImGui::GetContentRegionAvail().x,
-                       line.slot.tour ? palette.text : palette.faint);
-      }
-      ImGui::PopID();
+      friendlyRow(
+          line, index, selected_friendly == static_cast<int>(index), mask,
+          [this, &line, index]
+          {
+            selected_friendly = selected_friendly == static_cast<int>(index)
+                                    ? -1
+                                    : static_cast<int>(index);
+            venue = line.slot.home ? 0 : 1;
+            tour = line.slot.tour;
+            loadOpponents();
+          });
     }
     ImGui::EndTable();
   }
@@ -478,36 +541,17 @@ void PreseasonScene::renderProjects(float width)
       ImGui::ProgressBar(progress, ImVec2(-FLT_MIN, 6.0f * Theme::scale()), "");
       UI::textFitted(line.status, full, palette.muted);
     }
-    else
+    else if (askBoardControls(line, full, seats_choice, seat_labels, dirty))
     {
-      if (line.type == FacilityProjectType::StadiumExpansion)
-      {
-        const std::array<const char*, 3> seats = {seat_labels[0].c_str(),
-                                                  seat_labels[1].c_str(),
-                                                  seat_labels[2].c_str()};
-        if (UI::segmented("##seats", seats_choice, seats,
-                          std::min(full, 300.0f * Theme::scale())))
-          dirty = true;
-      }
-      if (!line.quote.empty()) UI::textFitted(line.quote, full, palette.text);
-      if (!line.status.empty())
-        UI::textFitted(line.status, full, palette.faint);
-      ImGui::BeginDisabled(!line.can_request);
-      if (UI::secondaryButton(LOC("PLANNING_ASK_BOARD"), ImVec2(0, 0),
-                              UI::ButtonSize::COMPACT))
-      {
-        const ProjectVerdict verdict = controller.requestFacilityProject(
-            line.type, line.type == FacilityProjectType::StadiumExpansion
-                           ? SEAT_OPTIONS[static_cast<size_t>(seats_choice)]
-                           : 0);
-        project_message = LOC(BoardModel::projectVerdictKey(verdict));
-        project_message_error = verdict != ProjectVerdict::Approved;
-        ImGui::EndDisabled();
-        ImGui::PopID();
-        dirty = true;
-        break;
-      }
-      ImGui::EndDisabled();
+      const ProjectVerdict verdict = controller.requestFacilityProject(
+          line.type, line.type == FacilityProjectType::StadiumExpansion
+                         ? SEAT_OPTIONS[static_cast<size_t>(seats_choice)]
+                         : 0);
+      project_message = LOC(BoardModel::projectVerdictKey(verdict));
+      project_message_error = verdict != ProjectVerdict::Approved;
+      ImGui::PopID();
+      dirty = true;
+      break;
     }
     ImGui::PopID();
   }

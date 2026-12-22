@@ -123,6 +123,179 @@ uint32_t toRgb(ImU32 colour)
   return ((colour & 0xFFU) << 16U) | (colour & 0xFF00U) |
          ((colour >> 16U) & 0xFFU);
 }
+
+void drawExpandArrow(bool expanded, float rowHeight, float arrowSize)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  const ImVec2 min = ImGui::GetItemRectMin();
+  const ImVec2 center(min.x + rowHeight * 0.5f, min.y + rowHeight * 0.5f);
+  ImDrawList* drawList = ImGui::GetWindowDrawList();
+  if (ImGui::IsItemHovered())
+    drawList->AddRectFilled(min, ImGui::GetItemRectMax(),
+                            Theme::toU32(palette.raised),
+                            Theme::Space::XS * scale);
+  const ImU32 arrow = Theme::toU32(palette.muted);
+  if (expanded)
+    drawList->AddTriangleFilled(
+        ImVec2(center.x - arrowSize, center.y - arrowSize * 0.5f),
+        ImVec2(center.x + arrowSize, center.y - arrowSize * 0.5f),
+        ImVec2(center.x, center.y + arrowSize * 0.7f), arrow);
+  else
+    drawList->AddTriangleFilled(
+        ImVec2(center.x - arrowSize * 0.5f, center.y - arrowSize),
+        ImVec2(center.x - arrowSize * 0.5f, center.y + arrowSize),
+        ImVec2(center.x + arrowSize * 0.7f, center.y), arrow);
+}
+
+/** Erases @p value when it is @p present, inserts it otherwise. */
+void toggleMember(std::set<LeagueID>& values, LeagueID value, bool present)
+{
+  if (present)
+    values.erase(value);
+  else
+    values.insert(value);
+}
+
+void setupClubColumns(const auto& clubs, bool compact, bool showExpectation)
+{
+  ImGui::TableSetupColumn(LOC("MAIN_GAME_TEAM"),
+                          ImGuiTableColumnFlags_WidthStretch, 0.0f,
+                          std::to_underlying(ClubColumn::NAME));
+  // Explicit widths: the table is laid out correctly from its first frame.
+  const auto column = [](const char* label, ImGuiTableColumnFlags extra,
+                         float minimum, ClubColumn id)
+  {
+    ImGui::TableSetupColumn(
+        label, ImGuiTableColumnFlags_WidthFixed | extra,
+        std::max(ImGui::CalcTextSize(label).x + 20.0f * Theme::scale(),
+                 minimum * Theme::scale()),
+        std::to_underlying(id));
+  };
+  column(LOC("TEAM_SELECTION_REPUTATION"),
+         ImGuiTableColumnFlags_DefaultSort |
+             ImGuiTableColumnFlags_PreferSortDescending,
+         ImGui::GetTextLineHeight() * 5.0f / Theme::scale() + 14.0f,
+         ClubColumn::REPUTATION);
+  if (!compact)
+    column(LOC("TEAM_SELECTION_STADIUM"),
+           ImGuiTableColumnFlags_PreferSortDescending, 70.0f,
+           ClubColumn::STADIUM);
+  column(LOC("TEAM_SELECTION_AVERAGE_SHORT"),
+         ImGuiTableColumnFlags_PreferSortDescending, 50.0f,
+         ClubColumn::AVERAGE);
+  float objectiveWidth = 0.0f;
+  for (const auto& club : clubs)
+    objectiveWidth = std::max(objectiveWidth,
+                              ImGui::CalcTextSize(LOC(club.objective_key)).x);
+  if (showExpectation)
+    column(LOC("TEAM_SELECTION_EXPECTATION"), 0,
+           objectiveWidth / Theme::scale(), ClubColumn::EXPECTATION);
+  column(LOC("TEAM_SELECTION_DIFFICULTY"), 0, 90.0f, ClubColumn::DIFFICULTY);
+  if (!compact)
+    column(LOC("TEAM_SELECTION_BALANCE"),
+           ImGuiTableColumnFlags_PreferSortDescending, 70.0f,
+           ClubColumn::BALANCE);
+}
+
+/** True when the table asks for an order other than the current one. */
+bool takeSortChange(ImGuiID& sortColumn, bool& sortAscending)
+{
+  ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
+  if (specs == nullptr || specs->SpecsCount <= 0) return false;
+  const ImGuiTableColumnSortSpecs& spec = specs->Specs[0];
+  const bool ascending = spec.SortDirection == ImGuiSortDirection_Ascending;
+  const bool changed = specs->SpecsDirty || spec.ColumnUserID != sortColumn ||
+                       ascending != sortAscending;
+  if (changed)
+  {
+    sortColumn = spec.ColumnUserID;
+    sortAscending = ascending;
+  }
+  specs->SpecsDirty = false;
+  return changed;
+}
+
+/** The cells of one club row after its name. */
+void renderClubCells(const auto& club, bool compact, bool showExpectation,
+                     const Theme::Palette& palette)
+{
+  ImGui::TableNextColumn();
+  reputationStars(club.reputation);
+  if (!compact)
+  {
+    ImGui::TableNextColumn();
+    UI::textRight(club.stadium_text.c_str());
+  }
+  ImGui::TableNextColumn();
+  UI::ratingChip(static_cast<double>(club.average_overall));
+  if (showExpectation)
+  {
+    ImGui::TableNextColumn();
+    ImGui::TextUnformatted(LOC(club.objective_key));
+  }
+  ImGui::TableNextColumn();
+  ImGui::TextColored(
+      difficultyColor(club.difficulty), "%s",
+      LOC(DIFFICULTY_KEYS[static_cast<size_t>(club.difficulty)]));
+  if (!compact)
+  {
+    ImGui::TableNextColumn();
+    UI::textRightColored(club.balance < 0 ? palette.negative : palette.text,
+                         club.balance_text.c_str());
+  }
+}
+
+/** Fills code and colours of @p summary; returns the stadium name, if any. */
+std::string applyClubColours(auto& summary, const ClubIdentity* identity,
+                             TeamID teamId)
+{
+  if (identity == nullptr)
+  {
+    const KitColors kit = chooseMatchKits(teamId, 0).home;
+    summary.primary = toRgb(kit.shirt);
+    summary.secondary = toRgb(kit.trim);
+    return {};
+  }
+  summary.code = identity->short_name;
+  summary.primary = identity->primary_colour;
+  summary.secondary = identity->secondary_colour;
+  summary.nickname = identity->nickname;
+  if (identity->founded > 0)
+    summary.founded = std::to_string(identity->founded);
+  return identity->stadium_name;
+}
+
+int difficultyFor(float percentile)
+{
+  if (percentile < 0.25f) return 0;
+  if (percentile < 0.6f) return 1;
+  if (percentile < 0.85f) return 2;
+  return 3;
+}
+
+int compareClubs(ClubColumn column, const auto& a, const auto& b)
+{
+  using enum ClubColumn;
+  switch (column)
+  {
+    case NAME:
+      return a.name.compare(b.name);
+    case REPUTATION:
+      return UI::compare(a.reputation, b.reputation);
+    case STADIUM:
+      return UI::compare(a.stadium, b.stadium);
+    case AVERAGE:
+      return UI::compare(a.average_overall, b.average_overall);
+    case EXPECTATION:
+      return UI::compare(a.expected_position, b.expected_position);
+    case DIFFICULTY:
+      return UI::compare(a.difficulty, b.difficulty);
+    case BALANCE:
+      return UI::compare(a.balance, b.balance);
+  }
+  return 0;
+}
 }  // namespace
 
 TeamSelectionScene::TeamSelectionScene(GUIView* parent) : GUIScene(parent) {}
@@ -283,29 +456,9 @@ void TeamSelectionScene::renderLeagueList(float width, float height)
     {
       if (ImGui::InvisibleButton("##expand", ImVec2(rowHeight, rowHeight)))
       {
-        if (expanded)
-          expanded_countries.erase(entry.root);
-        else
-          expanded_countries.insert(entry.root);
+        toggleMember(expanded_countries, entry.root, expanded);
       }
-      const ImVec2 min = ImGui::GetItemRectMin();
-      const ImVec2 center(min.x + rowHeight * 0.5f, min.y + rowHeight * 0.5f);
-      ImDrawList* drawList = ImGui::GetWindowDrawList();
-      if (ImGui::IsItemHovered())
-        drawList->AddRectFilled(min, ImGui::GetItemRectMax(),
-                                Theme::toU32(palette.raised),
-                                Theme::Space::XS * scale);
-      const ImU32 arrow = Theme::toU32(palette.muted);
-      if (expanded)
-        drawList->AddTriangleFilled(
-            ImVec2(center.x - arrowSize, center.y - arrowSize * 0.5f),
-            ImVec2(center.x + arrowSize, center.y - arrowSize * 0.5f),
-            ImVec2(center.x, center.y + arrowSize * 0.7f), arrow);
-      else
-        drawList->AddTriangleFilled(
-            ImVec2(center.x - arrowSize * 0.5f, center.y - arrowSize),
-            ImVec2(center.x - arrowSize * 0.5f, center.y + arrowSize),
-            ImVec2(center.x + arrowSize * 0.7f, center.y), arrow);
+      drawExpandArrow(expanded, rowHeight, arrowSize);
       ImGui::SameLine(0.0f, 0.0f);
     }
     const float indent = nameStart + static_cast<float>(entry.tier - 1) *
@@ -347,60 +500,15 @@ void TeamSelectionScene::renderClubTable(float height)
       ImGui::BeginTable("TeamsTable", columnCount, flags))
   {
     if (fill) ImGui::TableSetupScrollFreeze(0, 1);
-    ImGui::TableSetupColumn(LOC("MAIN_GAME_TEAM"),
-                            ImGuiTableColumnFlags_WidthStretch, 0.0f,
-                            std::to_underlying(ClubColumn::NAME));
-    // Explicit widths: the table is laid out correctly from its first frame.
-    const auto column = [](const char* label, ImGuiTableColumnFlags extra,
-                           float minimum, ClubColumn id)
-    {
-      ImGui::TableSetupColumn(
-          label, ImGuiTableColumnFlags_WidthFixed | extra,
-          std::max(ImGui::CalcTextSize(label).x + 20.0f * Theme::scale(),
-                   minimum * Theme::scale()),
-          std::to_underlying(id));
-    };
-    column(LOC("TEAM_SELECTION_REPUTATION"),
-           ImGuiTableColumnFlags_DefaultSort |
-               ImGuiTableColumnFlags_PreferSortDescending,
-           ImGui::GetTextLineHeight() * 5.0f / Theme::scale() + 14.0f,
-           ClubColumn::REPUTATION);
-    if (!compact)
-      column(LOC("TEAM_SELECTION_STADIUM"),
-             ImGuiTableColumnFlags_PreferSortDescending, 70.0f,
-             ClubColumn::STADIUM);
-    column(LOC("TEAM_SELECTION_AVERAGE_SHORT"),
-           ImGuiTableColumnFlags_PreferSortDescending, 50.0f,
-           ClubColumn::AVERAGE);
-    float objectiveWidth = 0.0f;
-    for (const ClubSummary& club : club_summaries)
-      objectiveWidth = std::max(objectiveWidth,
-                                ImGui::CalcTextSize(LOC(club.objective_key)).x);
-    if (showExpectation)
-      column(LOC("TEAM_SELECTION_EXPECTATION"), 0,
-             objectiveWidth / Theme::scale(), ClubColumn::EXPECTATION);
-    column(LOC("TEAM_SELECTION_DIFFICULTY"), 0, 90.0f, ClubColumn::DIFFICULTY);
-    if (!compact)
-      column(LOC("TEAM_SELECTION_BALANCE"),
-             ImGuiTableColumnFlags_PreferSortDescending, 70.0f,
-             ClubColumn::BALANCE);
+    setupClubColumns(club_summaries, compact, showExpectation);
     ImGui::TableHeadersRow();
-    if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
-        specs != nullptr && specs->SpecsCount > 0)
-    {
-      const ImGuiTableColumnSortSpecs& spec = specs->Specs[0];
-      if (const bool ascending =
-              spec.SortDirection == ImGuiSortDirection_Ascending;
-          specs->SpecsDirty || spec.ColumnUserID != sort_column ||
-          ascending != sort_ascending)
-      {
-        sort_column = spec.ColumnUserID;
-        sort_ascending = ascending;
-        sortClubs();
-      }
-      specs->SpecsDirty = false;
-    }
+    if (takeSortChange(sort_column, sort_ascending)) sortClubs();
 
+    const auto pickClub = [this](TeamID id)
+    {
+      selected_team_id = id;
+      if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) startCareer(id);
+    };
     for (const ClubSummary& club : club_summaries)
     {
       ImGui::TableNextRow(ImGuiTableRowFlags_None,
@@ -416,36 +524,9 @@ void TeamSelectionScene::renderClubTable(float height)
       if (ImGui::Selectable(club.name.c_str(), selected_team_id == club.id,
                             ImGuiSelectableFlags_SpanAllColumns |
                                 ImGuiSelectableFlags_AllowDoubleClick))
-      {
-        selected_team_id = club.id;
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-          startCareer(club.id);
-      }
+        pickClub(club.id);
       ImGui::PopID();
-      ImGui::TableNextColumn();
-      reputationStars(club.reputation);
-      if (!compact)
-      {
-        ImGui::TableNextColumn();
-        UI::textRight(club.stadium_text.c_str());
-      }
-      ImGui::TableNextColumn();
-      UI::ratingChip(static_cast<double>(club.average_overall));
-      if (showExpectation)
-      {
-        ImGui::TableNextColumn();
-        ImGui::TextUnformatted(LOC(club.objective_key));
-      }
-      ImGui::TableNextColumn();
-      ImGui::TextColored(
-          difficultyColor(club.difficulty), "%s",
-          LOC(DIFFICULTY_KEYS[static_cast<size_t>(club.difficulty)]));
-      if (!compact)
-      {
-        ImGui::TableNextColumn();
-        UI::textRightColored(club.balance < 0 ? palette.negative : palette.text,
-                             club.balance_text.c_str());
-      }
+      renderClubCells(club, compact, showExpectation, palette);
     }
     ImGui::EndTable();
   }
@@ -635,28 +716,13 @@ void TeamSelectionScene::loadAvailableTeams()
   {
     const Team& team = teamRef.get();
     ClubSummary summary;
-    std::string venue;
     summary.id = team.getId();
     summary.name = team.getName();
     summary.reputation = team.getReputation();
     summary.stadium = team.getStadiumCapacity();
     summary.balance = team.getFinances().getBalance();
-    if (const ClubIdentity* identity = controller.getClubIdentity(team.getId()))
-    {
-      summary.code = identity->short_name;
-      summary.primary = identity->primary_colour;
-      summary.secondary = identity->secondary_colour;
-      summary.nickname = identity->nickname;
-      if (identity->founded > 0)
-        summary.founded = std::to_string(identity->founded);
-      venue = identity->stadium_name;
-    }
-    else
-    {
-      const KitColors kit = chooseMatchKits(team.getId(), 0).home;
-      summary.primary = toRgb(kit.shirt);
-      summary.secondary = toRgb(kit.trim);
-    }
+    const std::string venue = applyClubColours(
+        summary, controller.getClubIdentity(team.getId()), team.getId());
     std::vector<std::pair<std::string, float>> players;
     double total = 0.0;
     for (const auto& playerRef : controller.getPlayersForTeam(team.getId()))
@@ -719,14 +785,7 @@ void TeamSelectionScene::loadAvailableTeams()
     const float percentile =
         size > 1 ? static_cast<float>(rank) / static_cast<float>(size - 1)
                  : 0.0f;
-    int difficulty = 3;
-    if (percentile < 0.25f)
-      difficulty = 0;
-    else if (percentile < 0.6f)
-      difficulty = 1;
-    else if (percentile < 0.85f)
-      difficulty = 2;
-    club_summaries[order[rank]].difficulty = difficulty;
+    club_summaries[order[rank]].difficulty = difficultyFor(percentile);
   }
 
   if (sort_column == 0)
@@ -741,37 +800,12 @@ void TeamSelectionScene::loadAvailableTeams()
 
 void TeamSelectionScene::sortClubs()
 {
-  using enum ClubColumn;
   const auto column = static_cast<ClubColumn>(sort_column);
   std::ranges::stable_sort(
       club_summaries,
       [this, column](const ClubSummary& a, const ClubSummary& b)
       {
-        int comparison = 0;
-        switch (column)
-        {
-          case NAME:
-            comparison = a.name.compare(b.name);
-            break;
-          case REPUTATION:
-            comparison = UI::compare(a.reputation, b.reputation);
-            break;
-          case STADIUM:
-            comparison = UI::compare(a.stadium, b.stadium);
-            break;
-          case AVERAGE:
-            comparison = UI::compare(a.average_overall, b.average_overall);
-            break;
-          case EXPECTATION:
-            comparison = UI::compare(a.expected_position, b.expected_position);
-            break;
-          case DIFFICULTY:
-            comparison = UI::compare(a.difficulty, b.difficulty);
-            break;
-          case BALANCE:
-            comparison = UI::compare(a.balance, b.balance);
-            break;
-        }
+        int comparison = compareClubs(column, a, b);
         if (comparison == 0) comparison = a.name.compare(b.name);
         return sort_ascending ? comparison < 0 : comparison > 0;
       });

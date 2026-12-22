@@ -40,8 +40,9 @@ struct Palette
   std::array<int, 3> texture; /*!< Straight, wavy, coiled. */
 };
 
-constexpr std::array<Palette, static_cast<std::size_t>(Look::COUNT)> PALETTES =
-    {{
+constexpr std::array<Palette,
+                     static_cast<std::size_t>(std::to_underlying(Look::COUNT))>
+    PALETTES = {{
         // Northern Europe
         {{5, 20, 25, 22, 22, 6}, {5, 15, 12, 15, 40, 13}, {65, 32, 3}},
         // Southern Europe
@@ -238,8 +239,8 @@ Spec generate(std::uint64_t world_seed, PlayerID player_id,
         world_seed, RngDomain::Faces, FACE_SALT | player_id,
         std::to_underlying(trait)));
   };
-  const Palette& palette =
-      PALETTES[static_cast<std::size_t>(lookFor(nationality))];
+  const Palette& palette = PALETTES[static_cast<std::size_t>(
+      std::to_underlying(lookFor(nationality)))];
   const auto years = static_cast<float>(age);
 
   Spec spec;
@@ -254,11 +255,13 @@ Spec generate(std::uint64_t world_seed, PlayerID player_id,
         count - 1);
   };
   spec.style = static_cast<HairStyle>(
-      scaled(Trait::Style, static_cast<std::size_t>(HairStyle::COUNT)));
+      scaled(Trait::Style,
+             static_cast<std::size_t>(std::to_underlying(HairStyle::COUNT))));
   // Teenagers are mostly clean shaven.
   if (age >= 20)
     spec.beard = static_cast<Beard>(
-        scaled(Trait::Beard, static_cast<std::size_t>(Beard::COUNT)));
+        scaled(Trait::Beard,
+               static_cast<std::size_t>(std::to_underlying(Beard::COUNT))));
 
   spec.head_width = roll(Trait::HeadWidth);
   spec.jaw = roll(Trait::Jaw);

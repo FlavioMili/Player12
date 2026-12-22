@@ -26,6 +26,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "model/match_tuning.h"
 #include "model/tactics.h"
@@ -128,7 +129,7 @@ enum class StrikeKnob : std::uint8_t
   COUNT
 };
 inline constexpr std::size_t STRIKE_KNOB_COUNT =
-    static_cast<std::size_t>(StrikeKnob::COUNT);
+    static_cast<std::size_t>(std::to_underlying(StrikeKnob::COUNT));
 
 /** A knob's name, group and sensible range (the same for every kind). */
 struct StrikeKnobInfo
@@ -415,115 +416,116 @@ inline constexpr std::array<StrikeKnobInfo, STRIKE_KNOB_COUNT> STRIKE_KNOBS{{
 
 inline const StrikeKnobInfo& strikeKnobInfo(StrikeKnob knob)
 {
-  return STRIKE_KNOBS[static_cast<std::size_t>(knob)];
+  return STRIKE_KNOBS[static_cast<std::size_t>(std::to_underlying(knob))];
 }
 
 /** A knob's default from a kind's profile in MatchTuning::Strike. */
 template <typename P>
 constexpr float strikeProfileDefault(StrikeKnob knob)
 {
+  using enum StrikeKnob;
   switch (knob)
   {
-    case StrikeKnob::PACE_CHANGE_WEIGHT:
+    case PACE_CHANGE_WEIGHT:
       return P::PACE_CHANGE;
-    case StrikeKnob::TURN_ANGLE:
+    case TURN_ANGLE:
       return P::TURN_ANGLE;
-    case StrikeKnob::TURN_PACE_REFERENCE:
+    case TURN_PACE_REFERENCE:
       return P::TURN_PACE_REFERENCE;
     // The turn in steepness weighs as the turn seen from above, to start.
-    case StrikeKnob::VERTICAL_TURN_ANGLE:
+    case VERTICAL_TURN_ANGLE:
       return P::TURN_ANGLE;
-    case StrikeKnob::INCOMING_PACE_ANGLE:
-    case StrikeKnob::INCOMING_PACE_WEIGHT:
+    case INCOMING_PACE_ANGLE:
+    case INCOMING_PACE_WEIGHT:
       return P::INCOMING_PACE;
-    case StrikeKnob::OWN_SPEED_ANGLE:
-    case StrikeKnob::OWN_SPEED_WEIGHT:
+    case OWN_SPEED_ANGLE:
+    case OWN_SPEED_WEIGHT:
       return P::OWN_SPEED;
-    case StrikeKnob::STRETCH_ANGLE:
-    case StrikeKnob::STRETCH_WEIGHT:
+    case STRETCH_ANGLE:
+    case STRETCH_WEIGHT:
       return P::STRETCH;
-    case StrikeKnob::WEAK_FOOT_ANGLE:
-    case StrikeKnob::WEAK_FOOT_WEIGHT:
+    case WEAK_FOOT_ANGLE:
+    case WEAK_FOOT_WEIGHT:
       return P::WEAKER_FOOT;
-    case StrikeKnob::OFF_GROUND_ANGLE:
-    case StrikeKnob::OFF_GROUND_WEIGHT:
+    case OFF_GROUND_ANGLE:
+    case OFF_GROUND_WEIGHT:
       return P::OFF_GROUND;
-    case StrikeKnob::PRESSURE_ANGLE:
-    case StrikeKnob::PRESSURE_WEIGHT:
+    case PRESSURE_ANGLE:
+    case PRESSURE_WEIGHT:
       return P::PRESSURE;
     // The approach angle (where it comes from against his facing), as the
     // first touch weighs it, for passes and shots.
-    case StrikeKnob::APPROACH_ANGLE:
+    case APPROACH_ANGLE:
       return P::APPROACH_ANGLE;
-    case StrikeKnob::APPROACH_WEIGHT:
+    case APPROACH_WEIGHT:
       return P::APPROACH_WEIGHT;
     // Spin: in the model, nothing set yet (it comes off as asked).
-    case StrikeKnob::SPIN_ASKED_ANGLE:
-    case StrikeKnob::SPIN_ASKED_WEIGHT:
-    case StrikeKnob::SPIN_ASKED_SPIN:
-    case StrikeKnob::SPIN_FAIL_BASE:
-    case StrikeKnob::SPIN_FAIL_RANGE:
-    case StrikeKnob::SPIN_MISS_BASE:
-    case StrikeKnob::SPIN_MISS_RANGE:
-    case StrikeKnob::SPIN_JITTER:
+    case SPIN_ASKED_ANGLE:
+    case SPIN_ASKED_WEIGHT:
+    case SPIN_ASKED_SPIN:
+    case SPIN_FAIL_BASE:
+    case SPIN_FAIL_RANGE:
+    case SPIN_MISS_BASE:
+    case SPIN_MISS_RANGE:
+    case SPIN_JITTER:
       return 0.0F;
-    case StrikeKnob::UNDER_SPIN_SHARE:
+    case UNDER_SPIN_SHARE:
       return 1.0F;
-    case StrikeKnob::REFERENCE_SPEED:
+    case REFERENCE_SPEED:
       return P::REFERENCE_SPEED;
-    case StrikeKnob::PRESSURE_RADIUS:
+    case PRESSURE_RADIUS:
       return P::PRESSURE_RADIUS_METRES;
-    case StrikeKnob::SKILL_REDUCTION:
+    case SKILL_REDUCTION:
       return P::SKILL_REDUCTION;
-    case StrikeKnob::ANGLE_FAIL_BASE:
+    case ANGLE_FAIL_BASE:
       return P::ANGLE_FAIL_BASE;
-    case StrikeKnob::ANGLE_FAIL_RANGE:
+    case ANGLE_FAIL_RANGE:
       return P::ANGLE_FAIL_RANGE;
-    case StrikeKnob::WEIGHT_FAIL_BASE:
+    case WEIGHT_FAIL_BASE:
       return P::WEIGHT_FAIL_BASE;
-    case StrikeKnob::WEIGHT_FAIL_RANGE:
+    case WEIGHT_FAIL_RANGE:
       return P::WEIGHT_FAIL_RANGE;
-    case StrikeKnob::ANGLE_MISS_BASE:
+    case ANGLE_MISS_BASE:
       return P::ANGLE_MISS_BASE;
-    case StrikeKnob::ANGLE_MISS_RANGE:
+    case ANGLE_MISS_RANGE:
       return P::ANGLE_MISS_RANGE;
-    case StrikeKnob::ANGLE_MISS_ABSOLUTE_BASE:
+    case ANGLE_MISS_ABSOLUTE_BASE:
       return P::ANGLE_MISS_ABSOLUTE_BASE;
-    case StrikeKnob::ANGLE_MISS_ABSOLUTE_RANGE:
+    case ANGLE_MISS_ABSOLUTE_RANGE:
       return P::ANGLE_MISS_ABSOLUTE_RANGE;
-    case StrikeKnob::WEIGHT_MISS_BASE:
+    case WEIGHT_MISS_BASE:
       return P::WEIGHT_MISS_BASE;
-    case StrikeKnob::WEIGHT_MISS_RANGE:
+    case WEIGHT_MISS_RANGE:
       return P::WEIGHT_MISS_RANGE;
-    case StrikeKnob::UNDER_TURN_SHARE:
+    case UNDER_TURN_SHARE:
       return P::UNDER_TURN_SHARE;
-    case StrikeKnob::HEAVY_SHARE:
+    case HEAVY_SHARE:
       return P::HEAVY_SHARE;
-    case StrikeKnob::ANGLE_JITTER:
+    case ANGLE_JITTER:
       return P::ANGLE_JITTER;
-    case StrikeKnob::WEIGHT_JITTER:
+    case WEIGHT_JITTER:
       return P::WEIGHT_JITTER;
-    case StrikeKnob::VERTICAL_SHARE:
+    case VERTICAL_SHARE:
       return P::VERTICAL_SHARE;
-    case StrikeKnob::UP_SHARE:
+    case UP_SHARE:
       return P::UP_SHARE;
-    case StrikeKnob::ELEVATION_JITTER:
+    case ELEVATION_JITTER:
       return P::ELEVATION_JITTER;
-    case StrikeKnob::POWER_ASKED_ANGLE:
+    case POWER_ASKED_ANGLE:
       return P::POWER_ASKED_ANGLE;
-    case StrikeKnob::POWER_ASKED_WEIGHT:
+    case POWER_ASKED_WEIGHT:
       return P::POWER_ASKED_WEIGHT;
-    case StrikeKnob::POWER_COMFORT_SHARE:
+    case POWER_COMFORT_SHARE:
       return P::POWER_COMFORT_SHARE;
-    case StrikeKnob::JITTER_DIFFICULTY_SHARE:
+    case JITTER_DIFFICULTY_SHARE:
       return P::JITTER_DIFFICULTY_SHARE;
-    case StrikeKnob::POWER_INWARD_SQUARE:
+    case POWER_INWARD_SQUARE:
       return P::POWER_INWARD_SQUARE;
-    case StrikeKnob::POWER_OUTWARD_SQUARE:
+    case POWER_OUTWARD_SQUARE:
       return P::POWER_OUTWARD_SQUARE;
-    case StrikeKnob::POWER_BEHIND:
+    case POWER_BEHIND:
       return P::POWER_BEHIND;
-    case StrikeKnob::COUNT:
+    case COUNT:
       break;
   }
   return 0.0F;
@@ -533,33 +535,34 @@ constexpr float strikeProfileDefault(StrikeKnob knob)
 constexpr float strikeKnobDefault(StrikeKind kind, StrikeKnob knob)
 {
   using S = MatchTuning::Strike;
+  using enum StrikeKind;
   switch (kind)
   {
-    case StrikeKind::GROUND_PASS:
+    case GROUND_PASS:
       return strikeProfileDefault<S::GroundPass>(knob);
-    case StrikeKind::LOFTED_PASS:
+    case LOFTED_PASS:
       return strikeProfileDefault<S::Lofted>(knob);
-    case StrikeKind::CROSS:
+    case CROSS:
       return strikeProfileDefault<S::Cross>(knob);
-    case StrikeKind::SHOT:
+    case SHOT:
       return strikeProfileDefault<S::Shot>(knob);
-    case StrikeKind::HEADER:
+    case HEADER:
       return strikeProfileDefault<S::Header>(knob);
-    case StrikeKind::CLEARANCE:
+    case CLEARANCE:
       return strikeProfileDefault<S::Clearance>(knob);
-    case StrikeKind::THROW:
+    case THROW:
       return strikeProfileDefault<S::Throw>(knob);
-    case StrikeKind::DRIVEN_PASS:
+    case DRIVEN_PASS:
       return strikeProfileDefault<S::DrivenPass>(knob);
-    case StrikeKind::CHIP:
+    case CHIP:
       return strikeProfileDefault<S::Chip>(knob);
-    case StrikeKind::PLACED_SHOT:
+    case PLACED_SHOT:
       return strikeProfileDefault<S::PlacedShot>(knob);
-    case StrikeKind::CURLED_SHOT:
+    case CURLED_SHOT:
       return strikeProfileDefault<S::CurledShot>(knob);
-    case StrikeKind::CHIP_SHOT:
+    case CHIP_SHOT:
       return strikeProfileDefault<S::ChipShot>(knob);
-    case StrikeKind::TOE_POKE:
+    case TOE_POKE:
       return strikeProfileDefault<S::ToePoke>(knob);
   }
   return 0.0F;
@@ -568,7 +571,8 @@ constexpr float strikeKnobDefault(StrikeKind kind, StrikeKnob knob)
 /** A knob's full name: "<kind>: <name>". */
 inline std::string strikeKnobName(StrikeKind kind, StrikeKnob knob)
 {
-  return std::string(STRIKE_KIND_NAMES[static_cast<std::size_t>(kind)]) + ": " +
+  const auto index = static_cast<std::size_t>(std::to_underlying(kind));
+  return std::string(STRIKE_KIND_NAMES[index]) + ": " +
          std::string(strikeKnobInfo(knob).name);
 }
 
@@ -593,13 +597,13 @@ struct StrikeKnobs
 
   float at(StrikeKind kind, StrikeKnob knob) const
   {
-    return values[static_cast<std::size_t>(kind)]
-                 [static_cast<std::size_t>(knob)];
+    return values[static_cast<std::size_t>(std::to_underlying(kind))]
+                 [static_cast<std::size_t>(std::to_underlying(knob))];
   }
   float& at(StrikeKind kind, StrikeKnob knob)
   {
-    return values[static_cast<std::size_t>(kind)]
-                 [static_cast<std::size_t>(knob)];
+    return values[static_cast<std::size_t>(std::to_underlying(kind))]
+                 [static_cast<std::size_t>(std::to_underlying(knob))];
   }
   /** The value behind a full name ("Ground pass: Angle fail base"), if it
    * names a knob. */

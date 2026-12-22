@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <format>
+#include <functional>
 #include <string>
 #include <unordered_set>
 
@@ -27,6 +29,16 @@ constexpr std::array<const char*, 9> STANDARD_STATS = {
     "Pace",        "Shooting", "Passing", "Dribbling",  "Defending",
     "Physicality", "Stamina",  "Vision",  "Goalkeeping"};
 constexpr int DEFAULT_STAT = 50;
+
+/** Lets string keys be looked up without building a std::string. */
+struct StringHash
+{
+  using is_transparent = void;
+  std::size_t operator()(std::string_view text) const noexcept
+  {
+    return std::hash<std::string_view>{}(text);
+  }
+};
 
 std::int64_t integer(const json& entity, const char* key)
 {
@@ -48,9 +60,11 @@ std::string uniqueName(const Document& document, Kind kind,
                        const std::string& base, int first = 2)
 {
   std::string name = base;
-  for (int n = first; hasName(document, kind, name); ++n)
+  int n = first;
+  while (hasName(document, kind, name))
   {
-    name = base + " (" + std::to_string(n) + ")";
+    name = std::format("{} ({})", base, n);
+    ++n;
   }
   return name;
 }
@@ -59,7 +73,7 @@ std::string uniqueName(const Document& document, Kind kind,
  * club uses; falls back to scanning AAA..ZZZ. */
 std::string uniqueShortName(const Document& document, const std::string& seed)
 {
-  std::unordered_set<std::string> used;
+  std::unordered_set<std::string, StringHash, std::equal_to<>> used;
   for (const json& club : document.section(Kind::Club))
   {
     std::string code = Json::text(club, "short_name");
@@ -84,15 +98,19 @@ std::string uniqueShortName(const Document& document, const std::string& seed)
     letters += 'X';
   }
   std::string code = letters.substr(0, 3);
-  for (std::size_t i = 3; used.contains(code) && i < letters.size(); ++i)
+  std::size_t i = 3;
+  while (used.contains(code) && i < letters.size())
   {
     code = {letters[0], letters[1], letters[i]};
+    ++i;
   }
-  for (int n = 0; used.contains(code) && n < 26 * 26 * 26; ++n)
+  int n = 0;
+  while (used.contains(code) && n < 26 * 26 * 26)
   {
     code = {static_cast<char>('A' + n / 676),
             static_cast<char>('A' + (n / 26) % 26),
             static_cast<char>('A' + n % 26)};
+    ++n;
   }
   return code;
 }
@@ -130,8 +148,7 @@ void clearReferences(Document& document, Kind kind, std::int64_t id,
                      result.countries);
       break;
     case Country:
-      clearReference(document.section(City), "country_id", id,
-                     result.cities);
+      clearReference(document.section(City), "country_id", id, result.cities);
       clearReference(document.section(League), "country_id", id,
                      result.leagues);
       break;
@@ -141,12 +158,10 @@ void clearReferences(Document& document, Kind kind, std::int64_t id,
     case League:
       clearReference(document.section(League), "parent_league", id,
                      result.leagues);
-      clearReference(document.section(Club), "league_id", id,
-                     result.clubs);
+      clearReference(document.section(Club), "league_id", id, result.clubs);
       break;
     case Club:
-      clearReference(document.section(Player), "team_id", id,
-                     result.players);
+      clearReference(document.section(Player), "team_id", id, result.players);
       break;
     case Travel:
     case Player:
@@ -240,32 +255,33 @@ std::int64_t create(Document& document, Kind kind,
     return -1;
   }
   json entity = {{"id", *fresh}};
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
+    case Language:
       entity["name"] = uniqueName(document, kind, "New language");
       break;
-    case Kind::Confederation:
+    case Confederation:
       entity["name"] = uniqueName(document, kind, "New confederation");
       break;
-    case Kind::Region:
+    case Region:
       entity["name"] = uniqueName(document, kind, "New region");
       break;
-    case Kind::Country:
+    case Country:
       entity["name"] = uniqueName(document, kind, "New country");
       entity["demonym"] = "English";
       entity["language"] = "English";
       entity["reputation"] = DEFAULT_STAT;
       entity["economy"] = DEFAULT_STAT;
       break;
-    case Kind::City:
+    case City:
       entity["name"] = uniqueName(document, kind, "New city");
       if (parent_id != 0)
       {
         entity["country_id"] = parent_id;
       }
       break;
-    case Kind::League:
+    case League:
       entity["name"] = uniqueName(document, kind, "New league");
       if (parent_id != 0)
       {
@@ -273,7 +289,7 @@ std::int64_t create(Document& document, Kind kind,
       }
       entity["tiebreak"] = "goal_difference";
       break;
-    case Kind::Club:
+    case Club:
     {
       const std::string name = uniqueName(document, kind, "New club");
       entity["name"] = name;
@@ -285,7 +301,7 @@ std::int64_t create(Document& document, Kind kind,
       entity["colours"] = {{"primary", "#C8102E"}, {"secondary", "#FFFFFF"}};
       break;
     }
-    case Kind::Player:
+    case Player:
     {
       entity["first_name"] = "New";
       entity["last_name"] = "Player";
@@ -304,8 +320,8 @@ std::int64_t create(Document& document, Kind kind,
       entity["stats"] = std::move(stats);
       break;
     }
-    case Kind::Travel:
-    case Kind::COUNT:
+    case Travel:
+    case COUNT:
       return -1;
   }
   document.add(kind, std::move(entity));
@@ -321,35 +337,36 @@ RemoveImpact impact(const Document& document, Kind kind, std::int64_t id)
                               { return integer(entity, key) == id; }));
   };
   RemoveImpact result;
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
+    case Language:
       result.countries = count(Kind::Country, "language");
       break;
-    case Kind::Confederation:
+    case Confederation:
       result.countries = count(Kind::Region, "confederation_id");
       break;
-    case Kind::Region:
+    case Region:
       result.countries = count(Kind::Country, "region_id");
       break;
-    case Kind::Country:
+    case Country:
       result.cities = count(Kind::City, "country_id");
       result.leagues = count(Kind::League, "country_id");
       break;
-    case Kind::City:
+    case City:
       result.clubs = count(Kind::Club, "city_id");
       result.travel = count(Kind::Travel, "from") + count(Kind::Travel, "to");
       break;
-    case Kind::League:
+    case League:
       result.leagues = count(Kind::League, "parent_league");
       result.clubs = count(Kind::Club, "league_id");
       break;
-    case Kind::Club:
+    case Club:
       result.players = count(Kind::Player, "team_id");
       break;
-    case Kind::Travel:
-    case Kind::Player:
-    case Kind::COUNT:
+    case Travel:
+    case Player:
+    case COUNT:
       break;
   }
   return result;

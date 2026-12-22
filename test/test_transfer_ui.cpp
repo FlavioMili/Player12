@@ -299,8 +299,7 @@ bool clickNegotiate(GUIView& view, std::uint32_t offer_id)
   ImGuiIO& io = ImGui::GetIO();
   std::vector<ImGuiWindow*> cards;
   for (ImGuiWindow* window : GImGui->Windows)
-    if (window->Active &&
-        std::string_view(window->Name).contains("/decision_"))
+    if (window->Active && std::string_view(window->Name).contains("/decision_"))
       cards.push_back(window);
   for (const ImGuiWindow* card : cards)
   {

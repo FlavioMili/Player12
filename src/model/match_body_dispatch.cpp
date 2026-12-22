@@ -127,23 +127,24 @@ SpeedBandInputs MatchEngine::speedBandInputs(const MatchPlayer& player) const
 MovementMode MatchEngine::movementModeAt(const MatchPlayer& player,
                                          float speed) const
 {
+  using enum MovementMode;
   // Read once: each band starts at the top of the one below it.
   const SpeedBandInputs inputs = speedBandInputs(player);
   const SpeedBandTops tops =
       speedBandTops(inputs.transition, inputs.critical, inputs.top);
   if (speed > tops.run)
   {
-    return MovementMode::SPRINT;
+    return SPRINT;
   }
   if (speed > tops.jog)
   {
-    return MovementMode::RUN;
+    return RUN;
   }
   if (speed > tops.walk)
   {
-    return MovementMode::JOG;
+    return JOG;
   }
-  return MovementMode::WALK;
+  return WALK;
 }
 
 float MatchEngine::currentTopSpeed(const MatchPlayer& player) const

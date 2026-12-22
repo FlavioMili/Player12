@@ -99,6 +99,42 @@ struct TieOption
   int offset = 0;
 };
 
+/** How much a match @p near days from a tie disturbs its rest. */
+int clashCost(const Match& match, int near)
+{
+  if (near == 0) return 10;
+  if (near < 0 &&
+      -near < SeasonCalendar::restDays(match.getMatchType(), MatchType::CUP))
+    return 1;
+  if (near > 0 &&
+      near < SeasonCalendar::restDays(MatchType::CUP, match.getMatchType()))
+    return 1;
+  return 0;
+}
+
+/** Fixtures of both clubs too close to a tie played on @p day. */
+int tieClashes(const Calendar& calendar, const GameDateValue& day,
+               TeamID home_id, TeamID away_id)
+{
+  int clashes = 0;
+  for (int near = -SeasonCalendar::MIN_REST_BEFORE_TIE;
+       near <= SeasonCalendar::MIN_REST_BEFORE_TIE; ++near)
+  {
+    for (const Match& match :
+         calendar.getMatchesForDate(SeasonCalendar::addDays(day, near)))
+    {
+      if (const bool involved = match.getHomeTeamId() == home_id ||
+                                match.getAwayTeamId() == home_id ||
+                                match.getHomeTeamId() == away_id ||
+                                match.getAwayTeamId() == away_id;
+          !involved)
+        continue;
+      clashes += clashCost(match, near);
+    }
+  }
+  return clashes;
+}
+
 /**
  * Days of a tie of a midweek round (@p date is its Wednesday): Tuesday,
  * Wednesday or Thursday, so a round is spread over the three days. Weekend
@@ -118,29 +154,8 @@ std::vector<TieOption> tieOptions(const Calendar& calendar, TeamID home_id,
     if (offset != 0 && (!(after < day) || SeasonCalendar::isBlackout(day) ||
                         SeasonCalendar::isContinentalWeek(day)))
       continue;
-    TieOption option{day, 0, offset};
-    for (int near = -SeasonCalendar::MIN_REST_BEFORE_TIE;
-         near <= SeasonCalendar::MIN_REST_BEFORE_TIE; ++near)
-    {
-      for (const Match& match :
-           calendar.getMatchesForDate(SeasonCalendar::addDays(day, near)))
-      {
-        if (const bool involved = match.getHomeTeamId() == home_id ||
-                                  match.getAwayTeamId() == home_id ||
-                                  match.getHomeTeamId() == away_id ||
-                                  match.getAwayTeamId() == away_id;
-            !involved)
-          continue;
-        if (near == 0)
-          option.clashes += 10;
-        else if (near < 0 && -near < SeasonCalendar::restDays(
-                                         match.getMatchType(), MatchType::CUP))
-          ++option.clashes;
-        else if (near > 0 && near < SeasonCalendar::restDays(
-                                        MatchType::CUP, match.getMatchType()))
-          ++option.clashes;
-      }
-    }
+    const TieOption option{day, tieClashes(calendar, day, home_id, away_id),
+                           offset};
     options.push_back(option);
   }
   if (options.empty()) options.push_back({date, 0, 0});
@@ -228,15 +243,27 @@ uint32_t Competitions::mixSeed(uint32_t a, uint32_t b, uint32_t c)
 
 // ---------------- Pyramid ----------------
 
+namespace
+{
+/** Parent of a league, when both exist. */
+std::optional<LeagueID> parentLeague(const GameData& gamedata,
+                                     LeagueID league_id)
+{
+  const auto league = gamedata.getLeague(league_id);
+  if (!league) return std::nullopt;
+  const auto parent = league->get().getParentLeagueID();
+  if (!parent || !gamedata.getLeague(*parent)) return std::nullopt;
+  return *parent;
+}
+}  // namespace
+
 LeagueID Competitions::rootLeague(const GameData& gamedata, LeagueID league_id)
 {
   LeagueID current = league_id;
   for (int depth = 0; depth < MAX_PYRAMID_DEPTH; ++depth)
   {
-    const auto league = gamedata.getLeague(current);
-    if (!league) break;
-    const auto parent = league->get().getParentLeagueID();
-    if (!parent || !gamedata.getLeague(*parent)) break;
+    const std::optional<LeagueID> parent = parentLeague(gamedata, current);
+    if (!parent) break;
     current = *parent;
   }
   return current;
@@ -248,10 +275,8 @@ uint8_t Competitions::leagueTier(const GameData& gamedata, LeagueID league_id)
   LeagueID current = league_id;
   for (int depth = 0; depth < MAX_PYRAMID_DEPTH; ++depth)
   {
-    const auto league = gamedata.getLeague(current);
-    if (!league) break;
-    const auto parent = league->get().getParentLeagueID();
-    if (!parent || !gamedata.getLeague(*parent)) break;
+    const std::optional<LeagueID> parent = parentLeague(gamedata, current);
+    if (!parent) break;
     current = *parent;
     ++tier;
   }
@@ -434,10 +459,9 @@ void Competitions::scheduleCupFirstRounds(Calendar& calendar,
     const size_t first_round_ties = entrant_count - (size_t{1} << (rounds - 1));
     std::mt19937 rng(mixSeed(season_year, root, CUP_DRAW_SALT));
     std::vector<TeamID> participants;
-    for (auto league = leagues.rbegin();
-         league != leagues.rend() && participants.size() < first_round_ties * 2;
-         ++league)
+    for (auto league = leagues.rbegin(); league != leagues.rend(); ++league)
     {
+      if (participants.size() >= first_round_ties * 2) break;
       std::vector<TeamID> teams =
           gamedata.getLeagues().at(*league).getTeamIDs();
       std::ranges::sort(teams);
@@ -548,18 +572,25 @@ Competitions::ShootoutResult Competitions::simulateShootout(
   };
   int home = 0;
   int away = 0;
-  for (size_t kick = 0; kick < PENALTY_ROUNDS; ++kick)
+  // The first five kicks each, until one side can no longer catch up.
+  const auto regulation = [&]
   {
-    const auto left = static_cast<int>(PENALTY_ROUNDS - kick);
-    if (roll(rng) < chance(home_takers, kick)) ++home;
-    if (home > away + left || away > home + left - 1) break;
-    if (roll(rng) < chance(away_takers, kick)) ++away;
-    if (home > away + left - 1 || away > home + left - 1) break;
-  }
-  for (size_t kick = PENALTY_ROUNDS; home == away; ++kick)
+    for (size_t kick = 0; kick < PENALTY_ROUNDS; ++kick)
+    {
+      const auto left = static_cast<int>(PENALTY_ROUNDS - kick);
+      if (roll(rng) < chance(home_takers, kick)) ++home;
+      if (home > away + left || away > home + left - 1) return;
+      if (roll(rng) < chance(away_takers, kick)) ++away;
+      if (home > away + left - 1 || away > home + left - 1) return;
+    }
+  };
+  regulation();
+  size_t sudden = PENALTY_ROUNDS;
+  while (home == away)
   {
-    if (roll(rng) < chance(home_takers, kick)) ++home;
-    if (roll(rng) < chance(away_takers, kick)) ++away;
+    if (roll(rng) < chance(home_takers, sudden)) ++home;
+    if (roll(rng) < chance(away_takers, sudden)) ++away;
+    ++sudden;
   }
   return {static_cast<uint8_t>(home), static_cast<uint8_t>(away)};
 }
@@ -628,8 +659,9 @@ std::vector<Competitions::LeagueMovement> Competitions::computeLeagueMovements(
       const size_t slots =
           std::min({PROMOTION_SLOTS, child_table.size() / 4,
                     parent_table.size() / (4 * children.size())});
-      for (size_t i = 0; i < slots && relegation_index > 0; ++i)
+      for (size_t i = 0; i < slots; ++i)
       {
+        if (relegation_index == 0) break;
         movements.push_back({child_table[i].team_id, child_id, parent_id});
         --relegation_index;
         movements.push_back(

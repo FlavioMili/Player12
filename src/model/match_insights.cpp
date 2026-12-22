@@ -121,6 +121,158 @@ const char* flankKey(std::size_t flank)
 {
   return flank == 0 ? "@SUM_FLANK_LEFT" : "@SUM_FLANK_RIGHT";
 }
+
+bool readCells(Reader& in, DetailPlayer& line, std::size_t filled)
+{
+  std::size_t cell = 0;
+  for (std::size_t index = 0; index < filled; ++index)
+  {
+    std::size_t gap = 0;
+    std::uint8_t value = 0;
+    if (!in.small(gap, T::CELLS) || !in.byte(value)) return false;
+    cell += gap;
+    if (cell >= T::CELLS) return false;
+    line.cells[cell] = value;
+  }
+  return true;
+}
+
+bool readPlayer(Reader& in, DetailPlayer& line)
+{
+  std::uint8_t home = 0;
+  std::uint8_t x = 0;
+  std::uint8_t y = 0;
+  std::uint64_t xa = 0;
+  std::size_t filled = 0;
+  if (!in.small(line.player, 0xFFFF'FFFFULL) || !in.byte(home) ||
+      !in.small(line.touches, 0xFFFF) || !in.byte(x) || !in.byte(y) ||
+      !in.small(line.progressive_passes, 0xFFFF) ||
+      !in.small(line.pressures, 0xFFFF) || !in.varint(xa) ||
+      !in.small(filled, T::CELLS))
+    return false;
+  line.home = home != 0;
+  line.avg_x = static_cast<float>(x) / POSITION_SCALE;
+  line.avg_y = static_cast<float>(y) / POSITION_SCALE;
+  line.expected_assists = static_cast<float>(xa) / XA_SCALE;
+  return readCells(in, line, filled);
+}
+
+bool readFinalThird(Reader& in, MatchDetail& detail)
+{
+  for (auto& side : detail.final_third)
+    for (std::uint8_t& value : side)
+      if (!in.byte(value)) return false;
+  return true;
+}
+
+bool readSubstitution(Reader& in, DetailSubstitution& change)
+{
+  std::uint8_t home = 0;
+  if (!in.byte(change.minute) || !in.byte(home) ||
+      !in.small(change.off, 0xFFFF'FFFFULL) ||
+      !in.small(change.on, 0xFFFF'FFFFULL))
+    return false;
+  change.home = home != 0;
+  return true;
+}
+
+// ---- Capture ---------------------------------------------------------------
+
+/** The tracked numbers of one player who took part. */
+void copyNumbers(const TrackedPlayer& numbers, DetailPlayer& line)
+{
+  line.touches = numbers.touch_count;
+  if (numbers.touch_count > 0)
+  {
+    const auto touches = static_cast<float>(numbers.touch_count);
+    line.avg_x = numbers.sum_x / touches;
+    line.avg_y = numbers.sum_y / touches;
+  }
+  line.progressive_passes = numbers.progressive_passes;
+  line.pressures = numbers.pressures;
+  line.expected_assists = numbers.expected_assists;
+  for (std::size_t cell = 0; cell < T::CELLS; ++cell)
+    line.cells[cell] = toByte(numbers.touches[cell]);
+}
+
+/** Completed passes between team-mates kept in the detail. */
+void addPassLinks(const MatchTracker& tracker,
+                  const std::vector<PlayerMatchStats>& stats,
+                  const std::array<std::uint8_t, T::MAX_PLAYERS>& index_of,
+                  std::size_t tracked, MatchDetail& detail)
+{
+  for (std::size_t from = 0; from < tracked; ++from)
+  {
+    if (index_of[from] == 0xFF) continue;
+    for (std::size_t to = 0; to < tracked; ++to)
+    {
+      const std::uint16_t count = tracker.passes(from, to);
+      if (count == 0 || index_of[to] == 0xFF || from == to ||
+          stats[from].isHomeTeam != stats[to].isHomeTeam)
+        continue;
+      detail.links.push_back({index_of[from], index_of[to], count});
+    }
+  }
+}
+
+// ---- Key moments -----------------------------------------------------------
+
+KeyMoment eventMoment(const MatchReportEvent& event)
+{
+  KeyMoment moment;
+  moment.minute = event.minute;
+  moment.added = event.added_minute;
+  moment.player = event.player;
+  moment.home = event.home;
+  using enum MatchEventKind;
+  using enum KeyMoment::Kind;
+  switch (event.kind)
+  {
+    case GOAL:
+      moment.kind = Goal;
+      moment.other = event.assist;
+      break;
+    case OWN_GOAL:
+      moment.kind = OwnGoal;
+      moment.home = !event.home;
+      break;
+    case YELLOW_CARD:
+      moment.kind = Yellow;
+      break;
+    case SECOND_YELLOW:
+      moment.kind = SecondYellow;
+      break;
+    case RED_CARD:
+      moment.kind = Red;
+      break;
+  }
+  return moment;
+}
+
+/** Gives a goal's shot to the nearest unlinked goal moment of its scorer. */
+void linkGoal(std::vector<KeyMoment>& moments, const ShotRecord& shot,
+              std::size_t index, int whole)
+{
+  KeyMoment* best = nullptr;
+  int gap = 3;
+  for (KeyMoment& moment : moments)
+  {
+    if (moment.kind != KeyMoment::Kind::Goal || moment.shot >= 0 ||
+        moment.player != shot.player)
+      continue;
+    const int distance = std::abs(static_cast<int>(moment.minute) - whole);
+    if (distance < gap)
+    {
+      gap = distance;
+      best = &moment;
+    }
+  }
+  if (best != nullptr)
+  {
+    best->shot = static_cast<int>(index);
+    best->xg = shot.xg;
+  }
+}
 }  // namespace
 
 // ---- MatchDetail -----------------------------------------------------------
@@ -134,10 +286,9 @@ std::optional<std::size_t> MatchDetail::indexOf(PlayerID player) const
 
 std::vector<std::uint8_t> MatchDetail::encode() const
 {
-  std::vector<std::uint8_t> out{DETAIL_VERSION,
-                                static_cast<std::uint8_t>(T::GRID_COLUMNS),
-                                static_cast<std::uint8_t>(T::GRID_ROWS),
-                                static_cast<std::uint8_t>(T::BUCKETS)};
+  std::vector out{DETAIL_VERSION, static_cast<std::uint8_t>(T::GRID_COLUMNS),
+                  static_cast<std::uint8_t>(T::GRID_ROWS),
+                  static_cast<std::uint8_t>(T::BUCKETS)};
   out.reserve(64 + players.size() * 48 + links.size() * 3);
   putVarint(out, players.size());
   for (const DetailPlayer& line : players)
@@ -203,33 +354,7 @@ std::optional<MatchDetail> MatchDetail::decode(
   if (!in.small(count, T::MAX_PLAYERS)) return std::nullopt;
   detail.players.resize(count);
   for (DetailPlayer& line : detail.players)
-  {
-    std::uint8_t home = 0;
-    std::uint8_t x = 0;
-    std::uint8_t y = 0;
-    std::uint64_t xa = 0;
-    std::size_t filled = 0;
-    if (!in.small(line.player, 0xFFFF'FFFFULL) || !in.byte(home) ||
-        !in.small(line.touches, 0xFFFF) || !in.byte(x) || !in.byte(y) ||
-        !in.small(line.progressive_passes, 0xFFFF) ||
-        !in.small(line.pressures, 0xFFFF) || !in.varint(xa) ||
-        !in.small(filled, T::CELLS))
-      return std::nullopt;
-    line.home = home != 0;
-    line.avg_x = static_cast<float>(x) / POSITION_SCALE;
-    line.avg_y = static_cast<float>(y) / POSITION_SCALE;
-    line.expected_assists = static_cast<float>(xa) / XA_SCALE;
-    std::size_t cell = 0;
-    for (std::size_t index = 0; index < filled; ++index)
-    {
-      std::size_t gap = 0;
-      std::uint8_t value = 0;
-      if (!in.small(gap, T::CELLS) || !in.byte(value)) return std::nullopt;
-      cell += gap;
-      if (cell >= T::CELLS) return std::nullopt;
-      line.cells[cell] = value;
-    }
-  }
+    if (!readPlayer(in, line)) return std::nullopt;
   std::size_t links = 0;
   if (!in.small(links, T::MAX_PLAYERS * T::MAX_PLAYERS)) return std::nullopt;
   detail.links.resize(links);
@@ -239,21 +364,12 @@ std::optional<MatchDetail> MatchDetail::decode(
         !in.small(link.count, 0xFFFF) || link.from >= count || link.to >= count)
       return std::nullopt;
   }
-  for (auto& side : detail.final_third)
-    for (std::uint8_t& value : side)
-      if (!in.byte(value)) return std::nullopt;
+  if (!readFinalThird(in, detail)) return std::nullopt;
   std::size_t changes = 0;
   if (!in.small(changes, 64)) return std::nullopt;
   detail.substitutions.resize(changes);
   for (DetailSubstitution& change : detail.substitutions)
-  {
-    std::uint8_t home = 0;
-    if (!in.byte(change.minute) || !in.byte(home) ||
-        !in.small(change.off, 0xFFFF'FFFFULL) ||
-        !in.small(change.on, 0xFFFF'FFFFULL))
-      return std::nullopt;
-    change.home = home != 0;
-  }
+    if (!readSubstitution(in, change)) return std::nullopt;
   if (!in.ok() || !in.done()) return std::nullopt;
   return detail;
 }
@@ -277,32 +393,9 @@ MatchDetail captureDetail(const MatchEngine& engine)
     DetailPlayer& line = detail.players.emplace_back();
     line.player = entry.playerId;
     line.home = entry.isHomeTeam;
-    if (numbers == nullptr) continue;
-    line.touches = numbers->touch_count;
-    if (numbers->touch_count > 0)
-    {
-      const auto touches = static_cast<float>(numbers->touch_count);
-      line.avg_x = numbers->sum_x / touches;
-      line.avg_y = numbers->sum_y / touches;
-    }
-    line.progressive_passes = numbers->progressive_passes;
-    line.pressures = numbers->pressures;
-    line.expected_assists = numbers->expected_assists;
-    for (std::size_t cell = 0; cell < T::CELLS; ++cell)
-      line.cells[cell] = toByte(numbers->touches[cell]);
+    if (numbers != nullptr) copyNumbers(*numbers, line);
   }
-  for (std::size_t from = 0; from < tracked; ++from)
-  {
-    if (index_of[from] == 0xFF) continue;
-    for (std::size_t to = 0; to < tracked; ++to)
-    {
-      const std::uint16_t count = tracker.passes(from, to);
-      if (count == 0 || index_of[to] == 0xFF || from == to ||
-          stats[from].isHomeTeam != stats[to].isHomeTeam)
-        continue;
-      detail.links.push_back({index_of[from], index_of[to], count});
-    }
-  }
+  addPassLinks(tracker, stats, index_of, tracked, detail);
   const auto& touches = tracker.finalThirdTouches();
   for (std::size_t side = 0; side < 2; ++side)
     for (std::size_t bucket = 0; bucket < T::BUCKETS; ++bucket)
@@ -338,36 +431,7 @@ std::vector<KeyMoment> keyMoments(const InsightInput& input)
   std::vector<KeyMoment> moments;
   if (input.report == nullptr) return moments;
   for (const MatchReportEvent& event : input.report->events)
-  {
-    KeyMoment moment;
-    moment.minute = event.minute;
-    moment.added = event.added_minute;
-    moment.player = event.player;
-    moment.home = event.home;
-    using enum MatchEventKind;
-    using enum KeyMoment::Kind;
-    switch (event.kind)
-    {
-      case GOAL:
-        moment.kind = Goal;
-        moment.other = event.assist;
-        break;
-      case OWN_GOAL:
-        moment.kind = OwnGoal;
-        moment.home = !event.home;
-        break;
-      case YELLOW_CARD:
-        moment.kind = Yellow;
-        break;
-      case SECOND_YELLOW:
-        moment.kind = SecondYellow;
-        break;
-      case RED_CARD:
-        moment.kind = Red;
-        break;
-    }
-    moments.push_back(moment);
-  }
+    moments.push_back(eventMoment(event));
   // Goals are linked to their shot; missed big chances and woodwork are
   // moments of their own.
   for (std::size_t index = 0; index < input.shots.size(); ++index)
@@ -377,25 +441,7 @@ std::vector<KeyMoment> keyMoments(const InsightInput& input)
     const int end = regulationEnd(shot.period);
     if (isGoal(shot))
     {
-      KeyMoment* best = nullptr;
-      int gap = 3;
-      for (KeyMoment& moment : moments)
-      {
-        if (moment.kind != KeyMoment::Kind::Goal || moment.shot >= 0 ||
-            moment.player != shot.player)
-          continue;
-        const int distance = std::abs(static_cast<int>(moment.minute) - whole);
-        if (distance < gap)
-        {
-          gap = distance;
-          best = &moment;
-        }
-      }
-      if (best != nullptr)
-      {
-        best->shot = static_cast<int>(index);
-        best->xg = shot.xg;
-      }
+      linkGoal(moments, shot, index, whole);
       continue;
     }
     const bool woodwork = shot.outcome == ShotOutcome::Woodwork;
@@ -502,69 +548,48 @@ std::optional<Spell> strongestSpell(const MatchDetail& detail, bool home,
   }
   return best;
 }
-}  // namespace
-
-std::vector<AnalysisLine> summariseMatch(const InsightInput& input)
+std::string nameOf(const InsightInput& input, PlayerID id)
 {
-  std::vector<AnalysisLine> lines;
-  if (input.report == nullptr) return lines;
-  const MatchReport& report = *input.report;
-  const bool home = input.managed_home;
-  const auto name = [&input](PlayerID id)
-  { return input.name_of ? input.name_of(id) : std::string(); };
+  return input.name_of ? input.name_of(id) : std::string();
+}
 
-  SideFacts own;
-  SideFacts opp;
-  own.goals = home ? report.home_goals : report.away_goals;
-  opp.goals = home ? report.away_goals : report.home_goals;
-  const TeamMatchStats& own_stats =
-      home ? report.home_stats : report.away_stats;
-  const TeamMatchStats& opp_stats =
-      home ? report.away_stats : report.home_stats;
-  own.xg = own_stats.expected_goals;
-  opp.xg = opp_stats.expected_goals;
-  own.saves = own_stats.saves;
-  for (const ShotRecord& shot : input.shots)
+void countShots(std::span<const ShotRecord> shots, bool home, SideFacts& own,
+                SideFacts& opp)
+{
+  for (const ShotRecord& shot : shots)
   {
     SideFacts& side = shot.home == home ? own : opp;
     ++side.shots;
     if (!isGoal(shot) && shot.xg >= I::BIG_CHANCE_XG) ++side.big_misses;
     if (isGoal(shot) && shot.set_piece) ++side.set_piece_goals;
   }
-  if (own.shots + opp.shots == 0 && own.xg + opp.xg <= 0.0f) return lines;
+}
 
-  // The verdict: result against the balance of chances.
+/** The verdict: result against the balance of chances. */
+const char* verdictKey(int own_goals, int opp_goals, float gap)
+{
+  if (own_goals > opp_goals)
+  {
+    if (gap >= I::CLEAR_XG_GAP) return "SUM_WIN_DESERVED";
+    if (gap <= -I::CLEAR_XG_GAP) return "SUM_WIN_AGAINST_RUN";
+    return "SUM_WIN_EVEN";
+  }
+  if (own_goals < opp_goals)
+  {
+    if (gap >= I::CLEAR_XG_GAP) return "SUM_LOSS_UNLUCKY";
+    if (gap <= -I::CLEAR_XG_GAP) return "SUM_LOSS_DESERVED";
+    return "SUM_LOSS_EVEN";
+  }
+  if (gap >= I::CLEAR_XG_GAP) return "SUM_DRAW_SHOULD_WIN";
+  if (gap <= -I::CLEAR_XG_GAP) return "SUM_DRAW_HELD";
+  return "SUM_DRAW_EVEN";
+}
+
+void addFinishing(std::vector<Candidate>& candidates, const SideFacts& own,
+                  const SideFacts& opp)
+{
   const std::string own_xg = oneDecimal(own.xg);
   const std::string opp_xg = oneDecimal(opp.xg);
-  const float gap = own.xg - opp.xg;
-  const char* verdict = nullptr;
-  if (own.goals > opp.goals)
-  {
-    if (gap >= I::CLEAR_XG_GAP)
-      verdict = "SUM_WIN_DESERVED";
-    else if (gap <= -I::CLEAR_XG_GAP)
-      verdict = "SUM_WIN_AGAINST_RUN";
-    else
-      verdict = "SUM_WIN_EVEN";
-  }
-  else if (own.goals < opp.goals)
-  {
-    if (gap >= I::CLEAR_XG_GAP)
-      verdict = "SUM_LOSS_UNLUCKY";
-    else if (gap <= -I::CLEAR_XG_GAP)
-      verdict = "SUM_LOSS_DESERVED";
-    else
-      verdict = "SUM_LOSS_EVEN";
-  }
-  else if (gap >= I::CLEAR_XG_GAP)
-    verdict = "SUM_DRAW_SHOULD_WIN";
-  else if (gap <= -I::CLEAR_XG_GAP)
-    verdict = "SUM_DRAW_HELD";
-  else
-    verdict = "SUM_DRAW_EVEN";
-  lines.push_back({verdict, {own_xg, opp_xg}});
-
-  std::vector<Candidate> candidates;
   if (const float own_finish = static_cast<float>(own.goals) - own.xg;
       own_finish <= -I::FINISHING_GAP)
     candidates.push_back({90,
@@ -583,7 +608,12 @@ std::vector<AnalysisLine> summariseMatch(const InsightInput& input)
         {75,
          {"SUM_OPP_WASTEFUL",
           {opp_xg, std::to_string(opp.goals), std::to_string(own.saves)}}});
+}
 
+/** Speculative shooting and goals from set pieces. */
+void addShotPatterns(std::vector<Candidate>& candidates, const SideFacts& own,
+                     const SideFacts& opp)
+{
   if (own.shots >= I::MIN_SHOTS_FOR_QUALITY &&
       own.xg / static_cast<float>(own.shots) < I::LOW_SHOT_QUALITY)
     candidates.push_back(
@@ -598,95 +628,156 @@ std::vector<AnalysisLine> summariseMatch(const InsightInput& input)
   if (opp.set_piece_goals > 0)
     candidates.push_back(
         {80, {"SUM_SET_PIECE_AGAINST", {std::to_string(opp.set_piece_goals)}}});
+}
+
+void addOverload(std::vector<Candidate>& candidates, const InsightInput& input,
+                 bool home)
+{
+  const MatchDetail& detail = *input.detail;
+  // Where the opponent's attacks came from: their left is our right.
+  const std::array<int, 3> theirs = finalThirdByFlank(detail, !home);
+  if (const int their_total = theirs[0] + theirs[1] + theirs[2];
+      their_total >= I::MIN_FLANK_TOUCHES)
+  {
+    const std::size_t flank = theirs[0] >= theirs[2] ? 0 : 2;
+    const float share =
+        static_cast<float>(theirs[flank]) / static_cast<float>(their_total);
+    if (share >= I::FLANK_SHARE)
+    {
+      const std::size_t ours = flank == 0 ? 2 : 0;
+      const PlayerID defender = exposedDefender(detail, home, ours);
+      if (defender != 0 && !nameOf(input, defender).empty())
+        candidates.push_back({78,
+                              {"SUM_OVERLOAD_AGAINST_PLAYER",
+                               {flankKey(flank), flankKey(ours), percent(share),
+                                nameOf(input, defender)}}});
+      else
+        candidates.push_back(
+            {76,
+             {"SUM_OVERLOAD_AGAINST",
+              {flankKey(flank), flankKey(ours), percent(share)}}});
+    }
+  }
+}
+
+void addOwnChannel(std::vector<Candidate>& candidates,
+                   const MatchDetail& detail, bool home)
+{
+  const std::array<int, 3> mine = finalThirdByFlank(detail, home);
+  if (const int my_total = mine[0] + mine[1] + mine[2];
+      my_total >= I::MIN_FLANK_TOUCHES)
+  {
+    const std::size_t flank = mine[0] >= mine[2] ? 0 : 2;
+    const float share =
+        static_cast<float>(mine[flank]) / static_cast<float>(my_total);
+    if (share >= I::FLANK_SHARE)
+      candidates.push_back(
+          {50, {"SUM_OWN_CHANNEL", {flankKey(flank), percent(share)}}});
+  }
+}
+
+void addSpell(std::vector<Candidate>& candidates, const MatchDetail& detail,
+              bool home, bool extra_time)
+{
+  const std::size_t used = extra_time ? T::BUCKETS : T::BUCKETS * 3 / 4;
+  const std::optional<Spell> own_spell = strongestSpell(detail, home, used);
+  const std::optional<Spell> opp_spell = strongestSpell(detail, !home, used);
+  const auto spellLine = [](const char* key, const Spell& spell)
+  {
+    const std::size_t start = spell.first * T::BUCKET_MINUTES;
+    const std::size_t end = start + SPELL_BUCKETS * T::BUCKET_MINUTES;
+    return AnalysisLine{
+        key,
+        {std::to_string(start), std::to_string(end), std::to_string(spell.own),
+         std::to_string(spell.other)}};
+  };
+  if (opp_spell && (!own_spell || opp_spell->own - opp_spell->other >=
+                                      own_spell->own - own_spell->other))
+    candidates.emplace_back(60, spellLine("SUM_SPELL_OPP", *opp_spell));
+  else if (own_spell)
+    candidates.emplace_back(58, spellLine("SUM_SPELL_OWN", *own_spell));
+}
+
+void addConnection(std::vector<Candidate>& candidates,
+                   const InsightInput& input, bool home)
+{
+  const MatchDetail& detail = *input.detail;
+  const PassLink* busiest = nullptr;
+  for (const PassLink& link : detail.links)
+    if (detail.players[link.from].home == home &&
+        (busiest == nullptr || link.count > busiest->count))
+      busiest = &link;
+  if (busiest != nullptr && busiest->count >= 8)
+  {
+    const std::string from =
+        nameOf(input, detail.players[busiest->from].player);
+    const std::string to = nameOf(input, detail.players[busiest->to].player);
+    if (!from.empty() && !to.empty())
+      candidates.push_back(
+          {40, {"SUM_CONNECTION", {from, to, std::to_string(busiest->count)}}});
+  }
+}
+
+void addPressing(std::vector<Candidate>& candidates, const SideFacts& own,
+                 const SideFacts& opp)
+{
+  if (own.pressures >= 40 && static_cast<float>(own.pressures) >=
+                                 1.3f * static_cast<float>(opp.pressures))
+    candidates.push_back(
+        {45,
+         {"SUM_PRESS_OWN",
+          {std::to_string(own.pressures), std::to_string(opp.pressures)}}});
+  else if (opp.pressures >= 40 && static_cast<float>(opp.pressures) >=
+                                      1.3f * static_cast<float>(own.pressures))
+    candidates.push_back(
+        {45,
+         {"SUM_PRESS_OPP",
+          {std::to_string(own.pressures), std::to_string(opp.pressures)}}});
+}
+}  // namespace
+
+std::vector<AnalysisLine> summariseMatch(const InsightInput& input)
+{
+  std::vector<AnalysisLine> lines;
+  if (input.report == nullptr) return lines;
+  const MatchReport& report = *input.report;
+  const bool home = input.managed_home;
+
+  SideFacts own;
+  SideFacts opp;
+  own.goals = home ? report.home_goals : report.away_goals;
+  opp.goals = home ? report.away_goals : report.home_goals;
+  const TeamMatchStats& own_stats =
+      home ? report.home_stats : report.away_stats;
+  const TeamMatchStats& opp_stats =
+      home ? report.away_stats : report.home_stats;
+  own.xg = own_stats.expected_goals;
+  opp.xg = opp_stats.expected_goals;
+  own.saves = own_stats.saves;
+  countShots(input.shots, home, own, opp);
+  if (own.shots + opp.shots == 0 && own.xg + opp.xg <= 0.0f) return lines;
+
+  // The verdict: result against the balance of chances.
+  const std::string own_xg = oneDecimal(own.xg);
+  const std::string opp_xg = oneDecimal(opp.xg);
+  const float gap = own.xg - opp.xg;
+  const char* verdict = verdictKey(own.goals, opp.goals, gap);
+  lines.push_back({verdict, {own_xg, opp_xg}});
+
+  std::vector<Candidate> candidates;
+  addFinishing(candidates, own, opp);
+  addShotPatterns(candidates, own, opp);
 
   if (input.detail != nullptr && !input.detail->empty())
   {
     const MatchDetail& detail = *input.detail;
-    // Where the opponent's attacks came from: their left is our right.
-    const std::array<int, 3> theirs = finalThirdByFlank(detail, !home);
-    if (const int their_total = theirs[0] + theirs[1] + theirs[2];
-        their_total >= I::MIN_FLANK_TOUCHES)
-    {
-      const std::size_t flank = theirs[0] >= theirs[2] ? 0 : 2;
-      const float share =
-          static_cast<float>(theirs[flank]) / static_cast<float>(their_total);
-      if (share >= I::FLANK_SHARE)
-      {
-        const std::size_t ours = flank == 0 ? 2 : 0;
-        const PlayerID defender = exposedDefender(detail, home, ours);
-        if (defender != 0 && !name(defender).empty())
-          candidates.push_back({78,
-                                {"SUM_OVERLOAD_AGAINST_PLAYER",
-                                 {flankKey(flank), flankKey(ours),
-                                  percent(share), name(defender)}}});
-        else
-          candidates.push_back(
-              {76,
-               {"SUM_OVERLOAD_AGAINST",
-                {flankKey(flank), flankKey(ours), percent(share)}}});
-      }
-    }
-    const std::array<int, 3> mine = finalThirdByFlank(detail, home);
-    if (const int my_total = mine[0] + mine[1] + mine[2];
-        my_total >= I::MIN_FLANK_TOUCHES)
-    {
-      const std::size_t flank = mine[0] >= mine[2] ? 0 : 2;
-      const float share =
-          static_cast<float>(mine[flank]) / static_cast<float>(my_total);
-      if (share >= I::FLANK_SHARE)
-        candidates.push_back(
-            {50, {"SUM_OWN_CHANNEL", {flankKey(flank), percent(share)}}});
-    }
-
-    const std::size_t used =
-        report.extra_time ? T::BUCKETS : T::BUCKETS * 3 / 4;
-    const std::optional<Spell> own_spell = strongestSpell(detail, home, used);
-    const std::optional<Spell> opp_spell = strongestSpell(detail, !home, used);
-    const auto spellLine = [](const char* key, const Spell& spell)
-    {
-      const std::size_t start = spell.first * T::BUCKET_MINUTES;
-      const std::size_t end = start + SPELL_BUCKETS * T::BUCKET_MINUTES;
-      return AnalysisLine{
-          key,
-          {std::to_string(start), std::to_string(end),
-           std::to_string(spell.own), std::to_string(spell.other)}};
-    };
-    if (opp_spell && (!own_spell || opp_spell->own - opp_spell->other >=
-                                        own_spell->own - own_spell->other))
-      candidates.emplace_back(60, spellLine("SUM_SPELL_OPP", *opp_spell));
-    else if (own_spell)
-      candidates.emplace_back(58, spellLine("SUM_SPELL_OWN", *own_spell));
-
-    const PassLink* busiest = nullptr;
-    for (const PassLink& link : detail.links)
-      if (detail.players[link.from].home == home &&
-          (busiest == nullptr || link.count > busiest->count))
-        busiest = &link;
-    if (busiest != nullptr && busiest->count >= 8)
-    {
-      const std::string from = name(detail.players[busiest->from].player);
-      const std::string to = name(detail.players[busiest->to].player);
-      if (!from.empty() && !to.empty())
-        candidates.push_back(
-            {40,
-             {"SUM_CONNECTION", {from, to, std::to_string(busiest->count)}}});
-    }
-
+    addOverload(candidates, input, home);
+    addOwnChannel(candidates, detail, home);
+    addSpell(candidates, detail, home, report.extra_time);
+    addConnection(candidates, input, home);
     for (const DetailPlayer& line : detail.players)
       (line.home == home ? own : opp).pressures += line.pressures;
-    if (own.pressures >= 40 && static_cast<float>(own.pressures) >=
-                                   1.3f * static_cast<float>(opp.pressures))
-      candidates.push_back(
-          {45,
-           {"SUM_PRESS_OWN",
-            {std::to_string(own.pressures), std::to_string(opp.pressures)}}});
-    else if (opp.pressures >= 40 &&
-             static_cast<float>(opp.pressures) >=
-                 1.3f * static_cast<float>(own.pressures))
-      candidates.push_back(
-          {45,
-           {"SUM_PRESS_OPP",
-            {std::to_string(own.pressures), std::to_string(opp.pressures)}}});
+    addPressing(candidates, own, opp);
   }
 
   std::ranges::stable_sort(candidates, std::greater{}, &Candidate::priority);

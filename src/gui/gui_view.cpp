@@ -36,10 +36,7 @@
 #include "imgui.h"
 #include "settings_manager.h"
 
-GUIView::GUIView(GameController& controller_ref)
-    : controller(controller_ref), running(false), currentScene(nullptr)
-{
-}
+GUIView::GUIView(GameController& controller_ref) : controller(controller_ref) {}
 
 GUIView::~GUIView()
 {
@@ -526,81 +523,99 @@ void GUIView::applyPendingSceneChanges()
 
     if (currentAction == PendingAction::CHANGE)
     {
-      // A new base scene starts a new career (or leaves it): its history
-      // must not lead back into the previous one.
-      nav_history.clear();
-      swipe_gesture.reset();
-      // Clear any overlays when changing main scene
-      while (!sceneStack.empty())
-      {
-        sceneStack.back()->onExit();
-        sceneStack.pop_back();
-      }
-
-      // Exit current scene
-      if (currentScene)
-      {
-        currentScene->onExit();
-      }
-
-      // Switch to new scene
-      currentScene = std::move(sceneToApply);
-
-      // Enter new scene
-      if (currentScene)
-      {
-        currentScene->onEnter();
-      }
+      changeBaseScene(std::move(sceneToApply));
     }
     else if (currentAction == PendingAction::OVERLAY)
     {
-      if (sceneToApply)
-      {
-        sceneToApply->onEnter();
-        if (sceneToApply->getID() == SceneID::MATCH)
-        {
-          beginMatchRenderTimings();
-        }
-        sceneStack.push_back(std::move(sceneToApply));
-      }
+      pushOverlay(std::move(sceneToApply));
     }
     else if (currentAction == PendingAction::POP)
     {
-      if (!sceneStack.empty())
-      {
-        // Exit the top overlay scene
-        sceneStack.back()->onExit();
-        sceneStack.pop_back();
-        if (GUIScene* revealed = getActiveScene())
-        {
-          revealed->onResume();
-        }
-      }
+      popOverlay();
     }
     else if (currentAction == PendingAction::NAVIGATE)
     {
-      const bool hadOverlays = !sceneStack.empty();
-      while (!sceneStack.empty())
-      {
-        sceneStack.back()->onExit();
-        sceneStack.pop_back();
-      }
-      if (sceneToApply)
-      {
-        sceneToApply->onEnter();
-        if (sceneToApply->getID() == SceneID::MATCH)
-        {
-          beginMatchRenderTimings();
-        }
-        sceneStack.push_back(std::move(sceneToApply));
-      }
-      else if (hadOverlays && currentScene)
-      {
-        currentScene->onResume();
-      }
+      replaceOverlays(std::move(sceneToApply));
     }
   }
   recordHistory();
+}
+
+void GUIView::changeBaseScene(std::unique_ptr<GUIScene>&& scene)
+{
+  // A new base scene starts a new career (or leaves it): its history
+  // must not lead back into the previous one.
+  nav_history.clear();
+  swipe_gesture.reset();
+  // Clear any overlays when changing main scene
+  exitOverlays();
+
+  // Exit current scene
+  if (currentScene)
+  {
+    currentScene->onExit();
+  }
+
+  // Switch to new scene
+  currentScene = std::move(scene);
+
+  // Enter new scene
+  if (currentScene)
+  {
+    currentScene->onEnter();
+  }
+}
+
+void GUIView::pushOverlay(std::unique_ptr<GUIScene>&& scene)
+{
+  if (!scene)
+  {
+    return;
+  }
+  scene->onEnter();
+  if (scene->getID() == SceneID::MATCH)
+  {
+    beginMatchRenderTimings();
+  }
+  sceneStack.push_back(std::move(scene));
+}
+
+void GUIView::popOverlay()
+{
+  if (sceneStack.empty())
+  {
+    return;
+  }
+  // Exit the top overlay scene
+  sceneStack.back()->onExit();
+  sceneStack.pop_back();
+  if (GUIScene* revealed = getActiveScene())
+  {
+    revealed->onResume();
+  }
+}
+
+void GUIView::replaceOverlays(std::unique_ptr<GUIScene>&& scene)
+{
+  const bool hadOverlays = !sceneStack.empty();
+  exitOverlays();
+  if (scene)
+  {
+    pushOverlay(std::move(scene));
+  }
+  else if (hadOverlays && currentScene)
+  {
+    currentScene->onResume();
+  }
+}
+
+void GUIView::exitOverlays()
+{
+  while (!sceneStack.empty())
+  {
+    sceneStack.back()->onExit();
+    sceneStack.pop_back();
+  }
 }
 
 void GUIView::quit() { running = false; }

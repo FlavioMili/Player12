@@ -12,6 +12,15 @@
 
 #include "model/match_engine.h"
 
+namespace
+{
+class UnknownPossession : public std::logic_error
+{
+ public:
+  UnknownPossession() : std::logic_error("Unknown possession implementation") {}
+};
+}  // namespace
+
 bool MatchEngine::setPossessionVersion(PossessionId version)
 {
   if (version != PossessionId::AARDVARK && version != PossessionId::BINTURONG)
@@ -41,7 +50,7 @@ void MatchEngine::setPossession(MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::takePossession(MatchPlayer& player)
@@ -59,7 +68,7 @@ void MatchEngine::takePossession(MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::clearPossession()
@@ -77,7 +86,7 @@ void MatchEngine::clearPossession()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::handBallTo(const Player* holder)
@@ -95,7 +104,7 @@ void MatchEngine::handBallTo(const Player* holder)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::clearFlightState()
@@ -113,7 +122,7 @@ void MatchEngine::clearFlightState()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::updateTouch(MatchPlayer& carrier, float dt)
@@ -131,7 +140,7 @@ void MatchEngine::updateTouch(MatchPlayer& carrier, float dt)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteTouchOnBall(const MatchPlayer& player,
@@ -152,7 +161,7 @@ void MatchEngine::noteTouchOnBall(const MatchPlayer& player,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginTouchClaim(const Player* passer, bool dropping)
@@ -170,7 +179,7 @@ void MatchEngine::beginTouchClaim(const Player* passer, bool dropping)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginCollectedDribble(const MatchPlayer& carrier)
@@ -188,7 +197,7 @@ void MatchEngine::beginCollectedDribble(const MatchPlayer& carrier)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteDribbleTouch(const MatchPlayer& player,
@@ -209,7 +218,7 @@ void MatchEngine::noteDribbleTouch(const MatchPlayer& player,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::recordPassCompletion(MatchPlayer& receiver)
@@ -227,7 +236,7 @@ void MatchEngine::recordPassCompletion(MatchPlayer& receiver)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::creditPassCompletion(MatchPlayer& receiver,
@@ -246,7 +255,7 @@ void MatchEngine::creditPassCompletion(MatchPlayer& receiver,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::releasePossession(const MatchPlayer& kicker)
@@ -264,7 +273,7 @@ void MatchEngine::releasePossession(const MatchPlayer& kicker)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginPassFlight(const MatchPlayer& passer,
@@ -283,7 +292,7 @@ void MatchEngine::beginPassFlight(const MatchPlayer& passer,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::finishPassFlight(bool aerialDelivery)
@@ -301,7 +310,7 @@ void MatchEngine::finishPassFlight(bool aerialDelivery)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteShotFlight(const MatchPlayer& shooter, bool onTarget,
@@ -323,7 +332,7 @@ void MatchEngine::noteShotFlight(const MatchPlayer& shooter, bool onTarget,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::consumeFirstTimeIntent(const MatchPlayer& player)
@@ -341,7 +350,7 @@ void MatchEngine::consumeFirstTimeIntent(const MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 MatchEngine::PendingStrike MatchEngine::consumePendingStrike()
@@ -353,7 +362,7 @@ MatchEngine::PendingStrike MatchEngine::consumePendingStrike()
     case PossessionId::BINTURONG:
       return consumePendingStrikeBinturong();
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteFreeBallTackle(MatchPlayer& tackler, bool contest)
@@ -371,7 +380,7 @@ void MatchEngine::noteFreeBallTackle(MatchPlayer& tackler, bool contest)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::settleTackle(bool homeTeam)
@@ -389,7 +398,7 @@ void MatchEngine::settleTackle(bool homeTeam)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::trackHeaderRun()
@@ -407,7 +416,7 @@ void MatchEngine::trackHeaderRun()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::cancelPendingTackle()
@@ -425,7 +434,7 @@ void MatchEngine::cancelPendingTackle()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteHeaderContact(const MatchPlayer& header)
@@ -443,7 +452,7 @@ void MatchEngine::noteHeaderContact(const MatchPlayer& header)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::creditHeaderShot(const MatchPlayer& header,
@@ -462,7 +471,7 @@ void MatchEngine::creditHeaderShot(const MatchPlayer& header,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginHeaderPlay(MatchPlayer& header, bool fromTeammate)
@@ -480,7 +489,7 @@ void MatchEngine::beginHeaderPlay(MatchPlayer& header, bool fromTeammate)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteCushionedHeader(const MatchPlayer& header,
@@ -501,7 +510,7 @@ void MatchEngine::noteCushionedHeader(const MatchPlayer& header,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteTackleNudge(const MatchPlayer& tackler,
@@ -520,7 +529,7 @@ void MatchEngine::noteTackleNudge(const MatchPlayer& tackler,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginPokedTackle(const MatchPlayer& defender)
@@ -538,7 +547,7 @@ void MatchEngine::beginPokedTackle(const MatchPlayer& defender)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::finishPokedTackle(const MatchPlayer& defender)
@@ -556,7 +565,7 @@ void MatchEngine::finishPokedTackle(const MatchPlayer& defender)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::creditImmediateTackleWin(MatchPlayer& defender)
@@ -574,7 +583,7 @@ void MatchEngine::creditImmediateTackleWin(MatchPlayer& defender)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::armTackleStrike(MatchPlayer& tackler,
@@ -593,7 +602,7 @@ void MatchEngine::armTackleStrike(MatchPlayer& tackler,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::loseBallOnFall(MatchPlayer& player)
@@ -611,7 +620,7 @@ void MatchEngine::loseBallOnFall(MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteFallenDeflection(const MatchPlayer& player)
@@ -629,7 +638,7 @@ void MatchEngine::noteFallenDeflection(const MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteBodyDeflectionHit(MatchPlayer& player, ShotBodyPart part,
@@ -648,7 +657,7 @@ void MatchEngine::noteBodyDeflectionHit(MatchPlayer& player, ShotBodyPart part,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginBodyDeflection(const MatchPlayer& player)
@@ -666,7 +675,7 @@ void MatchEngine::beginBodyDeflection(const MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginShotDeflection(const MatchPlayer& player, float lockout)
@@ -684,7 +693,7 @@ void MatchEngine::beginShotDeflection(const MatchPlayer& player, float lockout)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::endDeflectedShotFlight()
@@ -702,7 +711,7 @@ void MatchEngine::endDeflectedShotFlight()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::finishShotDeflection(MatchPlayer& player, bool offBody,
@@ -721,7 +730,7 @@ void MatchEngine::finishShotDeflection(MatchPlayer& player, bool offBody,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteFailedTouch(const MatchPlayer& player)
@@ -739,7 +748,7 @@ void MatchEngine::noteFailedTouch(const MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginKeeperHold(Point3F from)
@@ -757,7 +766,7 @@ void MatchEngine::beginKeeperHold(Point3F from)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::rebaseKeeperHold(Point3F from)
@@ -775,7 +784,7 @@ void MatchEngine::rebaseKeeperHold(Point3F from)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::endKeeperHold()
@@ -793,7 +802,7 @@ void MatchEngine::endKeeperHold()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteKeeperDistribution(bool lofted, bool overarm)
@@ -811,7 +820,7 @@ void MatchEngine::noteKeeperDistribution(bool lofted, bool overarm)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginKeeperHandRebound(const MatchPlayer& keeper)
@@ -829,7 +838,7 @@ void MatchEngine::beginKeeperHandRebound(const MatchPlayer& keeper)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteKeeperShotResolved()
@@ -847,7 +856,7 @@ void MatchEngine::noteKeeperShotResolved()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::finishKeeperParry(const MatchPlayer& keeper)
@@ -865,7 +874,7 @@ void MatchEngine::finishKeeperParry(const MatchPlayer& keeper)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::creditKeeperSave(MatchPlayer& keeper)
@@ -883,7 +892,7 @@ void MatchEngine::creditKeeperSave(MatchPlayer& keeper)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::completeKeeperSave(const MatchPlayer& goalkeeper)
@@ -901,7 +910,7 @@ void MatchEngine::completeKeeperSave(const MatchPlayer& goalkeeper)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginLegacyKeeperPunch(const MatchPlayer& player)
@@ -919,7 +928,7 @@ void MatchEngine::beginLegacyKeeperPunch(const MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::finishLegacyKeeperPunch(const MatchPlayer& player)
@@ -937,7 +946,7 @@ void MatchEngine::finishLegacyKeeperPunch(const MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::rearmShotAfterBounce(float targetY, float height)
@@ -955,7 +964,7 @@ void MatchEngine::rearmShotAfterBounce(float targetY, float height)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::endSpentKeeperShot()
@@ -973,7 +982,7 @@ void MatchEngine::endSpentKeeperShot()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::assignRestartOwner(const Player* owner)
@@ -991,7 +1000,7 @@ void MatchEngine::assignRestartOwner(const Player* owner)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::markThrowEntry(bool entering)
@@ -1009,7 +1018,7 @@ void MatchEngine::markThrowEntry(bool entering)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteWoodworkContact(bool shot)
@@ -1027,7 +1036,7 @@ void MatchEngine::noteWoodworkContact(bool shot)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::markWallStoppedShot()
@@ -1045,7 +1054,7 @@ void MatchEngine::markWallStoppedShot()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::creditWallBlocker(MatchPlayer& player)
@@ -1063,7 +1072,7 @@ void MatchEngine::creditWallBlocker(MatchPlayer& player)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteShotSetPieceOrigin(bool setPiece)
@@ -1081,7 +1090,7 @@ void MatchEngine::noteShotSetPieceOrigin(bool setPiece)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteDirectFreeKickShot()
@@ -1099,7 +1108,7 @@ void MatchEngine::noteDirectFreeKickShot()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::resetShootoutBall()
@@ -1117,7 +1126,7 @@ void MatchEngine::resetShootoutBall()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::resetRuleContactAttempts()
@@ -1135,7 +1144,7 @@ void MatchEngine::resetRuleContactAttempts()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::resetLifecycleBall()
@@ -1153,7 +1162,7 @@ void MatchEngine::resetLifecycleBall()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::assignScenarioOwner(const MatchPlayer& carrier)
@@ -1171,7 +1180,7 @@ void MatchEngine::assignScenarioOwner(const MatchPlayer& carrier)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::beginFedBall()
@@ -1189,7 +1198,7 @@ void MatchEngine::beginFedBall()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::finishFedBall(const MatchPlayer* receiver)
@@ -1207,7 +1216,7 @@ void MatchEngine::finishFedBall(const MatchPlayer* receiver)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::rememberPhaseTeam(bool homeTeam)
@@ -1225,7 +1234,7 @@ void MatchEngine::rememberPhaseTeam(bool homeTeam)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteCarrierHistory(const MatchPlayer& carrier)
@@ -1243,7 +1252,7 @@ void MatchEngine::noteCarrierHistory(const MatchPlayer& carrier)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::substitutePossession(bool hadPossession, PlayerID outgoingId,
@@ -1262,7 +1271,7 @@ void MatchEngine::substitutePossession(bool hadPossession, PlayerID outgoingId,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 bool MatchEngine::releaseRemovedPlayer(const Player* player)
@@ -1274,7 +1283,7 @@ bool MatchEngine::releaseRemovedPlayer(const Player* player)
     case PossessionId::BINTURONG:
       return releaseRemovedPlayerBinturong(player);
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::clearShooterHistory()
@@ -1292,7 +1301,7 @@ void MatchEngine::clearShooterHistory()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::setPassFlightTarget(PitchPoint target)
@@ -1310,7 +1319,7 @@ void MatchEngine::setPassFlightTarget(PitchPoint target)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteGoalSide(bool homeTeam)
@@ -1328,7 +1337,7 @@ void MatchEngine::noteGoalSide(bool homeTeam)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::prepareShotAssist(const MatchPlayer& shooter, bool header)
@@ -1346,7 +1355,7 @@ void MatchEngine::prepareShotAssist(const MatchPlayer& shooter, bool header)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteContactActor(const Player* player, float lockout,
@@ -1365,7 +1374,7 @@ void MatchEngine::noteContactActor(const Player* player, float lockout,
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::notePathChange()
@@ -1383,7 +1392,7 @@ void MatchEngine::notePathChange()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::advanceShotFlightClock(float dt)
@@ -1401,7 +1410,7 @@ void MatchEngine::advanceShotFlightClock(float dt)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::setBallMotion(const BallMotion& motion)
@@ -1419,7 +1428,7 @@ void MatchEngine::setBallMotion(const BallMotion& motion)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::endAerialDelivery()
@@ -1437,7 +1446,7 @@ void MatchEngine::endAerialDelivery()
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }
 
 void MatchEngine::noteThrowTeam(bool homeTeam)
@@ -1455,5 +1464,5 @@ void MatchEngine::noteThrowTeam(bool homeTeam)
       return;
     }
   }
-  throw std::logic_error("Unknown possession implementation");
+  throw UnknownPossession();
 }

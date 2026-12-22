@@ -56,6 +56,120 @@ std::uint64_t fingerprintOf(const MatchEvent& event)
   mix((event.hasTeam ? 2U : 0U) | (event.isHomeTeam ? 1U : 0U));
   return hash;
 }
+
+template <typename Play>
+void halfTimeCrowd(bool behind, const Play& play)
+{
+  play({.sound = Sound::CROWD_APPLAUSE,
+        .gain = behind ? 0.2F : 0.55F,
+        .intensity = 0.5F,
+        .delay = 1.4F});
+  if (behind)
+  {
+    play({.sound = Sound::CROWD_BOO,
+          .gain = 0.4F,
+          .intensity = 0.4F,
+          .delay = 1.5F});
+  }
+}
+
+template <typename Play>
+void fullTimeCrowd(int margin, const Play& play)
+{
+  if (margin > 0)
+  {
+    play({.sound = Sound::CROWD_CHEER,
+          .gain = 0.95F,
+          .intensity = 0.8F,
+          .delay = 1.7F});
+    play({.sound = Sound::CROWD_APPLAUSE,
+          .gain = 0.65F,
+          .intensity = 0.9F,
+          .delay = 2.3F});
+  }
+  else if (margin == 0)
+  {
+    play({.sound = Sound::CROWD_APPLAUSE,
+          .gain = 0.5F,
+          .intensity = 0.5F,
+          .delay = 1.7F});
+  }
+  else
+  {
+    play({.sound = Sound::CROWD_BOO,
+          .gain = 0.6F,
+          .intensity = 0.6F,
+          .delay = 1.7F});
+    play({.sound = Sound::CROWD_WHISTLES,
+          .gain = 0.4F,
+          .intensity = 0.5F,
+          .delay = 1.9F});
+    play({.sound = Sound::CROWD_CHEER,
+          .gain = 0.25F,
+          .pan = -0.7F,
+          .intensity = 0.5F,
+          .delay = 1.8F});
+  }
+}
+
+template <typename Play>
+void homeFoulCrowd(float x, const Play& play)
+{
+  play({.sound = Sound::CROWD_BOO,
+        .gain = 0.35F,
+        .intensity = 0.2F,
+        .delay = 0.2F});
+  if (x > 0.66F)
+  {
+    play({.sound = Sound::CROWD_WHISTLES,
+          .gain = 0.3F,
+          .intensity = 0.3F,
+          .delay = 0.25F});
+  }
+}
+
+template <typename Play>
+void penaltyAgainstCrowd(const Play& play)
+{
+  play({.sound = Sound::CROWD_BOO,
+        .gain = 0.85F,
+        .intensity = 0.8F,
+        .delay = 0.2F});
+  play({.sound = Sound::CROWD_WHISTLES,
+        .gain = 0.55F,
+        .intensity = 0.8F,
+        .delay = 0.3F});
+}
+
+template <typename Play>
+void bookingCrowd(bool home, bool away, const Play& play)
+{
+  if (away)
+  {
+    play({.sound = Sound::CROWD_CHEER, .gain = 0.35F, .intensity = 0.12F});
+  }
+  else if (home)
+  {
+    play({.sound = Sound::CROWD_WHISTLES, .gain = 0.35F, .intensity = 0.4F});
+  }
+}
+
+template <typename Play>
+void sendingOffCrowd(bool home, bool away, const Play& play)
+{
+  if (away)
+  {
+    play({.sound = Sound::CROWD_CHEER, .gain = 0.6F, .intensity = 0.4F});
+  }
+  else if (home)
+  {
+    play({.sound = Sound::CROWD_BOO, .gain = 0.8F, .intensity = 0.8F});
+    play({.sound = Sound::CROWD_WHISTLES,
+          .gain = 0.5F,
+          .intensity = 0.7F,
+          .delay = 0.2F});
+  }
+}
 }  // namespace
 
 // --- MatchEventCursor --------------------------------------------------------
@@ -452,6 +566,12 @@ void MatchAudio::react(const MatchEvent& event)
   const float x = MatchPitch::matchSize().fractionX(event.position);
   const bool home = event.hasTeam && event.isHomeTeam;
   const bool away = event.hasTeam && !event.isHomeTeam;
+  // Plays crowd sounds of one priority, for the reactions built outside.
+  const auto cueAt = [this](Priority priority)
+  {
+    return [this, priority](const SoundCommand& command)
+    { play(priority, command); };
+  };
   switch (event.type)
   {
     case MatchEventType::KICK_OFF:
@@ -475,57 +595,13 @@ void MatchAudio::react(const MatchEvent& event)
     case MatchEventType::HALF_TIME:
     {
       whistle(KEY, WhistlePattern::HALF_TIME, x);
-      const bool behind = event.homeScore < event.awayScore;
-      play(MAJOR, {.sound = CROWD_APPLAUSE,
-                   .gain = behind ? 0.2F : 0.55F,
-                   .intensity = 0.5F,
-                   .delay = 1.4F});
-      if (behind)
-      {
-        play(MAJOR, {.sound = CROWD_BOO,
-                     .gain = 0.4F,
-                     .intensity = 0.4F,
-                     .delay = 1.5F});
-      }
+      halfTimeCrowd(event.homeScore < event.awayScore, cueAt(MAJOR));
       break;
     }
     case MatchEventType::FULL_TIME:
     {
       whistle(KEY, WhistlePattern::FULL_TIME, x);
-      if (const int margin = event.homeScore - event.awayScore; margin > 0)
-      {
-        play(KEY, {.sound = CROWD_CHEER,
-                   .gain = 0.95F,
-                   .intensity = 0.8F,
-                   .delay = 1.7F});
-        play(KEY, {.sound = CROWD_APPLAUSE,
-                   .gain = 0.65F,
-                   .intensity = 0.9F,
-                   .delay = 2.3F});
-      }
-      else if (margin == 0)
-      {
-        play(KEY, {.sound = CROWD_APPLAUSE,
-                   .gain = 0.5F,
-                   .intensity = 0.5F,
-                   .delay = 1.7F});
-      }
-      else
-      {
-        play(KEY, {.sound = CROWD_BOO,
-                   .gain = 0.6F,
-                   .intensity = 0.6F,
-                   .delay = 1.7F});
-        play(KEY, {.sound = CROWD_WHISTLES,
-                   .gain = 0.4F,
-                   .intensity = 0.5F,
-                   .delay = 1.9F});
-        play(KEY, {.sound = CROWD_CHEER,
-                   .gain = 0.25F,
-                   .pan = -0.7F,
-                   .intensity = 0.5F,
-                   .delay = 1.8F});
-      }
+      fullTimeCrowd(event.homeScore - event.awayScore, cueAt(KEY));
       tension = 0.0F;
       break;
     }
@@ -620,46 +696,14 @@ void MatchAudio::react(const MatchEvent& event)
     case MatchEventType::FOUL:
       // The team fields describe the offender.
       whistle(MINOR, WhistlePattern::SHORT, x);
-      if (away)
-      {
-        play(MINOR, {.sound = CROWD_BOO,
-                     .gain = 0.35F,
-                     .intensity = 0.2F,
-                     .delay = 0.2F});
-        if (x > 0.66F)
-        {
-          play(MINOR, {.sound = CROWD_WHISTLES,
-                       .gain = 0.3F,
-                       .intensity = 0.3F,
-                       .delay = 0.25F});
-        }
-      }
+      if (away) homeFoulCrowd(x, cueAt(MINOR));
       break;
     case MatchEventType::YELLOW_CARD:
-      if (away)
-      {
-        play(MINOR, {.sound = CROWD_CHEER, .gain = 0.35F, .intensity = 0.12F});
-      }
-      else if (home)
-      {
-        play(MINOR,
-             {.sound = CROWD_WHISTLES, .gain = 0.35F, .intensity = 0.4F});
-      }
+      bookingCrowd(home, away, cueAt(MINOR));
       break;
     case MatchEventType::SECOND_YELLOW:
     case MatchEventType::RED_CARD:
-      if (away)
-      {
-        play(MAJOR, {.sound = CROWD_CHEER, .gain = 0.6F, .intensity = 0.4F});
-      }
-      else if (home)
-      {
-        play(MAJOR, {.sound = CROWD_BOO, .gain = 0.8F, .intensity = 0.8F});
-        play(MAJOR, {.sound = CROWD_WHISTLES,
-                     .gain = 0.5F,
-                     .intensity = 0.7F,
-                     .delay = 0.2F});
-      }
+      sendingOffCrowd(home, away, cueAt(MAJOR));
       break;
     case MatchEventType::PENALTY:
       // The team fields describe the side awarded the kick.
@@ -674,14 +718,7 @@ void MatchAudio::react(const MatchEvent& event)
       }
       else if (away)
       {
-        play(MAJOR, {.sound = CROWD_BOO,
-                     .gain = 0.85F,
-                     .intensity = 0.8F,
-                     .delay = 0.2F});
-        play(MAJOR, {.sound = CROWD_WHISTLES,
-                     .gain = 0.55F,
-                     .intensity = 0.8F,
-                     .delay = 0.3F});
+        penaltyAgainstCrowd(cueAt(MAJOR));
       }
       break;
     case MatchEventType::OFFSIDE:

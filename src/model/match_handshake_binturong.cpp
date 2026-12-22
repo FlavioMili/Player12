@@ -39,6 +39,24 @@
 
 using namespace MatchEngineInternal;
 
+namespace
+{
+/** A player standing on his starting spot, facing the opposing goal. */
+MatchPlayer placedPlayer(const Player* player, bool isHomeTeam,
+                         PitchPoint position)
+{
+  MatchPlayer matchPlayer;
+  matchPlayer.player = player;
+  matchPlayer.isHomeTeam = isHomeTeam;
+  matchPlayer.position = position;
+  matchPlayer.basePosition = position;
+  matchPlayer.movementTarget = position;
+  matchPlayer.facingAngle = isHomeTeam ? 0.0F : std::numbers::pi_v<float>;
+  matchPlayer.targetAngle = matchPlayer.facingAngle;
+  return matchPlayer;
+}
+}  // namespace
+
 float MatchEngine::drawRefereeStrictnessBinturong() const
 {
   using D = MatchTuning::Discipline;
@@ -114,14 +132,7 @@ void MatchEngine::initializePlayersBinturong(const Lineup& lineup,
     const PitchPoint position =
         pitch.at(isHomeTeam ? slot.x : 1.0F - slot.x, slot.y);
 
-    MatchPlayer matchPlayer;
-    matchPlayer.player = player;
-    matchPlayer.isHomeTeam = isHomeTeam;
-    matchPlayer.position = position;
-    matchPlayer.basePosition = position;
-    matchPlayer.movementTarget = position;
-    matchPlayer.facingAngle = isHomeTeam ? 0.0F : std::numbers::pi_v<float>;
-    matchPlayer.targetAngle = matchPlayer.facingAngle;
+    MatchPlayer matchPlayer = placedPlayer(player, isHomeTeam, position);
     loadAttributesBinturong(matchPlayer, player);
     matchPlayer.statsIndex = addPlayerStats(matchPlayer, true);
     destination.push_back(matchPlayer);
@@ -281,9 +292,9 @@ void MatchEngine::resolveTacticsBinturong(bool homeTeam)
   for (std::size_t slot = 0; slot < slotTactics[side].size(); ++slot)
   {
     SlotTactic tactic;
-    const SlotInstruction* instruction =
-        slot < anchors.size() ? strategy.findSlot(anchors[slot]) : nullptr;
-    if (instruction != nullptr)
+    if (const SlotInstruction* instruction =
+            slot < anchors.size() ? strategy.findSlot(anchors[slot]) : nullptr;
+        instruction != nullptr)
     {
       const RoleFamily family = Tactics::familyForSlot(anchors[slot]);
       tactic.role = Tactics::allows(family, instruction->role)
@@ -304,8 +315,8 @@ void MatchEngine::resolveTacticsBinturong(bool homeTeam)
 float MatchEngine::rawAttributeBinturong(const Player* player,
                                          std::string_view name) const
 {
-  const auto stat = player->getStats().find(std::string(name));
-  if (stat != player->getStats().end())
+  if (const auto stat = player->getStats().find(std::string(name));
+      stat != player->getStats().end())
   {
     return stat->second / MatchTuning::Player::RATING_SCALE;
   }

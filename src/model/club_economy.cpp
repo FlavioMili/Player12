@@ -189,7 +189,7 @@ std::uint32_t attendance(const LeagueEconomy& economy,
       -static_cast<double>(Finance::TICKET_PRICE_ELASTICITY) * std::log(ratio) -
       static_cast<double>(Finance::TICKET_OVERPRICING_DECAY) * overpriced *
           overpriced);
-  const double capacity = static_cast<double>(profile.stadium_capacity);
+  const auto capacity = static_cast<double>(profile.stadium_capacity);
   return static_cast<std::uint32_t>(std::lround(
       std::clamp(capacity * interest * price_factor, 0.0, capacity)));
 }

@@ -15,6 +15,24 @@
 #include <string>
 #include <utility>
 
+namespace
+{
+/** Reads the stored JSON array of recent confidence changes. */
+void readRecentDeltas(const unsigned char* text, BoardState& loaded)
+{
+  const auto deltas = nlohmann::json::parse(
+      text ? reinterpret_cast<const char*>(text) : "[]", nullptr, false);
+  if (!deltas.is_array()) return;
+  for (const auto& delta : deltas)
+  {
+    if (!delta.is_number() ||
+        loaded.result_count >= loaded.recent_deltas.size())
+      continue;
+    loaded.recent_deltas[loaded.result_count++] = delta.get<float>();
+  }
+}
+}  // namespace
+
 WorldStateRepository::WorldStateRepository(
     std::shared_ptr<DatabaseConnection> conn)
     : db_conn(std::move(conn))
@@ -86,19 +104,7 @@ bool WorldStateRepository::loadBoard(BoardState& board) const
     loaded.league_matches =
         static_cast<std::uint8_t>(sqlite3_column_int(stmt, 7));
     loaded.dismissed = sqlite3_column_int(stmt, 8) != 0;
-    const unsigned char* text = sqlite3_column_text(stmt, 9);
-    if (const auto deltas = nlohmann::json::parse(
-            text ? reinterpret_cast<const char*>(text) : "[]", nullptr, false);
-        deltas.is_array())
-    {
-      for (const auto& delta : deltas)
-      {
-        if (!delta.is_number() ||
-            loaded.result_count >= loaded.recent_deltas.size())
-          continue;
-        loaded.recent_deltas[loaded.result_count++] = delta.get<float>();
-      }
-    }
+    readRecentDeltas(sqlite3_column_text(stmt, 9), loaded);
     loaded.cup_objective = static_cast<CupObjective>(
         std::clamp(sqlite3_column_int(stmt, 10), 0, 4));
     loaded.finance_objective = static_cast<FinanceObjective>(

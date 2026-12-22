@@ -52,19 +52,14 @@ bool MatchEngine::deniesGoalChanceBinturong(const MatchPlayer& victim,
   }
   // Obvious chance: no covering outfield defender between victim and goal.
   const float direction = victim.isHomeTeam ? 1.0F : -1.0F;
-  for (const auto& other : players)
-  {
-    if (!active(other) || other.isHomeTeam == victim.isHomeTeam ||
-        other.isGoalkeeper || &other == &offender)
-    {
-      continue;
-    }
-    if ((other.position.x - victim.position.x) * direction > 0.0F)
-    {
-      return false;
-    }
-  }
-  return true;
+  return std::ranges::none_of(
+      players,
+      [&](const MatchPlayer& other)
+      {
+        return active(other) && other.isHomeTeam != victim.isHomeTeam &&
+               !other.isGoalkeeper && &other != &offender &&
+               (other.position.x - victim.position.x) * direction > 0.0F;
+      });
 }
 
 void MatchEngine::commitFoulBinturong(MatchPlayer& offender,
@@ -204,10 +199,9 @@ bool MatchEngine::judgeOffsideBinturong(const MatchPlayer& passer,
 {
   using enum MatchState;
   const MatchPlayer& receiver = *option.receiver;
-  bool offside =
-      state != KICK_OFF && state != THROW_IN &&
-      state != GOAL_KICK && state != CORNER_KICK &&
-      isOffside(receiver, passer.isHomeTeam, defenderLine);
+  bool offside = state != KICK_OFF && state != THROW_IN && state != GOAL_KICK &&
+                 state != CORNER_KICK &&
+                 isOffside(receiver, passer.isHomeTeam, defenderLine);
   if (offsideCalled() && !offside && state == PLAYING &&
       option.progression > 0.0F &&
       (receiver.isMakingRun || isAttackingRole(receiver.player->getRole())))

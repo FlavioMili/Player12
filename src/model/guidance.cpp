@@ -112,7 +112,7 @@ void CareerGuidance::load(const std::shared_ptr<DatabaseConnection>& db_conn)
                           static_cast<PlayerID>(sqlite3_column_int64(stmt, 1)),
                           static_cast<OppositionInstruction>(instruction)});
       });
-  opposition.restore(std::move(orders));
+  opposition.restore(orders);
   forEachRow(
       *db_conn,
       "SELECT data, detail FROM ManagedMatchAnalytics ORDER BY "

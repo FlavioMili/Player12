@@ -17,6 +17,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <format>
 #include <numbers>
 #include <span>
 #include <string>
@@ -443,23 +444,23 @@ PlayerRig::KickTiming kickTiming()
 /** Simulated seconds a timed ball action plays for. */
 float eventDuration(PlayerRig::Event event)
 {
-  using E = PlayerRig::Event;
+  using enum PlayerRig::Event;
   using R = Tuning::Rig;
   switch (event)
   {
-    case E::PASS:
-    case E::SHOT:
-    case E::CROSS:
+    case PASS:
+    case SHOT:
+    case CROSS:
       return kickTiming().total();
-    case E::HEADER:
+    case HEADER:
       return Tuning::Kick::HEADER_SECONDS;
-    case E::TACKLE:
+    case TACKLE:
       return R::TACKLE_SECONDS;
-    case E::SLIDE:
+    case SLIDE:
       return R::SLIDE_SECONDS;
-    case E::THROW:
+    case THROW:
       return R::THROW_SECONDS;
-    case E::NONE:
+    case NONE:
       break;
   }
   return 0.0F;
@@ -472,7 +473,7 @@ float eventDuration(PlayerRig::Event event)
  */
 float eventEnvelope(PlayerRig::Event event, float seconds)
 {
-  using E = PlayerRig::Event;
+  using enum PlayerRig::Event;
   const float total = eventDuration(event);
   if (total <= 0.0F || seconds >= total)
   {
@@ -482,24 +483,24 @@ float eventEnvelope(PlayerRig::Event event, float seconds)
   float hold = total * 0.55F;
   switch (event)
   {
-    case E::PASS:
-    case E::SHOT:
-    case E::CROSS:
+    case PASS:
+    case SHOT:
+    case CROSS:
       hold = Tuning::Kick::CONTACT_HOLD_SECONDS +
              Tuning::Kick::FOLLOW_THROUGH_SECONDS;
       break;
-    case E::HEADER:
+    case HEADER:
       in = 0.05F;
       break;
-    case E::TACKLE:
+    case TACKLE:
       in = 0.06F;
       break;
-    case E::SLIDE:
+    case SLIDE:
       in = 0.12F;
       hold = total * 0.65F;
       break;
-    case E::THROW:
-    case E::NONE:
+    case THROW:
+    case NONE:
       break;
   }
   const float rise = in > 0.0F ? std::clamp(seconds / in, 0.0F, 1.0F) : 1.0F;
@@ -844,6 +845,29 @@ void MatchRenderer3D::State::prepareMatch(const MatchRenderSnapshot& snapshot)
   geometryBuilt = true;
 }
 
+namespace
+{
+/** Attack direction comes from where the carrier's own keeper stands, so it
+ * stays right even if the engine ever swaps ends. */
+float carrierAttackDirection(const MatchRenderSnapshot& snapshot,
+                             const MatchRenderPlayer& carrier)
+{
+  float direction = carrier.isHomeTeam ? 1.0F : -1.0F;
+  for (const MatchRenderPlayer& player : snapshot.players)
+  {
+    if (player.isHomeTeam == carrier.isHomeTeam && player.isGoalkeeper &&
+        player.onPitch)
+    {
+      direction = player.currentPosition.x < MatchPitch::matchSize().atX(
+                                                 MatchTuning::Pitch::CENTRE)
+                      ? 1.0F
+                      : -1.0F;
+    }
+  }
+  return direction;
+}
+}  // namespace
+
 MatchCameraFocus MatchRenderer3D::State::computeFocus(
     const MatchRenderSnapshot& snapshot, float deltaSeconds)
 {
@@ -870,20 +894,7 @@ MatchCameraFocus MatchRenderer3D::State::computeFocus(
         carrier->previousPosition, carrier->currentPosition, alpha));
     focus.carrierYaw = RenderMath::worldYawFromFacing(RenderMath::lerpAngle(
         carrier->previousFacingAngle, carrier->currentFacingAngle, alpha));
-    // Attack direction comes from where the carrier's own keeper stands, so
-    // it stays right even if the engine ever swaps ends.
-    float direction = carrier->isHomeTeam ? 1.0F : -1.0F;
-    for (const MatchRenderPlayer& player : snapshot.players)
-    {
-      if (player.isHomeTeam == carrier->isHomeTeam && player.isGoalkeeper &&
-          player.onPitch)
-      {
-        direction = player.currentPosition.x < MatchPitch::matchSize().atX(
-                                                   MatchTuning::Pitch::CENTRE)
-                        ? 1.0F
-                        : -1.0F;
-      }
-    }
+    const float direction = carrierAttackDirection(snapshot, *carrier);
     // Brief turnovers must not swing the end camera around the pitch.
     directionChangeSeconds = direction != attackDirection
                                  ? directionChangeSeconds + deltaSeconds
@@ -935,8 +946,8 @@ MatchCameraControl MatchRenderer3D::State::cameraControl(
     // the horizon (or over the sky) fall back to a distance-scaled pan.
     Vec3 from;
     Vec3 to;
-    const float limit = camera.distance() * 0.5F;
-    if (projection.groundPointAt(input.panFromX, input.panFromY, from) &&
+    if (const float limit = camera.distance() * 0.5F;
+        projection.groundPointAt(input.panFromX, input.panFromY, from) &&
         projection.groundPointAt(input.panToX, input.panToY, to) &&
         RenderMath::length(from - to) <= limit)
     {
@@ -1038,7 +1049,7 @@ void MatchRenderer3D::State::drawWorldPolygon(std::span<const Vec3> world,
   {
     if (signedArea(screenSpan) < 0.0F)
     {
-      std::reverse(screenSpan.begin(), screenSpan.end());
+      std::ranges::reverse(screenSpan);
     }
     drawList->AddConvexPolyFilled(
         screen.data(), static_cast<int>(vertices.size()), screenColors[0]);
@@ -1056,8 +1067,7 @@ void MatchRenderer3D::State::drawSky()
   const Vec3 flatForward = RenderMath::normalize(
       {.x = projection.forward.x, .y = projection.forward.y, .z = 0.0F});
   float horizon = minimum.y;
-  ScreenPoint horizonPoint;
-  if (projection.project(
+  if (ScreenPoint horizonPoint; projection.project(
           projection.eye + flatForward * Tuning::Sky::HORIZON_DISTANCE,
           horizonPoint))
   {
@@ -1112,7 +1122,7 @@ void MatchRenderer3D::State::drawSoftEllipse(Vec3 centre, Vec3 axisA,
   // chunked batch; callers release it before other draw-list calls.
   using Sh = Tuning::Shadow;
   constexpr std::size_t RIM = Sh::SEGMENTS;
-  const float alpha = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFFU);
+  const auto alpha = static_cast<float>((color >> IM_COL32_A_SHIFT) & 0xFFU);
   const ImU32 core =
       withAlpha(color, static_cast<std::uint8_t>(alpha * Sh::CORE_ALPHA_SHARE));
   const ImU32 clear = withAlpha(color, 0);
@@ -1198,6 +1208,68 @@ void MatchRenderer3D::State::drawSoftEllipse(Vec3 centre, Vec3 axisA,
   }
 }
 
+namespace
+{
+/** Grid colours with alternate mowing stripes lit and darkened by `swing`. */
+void tintPitch(const Stadium3D::PitchGrid& grid, float swing, float sunlit,
+               std::vector<ImU32>& colors)
+{
+  for (int stripe = 0; stripe < grid.stripes; ++stripe)
+  {
+    const float stripeLight =
+        (stripe % 2 == 0 ? 1.0F + swing : 1.0F - swing) * sunlit;
+    for (int column = 0; column <= grid.columnsPerStripe; ++column)
+    {
+      for (int row = 0; row <= grid.rows; ++row)
+      {
+        const std::size_t index = grid.index(stripe, column, row);
+        colors[index] = shadeColor(grid.colors[index], stripeLight);
+      }
+    }
+  }
+}
+
+/** One cell of the grass, from the transformed vertices of this frame. */
+void drawPitchCell(auto& state, const std::array<std::size_t, 4>& corner)
+{
+  std::array<ClipVertex, 4> vertices{};
+  bool allInFront = true;
+  for (std::size_t index = 0; index < 4; ++index)
+  {
+    vertices[index] = {.clip = state.pitchClip[corner[index]],
+                       .color = state.pitchColors[corner[index]]};
+    allInFront =
+        allInFront && vertices[index].clip.w >= state.projection.nearPlane;
+  }
+  if (!allInFront)
+  {
+    // Rare: the cell crosses the near plane (low free camera).
+    state.releaseBatch();
+    std::array<Vec3, 4> world{};
+    std::array<ImU32, 4> colors{};
+    for (std::size_t index = 0; index < 4; ++index)
+    {
+      world[index] = state.geometry.pitch.points[corner[index]];
+      colors[index] = vertices[index].color;
+    }
+    state.drawWorldPolygon(world, colors, false);
+    return;
+  }
+  if (outsideClipVolume(vertices))
+  {
+    return;
+  }
+  std::array<ImVec2, 4> screen{};
+  std::array<ImU32, 4> colors{};
+  for (std::size_t index = 0; index < 4; ++index)
+  {
+    screen[index] = state.pitchScreen[corner[index]];
+    colors[index] = vertices[index].color;
+  }
+  state.batchFan(screen, colors);
+}
+}  // namespace
+
 void MatchRenderer3D::State::drawPitch()
 {
   using G = Tuning::Grass;
@@ -1215,28 +1287,16 @@ void MatchRenderer3D::State::drawPitch()
       G::STRIPE_CONTRAST *
       (G::STRIPE_SIDE_SHARE + (1.0F - G::STRIPE_SIDE_SHARE) * std::abs(across));
   // Quantised, so the tinted colours are only rebuilt when it changes.
-  const float swing =
-      std::round(contrast * (across >= 0.0F ? 1.0F : -1.0F) * 500.0F) / 500.0F;
-  if (swing != pitchSwing || day != pitchDay ||
+  if (const float swing =
+          std::round(contrast * (across >= 0.0F ? 1.0F : -1.0F) * 500.0F) /
+          500.0F;
+      swing != pitchSwing || day != pitchDay ||
       pitchColors.size() != grid.colors.size())
   {
     pitchSwing = swing;
     pitchDay = day;
     pitchColors.resize(grid.colors.size());
-    const float sunlit = day ? Tuning::Day::GRASS_LIGHT : 1.0F;
-    for (int stripe = 0; stripe < grid.stripes; ++stripe)
-    {
-      const float stripeLight =
-          (stripe % 2 == 0 ? 1.0F + swing : 1.0F - swing) * sunlit;
-      for (int column = 0; column <= grid.columnsPerStripe; ++column)
-      {
-        for (int row = 0; row <= grid.rows; ++row)
-        {
-          const std::size_t index = grid.index(stripe, column, row);
-          pitchColors[index] = shadeColor(grid.colors[index], stripeLight);
-        }
-      }
-    }
+    tintPitch(grid, swing, day ? Tuning::Day::GRASS_LIGHT : 1.0F, pitchColors);
   }
   pitchClip.resize(grid.points.size());
   pitchScreen.resize(grid.points.size());
@@ -1255,51 +1315,138 @@ void MatchRenderer3D::State::drawPitch()
     {
       for (int row = 0; row < grid.rows; ++row)
       {
-        const std::array<std::size_t, 4> corner{
-            grid.index(stripe, column, row),
-            grid.index(stripe, column + 1, row),
-            grid.index(stripe, column + 1, row + 1),
-            grid.index(stripe, column, row + 1)};
-        std::array<ClipVertex, 4> vertices{};
-        bool allInFront = true;
-        for (std::size_t index = 0; index < 4; ++index)
-        {
-          vertices[index] = {.clip = pitchClip[corner[index]],
-                             .color = pitchColors[corner[index]]};
-          allInFront =
-              allInFront && vertices[index].clip.w >= projection.nearPlane;
-        }
-        if (!allInFront)
-        {
-          // Rare: the cell crosses the near plane (low free camera).
-          releaseBatch();
-          std::array<Vec3, 4> world{};
-          std::array<ImU32, 4> colors{};
-          for (std::size_t index = 0; index < 4; ++index)
-          {
-            world[index] = grid.points[corner[index]];
-            colors[index] = vertices[index].color;
-          }
-          drawWorldPolygon(world, colors, false);
-          continue;
-        }
-        if (outsideClipVolume(vertices))
-        {
-          continue;
-        }
-        std::array<ImVec2, 4> screen{};
-        std::array<ImU32, 4> colors{};
-        for (std::size_t index = 0; index < 4; ++index)
-        {
-          screen[index] = pitchScreen[corner[index]];
-          colors[index] = vertices[index].color;
-        }
-        batchFan(screen, colors);
+        drawPitchCell(*this, {grid.index(stripe, column, row),
+                              grid.index(stripe, column + 1, row),
+                              grid.index(stripe, column + 1, row + 1),
+                              grid.index(stripe, column, row + 1)});
       }
     }
   }
   releaseBatch();
 }
+
+namespace
+{
+/** The kit a player wears: team and outfield or keeper. */
+const KitColors& shadowMarkerKit(const MatchKits& kits,
+                                 const MatchRenderPlayer& player)
+{
+  if (player.isHomeTeam)
+  {
+    return player.isGoalkeeper ? kits.homeGoalkeeper : kits.home;
+  }
+  return player.isGoalkeeper ? kits.awayGoalkeeper : kits.away;
+}
+
+/** Far away, a soft disc in the shirt colour keeps the teams readable. */
+void drawFarMarker(auto& state, const MatchRenderPlayer& player, Vec3 root,
+                   float pixelHeight)
+{
+  state.releaseBatch();
+  const KitColors& kit = shadowMarkerKit(state.kits, player);
+  const float fade =
+      std::clamp((Tuning::Player::MARKER_MAX_PIXELS - pixelHeight) /
+                     (Tuning::Player::MARKER_MAX_PIXELS * 0.5F),
+                 0.0F, 1.0F);
+  const float radius = Tuning::Player::MARKER_RADIUS;
+  // A shirt close to the grass colour would vanish: use the trim.
+  const ImU32 marker = kitColorDistance(kit.shirt, Tuning::Grass::PITCH_COLOR) <
+                               KIT_CLASH_DISTANCE
+                           ? kit.trim
+                           : kit.shirt;
+  state.drawGroundEllipse(
+      root, {.x = radius, .y = 0.0F, .z = 0.0F},
+      {.x = 0.0F, .y = radius, .z = 0.0F},
+      withAlpha(marker,
+                static_cast<std::uint8_t>(
+                    static_cast<float>(Tuning::Player::MARKER_ALPHA) * fade)));
+}
+
+/** The single shadow the sun casts. */
+void drawSunShadow(auto& state, Vec3 root, Vec3 sunAway, float bladeLength)
+{
+  using Sh = Tuning::Shadow;
+  const Vec3 across{.x = -sunAway.y, .y = sunAway.x, .z = 0.0F};
+  state.drawSoftEllipse(root + sunAway * (bladeLength * 0.45F),
+                        sunAway * ((bladeLength * 0.55F) + Sh::PENUMBRA),
+                        across * (Sh::BLADE_HALF_WIDTH + Sh::PENUMBRA),
+                        IM_COL32(0, 0, 0, Sh::SUN_ALPHA));
+}
+
+/**
+ * Each mast throws a blade as long as its geometry dictates, darker for the
+ * nearer (brighter) lamps. Up close the blades fade so the four of them never
+ * read as a hard "X" under the boots.
+ */
+void drawMastShadows(auto& state, const std::array<Vec3, 4>& lights, Vec3 root,
+                     float standing, float pixelHeight)
+{
+  using F = Tuning::Floodlight;
+  using Sh = Tuning::Shadow;
+  const float close =
+      std::clamp((pixelHeight - Sh::CLOSE_FADE_START_PIXELS) /
+                     (Sh::CLOSE_FADE_FULL_PIXELS - Sh::CLOSE_FADE_START_PIXELS),
+                 0.0F, 1.0F);
+  const float closeShare = 1.0F - ((1.0F - Sh::CLOSE_SHARE) * close);
+  std::array<float, 4> weight{};
+  float weightSum = 0.0F;
+  for (std::size_t index = 0; index < lights.size(); ++index)
+  {
+    const Vec3 offset = root - lights[index];
+    weight[index] = 1.0F / std::max(RenderMath::dot(offset, offset), 1.0F);
+    weightSum += weight[index];
+  }
+  for (std::size_t index = 0; index < lights.size(); ++index)
+  {
+    Vec3 away = root - lights[index];
+    const float reach = std::hypot(away.x, away.y);
+    away = RenderMath::normalize(away);
+    const Vec3 across{.x = -away.y, .y = away.x, .z = 0.0F};
+    const float bladeLength = std::clamp(standing * reach / F::MAST_HEIGHT,
+                                         Sh::MIN_BLADE, Sh::MAX_BLADE);
+    const float share = std::clamp(
+        weight[index] / weightSum * static_cast<float>(lights.size()),
+        Sh::MIN_LAMP_SHARE, Sh::MAX_LAMP_SHARE);
+    const auto darkness = static_cast<std::uint8_t>(
+        static_cast<float>(Sh::BLADE_ALPHA) * share * closeShare);
+    state.drawSoftEllipse(root + away * (bladeLength * 0.45F),
+                          away * ((bladeLength * 0.55F) + Sh::PENUMBRA),
+                          across * (Sh::BLADE_HALF_WIDTH + Sh::PENUMBRA),
+                          IM_COL32(0, 0, 0, darkness));
+  }
+}
+
+/** The pulsing ring under the player with the ball, if it is all in view. */
+void drawPossessionRing(auto& state, Vec3 root)
+{
+  using Sh = Tuning::Shadow;
+  state.releaseBatch();
+  const float radius =
+      Sh::RING_RADIUS *
+      (1.0F + (state.reducedMotion
+                   ? 0.0F
+                   : Sh::RING_PULSE * std::sin(state.elapsedSeconds *
+                                               Sh::RING_PULSE_SPEED)));
+  std::array<ImVec2, Sh::RING_SEGMENTS> ring{};
+  for (std::size_t index = 0; index < ring.size(); ++index)
+  {
+    const float angle =
+        TWO_PI * static_cast<float>(index) / static_cast<float>(ring.size());
+    ScreenPoint point;
+    if (!state.projection.project(root + Vec3{.x = std::cos(angle) * radius,
+                                              .y = std::sin(angle) * radius,
+                                              .z = 0.0F},
+                                  point))
+    {
+      return;
+    }
+    ring[index] = toImVec(point);
+  }
+  state.drawList->AddPolyline(
+      ring.data(), static_cast<int>(ring.size()), Sh::RING_COLOR,
+      ImDrawFlags_Closed, Sh::RING_THICKNESS * ImGui::GetStyle().FontScaleDpi);
+}
+}  // namespace
 
 void MatchRenderer3D::State::drawShadows(const MatchRenderSnapshot& snapshot,
                                          float alpha)
@@ -1345,113 +1492,24 @@ void MatchRenderer3D::State::drawShadows(const MatchRenderSnapshot& snapshot,
         playerHeightMetres(player) * projection.focalPixels / screen.depth;
     if (pixelHeight < Tuning::Player::MARKER_MAX_PIXELS)
     {
-      releaseBatch();
-      const KitColors& kit =
-          player.isHomeTeam
-              ? (player.isGoalkeeper ? kits.homeGoalkeeper : kits.home)
-              : (player.isGoalkeeper ? kits.awayGoalkeeper : kits.away);
-      const float fade =
-          std::clamp((Tuning::Player::MARKER_MAX_PIXELS - pixelHeight) /
-                         (Tuning::Player::MARKER_MAX_PIXELS * 0.5F),
-                     0.0F, 1.0F);
-      const float radius = Tuning::Player::MARKER_RADIUS;
-      // A shirt close to the grass colour would vanish: use the trim.
-      const ImU32 marker =
-          kitColorDistance(kit.shirt, Tuning::Grass::PITCH_COLOR) <
-                  KIT_CLASH_DISTANCE
-              ? kit.trim
-              : kit.shirt;
-      drawGroundEllipse(
-          root, {.x = radius, .y = 0.0F, .z = 0.0F},
-          {.x = 0.0F, .y = radius, .z = 0.0F},
-          withAlpha(
-              marker,
-              static_cast<std::uint8_t>(
-                  static_cast<float>(Tuning::Player::MARKER_ALPHA) * fade)));
+      drawFarMarker(*this, player, root, pixelHeight);
     }
     const float standing = playerHeightMetres(player);
-    if (day && geometry.inStandShadow(root))
+    if (!day)
+    {
+      drawMastShadows(*this, lights, root, standing, pixelHeight);
+    }
+    else if (!geometry.inStandShadow(root))
     {
       // In a stand's shadow only the contact shadow remains.
-    }
-    else if (day)
-    {
-      const float bladeLength = standing * sunLength;
-      const Vec3 across{.x = -sunAway.y, .y = sunAway.x, .z = 0.0F};
-      drawSoftEllipse(root + sunAway * (bladeLength * 0.45F),
-                      sunAway * ((bladeLength * 0.55F) + Sh::PENUMBRA),
-                      across * (Sh::BLADE_HALF_WIDTH + Sh::PENUMBRA),
-                      IM_COL32(0, 0, 0, Sh::SUN_ALPHA));
-    }
-    else
-    {
-      // Each mast throws a blade as long as its geometry dictates, darker
-      // for the nearer (brighter) lamps. Up close the blades fade so the
-      // four of them never read as a hard "X" under the boots.
-      const float close = std::clamp(
-          (pixelHeight - Sh::CLOSE_FADE_START_PIXELS) /
-              (Sh::CLOSE_FADE_FULL_PIXELS - Sh::CLOSE_FADE_START_PIXELS),
-          0.0F, 1.0F);
-      const float closeShare = 1.0F - ((1.0F - Sh::CLOSE_SHARE) * close);
-      std::array<float, 4> weight{};
-      float weightSum = 0.0F;
-      for (std::size_t index = 0; index < lights.size(); ++index)
-      {
-        const Vec3 offset = root - lights[index];
-        weight[index] = 1.0F / std::max(RenderMath::dot(offset, offset), 1.0F);
-        weightSum += weight[index];
-      }
-      for (std::size_t index = 0; index < lights.size(); ++index)
-      {
-        Vec3 away = root - lights[index];
-        const float reach = std::hypot(away.x, away.y);
-        away = RenderMath::normalize(away);
-        const Vec3 across{.x = -away.y, .y = away.x, .z = 0.0F};
-        const float bladeLength = std::clamp(standing * reach / F::MAST_HEIGHT,
-                                             Sh::MIN_BLADE, Sh::MAX_BLADE);
-        const float share = std::clamp(
-            weight[index] / weightSum * static_cast<float>(lights.size()),
-            Sh::MIN_LAMP_SHARE, Sh::MAX_LAMP_SHARE);
-        const auto darkness = static_cast<std::uint8_t>(
-            static_cast<float>(Sh::BLADE_ALPHA) * share * closeShare);
-        drawSoftEllipse(root + away * (bladeLength * 0.45F),
-                        away * ((bladeLength * 0.55F) + Sh::PENUMBRA),
-                        across * (Sh::BLADE_HALF_WIDTH + Sh::PENUMBRA),
-                        IM_COL32(0, 0, 0, darkness));
-      }
+      drawSunShadow(*this, root, sunAway, standing * sunLength);
     }
     drawSoftEllipse(root, {.x = Sh::CONTACT_RADIUS, .y = 0.0F, .z = 0.0F},
                     {.x = 0.0F, .y = Sh::CONTACT_RADIUS, .z = 0.0F},
                     Sh::CONTACT_COLOR);
     if (player.possessesBall)
     {
-      releaseBatch();
-      const float radius =
-          Sh::RING_RADIUS *
-          (1.0F + (reducedMotion
-                       ? 0.0F
-                       : Sh::RING_PULSE *
-                             std::sin(elapsedSeconds * Sh::RING_PULSE_SPEED)));
-      std::array<ImVec2, Sh::RING_SEGMENTS> ring{};
-      bool visible = true;
-      for (std::size_t index = 0; index < ring.size() && visible; ++index)
-      {
-        const float angle = TWO_PI * static_cast<float>(index) /
-                            static_cast<float>(ring.size());
-        ScreenPoint point;
-        visible = projection.project(root + Vec3{.x = std::cos(angle) * radius,
-                                                 .y = std::sin(angle) * radius,
-                                                 .z = 0.0F},
-                                     point);
-        ring[index] = toImVec(point);
-      }
-      if (visible)
-      {
-        drawList->AddPolyline(
-            ring.data(), static_cast<int>(ring.size()), Sh::RING_COLOR,
-            ImDrawFlags_Closed,
-            Sh::RING_THICKNESS * ImGui::GetStyle().FontScaleDpi);
-      }
+      drawPossessionRing(*this, root);
     }
   }
 
@@ -1566,36 +1624,272 @@ void MatchRenderer3D::State::updateCrowdMotion()
   }
 }
 
-void MatchRenderer3D::State::drawCrowd(const Stadium3D::Face& face)
+namespace
+{
+/** True when a whole tier, heads and flags included, is out of view. */
+bool crowdTierHidden(const RenderMath::Projection& projection,
+                     const Stadium3D::Face& face)
 {
   using C = Tuning::Crowd;
-  namespace Flags = Stadium3D::CrowdFlags;
-  if (face.clumpEnd <= face.clumpBegin)
+  std::array<ClipVertex, 8> bounds{};
+  bool anyInFront = false;
+  for (std::size_t corner = 0; corner < 4; ++corner)
+  {
+    bounds[corner].clip = projection.toClip(face.corners[corner]);
+    bounds[corner + 4].clip = projection.toClip(
+        face.corners[corner] + UP * (C::DOT_HEIGHT + C::POLE_HEIGHT));
+    anyInFront = anyInFront || bounds[corner].clip.w >= projection.nearPlane ||
+                 bounds[corner + 4].clip.w >= projection.nearPlane;
+  }
+  bool allInFront = true;
+  for (const ClipVertex& vertex : bounds)
+  {
+    allInFront = allInFront && vertex.clip.w >= projection.nearPlane;
+  }
+  return !anyInFront || (allInFront && outsideClipVolume(bounds));
+}
+
+/** What the spectators of one tier share. */
+struct CrowdTierView
+{
+  float upX = 0.0F;
+  float upY = 0.0F;
+  float acrossX = 0.0F;
+  float acrossY = 0.0F;
+  float left = 0.0F;
+  float right = 0.0F;
+  float top = 0.0F;
+  float bottom = 0.0F;
+  float halfDotFocal = 0.0F;
+  bool cheering = false;
+};
+
+/** One seated spectator's frame on screen. */
+struct SeatFrame
+{
+  float x = 0.0F;
+  float y = 0.0F;
+  float acrossX = 0.0F;
+  float acrossY = 0.0F;
+  float dx = 0.0F;
+  float dy = 0.0F;
+
+  [[nodiscard]] ImVec2 at(float across, float up) const
+  {
+    return ImVec2{x + (acrossX * across) + (dx * up),
+                  y + (acrossY * across) + (dy * up)};
+  }
+};
+
+/** Far: one quad up the tier in the members' average colour. */
+void drawFarClump(auto& state, const CrowdTierView& view,
+                  const Stadium3D::CrowdClump& clump, const Vec4& clumpClip,
+                  float clumpInverse)
+{
+  using C = Tuning::Crowd;
+  const RenderMath::Projection& projection = state.projection;
+  const float halfWidth =
+      clump.halfWidth * projection.focalPixels * clumpInverse;
+  if (halfWidth * 2.0F < C::MIN_CLUMP_PIXELS)
   {
     return;
   }
+  const Vec4 topClip = projection.toClip(clump.top);
+  if (topClip.w < projection.nearPlane)
   {
-    // Skip the whole tier when it (heads and flags included) is off screen.
-    std::array<ClipVertex, 8> bounds{};
-    bool anyInFront = false;
-    for (std::size_t corner = 0; corner < 4; ++corner)
-    {
-      bounds[corner].clip = projection.toClip(face.corners[corner]);
-      bounds[corner + 4].clip = projection.toClip(
-          face.corners[corner] + UP * (C::DOT_HEIGHT + C::POLE_HEIGHT));
-      anyInFront = anyInFront ||
-                   bounds[corner].clip.w >= projection.nearPlane ||
-                   bounds[corner + 4].clip.w >= projection.nearPlane;
-    }
-    bool allInFront = true;
-    for (const ClipVertex& vertex : bounds)
-    {
-      allInFront = allInFront && vertex.clip.w >= projection.nearPlane;
-    }
-    if (!anyInFront || (allInFront && outsideClipVolume(bounds)))
-    {
-      return;
-    }
+    return;
+  }
+  ScreenPoint base = projection.clipToScreen(clumpClip);
+  ScreenPoint upper = projection.clipToScreen(topClip);
+  const float topHalf = clump.halfWidth * projection.focalPixels / topClip.w;
+  if (std::max(base.x, upper.x) + halfWidth < view.left ||
+      std::min(base.x, upper.x) - halfWidth > view.right ||
+      std::min(base.y, upper.y) > view.bottom ||
+      std::max(base.y, upper.y) < view.top)
+  {
+    return;
+  }
+  const bool hopping =
+      view.cheering && (clump.flags & state.cheeringMask) != std::byte{0};
+  const float hop = (state.crowdRise[clump.phase] +
+                     (hopping ? state.crowdHop[clump.phase] : 0.0F)) *
+                    C::DOT_HEIGHT * clumpInverse;
+  upper.x += view.upX * hop;
+  upper.y += view.upY * hop;
+  state.batchQuad({base.x - halfWidth, base.y}, {base.x + halfWidth, base.y},
+                  {upper.x + topHalf, upper.y}, {upper.x - topHalf, upper.y},
+                  shadeColor256(clump.color, 218U), clump.color);
+}
+
+/** The clump's own bounds: most of a stand is off screen. */
+bool clumpOffScreen(const RenderMath::Projection& projection,
+                    const CrowdTierView& view,
+                    const Stadium3D::CrowdClump& clump, const Vec4& clumpClip,
+                    float clumpInverse)
+{
+  using C = Tuning::Crowd;
+  const ScreenPoint base = projection.clipToScreen(clumpClip);
+  const float reach =
+      (clump.halfWidth + C::DOT_WIDTH) * projection.focalPixels * clumpInverse;
+  const float rise = (C::DOT_HEIGHT * 2.0F +
+                      C::ROW_DEPTH * static_cast<float>(C::CLUMP_ROWS)) *
+                     projection.focalPixels * clumpInverse;
+  return base.x + reach < view.left || base.x - reach > view.right ||
+         base.y - rise > view.bottom || base.y + rise < view.top;
+}
+
+/** Head-and-shoulders outline: reads as a person, not a block. */
+void drawSpectatorOutline(auto& state, const SeatFrame& seat, float halfWidth,
+                          ImU32 body, ImU32 head)
+{
+  using C = Tuning::Crowd;
+  const float headHalf = halfWidth * C::HEAD_WIDTH_SHARE;
+  const std::array<ImVec2, 6> outline{
+      seat.at(-halfWidth, 0.0F),         seat.at(halfWidth, 0.0F),
+      seat.at(halfWidth, C::BODY_SHARE), seat.at(headHalf, 1.0F),
+      seat.at(-headHalf, 1.0F),          seat.at(-halfWidth, C::BODY_SHARE)};
+  const std::array<ImU32, 6> colors{shadeColor256(body, 184U),
+                                    shadeColor256(body, 184U),
+                                    body,
+                                    head,
+                                    head,
+                                    body};
+  state.batchFan(outline, colors);
+}
+
+/** A supporter's scarf stretched between the raised hands. */
+void drawSpectatorScarf(auto& state, const SeatFrame& seat,
+                        const KitColors& kit, float halfWidth, float reach)
+{
+  using C = Tuning::Crowd;
+  const float scarfHalf = halfWidth * C::SCARF_WIDTH_SHARE * 0.5F;
+  const float scarfBottom = reach - C::SCARF_HEIGHT_SHARE;
+  for (const float sideSign : {-1.0F, 1.0F})
+  {
+    const ImU32 color = sideSign < 0.0F ? kit.shirt : kit.trim;
+    state.batchQuad(seat.at(0.0F, scarfBottom),
+                    seat.at(sideSign * scarfHalf, scarfBottom),
+                    seat.at(sideSign * scarfHalf, reach), seat.at(0.0F, reach),
+                    shadeColor(color, 0.85F), color);
+  }
+}
+
+/** Arms thrown up over the head, hands in skin colour. */
+void drawRaisedArms(auto& state, const SeatFrame& seat,
+                    const Stadium3D::CrowdDot& dot, float halfWidth, ImU32 body,
+                    ImU32 head)
+{
+  using C = Tuning::Crowd;
+  namespace Flags = Stadium3D::CrowdFlags;
+  const float shoulder = C::BODY_SHARE;
+  const float narrow = halfWidth * C::SHOULDER_SHARE;
+  const float armHalf = halfWidth * C::ARM_WIDTH_SHARE;
+  const float reach = 1.0F + C::ARM_REACH;
+  for (const float sideSign : {-1.0F, 1.0F})
+  {
+    const float from = sideSign * narrow;
+    const float to = sideSign * halfWidth * 1.15F;
+    state.batchQuad(
+        seat.at(from - armHalf, shoulder), seat.at(from + armHalf, shoulder),
+        seat.at(to + armHalf, reach), seat.at(to - armHalf, reach), body, head);
+  }
+  if ((dot.flags & Flags::SCARF) != std::byte{0})
+  {
+    const KitColors& kit = (dot.flags & Flags::AWAY_FAN) != std::byte{0}
+                               ? state.kits.away
+                               : state.kits.home;
+    drawSpectatorScarf(state, seat, kit, halfWidth, reach);
+  }
+}
+
+void drawSpectatorHead(auto& state, const SeatFrame& seat, float halfWidth,
+                       float shoulder, ImU32 head)
+{
+  using C = Tuning::Crowd;
+  const float headRadius = (1.0F - shoulder - C::NECK_GAP) * 0.5F;
+  const float headMiddle = 1.0F - headRadius;
+  const float headHalf = halfWidth * C::HEAD_WIDTH_SHARE;
+  std::array<ImVec2, HEAD_SIDES> outline{};
+  std::array<ImU32, HEAD_SIDES> headColors{};
+  for (std::size_t corner = 0; corner < HEAD_SIDES; ++corner)
+  {
+    outline[corner] =
+        seat.at(headHalf * HEAD_SHAPE[corner][0],
+                headMiddle + (headRadius * HEAD_SHAPE[corner][1]));
+    headColors[corner] =
+        HEAD_SHAPE[corner][1] < 0.0F ? shadeColor256(head, 210U) : head;
+  }
+  state.batchFan(outline, headColors);
+}
+
+/** A near spectator, its colours faded towards the clump's by `detail`. */
+void drawSpectator(auto& state, const CrowdTierView& view,
+                   const Stadium3D::CrowdClump& clump,
+                   const Stadium3D::CrowdDot& dot, std::uint32_t detail)
+{
+  using C = Tuning::Crowd;
+  const RenderMath::Projection& projection = state.projection;
+  const Vec4 clip = projection.toClip(dot.base);
+  if (clip.w < projection.nearPlane)
+  {
+    return;
+  }
+  ScreenPoint base = projection.clipToScreen(clip);
+  const float inverseDepth = 1.0F / clip.w;
+  const float halfWidth = view.halfDotFocal * inverseDepth;
+  const float dx = view.upX * C::DOT_HEIGHT * inverseDepth;
+  const float dy = view.upY * C::DOT_HEIGHT * inverseDepth;
+  if (base.x + halfWidth < view.left || base.x - halfWidth > view.right ||
+      base.y + dy > view.bottom || base.y < view.top)
+  {
+    return;
+  }
+  const bool celebrating =
+      view.cheering && (dot.flags & state.cheeringMask) != std::byte{0};
+  const float lift = state.crowdSway[dot.phase] + state.crowdRise[dot.phase] +
+                     (celebrating ? state.crowdHop[dot.phase] : 0.0F);
+  base.x += dx * lift;
+  base.y += dy * lift;
+  const ImU32 body =
+      detail < 256U ? mixColor256(clump.color, dot.body, detail) : dot.body;
+  const ImU32 head =
+      detail < 256U ? mixColor256(clump.color, dot.head, detail) : dot.head;
+  const SeatFrame seat{.x = base.x,
+                       .y = base.y,
+                       .acrossX = view.acrossX,
+                       .acrossY = view.acrossY,
+                       .dx = dx,
+                       .dy = dy};
+  if (halfWidth * 2.0F < C::HEAD_DETAIL_PIXELS)
+  {
+    drawSpectatorOutline(state, seat, halfWidth, body, head);
+    return;
+  }
+  // A seated silhouette: torso with sloping shoulders and a round head.
+  const float shoulder = C::BODY_SHARE;
+  const float shoulderLow = shoulder - C::SHOULDER_DROP;
+  const float narrow = halfWidth * C::SHOULDER_SHARE;
+  const ImU32 lower = shadeColor256(body, 184U);
+  const std::array<ImVec2, 6> torso{
+      seat.at(-halfWidth, 0.0F),       seat.at(halfWidth, 0.0F),
+      seat.at(halfWidth, shoulderLow), seat.at(narrow, shoulder),
+      seat.at(-narrow, shoulder),      seat.at(-halfWidth, shoulderLow)};
+  const std::array<ImU32, 6> torsoColors{lower, lower, body, body, body, body};
+  state.batchFan(torso, torsoColors);
+  if (celebrating)
+  {
+    drawRaisedArms(state, seat, dot, halfWidth, body, head);
+  }
+  drawSpectatorHead(state, seat, halfWidth, shoulder, head);
+}
+}  // namespace
+
+void MatchRenderer3D::State::drawCrowd(const Stadium3D::Face& face)
+{
+  using C = Tuning::Crowd;
+  if (face.clumpEnd <= face.clumpBegin || crowdTierHidden(projection, face))
+  {
+    return;
   }
   const Vec3 centre = (face.corners[0] + face.corners[2]) * 0.5F;
   ScreenPoint centreScreen;
@@ -1610,21 +1904,18 @@ void MatchRenderer3D::State::drawCrowd(const Stadium3D::Face& face)
   const float upY = (aboveScreen.y - centreScreen.y) * centreScreen.depth;
   const float upLength = std::max(std::hypot(upX, upY), 1e-3F);
   // Screen "across" is perpendicular to up, so tilted views stay upright.
-  const float acrossX = -upY / upLength;
-  const float acrossY = upX / upLength;
-  const float left = projection.rect.x;
-  const float right = projection.rect.x + projection.rect.width;
-  const float top = projection.rect.y;
-  const float bottom = projection.rect.y + projection.rect.height;
+  const CrowdTierView view{
+      .upX = upX,
+      .upY = upY,
+      .acrossX = -upY / upLength,
+      .acrossY = upX / upLength,
+      .left = projection.rect.x,
+      .right = projection.rect.x + projection.rect.width,
+      .top = projection.rect.y,
+      .bottom = projection.rect.y + projection.rect.height,
+      .halfDotFocal = C::DOT_WIDTH * 0.5F * projection.focalPixels,
+      .cheering = cheeringMask != std::byte{0}};
   const float seatFocal = C::SEAT_SPACING * projection.focalPixels;
-  const float halfDotFocal = C::DOT_WIDTH * 0.5F * projection.focalPixels;
-  const bool cheering = cheeringMask != std::byte{0};
-  const auto point =
-      [&](float x, float y, float across, float up, float dx, float dy)
-  {
-    return ImVec2{x + (acrossX * across) + (dx * up),
-                  y + (acrossY * across) + (dy * up)};
-  };
 
   for (std::uint32_t clumpIndex = face.clumpBegin; clumpIndex < face.clumpEnd;
        ++clumpIndex)
@@ -1639,55 +1930,12 @@ void MatchRenderer3D::State::drawCrowd(const Stadium3D::Face& face)
     const float seatPixels = seatFocal * clumpInverse;
     if (seatPixels < C::CLUMP_PIXELS)
     {
-      // Far: one quad up the tier in the members' average colour.
-      const float halfWidth =
-          clump.halfWidth * projection.focalPixels * clumpInverse;
-      if (halfWidth * 2.0F < C::MIN_CLUMP_PIXELS)
-      {
-        continue;
-      }
-      const Vec4 topClip = projection.toClip(clump.top);
-      if (topClip.w < projection.nearPlane)
-      {
-        continue;
-      }
-      ScreenPoint base = projection.clipToScreen(clumpClip);
-      ScreenPoint upper = projection.clipToScreen(topClip);
-      const float topHalf =
-          clump.halfWidth * projection.focalPixels / topClip.w;
-      if (std::max(base.x, upper.x) + halfWidth < left ||
-          std::min(base.x, upper.x) - halfWidth > right ||
-          std::min(base.y, upper.y) > bottom || std::max(base.y, upper.y) < top)
-      {
-        continue;
-      }
-      {
-        const bool hopping =
-            cheering && (clump.flags & cheeringMask) != std::byte{0};
-        const float hop = (crowdRise[clump.phase] +
-                           (hopping ? crowdHop[clump.phase] : 0.0F)) *
-                          C::DOT_HEIGHT * clumpInverse;
-        upper.x += upX * hop;
-        upper.y += upY * hop;
-      }
-      batchQuad({base.x - halfWidth, base.y}, {base.x + halfWidth, base.y},
-                {upper.x + topHalf, upper.y}, {upper.x - topHalf, upper.y},
-                shadeColor256(clump.color, 218U), clump.color);
+      drawFarClump(*this, view, clump, clumpClip, clumpInverse);
       continue;
     }
+    if (clumpOffScreen(projection, view, clump, clumpClip, clumpInverse))
     {
-      // The clump's own bounds first: most of a stand is off screen.
-      const ScreenPoint base = projection.clipToScreen(clumpClip);
-      const float reach = (clump.halfWidth + C::DOT_WIDTH) *
-                          projection.focalPixels * clumpInverse;
-      const float rise = (C::DOT_HEIGHT * 2.0F +
-                          C::ROW_DEPTH * static_cast<float>(C::CLUMP_ROWS)) *
-                         projection.focalPixels * clumpInverse;
-      if (base.x + reach < left || base.x - reach > right ||
-          base.y - rise > bottom || base.y + rise < top)
-      {
-        continue;
-      }
+      continue;
     }
     // Near: individual spectators whose colours fade towards the clump
     // average while they are still small (cheap mip-mapping).
@@ -1697,116 +1945,7 @@ void MatchRenderer3D::State::drawCrowd(const Stadium3D::Face& face)
                             0.0F, 1.0F));
     for (std::uint32_t index = clump.dotBegin; index < clump.dotEnd; ++index)
     {
-      const Stadium3D::CrowdDot& dot = geometry.crowd[index];
-      const Vec4 clip = projection.toClip(dot.base);
-      if (clip.w < projection.nearPlane)
-      {
-        continue;
-      }
-      ScreenPoint base = projection.clipToScreen(clip);
-      const float inverseDepth = 1.0F / clip.w;
-      const float halfWidth = halfDotFocal * inverseDepth;
-      const float dx = upX * C::DOT_HEIGHT * inverseDepth;
-      const float dy = upY * C::DOT_HEIGHT * inverseDepth;
-      if (base.x + halfWidth < left || base.x - halfWidth > right ||
-          base.y + dy > bottom || base.y < top)
-      {
-        continue;
-      }
-      const bool celebrating =
-          cheering && (dot.flags & cheeringMask) != std::byte{0};
-      const float lift = crowdSway[dot.phase] + crowdRise[dot.phase] +
-                         (celebrating ? crowdHop[dot.phase] : 0.0F);
-      base.x += dx * lift;
-      base.y += dy * lift;
-      const ImU32 body =
-          detail < 256U ? mixColor256(clump.color, dot.body, detail) : dot.body;
-      const ImU32 head =
-          detail < 256U ? mixColor256(clump.color, dot.head, detail) : dot.head;
-      if (halfWidth * 2.0F < C::HEAD_DETAIL_PIXELS)
-      {
-        // Head-and-shoulders outline: reads as a person, not a block.
-        const float headHalf = halfWidth * C::HEAD_WIDTH_SHARE;
-        const std::array<ImVec2, 6> outline{
-            point(base.x, base.y, -halfWidth, 0.0F, dx, dy),
-            point(base.x, base.y, halfWidth, 0.0F, dx, dy),
-            point(base.x, base.y, halfWidth, C::BODY_SHARE, dx, dy),
-            point(base.x, base.y, headHalf, 1.0F, dx, dy),
-            point(base.x, base.y, -headHalf, 1.0F, dx, dy),
-            point(base.x, base.y, -halfWidth, C::BODY_SHARE, dx, dy)};
-        const std::array<ImU32, 6> colors{shadeColor256(body, 184U),
-                                          shadeColor256(body, 184U),
-                                          body,
-                                          head,
-                                          head,
-                                          body};
-        batchFan(outline, colors);
-        continue;
-      }
-      // A seated silhouette: torso with sloping shoulders and a round head.
-      const float shoulder = C::BODY_SHARE;
-      const float shoulderLow = shoulder - C::SHOULDER_DROP;
-      const float narrow = halfWidth * C::SHOULDER_SHARE;
-      const ImU32 lower = shadeColor256(body, 184U);
-      const std::array<ImVec2, 6> torso{
-          point(base.x, base.y, -halfWidth, 0.0F, dx, dy),
-          point(base.x, base.y, halfWidth, 0.0F, dx, dy),
-          point(base.x, base.y, halfWidth, shoulderLow, dx, dy),
-          point(base.x, base.y, narrow, shoulder, dx, dy),
-          point(base.x, base.y, -narrow, shoulder, dx, dy),
-          point(base.x, base.y, -halfWidth, shoulderLow, dx, dy)};
-      const std::array<ImU32, 6> torsoColors{lower, lower, body,
-                                             body,  body,  body};
-      batchFan(torso, torsoColors);
-      if (celebrating)
-      {
-        // Arms thrown up over the head, hands in skin colour.
-        const float armHalf = halfWidth * C::ARM_WIDTH_SHARE;
-        const float reach = 1.0F + C::ARM_REACH;
-        for (const float sideSign : {-1.0F, 1.0F})
-        {
-          const float from = sideSign * narrow;
-          const float to = sideSign * halfWidth * 1.15F;
-          batchQuad(point(base.x, base.y, from - armHalf, shoulder, dx, dy),
-                    point(base.x, base.y, from + armHalf, shoulder, dx, dy),
-                    point(base.x, base.y, to + armHalf, reach, dx, dy),
-                    point(base.x, base.y, to - armHalf, reach, dx, dy), body,
-                    head);
-        }
-        if ((dot.flags & Flags::SCARF) != std::byte{0})
-        {
-          const KitColors& kit = (dot.flags & Flags::AWAY_FAN) != std::byte{0}
-                                     ? kits.away
-                                     : kits.home;
-          const float scarfHalf = halfWidth * C::SCARF_WIDTH_SHARE * 0.5F;
-          const float scarfBottom = reach - C::SCARF_HEIGHT_SHARE;
-          for (const float sideSign : {-1.0F, 1.0F})
-          {
-            const ImU32 color = sideSign < 0.0F ? kit.shirt : kit.trim;
-            batchQuad(
-                point(base.x, base.y, 0.0F, scarfBottom, dx, dy),
-                point(base.x, base.y, sideSign * scarfHalf, scarfBottom, dx,
-                      dy),
-                point(base.x, base.y, sideSign * scarfHalf, reach, dx, dy),
-                point(base.x, base.y, 0.0F, reach, dx, dy),
-                shadeColor(color, 0.85F), color);
-          }
-        }
-      }
-      const float headRadius = (1.0F - shoulder - C::NECK_GAP) * 0.5F;
-      const float headMiddle = 1.0F - headRadius;
-      const float headHalf = halfWidth * C::HEAD_WIDTH_SHARE;
-      std::array<ImVec2, HEAD_SIDES> outline{};
-      std::array<ImU32, HEAD_SIDES> headColors{};
-      for (std::size_t corner = 0; corner < HEAD_SIDES; ++corner)
-      {
-        outline[corner] =
-            point(base.x, base.y, headHalf * HEAD_SHAPE[corner][0],
-                  headMiddle + (headRadius * HEAD_SHAPE[corner][1]), dx, dy);
-        headColors[corner] =
-            HEAD_SHAPE[corner][1] < 0.0F ? shadeColor256(head, 210U) : head;
-      }
-      batchFan(outline, headColors);
+      drawSpectator(*this, view, clump, geometry.crowd[index], detail);
     }
   }
   drawCrowdFlags(face, upX, upY);
@@ -1857,10 +1996,14 @@ void MatchRenderer3D::State::drawCrowdFlags(const Stadium3D::Face& face,
     }
     std::array<ImVec2, 6> screen{};
     bool visible = true;
-    for (std::size_t corner = 0; corner < cloth.size() && visible; ++corner)
+    for (std::size_t corner = 0; corner < cloth.size(); ++corner)
     {
       ScreenPoint projected;
       visible = projection.project(cloth[corner], projected);
+      if (!visible)
+      {
+        break;
+      }
       screen[corner] = toImVec(projected);
     }
     ScreenPoint bottomScreen;
@@ -1887,9 +2030,32 @@ void MatchRenderer3D::State::drawCrowdFlags(const Stadium3D::Face& face,
   }
 }
 
+namespace
+{
+void drawFloodGlow(ImDrawList& drawList,
+                   const RenderMath::Projection& projection,
+                   const Stadium3D::Face& face)
+{
+  const Vec3 centre = (face.corners[0] + face.corners[2]) * 0.5F;
+  ScreenPoint glow;
+  if (!projection.project(centre, glow))
+  {
+    return;
+  }
+  const float radius =
+      Tuning::Floodlight::GLOW_RADIUS * projection.focalPixels / glow.depth;
+  drawList.AddCircleFilled(toImVec(glow), radius, withAlpha(face.glow, 34));
+  drawList.AddCircleFilled(toImVec(glow), radius * 0.55F,
+                           withAlpha(face.glow, 70));
+  drawList.AddCircleFilled(toImVec(glow), radius * 0.25F,
+                           withAlpha(face.glow, 200));
+}
+}  // namespace
+
 void MatchRenderer3D::State::drawStadium()
 {
   using S = Tuning::Stands;
+  using enum Stadium3D::Side;
   const Vec3 eye = projection.eye;
   const bool belowRoofs = eye.z < Tuning::Camera::STAND_CLEAR_HEIGHT;
   sectionOrder.clear();
@@ -1901,19 +2067,17 @@ void MatchRenderer3D::State::drawStadium()
     // real broadcasts do not show the gantry's own stand either. High
     // cameras look over the roofs and draw every stand.
     if (belowRoofs &&
-        ((section.side == Stadium3D::Side::SOUTH && eye.y < -S::SIDE_FRONT) ||
-         (section.side == Stadium3D::Side::NORTH &&
-          eye.y > WIDTH + S::SIDE_FRONT) ||
-         (section.side == Stadium3D::Side::WEST && eye.x < -S::END_FRONT) ||
-         (section.side == Stadium3D::Side::EAST &&
-          eye.x > LENGTH + S::END_FRONT)))
+        ((section.side == SOUTH && eye.y < -S::SIDE_FRONT) ||
+         (section.side == NORTH && eye.y > WIDTH + S::SIDE_FRONT) ||
+         (section.side == WEST && eye.x < -S::END_FRONT) ||
+         (section.side == EAST && eye.x > LENGTH + S::END_FRONT)))
     {
       continue;
     }
     sectionOrder.emplace_back(projection.depth(section.centre), index);
   }
-  std::sort(sectionOrder.begin(), sectionOrder.end(),
-            [](const auto& a, const auto& b) { return a.first > b.first; });
+  std::ranges::sort(sectionOrder, [](const auto& a, const auto& b)
+                    { return a.first > b.first; });
 
   for (const auto& [depth, sectionIndex] : sectionOrder)
   {
@@ -1931,19 +2095,7 @@ void MatchRenderer3D::State::drawStadium()
       // Floodlights are off by day.
       if (face.glow != 0 && !day)
       {
-        const Vec3 centre = (face.corners[0] + face.corners[2]) * 0.5F;
-        ScreenPoint glow;
-        if (projection.project(centre, glow))
-        {
-          const float radius = Tuning::Floodlight::GLOW_RADIUS *
-                               projection.focalPixels / glow.depth;
-          drawList->AddCircleFilled(toImVec(glow), radius,
-                                    withAlpha(face.glow, 34));
-          drawList->AddCircleFilled(toImVec(glow), radius * 0.55F,
-                                    withAlpha(face.glow, 70));
-          drawList->AddCircleFilled(toImVec(glow), radius * 0.25F,
-                                    withAlpha(face.glow, 200));
-        }
+        drawFloodGlow(*drawList, projection, face);
       }
     }
   }
@@ -1961,11 +2113,11 @@ void MatchRenderer3D::State::addPolygon(std::span<const ScreenPoint> screen,
   {
     points.push_back(toImVec(point));
   }
-  const std::span<ImVec2> written(points.data() + primitive.firstPoint,
-                                  screen.size());
-  if (signedArea(written) < 0.0F)
+  if (const std::span<ImVec2> written(points.data() + primitive.firstPoint,
+                                      screen.size());
+      signedArea(written) < 0.0F)
   {
-    std::reverse(written.begin(), written.end());
+    std::ranges::reverse(written);
   }
   keys.push_back({.objectDepth = objectDepth,
                   .localDepth = localDepth,
@@ -2155,43 +2307,212 @@ void MatchRenderer3D::State::findBallHolder(const MatchRenderSnapshot& snapshot,
   }
 }
 
+namespace
+{
+/** A new player in this slot: forget the last one and take on his looks. */
+void resetAnimationSlot(auto& state, const MatchRenderPlayer& player,
+                        AnimationSlot& slot, Vec3 root, float yaw)
+{
+  slot = AnimationSlot{};
+  slot.player = player.player;
+  slot.lastPosition = root;
+  slot.lastSpeed = player.speedMetresPerSecond;
+  slot.lastTackleCooldown = player.tackleCooldown;
+  slot.moveDirection = {.x = std::cos(yaw), .y = std::sin(yaw), .z = 0.0F};
+  if (player.player != nullptr)
+  {
+    const std::uint32_t looks = cosmeticHash(player.player->getId());
+    slot.phase = static_cast<float>(looks % 628U) / 100.0F;
+    slot.leftFooted = (looks >> 12) % 5U == 0U;
+    slot.handsOnHead = (looks >> 14) % 2U == 0U;
+    slot.number = state.shirtNumberFor(player);
+    slot.backName = player.player->getLastName();
+    for (char& letter : slot.backName)
+    {
+      if (letter >= 'a' && letter <= 'z')
+      {
+        letter = static_cast<char>(letter - 'a' + 'A');
+      }
+    }
+  }
+  slot.looks = lookFor((player.player != nullptr) ? player.player->getId() : 0U,
+                       player.player);
+}
+
+/**
+ * Acceleration and turn rate per simulated second, so a paused match freezes
+ * the pose and fast playback does not exaggerate it; also ages the action.
+ */
+void trackMotionRates(AnimationSlot& slot, float groundSpeed, float yaw,
+                      float simSeconds)
+{
+  using Q = Tuning::Pose;
+  if (simSeconds > 0.0F)
+  {
+    const float rawAcceleration =
+        std::clamp((groundSpeed - slot.lastSpeed) / simSeconds, -12.0F, 12.0F);
+    slot.acceleration +=
+        (rawAcceleration - slot.acceleration) *
+        RenderMath::dampingFactor(Q::ACCEL_SMOOTHING, simSeconds);
+    const float rawTurn =
+        slot.hasYaw
+            ? std::clamp(RenderMath::wrapAngle(yaw - slot.lastYaw) / simSeconds,
+                         -Q::MAX_TURN_RATE, Q::MAX_TURN_RATE)
+            : 0.0F;
+    slot.turnRate += (rawTurn - slot.turnRate) *
+                     RenderMath::dampingFactor(Q::TURN_SMOOTHING, simSeconds);
+    if (slot.event != PlayerRig::Event::NONE)
+    {
+      slot.eventSeconds += simSeconds;
+      if (slot.eventSeconds >= eventDuration(slot.event))
+      {
+        slot.event = PlayerRig::Event::NONE;
+      }
+    }
+  }
+  slot.lastSpeed = groundSpeed;
+  slot.lastYaw = yaw;
+  slot.hasYaw = true;
+}
+
+/**
+ * Rise to meet a high ball dropping in nearby (the header itself is the touch
+ * event); keepers reach with their arms instead.
+ */
+float headerJumpTarget(const auto& state, const MatchRenderPlayer& player,
+                       Vec3 root, float scale)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const Vec3 ballWorld = state.ballWorld;
+  float jumpTarget = 0.0F;
+  if (state.livePlay && !player.isGoalkeeper && player.onPitch &&
+      ballWorld.z >= R::HEADER_MIN_BALL && ballWorld.z <= R::HEADER_MAX_BALL &&
+      PlayerRig::flatDistance(ballWorld, root) < R::JUMP_REACH)
+  {
+    const float headHeight = (P::REFERENCE_HEIGHT_METRES - 0.1F) * scale;
+    jumpTarget = std::clamp(ballWorld.z - headHeight, 0.0F, R::MAX_JUMP);
+  }
+  if (state.livePlay && player.isGoalkeeper && player.onPitch &&
+      state.heldBy == nullptr &&
+      PlayerRig::flatDistance(ballWorld, root) <
+          playerHeightMetres(player) *
+              MatchTuning::Goalkeeper::HAND_REACH_HEIGHT_SHARE)
+  {
+    const float standingReach = playerHeightMetres(player) *
+                                MatchTuning::Aerial::GOALKEEPER_ARM_REACH_RATIO;
+    jumpTarget =
+        std::clamp(ballWorld.z - standingReach, 0.0F,
+                   MatchTuning::Aerial::GOALKEEPER_BASE_JUMP_METRES +
+                       MatchTuning::Aerial::GOALKEEPER_SKILL_JUMP_METRES);
+  }
+  return jumpTarget;
+}
+
+/** Where the keeper stance blends are heading. */
+struct KeeperBlends
+{
+  float set = 0.0F;
+  float hold = 0.0F;
+  float dive = 0.0F;
+};
+
+KeeperBlends keeperBlendTargets(const auto& state,
+                                const MatchRenderPlayer& player,
+                                AnimationSlot& slot, Vec3 root, float yaw)
+{
+  using K = Tuning::Keeper;
+  KeeperBlends target;
+  if (player.isGoalkeeper && player.onPitch)
+  {
+    const GoalkeeperState keeperState =
+        player.isHomeTeam ? state.homeKeeperState : state.awayKeeperState;
+    const Vec3 toBall = state.ballWorld - root;
+    const float ballDistance = std::hypot(toBall.x, toBall.y);
+    if (player.isDiving || keeperState == GoalkeeperState::DIVE)
+    {
+      if (slot.diveBlend < 0.05F)
+      {
+        const Vec3 side{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
+        slot.diveSide = RenderMath::dot(toBall, side) >= 0.0F ? 1.0F : -1.0F;
+      }
+      target.dive = 1.0F;
+    }
+    else if (player.possessesBall && keeperState == GoalkeeperState::HOLD)
+    {
+      // Ball in his hands (not at his feet for a goal kick or a dribble).
+      target.hold = 1.0F;
+    }
+    else if (state.livePlay && keeperState == GoalkeeperState::SET_POSITION &&
+             ballDistance < K::SET_DISTANCE)
+    {
+      target.set = 1.0F;
+    }
+  }
+  // Down after a collision: the same easing lays him on his side. Getting
+  // up, he rises over the time it takes.
+  if (player.fallen)
+  {
+    target = {.set = 0.0F, .hold = 0.0F, .dive = 1.0F - player.getUpShare};
+  }
+  return target;
+}
+
+/**
+ * Foot planting: the boots stay where they were put down while the body
+ * passes over them, and standing players only shuffle when they drift.
+ */
+void plantFeet(AnimationSlot& slot, Vec3 root, float yaw, float scale,
+               float groundSpeed, float cycleMetres, float simSeconds)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  using K = Tuning::Keeper;
+  const Vec3 flatSide{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
+  const float duty = PlayerRig::dutyFactor(slot.gaitSpeed);
+  const bool idle =
+      groundSpeed < P::IDLE_SPEED && slot.gaitSpeed < R::IDLE_GAIT_SPEED;
+  const float stance = R::STANCE_WIDTH + (slot.setBlend * K::SET_FOOT_SPREAD);
+  for (std::size_t leg = 0; leg < 2; ++leg)
+  {
+    PlayerRig::StrideInput stride;
+    stride.rest =
+        root + flatSide * ((leg == 0 ? 1.0F : -1.0F) * stance * scale);
+    stride.rest.z = 0.0F;
+    stride.forward = slot.moveDirection;
+    stride.yaw = yaw;
+    stride.legPhase = std::fmod(
+        slot.phase + (leg == 0 ? 0.0F : std::numbers::pi_v<float>), TWO_PI);
+    stride.duty = duty;
+    stride.stanceLength = duty * cycleMetres;
+    stride.frontReach = R::FRONT_REACH * scale;
+    stride.liftHeight =
+        (R::WALK_LIFT + (R::SPRINT_LIFT - R::WALK_LIFT) * slot.stride) * scale;
+    stride.maxDrift = R::MAX_DRIFT * scale;
+    stride.idle = idle;
+    stride.idleStepMetres = R::IDLE_STEP_METRES * scale;
+    stride.stepDuration = R::IDLE_STEP_SECONDS;
+    stride.otherStepping = slot.feet[1 - leg].stepSeconds > 0.0F;
+    stride.deltaSeconds = simSeconds;
+    PlayerRig::stepFoot(slot.feet[leg], stride);
+  }
+  slot.stanceLength = duty * cycleMetres;
+  slot.duty = duty;
+}
+}  // namespace
+
 void MatchRenderer3D::State::updateMotion(const MatchRenderPlayer& player,
                                           AnimationSlot& slot, float alpha,
                                           float deltaSeconds)
 {
   using P = Tuning::Player;
-  using Q = Tuning::Pose;
   using R = Tuning::Rig;
   const Vec3 root = worldOf(lerpRenderPosition(player.previousPosition,
                                                player.currentPosition, alpha));
   const float yaw = rigYaw(player, alpha);
   if (slot.player != player.player)
   {
-    slot = AnimationSlot{};
-    slot.player = player.player;
-    slot.lastPosition = root;
-    slot.lastSpeed = player.speedMetresPerSecond;
-    slot.lastTackleCooldown = player.tackleCooldown;
-    slot.moveDirection = {.x = std::cos(yaw), .y = std::sin(yaw), .z = 0.0F};
-    if (player.player != nullptr)
-    {
-      const std::uint32_t looks = cosmeticHash(player.player->getId());
-      slot.phase = static_cast<float>(looks % 628U) / 100.0F;
-      slot.leftFooted = (looks >> 12) % 5U == 0U;
-      slot.handsOnHead = (looks >> 14) % 2U == 0U;
-      slot.number = shirtNumberFor(player);
-      slot.backName = player.player->getLastName();
-      for (char& letter : slot.backName)
-      {
-        if (letter >= 'a' && letter <= 'z')
-        {
-          letter = static_cast<char>(letter - 'a' + 'A');
-        }
-      }
-    }
-    slot.looks =
-        lookFor((player.player != nullptr) ? player.player->getId() : 0U,
-                player.player);
+    resetAnimationSlot(*this, player, slot, root, yaw);
   }
   const float scale =
       P::SCALE * playerHeightMetres(player) / P::REFERENCE_HEIGHT_METRES;
@@ -2233,57 +2554,9 @@ void MatchRenderer3D::State::updateMotion(const MatchRenderPlayer& player,
         RenderMath::dampingFactor(R::DIRECTION_RATE, deltaSeconds)));
   }
 
-  // Acceleration and turn rate per simulated second, so a paused match
-  // freezes the pose and fast playback does not exaggerate it.
-  if (simSeconds > 0.0F)
-  {
-    const float rawAcceleration =
-        std::clamp((groundSpeed - slot.lastSpeed) / simSeconds, -12.0F, 12.0F);
-    slot.acceleration +=
-        (rawAcceleration - slot.acceleration) *
-        RenderMath::dampingFactor(Q::ACCEL_SMOOTHING, simSeconds);
-    const float rawTurn =
-        slot.hasYaw
-            ? std::clamp(RenderMath::wrapAngle(yaw - slot.lastYaw) / simSeconds,
-                         -Q::MAX_TURN_RATE, Q::MAX_TURN_RATE)
-            : 0.0F;
-    slot.turnRate += (rawTurn - slot.turnRate) *
-                     RenderMath::dampingFactor(Q::TURN_SMOOTHING, simSeconds);
-    if (slot.event != PlayerRig::Event::NONE)
-    {
-      slot.eventSeconds += simSeconds;
-      if (slot.eventSeconds >= eventDuration(slot.event))
-      {
-        slot.event = PlayerRig::Event::NONE;
-      }
-    }
-  }
-  slot.lastSpeed = groundSpeed;
-  slot.lastYaw = yaw;
-  slot.hasYaw = true;
+  trackMotionRates(slot, groundSpeed, yaw, simSeconds);
 
-  // Rise to meet a high ball dropping in nearby (the header itself is the
-  // touch event); keepers reach with their arms instead.
-  float jumpTarget = 0.0F;
-  if (livePlay && !player.isGoalkeeper && player.onPitch &&
-      ballWorld.z >= R::HEADER_MIN_BALL && ballWorld.z <= R::HEADER_MAX_BALL &&
-      PlayerRig::flatDistance(ballWorld, root) < R::JUMP_REACH)
-  {
-    const float headHeight = (P::REFERENCE_HEIGHT_METRES - 0.1F) * scale;
-    jumpTarget = std::clamp(ballWorld.z - headHeight, 0.0F, R::MAX_JUMP);
-  }
-  if (livePlay && player.isGoalkeeper && player.onPitch && heldBy == nullptr &&
-      PlayerRig::flatDistance(ballWorld, root) <
-          playerHeightMetres(player) *
-              MatchTuning::Goalkeeper::HAND_REACH_HEIGHT_SHARE)
-  {
-    const float standingReach = playerHeightMetres(player) *
-                                MatchTuning::Aerial::GOALKEEPER_ARM_REACH_RATIO;
-    jumpTarget =
-        std::clamp(ballWorld.z - standingReach, 0.0F,
-                   MatchTuning::Aerial::GOALKEEPER_BASE_JUMP_METRES +
-                       MatchTuning::Aerial::GOALKEEPER_SKILL_JUMP_METRES);
-  }
+  const float jumpTarget = headerJumpTarget(*this, player, root, scale);
   if (simSeconds > 0.0F)
   {
     slot.jump += (jumpTarget - slot.jump) *
@@ -2293,79 +2566,13 @@ void MatchRenderer3D::State::updateMotion(const MatchRenderPlayer& player,
   // Keeper stances ease in and out.
   using K = Tuning::Keeper;
   const float blend = RenderMath::dampingFactor(K::DIVE_RATE, deltaSeconds);
-  float setTarget = 0.0F;
-  float holdTarget = 0.0F;
-  float diveTarget = 0.0F;
-  if (player.isGoalkeeper && player.onPitch)
-  {
-    const GoalkeeperState keeperState =
-        player.isHomeTeam ? homeKeeperState : awayKeeperState;
-    const Vec3 toBall = ballWorld - root;
-    const float ballDistance = std::hypot(toBall.x, toBall.y);
-    if (player.isDiving || keeperState == GoalkeeperState::DIVE)
-    {
-      if (slot.diveBlend < 0.05F)
-      {
-        const Vec3 side{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
-        slot.diveSide = RenderMath::dot(toBall, side) >= 0.0F ? 1.0F : -1.0F;
-      }
-      diveTarget = 1.0F;
-    }
-    else if (player.possessesBall && keeperState == GoalkeeperState::HOLD)
-    {
-      // Ball in his hands (not at his feet for a goal kick or a dribble).
-      holdTarget = 1.0F;
-    }
-    else if (livePlay && keeperState == GoalkeeperState::SET_POSITION &&
-             ballDistance < K::SET_DISTANCE)
-    {
-      setTarget = 1.0F;
-    }
-  }
-  // Down after a collision: the same easing lays him on his side. Getting
-  // up, he rises over the time it takes.
-  if (player.fallen)
-  {
-    setTarget = 0.0F;
-    holdTarget = 0.0F;
-    diveTarget = 1.0F - player.getUpShare;
-  }
-  slot.setBlend += (setTarget - slot.setBlend) * blend;
-  slot.holdBlend += (holdTarget - slot.holdBlend) * blend;
-  slot.diveBlend += (diveTarget - slot.diveBlend) * blend;
+  const KeeperBlends target =
+      keeperBlendTargets(*this, player, slot, root, yaw);
+  slot.setBlend += (target.set - slot.setBlend) * blend;
+  slot.holdBlend += (target.hold - slot.holdBlend) * blend;
+  slot.diveBlend += (target.dive - slot.diveBlend) * blend;
 
-  // Foot planting: the boots stay where they were put down while the body
-  // passes over them, and standing players only shuffle when they drift.
-  const Vec3 flatSide{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
-  const float duty = PlayerRig::dutyFactor(slot.gaitSpeed);
-  const bool idle =
-      groundSpeed < P::IDLE_SPEED && slot.gaitSpeed < R::IDLE_GAIT_SPEED;
-  const float stance = R::STANCE_WIDTH + (slot.setBlend * K::SET_FOOT_SPREAD);
-  for (std::size_t leg = 0; leg < 2; ++leg)
-  {
-    PlayerRig::StrideInput stride;
-    stride.rest =
-        root + flatSide * ((leg == 0 ? 1.0F : -1.0F) * stance * scale);
-    stride.rest.z = 0.0F;
-    stride.forward = slot.moveDirection;
-    stride.yaw = yaw;
-    stride.legPhase = std::fmod(
-        slot.phase + (leg == 0 ? 0.0F : std::numbers::pi_v<float>), TWO_PI);
-    stride.duty = duty;
-    stride.stanceLength = duty * cycleMetres;
-    stride.frontReach = R::FRONT_REACH * scale;
-    stride.liftHeight =
-        (R::WALK_LIFT + (R::SPRINT_LIFT - R::WALK_LIFT) * slot.stride) * scale;
-    stride.maxDrift = R::MAX_DRIFT * scale;
-    stride.idle = idle;
-    stride.idleStepMetres = R::IDLE_STEP_METRES * scale;
-    stride.stepDuration = R::IDLE_STEP_SECONDS;
-    stride.otherStepping = slot.feet[1 - leg].stepSeconds > 0.0F;
-    stride.deltaSeconds = simSeconds;
-    PlayerRig::stepFoot(slot.feet[leg], stride);
-  }
-  slot.stanceLength = duty * cycleMetres;
-  slot.duty = duty;
+  plantFeet(slot, root, yaw, scale, groundSpeed, cycleMetres, simSeconds);
 }
 
 int MatchRenderer3D::State::shirtNumberFor(const MatchRenderPlayer& player)
@@ -2377,20 +2584,21 @@ int MatchRenderer3D::State::shirtNumberFor(const MatchRenderPlayer& player)
 GoalMood MatchRenderer3D::State::goalMoodFor(
     const MatchRenderPlayer& player) const
 {
+  using enum GoalMood;
   if (!goal.active || !player.onPitch)
   {
-    return GoalMood::NONE;
+    return NONE;
   }
   if (player.isHomeTeam != goal.byHome)
   {
-    return GoalMood::DEJECTED;
+    return DEJECTED;
   }
   if (!goal.ownGoal && (player.player != nullptr) &&
       player.player->getId() == goal.scorer)
   {
-    return GoalMood::SCORER;
+    return SCORER;
   }
-  return GoalMood::CELEBRATING;
+  return CELEBRATING;
 }
 
 void MatchRenderer3D::State::addSegment(Vec3 from, Vec3 to, float fromHalf,
@@ -2449,87 +2657,48 @@ void MatchRenderer3D::State::addSegment(Vec3 from, Vec3 to, float fromHalf,
   addBox(corners, color, objectDepth);
 }
 
-void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
-                                       AnimationSlot& slot, float alpha)
+namespace
+{
+bool figureOffScreen(const ScreenPoint& anchor,
+                     const RenderMath::ScreenRect& rect)
+{
+  using P = Tuning::Player;
+  return anchor.x < rect.x - P::CULL_MARGIN_PIXELS ||
+         anchor.x > rect.x + rect.width + P::CULL_MARGIN_PIXELS ||
+         anchor.y < rect.y - P::CULL_MARGIN_PIXELS ||
+         anchor.y > rect.y + rect.height + P::CULL_MARGIN_PIXELS;
+}
+
+PlayerLod figureLod(float pixelHeight)
+{
+  if (pixelHeight < Tuning::Rig::FAR_PIXELS)
+  {
+    return PlayerLod::FAR;
+  }
+  if (pixelHeight < Tuning::Player::ROUND_MIN_PIXELS)
+  {
+    return PlayerLod::MID;
+  }
+  return PlayerLod::NEAR;
+}
+
+PlayerRig::Mood actionMood(bool celebrating, GoalMood mood)
+{
+  if (!celebrating)
+  {
+    return PlayerRig::Mood::NONE;
+  }
+  return mood == GoalMood::DEJECTED ? PlayerRig::Mood::DEJECTED
+                                    : PlayerRig::Mood::CELEBRATE;
+}
+
+/** The upper body from the gait, the turning and the braking. */
+Pose runPose(const AnimationSlot& slot, const MatchRenderPlayer& player,
+             const Tuning::Gait::Shape& gait, float motion, Vec3 root,
+             Vec3 forward)
 {
   using P = Tuning::Player;
   using Q = Tuning::Pose;
-  using R = Tuning::Rig;
-  using PlayerRig::Event;
-  // In a jump, his whole body is lifted (his shadow stays on the ground).
-  const Vec3 root = worldOf(
-      lerpRenderPosition(player.previousPosition, player.currentPosition,
-                         alpha),
-      player.previousFeetHeightMetres +
-          ((player.currentFeetHeightMetres - player.previousFeetHeightMetres) *
-           alpha));
-  ScreenPoint anchor;
-  if (!projection.project(root + UP * P::HIP_HEIGHT, anchor))
-  {
-    return;
-  }
-  const RenderMath::ScreenRect& rect = projection.rect;
-  if (anchor.x < rect.x - P::CULL_MARGIN_PIXELS ||
-      anchor.x > rect.x + rect.width + P::CULL_MARGIN_PIXELS ||
-      anchor.y < rect.y - P::CULL_MARGIN_PIXELS ||
-      anchor.y > rect.y + rect.height + P::CULL_MARGIN_PIXELS)
-  {
-    return;
-  }
-
-  // Out of the sun (a stand's shadow by day) only the sky lights him.
-  const LightRig sceneLight = light;
-  if (day && geometry.inStandShadow(root))
-  {
-    light.diffuse = 0.0F;
-    light.ambient = Tuning::Day::SHADE_AMBIENT;
-  }
-  const bool keeper = player.isGoalkeeper;
-  const std::size_t kitIndex =
-      (player.isHomeTeam ? 0U : 2U) + (keeper ? 1U : 0U);
-  const KitColors& kit = kitList[kitIndex];
-  const PlayerLook& look = slot.looks;
-  const ImU32 skin = look.skin;
-  const ImU32 hands = keeper ? gloveColors[kitIndex] : skin;
-  const float heightMetres = playerHeightMetres(player);
-  const float scale = P::SCALE * heightMetres / P::REFERENCE_HEIGHT_METRES;
-  const float pixelHeight =
-      heightMetres * projection.focalPixels / anchor.depth;
-  const PlayerLod lod = pixelHeight < R::FAR_PIXELS         ? PlayerLod::FAR
-                        : pixelHeight < P::ROUND_MIN_PIXELS ? PlayerLod::MID
-                                                            : PlayerLod::NEAR;
-  const bool detailed = pixelHeight >= P::HAND_MIN_PIXELS;
-  // Broad-shouldered or slight: widths vary a little from player to player.
-  const float bulk = scale * look.bulk;
-
-  const float yaw = rigYaw(player, alpha);
-  const Vec3 forward{.x = std::cos(yaw), .y = std::sin(yaw), .z = 0.0F};
-  const Vec3 flatSide{.x = -forward.y, .y = forward.x, .z = 0.0F};
-  const float stride = slot.stride;
-  const GoalMood mood = goalMoodFor(player);
-  const bool celebrating = mood != GoalMood::NONE && celebrationWeight > 0.0F;
-
-  // --- action -------------------------------------------------------------
-  PlayerRig::ActionInput actionInput;
-  actionInput.speed = slot.gaitSpeed;
-  actionInput.turnRate = slot.turnRate;
-  actionInput.event = slot.event;
-  actionInput.goalkeeper = keeper;
-  actionInput.diving = slot.diveBlend > 0.5F;
-  actionInput.holding = slot.holdBlend > 0.5F;
-  actionInput.keeperSet = slot.setBlend > 0.5F;
-  actionInput.throwIn = heldBy == &player && !keeper;
-  actionInput.mood = !celebrating                 ? PlayerRig::Mood::NONE
-                     : mood == GoalMood::DEJECTED ? PlayerRig::Mood::DEJECTED
-                                                  : PlayerRig::Mood::CELEBRATE;
-  const PlayerRig::Action action = PlayerRig::selectAction(actionInput);
-
-  // --- upper-body pose ------------------------------------------------------
-  // Walk, jog and sprint blend with the smoothed speed; below a walk the
-  // swing fades into the idle stance. Arms swing against the planted legs.
-  const Tuning::Gait::Shape gait = gaitShape(slot.gaitSpeed);
-  const float motion =
-      std::clamp(slot.gaitSpeed / Tuning::Gait::WALK.speed, 0.0F, 1.0F);
   const float halfStance = std::max(slot.stanceLength * 0.5F, 0.1F);
   Pose pose;
   for (std::size_t index = 0; index < 2; ++index)
@@ -2557,190 +2726,1011 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
       1.0F);
   pose.hipDrop += stop * Q::STOP_HIP_DROP;
   pose.lift = slot.jump;
+  return pose;
+}
+
+Pose kickPose(const Pose& pose, const AnimationSlot& slot)
+{
+  using Kk = Tuning::Kick;
+  Pose kick = pose;
+  kick.lean =
+      slot.event == PlayerRig::Event::PASS ? Kk::PASS_LEAN : Kk::TORSO_LEAN;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    // The arm opposite the kicking leg reaches forward for balance.
+    kick.armSwing[index] = index == slot.eventLeg ? -0.25F : 0.5F;
+    kick.armSpread[index] = outward * Kk::ARM_ABDUCTION;
+    kick.elbow[index] = 0.4F;
+  }
+  return kick;
+}
+
+Pose headerPose(const Pose& pose, float eventTime)
+{
+  using Kk = Tuning::Kick;
+  Pose header = pose;
+  // Snap the head through the ball, then recover.
+  const float nod = std::clamp(eventTime / Kk::HEADER_NOD_SECONDS, 0.0F, 1.0F);
+  header.lean = -0.25F + (Kk::HEADER_NOD + 0.25F) * nod;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    header.armSwing[index] = 0.9F;
+    header.armSpread[index] = outward * 0.6F;
+    header.elbow[index] = 0.9F;
+  }
+  return header;
+}
+
+Pose tacklePose(const Pose& pose, const AnimationSlot& slot)
+{
+  using R = Tuning::Rig;
+  Pose tackle = pose;
+  tackle.lean = R::TACKLE_LEAN;
+  tackle.hipDrop = R::TACKLE_HIP_DROP;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    tackle.armSwing[index] = index == slot.eventLeg ? -0.3F : 0.35F;
+    tackle.armSpread[index] = outward * 0.7F;
+    tackle.elbow[index] = 0.5F;
+  }
+  return tackle;
+}
+
+Pose slidePose(const Pose& pose)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  Pose slide = pose;
+  slide.lean = R::SLIDE_LEAN;
+  slide.hipDrop = P::HIP_HEIGHT - R::SLIDE_PELVIS;
+  slide.lift = 0.0F;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    // Hands back towards the grass to break the fall.
+    slide.armSwing[index] = -0.7F;
+    slide.armSpread[index] = outward * 0.65F;
+    slide.elbow[index] = 0.2F;
+  }
+  return slide;
+}
+
+/** Blends in the timed ball action being played. */
+Pose eventPose(const Pose& pose, const AnimationSlot& slot, float eventTime,
+               float eventWeight)
+{
+  using enum PlayerRig::Event;
+  switch (slot.event)
+  {
+    case PASS:
+    case SHOT:
+    case CROSS:
+      return mixPose(pose, kickPose(pose, slot), eventWeight);
+    case HEADER:
+      return mixPose(pose, headerPose(pose, eventTime), eventWeight);
+    case TACKLE:
+      return mixPose(pose, tacklePose(pose, slot), eventWeight);
+    case SLIDE:
+      return mixPose(pose, slidePose(pose), eventWeight);
+    case THROW:
+    case NONE:
+      break;
+  }
+  return pose;
+}
+
+Pose keeperSetPose(const Pose& pose)
+{
+  using K = Tuning::Keeper;
+  Pose set = pose;
+  set.hipDrop = K::SET_HIP_DROP;
+  set.lean = K::SET_LEAN;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    set.armSwing[index] = K::SET_ARM_FORWARD;
+    set.armSpread[index] = outward * K::SET_ARM_SPREAD;
+    set.elbow[index] = 0.45F;
+  }
+  return set;
+}
+
+Pose keeperDivePose(const Pose& pose, float diveSide)
+{
+  using K = Tuning::Keeper;
+  Pose dive = pose;
+  dive.bodyRoll = diveSide * K::DIVE_ROLL;
+  dive.lift = K::DIVE_LIFT;
+  dive.lean = 0.0F;
+  dive.turnRoll = 0.0F;
+  dive.twist = 0.0F;
+  dive.hipDrop = 0.0F;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    dive.thigh[index] = index == 0 ? 0.15F : -0.1F;
+    dive.knee[index] = -0.25F;
+    dive.legSpread[index] = outward * 0.06F;
+    dive.armSwing[index] = std::numbers::pi_v<float> - 0.1F;
+    dive.armSpread[index] = outward * 0.12F;
+    dive.elbow[index] = 0.05F;
+  }
+  return dive;
+}
+
+/** Blends in the goalkeeper's set stance and dive. */
+Pose keeperPose(Pose pose, const AnimationSlot& slot, float stride)
+{
+  if (slot.setBlend > 0.01F)
+  {
+    pose = mixPose(pose, keeperSetPose(pose), slot.setBlend * (1.0F - stride));
+  }
+  if (slot.diveBlend > 0.01F)
+  {
+    pose = mixPose(pose, keeperDivePose(pose, slot.diveSide), slot.diveBlend);
+  }
+  return pose;
+}
+
+/** Lying on his side along the ground, legs out, arms loose. */
+Pose lyingPose(const Pose& pose)
+{
+  Pose lie = pose;
+  lie.bodyRoll = 0.5F * std::numbers::pi_v<float>;
+  lie.lift = Tuning::Keeper::FALLEN_LIFT;
+  lie.lean = 0.0F;
+  lie.turnRoll = 0.0F;
+  lie.twist = 0.0F;
+  lie.hipDrop = 0.0F;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    lie.thigh[index] = index == 0 ? 0.25F : -0.05F;
+    lie.knee[index] = index == 0 ? -0.6F : -0.2F;
+    lie.legSpread[index] = outward * 0.05F;
+    lie.armSwing[index] = 0.4F;
+    lie.armSpread[index] = outward * 0.3F;
+    lie.elbow[index] = 0.6F;
+  }
+  return lie;
+}
+
+/** The keeper's stances, then a player of either kind down on the grass. */
+Pose goalkeeperAndFallenPose(Pose pose, const MatchRenderPlayer& player,
+                             const AnimationSlot& slot)
+{
+  if (player.isGoalkeeper)
+  {
+    pose = keeperPose(pose, slot, slot.stride);
+  }
+  if (player.fallen && slot.diveBlend > 0.01F)
+  {
+    pose = mixPose(pose, lyingPose(pose), slot.diveBlend);
+  }
+  return pose;
+}
+
+/** How high a celebrating player is off the ground. */
+float celebrationHop(float elapsedSeconds, float stride, std::uint32_t seed)
+{
+  using C = Tuning::Celebration;
+  return C::HOP * (1.0F - stride) *
+         std::abs(std::sin((elapsedSeconds * C::HOP_SPEED) +
+                           static_cast<float>(seed % 7U)));
+}
+
+/** A player's reaction to the goal: head down, wings out or arms up. */
+Pose reactionPose(const Pose& pose, GoalMood mood, float hop)
+{
+  using C = Tuning::Celebration;
+  Pose react = pose;
+  if (mood == GoalMood::DEJECTED)
+  {
+    react.lean = C::DEJECTED_LEAN;
+    for (std::size_t index = 0; index < 2; ++index)
+    {
+      react.armSwing[index] = 0.05F;
+      react.armSpread[index] = (index == 0 ? 1.0F : -1.0F) * 0.06F;
+      react.elbow[index] = 0.15F;
+    }
+    return react;
+  }
+  react.lift = std::max(react.lift, hop);
+  react.lean = std::min(react.lean, 0.1F);
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float outward = index == 0 ? 1.0F : -1.0F;
+    if (mood == GoalMood::SCORER)
+    {
+      // Arms out like wings on the run to the corner flag.
+      react.armSwing[index] = 0.15F;
+      react.armSpread[index] = outward * C::WINGS_SPREAD;
+      react.elbow[index] = 0.05F;
+    }
+    else
+    {
+      react.armSwing[index] = C::ARMS_UP;
+      react.armSpread[index] = outward * C::ARMS_SPREAD;
+      react.elbow[index] = 0.2F;
+    }
+  }
+  return react;
+}
+
+/** Sinks the pelvis just enough that a foot planted ahead stays reachable. */
+float reachablePelvisHeight(float pelvisHeight, const AnimationSlot& slot,
+                            Vec3 root, Vec3 forward, Vec3 flatSide, float scale)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const float reach = (P::THIGH_LENGTH + P::SHIN_LENGTH) * scale * 0.995F;
+  const float ankleHeight = R::ANKLE_HEIGHT * scale;
+  const float lowest = pelvisHeight - (R::MAX_PELVIS_DROP * scale);
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const PlayerRig::FootState& foot = slot.feet[index];
+    if (!foot.inStance)
+    {
+      continue;
+    }
+    const Vec3 hip =
+        root + flatSide * ((index == 0 ? 1.0F : -1.0F) * P::HIP_SPREAD * scale);
+    if (RenderMath::dot(foot.position - hip, forward) <= 0.0F)
+    {
+      continue;
+    }
+    const float flat = PlayerRig::flatDistance(foot.position, hip);
+    const float highest =
+        ankleHeight +
+        std::sqrt(std::max((reach * reach) - (flat * flat), 0.0F));
+    pelvisHeight = std::max(lowest, std::min(pelvisHeight, highest));
+  }
+  return pelvisHeight;
+}
+
+/**
+ * Stepping into a strike or a block: the body leans out towards a ball beyond
+ * easy reach (drawn only; the player stays where the engine has him).
+ */
+Vec3 strikeLunge(const AnimationSlot& slot, Vec3 root, float eventWeight,
+                 float scale)
+{
+  using R = Tuning::Rig;
+  using enum PlayerRig::Event;
+  Vec3 lunge;
+  if (eventWeight > 0.0F && slot.event != HEADER && slot.event != THROW &&
+      slot.event != SLIDE)
+  {
+    const Vec3 toContact{
+        .x = slot.contact.x - root.x, .y = slot.contact.y - root.y, .z = 0.0F};
+    const float away = RenderMath::length(toContact);
+    if (away > 1e-3F)
+    {
+      lunge = toContact * (std::clamp(away - (R::LUNGE_FREE * scale), 0.0F,
+                                      R::LUNGE_MAX * scale) *
+                           eventWeight / away);
+    }
+  }
+  return lunge;
+}
+
+/** Hips, where the ankles should go and which boots are on the ground. */
+struct LegTargets
+{
+  std::array<Vec3, 2> hip{};
+  std::array<Vec3, 2> ankle{};
+  std::array<bool, 2> planted{};
+};
+
+/**
+ * The planted (or swinging) feet, lifted with the body when airborne and bent
+ * by the keeper's dive.
+ */
+LegTargets legTargets(const AnimationSlot& slot, const Pose& pose,
+                      const BodyFrame& frame, Vec3 pelvis, Vec3 root,
+                      float scale)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const float ankleHeight = R::ANKLE_HEIGHT * scale;
+  LegTargets legs;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float sideSign = index == 0 ? 1.0F : -1.0F;
+    legs.hip[index] = pelvis + frame.side * (sideSign * P::HIP_SPREAD * scale);
+    const PlayerRig::FootState& foot = slot.feet[index];
+    Vec3 target = foot.position + UP * ankleHeight;
+    legs.planted[index] = foot.inStance && pose.lift <= 0.01F;
+    if (pose.lift > 0.0F)
+    {
+      // Feet tuck under the body in the air.
+      target = target + UP * (pose.lift * scale * R::JUMP_TUCK) +
+               (root - foot.position) *
+                   (R::JUMP_GATHER * std::min(pose.lift * 4.0F, 1.0F));
+      target.z = std::max(target.z, foot.position.z + ankleHeight);
+    }
+    if (slot.diveBlend > 0.01F)
+    {
+      const Vec3 thighDirection =
+          limbDirection(frame, pose.thigh[index], pose.legSpread[index]);
+      const Vec3 shinDirection = limbDirection(
+          frame, pose.thigh[index] + pose.knee[index], pose.legSpread[index]);
+      const Vec3 fk = legs.hip[index] +
+                      thighDirection * (P::THIGH_LENGTH * scale) +
+                      shinDirection * (P::SHIN_LENGTH * scale);
+      target = RenderMath::lerp(target, fk, slot.diveBlend);
+      legs.planted[index] = legs.planted[index] && slot.diveBlend < 0.5F;
+    }
+    legs.ankle[index] = target;
+  }
+  return legs;
+}
+
+/** Lead leg out along the grass towards the ball, the other folded. */
+Vec3 slideLegs(LegTargets& legs, const AnimationSlot& slot, float eventWeight,
+               Vec3 pelvis, Vec3 eventSide, float scale)
+{
+  using R = Tuning::Rig;
+  const float ankleHeight = R::ANKLE_HEIGHT * scale;
+  const float outward = slot.eventLeg == 0 ? 1.0F : -1.0F;
+  const Vec3 ground{.x = pelvis.x, .y = pelvis.y, .z = 0.0F};
+  const Vec3 lead = ground +
+                    slot.eventDirection * (R::SLIDE_LEG_REACH * scale) +
+                    UP * ankleHeight;
+  const std::size_t other = 1 - slot.eventLeg;
+  const Vec3 tucked = ground +
+                      slot.eventDirection * (R::SLIDE_TUCK_REACH * scale) +
+                      eventSide * (outward * -0.18F * scale) + UP * ankleHeight;
+  legs.ankle[other] = RenderMath::lerp(legs.ankle[other], tucked, eventWeight);
+  legs.planted[other] = false;
+  return lead;
+}
+
+/** Hands the acting leg to the kick or tackle curve while one plays. */
+void applyActionLeg(LegTargets& legs, const AnimationSlot& slot,
+                    float eventWeight, Vec3 pelvis, float scale)
+{
+  using enum PlayerRig::Event;
+  const std::size_t leg = slot.eventLeg;
+  const float outward = leg == 0 ? 1.0F : -1.0F;
+  const float ankleHeight = Tuning::Rig::ANKLE_HEIGHT * scale;
+  const Vec3 eventSide{
+      .x = -slot.eventDirection.y, .y = slot.eventDirection.x, .z = 0.0F};
+  Vec3 target = legs.ankle[leg];
+  float weight = eventWeight;
+  switch (slot.event)
+  {
+    case PASS:
+    case SHOT:
+    case CROSS:
+    {
+      using Kk = Tuning::Kick;
+      // The instep meets the ball: the ankle just behind and above it.
+      const Vec3 contact = slot.contact -
+                           slot.eventDirection * (Kk::CONTACT_BEHIND * scale) +
+                           UP * (Kk::CONTACT_ABOVE * scale);
+      target = PlayerRig::kickAnkle(slot.event, slot.eventSeconds, contact,
+                                    slot.eventDirection, eventSide * -outward,
+                                    kickTiming(), weight);
+      break;
+    }
+    case TACKLE:
+      target = Vec3{.x = slot.contact.x, .y = slot.contact.y, .z = ankleHeight};
+      break;
+    case SLIDE:
+      target = slideLegs(legs, slot, eventWeight, pelvis, eventSide, scale);
+      break;
+    case HEADER:
+    case THROW:
+    case NONE:
+      weight = 0.0F;
+      break;
+  }
+  if (weight > 0.0F)
+  {
+    legs.ankle[leg] = RenderMath::lerp(legs.ankle[leg], target, weight);
+    legs.planted[leg] = false;
+  }
+}
+
+/** What every part of one figure is drawn with. */
+struct FigureBuild
+{
+  const KitColors& kit;
+  const PlayerLook& look;
+  ImU32 hands = 0;
+  float scale = 1.0F;
+  float bulk = 1.0F;
+  float objectDepth = 0.0F;
+  PlayerLod lod = PlayerLod::NEAR;
+  bool keeper = false;
+  bool detailed = false;
+};
+
+struct LegJoints
+{
+  Vec3 hip;
+  Vec3 knee;
+  Vec3 ankle;
+};
+
+struct TorsoFrame
+{
+  Vec3 chest;
+  Vec3 waist;
+  Vec3 up;
+  Vec3 forward;
+  Vec3 side;
+};
+
+/** Which way a boot points when drawn. */
+Vec3 drawnFootForward(float footYaw, bool planted, float heel)
+{
+  Vec3 footForward{.x = std::cos(footYaw), .y = std::sin(footYaw), .z = 0.0F};
+  if (!planted)
+  {
+    // In the air the toes point down along the shin's swing.
+    return RenderMath::normalize(footForward -
+                                 UP * Tuning::Rig::SWING_TOE_DROP);
+  }
+  if (heel > 0.0F)
+  {
+    return RenderMath::normalize(footForward * std::cos(heel) -
+                                 UP * std::sin(heel));
+  }
+  return footForward;
+}
+
+/** Height of a boot corner above or below the boot's centre. */
+float bootCornerHeight(bool upper, bool toe)
+{
+  using P = Tuning::Player;
+  if (!upper)
+  {
+    return -P::BOOT_HALF_HEIGHT;
+  }
+  return toe ? P::BOOT_TOE_HEIGHT : P::BOOT_HALF_HEIGHT;
+}
+
+/** Boot from heel to toe, the sole underneath. */
+void addPlayerBoot(auto& state, const FigureBuild& build, Vec3 ankle,
+                   Vec3 footForward)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const float scale = build.scale;
+  const Vec3 footSide =
+      RenderMath::normalize(RenderMath::cross(UP, footForward));
+  const Vec3 footUp = RenderMath::cross(footForward, footSide);
+  const Vec3 bootCentre = ankle + footForward * (P::BOOT_FORWARD * scale) -
+                          footUp * ((R::ANKLE_HEIGHT - P::BOOT_HALF_HEIGHT -
+                                     P::SOLE_HALF_HEIGHT * 2.0F) *
+                                    scale);
+  std::array<Vec3, 8> boot{};
+  for (std::size_t corner = 0; corner < 8; ++corner)
+  {
+    const bool toe = (corner & 1U) != 0U;
+    // The toe box narrows and drops a little.
+    const float width = (toe ? P::BOOT_TOE_WIDTH : P::BOOT_HALF_WIDTH) * scale;
+    const float height = bootCornerHeight((corner & 4U) != 0U, toe) * scale;
+    boot[corner] =
+        bootCentre +
+        footForward * ((toe ? 1.0F : -1.0F) * P::BOOT_HALF_LENGTH * scale) +
+        footSide * (((corner & 2U) != 0U ? 1.0F : -1.0F) * width) +
+        footUp * height;
+  }
+  state.addBox(boot, build.look.boots, build.objectDepth);
+  if (build.lod == PlayerLod::NEAR)
+  {
+    std::array<Vec3, 8> sole{};
+    for (std::size_t corner = 0; corner < 8; ++corner)
+    {
+      sole[corner] =
+          boot[corner & 3U] -
+          footUp *
+              ((corner & 4U) != 0U ? 0.0F : P::SOLE_HALF_HEIGHT * 2.0F * scale);
+    }
+    state.addBox(sole, P::SOLE_COLOR, build.objectDepth);
+  }
+}
+
+/** Shorts, thigh, sock and boot of one leg. */
+void addPlayerLeg(auto& state, const FigureBuild& build,
+                  const LegJoints& joints, Vec3 footForward, Vec3 shinHint)
+{
+  using P = Tuning::Player;
+  const KitColors& kit = build.kit;
+  const float bulk = build.bulk;
+  const float objectDepth = build.objectDepth;
+  const PlayerLod lod = build.lod;
+  const auto [hip, knee, ankle] = joints;
+  // Thigh: the shorts leg over the top, bare above the knee.
+  const Vec3 hem = RenderMath::lerp(hip, knee, P::SHORTS_LEG_SHARE);
+  if (lod == PlayerLod::FAR)
+  {
+    state.addSegment(hip, knee, P::THIGH_TOP * bulk, P::THIGH_BOTTOM * bulk,
+                     kit.shorts, shinHint, objectDepth, lod);
+    state.addSegment(knee, ankle, P::CALF_TOP * bulk,
+                     P::ANKLE_HALF_WIDTH * bulk, kit.socks, shinHint,
+                     objectDepth, lod);
+    return;
+  }
+  state.addSegment(hip, hem, P::SHORTS_LEG_TOP * bulk, P::SHORTS_LEG_HEM * bulk,
+                   kit.shorts, shinHint, objectDepth, lod);
+  state.addSegment(hem, knee, P::THIGH_MIDDLE * bulk, P::THIGH_BOTTOM * bulk,
+                   build.look.skin, shinHint, objectDepth, lod);
+  // Socks pulled up to the knee with a turned-down band.
+  const Vec3 band = RenderMath::lerp(knee, ankle, P::SOCK_BAND_SHARE);
+  if (lod == PlayerLod::NEAR)
+  {
+    state.addSegment(knee, band, P::CALF_TOP * bulk * 1.06F,
+                     P::CALF_TOP * bulk * 1.08F, kit.trim, shinHint,
+                     objectDepth, lod);
+    state.addSegment(band, ankle, P::CALF_TOP * bulk,
+                     P::ANKLE_HALF_WIDTH * bulk, kit.socks, shinHint,
+                     objectDepth, lod);
+  }
+  else
+  {
+    state.addSegment(knee, ankle, P::CALF_TOP * bulk,
+                     P::ANKLE_HALF_WIDTH * bulk, kit.socks, shinHint,
+                     objectDepth, lod);
+  }
+  addPlayerBoot(state, build, ankle, footForward);
+}
+
+/** Solves both knees onto the ankle targets, then draws the two legs. */
+void addPlayerLegs(auto& state, const FigureBuild& build,
+                   const LegTargets& legs, const AnimationSlot& slot,
+                   const BodyFrame& frame)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const float scale = build.scale;
+  const float reach = (P::THIGH_LENGTH + P::SHIN_LENGTH) * scale * 0.995F;
+  std::array<LegJoints, 2> joints{};
+  std::array<float, 2> heel{};
+  const Vec3 kneePole = frame.forward + frame.up * 0.15F;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    Vec3 target = legs.ankle[index];
+    const float footYaw = slot.feet[index].yaw;
+    const Vec3 footForward{
+        .x = std::cos(footYaw), .y = std::sin(footYaw), .z = 0.0F};
+    if (legs.planted[index])
+    {
+      heel[index] = PlayerRig::rollOntoToes(target, legs.hip[index],
+                                            footForward, R::TOE_LENGTH * scale,
+                                            reach, R::MAX_HEEL_ANGLE);
+    }
+    const PlayerRig::TwoBone leg = PlayerRig::solveTwoBone(
+        legs.hip[index], target, P::THIGH_LENGTH * scale,
+        P::SHIN_LENGTH * scale, kneePole);
+    joints[index] = {
+        .hip = legs.hip[index], .knee = leg.middle, .ankle = leg.end};
+  }
+
+  const Vec3 shinHint = frame.side;
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const Vec3 footForward = drawnFootForward(slot.feet[index].yaw,
+                                              legs.planted[index], heel[index]);
+    addPlayerLeg(state, build, joints[index], footForward, shinHint);
+  }
+}
+
+void addPlayerHips(auto& state, const FigureBuild& build, Vec3 hips, Vec3 waist,
+                   const BodyFrame& frame)
+{
+  using P = Tuning::Player;
+  const float bulk = build.bulk;
+  const float scale = build.scale;
+  if (build.lod == PlayerLod::FAR)
+  {
+    state.addSegment(hips - frame.up * (P::SHORTS_HALF_HEIGHT * scale), waist,
+                     P::SHORTS_HALF_WIDTH * bulk, P::SHORTS_HALF_WIDTH * bulk,
+                     build.kit.shorts, frame.forward, build.objectDepth,
+                     build.lod);
+    return;
+  }
+  state.orientedBox(hips, frame.forward * (P::SHORTS_HALF_DEPTH * bulk),
+                    frame.side * (P::SHORTS_HALF_WIDTH * bulk),
+                    frame.up * (P::SHORTS_HALF_HEIGHT * scale),
+                    build.kit.shorts, build.objectDepth);
+}
+
+/** A chamfered section: rounder flanks, a broad flat back for the print. */
+void addRoundedTorso(auto& state, const FigureBuild& build,
+                     const TorsoFrame& frame)
+{
+  using P = Tuning::Player;
+  constexpr std::array<std::array<float, 2>, P::TORSO_SIDES> SECTION{{
+      {0.72F, 1.0F},
+      {1.0F, 0.55F},
+      {1.0F, -0.55F},
+      {0.72F, -1.0F},
+      {-0.72F, -1.0F},
+      {-1.0F, -0.55F},
+      {-1.0F, 0.55F},
+      {-0.72F, 1.0F},
+  }};
+  std::array<Vec3, P::TORSO_SIDES> lower{};
+  std::array<Vec3, P::TORSO_SIDES> middle{};
+  std::array<Vec3, P::TORSO_SIDES> upper{};
+  const Vec3 ribs =
+      frame.waist + frame.up * (P::TORSO_LENGTH * P::RIB_SHARE * build.scale);
+  for (std::size_t corner = 0; corner < SECTION.size(); ++corner)
+  {
+    const auto ring = [&](Vec3 centre, float width, float depth)
+    {
+      return centre + frame.side * (SECTION[corner][0] * width * build.bulk) +
+             frame.forward * (SECTION[corner][1] * depth * build.bulk);
+    };
+    lower[corner] = ring(frame.waist, P::WAIST_HALF_WIDTH, P::WAIST_HALF_DEPTH);
+    middle[corner] = ring(ribs, P::RIB_HALF_WIDTH, P::CHEST_HALF_DEPTH);
+    upper[corner] =
+        ring(frame.chest, P::CHEST_HALF_WIDTH, P::CHEST_HALF_DEPTH * 0.9F);
+  }
+  state.addPrism(lower, middle, build.kit.shirt, build.objectDepth, false,
+                 false);
+  state.addPrism(middle, upper, build.kit.shirt, build.objectDepth, false,
+                 true);
+}
+
+void addBoxTorso(auto& state, const FigureBuild& build, const TorsoFrame& frame)
+{
+  using P = Tuning::Player;
+  std::array<Vec3, 8> torso{};
+  for (std::size_t corner = 0; corner < 8; ++corner)
+  {
+    const bool upper = (corner & 4U) != 0U;
+    const float depth =
+        (upper ? P::CHEST_HALF_DEPTH : P::WAIST_HALF_DEPTH) * build.bulk;
+    const float width =
+        (upper ? P::CHEST_HALF_WIDTH : P::WAIST_HALF_WIDTH) * build.bulk;
+    torso[corner] = (upper ? frame.chest : frame.waist) +
+                    frame.forward * ((corner & 1U) != 0U ? depth : -depth) +
+                    frame.side * ((corner & 2U) != 0U ? width : -width);
+  }
+  state.addBox(torso, build.kit.shirt, build.objectDepth);
+}
+
+void addPlayerTorso(auto& state, const FigureBuild& build,
+                    const TorsoFrame& frame)
+{
+  if (build.lod == PlayerLod::NEAR)
+  {
+    addRoundedTorso(state, build, frame);
+  }
+  else
+  {
+    addBoxTorso(state, build, frame);
+  }
+}
+
+/** Where the hands reach for, and how far the arms give in to it. */
+struct ArmReach
+{
+  std::array<Vec3, 2> hand{};
+  float weight = 0.0F;
+};
+
+/** What decides where the hands go this frame. */
+struct ArmCue
+{
+  PlayerRig::Action action;
+  GoalMood mood;
+  bool celebrating = false;
+  float eventWeight = 0.0F;
+  Vec3 root;
+  float scale = 1.0F;
+};
+
+/** Both hands over the head; the throw whips them forward. */
+ArmReach throwInReach(auto& state, const MatchRenderPlayer& player,
+                      const AnimationSlot& slot, const TorsoFrame& torso,
+                      const Vec3& headCentre, const ArmCue& cue)
+{
+  using R = Tuning::Rig;
+  const float scale = cue.scale;
+  const bool throwing = slot.event == PlayerRig::Event::THROW;
+  const float throwShare =
+      throwing
+          ? std::clamp(slot.eventSeconds / R::THROW_WHIP_SECONDS, 0.0F, 1.0F)
+          : 0.0F;
+  const Vec3 grip =
+      headCentre + torso.up * (R::THROW_GRIP_UP * scale) +
+      torso.forward * ((R::THROW_GRIP_BACK +
+                        (R::THROW_RELEASE_FORWARD - R::THROW_GRIP_BACK) *
+                            PlayerRig::smoothStep(throwShare)) *
+                       scale);
+  if (state.heldBy == &player)
+  {
+    state.heldBallWorld = grip + torso.up * (0.02F * scale);
+    state.heldBallPlaced = true;
+  }
+  return {.hand = {grip + torso.side * (R::HAND_GRIP_HALF * scale),
+                   grip - torso.side * (R::HAND_GRIP_HALF * scale)},
+          .weight = throwing ? cue.eventWeight : 1.0F};
+}
+
+/** The ball gathered into the chest. */
+ArmReach keeperHoldReach(auto& state, const MatchRenderPlayer& player,
+                         const AnimationSlot& slot, const TorsoFrame& torso,
+                         float scale)
+{
+  using R = Tuning::Rig;
+  const Vec3 grip = torso.chest - torso.up * (R::KEEPER_GRIP_DOWN * scale) +
+                    torso.forward * (R::KEEPER_GRIP_FORWARD * scale);
+  if (state.heldBy == &player)
+  {
+    state.heldBallWorld = grip;
+    state.heldBallPlaced = true;
+  }
+  return {.hand = {grip + torso.side * (R::HAND_GRIP_HALF * scale),
+                   grip - torso.side * (R::HAND_GRIP_HALF * scale)},
+          .weight = slot.holdBlend};
+}
+
+ArmReach armReachFor(auto& state, const MatchRenderPlayer& player,
+                     const AnimationSlot& slot, const TorsoFrame& torso,
+                     const ArmCue& cue)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const float scale = cue.scale;
+  const bool keeper = player.isGoalkeeper;
+  const float heightMetres = playerHeightMetres(player);
+  const Vec3 headCentre = torso.chest + torso.up * (P::NECK_LENGTH * scale);
+  if (cue.action == PlayerRig::Action::THROW_IN ||
+      slot.event == PlayerRig::Event::THROW)
+  {
+    return throwInReach(state, player, slot, torso, headCentre, cue);
+  }
+  if (keeper && slot.holdBlend > 0.01F && slot.diveBlend < 0.5F)
+  {
+    return keeperHoldReach(state, player, slot, torso, scale);
+  }
+  const Vec3 ballWorld = state.ballWorld;
+  if (keeper && state.livePlay && state.heldBy == nullptr &&
+      ballWorld.z >
+          heightMetres * MatchTuning::Goalkeeper::SHOULDER_HEIGHT_SHARE &&
+      PlayerRig::flatDistance(ballWorld, cue.root) <
+          heightMetres * MatchTuning::Goalkeeper::HAND_REACH_HEIGHT_SHARE)
+  {
+    return {.hand = {ballWorld + torso.side * (R::HAND_GRIP_HALF * scale),
+                     ballWorld - torso.side * (R::HAND_GRIP_HALF * scale)},
+            .weight = 1.0F};
+  }
+  if (cue.mood == GoalMood::DEJECTED && cue.celebrating && slot.handsOnHead)
+  {
+    const Vec3 top = headCentre + torso.up * (P::HEAD_RADIUS * 0.8F * scale);
+    return {.hand = {top + torso.side * (0.09F * scale),
+                     top - torso.side * (0.09F * scale)},
+            .weight = state.celebrationWeight};
+  }
+  return {};
+}
+
+void addPlayerArm(auto& state, const FigureBuild& build,
+                  const TorsoFrame& torso, const Pose& pose, std::size_t index,
+                  const ArmReach& reach)
+{
+  using P = Tuning::Player;
+  const KitColors& kit = build.kit;
+  const ImU32 skin = build.look.skin;
+  const float bulk = build.bulk;
+  const float scale = build.scale;
+  const float objectDepth = build.objectDepth;
+  const PlayerLod lod = build.lod;
+  const bool keeper = build.keeper;
+  const BodyFrame armFrame{
+      .up = torso.up, .forward = torso.forward, .side = torso.side};
+  const float upperArm = P::UPPER_ARM_LENGTH * scale;
+  const float forearm = P::FOREARM_LENGTH * scale;
+  const float sideSign = index == 0 ? 1.0F : -1.0F;
+  const Vec3 shoulder = torso.chest - torso.up * (P::SHOULDER_DROP * scale) +
+                        torso.side * (sideSign * P::SHOULDER_SPREAD * bulk);
+  Vec3 elbow = shoulder + limbDirection(armFrame, pose.armSwing[index],
+                                        pose.armSpread[index]) *
+                              upperArm;
+  Vec3 wrist =
+      elbow + limbDirection(armFrame, pose.armSwing[index] + pose.elbow[index],
+                            pose.armSpread[index]) *
+                  forearm;
+  if (reach.weight > 0.0F)
+  {
+    const Vec3 target =
+        RenderMath::lerp(wrist, reach.hand[index], reach.weight);
+    const PlayerRig::TwoBone arm =
+        PlayerRig::solveTwoBone(shoulder, target, upperArm, forearm,
+                                torso.side * (sideSign * 0.6F) -
+                                    torso.forward * 0.4F - torso.up * 0.3F);
+    elbow = arm.middle;
+    wrist = arm.end;
+  }
+  // Short sleeves (keepers wear long ones).
+  const Vec3 cuff = RenderMath::lerp(shoulder, elbow, P::SLEEVE_SHARE);
+  const Vec3 armHint = torso.forward;
+  if (lod == PlayerLod::FAR)
+  {
+    state.addSegment(shoulder, elbow, P::UPPER_ARM_TOP * bulk,
+                     P::ELBOW_HALF_WIDTH * bulk, kit.shirt, armHint,
+                     objectDepth, lod);
+    state.addSegment(elbow, wrist, P::ELBOW_HALF_WIDTH * bulk,
+                     P::WRIST_HALF_WIDTH * bulk, keeper ? kit.shirt : skin,
+                     armHint, objectDepth, lod);
+    return;
+  }
+  if (keeper)
+  {
+    state.addSegment(shoulder, elbow, P::UPPER_ARM_TOP * bulk,
+                     P::ELBOW_HALF_WIDTH * bulk, kit.shirt, armHint,
+                     objectDepth, lod);
+    state.addSegment(elbow, wrist, P::ELBOW_HALF_WIDTH * bulk,
+                     P::WRIST_HALF_WIDTH * bulk, kit.shirt, armHint,
+                     objectDepth, lod);
+  }
+  else
+  {
+    state.addSegment(shoulder, cuff, P::UPPER_ARM_TOP * bulk * 1.08F,
+                     P::SLEEVE_HEM * bulk, kit.shirt, armHint, objectDepth,
+                     lod);
+    state.addSegment(cuff, elbow, P::UPPER_ARM_MIDDLE * bulk,
+                     P::ELBOW_HALF_WIDTH * bulk, skin, armHint, objectDepth,
+                     lod);
+    state.addSegment(elbow, wrist, P::ELBOW_HALF_WIDTH * bulk,
+                     P::WRIST_HALF_WIDTH * bulk, skin, armHint, objectDepth,
+                     lod);
+  }
+  if (build.detailed)
+  {
+    const Vec3 handDirection = RenderMath::normalize(wrist - elbow);
+    const float half =
+        (keeper ? P::GLOVE_HALF_SIZE : P::HAND_HALF_SIZE) * scale;
+    state.orientedBox(wrist + handDirection * half, torso.forward * half,
+                      torso.side * (half * 0.6F), handDirection * half,
+                      build.hands, objectDepth);
+  }
+}
+
+/** The head, and where the player ended up on screen. */
+void addPlayerHead(auto& state, const FigureBuild& build,
+                   const MatchRenderPlayer& player, Vec3 headCentre,
+                   Vec3 torsoForward, Vec3 root)
+{
+  using P = Tuning::Player;
+  const RenderMath::Projection& projection = state.projection;
+  if (ScreenPoint head; projection.project(headCentre, head))
+  {
+    Primitive primitive;
+    primitive.firstPoint = static_cast<std::uint32_t>(state.points.size());
+    primitive.pointCount = 2;
+    primitive.kind = PrimitiveKind::HEAD;
+    primitive.color = build.look.skin;
+    primitive.secondaryColor = build.look.hair;
+    const float facing = RenderMath::dot(
+        torsoForward, RenderMath::normalize(projection.eye - headCentre));
+    primitive.reference =
+        static_cast<std::uint32_t>(std::to_underlying(build.look.hairStyle)) |
+        (build.look.beard ? HEAD_BEARD_BIT : 0U) |
+        (static_cast<std::uint32_t>(
+             std::clamp((facing * 0.5F) + 0.5F, 0.0F, 1.0F) * 255.0F)
+         << HEAD_FACING_SHIFT);
+    primitive.size =
+        P::HEAD_RADIUS * build.scale * projection.focalPixels / head.depth;
+    state.points.push_back(toImVec(head));
+    // Second point: where the face looks on screen (shading and hair side).
+    ScreenPoint facePoint;
+    state.points.push_back(
+        projection.project(headCentre + torsoForward * 0.1F, facePoint)
+            ? toImVec(facePoint)
+            : toImVec(head));
+    state.keys.push_back(
+        {.objectDepth = build.objectDepth,
+         .localDepth = head.depth,
+         .primitive = static_cast<std::uint32_t>(state.primitives.size())});
+    state.primitives.push_back(primitive);
+
+    ScreenPoint feet;
+    projection.project(root, feet);
+    state.playersOnScreen.push_back(
+        {.player = &player,
+         .headTop = {head.x, head.y - primitive.size},
+         .feet = toImVec(feet),
+         .depth = head.depth});
+  }
+}
+}  // namespace
+
+void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
+                                       AnimationSlot& slot, float alpha)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  // In a jump, his whole body is lifted (his shadow stays on the ground).
+  const Vec3 root = worldOf(
+      lerpRenderPosition(player.previousPosition, player.currentPosition,
+                         alpha),
+      player.previousFeetHeightMetres +
+          ((player.currentFeetHeightMetres - player.previousFeetHeightMetres) *
+           alpha));
+  ScreenPoint anchor;
+  if (!projection.project(root + UP * P::HIP_HEIGHT, anchor))
+  {
+    return;
+  }
+  if (figureOffScreen(anchor, projection.rect))
+  {
+    return;
+  }
+
+  // Out of the sun (a stand's shadow by day) only the sky lights him.
+  const LightRig sceneLight = light;
+  if (day && geometry.inStandShadow(root))
+  {
+    light.diffuse = 0.0F;
+    light.ambient = Tuning::Day::SHADE_AMBIENT;
+  }
+  const bool keeper = player.isGoalkeeper;
+  const std::size_t kitIndex =
+      (player.isHomeTeam ? 0U : 2U) + (keeper ? 1U : 0U);
+  const KitColors& kit = kitList[kitIndex];
+  const PlayerLook& look = slot.looks;
+  const ImU32 skin = look.skin;
+  const ImU32 hands = keeper ? gloveColors[kitIndex] : skin;
+  const float heightMetres = playerHeightMetres(player);
+  const float scale = P::SCALE * heightMetres / P::REFERENCE_HEIGHT_METRES;
+  const float pixelHeight =
+      heightMetres * projection.focalPixels / anchor.depth;
+  const PlayerLod lod = figureLod(pixelHeight);
+  const bool detailed = pixelHeight >= P::HAND_MIN_PIXELS;
+  // Broad-shouldered or slight: widths vary a little from player to player.
+  const float bulk = scale * look.bulk;
+
+  const float yaw = rigYaw(player, alpha);
+  const Vec3 forward{.x = std::cos(yaw), .y = std::sin(yaw), .z = 0.0F};
+  const Vec3 flatSide{.x = -forward.y, .y = forward.x, .z = 0.0F};
+  const float stride = slot.stride;
+  const GoalMood mood = goalMoodFor(player);
+  const bool celebrating = mood != GoalMood::NONE && celebrationWeight > 0.0F;
+
+  // --- action -------------------------------------------------------------
+  PlayerRig::ActionInput actionInput;
+  actionInput.speed = slot.gaitSpeed;
+  actionInput.turnRate = slot.turnRate;
+  actionInput.event = slot.event;
+  actionInput.goalkeeper = keeper;
+  actionInput.diving = slot.diveBlend > 0.5F;
+  actionInput.holding = slot.holdBlend > 0.5F;
+  actionInput.keeperSet = slot.setBlend > 0.5F;
+  actionInput.throwIn = heldBy == &player && !keeper;
+  actionInput.mood = actionMood(celebrating, mood);
+  const PlayerRig::Action action = PlayerRig::selectAction(actionInput);
+
+  // --- upper-body pose ------------------------------------------------------
+  // Walk, jog and sprint blend with the smoothed speed; below a walk the
+  // swing fades into the idle stance. Arms swing against the planted legs.
+  const Tuning::Gait::Shape gait = gaitShape(slot.gaitSpeed);
+  const float motion =
+      std::clamp(slot.gaitSpeed / Tuning::Gait::WALK.speed, 0.0F, 1.0F);
+  Pose pose = runPose(slot, player, gait, motion, root, forward);
 
   // Timed ball actions: weight of the curve that owns the acting leg.
   const float eventTime = slot.eventSeconds;
   const float eventWeight = eventEnvelope(slot.event, eventTime);
-  switch (slot.event)
-  {
-    case Event::PASS:
-    case Event::SHOT:
-    case Event::CROSS:
-    {
-      using Kk = Tuning::Kick;
-      Pose kick = pose;
-      kick.lean = slot.event == Event::PASS ? Kk::PASS_LEAN : Kk::TORSO_LEAN;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        // The arm opposite the kicking leg reaches forward for balance.
-        kick.armSwing[index] = index == slot.eventLeg ? -0.25F : 0.5F;
-        kick.armSpread[index] = outward * Kk::ARM_ABDUCTION;
-        kick.elbow[index] = 0.4F;
-      }
-      pose = mixPose(pose, kick, eventWeight);
-      break;
-    }
-    case Event::HEADER:
-    {
-      using Kk = Tuning::Kick;
-      Pose header = pose;
-      // Snap the head through the ball, then recover.
-      const float nod =
-          std::clamp(eventTime / Kk::HEADER_NOD_SECONDS, 0.0F, 1.0F);
-      header.lean = -0.25F + (Kk::HEADER_NOD + 0.25F) * nod;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        header.armSwing[index] = 0.9F;
-        header.armSpread[index] = outward * 0.6F;
-        header.elbow[index] = 0.9F;
-      }
-      pose = mixPose(pose, header, eventWeight);
-      break;
-    }
-    case Event::TACKLE:
-    {
-      Pose tackle = pose;
-      tackle.lean = R::TACKLE_LEAN;
-      tackle.hipDrop = R::TACKLE_HIP_DROP;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        tackle.armSwing[index] = index == slot.eventLeg ? -0.3F : 0.35F;
-        tackle.armSpread[index] = outward * 0.7F;
-        tackle.elbow[index] = 0.5F;
-      }
-      pose = mixPose(pose, tackle, eventWeight);
-      break;
-    }
-    case Event::SLIDE:
-    {
-      Pose slide = pose;
-      slide.lean = R::SLIDE_LEAN;
-      slide.hipDrop = P::HIP_HEIGHT - R::SLIDE_PELVIS;
-      slide.lift = 0.0F;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        // Hands back towards the grass to break the fall.
-        slide.armSwing[index] = -0.7F;
-        slide.armSpread[index] = outward * 0.65F;
-        slide.elbow[index] = 0.2F;
-      }
-      pose = mixPose(pose, slide, eventWeight);
-      break;
-    }
-    case Event::THROW:
-    case Event::NONE:
-      break;
-  }
+  pose = eventPose(pose, slot, eventTime, eventWeight);
 
-  if (keeper)
-  {
-    using K = Tuning::Keeper;
-    if (slot.setBlend > 0.01F)
-    {
-      Pose set = pose;
-      set.hipDrop = K::SET_HIP_DROP;
-      set.lean = K::SET_LEAN;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        set.armSwing[index] = K::SET_ARM_FORWARD;
-        set.armSpread[index] = outward * K::SET_ARM_SPREAD;
-        set.elbow[index] = 0.45F;
-      }
-      pose = mixPose(pose, set, slot.setBlend * (1.0F - stride));
-    }
-    if (slot.diveBlend > 0.01F)
-    {
-      Pose dive = pose;
-      dive.bodyRoll = slot.diveSide * K::DIVE_ROLL;
-      dive.lift = K::DIVE_LIFT;
-      dive.lean = 0.0F;
-      dive.turnRoll = 0.0F;
-      dive.twist = 0.0F;
-      dive.hipDrop = 0.0F;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        dive.thigh[index] = index == 0 ? 0.15F : -0.1F;
-        dive.knee[index] = -0.25F;
-        dive.legSpread[index] = outward * 0.06F;
-        dive.armSwing[index] = std::numbers::pi_v<float> - 0.1F;
-        dive.armSpread[index] = outward * 0.12F;
-        dive.elbow[index] = 0.05F;
-      }
-      pose = mixPose(pose, dive, slot.diveBlend);
-    }
-  }
-  if (player.fallen && slot.diveBlend > 0.01F)
-  {
-    // Lying on his side along the ground, legs out, arms loose.
-    Pose lie = pose;
-    lie.bodyRoll = 0.5F * std::numbers::pi_v<float>;
-    lie.lift = Tuning::Keeper::FALLEN_LIFT;
-    lie.lean = 0.0F;
-    lie.turnRoll = 0.0F;
-    lie.twist = 0.0F;
-    lie.hipDrop = 0.0F;
-    for (std::size_t index = 0; index < 2; ++index)
-    {
-      const float outward = index == 0 ? 1.0F : -1.0F;
-      lie.thigh[index] = index == 0 ? 0.25F : -0.05F;
-      lie.knee[index] = index == 0 ? -0.6F : -0.2F;
-      lie.legSpread[index] = outward * 0.05F;
-      lie.armSwing[index] = 0.4F;
-      lie.armSpread[index] = outward * 0.3F;
-      lie.elbow[index] = 0.6F;
-    }
-    pose = mixPose(pose, lie, slot.diveBlend);
-  }
-
+  pose = goalkeeperAndFallenPose(pose, player, slot);
   if (celebrating)
   {
-    using C = Tuning::Celebration;
-    Pose react = pose;
-    if (mood == GoalMood::DEJECTED)
-    {
-      react.lean = C::DEJECTED_LEAN;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        react.armSwing[index] = 0.05F;
-        react.armSpread[index] = (index == 0 ? 1.0F : -1.0F) * 0.06F;
-        react.elbow[index] = 0.15F;
-      }
-    }
-    else
-    {
-      const float hop =
-          reducedMotion
-              ? 0.0F
-              : C::HOP * (1.0F - stride) *
-                    std::abs(std::sin((elapsedSeconds * C::HOP_SPEED) +
-                                      static_cast<float>(look.seed % 7U)));
-      react.lift = std::max(react.lift, hop);
-      react.lean = std::min(react.lean, 0.1F);
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float outward = index == 0 ? 1.0F : -1.0F;
-        if (mood == GoalMood::SCORER)
-        {
-          // Arms out like wings on the run to the corner flag.
-          react.armSwing[index] = 0.15F;
-          react.armSpread[index] = outward * C::WINGS_SPREAD;
-          react.elbow[index] = 0.05F;
-        }
-        else
-        {
-          react.armSwing[index] = C::ARMS_UP;
-          react.armSpread[index] = outward * C::ARMS_SPREAD;
-          react.elbow[index] = 0.2F;
-        }
-      }
-    }
-    pose = mixPose(pose, react, celebrationWeight);
+    const float hop = reducedMotion
+                          ? 0.0F
+                          : celebrationHop(elapsedSeconds, stride, look.seed);
+    pose = mixPose(pose, reactionPose(pose, mood, hop), celebrationWeight);
   }
 
   // --- skeleton -----------------------------------------------------------
@@ -2760,49 +3750,15 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   float pelvisHeight =
       (P::HIP_HEIGHT - pose.hipDrop - crouch + bob + pose.lift) * scale;
   // Sink just enough that a foot planted out in front stays reachable.
-  const float reach = (P::THIGH_LENGTH + P::SHIN_LENGTH) * scale * 0.995F;
-  const float ankleHeight = R::ANKLE_HEIGHT * scale;
   if (pose.lift <= 0.01F && slot.diveBlend < 0.05F)
   {
-    float lowest = pelvisHeight - (R::MAX_PELVIS_DROP * scale);
-    for (std::size_t index = 0; index < 2; ++index)
-    {
-      const PlayerRig::FootState& foot = slot.feet[index];
-      if (!foot.inStance)
-      {
-        continue;
-      }
-      const Vec3 hip = root + flatSide * ((index == 0 ? 1.0F : -1.0F) *
-                                          P::HIP_SPREAD * scale);
-      const float ahead = RenderMath::dot(foot.position - hip, forward);
-      if (ahead <= 0.0F)
-      {
-        continue;
-      }
-      const float flat = PlayerRig::flatDistance(foot.position, hip);
-      const float highest =
-          ankleHeight +
-          std::sqrt(std::max((reach * reach) - (flat * flat), 0.0F));
-      pelvisHeight = std::max(lowest, std::min(pelvisHeight, highest));
-    }
+    pelvisHeight = reachablePelvisHeight(pelvisHeight, slot, root, forward,
+                                         flatSide, scale);
   }
   // Stepping into a strike or a block: the body leans out towards a ball
   // beyond easy reach (drawn only; the player stays where the engine has
   // him).
-  Vec3 lunge;
-  if (eventWeight > 0.0F && slot.event != Event::HEADER &&
-      slot.event != Event::THROW && slot.event != Event::SLIDE)
-  {
-    const Vec3 toContact{
-        .x = slot.contact.x - root.x, .y = slot.contact.y - root.y, .z = 0.0F};
-    const float away = RenderMath::length(toContact);
-    if (away > 1e-3F)
-    {
-      lunge = toContact * (std::clamp(away - (R::LUNGE_FREE * scale), 0.0F,
-                                      R::LUNGE_MAX * scale) *
-                           eventWeight / away);
-    }
-  }
+  const Vec3 lunge = strikeLunge(slot, root, eventWeight, scale);
   // A keeper's dive offsets the pelvis as the rig rolls. The collision
   // pose already sets its height above the turf through pose.lift.
   const Vec3 divePivot =
@@ -2814,210 +3770,24 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   // airborne, bent by the keeper's dive, and handed to the kick or tackle
   // curve while one plays.
   const BodyFrame legFrame{.up = bodyUp, .forward = forward, .side = bodySide};
-  std::array<Vec3, 2> hipJoint{};
-  std::array<Vec3, 2> ankleTarget{};
-  std::array<float, 2> heel{};
-  std::array<bool, 2> planted{};
-  for (std::size_t index = 0; index < 2; ++index)
-  {
-    const float sideSign = index == 0 ? 1.0F : -1.0F;
-    hipJoint[index] = pelvis + bodySide * (sideSign * P::HIP_SPREAD * scale);
-    const PlayerRig::FootState& foot = slot.feet[index];
-    Vec3 target = foot.position + UP * ankleHeight;
-    planted[index] = foot.inStance && pose.lift <= 0.01F;
-    if (pose.lift > 0.0F)
-    {
-      // Feet tuck under the body in the air.
-      target = target + UP * (pose.lift * scale * R::JUMP_TUCK) +
-               (root - foot.position) *
-                   (R::JUMP_GATHER * std::min(pose.lift * 4.0F, 1.0F));
-      target.z = std::max(target.z, foot.position.z + ankleHeight);
-    }
-    if (slot.diveBlend > 0.01F)
-    {
-      const Vec3 thighDirection =
-          limbDirection(legFrame, pose.thigh[index], pose.legSpread[index]);
-      const Vec3 shinDirection =
-          limbDirection(legFrame, pose.thigh[index] + pose.knee[index],
-                        pose.legSpread[index]);
-      const Vec3 fk = hipJoint[index] +
-                      thighDirection * (P::THIGH_LENGTH * scale) +
-                      shinDirection * (P::SHIN_LENGTH * scale);
-      target = RenderMath::lerp(target, fk, slot.diveBlend);
-      planted[index] = planted[index] && slot.diveBlend < 0.5F;
-    }
-    ankleTarget[index] = target;
-  }
-  const Vec3 eventSide{
-      .x = -slot.eventDirection.y, .y = slot.eventDirection.x, .z = 0.0F};
+  LegTargets legs = legTargets(slot, pose, legFrame, pelvis, root, scale);
   if (eventWeight > 0.0F)
   {
-    const std::size_t leg = slot.eventLeg;
-    const float outward = leg == 0 ? 1.0F : -1.0F;
-    Vec3 target = ankleTarget[leg];
-    float weight = eventWeight;
-    switch (slot.event)
-    {
-      case Event::PASS:
-      case Event::SHOT:
-      case Event::CROSS:
-      {
-        using Kk = Tuning::Kick;
-        // The instep meets the ball: the ankle just behind and above it.
-        const Vec3 contact =
-            slot.contact - slot.eventDirection * (Kk::CONTACT_BEHIND * scale) +
-            UP * (Kk::CONTACT_ABOVE * scale);
-        target = PlayerRig::kickAnkle(slot.event, eventTime, contact,
-                                      slot.eventDirection, eventSide * -outward,
-                                      kickTiming(), weight);
-        break;
-      }
-      case Event::TACKLE:
-        target =
-            Vec3{.x = slot.contact.x, .y = slot.contact.y, .z = ankleHeight};
-        break;
-      case Event::SLIDE:
-      {
-        // Lead leg out along the grass towards the ball, the other folded.
-        const Vec3 ground{.x = pelvis.x, .y = pelvis.y, .z = 0.0F};
-        target = ground + slot.eventDirection * (R::SLIDE_LEG_REACH * scale) +
-                 UP * ankleHeight;
-        const std::size_t other = 1 - leg;
-        const Vec3 tucked =
-            ground + slot.eventDirection * (R::SLIDE_TUCK_REACH * scale) +
-            eventSide * (outward * -0.18F * scale) + UP * ankleHeight;
-        ankleTarget[other] =
-            RenderMath::lerp(ankleTarget[other], tucked, eventWeight);
-        planted[other] = false;
-        break;
-      }
-      case Event::HEADER:
-      case Event::THROW:
-      case Event::NONE:
-        weight = 0.0F;
-        break;
-    }
-    if (weight > 0.0F)
-    {
-      ankleTarget[leg] = RenderMath::lerp(ankleTarget[leg], target, weight);
-      planted[leg] = false;
-    }
+    applyActionLeg(legs, slot, eventWeight, pelvis, scale);
   }
 
   // --- legs ---------------------------------------------------------------
-  std::array<Vec3, 2> knee{};
-  std::array<Vec3, 2> ankle{};
-  const Vec3 kneePole = forward + bodyUp * 0.15F;
-  for (std::size_t index = 0; index < 2; ++index)
-  {
-    Vec3 target = ankleTarget[index];
-    const float footYaw = slot.feet[index].yaw;
-    const Vec3 footForward{
-        .x = std::cos(footYaw), .y = std::sin(footYaw), .z = 0.0F};
-    if (planted[index])
-    {
-      heel[index] = PlayerRig::rollOntoToes(target, hipJoint[index],
-                                            footForward, R::TOE_LENGTH * scale,
-                                            reach, R::MAX_HEEL_ANGLE);
-    }
-    const PlayerRig::TwoBone leg = PlayerRig::solveTwoBone(
-        hipJoint[index], target, P::THIGH_LENGTH * scale,
-        P::SHIN_LENGTH * scale, kneePole);
-    knee[index] = leg.middle;
-    ankle[index] = leg.end;
-  }
-
-  const Vec3 shinHint = bodySide;
-  for (std::size_t index = 0; index < 2; ++index)
-  {
-    const float footYaw = slot.feet[index].yaw;
-    Vec3 footForward{.x = std::cos(footYaw), .y = std::sin(footYaw), .z = 0.0F};
-    if (!planted[index])
-    {
-      // In the air the toes point down along the shin's swing.
-      footForward = RenderMath::normalize(footForward - UP * R::SWING_TOE_DROP);
-    }
-    else if (heel[index] > 0.0F)
-    {
-      footForward = RenderMath::normalize(footForward * std::cos(heel[index]) -
-                                          UP * std::sin(heel[index]));
-    }
-    // Thigh: the shorts leg over the top, bare above the knee.
-    const Vec3 hem =
-        RenderMath::lerp(hipJoint[index], knee[index], P::SHORTS_LEG_SHARE);
-    if (lod == PlayerLod::FAR)
-    {
-      addSegment(hipJoint[index], knee[index], P::THIGH_TOP * bulk,
-                 P::THIGH_BOTTOM * bulk, kit.shorts, shinHint, objectDepth,
-                 lod);
-      addSegment(knee[index], ankle[index], P::CALF_TOP * bulk,
-                 P::ANKLE_HALF_WIDTH * bulk, kit.socks, shinHint, objectDepth,
-                 lod);
-      continue;
-    }
-    addSegment(hipJoint[index], hem, P::SHORTS_LEG_TOP * bulk,
-               P::SHORTS_LEG_HEM * bulk, kit.shorts, shinHint, objectDepth,
-               lod);
-    addSegment(hem, knee[index], P::THIGH_MIDDLE * bulk, P::THIGH_BOTTOM * bulk,
-               skin, shinHint, objectDepth, lod);
-    // Socks pulled up to the knee with a turned-down band.
-    const Vec3 band =
-        RenderMath::lerp(knee[index], ankle[index], P::SOCK_BAND_SHARE);
-    if (lod == PlayerLod::NEAR)
-    {
-      addSegment(knee[index], band, P::CALF_TOP * bulk * 1.06F,
-                 P::CALF_TOP * bulk * 1.08F, kit.trim, shinHint, objectDepth,
-                 lod);
-      addSegment(band, ankle[index], P::CALF_TOP * bulk,
-                 P::ANKLE_HALF_WIDTH * bulk, kit.socks, shinHint, objectDepth,
-                 lod);
-    }
-    else
-    {
-      addSegment(knee[index], ankle[index], P::CALF_TOP * bulk,
-                 P::ANKLE_HALF_WIDTH * bulk, kit.socks, shinHint, objectDepth,
-                 lod);
-    }
-    // Boot from heel to toe, the sole underneath.
-    const Vec3 footSide =
-        RenderMath::normalize(RenderMath::cross(UP, footForward));
-    const Vec3 footUp = RenderMath::cross(footForward, footSide);
-    const Vec3 bootCentre = ankle[index] +
-                            footForward * (P::BOOT_FORWARD * scale) -
-                            footUp * ((R::ANKLE_HEIGHT - P::BOOT_HALF_HEIGHT -
-                                       P::SOLE_HALF_HEIGHT * 2.0F) *
-                                      scale);
-    std::array<Vec3, 8> boot{};
-    for (std::size_t corner = 0; corner < 8; ++corner)
-    {
-      const bool toe = (corner & 1U) != 0U;
-      // The toe box narrows and drops a little.
-      const float width =
-          (toe ? P::BOOT_TOE_WIDTH : P::BOOT_HALF_WIDTH) * scale;
-      const float height = ((corner & 4U) != 0U ? (toe ? P::BOOT_TOE_HEIGHT
-                                                       : P::BOOT_HALF_HEIGHT)
-                                                : -P::BOOT_HALF_HEIGHT) *
-                           scale;
-      boot[corner] =
-          bootCentre +
-          footForward * ((toe ? 1.0F : -1.0F) * P::BOOT_HALF_LENGTH * scale) +
-          footSide * (((corner & 2U) != 0U ? 1.0F : -1.0F) * width) +
-          footUp * height;
-    }
-    addBox(boot, look.boots, objectDepth);
-    if (lod == PlayerLod::NEAR)
-    {
-      std::array<Vec3, 8> sole{};
-      for (std::size_t corner = 0; corner < 8; ++corner)
-      {
-        sole[corner] =
-            boot[corner & 3U] -
-            footUp * ((corner & 4U) != 0U ? 0.0F
-                                          : P::SOLE_HALF_HEIGHT * 2.0F * scale);
-      }
-      addBox(sole, P::SOLE_COLOR, objectDepth);
-    }
-  }
+  const FigureBuild build{.kit = kit,
+                          .look = look,
+                          .hands = hands,
+                          .scale = scale,
+                          .bulk = bulk,
+                          .objectDepth = objectDepth,
+                          .lod = lod,
+                          .keeper = keeper,
+                          .detailed = detailed};
+  addPlayerLegs(*this, build, legs, slot,
+                {.up = bodyUp, .forward = forward, .side = bodySide});
 
   // --- pelvis and torso
   // -------------------------------------------------------
@@ -3035,68 +3805,14 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   const Vec3 waist =
       pelvis + bodyUp * ((P::TORSO_BASE - P::HIP_HEIGHT) * scale);
   const Vec3 chest = waist + torsoUp * (P::TORSO_LENGTH * scale);
-  if (lod == PlayerLod::FAR)
-  {
-    addSegment(hips - bodyUp * (P::SHORTS_HALF_HEIGHT * scale), waist,
-               P::SHORTS_HALF_WIDTH * bulk, P::SHORTS_HALF_WIDTH * bulk,
-               kit.shorts, forward, objectDepth, lod);
-  }
-  else
-  {
-    orientedBox(hips, forward * (P::SHORTS_HALF_DEPTH * bulk),
-                bodySide * (P::SHORTS_HALF_WIDTH * bulk),
-                bodyUp * (P::SHORTS_HALF_HEIGHT * scale), kit.shorts,
-                objectDepth);
-  }
-  if (lod == PlayerLod::NEAR)
-  {
-    // A chamfered section: rounder flanks, a broad flat back for the print.
-    constexpr std::array<std::array<float, 2>, P::TORSO_SIDES> SECTION{{
-        {0.72F, 1.0F},
-        {1.0F, 0.55F},
-        {1.0F, -0.55F},
-        {0.72F, -1.0F},
-        {-0.72F, -1.0F},
-        {-1.0F, -0.55F},
-        {-1.0F, 0.55F},
-        {-0.72F, 1.0F},
-    }};
-    std::array<Vec3, P::TORSO_SIDES> lower{};
-    std::array<Vec3, P::TORSO_SIDES> middle{};
-    std::array<Vec3, P::TORSO_SIDES> upper{};
-    const Vec3 ribs =
-        waist + torsoUp * (P::TORSO_LENGTH * P::RIB_SHARE * scale);
-    for (std::size_t corner = 0; corner < SECTION.size(); ++corner)
-    {
-      const auto ring = [&](Vec3 centre, float width, float depth)
-      {
-        return centre + torsoSide * (SECTION[corner][0] * width * bulk) +
-               torsoForward * (SECTION[corner][1] * depth * bulk);
-      };
-      lower[corner] = ring(waist, P::WAIST_HALF_WIDTH, P::WAIST_HALF_DEPTH);
-      middle[corner] = ring(ribs, P::RIB_HALF_WIDTH, P::CHEST_HALF_DEPTH);
-      upper[corner] =
-          ring(chest, P::CHEST_HALF_WIDTH, P::CHEST_HALF_DEPTH * 0.9F);
-    }
-    addPrism(lower, middle, kit.shirt, objectDepth, false, false);
-    addPrism(middle, upper, kit.shirt, objectDepth, false, true);
-  }
-  else
-  {
-    std::array<Vec3, 8> torso{};
-    for (std::size_t corner = 0; corner < 8; ++corner)
-    {
-      const bool upper = (corner & 4U) != 0U;
-      const float depth =
-          (upper ? P::CHEST_HALF_DEPTH : P::WAIST_HALF_DEPTH) * bulk;
-      const float width =
-          (upper ? P::CHEST_HALF_WIDTH : P::WAIST_HALF_WIDTH) * bulk;
-      torso[corner] = (upper ? chest : waist) +
-                      torsoForward * ((corner & 1U) != 0U ? depth : -depth) +
-                      torsoSide * ((corner & 2U) != 0U ? width : -width);
-    }
-    addBox(torso, kit.shirt, objectDepth);
-  }
+  const TorsoFrame torso{.chest = chest,
+                         .waist = waist,
+                         .up = torsoUp,
+                         .forward = torsoForward,
+                         .side = torsoSide};
+  addPlayerHips(*this, build, hips, waist,
+                {.up = bodyUp, .forward = forward, .side = bodySide});
+  addPlayerTorso(*this, build, torso);
   if (detailed)
   {
     orientedBox(chest, torsoForward * (P::COLLAR_HALF_SIZE * scale),
@@ -3112,127 +3828,16 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
 
   // --- arms -----------------------------------------------------------------
   const Vec3 headCentre = chest + torsoUp * (P::NECK_LENGTH * scale);
-  const BodyFrame armFrame{
-      .up = torsoUp, .forward = torsoForward, .side = torsoSide};
-  std::array<Vec3, 2> handTarget{};
-  float handWeight = 0.0F;
-  if (action == PlayerRig::Action::THROW_IN || slot.event == Event::THROW)
-  {
-    // Both hands over the head; the throw whips them forward.
-    const float throwShare =
-        slot.event == Event::THROW
-            ? std::clamp(eventTime / R::THROW_WHIP_SECONDS, 0.0F, 1.0F)
-            : 0.0F;
-    const Vec3 grip =
-        headCentre + torsoUp * (R::THROW_GRIP_UP * scale) +
-        torsoForward * ((R::THROW_GRIP_BACK +
-                         (R::THROW_RELEASE_FORWARD - R::THROW_GRIP_BACK) *
-                             PlayerRig::smoothStep(throwShare)) *
-                        scale);
-    handTarget = {grip + torsoSide * (R::HAND_GRIP_HALF * scale),
-                  grip - torsoSide * (R::HAND_GRIP_HALF * scale)};
-    handWeight = slot.event == Event::THROW ? eventWeight : 1.0F;
-    if (heldBy == &player)
-    {
-      heldBallWorld = grip + torsoUp * (0.02F * scale);
-      heldBallPlaced = true;
-    }
-  }
-  else if (keeper && slot.holdBlend > 0.01F && slot.diveBlend < 0.5F)
-  {
-    // The ball gathered into the chest.
-    const Vec3 grip = chest - torsoUp * (R::KEEPER_GRIP_DOWN * scale) +
-                      torsoForward * (R::KEEPER_GRIP_FORWARD * scale);
-    handTarget = {grip + torsoSide * (R::HAND_GRIP_HALF * scale),
-                  grip - torsoSide * (R::HAND_GRIP_HALF * scale)};
-    handWeight = slot.holdBlend;
-    if (heldBy == &player)
-    {
-      heldBallWorld = grip;
-      heldBallPlaced = true;
-    }
-  }
-  else if (keeper && livePlay && heldBy == nullptr &&
-           ballWorld.z >
-               heightMetres * MatchTuning::Goalkeeper::SHOULDER_HEIGHT_SHARE &&
-           PlayerRig::flatDistance(ballWorld, root) <
-               heightMetres * MatchTuning::Goalkeeper::HAND_REACH_HEIGHT_SHARE)
-  {
-    handTarget = {ballWorld + torsoSide * (R::HAND_GRIP_HALF * scale),
-                  ballWorld - torsoSide * (R::HAND_GRIP_HALF * scale)};
-    handWeight = 1.0F;
-  }
-  else if (mood == GoalMood::DEJECTED && celebrating && slot.handsOnHead)
-  {
-    const Vec3 top = headCentre + torsoUp * (P::HEAD_RADIUS * 0.8F * scale);
-    handTarget = {top + torsoSide * (0.09F * scale),
-                  top - torsoSide * (0.09F * scale)};
-    handWeight = celebrationWeight;
-  }
-  const float upperArm = P::UPPER_ARM_LENGTH * scale;
-  const float forearm = P::FOREARM_LENGTH * scale;
+  const ArmReach armReach = armReachFor(*this, player, slot, torso,
+                                        {.action = action,
+                                         .mood = mood,
+                                         .celebrating = celebrating,
+                                         .eventWeight = eventWeight,
+                                         .root = root,
+                                         .scale = scale});
   for (std::size_t index = 0; index < 2; ++index)
   {
-    const float sideSign = index == 0 ? 1.0F : -1.0F;
-    const Vec3 shoulder = chest - torsoUp * (P::SHOULDER_DROP * scale) +
-                          torsoSide * (sideSign * P::SHOULDER_SPREAD * bulk);
-    Vec3 elbow = shoulder + limbDirection(armFrame, pose.armSwing[index],
-                                          pose.armSpread[index]) *
-                                upperArm;
-    Vec3 wrist = elbow + limbDirection(armFrame,
-                                       pose.armSwing[index] + pose.elbow[index],
-                                       pose.armSpread[index]) *
-                             forearm;
-    if (handWeight > 0.0F)
-    {
-      const Vec3 target =
-          RenderMath::lerp(wrist, handTarget[index], handWeight);
-      const PlayerRig::TwoBone arm = PlayerRig::solveTwoBone(
-          shoulder, target, upperArm, forearm,
-          torsoSide * (sideSign * 0.6F) - torsoForward * 0.4F - torsoUp * 0.3F);
-      elbow = arm.middle;
-      wrist = arm.end;
-    }
-    // Short sleeves (keepers wear long ones).
-    const Vec3 cuff = RenderMath::lerp(shoulder, elbow, P::SLEEVE_SHARE);
-    const Vec3 armHint = torsoForward;
-    if (lod == PlayerLod::FAR)
-    {
-      addSegment(shoulder, elbow, P::UPPER_ARM_TOP * bulk,
-                 P::ELBOW_HALF_WIDTH * bulk, kit.shirt, armHint, objectDepth,
-                 lod);
-      addSegment(elbow, wrist, P::ELBOW_HALF_WIDTH * bulk,
-                 P::WRIST_HALF_WIDTH * bulk, keeper ? kit.shirt : skin, armHint,
-                 objectDepth, lod);
-      continue;
-    }
-    if (keeper)
-    {
-      addSegment(shoulder, elbow, P::UPPER_ARM_TOP * bulk,
-                 P::ELBOW_HALF_WIDTH * bulk, kit.shirt, armHint, objectDepth,
-                 lod);
-      addSegment(elbow, wrist, P::ELBOW_HALF_WIDTH * bulk,
-                 P::WRIST_HALF_WIDTH * bulk, kit.shirt, armHint, objectDepth,
-                 lod);
-    }
-    else
-    {
-      addSegment(shoulder, cuff, P::UPPER_ARM_TOP * bulk * 1.08F,
-                 P::SLEEVE_HEM * bulk, kit.shirt, armHint, objectDepth, lod);
-      addSegment(cuff, elbow, P::UPPER_ARM_MIDDLE * bulk,
-                 P::ELBOW_HALF_WIDTH * bulk, skin, armHint, objectDepth, lod);
-      addSegment(elbow, wrist, P::ELBOW_HALF_WIDTH * bulk,
-                 P::WRIST_HALF_WIDTH * bulk, skin, armHint, objectDepth, lod);
-    }
-    if (detailed)
-    {
-      const Vec3 handDirection = RenderMath::normalize(wrist - elbow);
-      const float half =
-          (keeper ? P::GLOVE_HALF_SIZE : P::HAND_HALF_SIZE) * scale;
-      orientedBox(wrist + handDirection * half, torsoForward * half,
-                  torsoSide * (half * 0.6F), handDirection * half, hands,
-                  objectDepth);
-    }
+    addPlayerArm(*this, build, torso, pose, index, armReach);
   }
 
   // --- neck and head ---------------------------------------------------------
@@ -3243,47 +3848,77 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
                P::NECK_HALF_WIDTH * scale, P::NECK_HALF_WIDTH * scale * 0.9F,
                shadeColor(skin, 0.9F), torsoForward, objectDepth, lod);
   }
-  ScreenPoint head;
-  if (projection.project(headCentre, head))
-  {
-    Primitive primitive;
-    primitive.firstPoint = static_cast<std::uint32_t>(points.size());
-    primitive.pointCount = 2;
-    primitive.kind = PrimitiveKind::HEAD;
-    primitive.color = skin;
-    primitive.secondaryColor = look.hair;
-    const float facing = RenderMath::dot(
-        torsoForward, RenderMath::normalize(projection.eye - headCentre));
-    primitive.reference =
-        static_cast<std::uint32_t>(look.hairStyle) |
-        (look.beard ? HEAD_BEARD_BIT : 0U) |
-        (static_cast<std::uint32_t>(
-             std::clamp((facing * 0.5F) + 0.5F, 0.0F, 1.0F) * 255.0F)
-         << HEAD_FACING_SHIFT);
-    primitive.size =
-        P::HEAD_RADIUS * scale * projection.focalPixels / head.depth;
-    points.push_back(toImVec(head));
-    // Second point: where the face looks on screen (shading and hair side).
-    ScreenPoint facePoint;
-    points.push_back(
-        projection.project(headCentre + torsoForward * 0.1F, facePoint)
-            ? toImVec(facePoint)
-            : toImVec(head));
-    keys.push_back(
-        {.objectDepth = objectDepth,
-         .localDepth = head.depth,
-         .primitive = static_cast<std::uint32_t>(primitives.size())});
-    primitives.push_back(primitive);
-
-    ScreenPoint feet;
-    projection.project(root, feet);
-    playersOnScreen.push_back({.player = &player,
-                               .headTop = {head.x, head.y - primitive.size},
-                               .feet = toImVec(feet),
-                               .depth = head.depth});
-  }
+  addPlayerHead(*this, build, player, headCentre, torsoForward, root);
   light = sceneLight;
 }
+
+namespace
+{
+/** Where on the shirt's back the print goes. */
+struct ShirtBack
+{
+  Vec3 across;
+  Vec3 down;
+  std::size_t kitIndex = 0;
+  float objectDepth = 0.0F;
+};
+
+/** Queues one line of text on the shirt, if it would be readable. */
+void printOnShirt(auto& state, const ShirtBack& back, Vec3 middle,
+                  float glyphHeight, float minimumPixels, const char* text)
+{
+  using N = Tuning::Number;
+  // Digits and capitals fill ~72% of the font's line height.
+  const float lineHeight = glyphHeight / 0.72F;
+  ScreenPoint mid;
+  ScreenPoint below;
+  if (!state.projection.project(middle, mid) ||
+      !state.projection.project(middle + back.down * (lineHeight * 0.5F),
+                                below))
+  {
+    return;
+  }
+  const float linePixels = 2.0F * std::hypot(below.x - mid.x, below.y - mid.y);
+  if (linePixels * 0.72F < minimumPixels)
+  {
+    return;
+  }
+  const float step = std::round(std::log(linePixels / N::MIN_FONT_SIZE) /
+                                std::log(N::FONT_STEP));
+  const float fontSize =
+      std::clamp(N::MIN_FONT_SIZE * std::pow(N::FONT_STEP, step),
+                 N::MIN_FONT_SIZE, N::MAX_FONT_SIZE);
+  const ImVec2 size =
+      ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0F, text);
+  if (size.x <= 0.0F || size.y <= 0.0F)
+  {
+    return;
+  }
+  const float halfWidth = lineHeight * size.x / size.y * 0.5F;
+  ScreenPoint right;
+  if (!state.projection.project(middle + back.across * halfWidth, right))
+  {
+    return;
+  }
+  Primitive primitive;
+  primitive.firstPoint = static_cast<std::uint32_t>(state.points.size());
+  primitive.pointCount = 3;
+  primitive.kind = PrimitiveKind::TEXT;
+  primitive.color = state.numberColors[back.kitIndex];
+  primitive.size = fontSize;
+  primitive.reference = static_cast<std::uint32_t>(state.texts.size());
+  state.texts.push_back(text);
+  state.points.push_back(toImVec(mid));
+  state.points.push_back(toImVec(right));
+  state.points.push_back(toImVec(below));
+  // Just in front of the shirt's back face.
+  state.keys.push_back(
+      {.objectDepth = back.objectDepth,
+       .localDepth = mid.depth - 0.05F,
+       .primitive = static_cast<std::uint32_t>(state.primitives.size())});
+  state.primitives.push_back(primitive);
+}
+}  // namespace
 
 void MatchRenderer3D::State::addBackPrint(const AnimationSlot& slot,
                                           std::size_t kitIndex, Vec3 waist,
@@ -3301,75 +3936,29 @@ void MatchRenderer3D::State::addBackPrint(const AnimationSlot& slot,
       ((P::WAIST_HALF_DEPTH + P::CHEST_HALF_DEPTH) * 0.5F * scale) + 0.004F;
   const Vec3 centre =
       waist + torsoUp * (N::CENTRE_UP * scale) - torsoForward * backDepth;
-  const Vec3 toEye = RenderMath::normalize(projection.eye - centre);
-  if (RenderMath::dot(torsoForward * -1.0F, toEye) < N::MIN_FACING)
+  if (const Vec3 toEye = RenderMath::normalize(projection.eye - centre);
+      RenderMath::dot(torsoForward * -1.0F, toEye) < N::MIN_FACING)
   {
     return;
   }
   // Seen from behind, the player's right is the viewer's right.
   const Vec3 across = bodySide * -1.0F;
   const Vec3 down = torsoUp * -1.0F;
-  const auto print =
-      [&](Vec3 middle, float glyphHeight, float minimumPixels, const char* text)
-  {
-    // Digits and capitals fill ~72% of the font's line height.
-    const float lineHeight = glyphHeight / 0.72F;
-    ScreenPoint mid;
-    ScreenPoint below;
-    if (!projection.project(middle, mid) ||
-        !projection.project(middle + down * (lineHeight * 0.5F), below))
-    {
-      return;
-    }
-    const float linePixels =
-        2.0F * std::hypot(below.x - mid.x, below.y - mid.y);
-    if (linePixels * 0.72F < minimumPixels)
-    {
-      return;
-    }
-    const float step = std::round(std::log(linePixels / N::MIN_FONT_SIZE) /
-                                  std::log(N::FONT_STEP));
-    const float fontSize =
-        std::clamp(N::MIN_FONT_SIZE * std::pow(N::FONT_STEP, step),
-                   N::MIN_FONT_SIZE, N::MAX_FONT_SIZE);
-    const ImVec2 size =
-        ImGui::GetFont()->CalcTextSizeA(fontSize, FLT_MAX, 0.0F, text);
-    if (size.x <= 0.0F || size.y <= 0.0F)
-    {
-      return;
-    }
-    const float halfWidth = lineHeight * size.x / size.y * 0.5F;
-    ScreenPoint right;
-    if (!projection.project(middle + across * halfWidth, right))
-    {
-      return;
-    }
-    Primitive primitive;
-    primitive.firstPoint = static_cast<std::uint32_t>(points.size());
-    primitive.pointCount = 3;
-    primitive.kind = PrimitiveKind::TEXT;
-    primitive.color = numberColors[kitIndex];
-    primitive.size = fontSize;
-    primitive.reference = static_cast<std::uint32_t>(texts.size());
-    texts.push_back(text);
-    points.push_back(toImVec(mid));
-    points.push_back(toImVec(right));
-    points.push_back(toImVec(below));
-    // Just in front of the shirt's back face.
-    keys.push_back(
-        {.objectDepth = objectDepth,
-         .localDepth = mid.depth - 0.05F,
-         .primitive = static_cast<std::uint32_t>(primitives.size())});
-    primitives.push_back(primitive);
-  };
+  const ShirtBack back{.across = across,
+                       .down = down,
+                       .kitIndex = kitIndex,
+                       .objectDepth = objectDepth};
   const auto number = static_cast<std::size_t>(std::clamp(slot.number, 0, 99));
-  print(centre, N::HEIGHT * scale, N::MIN_PIXELS, NUMBER_TEXT[number].data());
+  printOnShirt(*this, back, centre, N::HEIGHT * scale, N::MIN_PIXELS,
+               NUMBER_TEXT[number].data());
   if (!slot.backName.empty())
   {
-    print(centre + torsoUp * ((N::HEIGHT * 0.5F + N::NAME_GAP +
-                               N::NAME_HEIGHT * 0.5F) *
-                              scale),
-          N::NAME_HEIGHT * scale, N::NAME_MIN_PIXELS, slot.backName.c_str());
+    printOnShirt(
+        *this, back,
+        centre + torsoUp *
+                     ((N::HEIGHT * 0.5F + N::NAME_GAP + N::NAME_HEIGHT * 0.5F) *
+                      scale),
+        N::NAME_HEIGHT * scale, N::NAME_MIN_PIXELS, slot.backName.c_str());
   }
 }
 
@@ -3407,6 +3996,69 @@ void MatchRenderer3D::State::drawBackText(const Primitive& primitive)
   }
 }
 
+namespace
+{
+/** Goes in for the ball: a slide from further out or at pace, else a block. */
+void startChallenge(AnimationSlot& slot, const MatchRenderPlayer& player,
+                    Vec3 ballWorld, Vec3 root)
+{
+  using R = Tuning::Rig;
+  const Vec3 toBall = ballWorld - root;
+  const bool sliding =
+      PlayerRig::flatDistance(ballWorld, root) > R::SLIDE_DISTANCE ||
+      player.speedMetresPerSecond > R::SLIDE_SPEED;
+  slot.event = sliding ? PlayerRig::Event::SLIDE : PlayerRig::Event::TACKLE;
+  slot.eventSeconds = 0.0F;
+  slot.contact = {.x = ballWorld.x, .y = ballWorld.y, .z = 0.0F};
+  const float reach = std::hypot(toBall.x, toBall.y);
+  slot.eventDirection =
+      reach > 0.05F
+          ? Vec3{.x = toBall.x / reach, .y = toBall.y / reach, .z = 0.0F}
+          : slot.moveDirection;
+  const Vec3 side{
+      .x = -slot.moveDirection.y, .y = slot.moveDirection.x, .z = 0.0F};
+  slot.eventLeg = RenderMath::dot(toBall, side) >= 0.0F ? 0U : 1U;
+}
+
+/** The kind of strike that sent the ball away. */
+PlayerRig::Event strikeEvent(const MatchRenderBall& ball, bool goalkeeper)
+{
+  using enum PlayerRig::Event;
+  using Kk = Tuning::Kick;
+  if (ball.fromThrowIn)
+  {
+    return THROW;
+  }
+  if (ball.previousHeightMetres >= Kk::HEADER_HEIGHT && !goalkeeper)
+  {
+    return HEADER;
+  }
+  if (ball.isShot)
+  {
+    return SHOT;
+  }
+  if (ball.isAerialDelivery || ball.currentHeightMetres > Kk::LOFT_HEIGHT)
+  {
+    return CROSS;
+  }
+  return PASS;
+}
+
+/** The preferred foot, unless the ball sits well over on the other side. */
+std::size_t strikingLeg(float leftOffset, bool leftFooted)
+{
+  if (leftOffset > Tuning::Kick::WRONG_FOOT_METRES)
+  {
+    return 0U;
+  }
+  if (leftOffset < -Tuning::Kick::WRONG_FOOT_METRES)
+  {
+    return 1U;
+  }
+  return leftFooted ? 0U : 1U;
+}
+}  // namespace
+
 void MatchRenderer3D::State::detectTouches(const MatchRenderSnapshot& snapshot)
 {
   using Kk = Tuning::Kick;
@@ -3433,22 +4085,7 @@ void MatchRenderer3D::State::detectTouches(const MatchRenderSnapshot& snapshot)
     }
     const Vec3 root = worldOf(lerpRenderPosition(
         player.previousPosition, player.currentPosition, alpha));
-    const Vec3 toBall = ballWorld - root;
-    // Going to ground from further out or at pace; otherwise a block.
-    const bool sliding =
-        PlayerRig::flatDistance(ballWorld, root) > R::SLIDE_DISTANCE ||
-        player.speedMetresPerSecond > R::SLIDE_SPEED;
-    slot.event = sliding ? PlayerRig::Event::SLIDE : PlayerRig::Event::TACKLE;
-    slot.eventSeconds = 0.0F;
-    slot.contact = {.x = ballWorld.x, .y = ballWorld.y, .z = 0.0F};
-    const float reach = std::hypot(toBall.x, toBall.y);
-    slot.eventDirection =
-        reach > 0.05F
-            ? Vec3{.x = toBall.x / reach, .y = toBall.y / reach, .z = 0.0F}
-            : slot.moveDirection;
-    const Vec3 side{
-        .x = -slot.moveDirection.y, .y = slot.moveDirection.x, .z = 0.0F};
-    slot.eventLeg = RenderMath::dot(toBall, side) >= 0.0F ? 0U : 1U;
+    startChallenge(slot, player, ballWorld, root);
   }
 
   // Kicks: the kicker's lockout is reset on every strike and only counts
@@ -3480,51 +4117,46 @@ void MatchRenderer3D::State::detectTouches(const MatchRenderSnapshot& snapshot)
     {
       return;
     }
-    PlayerRig::Event event = PlayerRig::Event::PASS;
-    if (ball.fromThrowIn)
-    {
-      event = PlayerRig::Event::THROW;
-    }
-    else if (ball.previousHeightMetres >= Kk::HEADER_HEIGHT &&
-             !player.isGoalkeeper)
-    {
-      event = PlayerRig::Event::HEADER;
-    }
-    else if (ball.isShot)
-    {
-      event = PlayerRig::Event::SHOT;
-    }
-    else if (ball.isAerialDelivery ||
-             ball.currentHeightMetres > Kk::LOFT_HEIGHT)
-    {
-      event = PlayerRig::Event::CROSS;
-    }
-    slot.event = event;
+    slot.event = strikeEvent(ball, player.isGoalkeeper);
     slot.eventSeconds = 0.0F;
     slot.contact = from;
     slot.eventDirection = flightLength > 1e-3F ? flight * (1.0F / flightLength)
                                                : slot.moveDirection;
-    // The preferred foot, unless the ball sits well over on the other side.
     const Vec3 root = worldOf(lerpRenderPosition(
         player.previousPosition, player.currentPosition, alpha));
     const float yaw = RenderMath::worldYawFromFacing(RenderMath::lerpAngle(
         player.previousFacingAngle, player.currentFacingAngle, alpha));
     const Vec3 left{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
     const float offset = RenderMath::dot(from - root, left);
-    slot.eventLeg = offset > Kk::WRONG_FOOT_METRES    ? 0U
-                    : offset < -Kk::WRONG_FOOT_METRES ? 1U
-                    : slot.leftFooted                 ? 0U
-                                                      : 1U;
+    slot.eventLeg = strikingLeg(offset, slot.leftFooted);
     return;
   }
 }
+
+namespace
+{
+/** The latest goal among the last events, or null. */
+const MatchEvent* lastGoalEvent(const std::vector<MatchEvent>& events)
+{
+  using enum MatchEventType;
+  const std::size_t oldest = events.size() > 64 ? events.size() - 64 : 0;
+  for (std::size_t index = events.size(); index-- > oldest;)
+  {
+    const MatchEvent& event = events[index];
+    if (event.type == GOAL || event.type == OWN_GOAL)
+    {
+      return &event;
+    }
+  }
+  return nullptr;
+}
+}  // namespace
 
 void MatchRenderer3D::State::updateGoalMoment(
     const MatchRenderSnapshot& snapshot)
 {
   using C = Tuning::Celebration;
-  const bool scoring = snapshot.state == MatchState::GOAL;
-  if (!scoring)
+  if (const bool scoring = snapshot.state == MatchState::GOAL; !scoring)
   {
     goal.active = false;
     celebrationWeight = 0.0F;
@@ -3546,21 +4178,13 @@ void MatchRenderer3D::State::updateGoalMoment(
         .z = std::clamp(ballWorld.z, 0.3F, Tuning::Goal::HEIGHT - 0.3F)};
     if (snapshot.events != nullptr)
     {
-      const std::vector<MatchEvent>& events = *snapshot.events;
-      const std::size_t oldest = events.size() > 64 ? events.size() - 64 : 0;
-      for (std::size_t index = events.size(); index-- > oldest;)
+      if (const MatchEvent* event = lastGoalEvent(*snapshot.events);
+          event != nullptr)
       {
-        const MatchEvent& event = events[index];
-        if (event.type != MatchEventType::GOAL &&
-            event.type != MatchEventType::OWN_GOAL)
-        {
-          continue;
-        }
-        goal.ownGoal = event.type == MatchEventType::OWN_GOAL;
-        goal.scorer = event.primaryPlayerId;
-        goal.minute = MatchClock::minuteLabel(event.timeMinute, event.period,
-                                              event.addedMinute > 0.0F);
-        break;
+        goal.ownGoal = event->type == MatchEventType::OWN_GOAL;
+        goal.scorer = event->primaryPlayerId;
+        goal.minute = MatchClock::minuteLabel(event->timeMinute, event->period,
+                                              event->addedMinute > 0.0F);
       }
     }
     for (const MatchRenderPlayer& player : snapshot.players)
@@ -3613,17 +4237,19 @@ void MatchRenderer3D::State::drawGoalSting(const MatchRenderSnapshot& snapshot)
   const float titleSize = em * S::TITLE_SCALE;
   const float padding = em * S::PADDING_EM;
   const char* call = LOC("MATCH_GOAL_BANNER");
-  char score[16];
-  std::snprintf(score, sizeof(score), "%d - %d", snapshot.homeScore,
-                snapshot.awayScore);
+  std::array<char, 16> score{};
+  std::format_to_n(score.data(), score.size() - 1, "{} - {}",
+                   snapshot.homeScore, snapshot.awayScore);
   // Scorer and minute in a fixed buffer: no allocation per frame.
   std::array<char, 96> detail{};
-  std::snprintf(detail.data(), detail.size(), "%s%s%s", goal.scorerName.c_str(),
-                goal.scorerName.empty() || goal.minute.empty() ? "" : "  ",
-                goal.minute.c_str());
+  std::format_to_n(detail.data(), detail.size() - 1, "{}{}{}",
+                   goal.scorerName.c_str(),
+                   goal.scorerName.empty() || goal.minute.empty() ? "" : "  ",
+                   goal.minute.c_str());
   const bool hasDetail = detail[0] != '\0';
   const ImVec2 callSize = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0F, call);
-  const ImVec2 scoreSize = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0F, score);
+  const ImVec2 scoreSize =
+      font->CalcTextSizeA(titleSize, FLT_MAX, 0.0F, score.data());
   const ImVec2 detailSize =
       font->CalcTextSizeA(em, FLT_MAX, 0.0F, detail.data());
   const float bar = em * S::BAR_EM;
@@ -3655,13 +4281,109 @@ void MatchRenderer3D::State::drawGoalSting(const MatchRenderSnapshot& snapshot)
   drawList->AddText(font, titleSize, {textX, textY}, fade(S::CALL_COLOR), call);
   drawList->AddText(font, titleSize,
                     {textX + callSize.x + (padding * 2.0F), textY},
-                    fade(S::TEXT_COLOR), score);
+                    fade(S::TEXT_COLOR), score.data());
   if (hasDetail)
   {
     drawList->AddText(font, em, {textX, textY + callSize.y},
                       fade(S::DETAIL_COLOR), detail.data());
   }
 }
+
+namespace
+{
+/** Projects every world point into `screen`; false as soon as one of them is
+ * behind the camera. */
+bool projectPointSet(const RenderMath::Projection& projection,
+                     std::span<const Vec3> world, std::span<ScreenPoint> screen)
+{
+  for (std::size_t index = 0; index < world.size(); ++index)
+  {
+    if (!projection.project(world[index], screen[index]))
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** A taut net strand as one point pair, if both ends are in view. */
+void addStraightStrand(const RenderMath::Projection& projection,
+                       std::vector<ImVec2>& points, Vec3 from, Vec3 to)
+{
+  ScreenPoint a;
+  ScreenPoint b;
+  if (!projection.project(from, a) || !projection.project(to, b))
+  {
+    return;
+  }
+  points.push_back(toImVec(a));
+  points.push_back(toImVec(b));
+}
+
+/** A billowing strand as point pairs, cut short where it leaves the view. */
+template <typename Displace>
+void addRippledStrand(const RenderMath::Projection& projection,
+                      std::vector<ImVec2>& points, Vec3 from, Vec3 to,
+                      const Displace& displaced)
+{
+  using R = Tuning::Ripple;
+  ScreenPoint a;
+  ScreenPoint b;
+  if (!projection.project(displaced(from), a))
+  {
+    return;
+  }
+  for (int segment = 1; segment <= R::SEGMENTS; ++segment)
+  {
+    if (const Vec3 point = displaced(RenderMath::lerp(
+            from, to,
+            static_cast<float>(segment) / static_cast<float>(R::SEGMENTS)));
+        !projection.project(point, b))
+    {
+      return;
+    }
+    points.push_back(toImVec(a));
+    points.push_back(toImVec(b));
+    a = b;
+  }
+}
+
+/** Mesh strands: bilinear lines across the panel in both directions. */
+template <typename Strand>
+void forEachNetStrand(const Stadium3D::NetPanel& net, const Strand& strand)
+{
+  const auto bilinear = [&net](float u, float v)
+  {
+    const Vec3 bottom = RenderMath::lerp(net.corners[0], net.corners[1], u);
+    const Vec3 top = RenderMath::lerp(net.corners[3], net.corners[2], u);
+    return RenderMath::lerp(bottom, top, v);
+  };
+  for (int column = 1; column < net.columns; ++column)
+  {
+    const float u =
+        static_cast<float>(column) / static_cast<float>(net.columns);
+    strand(bilinear(u, 0.0F), bilinear(u, 1.0F));
+  }
+  for (int row = 1; row < net.rows; ++row)
+  {
+    const float v = static_cast<float>(row) / static_cast<float>(net.rows);
+    strand(bilinear(0.0F, v), bilinear(1.0F, v));
+  }
+}
+
+/** The panel's normal, pointing away from the goal mouth. */
+Vec3 netOutward(const Stadium3D::NetPanel& net, Vec3 mouth)
+{
+  Vec3 outward = RenderMath::normalize(RenderMath::cross(
+      net.corners[1] - net.corners[0], net.corners[3] - net.corners[0]));
+  if (const Vec3 panelCentre = (net.corners[0] + net.corners[2]) * 0.5F;
+      RenderMath::dot(outward, panelCentre - mouth) < 0.0F)
+  {
+    outward = outward * -1.0F;
+  }
+  return outward;
+}
+}  // namespace
 
 void MatchRenderer3D::State::addGoals()
 {
@@ -3680,12 +4402,7 @@ void MatchRenderer3D::State::addGoals()
     for (const Stadium3D::NetPanel& net : frame.nets)
     {
       std::array<ScreenPoint, 4> corners{};
-      bool visible = true;
-      for (std::size_t index = 0; index < 4 && visible; ++index)
-      {
-        visible = projection.project(net.corners[index], corners[index]);
-      }
-      if (!visible)
+      if (!projectPointSet(projection, net.corners, corners))
       {
         continue;
       }
@@ -3698,26 +4415,13 @@ void MatchRenderer3D::State::addGoals()
       {
         points.push_back(toImVec(corner));
       }
-      const std::span<ImVec2> quad(points.data() + primitive.firstPoint, 4);
-      if (signedArea(quad) < 0.0F)
+      if (const std::span<ImVec2> quad(points.data() + primitive.firstPoint, 4);
+          signedArea(quad) < 0.0F)
       {
-        std::reverse(quad.begin(), quad.end());
+        std::ranges::reverse(quad);
       }
-      // Mesh strands: bilinear lines across the panel in both directions.
-      const auto bilinear = [&net](float u, float v)
-      {
-        const Vec3 bottom = RenderMath::lerp(net.corners[0], net.corners[1], u);
-        const Vec3 top = RenderMath::lerp(net.corners[3], net.corners[2], u);
-        return RenderMath::lerp(bottom, top, v);
-      };
-      Vec3 outward = RenderMath::normalize(RenderMath::cross(
-          net.corners[1] - net.corners[0], net.corners[3] - net.corners[0]));
-      const Vec3 panelCentre = (net.corners[0] + net.corners[2]) * 0.5F;
-      if (RenderMath::dot(outward, panelCentre - mouth) < 0.0F)
-      {
-        outward = outward * -1.0F;
-      }
-      const auto displaced = [&](Vec3 point)
+      const Vec3 outward = netOutward(net, mouth);
+      const auto displaced = [this, age, outward](Vec3 point)
       {
         const float distance = RenderMath::length(point - goal.impact);
         const float push =
@@ -3726,49 +4430,18 @@ void MatchRenderer3D::State::addGoals()
             std::cos((R::WAVE_NUMBER * distance) - (R::WAVE_SPEED * age));
         return point + outward * push;
       };
-      const auto strand = [&](Vec3 from, Vec3 to)
+      const auto strand = [this, rippling, &displaced](Vec3 from, Vec3 to)
       {
-        ScreenPoint a;
-        ScreenPoint b;
-        if (!rippling)
+        if (rippling)
         {
-          if (!projection.project(from, a) || !projection.project(to, b))
-          {
-            return;
-          }
-          points.push_back(toImVec(a));
-          points.push_back(toImVec(b));
-          return;
+          addRippledStrand(projection, points, from, to, displaced);
         }
-        if (!projection.project(displaced(from), a))
+        else
         {
-          return;
-        }
-        for (int segment = 1; segment <= R::SEGMENTS; ++segment)
-        {
-          const Vec3 point = displaced(RenderMath::lerp(
-              from, to,
-              static_cast<float>(segment) / static_cast<float>(R::SEGMENTS)));
-          if (!projection.project(point, b))
-          {
-            return;
-          }
-          points.push_back(toImVec(a));
-          points.push_back(toImVec(b));
-          a = b;
+          addStraightStrand(projection, points, from, to);
         }
       };
-      for (int column = 1; column < net.columns; ++column)
-      {
-        const float u =
-            static_cast<float>(column) / static_cast<float>(net.columns);
-        strand(bilinear(u, 0.0F), bilinear(u, 1.0F));
-      }
-      for (int row = 1; row < net.rows; ++row)
-      {
-        const float v = static_cast<float>(row) / static_cast<float>(net.rows);
-        strand(bilinear(0.0F, v), bilinear(1.0F, v));
-      }
+      forEachNetStrand(net, strand);
       primitive.pointCount =
           static_cast<std::uint16_t>(points.size() - primitive.firstPoint);
       const float depth = (corners[0].depth + corners[1].depth +
@@ -3837,12 +4510,7 @@ void MatchRenderer3D::State::addTrainingGoals(const PitchGoal& g)
     for (const auto& panel : panels)
     {
       std::array<ScreenPoint, 4> screen{};
-      bool visible = true;
-      for (std::size_t corner = 0; corner < 4 && visible; ++corner)
-      {
-        visible = projection.project(panel[corner], screen[corner]);
-      }
-      if (!visible)
+      if (!projectPointSet(projection, panel, screen))
       {
         continue;
       }
@@ -4086,12 +4754,7 @@ void MatchRenderer3D::State::addCornerFlags()
         top, top - UP * C::FLAG_HEIGHT,
         top + outward * C::FLAG_LENGTH - UP * ((C::FLAG_HEIGHT * 0.5F) + wave)};
     std::array<ScreenPoint, 3> screen{};
-    bool visible = true;
-    for (std::size_t index = 0; index < flag.size() && visible; ++index)
-    {
-      visible = projection.project(flag[index], screen[index]);
-    }
-    if (visible)
+    if (projectPointSet(projection, flag, screen))
     {
       addPolygon(screen, C::FLAG_COLOR, depth, depth - 0.01F);
     }
@@ -4107,6 +4770,61 @@ void MatchRenderer3D::State::addFixtures()
     addBox(part.corners, part.color, depth);
   }
 }
+
+namespace
+{
+/** Staff and managers have no player: a look of their own, the same every
+ * frame (by side, role and place in the list). */
+std::uint32_t touchlineLookId(const MatchRenderTouchlinePerson& person,
+                              std::size_t index)
+{
+  if (person.player != nullptr)
+  {
+    return person.player->getId();
+  }
+  return Tuning::TouchlineFigure::STAFF_LOOK_SEED +
+         (static_cast<std::uint32_t>(index) * 7U) +
+         (person.isHomeTeam ? 0U : 1U);
+}
+
+struct TouchlineClothes
+{
+  ImU32 top;
+  ImU32 legs;
+};
+
+TouchlineClothes touchlineClothes(TouchlineRole role, const KitColors& kit,
+                                  const MatchKits& kits)
+{
+  using T = Tuning::TouchlineFigure;
+  ImU32 top = T::TRACKSUIT_COLOR;
+  ImU32 legs = T::TRACKSUIT_COLOR;
+  if (role == TouchlineRole::SUBSTITUTE)
+  {
+    top = shadeColor(kit.shirt, T::SUB_TOP_SHADE);
+  }
+  else if (role == TouchlineRole::SENT_OFF)
+  {
+    top = kit.shirt;
+    legs = kit.shorts;
+  }
+  else if (role == TouchlineRole::MANAGER)
+  {
+    top = T::SUIT_COLOR;
+    legs = T::SUIT_COLOR;
+  }
+  else if (role == TouchlineRole::SERVER)
+  {
+    top = T::COACH_TOP_COLOR;
+  }
+  else if (isOfficial(role))
+  {
+    top = officialsShirtColor(kits);
+    legs = T::OFFICIAL_SHORTS_COLOR;
+  }
+  return {.top = top, .legs = legs};
+}
+}  // namespace
 
 void MatchRenderer3D::State::addTouchlinePerson(
     const MatchRenderTouchlinePerson& person, std::size_t index, float alpha)
@@ -4124,54 +4842,19 @@ void MatchRenderer3D::State::addTouchlinePerson(
   {
     return;
   }
-  const RenderMath::ScreenRect& rect = projection.rect;
-  if (anchor.x < rect.x - P::CULL_MARGIN_PIXELS ||
-      anchor.x > rect.x + rect.width + P::CULL_MARGIN_PIXELS ||
-      anchor.y < rect.y - P::CULL_MARGIN_PIXELS ||
-      anchor.y > rect.y + rect.height + P::CULL_MARGIN_PIXELS)
+  if (figureOffScreen(anchor, projection.rect))
   {
     return;
   }
   const float scale = person.heightMetres / P::REFERENCE_HEIGHT_METRES;
   const float pixelHeight =
       person.heightMetres * projection.focalPixels / anchor.depth;
-  const PlayerLod lod = pixelHeight < Tuning::Rig::FAR_PIXELS ? PlayerLod::FAR
-                        : pixelHeight < P::ROUND_MIN_PIXELS   ? PlayerLod::MID
-                                                              : PlayerLod::NEAR;
+  const PlayerLod lod = figureLod(pixelHeight);
   const float objectDepth = anchor.depth;
-  // Staff and managers have no player: a look of their own, the same every
-  // frame (by side, role and place in the list).
-  const PlayerLook look = lookFor(
-      (person.player != nullptr)
-          ? person.player->getId()
-          : T::STAFF_LOOK_SEED + (static_cast<std::uint32_t>(index) * 7U) +
-                (person.isHomeTeam ? 0U : 1U),
-      person.player);
+  const PlayerLook look =
+      lookFor(touchlineLookId(person, index), person.player);
   const KitColors& kit = kitList[person.isHomeTeam ? 0U : 2U];
-  ImU32 top = T::TRACKSUIT_COLOR;
-  ImU32 legs = T::TRACKSUIT_COLOR;
-  if (person.role == TouchlineRole::SUBSTITUTE)
-  {
-    top = shadeColor(kit.shirt, T::SUB_TOP_SHADE);
-  }
-  else if (person.role == TouchlineRole::SENT_OFF)
-  {
-    top = kit.shirt;
-    legs = kit.shorts;
-  }
-  else if (person.role == TouchlineRole::MANAGER)
-  {
-    top = legs = T::SUIT_COLOR;
-  }
-  else if (person.role == TouchlineRole::SERVER)
-  {
-    top = T::COACH_TOP_COLOR;
-  }
-  else if (isOfficial(person.role))
-  {
-    top = officialsShirtColor(kits);
-    legs = T::OFFICIAL_SHORTS_COLOR;
-  }
+  const auto [top, legs] = touchlineClothes(person.role, kit, kits);
 
   const float yaw =
       person.fallen
@@ -4192,8 +4875,7 @@ void MatchRenderer3D::State::addTouchlinePerson(
     addSegment(root + UP * T::LYING_HEIGHT, neck, T::TORSO_HALF * scale,
                T::TORSO_HALF * scale, top, UP, objectDepth, lod);
     const Vec3 head = neck + forward * (P::HEAD_RADIUS * scale);
-    ScreenPoint headPoint;
-    if (projection.project(head, headPoint))
+    if (ScreenPoint headPoint; projection.project(head, headPoint))
     {
       Primitive primitive;
       primitive.firstPoint = static_cast<std::uint32_t>(points.size());
@@ -4201,9 +4883,9 @@ void MatchRenderer3D::State::addTouchlinePerson(
       primitive.kind = PrimitiveKind::HEAD;
       primitive.color = look.skin;
       primitive.secondaryColor = look.hair;
-      primitive.reference = static_cast<std::uint32_t>(look.hairStyle) |
-                            (look.beard ? HEAD_BEARD_BIT : 0U) |
-                            (128U << HEAD_FACING_SHIFT);
+      primitive.reference =
+          static_cast<std::uint32_t>(std::to_underlying(look.hairStyle)) |
+          (look.beard ? HEAD_BEARD_BIT : 0U) | (128U << HEAD_FACING_SHIFT);
       primitive.size =
           P::HEAD_RADIUS * scale * projection.focalPixels / headPoint.depth;
       points.push_back(toImVec(headPoint));
@@ -4294,7 +4976,7 @@ void MatchRenderer3D::State::addTouchlinePerson(
   const float facing = RenderMath::dot(
       forward, RenderMath::normalize(projection.eye - headCentre));
   primitive.reference =
-      static_cast<std::uint32_t>(look.hairStyle) |
+      static_cast<std::uint32_t>(std::to_underlying(look.hairStyle)) |
       (look.beard ? HEAD_BEARD_BIT : 0U) |
       (static_cast<std::uint32_t>(
            std::clamp((facing * 0.5F) + 0.5F, 0.0F, 1.0F) * 255.0F)
@@ -4323,21 +5005,16 @@ void MatchRenderer3D::State::addBoards()
         board.origin + board.right * board.length + UP * B::HEIGHT,
         board.origin + UP * B::HEIGHT};
     std::array<ScreenPoint, 4> screen{};
-    bool visible = true;
-    for (std::size_t corner = 0; corner < 4 && visible; ++corner)
-    {
-      visible = projection.project(corners[corner], screen[corner]);
-    }
-    if (!visible)
+    if (!projectPointSet(projection, corners, screen))
     {
       continue;
     }
     const float depth = (screen[0].depth + screen[1].depth + screen[2].depth +
                          screen[3].depth) *
                         0.25F;
-    const bool front =
-        RenderMath::dot(board.normal, projection.eye - board.origin) > 0.0F;
-    if (!front)
+    if (const bool front =
+            RenderMath::dot(board.normal, projection.eye - board.origin) > 0.0F;
+        !front)
     {
       addPolygon(screen, B::BACK_COLOR, depth, depth);
       continue;
@@ -4392,14 +5069,13 @@ void MatchRenderer3D::State::addBall(const MatchRenderSnapshot& snapshot,
   const Vec3 moved = world - lastBallWorld;
   const float distance = RenderMath::length(moved);
   lastBallWorld = world;
-  ScreenPoint ahead;
-  if (distance > 1e-4F && distance < Tuning::Player::TELEPORT_METRES &&
+  if (ScreenPoint ahead;
+      distance > 1e-4F && distance < Tuning::Player::TELEPORT_METRES &&
       projection.project(world + moved * (1.0F / distance), ahead))
   {
     const float dx = ahead.x - screen.x;
     const float dy = ahead.y - screen.y;
-    const float length = std::hypot(dx, dy);
-    if (length > 1e-3F)
+    if (const float length = std::hypot(dx, dy); length > 1e-3F)
     {
       ballRoll = {dx / length, dy / length};
     }
@@ -4467,8 +5143,8 @@ void MatchRenderer3D::State::drawBoard(const Primitive& primitive)
   }
   float textHeight = B::HEIGHT * B::TEXT_HEIGHT_RATIO;
   float textWidth = textHeight * unitSize.x / unitSize.y;
-  const float maximumWidth = board.length * B::TEXT_WIDTH_RATIO;
-  if (textWidth > maximumWidth)
+  if (const float maximumWidth = board.length * B::TEXT_WIDTH_RATIO;
+      textWidth > maximumWidth)
   {
     textHeight *= maximumWidth / textWidth;
     textWidth = maximumWidth;
@@ -4549,17 +5225,65 @@ void MatchRenderer3D::State::drawBoardLogo(const Stadium3D::AdBoard& board,
   bar(markWidth, width, style.foreground);
 }
 
+namespace
+{
+/** Three dark panels turning over the ball along its roll. */
+void drawBallPatches(ImDrawList& drawList, ImVec2 centre, float radius,
+                     ImVec2 roll, float spin)
+{
+  const ImVec2 across{-roll.y, roll.x};
+  for (int patch = 0; patch < 3; ++patch)
+  {
+    const float phase = spin + (TWO_PI * static_cast<float>(patch) / 3.0F);
+    const float facing = std::cos(phase);
+    if (facing < -0.1F)
+    {
+      continue;
+    }
+    const float shift = std::sin(phase) * radius * 0.52F;
+    const float side = static_cast<float>(patch - 1) * radius * 0.28F;
+    drawList.AddCircleFilled(
+        {centre.x + (roll.x * shift) + (across.x * side),
+         centre.y + (roll.y * shift) + (across.y * side)},
+        radius * 0.26F * (0.5F + 0.5F * std::max(facing, 0.0F)),
+        Tuning::Ball::PATCH_COLOR);
+  }
+}
+
+ImU32 crownHairColor(HairStyle style, ImU32 hair, ImU32 skin)
+{
+  if (style == HairStyle::BUZZ)
+  {
+    return mixColor(hair, skin, 0.4F);
+  }
+  if (style == HairStyle::SHAVED)
+  {
+    return mixColor(skin, hair, 0.18F);
+  }
+  return hair;
+}
+
+float hairCapRadius(HairStyle style)
+{
+  if (style == HairStyle::VOLUME)
+  {
+    return 0.98F;
+  }
+  return style == HairStyle::LONG ? 0.95F : 0.86F;
+}
+}  // namespace
+
 void MatchRenderer3D::State::flushSorted()
 {
-  std::sort(keys.begin(), keys.end(),
-            [](const SortKey& a, const SortKey& b)
-            {
-              if (a.objectDepth != b.objectDepth)
-              {
-                return a.objectDepth > b.objectDepth;
-              }
-              return a.localDepth > b.localDepth;
-            });
+  std::ranges::sort(keys,
+                    [](const SortKey& a, const SortKey& b)
+                    {
+                      if (a.objectDepth != b.objectDepth)
+                      {
+                        return a.objectDepth > b.objectDepth;
+                      }
+                      return a.localDepth > b.localDepth;
+                    });
   for (const SortKey& key : keys)
   {
     const Primitive& primitive = primitives[key.primitive];
@@ -4585,25 +5309,7 @@ void MatchRenderer3D::State::flushSorted()
             radius * 0.82F, Tuning::Ball::COLOR);
         if (radius >= 3.0F)
         {
-          // Three dark panels turning over the ball along its roll.
-          const ImVec2 across{-ballRoll.y, ballRoll.x};
-          for (int patch = 0; patch < 3; ++patch)
-          {
-            const float phase =
-                ballSpin + (TWO_PI * static_cast<float>(patch) / 3.0F);
-            const float facing = std::cos(phase);
-            if (facing < -0.1F)
-            {
-              continue;
-            }
-            const float shift = std::sin(phase) * radius * 0.52F;
-            const float side = static_cast<float>(patch - 1) * radius * 0.28F;
-            drawList->AddCircleFilled(
-                {first[0].x + (ballRoll.x * shift) + (across.x * side),
-                 first[0].y + (ballRoll.y * shift) + (across.y * side)},
-                radius * 0.26F * (0.5F + 0.5F * std::max(facing, 0.0F)),
-                Tuning::Ball::PATCH_COLOR);
-          }
+          drawBallPatches(*drawList, first[0], radius, ballRoll, ballSpin);
         }
         drawList->AddCircleFilled(
             {first[0].x - (radius * 0.38F), first[0].y - (radius * 0.4F)},
@@ -4660,12 +5366,8 @@ void MatchRenderer3D::State::drawHead(const Primitive& primitive)
   { return ImVec2{centre.x + (x * radius), centre.y + (y * radius)}; };
   drawList->AddCircleFilled(centre, radius, shadeColor(skin, 0.74F));
   drawList->AddCircleFilled(at(-0.16F, -0.12F), radius * 0.76F, skin);
-  const ImU32 hairColor = style == HairStyle::BUZZ ? mixColor(hair, skin, 0.4F)
-                          : style == HairStyle::SHAVED
-                              ? mixColor(skin, hair, 0.18F)
-                              : hair;
-  const bool fromBehind = facing < -0.35F;
-  if (fromBehind)
+  const ImU32 hairColor = crownHairColor(style, hair, skin);
+  if (const bool fromBehind = facing < -0.35F; fromBehind)
   {
     // The back of the head: hair down to the nape.
     drawList->AddCircleFilled(
@@ -4678,9 +5380,7 @@ void MatchRenderer3D::State::drawHead(const Primitive& primitive)
     return;
   }
   const float crown = style == HairStyle::VOLUME ? 0.4F : 0.3F;
-  const float capRadius = style == HairStyle::VOLUME ? 0.98F
-                          : style == HairStyle::LONG ? 0.95F
-                                                     : 0.86F;
+  const float capRadius = hairCapRadius(style);
   drawList->AddCircleFilled(at(-face.x * 0.3F, -crown - (face.y * 0.3F)),
                             radius * capRadius, hairColor);
   if (style == HairStyle::LONG)
@@ -4798,19 +5498,20 @@ void MatchRenderer3D::State::drawScoreBug(const MatchRenderSnapshot& snapshot,
     return;
   }
   using H = Tuning::Hud;
-  char score[16];
-  std::snprintf(score, sizeof(score), "%d - %d", snapshot.homeScore,
-                snapshot.awayScore);
-  const int minute = static_cast<int>(snapshot.matchTimeMinutes);
-  const int second = static_cast<int>(
+  std::array<char, 16> score{};
+  std::format_to_n(score.data(), score.size() - 1, "{} - {}",
+                   snapshot.homeScore, snapshot.awayScore);
+  const auto minute = static_cast<int>(snapshot.matchTimeMinutes);
+  const auto second = static_cast<int>(
       (snapshot.matchTimeMinutes - static_cast<float>(minute)) * 60.0F);
-  char clock[16];
-  std::snprintf(clock, sizeof(clock), "%02d:%02d", minute, second);
+  std::array<char, 16> clock{};
+  std::format_to_n(clock.data(), clock.size() - 1, "{:02}:{:02}", minute,
+                   second);
 
   const ImVec2 homeSize = ImGui::CalcTextSize(options.homeLabel);
   const ImVec2 awaySize = ImGui::CalcTextSize(options.awayLabel);
-  const ImVec2 scoreSize = ImGui::CalcTextSize(score);
-  const ImVec2 clockSize = ImGui::CalcTextSize(clock);
+  const ImVec2 scoreSize = ImGui::CalcTextSize(score.data());
+  const ImVec2 clockSize = ImGui::CalcTextSize(clock.data());
   const float height = homeSize.y + (H::PADDING * 2.0F);
   float x = projection.rect.x + H::MARGIN;
   const float y = projection.rect.y + H::MARGIN;
@@ -4835,13 +5536,14 @@ void MatchRenderer3D::State::drawScoreBug(const MatchRenderSnapshot& snapshot,
   const float scoreWidth = scoreSize.x + (H::PADDING * 2.0F);
   panel(scoreWidth, H::SCORE_PANEL_COLOR);
   drawList->AddText({x + H::PADDING, y + H::PADDING}, H::SCORE_TEXT_COLOR,
-                    score);
+                    score.data());
   x += scoreWidth;
   team(options.awayLabel, awaySize, kits.away.shirt);
   x += H::PADDING;
   const float clockWidth = clockSize.x + (H::PADDING * 2.0F);
   panel(clockWidth, H::PANEL_COLOR);
-  drawList->AddText({x + H::PADDING, y + H::PADDING}, H::TEXT_COLOR, clock);
+  drawList->AddText({x + H::PADDING, y + H::PADDING}, H::TEXT_COLOR,
+                    clock.data());
 }
 
 MatchRenderer3D::MatchRenderer3D() : state(std::make_unique<State>()) {}
@@ -4866,23 +5568,13 @@ bool MatchRenderer3D::projectPitch(PitchPoint pitch, float heightMetres,
   return true;
 }
 
-void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
-                             const MatchRenderOptions& options,
-                             const MatchViewport& viewport)
+namespace
 {
-  ImDrawList* drawList = ImGui::GetWindowDrawList();
-  if ((drawList == nullptr) || viewport.width < 2.0F || viewport.height < 2.0F)
-  {
-    return;
-  }
-  State& s = *state;
-  s.drawList = drawList;
-  s.whitePixel = ImGui::GetFontTexUvWhitePixel();
-  const float deltaSeconds =
-      std::clamp(options.frameSeconds, 0.0F, Tuning::Camera::MAX_FRAME_SECONDS);
-  s.elapsedSeconds += deltaSeconds;
-  s.frameSeconds = deltaSeconds;
-  s.reducedMotion = Theme::reducedMotion();
+/** The view settings and pitch size of this frame. */
+template <typename RendererState>
+void applyFrameSettings(RendererState& s, const MatchRenderSnapshot& snapshot,
+                        const MatchRenderOptions& options)
+{
   // Daylight from the kick-off time, or forced by the view option; night
   // otherwise (and when the time is unknown).
   s.day = options.dayLook ||
@@ -4898,13 +5590,13 @@ void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
   s.mouthHalf = s.training && snapshot.pitchGoal.present()
                     ? snapshot.pitchGoal.halfWidth + snapshot.pitchGoal.post
                     : 0.0F;
+}
 
-  s.prepareMatch(snapshot);
-  if (s.slots.size() != snapshot.players.size())
-  {
-    s.slots.resize(snapshot.players.size());
-  }
-  const float alpha = snapshot.interpolationAlpha;
+/** Moves the frame's clock and ball on, and notes a playback jump. */
+template <typename RendererState>
+void advanceMatchClock(RendererState& s, const MatchRenderSnapshot& snapshot,
+                       float alpha)
+{
   // Simulated time of this frame from the match clock (0 while paused).
   const float rawSimSeconds =
       s.lastMatchMinutes >= 0.0F
@@ -4925,65 +5617,47 @@ void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
              (std::abs(rawSimSeconds) > Tuning::Camera::JUMP_SIM_SECONDS ||
               RenderMath::length(s.ballWorld - previousBall) >
                   Tuning::Camera::JUMP_METRES);
-  s.findBallHolder(snapshot, alpha);
-  s.heldBallPlaced = false;
-  s.homeKeeperState = snapshot.homeGoalkeeperState;
-  s.awayKeeperState = snapshot.awayGoalkeeperState;
-  s.playerStats = snapshot.playerStats;
-  s.updateGoalMoment(snapshot);
-  for (std::size_t index = 0; index < snapshot.players.size(); ++index)
+}
+
+/** Play mode: the camera keeps the human's active footballer in view. */
+template <typename RendererState>
+void focusActivePlayer(const RendererState& s, MatchCameraFocus& focus,
+                       const MatchRenderSnapshot& snapshot,
+                       const MatchRenderOptions& options, float alpha)
+{
+  if (options.activePlayer == 0)
   {
-    s.updateMotion(snapshot.players[index], s.slots[index], alpha,
-                   deltaSeconds);
+    return;
   }
-  s.detectTouches(snapshot);
+  for (const MatchRenderPlayer& player : snapshot.players)
   {
-    // The crowd rises for shots and stays on its feet a moment after.
-    using C = Tuning::Crowd;
-    const bool chance = s.livePlay && snapshot.ball.isShot;
-    const float rate = chance ? C::RISE_RATE : C::SETTLE_RATE;
-    s.crowdTension += ((chance ? 1.0F : 0.0F) - s.crowdTension) *
-                      RenderMath::dampingFactor(rate, deltaSeconds);
-  }
-  s.updateCrowdMotion();
-  MatchCameraFocus focus = s.computeFocus(snapshot, deltaSeconds);
-  // Play mode: the camera keeps the human's active footballer in view.
-  if (options.activePlayer != 0)
-  {
-    for (const MatchRenderPlayer& player : snapshot.players)
+    if ((player.player != nullptr) && player.onPitch &&
+        player.player->getId() == options.activePlayer)
     {
-      if ((player.player != nullptr) && player.onPitch &&
-          player.player->getId() == options.activePlayer)
-      {
-        focus.hasActive = true;
-        focus.active = s.worldOf(lerpRenderPosition(
-            player.previousPosition, player.currentPosition, alpha));
-      }
+      focus.hasActive = true;
+      focus.active = s.worldOf(lerpRenderPosition(
+          player.previousPosition, player.currentPosition, alpha));
     }
   }
-  // Mouse input maps through the frame the user was looking at.
-  if (s.jumped && options.cameraMode != MatchCameraMode::FREE)
-  {
-    s.camera.snap(focus, options.cameraMode);
-  }
-  else
-  {
-    s.camera.update(focus, options.cameraMode,
-                    s.cameraControl(options.cameraInput), deltaSeconds);
-  }
-  s.projection = RenderMath::Projection::make(
-      s.camera.eye(), s.camera.target(), s.camera.verticalFov(),
-      Tuning::Camera::NEAR_PLANE, Tuning::Camera::FAR_PLANE,
-      {.x = viewport.x,
-       .y = viewport.y,
-       .width = viewport.width,
-       .height = viewport.height});
-  s.hasProjection = true;
+}
 
-  drawList->PushClipRect(
-      {viewport.x, viewport.y},
-      {viewport.x + viewport.width, viewport.y + viewport.height}, true);
-  s.drawSky();
+template <typename RendererState, typename Polygons>
+void drawGroundPolygons(RendererState& s, const Polygons& polygons,
+                        bool antiAliased)
+{
+  for (const Stadium3D::GroundPolygon& polygon : polygons)
+  {
+    s.drawWorldPolygon(
+        std::span<const Vec3>(polygon.points.data(), polygon.count),
+        std::span<const ImU32>(polygon.colors.data(), polygon.count),
+        antiAliased);
+  }
+}
+
+/** The flat layers under the figures, back to front. */
+template <typename RendererState>
+void drawGroundLayers(RendererState& s, const MatchRenderSnapshot& snapshot)
+{
   if (s.training)
   {
     s.drawTrainingGround();
@@ -4993,92 +5667,69 @@ void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
   {
     s.drawZone(placed);
   }
-  for (const Stadium3D::GroundPolygon& polygon : s.geometry.ground)
+  if (s.training)
   {
-    if (s.training)
-    {
-      break;
-    }
-    s.drawWorldPolygon(
-        std::span<const Vec3>(polygon.points.data(), polygon.count),
-        std::span<const ImU32>(polygon.colors.data(), polygon.count), false);
+    return;
   }
-  if (!s.training)
-  {
-    s.drawPitch();
-  }
-  for (const Stadium3D::GroundPolygon& polygon : s.geometry.wear)
-  {
-    if (s.training)
-    {
-      break;
-    }
-    s.drawWorldPolygon(
-        std::span<const Vec3>(polygon.points.data(), polygon.count),
-        std::span<const ImU32>(polygon.colors.data(), polygon.count), false);
-  }
-  for (const Stadium3D::GroundPolygon& polygon : s.geometry.markings)
-  {
-    if (s.training)
-    {
-      break;
-    }
-    s.drawWorldPolygon(
-        std::span<const Vec3>(polygon.points.data(), polygon.count),
-        std::span<const ImU32>(polygon.colors.data(), polygon.count), true);
-  }
+  drawGroundPolygons(s, s.geometry.ground, false);
+  s.drawPitch();
+  drawGroundPolygons(s, s.geometry.wear, false);
+  drawGroundPolygons(s, s.geometry.markings, true);
   // By day the roofs shade part of the pitch, markings included.
-  for (const Stadium3D::GroundPolygon& polygon : s.geometry.standShadows)
-  {
-    if (s.training)
-    {
-      break;
-    }
-    s.drawWorldPolygon(
-        std::span<const Vec3>(polygon.points.data(), polygon.count),
-        std::span<const ImU32>(polygon.colors.data(), polygon.count), false);
-  }
-  s.drawShadows(snapshot, alpha);
-#ifdef DEBUG
-  if (options.showAiDebug)
-  {
-    for (const MatchRenderPlayer& player : snapshot.players)
-    {
-      ScreenPoint from;
-      ScreenPoint to;
-      if (s.projection.project(
-              s.worldOf(lerpRenderPosition(player.previousPosition,
-                                           player.currentPosition, alpha)),
-              from) &&
-          s.projection.project(s.worldOf(player.movementTarget), to))
-      {
-        drawList->AddLine(toImVec(from), toImVec(to),
-                          Tuning::Hud::DEBUG_TARGET_COLOR, 1.5f);
-      }
-    }
-  }
-#endif
-  if (!s.training)
-  {
-    s.drawStadium();
-  }
+  drawGroundPolygons(s, s.geometry.standShadows, false);
+}
 
+#ifdef DEBUG
+template <typename RendererState>
+void drawAiTargets(const RendererState& s, const MatchRenderSnapshot& snapshot,
+                   float alpha)
+{
+  for (const MatchRenderPlayer& player : snapshot.players)
+  {
+    ScreenPoint from;
+    ScreenPoint to;
+    if (s.projection.project(
+            s.worldOf(lerpRenderPosition(player.previousPosition,
+                                         player.currentPosition, alpha)),
+            from) &&
+        s.projection.project(s.worldOf(player.movementTarget), to))
+    {
+      s.drawList->AddLine(toImVec(from), toImVec(to),
+                          Tuning::Hud::DEBUG_TARGET_COLOR, 1.5f);
+    }
+  }
+}
+#endif
+
+template <typename RendererState>
+void addPlayerFigures(RendererState& s, const MatchRenderSnapshot& snapshot,
+                      float alpha)
+{
+  if (s.hideFigures)
+  {
+    return;
+  }
+  for (std::size_t index = 0; index < snapshot.players.size(); ++index)
+  {
+    if (!snapshot.players[index].hidden &&
+        !(s.training && !snapshot.players[index].onPitch))
+    {
+      s.addPlayer(snapshot.players[index], s.slots[index], alpha);
+    }
+  }
+}
+
+/** Collects everything that is depth-sorted, then draws it. */
+template <typename RendererState>
+void drawSortedScene(RendererState& s, const MatchRenderSnapshot& snapshot,
+                     float alpha)
+{
   s.points.clear();
   s.primitives.clear();
   s.keys.clear();
   s.texts.clear();
   s.playersOnScreen.clear();
-  if (!s.hideFigures)
-  {
-    for (std::size_t index = 0; index < snapshot.players.size(); ++index)
-    {
-      if (!snapshot.players[index].hidden &&
-          !(s.training && !snapshot.players[index].onPitch))
-      {
-        s.addPlayer(snapshot.players[index], s.slots[index], alpha);
-      }
-    }
-  }
+  addPlayerFigures(s, snapshot, alpha);
   // The kit on any pitch (a match has none; a drill on the match pitch may
   // lay cones or poles).
   s.addKit(snapshot);
@@ -5111,6 +5762,95 @@ void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
     }
   }
   s.flushSorted();
+}
+}  // namespace
+
+void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
+                             const MatchRenderOptions& options,
+                             const MatchViewport& viewport)
+{
+  ImDrawList* drawList = ImGui::GetWindowDrawList();
+  if ((drawList == nullptr) || viewport.width < 2.0F || viewport.height < 2.0F)
+  {
+    return;
+  }
+  State& s = *state;
+  s.drawList = drawList;
+  s.whitePixel = ImGui::GetFontTexUvWhitePixel();
+  const float deltaSeconds =
+      std::clamp(options.frameSeconds, 0.0F, Tuning::Camera::MAX_FRAME_SECONDS);
+  s.elapsedSeconds += deltaSeconds;
+  s.frameSeconds = deltaSeconds;
+  s.reducedMotion = Theme::reducedMotion();
+  applyFrameSettings(s, snapshot, options);
+
+  s.prepareMatch(snapshot);
+  if (s.slots.size() != snapshot.players.size())
+  {
+    s.slots.resize(snapshot.players.size());
+  }
+  const float alpha = snapshot.interpolationAlpha;
+  advanceMatchClock(s, snapshot, alpha);
+  s.findBallHolder(snapshot, alpha);
+  s.heldBallPlaced = false;
+  s.homeKeeperState = snapshot.homeGoalkeeperState;
+  s.awayKeeperState = snapshot.awayGoalkeeperState;
+  s.playerStats = snapshot.playerStats;
+  s.updateGoalMoment(snapshot);
+  for (std::size_t index = 0; index < snapshot.players.size(); ++index)
+  {
+    s.updateMotion(snapshot.players[index], s.slots[index], alpha,
+                   deltaSeconds);
+  }
+  s.detectTouches(snapshot);
+  {
+    // The crowd rises for shots and stays on its feet a moment after.
+    using C = Tuning::Crowd;
+    const bool chance = s.livePlay && snapshot.ball.isShot;
+    const float rate = chance ? C::RISE_RATE : C::SETTLE_RATE;
+    s.crowdTension += ((chance ? 1.0F : 0.0F) - s.crowdTension) *
+                      RenderMath::dampingFactor(rate, deltaSeconds);
+  }
+  s.updateCrowdMotion();
+  MatchCameraFocus focus = s.computeFocus(snapshot, deltaSeconds);
+  focusActivePlayer(s, focus, snapshot, options, alpha);
+  // Mouse input maps through the frame the user was looking at.
+  if (s.jumped && options.cameraMode != MatchCameraMode::FREE)
+  {
+    s.camera.snap(focus, options.cameraMode);
+  }
+  else
+  {
+    s.camera.update(focus, options.cameraMode,
+                    s.cameraControl(options.cameraInput), deltaSeconds);
+  }
+  s.projection = RenderMath::Projection::make(
+      s.camera.eye(), s.camera.target(), s.camera.verticalFov(),
+      Tuning::Camera::NEAR_PLANE, Tuning::Camera::FAR_PLANE,
+      {.x = viewport.x,
+       .y = viewport.y,
+       .width = viewport.width,
+       .height = viewport.height});
+  s.hasProjection = true;
+
+  drawList->PushClipRect(
+      {viewport.x, viewport.y},
+      {viewport.x + viewport.width, viewport.y + viewport.height}, true);
+  s.drawSky();
+  drawGroundLayers(s, snapshot);
+  s.drawShadows(snapshot, alpha);
+#ifdef DEBUG
+  if (options.showAiDebug)
+  {
+    drawAiTargets(s, snapshot, alpha);
+  }
+#endif
+  if (!s.training)
+  {
+    s.drawStadium();
+  }
+
+  drawSortedScene(s, snapshot, alpha);
 
   s.drawVignette();
   s.drawLabelsAndHover(options);

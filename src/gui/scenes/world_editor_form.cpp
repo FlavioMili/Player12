@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <format>
+#include <utility>
 
 #include "database/runtime_editor.h"
 #include "database/world/world_json.h"
@@ -41,13 +43,13 @@ std::string upper(std::string text)
 std::string referenceLabel(const World::Document& doc, Kind kind,
                            const json& entity)
 {
+  using enum World::Kind;
   std::string name = World::entityName(kind, entity);
-  if (kind == Kind::Club)
+  if (kind == Club)
   {
-    if (const json* league =
-            doc.find(Kind::League, integer(entity, "league_id")))
+    if (const json* league = doc.find(League, integer(entity, "league_id")))
     {
-      name += " (" + World::entityName(Kind::League, *league) + ")";
+      name += " (" + World::entityName(League, *league) + ")";
     }
   }
   return name;
@@ -77,7 +79,7 @@ std::vector<std::pair<std::string, std::string>> referenceChoices(
       { return World::normalise(a.second) < World::normalise(b.second); });
   if (optional)
   {
-    choices.insert(choices.begin(), {"", LOC("WORLD_NONE")});
+    choices.emplace(choices.begin(), "", LOC("WORLD_NONE"));
   }
   return choices;
 }
@@ -91,35 +93,35 @@ std::string localised(const std::string& key, const std::string& fallback)
 std::vector<std::pair<std::string, std::string>> listChoices(
     const World::Document& doc, const World::FieldSpec& spec)
 {
-  using World::ChoiceSet;
+  using enum World::ChoiceSet;
   std::vector<std::pair<std::string, std::string>> choices;
   if (!spec.required)
   {
     choices.emplace_back("", LOC("WORLD_NONE"));
   }
-  const bool people = spec.choices == ChoiceSet::Nationality;
+  const bool people = spec.choices == Nationality;
   for (const std::string& value :
        people ? World::nationalities(doc) : World::choiceValues(spec.choices))
   {
     std::string key;
     switch (spec.choices)
     {
-      case ChoiceSet::Nationality:
+      case Nationality:
         key = "NATION_" + value;
         break;
-      case ChoiceSet::Role:
+      case Role:
         key = "ROLE_LONG_" + value;
         break;
-      case ChoiceSet::Foot:
+      case Foot:
         key = "PLAYER_FOOT_" + upper(value);
         break;
-      case ChoiceSet::Region:
+      case Region:
         key = "WORLD_REGION_" + value;
         break;
-      case ChoiceSet::Tiebreak:
+      case Tiebreak:
         key = "WORLD_TIEBREAK_" + upper(value);
         break;
-      case ChoiceSet::None:
+      case None:
         break;
     }
     choices.emplace_back(value, localised(key, value));
@@ -147,6 +149,30 @@ double defaultNumber(const World::FieldSpec& spec)
   return hasRange(spec) ? std::clamp(0.0, spec.minimum, spec.maximum) : 0.0;
 }
 
+std::string referenceText(const json* value, bool present)
+{
+  if (present && value->is_string())
+  {
+    return value->get<std::string>();  // A built-in language.
+  }
+  return present && value->is_number_integer() &&
+                 value->get<std::int64_t>() != 0
+             ? std::to_string(value->get<std::int64_t>())
+             : std::string();
+}
+std::string listText(const json* value, bool present)
+{
+  std::string names;
+  for (const json& name : present && value->is_array() ? *value : json::array())
+  {
+    if (name.is_string())
+    {
+      names += (names.empty() ? "" : ", ") + name.get<std::string>();
+    }
+  }
+  return names;
+}
+
 /** JSON value of a field as the form's text (see EditorForm::Value). Absent
  * optional numbers are empty ("not set"). */
 std::string toText(const World::FieldSpec& spec, const json* value)
@@ -164,27 +190,9 @@ std::string toText(const World::FieldSpec& spec, const json* value)
       return spec.required ? numberText(spec, defaultNumber(spec))
                            : std::string();
     case Reference:
-      if (present && value->is_string())
-      {
-        return value->get<std::string>();  // A built-in language.
-      }
-      return present && value->is_number_integer() &&
-                     value->get<std::int64_t>() != 0
-                 ? std::to_string(value->get<std::int64_t>())
-                 : std::string();
+      return referenceText(value, present);
     case List:
-    {
-      std::string names;
-      for (const json& name :
-           present && value->is_array() ? *value : json::array())
-      {
-        if (name.is_string())
-        {
-          names += (names.empty() ? "" : ", ") + name.get<std::string>();
-        }
-      }
-      return names;
-    }
+      return listText(value, present);
     case Stats:
       return present ? value->dump() : "{}";
     case Boolean:
@@ -197,6 +205,77 @@ std::string toText(const World::FieldSpec& spec, const json* value)
   return present && value->is_string() ? value->get<std::string>()
                                        : std::string();
 }
+/** The whole of @p text as a number; nullopt when any of it is left over. */
+template <typename T>
+std::optional<T> parseWhole(const std::string& text)
+{
+  T number = 0;
+  if (const auto parsed =
+          std::from_chars(text.data(), text.data() + text.size(), number);
+      parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
+  {
+    return std::nullopt;
+  }
+  return number;
+}
+std::optional<json> integerFromText(const World::FieldSpec& spec,
+                                    const std::string& text)
+{
+  if (text.empty() &&
+      (spec.type == World::FieldType::Reference || !spec.required))
+  {
+    return json();
+  }
+  if (const auto number = parseWhole<std::int64_t>(text))
+  {
+    return *number;
+  }
+  // A built-in language is stored by name.
+  return spec.reference == Kind::Language ? std::optional<json>(text)
+                                          : std::nullopt;
+}
+/** Comma separated names, trimmed of spaces; null when there are none. */
+json listFromText(const std::string& text)
+{
+  json names = json::array();
+  std::string current;
+  const auto flush = [&]
+  {
+    if (const auto first = current.find_first_not_of(' ');
+        first != std::string::npos)
+    {
+      names.push_back(
+          current.substr(first, current.find_last_not_of(' ') - first + 1));
+    }
+    current.clear();
+  };
+  for (const char c : text)
+  {
+    if (c == ',')
+    {
+      flush();
+    }
+    else
+    {
+      current += c;
+    }
+  }
+  flush();
+  return names.empty() ? json() : names;
+}
+std::optional<json> numberFromText(const World::FieldSpec& spec,
+                                   const std::string& text)
+{
+  if (text.empty() && !spec.required)
+  {
+    return json();
+  }
+  if (const auto number = parseWhole<double>(text))
+  {
+    return *number;
+  }
+  return std::nullopt;
+}
 /** Form text back to JSON; nullopt leaves the field alone (unparsable). */
 std::optional<json> fromText(const World::FieldSpec& spec,
                              const std::string& text)
@@ -206,65 +285,11 @@ std::optional<json> fromText(const World::FieldSpec& spec,
   {
     case FieldType::Integer:
     case FieldType::Reference:
-    {
-      if (text.empty() && (spec.type == FieldType::Reference || !spec.required))
-      {
-        return json();
-      }
-      std::int64_t number = 0;
-      if (const auto parsed =
-              std::from_chars(text.data(), text.data() + text.size(), number);
-          parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
-      {
-        // A built-in language is stored by name.
-        return spec.reference == Kind::Language ? std::optional<json>(text)
-                                                : std::nullopt;
-      }
-      return number;
-    }
+      return integerFromText(spec, text);
     case FieldType::List:
-    {
-      json names = json::array();
-      std::string current;
-      const auto flush = [&]
-      {
-        if (const auto first = current.find_first_not_of(' ');
-            first != std::string::npos)
-        {
-          names.push_back(
-              current.substr(first, current.find_last_not_of(' ') - first + 1));
-        }
-        current.clear();
-      };
-      for (const char c : text)
-      {
-        if (c == ',')
-        {
-          flush();
-        }
-        else
-        {
-          current += c;
-        }
-      }
-      flush();
-      return names.empty() ? json() : names;
-    }
+      return listFromText(text);
     case FieldType::Number:
-    {
-      if (text.empty() && !spec.required)
-      {
-        return json();
-      }
-      double number = 0;
-      if (const auto parsed =
-              std::from_chars(text.data(), text.data() + text.size(), number);
-          parsed.ec != std::errc() || parsed.ptr != text.data() + text.size())
-      {
-        return std::nullopt;
-      }
-      return number;
-    }
+      return numberFromText(spec, text);
     case FieldType::Stats:
     {
       json stats = json::parse(text, nullptr, false);
@@ -366,7 +391,7 @@ std::string manifestText(const World::Manifest& manifest,
   return std::to_string(manifest.season.value_or(0));
 }
 void setManifestText(World::Manifest& manifest, std::string_view column,
-                     const std::string& text)
+                     std::string_view text)
 {
   if (column == "name")
   {
@@ -390,6 +415,14 @@ void setManifestText(World::Manifest& manifest, std::string_view column,
     std::from_chars(text.data(), text.data() + text.size(), year);
     manifest.season = year > 0 ? std::optional<int>(year) : std::nullopt;
   }
+}
+int sqlType(World::FieldType type)
+{
+  if (type == World::FieldType::Integer)
+  {
+    return SQLITE_INTEGER;
+  }
+  return type == World::FieldType::Number ? SQLITE_FLOAT : SQLITE_TEXT;
 }
 }  // namespace
 
@@ -430,8 +463,8 @@ bool State::applyForm()
       {
         continue;
       }
-      snapshot(std::to_string(static_cast<int>(*k)) + ":" +
-               std::to_string(selected) + ":" + std::string(specs.at(i).path));
+      snapshot(std::format("{}:{}:{}", static_cast<int>(std::to_underlying(*k)),
+                           selected, specs.at(i).path));
       World::set(*target, specs.at(i).path, *parsed);
       if (!specs.at(i).alias.empty())
       {
@@ -494,12 +527,9 @@ void State::buildForm()
         field.choices = listChoices(doc, spec);
       }
       field.translate_choices = false;
-      values.push_back(
-          {.name = std::string(spec.path),
-           .text = toText(spec, World::read(source, spec)),
-           .type = spec.type == Integer  ? SQLITE_INTEGER
-                   : spec.type == Number ? SQLITE_FLOAT
-                                         : SQLITE_TEXT});
+      values.push_back({.name = std::string(spec.path),
+                        .text = toText(spec, World::read(source, spec)),
+                        .type = sqlType(spec.type)});
       descriptors.push_back(std::move(field));
     }
   }

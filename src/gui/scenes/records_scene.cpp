@@ -47,6 +47,112 @@ std::string yearSpan(uint16_t first, uint16_t last)
   return first == last ? seasonLabel(first)
                        : std::format("{}–{}", first, last + 1);
 }
+
+template <class Line>
+void describeMatch(Line& line, const RecordEntry& entry, bool league,
+                   const std::string& club, const std::string& opponent)
+{
+  line.holder = league ? fmt::sprintf(LOC("RECORDS_MATCH_LEAGUE"), club.c_str(),
+                                      opponent.c_str())
+                       : fmt::sprintf(LOC(entry.home ? "RECORDS_MATCH_HOME"
+                                                     : "RECORDS_MATCH_AWAY"),
+                                      opponent.c_str());
+  line.when = Format::date(entry.date);
+}
+
+template <class Line, class Known>
+void describeTransfer(Line& line, const RecordEntry& entry, bool league,
+                      const std::string& club, const std::string& opponent,
+                      const Known& known)
+{
+  using enum RecordKind;
+  line.value = Format::money(entry.value);
+  line.holder =
+      fmt::sprintf(LOC(entry.kind == RecordSale ? "RECORDS_SALE_TO"
+                                                : "RECORDS_SIGNING_FROM"),
+                   entry.name.c_str(), opponent.c_str());
+  if (league && entry.kind == RecordSigning) line.holder += "  ·  " + club;
+  line.player_id = known(entry.player_id);
+  line.when = Format::date(entry.date);
+}
+
+/** One record formatted for the club or the league card. */
+template <class Line, class Known>
+Line recordLine(const GameController& controller, const RecordEntry& entry,
+                bool league, const Known& known)
+{
+  Line line;
+  line.title = LOC(recordKindKey(entry.kind));
+  const std::string club = teamName(controller, entry.team_id);
+  const std::string opponent = teamName(controller, entry.opponent_id);
+  const std::string score =
+      std::format("{}-{}", entry.goals_for, entry.goals_against);
+  using enum RecordKind;
+  switch (entry.kind)
+  {
+    case BiggestWin:
+    case BiggestDefeat:
+    case HighestScoringMatch:
+      line.value = score;
+      describeMatch(line, entry, league, club, opponent);
+      break;
+    case HighestAttendance:
+      line.value = Format::thousands(entry.value);
+      line.holder = fmt::sprintf(LOC("RECORDS_MATCH_LEAGUE"), club.c_str(),
+                                 opponent.c_str());
+      line.when = Format::date(entry.date);
+      break;
+    case MostGoalsSeason:
+      line.value = fmt::sprintf(LOC("RECORDS_VALUE_GOALS"),
+                                static_cast<int>(entry.value));
+      line.holder = league ? club : std::string();
+      line.when = seasonLabel(entry.season_year);
+      break;
+    case MostPointsSeason:
+      line.value = fmt::sprintf(LOC("RECORDS_VALUE_POINTS"),
+                                static_cast<int>(entry.value));
+      line.holder = league ? club : std::string();
+      line.when = seasonLabel(entry.season_year);
+      break;
+    case TopScorerSeason:
+      line.value = fmt::sprintf(LOC("RECORDS_VALUE_GOALS"),
+                                static_cast<int>(entry.value));
+      line.holder =
+          league ? std::format("{} ({})", entry.name, club) : entry.name;
+      line.player_id = known(entry.player_id);
+      line.when = seasonLabel(entry.season_year);
+      break;
+    case RecordSigning:
+    case RecordSale:
+    case COUNT:
+      describeTransfer(line, entry, league, club, opponent, known);
+      break;
+  }
+  return line;
+}
+
+/** The clubs of one league inside the open club combo. */
+template <class Pick>
+void clubOptions(const GameController& controller, LeagueID league,
+                 const TeamID& current, const Pick& pick)
+{
+  for (const auto& team : controller.getTeamsInLeague(league))
+    if (ImGui::Selectable(team.get().getName().c_str(),
+                          team.get().getId() == current))
+      pick(team.get().getId());
+}
+
+/** A player's name, linked while he is still in the database. */
+void playerText(GUIView* view, PlayerID id, const std::string& text,
+                const char* link_id, const ImVec4& color)
+{
+  if (id == 0)
+  {
+    UI::textFitted(text, ImGui::GetContentRegionAvail().x, color);
+    return;
+  }
+  if (UI::link(text.c_str(), link_id)) Navigation::openPlayer(view, id);
+}
 }  // namespace
 
 RecordsScene::RecordsScene(GUIView* parent) : ManagementScene(parent) {}
@@ -61,78 +167,14 @@ void RecordsScene::refresh()
   const auto known = [&](PlayerID id)
   { return id != 0 && gamedata && gamedata->getPlayer(id) ? id : PlayerID{0}; };
 
-  const auto format = [&](const RecordEntry& entry, bool league)
-  {
-    RecordLine line;
-    line.title = LOC(recordKindKey(entry.kind));
-    const std::string club = teamName(controller, entry.team_id);
-    const std::string opponent = teamName(controller, entry.opponent_id);
-    const std::string score =
-        std::format("{}-{}", entry.goals_for, entry.goals_against);
-    using enum RecordKind;
-    switch (entry.kind)
-    {
-      case BiggestWin:
-      case BiggestDefeat:
-      case HighestScoringMatch:
-        line.value = score;
-        line.holder = league
-                          ? fmt::sprintf(LOC("RECORDS_MATCH_LEAGUE"),
-                                         club.c_str(), opponent.c_str())
-                          : fmt::sprintf(LOC(entry.home ? "RECORDS_MATCH_HOME"
-                                                        : "RECORDS_MATCH_AWAY"),
-                                         opponent.c_str());
-        line.when = Format::date(entry.date);
-        break;
-      case HighestAttendance:
-        line.value = Format::thousands(entry.value);
-        line.holder = fmt::sprintf(LOC("RECORDS_MATCH_LEAGUE"), club.c_str(),
-                                   opponent.c_str());
-        line.when = Format::date(entry.date);
-        break;
-      case MostGoalsSeason:
-        line.value = fmt::sprintf(LOC("RECORDS_VALUE_GOALS"),
-                                  static_cast<int>(entry.value));
-        line.holder = league ? club : std::string();
-        line.when = seasonLabel(entry.season_year);
-        break;
-      case MostPointsSeason:
-        line.value = fmt::sprintf(LOC("RECORDS_VALUE_POINTS"),
-                                  static_cast<int>(entry.value));
-        line.holder = league ? club : std::string();
-        line.when = seasonLabel(entry.season_year);
-        break;
-      case TopScorerSeason:
-        line.value = fmt::sprintf(LOC("RECORDS_VALUE_GOALS"),
-                                  static_cast<int>(entry.value));
-        line.holder =
-            league ? std::format("{} ({})", entry.name, club) : entry.name;
-        line.player_id = known(entry.player_id);
-        line.when = seasonLabel(entry.season_year);
-        break;
-      case RecordSigning:
-      case RecordSale:
-      case COUNT:
-        line.value = Format::money(entry.value);
-        line.holder =
-            fmt::sprintf(LOC(entry.kind == RecordSale ? "RECORDS_SALE_TO"
-                                                      : "RECORDS_SIGNING_FROM"),
-                         entry.name.c_str(), opponent.c_str());
-        if (league && entry.kind == RecordSigning)
-          line.holder += "  ·  " + club;
-        line.player_id = known(entry.player_id);
-        line.when = Format::date(entry.date);
-        break;
-    }
-    return line;
-  };
-
   club_records.clear();
   for (const RecordEntry& entry : controller.getClubRecords(club_id))
-    club_records.push_back(format(entry, false));
+    club_records.push_back(
+        recordLine<RecordLine>(controller, entry, false, known));
   league_records.clear();
   for (const RecordEntry& entry : controller.getLeagueRecords(league_id))
-    league_records.push_back(format(entry, true));
+    league_records.push_back(
+        recordLine<RecordLine>(controller, entry, true, known));
 
   const auto playerLine = [&](const ClubPlayerTotal& totals, bool goals_first)
   {
@@ -233,14 +275,12 @@ void RecordsScene::renderClubSelector()
     for (const auto& leagueRef : controller.getLeagues())
     {
       ImGui::SeparatorText(Competitions::leagueName(leagueRef.get()).c_str());
-      for (const auto& team :
-           controller.getTeamsInLeague(leagueRef.get().getId()))
-        if (ImGui::Selectable(team.get().getName().c_str(),
-                              team.get().getId() == club_id))
-        {
-          club_id = team.get().getId();
-          refresh();
-        }
+      clubOptions(controller, leagueRef.get().getId(), club_id,
+                  [this](TeamID picked)
+                  {
+                    club_id = picked;
+                    refresh();
+                  });
     }
     ImGui::EndCombo();
   }
@@ -305,16 +345,8 @@ void RecordsScene::renderRecords(const char* id, const char* title,
       ImGui::TableNextColumn();
       ImGui::TextUnformatted(line.value.c_str());
       ImGui::TableNextColumn();
-      if (line.player_id != 0)
-      {
-        if (UI::link(line.holder.c_str(), "##holder"))
-          Navigation::openPlayer(guiView, line.player_id);
-      }
-      else
-      {
-        UI::textFitted(line.holder, ImGui::GetContentRegionAvail().x,
-                       palette.text);
-      }
+      playerText(guiView, line.player_id, line.holder, "##holder",
+                 palette.text);
       if (UI::cell(mask, 3))
         ImGui::TextColored(palette.faint, "%s", line.when.c_str());
       ImGui::PopID();
@@ -357,16 +389,7 @@ void RecordsScene::renderPlayers(const char* id, const char* title,
       ImGui::PushID(static_cast<int>(index));
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
-      if (line.player_id != 0)
-      {
-        if (UI::link(line.name.c_str(), "##player"))
-          Navigation::openPlayer(guiView, line.player_id);
-      }
-      else
-      {
-        UI::textFitted(line.name, ImGui::GetContentRegionAvail().x,
-                       palette.text);
-      }
+      playerText(guiView, line.player_id, line.name, "##player", palette.text);
       if (UI::cell(mask, 1))
         ImGui::TextColored(palette.faint, "%s", line.span.c_str());
       if (UI::cell(mask, 2))

@@ -127,6 +127,413 @@ std::pair<float, float> columnWidths(bool& two_columns)
   const float left = std::floor((available - gap) * LEFT_SHARE);
   return {left, available - gap - left};
 }
+
+template <typename Choices, typename Id>
+void chooseCompetition(const Choices& competitions, const Id& own,
+                       size_t& competition_index)
+{
+  if (!own.has_value()) return;
+  for (size_t i = 0; i < competitions.size(); ++i)
+    if (competitions[i].id == *own) competition_index = i;
+}
+
+template <typename Line, typename Form>
+void fillForm(Line& line, const Form& form)
+{
+  for (const char outcome : form)
+  {
+    if (line.form_count >= line.form.size()) break;
+    UI::Outcome result = UI::Outcome::LOSS;
+    if (outcome == 'W')
+      result = UI::Outcome::WIN;
+    else if (outcome == 'D')
+      result = UI::Outcome::DRAW;
+    line.form[line.form_count++] = result;
+  }
+}
+
+template <typename Entrant>
+std::string entryRoute(const Entrant& entrant)
+{
+  if (entrant.cup_winner) return LOC("INTL_ROUTE_CUP");
+  if (entrant.league_position > 0)
+    return formatLocalized("INTL_ROUTE_LEAGUE",
+                           {std::to_string(entrant.league_position)});
+  return LOC("INTL_ROUTE_REPUTATION");
+}
+
+template <typename Line, typename TeamName>
+Line fixtureLine(const Match& match, const GameDateValue& date, TeamID club,
+                 const TeamName& teamName)
+{
+  Line line;
+  line.date = date;
+  line.when = Format::dayMonth(date);
+  line.home_id = match.getHomeTeamId();
+  line.away_id = match.getAwayTeamId();
+  line.home = teamName(line.home_id);
+  line.away = teamName(line.away_id);
+  line.played = match.isPlayed();
+  line.score = line.played
+                   ? scoreText(match.getHomeScore(), match.getAwayScore())
+                   : std::string("-");
+  line.ours = line.home_id == club || line.away_id == club;
+  return line;
+}
+
+template <typename Tie, typename Score>
+std::string tieLegs(const Tie& tie, const Score& score, bool started)
+{
+  const Match* last = score.second_leg;
+  if (tie.round == Continental::Round::Final)
+  {
+    return last ? formatLocalized("INTL_FINAL_DETAIL",
+                                  {Format::date(last->getDate())})
+                : std::string();
+  }
+  if (!started && score.first_leg && last)
+  {
+    return formatLocalized("INTL_LEGS_DATES",
+                           {Format::dayMonth(score.first_leg->getDate()),
+                            Format::dayMonth(last->getDate())});
+  }
+  if (score.first_leg && score.first_leg->isPlayed())
+  {
+    // Legs from the seeded club's point of view.
+    std::string legs = scoreText(score.first_leg->getAwayScore(),
+                                 score.first_leg->getHomeScore());
+    if (last && last->isPlayed())
+      legs += ", " + scoreText(last->getHomeScore(), last->getAwayScore());
+    return formatLocalized("INTL_LEGS", {legs});
+  }
+  return {};
+}
+
+std::string tieDecider(const Match* last)
+{
+  if (last && last->isPlayed() && last->wentToPenalties())
+    return "  ·  " + formatLocalized("INTL_PENALTIES",
+                                     {scoreText(last->getHomePenalties(),
+                                                last->getAwayPenalties())});
+  if (last && last->isPlayed() && last->wentToExtraTime())
+    return std::string("  ·  ") + LOC("INTL_AET");
+  return {};
+}
+
+template <typename Line, typename Tie, typename Score>
+Line tieLine(const Tie& tie, const Score& score, const std::string& first,
+             const std::string& second, TeamID club)
+{
+  Line line;
+  line.first = first;
+  line.second = second;
+  line.ours = tie.seeded_id == club || tie.unseeded_id == club;
+  line.winner = 0;
+  if (tie.winner_id != 0) line.winner = tie.winner_id == tie.seeded_id ? 1 : 2;
+  const Match* last = score.second_leg;
+  const bool started = (score.first_leg && score.first_leg->isPlayed()) ||
+                       (last && last->isPlayed() && !score.first_leg);
+  line.score =
+      started ? std::format("{} - {}", score.seeded_goals, score.unseeded_goals)
+              : std::string("-");
+  line.detail = tieLegs(tie, score, started);
+  line.detail += tieDecider(last);
+  return line;
+}
+
+template <typename Season, typename Table>
+std::string clubStatus(const Season& season, const Table& table, TeamID club,
+                       int qualifying_places)
+{
+  if (const bool entered =
+          std::ranges::any_of(season.entrants, [club](const auto& entrant)
+                              { return entrant.team_id == club; });
+      club == 0 || !entered)
+    return LOC("INTL_CLUB_NOT_IN");
+  if (season.winner_id == club) return LOC("INTL_CLUB_WINNER");
+  const bool in_knockouts = std::ranges::any_of(
+      season.ties, [club](const auto& tie)
+      { return tie.seeded_id == club || tie.unseeded_id == club; });
+  const bool out = std::ranges::any_of(
+      season.ties,
+      [club](const auto& tie)
+      {
+        return (tie.seeded_id == club || tie.unseeded_id == club) &&
+               tie.winner_id != 0 && tie.winner_id != club;
+      });
+  const auto row = std::ranges::find(table, club, &Table::value_type::id);
+  if (out || (season.league_phase_complete && !in_knockouts &&
+              row != table.end() && row->position > qualifying_places))
+    return LOC("INTL_CLUB_OUT");
+  if (row != table.end() && row->played > 0)
+    return formatLocalized("INTL_CLUB_POSITION",
+                           {std::to_string(row->position)});
+  return LOC("INTL_CLUB_IN");
+}
+
+template <typename Season, typename Table, typename TeamName>
+std::string holderName(const Season& season, const Table& table,
+                       const TeamName& teamName)
+{
+  if (season.winner_id != 0) return teamName(season.winner_id);
+  if (!table.empty() && table.front().played > 0) return table.front().name;
+  return LOC("INTL_NONE");
+}
+
+template <typename Season>
+std::string stageName(const Season& season, const std::string& draw_date,
+                      uint8_t played_matchdays)
+{
+  if (!season.drawn) return formatLocalized("INTL_STAGE_DRAW", {draw_date});
+  if (!season.league_phase_complete)
+    return formatLocalized(
+        "INTL_STAGE_LEAGUE",
+        {std::to_string(played_matchdays), std::to_string(season.matches)});
+  if (season.winner_id != 0) return LOC("INTL_STAGE_FINISHED");
+  if (!season.ties.empty())
+    return LOC(Continental::roundKey(season.ties.back().round));
+  return {};
+}
+
+template <typename Line>
+Line nationFixtureLine(const International::Fixture& fixture)
+{
+  Line line;
+  line.when = Format::dayMonth(fixture.date);
+  line.home = nationName(fixture.home);
+  line.away = nationName(fixture.away);
+  line.played = fixture.played;
+  line.score = fixture.played
+                   ? scoreText(fixture.home_goals, fixture.away_goals)
+                   : std::string("-");
+  if (fixture.played && fixture.penalties)
+    line.score +=
+        std::format(" ({}-{})", fixture.home_penalties, fixture.away_penalties);
+  line.competition = LOC(International::competitionKey(fixture.competition));
+  if (fixture.stage != International::Stage::Group)
+    line.competition +=
+        std::string("  ·  ") + LOC(International::stageKey(fixture.stage));
+  return line;
+}
+
+template <typename Lines, typename Squad, typename Data>
+void addCalledUp(Lines& called, const NationalTeams& nations,
+                 const Squad& squad, const Data& data, TeamID club,
+                 const GameDateValue& today)
+{
+  for (const PlayerID player_id : squad.players)
+  {
+    const auto player = data ? data->getPlayer(player_id) : std::nullopt;
+    if (!player || club == 0 || player->get().getTeamId() != club) continue;
+    const auto* record = nations.getRecord(player_id);
+    typename Lines::value_type line;
+    line.id = player_id;
+    line.name = player->get().getName();
+    line.nation = nationName(squad.nation);
+    line.caps = std::to_string(record ? record->caps : 0);
+    line.goals = std::to_string(record ? record->goals : 0);
+    line.away = !(today < squad.start);
+    called.push_back(std::move(line));
+  }
+}
+
+template <typename Finals>
+void addKnockoutLines(const NationalTeams& nations, const Finals& finals,
+                      std::vector<std::string>& knockout_lines)
+{
+  for (const auto& fixture : nations.getFixtures())
+  {
+    if (fixture.competition != finals.competition ||
+        fixture.stage == International::Stage::Group ||
+        !std::ranges::contains(finals.qualified, fixture.home))
+      continue;
+    std::string text =
+        std::string(LOC(International::stageKey(fixture.stage))) + ":  " +
+        nationName(fixture.home) + "  " +
+        (fixture.played ? scoreText(fixture.home_goals, fixture.away_goals)
+                        : std::string("-")) +
+        "  " + nationName(fixture.away);
+    if (fixture.played && fixture.penalties)
+      text += "  " + formatLocalized("INTL_PENALTIES",
+                                     {scoreText(fixture.home_penalties,
+                                                fixture.away_penalties)});
+    knockout_lines.push_back(std::move(text));
+  }
+}
+
+const NationalTeams::Finals* shownFinals(const NationalTeams& nations)
+{
+  const NationalTeams::Finals* finals = nullptr;
+  for (const auto& entry : nations.getFinals())
+    if (entry.drawn && !entry.qualified.empty() &&
+        (!entry.winner || finals == nullptr))
+      finals = &entry;
+  return finals;
+}
+
+void drawPosition(uint16_t position, bool direct, bool playoff)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::TableNextColumn();
+  ImVec4 positionColor = palette.muted;
+  if (direct)
+    positionColor = palette.positive;
+  else if (playoff)
+    positionColor = palette.warning;
+  ImGui::TextColored(positionColor, "%u", position);
+}
+
+template <typename Line>
+void drawRecord(const UI::ColumnMask& mask, const Line& line)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (UI::cell(mask, 3)) ImGui::Text("%u", line.played);
+  if (UI::cell(mask, 4)) ImGui::Text("%u", line.won);
+  if (UI::cell(mask, 5)) ImGui::Text("%u", line.drawn);
+  if (UI::cell(mask, 6)) ImGui::Text("%u", line.lost);
+  if (UI::cell(mask, 7))
+  {
+    ImVec4 differenceColor = palette.muted;
+    if (line.goal_difference > 0)
+      differenceColor = palette.positive;
+    else if (line.goal_difference < 0)
+      differenceColor = palette.negative;
+    ImGui::TextColored(differenceColor, "%s",
+                       Format::signedInt(line.goal_difference).c_str());
+  }
+}
+
+template <typename Line>
+void drawTableRow(GUIView* view, const UI::ColumnMask& mask, const Line& line,
+                  TeamID club, int direct_places, int playoff_places)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(static_cast<int>(line.id));
+  ImGui::TableNextRow();
+  const bool started = line.played > 0;
+  const bool direct = started && line.position <= direct_places;
+  const bool playoff =
+      started && !direct && line.position <= direct_places + playoff_places;
+  if (line.id == club)
+    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
+                           Theme::toU32(palette.accent, 0.16f));
+  else if (direct || playoff)
+    ImGui::TableSetBgColor(
+        ImGuiTableBgTarget_RowBg1,
+        Theme::toU32(direct ? palette.positive : palette.warning, 0.07f));
+  drawPosition(line.position, direct, playoff);
+  ImGui::TableNextColumn();
+  if (ImGui::Selectable(line.name.c_str(), false,
+                        ImGuiSelectableFlags_SpanAllColumns))
+    Navigation::openClub(view, line.id);
+  if (UI::cell(mask, 2))
+    UI::textFitted(line.association, ImGui::GetContentRegionAvail().x,
+                   palette.muted);
+  drawRecord(mask, line);
+  if (UI::cell(mask, 8)) ImGui::Text("%u", line.points);
+  if (UI::cell(mask, 9))
+    UI::formStrip(std::span(line.form.data(), line.form_count));
+  ImGui::PopID();
+}
+
+template <typename Tie>
+void drawTie(const Tie& tie, size_t i)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(static_cast<int>(i));
+  const float cell = ImGui::GetContentRegionAvail().x;
+  const float score_width = ImGui::CalcTextSize("00 - 00").x;
+  const float name_width =
+      std::max(0.0f, cell - score_width - ImGui::GetStyle().ItemSpacing.x);
+  const auto nameColor = [&](int side)
+  {
+    if (tie.winner == 0) return tie.ours ? palette.text : palette.muted;
+    return tie.winner == side ? palette.text : palette.faint;
+  };
+  UI::textFitted(tie.first, name_width, nameColor(1));
+  ImGui::SameLine(cell - score_width);
+  ImGui::TextUnformatted(tie.score.c_str());
+  UI::textFitted(tie.second, name_width, nameColor(2));
+  if (!tie.detail.empty())
+  {
+    Theme::ScopedText small(Theme::Text::SMALL);
+    UI::textFitted(tie.detail, cell, palette.faint);
+  }
+  ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
+  ImGui::PopID();
+}
+
+template <typename Line>
+void drawMatchScore(GUIView* view, const Line& line)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (line.played)
+  {
+    if (UI::link(line.score.c_str(), "report"))
+      Navigation::openMatchReport(view, line.date, line.home_id, line.away_id);
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+      ImGui::SetTooltip("%s", LOC("INTL_OPEN_REPORT"));
+  }
+  else
+  {
+    ImGui::TextColored(palette.faint, "%s", line.score.c_str());
+  }
+}
+
+template <typename Line>
+void drawCalledRow(GUIView* view, const UI::ColumnMask& mask, const Line& line)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(static_cast<int>(line.id));
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  if (ImGui::Selectable(line.name.c_str(), false,
+                        ImGuiSelectableFlags_SpanAllColumns))
+    Navigation::openPlayer(view, line.id);
+  if (UI::cell(mask, 1))
+    UI::textFitted(line.nation, ImGui::GetContentRegionAvail().x,
+                   palette.muted);
+  if (UI::cell(mask, 2)) UI::textRight(line.caps.c_str());
+  if (UI::cell(mask, 3)) UI::textRight(line.goals.c_str());
+  if (UI::cell(mask, 4))
+    ImGui::TextColored(
+        line.away ? palette.warning : palette.muted, "%s",
+        LOC(line.away ? "INTL_STATUS_AWAY" : "INTL_STATUS_ANNOUNCED"));
+  ImGui::PopID();
+}
+
+template <typename Line>
+void drawGroupRow(const Line& row)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  UI::textFitted(
+      row.nation, ImGui::GetContentRegionAvail().x,
+      row.through && row.played > 0 ? palette.positive : palette.text);
+  ImGui::TableNextColumn();
+  ImGui::TextColored(palette.muted, "%u", row.played);
+  ImGui::TableNextColumn();
+  ImGui::TextColored(palette.muted, "%s",
+                     Format::signedInt(row.goal_difference).c_str());
+  ImGui::TableNextColumn();
+  ImGui::Text("%u", row.points);
+}
+
+template <typename Line>
+void drawLeaderName(GUIView* view, const Line& line)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (line.active)
+  {
+    if (UI::link(line.name.c_str(), "leader"))
+      Navigation::openPlayer(view, line.id);
+  }
+  else
+  {
+    UI::textFitted(line.name, ImGui::GetContentRegionAvail().x, palette.muted);
+  }
+}
 }  // namespace
 
 InternationalScene::InternationalScene(GUIView* parent)
@@ -172,9 +579,8 @@ void InternationalScene::refreshContinental()
   if (competitions.empty()) return;
   if (!competition_chosen)
   {
-    if (const auto own = continental->competitionOf(club); own.has_value())
-      for (size_t i = 0; i < competitions.size(); ++i)
-        if (competitions[i].id == *own) competition_index = i;
+    chooseCompetition(competitions, continental->competitionOf(club),
+                      competition_index);
     competition_chosen = true;
   }
   competition_index = std::min(competition_index, competitions.size() - 1);
@@ -221,16 +627,7 @@ void InternationalScene::refreshContinental()
     line.lost = row.lost;
     line.goal_difference = row.goal_difference;
     line.points = row.points;
-    for (const char outcome : row.form)
-    {
-      if (line.form_count >= line.form.size()) break;
-      UI::Outcome result = UI::Outcome::LOSS;
-      if (outcome == 'W')
-        result = UI::Outcome::WIN;
-      else if (outcome == 'D')
-        result = UI::Outcome::DRAW;
-      line.form[line.form_count++] = result;
-    }
+    fillForm(line, row.form);
     table.push_back(std::move(line));
   }
 
@@ -242,13 +639,7 @@ void InternationalScene::refreshContinental()
     line.association = associationName(entrant.association);
     line.pot = static_cast<uint8_t>(entrant.pot + 1);
     line.coefficient = std::format("{:.1f}", entrant.coefficient);
-    if (entrant.cup_winner)
-      line.route = LOC("INTL_ROUTE_CUP");
-    else if (entrant.league_position > 0)
-      line.route = formatLocalized("INTL_ROUTE_LEAGUE",
-                                   {std::to_string(entrant.league_position)});
-    else
-      line.route = LOC("INTL_ROUTE_REPUTATION");
+    line.route = entryRoute(entrant);
     entrants.push_back(std::move(line));
   }
 
@@ -270,18 +661,7 @@ void InternationalScene::refreshContinental()
         continue;
       if (match.isPlayed())
         played_matchdays = std::max(played_matchdays, match.getStage());
-      FixtureLine line;
-      line.date = date;
-      line.when = Format::dayMonth(date);
-      line.home_id = match.getHomeTeamId();
-      line.away_id = match.getAwayTeamId();
-      line.home = teamName(line.home_id);
-      line.away = teamName(line.away_id);
-      line.played = match.isPlayed();
-      line.score = line.played
-                       ? scoreText(match.getHomeScore(), match.getAwayScore())
-                       : std::string("-");
-      line.ours = line.home_id == club || line.away_id == club;
+      auto line = fixtureLine<FixtureLine>(match, date, club, teamName);
       fixtures_by_matchday[match.getStage() - 1].push_back(std::move(line));
     }
   }
@@ -299,105 +679,20 @@ void InternationalScene::refreshContinental()
   {
     RoundBlock& block = by_round[tie.round];
     block.title = LOC(Continental::roundKey(tie.round));
-    TieLine line;
-    line.first = teamName(tie.seeded_id);
-    line.second = teamName(tie.unseeded_id);
-    line.ours = tie.seeded_id == club || tie.unseeded_id == club;
-    line.winner = 0;
-    if (tie.winner_id != 0)
-      line.winner = tie.winner_id == tie.seeded_id ? 1 : 2;
+    const std::string first = teamName(tie.seeded_id);
+    const std::string second = teamName(tie.unseeded_id);
     const auto score = controller.getContinentalTieScore(id, tie);
-    const Match* last = score.second_leg;
-    const bool started = (score.first_leg && score.first_leg->isPlayed()) ||
-                         (last && last->isPlayed() && !score.first_leg);
-    line.score = started ? std::format("{} - {}", score.seeded_goals,
-                                       score.unseeded_goals)
-                         : std::string("-");
-    if (tie.round == Continental::Round::Final)
-    {
-      line.detail = last ? formatLocalized("INTL_FINAL_DETAIL",
-                                           {Format::date(last->getDate())})
-                         : std::string();
-    }
-    else if (!started && score.first_leg && last)
-    {
-      line.detail = formatLocalized(
-          "INTL_LEGS_DATES", {Format::dayMonth(score.first_leg->getDate()),
-                              Format::dayMonth(last->getDate())});
-    }
-    else if (score.first_leg && score.first_leg->isPlayed())
-    {
-      // Legs from the seeded club's point of view.
-      std::string legs = scoreText(score.first_leg->getAwayScore(),
-                                   score.first_leg->getHomeScore());
-      if (last && last->isPlayed())
-        legs += ", " + scoreText(last->getHomeScore(), last->getAwayScore());
-      line.detail = formatLocalized("INTL_LEGS", {legs});
-    }
-    if (last && last->isPlayed() && last->wentToPenalties())
-      line.detail +=
-          "  ·  " + formatLocalized("INTL_PENALTIES",
-                                    {scoreText(last->getHomePenalties(),
-                                               last->getAwayPenalties())});
-    else if (last && last->isPlayed() && last->wentToExtraTime())
-      line.detail += std::string("  ·  ") + LOC("INTL_AET");
+    auto line = tieLine<TieLine>(tie, score, first, second, club);
     block.ties.push_back(std::move(line));
   }
   for (auto& [round, block] : by_round) rounds.push_back(std::move(block));
 
   // Headline tiles.
-  if (!drawn)
-    stage = formatLocalized("INTL_STAGE_DRAW", {draw_date});
-  else if (!season->league_phase_complete)
-    stage = formatLocalized(
-        "INTL_STAGE_LEAGUE",
-        {std::to_string(played_matchdays), std::to_string(season->matches)});
-  else if (season->winner_id != 0)
-    stage = LOC("INTL_STAGE_FINISHED");
-  else if (!season->ties.empty())
-    stage = LOC(Continental::roundKey(season->ties.back().round));
+  stage = stageName(*season, draw_date, played_matchdays);
 
-  if (season->winner_id != 0)
-    holder = teamName(season->winner_id);
-  else if (!table.empty() && table.front().played > 0)
-    holder = table.front().name;
-  else
-    holder = LOC("INTL_NONE");
-
-  if (const bool entered =
-          std::ranges::any_of(season->entrants, [club](const auto& entrant)
-                              { return entrant.team_id == club; });
-      club == 0 || !entered)
-  {
-    club_status = LOC("INTL_CLUB_NOT_IN");
-  }
-  else if (season->winner_id == club)
-  {
-    club_status = LOC("INTL_CLUB_WINNER");
-  }
-  else
-  {
-    const bool in_knockouts = std::ranges::any_of(
-        season->ties, [club](const auto& tie)
-        { return tie.seeded_id == club || tie.unseeded_id == club; });
-    const bool out = std::ranges::any_of(
-        season->ties,
-        [club](const auto& tie)
-        {
-          return (tie.seeded_id == club || tie.unseeded_id == club) &&
-                 tie.winner_id != 0 && tie.winner_id != club;
-        });
-    const auto row = std::ranges::find(table, club, &TableLine::id);
-    if (out ||
-        (season->league_phase_complete && !in_knockouts && row != table.end() &&
-         row->position > direct_places + playoff_places))
-      club_status = LOC("INTL_CLUB_OUT");
-    else if (row != table.end() && row->played > 0)
-      club_status = formatLocalized("INTL_CLUB_POSITION",
-                                    {std::to_string(row->position)});
-    else
-      club_status = LOC("INTL_CLUB_IN");
-  }
+  holder = holderName(*season, table, teamName);
+  club_status =
+      clubStatus(*season, table, club, direct_places + playoff_places);
 
   if (const auto order = continental->associationRanking(rules->continent);
       !order.empty())
@@ -428,25 +723,8 @@ void InternationalScene::refreshNational()
   const TeamID club = managed ? managed->get().getId() : TeamID{0};
   const auto data = controller.getGameData();
 
-  const auto recordOf = [nations](PlayerID id)
-  { return nations->getRecord(id); };
   for (const auto& squad : nations->getSquads())
-  {
-    for (const PlayerID player_id : squad.players)
-    {
-      const auto player = data ? data->getPlayer(player_id) : std::nullopt;
-      if (!player || club == 0 || player->get().getTeamId() != club) continue;
-      const auto* record = recordOf(player_id);
-      CalledLine line;
-      line.id = player_id;
-      line.name = player->get().getName();
-      line.nation = nationName(squad.nation);
-      line.caps = std::to_string(record ? record->caps : 0);
-      line.goals = std::to_string(record ? record->goals : 0);
-      line.away = !(today < squad.start);
-      called.push_back(std::move(line));
-    }
-  }
+    addCalledUp(called, *nations, squad, data, club, today);
   std::ranges::sort(called, {}, &CalledLine::name);
 
   std::vector<const International::Fixture*> future;
@@ -459,39 +737,16 @@ void InternationalScene::refreshNational()
   std::ranges::sort(
       past, [](const auto* a, const auto* b)
       { return b->date < a->date || (a->date == b->date && a->id < b->id); });
-  const auto toLine = [](const International::Fixture& fixture)
-  {
-    NationFixture line;
-    line.when = Format::dayMonth(fixture.date);
-    line.home = nationName(fixture.home);
-    line.away = nationName(fixture.away);
-    line.played = fixture.played;
-    line.score = fixture.played
-                     ? scoreText(fixture.home_goals, fixture.away_goals)
-                     : std::string("-");
-    if (fixture.played && fixture.penalties)
-      line.score += std::format(" ({}-{})", fixture.home_penalties,
-                                fixture.away_penalties);
-    line.competition = LOC(International::competitionKey(fixture.competition));
-    if (fixture.stage != International::Stage::Group)
-      line.competition +=
-          std::string("  ·  ") + LOC(International::stageKey(fixture.stage));
-    return line;
-  };
   for (size_t i = 0; i < future.size() && i < MAX_NATION_FIXTURES; ++i)
-    upcoming.push_back(toLine(*future[i]));
+    upcoming.push_back(nationFixtureLine<NationFixture>(*future[i]));
   for (size_t i = 0; i < past.size() && i < MAX_NATION_FIXTURES; ++i)
-    results.push_back(toLine(*past[i]));
+    results.push_back(nationFixtureLine<NationFixture>(*past[i]));
   next_international = future.empty() ? std::string(LOC("INTL_NONE"))
                                       : Format::date(future.front()->date);
 
   // A finals tournament that is drawn (or running) takes precedence over
   // the qualifying or nations-league groups.
-  const NationalTeams::Finals* finals = nullptr;
-  for (const auto& entry : nations->getFinals())
-    if (entry.drawn && !entry.qualified.empty() &&
-        (!entry.winner || finals == nullptr))
-      finals = &entry;
+  const NationalTeams::Finals* finals = shownFinals(*nations);
   const auto groupRows = [&](const International::Group& group, size_t through)
   {
     GroupBlock block;
@@ -511,24 +766,7 @@ void InternationalScene::refreshNational()
     groups_title = LOC(International::competitionKey(finals->competition));
     for (const auto& group : finals->groups)
       groups.push_back(groupRows(group, 2));
-    for (const auto& fixture : nations->getFixtures())
-    {
-      if (fixture.competition != finals->competition ||
-          fixture.stage == International::Stage::Group ||
-          !std::ranges::contains(finals->qualified, fixture.home))
-        continue;
-      std::string text =
-          std::string(LOC(International::stageKey(fixture.stage))) + ":  " +
-          nationName(fixture.home) + "  " +
-          (fixture.played ? scoreText(fixture.home_goals, fixture.away_goals)
-                          : std::string("-")) +
-          "  " + nationName(fixture.away);
-      if (fixture.played && fixture.penalties)
-        text += "  " + formatLocalized("INTL_PENALTIES",
-                                       {scoreText(fixture.home_penalties,
-                                                  fixture.away_penalties)});
-      knockout_lines.push_back(std::move(text));
-    }
+    addKnockoutLines(*nations, *finals, knockout_lines);
     if (finals->winner)
       knockout_lines.push_back(
           formatLocalized("INTL_FINALS_WINNER", {nationName(*finals->winner)}));
@@ -663,51 +901,7 @@ void InternationalScene::renderLeagueTable(float width)
   {
     for (const TableLine& line : table)
     {
-      ImGui::PushID(static_cast<int>(line.id));
-      ImGui::TableNextRow();
-      const bool started = line.played > 0;
-      const bool direct = started && line.position <= direct_places;
-      const bool playoff =
-          started && !direct && line.position <= direct_places + playoff_places;
-      if (line.id == club)
-        ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
-                               Theme::toU32(palette.accent, 0.16f));
-      else if (direct || playoff)
-        ImGui::TableSetBgColor(
-            ImGuiTableBgTarget_RowBg1,
-            Theme::toU32(direct ? palette.positive : palette.warning, 0.07f));
-      ImGui::TableNextColumn();
-      ImVec4 positionColor = palette.muted;
-      if (direct)
-        positionColor = palette.positive;
-      else if (playoff)
-        positionColor = palette.warning;
-      ImGui::TextColored(positionColor, "%u", line.position);
-      ImGui::TableNextColumn();
-      if (ImGui::Selectable(line.name.c_str(), false,
-                            ImGuiSelectableFlags_SpanAllColumns))
-        Navigation::openClub(guiView, line.id);
-      if (UI::cell(mask, 2))
-        UI::textFitted(line.association, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, 3)) ImGui::Text("%u", line.played);
-      if (UI::cell(mask, 4)) ImGui::Text("%u", line.won);
-      if (UI::cell(mask, 5)) ImGui::Text("%u", line.drawn);
-      if (UI::cell(mask, 6)) ImGui::Text("%u", line.lost);
-      if (UI::cell(mask, 7))
-      {
-        ImVec4 differenceColor = palette.muted;
-        if (line.goal_difference > 0)
-          differenceColor = palette.positive;
-        else if (line.goal_difference < 0)
-          differenceColor = palette.negative;
-        ImGui::TextColored(differenceColor, "%s",
-                           Format::signedInt(line.goal_difference).c_str());
-      }
-      if (UI::cell(mask, 8)) ImGui::Text("%u", line.points);
-      if (UI::cell(mask, 9))
-        UI::formStrip(std::span(line.form.data(), line.form_count));
-      ImGui::PopID();
+      drawTableRow(guiView, mask, line, club, direct_places, playoff_places);
     }
     ImGui::EndTable();
   }
@@ -790,27 +984,7 @@ void InternationalScene::renderBracket(float width) const
       for (size_t i = 0; i < block.ties.size(); ++i)
       {
         const TieLine& tie = block.ties[i];
-        ImGui::PushID(static_cast<int>(i));
-        const float cell = ImGui::GetContentRegionAvail().x;
-        const float score_width = ImGui::CalcTextSize("00 - 00").x;
-        const float name_width = std::max(
-            0.0f, cell - score_width - ImGui::GetStyle().ItemSpacing.x);
-        const auto nameColor = [&](int side)
-        {
-          if (tie.winner == 0) return tie.ours ? palette.text : palette.muted;
-          return tie.winner == side ? palette.text : palette.faint;
-        };
-        UI::textFitted(tie.first, name_width, nameColor(1));
-        ImGui::SameLine(cell - score_width);
-        ImGui::TextUnformatted(tie.score.c_str());
-        UI::textFitted(tie.second, name_width, nameColor(2));
-        if (!tie.detail.empty())
-        {
-          Theme::ScopedText small(Theme::Text::SMALL);
-          UI::textFitted(tie.detail, cell, palette.faint);
-        }
-        ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
-        ImGui::PopID();
+        drawTie(tie, i);
       }
     }
     ImGui::EndTable();
@@ -865,21 +1039,7 @@ void InternationalScene::renderMatchday(float width)
       if (UI::cell(mask, 1))
         UI::textFitted(line.home, ImGui::GetContentRegionAvail().x,
                        palette.text);
-      if (UI::cell(mask, 2))
-      {
-        if (line.played)
-        {
-          if (UI::link(line.score.c_str(), "report"))
-            Navigation::openMatchReport(guiView, line.date, line.home_id,
-                                        line.away_id);
-          if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-            ImGui::SetTooltip("%s", LOC("INTL_OPEN_REPORT"));
-        }
-        else
-        {
-          ImGui::TextColored(palette.faint, "%s", line.score.c_str());
-        }
-      }
+      if (UI::cell(mask, 2)) drawMatchScore(guiView, line);
       if (UI::cell(mask, 3))
         UI::textFitted(line.away, ImGui::GetContentRegionAvail().x,
                        palette.text);
@@ -960,7 +1120,6 @@ void InternationalScene::renderNational()
 
 void InternationalScene::renderCalledUp(float width)
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("intl_called", LOC("INTL_CALLED_UP"), width);
   if (called.empty())
   {
@@ -977,22 +1136,7 @@ void InternationalScene::renderCalledUp(float width)
   {
     for (const CalledLine& line : called)
     {
-      ImGui::PushID(static_cast<int>(line.id));
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      if (ImGui::Selectable(line.name.c_str(), false,
-                            ImGuiSelectableFlags_SpanAllColumns))
-        Navigation::openPlayer(guiView, line.id);
-      if (UI::cell(mask, 1))
-        UI::textFitted(line.nation, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, 2)) UI::textRight(line.caps.c_str());
-      if (UI::cell(mask, 3)) UI::textRight(line.goals.c_str());
-      if (UI::cell(mask, 4))
-        ImGui::TextColored(
-            line.away ? palette.warning : palette.muted, "%s",
-            LOC(line.away ? "INTL_STATUS_AWAY" : "INTL_STATUS_ANNOUNCED"));
-      ImGui::PopID();
+      drawCalledRow(guiView, mask, line);
     }
     ImGui::EndTable();
   }
@@ -1078,21 +1222,7 @@ void InternationalScene::renderGroups(float width)
         ImGui::TableSetupColumn("p");
         ImGui::TableSetupColumn("gd");
         ImGui::TableSetupColumn("pts");
-        for (const GroupLine& row : block.rows)
-        {
-          ImGui::TableNextRow();
-          ImGui::TableNextColumn();
-          UI::textFitted(
-              row.nation, ImGui::GetContentRegionAvail().x,
-              row.through && row.played > 0 ? palette.positive : palette.text);
-          ImGui::TableNextColumn();
-          ImGui::TextColored(palette.muted, "%u", row.played);
-          ImGui::TableNextColumn();
-          ImGui::TextColored(palette.muted, "%s",
-                             Format::signedInt(row.goal_difference).c_str());
-          ImGui::TableNextColumn();
-          ImGui::Text("%u", row.points);
-        }
+        for (const GroupLine& row : block.rows) drawGroupRow(row);
         ImGui::EndTable();
       }
       ImGui::PopID();
@@ -1128,16 +1258,7 @@ void InternationalScene::renderLeaders(float width)
       ImGui::PushID(static_cast<int>(line.id));
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
-      if (line.active)
-      {
-        if (UI::link(line.name.c_str(), "leader"))
-          Navigation::openPlayer(guiView, line.id);
-      }
-      else
-      {
-        UI::textFitted(line.name, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      }
+      drawLeaderName(guiView, line);
       ImGui::TableNextColumn();
       ImGui::TextColored(palette.muted, "%s", line.nation.c_str());
       ImGui::TableNextColumn();

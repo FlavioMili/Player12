@@ -9,10 +9,12 @@
 #include "database/world/world_export.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "database/datagenerator.h"
@@ -58,10 +60,9 @@ void addIdentity(json& club, const ClubIdentity& identity)
   }
   json colours = {{"primary", hex(identity.primary_colour)},
                   {"secondary", hex(identity.secondary_colour)}};
-  const std::pair<const char*, const KitPalette*> kits[] = {
-      {"home", &identity.home_kit},
-      {"away", &identity.away_kit},
-      {"third", &identity.third_kit}};
+  const std::array kits = {std::pair{"home", &identity.home_kit},
+                           std::pair{"away", &identity.away_kit},
+                           std::pair{"third", &identity.third_kit}};
   for (const auto& [key, kit] : kits)
   {
     if (kit->valid)
@@ -79,7 +80,11 @@ void addIdentity(json& club, const ClubIdentity& identity)
 
 std::string footName(Foot foot)
 {
-  return foot == Foot::Left ? "Left" : foot == Foot::Both ? "Both" : "Right";
+  if (foot == Foot::Left)
+  {
+    return "Left";
+  }
+  return foot == Foot::Both ? "Both" : "Right";
 }
 
 json statsJson(const Player& player)
@@ -92,25 +97,10 @@ json statsJson(const Player& player)
   return stats;
 }
 
-}  // namespace
-
-Document exportCareer(const GameData& data, const Document& source,
-                      std::string_view label, std::string_view date, int season)
+// Competitions: the career's own names, parents and tiebreaks, with the
+// economy profile each one plays with.
+json competitionRows(const GameData& data, const Document& source)
 {
-  Document out = source;
-  Manifest manifest = source.manifest();
-  const std::string base = label.empty() ? manifest.name : std::string(label);
-  manifest.name = date.empty() ? base : base + " – " + std::string(date);
-  manifest.version = "1.0";
-  manifest.schema = SCHEMA;
-  if (season > 0)
-  {
-    manifest.season = season;
-  }
-  out.setManifest(manifest);
-
-  // Competitions: the career's own names, parents and tiebreaks, with the
-  // economy profile each one plays with.
   std::vector<const League*> leagues;
   for (const auto& [id, league] : data.getLeagues())
   {
@@ -138,9 +128,12 @@ Document exportCareer(const GameData& data, const Document& source,
     row["profile"] = profileToJson(leagueProfile(league->getId()));
     league_rows.push_back(std::move(row));
   }
-  out.setSection(Kind::League, std::move(league_rows));
+  return league_rows;
+}
 
-  // Clubs: current names and competitions over the source's identity.
+// Clubs: current names and competitions over the source's identity.
+json clubRows(const GameData& data, const Document& source)
+{
   std::vector<const Team*> teams;
   for (const auto& [id, team] : data.getTeams())
   {
@@ -175,9 +168,12 @@ Document exportCareer(const GameData& data, const Document& source,
     }
     club_rows.push_back(std::move(row));
   }
-  out.setSection(Kind::Club, std::move(club_rows));
+  return club_rows;
+}
 
-  // Players: everyone alive in the career, free agents included.
+// Players: everyone alive in the career, free agents included.
+json playerRows(const GameData& data, const Document& source)
+{
   std::vector<const Player*> players;
   for (const auto& [id, player] : data.getPlayers())
   {
@@ -224,7 +220,29 @@ Document exportCareer(const GameData& data, const Document& source,
     }
     player_rows.push_back(std::move(row));
   }
-  out.setSection(Kind::Player, std::move(player_rows));
+  return player_rows;
+}
+
+}  // namespace
+
+Document exportCareer(const GameData& data, const Document& source,
+                      std::string_view label, std::string_view date, int season)
+{
+  Document out = source;
+  Manifest manifest = source.manifest();
+  const std::string base = label.empty() ? manifest.name : std::string(label);
+  manifest.name = date.empty() ? base : base + " – " + std::string(date);
+  manifest.version = "1.0";
+  manifest.schema = SCHEMA;
+  if (season > 0)
+  {
+    manifest.season = season;
+  }
+  out.setManifest(manifest);
+
+  out.setSection(Kind::League, competitionRows(data, source));
+  out.setSection(Kind::Club, clubRows(data, source));
+  out.setSection(Kind::Player, playerRows(data, source));
   return out;
 }
 }  // namespace World

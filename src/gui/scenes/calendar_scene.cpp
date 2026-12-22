@@ -96,6 +96,269 @@ ImVec4 outcomeColor(int outcome)
   if (outcome < 0) return palette.negative;
   return palette.muted;
 }
+
+std::string competitionDetail(const GameController& controller,
+                              const AgendaEvent& event)
+{
+  std::string detail;
+  switch (event.match_type)
+  {
+    case MatchType::LEAGUE:
+    {
+      const auto league = controller.getLeagueById(event.competition_id);
+      detail = league ? Competitions::leagueName(league->get())
+                      : std::string(LOC("CALENDAR_LEAGUE"));
+      break;
+    }
+    case MatchType::CUP:
+    {
+      const std::string cup = controller.getCupName(event.competition_id);
+      detail = cup.empty() ? std::string(LOC("CALENDAR_CUP")) : cup;
+      break;
+    }
+    case MatchType::FRIENDLY:
+      detail = LOC("CALENDAR_FRIENDLY");
+      break;
+    case MatchType::CONTINENTAL:
+    {
+      const auto* rules = Continental::rules(event.competition_id);
+      detail =
+          LOC(rules != nullptr ? rules->name_key : "MATCH_TYPE_CONTINENTAL");
+      break;
+    }
+    default:
+      detail = LOC("CALENDAR_OTHER_COMPETITION");
+      break;
+  }
+  return detail;
+}
+
+template <typename Entry>
+void setResult(Entry& entry, bool home)
+{
+  const int own = home ? entry.event.home_score : entry.event.away_score;
+  const int other = home ? entry.event.away_score : entry.event.home_score;
+  entry.score = std::format("{}-{}", own, other);
+  if (own > other)
+    entry.outcome = 1;
+  else if (own < other)
+    entry.outcome = -1;
+  else
+    entry.outcome = 0;
+}
+
+void drawWeekdayHeader(ImDrawList* drawList, float inner, float spacing,
+                       float cellWidth)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  Theme::ScopedText caption(Theme::Text::CAPTION);
+  const ImVec2 start = ImGui::GetCursorScreenPos();
+  for (int column = 0; column < 7; ++column)
+  {
+    const char* label = LOC(WEEKDAY_KEYS[static_cast<std::size_t>(column)]);
+    UI::drawTextFitted(
+        drawList,
+        ImVec2(start.x + static_cast<float>(column) * (cellWidth + spacing) +
+                   4.0f * scale,
+               start.y),
+        Theme::toU32(palette.muted), label, cellWidth - 4.0f * scale);
+  }
+  ImGui::Dummy(ImVec2(inner, ImGui::GetTextLineHeightWithSpacing()));
+}
+
+template <typename Day>
+void drawDayBackground(ImDrawList* drawList, const Day& info, const ImVec2& min,
+                       const ImVec2& max, bool hovered, bool isSelected)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  const float rounding = 4.0f * scale;
+  ImVec4 fill = hovered ? palette.raised : palette.surface;
+  drawList->AddRectFilled(min, max, Theme::toU32(fill), rounding);
+  if (info.international)
+    drawList->AddRectFilled(min, max, Theme::toU32(palette.info, 0.10f),
+                            rounding);
+  else if (info.winter)
+    drawList->AddRectFilled(min, max, Theme::toU32(palette.faint, 0.14f),
+                            rounding);
+  drawList->AddRect(min, max,
+                    Theme::toU32(isSelected ? palette.accent : palette.border),
+                    rounding, 0, isSelected ? 2.0f * scale : 1.0f);
+}
+
+void drawDayNumber(ImDrawList* drawList, int day, const ImVec2& min, bool today)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  // Day number (today in a filled pill).
+  const std::string number = std::to_string(day);
+  const ImVec2 numberPos(min.x + 5.0f * scale, min.y + 3.0f * scale);
+  if (today)
+  {
+    const ImVec2 size = ImGui::CalcTextSize(number.c_str());
+    drawList->AddRectFilled(
+        ImVec2(numberPos.x - 3.0f * scale, numberPos.y - 1.0f * scale),
+        ImVec2(numberPos.x + size.x + 3.0f * scale,
+               numberPos.y + size.y + 1.0f * scale),
+        Theme::toU32(palette.accent), 3.0f * scale);
+    drawList->AddText(numberPos, Theme::toU32(palette.on_accent),
+                      number.c_str());
+  }
+  else
+  {
+    drawList->AddText(numberPos, Theme::toU32(palette.muted), number.c_str());
+  }
+}
+
+void drawEventDots(ImDrawList* drawList, std::uint16_t kinds, const ImVec2& min,
+                   const ImVec2& max)
+{
+  const float scale = Theme::scale();
+  // Club events as dots in the top-right corner.
+  float dotX = max.x - 7.0f * scale;
+  for (auto kind = static_cast<int>(
+           std::to_underlying(AgendaKind::YouthDecisionDeadline));
+       kind >= 0; --kind)
+  {
+    if ((kinds & bit(static_cast<AgendaKind>(kind))) == 0) continue;
+    drawList->AddCircleFilled(
+        ImVec2(dotX, min.y + 9.0f * scale), 3.5f * scale,
+        Theme::toU32(kindColor(static_cast<AgendaKind>(kind))));
+    dotX -= 10.0f * scale;
+  }
+}
+
+template <typename Entry>
+void drawFixtureChip(ImDrawList* drawList, const Entry& entry,
+                     const ImVec2& min, const ImVec2& max)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  const float lineHeight = ImGui::GetTextLineHeight();
+  const float chipHeight = lineHeight + 4.0f * scale;
+  const ImVec2 chipMin(min.x + 3.0f * scale, max.y - chipHeight - 3.0f * scale);
+  const ImVec2 chipMax(max.x - 3.0f * scale, max.y - 3.0f * scale);
+  drawList->AddRectFilled(chipMin, chipMax, Theme::toU32(palette.raised),
+                          3.0f * scale);
+  drawList->AddRectFilled(
+      chipMin, ImVec2(chipMin.x + 3.0f * scale, chipMax.y),
+      Theme::toU32(competitionColor(entry.event.match_type)), 1.5f * scale);
+  float right = chipMax.x - 4.0f * scale;
+  if (!entry.score.empty())
+  {
+    const ImVec2 size = ImGui::CalcTextSize(entry.score.c_str());
+    right -= size.x;
+    drawList->AddText(ImVec2(right, chipMin.y + 2.0f * scale),
+                      Theme::toU32(outcomeColor(entry.outcome)),
+                      entry.score.c_str());
+    right -= 4.0f * scale;
+  }
+  const float textX = chipMin.x + 7.0f * scale;
+  UI::drawTextFitted(drawList, ImVec2(textX, chipMin.y + 2.0f * scale),
+                     Theme::toU32(palette.text), entry.title,
+                     std::max(0.0f, right - textX));
+}
+
+template <typename Entry>
+void openEntry(GUIView* view, const Entry& entry)
+{
+  if (entry.event.played)
+    Navigation::openMatchReport(view, entry.event.date, entry.event.home_id,
+                                entry.event.away_id);
+  else
+    Navigation::openClub(view, entry.opponent);
+}
+
+template <typename Day, typename Entry>
+void drawDayTooltip(const Day& info, int day, const std::vector<Entry>& entries,
+                    const std::vector<std::size_t>& month_entries)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::BeginTooltip();
+  for (const std::size_t index : month_entries)
+    if (entries[index].event.date.day == day)
+      ImGui::TextUnformatted(entries[index].title.c_str());
+  if (info.international)
+    ImGui::TextColored(palette.muted, "%s", LOC("AGENDA_INTERNATIONAL_BREAK"));
+  else if (info.winter)
+    ImGui::TextColored(palette.muted, "%s", LOC("AGENDA_WINTER_BREAK"));
+  if (info.fixture >= 0)
+    ImGui::TextColored(palette.faint, "%s", LOC("CALENDAR_CELL_HINT"));
+  ImGui::EndTooltip();
+}
+
+void drawLegend(ImDrawList* drawList)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  const float lineHeight = ImGui::GetTextLineHeight();
+  // Legend.
+  ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
+  const auto legend = [&](const ImVec4& color, const char* key, bool first)
+  {
+    const char* label = LOC(key);
+    const float itemWidth = 14.0f * scale + ImGui::CalcTextSize(label).x;
+    if (!first) UI::sameLineIfFits(itemWidth, Theme::Space::L * scale);
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    drawList->AddCircleFilled(
+        ImVec2(at.x + 4.0f * scale, at.y + lineHeight * 0.5f), 4.0f * scale,
+        Theme::toU32(color));
+    ImGui::SetCursorScreenPos(ImVec2(at.x + 12.0f * scale, at.y));
+    ImGui::TextColored(palette.muted, "%s", label);
+  };
+  {
+    Theme::ScopedText small(Theme::Text::SMALL);
+    legend(palette.text, "CALENDAR_LEGEND_LEAGUE", true);
+    legend(palette.info, "CALENDAR_LEGEND_CUP", false);
+    legend(palette.faint, "CALENDAR_LEGEND_FRIENDLY", false);
+    legend(kindColor(AgendaKind::TransferDeadline), "CALENDAR_LEGEND_TRANSFERS",
+           false);
+    legend(kindColor(AgendaKind::BoardReview), "CALENDAR_LEGEND_CLUB", false);
+    legend(kindColor(AgendaKind::YouthIntake), "CALENDAR_LEGEND_YOUTH", false);
+  }
+}
+
+template <typename Entry>
+void drawDayFixture(GUIView* view, const Entry& entry)
+{
+  const Theme::Palette& palette = Theme::palette();
+  UI::textFitted(entry.title, ImGui::GetContentRegionAvail().x, palette.text);
+  ImGui::TextColored(palette.muted, "%s", entry.detail.c_str());
+  if (!entry.score.empty())
+  {
+    ImGui::SameLine();
+    ImGui::TextColored(outcomeColor(entry.outcome), "%s", entry.score.c_str());
+  }
+  if (entry.event.played)
+  {
+    if (UI::primaryButton(LOC("CALENDAR_OPEN_REPORT")))
+      Navigation::openMatchReport(view, entry.event.date, entry.event.home_id,
+                                  entry.event.away_id);
+  }
+  else if (UI::secondaryButton(LOC("CALENDAR_OPEN_OPPONENT")))
+  {
+    Navigation::openClub(view, entry.opponent);
+  }
+}
+
+template <typename Entry>
+void drawDayEvent(const Entry& entry)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const ImVec2 at = ImGui::GetCursorScreenPos();
+  const float lineHeight = ImGui::GetTextLineHeight();
+  ImGui::GetWindowDrawList()->AddCircleFilled(
+      ImVec2(at.x + 4.0f * Theme::scale(), at.y + lineHeight * 0.5f),
+      4.0f * Theme::scale(), Theme::toU32(kindColor(entry.event.kind)));
+  ImGui::SetCursorScreenPos(ImVec2(at.x + 14.0f * Theme::scale(), at.y));
+  ImGui::TextUnformatted(entry.title.c_str());
+  if (!entry.detail.empty())
+  {
+    ImGui::SameLine();
+    ImGui::TextColored(palette.muted, "%s", entry.detail.c_str());
+  }
+}
 }  // namespace
 
 CalendarScene::CalendarScene(GUIView* parent) : ManagementScene(parent) {}
@@ -140,49 +403,10 @@ void CalendarScene::refresh()
     entry.title =
         formatLocalized(home ? "CALENDAR_VS_HOME" : "CALENDAR_VS_AWAY",
                         {teamName(entry.opponent)});
-    switch (event.match_type)
-    {
-      case MatchType::LEAGUE:
-      {
-        const auto league = controller.getLeagueById(event.competition_id);
-        entry.detail = league ? Competitions::leagueName(league->get())
-                              : std::string(LOC("CALENDAR_LEAGUE"));
-        break;
-      }
-      case MatchType::CUP:
-      {
-        const std::string cup = controller.getCupName(event.competition_id);
-        entry.detail = cup.empty() ? std::string(LOC("CALENDAR_CUP")) : cup;
-        break;
-      }
-      case MatchType::FRIENDLY:
-        entry.detail = LOC("CALENDAR_FRIENDLY");
-        break;
-      case MatchType::CONTINENTAL:
-      {
-        const auto* rules = Continental::rules(event.competition_id);
-        entry.detail =
-            LOC(rules != nullptr ? rules->name_key : "MATCH_TYPE_CONTINENTAL");
-        break;
-      }
-      default:
-        entry.detail = LOC("CALENDAR_OTHER_COMPETITION");
-        break;
-    }
+    entry.detail = competitionDetail(controller, event);
     // League rounds are spread over several days: show the kick-off.
     entry.detail = Format::kickoff(event.kickoff) + "  " + entry.detail;
-    if (event.played)
-    {
-      const int own = home ? event.home_score : event.away_score;
-      const int other = home ? event.away_score : event.home_score;
-      entry.score = std::format("{}-{}", own, other);
-      if (own > other)
-        entry.outcome = 1;
-      else if (own < other)
-        entry.outcome = -1;
-      else
-        entry.outcome = 0;
-    }
+    if (event.played) setResult(entry, home);
     entry.line =
         entry.score.empty() ? entry.title : entry.title + "  " + entry.score;
     entries.push_back(std::move(entry));
@@ -317,27 +541,11 @@ void CalendarScene::renderGrid(float width)
       cellWidth * 0.62f, CELL_MIN_HEIGHT * scale, CELL_MAX_HEIGHT * scale);
   ImDrawList* drawList = ImGui::GetWindowDrawList();
 
-  // Weekday header.
-  {
-    Theme::ScopedText caption(Theme::Text::CAPTION);
-    const ImVec2 start = ImGui::GetCursorScreenPos();
-    for (int column = 0; column < 7; ++column)
-    {
-      const char* label = LOC(WEEKDAY_KEYS[static_cast<std::size_t>(column)]);
-      UI::drawTextFitted(
-          drawList,
-          ImVec2(start.x + static_cast<float>(column) * (cellWidth + spacing) +
-                     4.0f * scale,
-                 start.y),
-          Theme::toU32(palette.muted), label, cellWidth - 4.0f * scale);
-    }
-    ImGui::Dummy(ImVec2(inner, ImGui::GetTextLineHeightWithSpacing()));
-  }
+  drawWeekdayHeader(drawList, inner, spacing, cellWidth);
 
   const int rows = (first_weekday + days_in_month + 6) / 7;
   const ImVec2 origin = ImGui::GetCursorScreenPos();
   const float rounding = 4.0f * scale;
-  const float lineHeight = ImGui::GetTextLineHeight();
   for (int slot = 0; slot < rows * 7; ++slot)
   {
     const int day = slot - first_weekday + 1;
@@ -364,133 +572,31 @@ void CalendarScene::renderGrid(float width)
     ImGui::PopID();
     if (pressed) selected_day = day;
 
-    ImVec4 fill = hovered ? palette.raised : palette.surface;
-    drawList->AddRectFilled(min, max, Theme::toU32(fill), rounding);
-    if (info.international)
-      drawList->AddRectFilled(min, max, Theme::toU32(palette.info, 0.10f),
-                              rounding);
-    else if (info.winter)
-      drawList->AddRectFilled(min, max, Theme::toU32(palette.faint, 0.14f),
-                              rounding);
-    drawList->AddRect(
-        min, max,
-        Theme::toU32(selected_day == day ? palette.accent : palette.border),
-        rounding, 0, selected_day == day ? 2.0f * scale : 1.0f);
+    drawDayBackground(drawList, info, min, max, hovered, selected_day == day);
 
-    // Day number (today in a filled pill).
-    const std::string number = std::to_string(day);
-    const ImVec2 numberPos(min.x + 5.0f * scale, min.y + 3.0f * scale);
-    if (isToday(day))
-    {
-      const ImVec2 size = ImGui::CalcTextSize(number.c_str());
-      drawList->AddRectFilled(
-          ImVec2(numberPos.x - 3.0f * scale, numberPos.y - 1.0f * scale),
-          ImVec2(numberPos.x + size.x + 3.0f * scale,
-                 numberPos.y + size.y + 1.0f * scale),
-          Theme::toU32(palette.accent), 3.0f * scale);
-      drawList->AddText(numberPos, Theme::toU32(palette.on_accent),
-                        number.c_str());
-    }
-    else
-    {
-      drawList->AddText(numberPos, Theme::toU32(palette.muted), number.c_str());
-    }
+    drawDayNumber(drawList, day, min, isToday(day));
 
-    // Club events as dots in the top-right corner.
-    float dotX = max.x - 7.0f * scale;
-    for (auto kind = static_cast<int>(
-             std::to_underlying(AgendaKind::YouthDecisionDeadline));
-         kind >= 0; --kind)
-    {
-      if ((info.kinds & bit(static_cast<AgendaKind>(kind))) == 0) continue;
-      drawList->AddCircleFilled(
-          ImVec2(dotX, min.y + 9.0f * scale), 3.5f * scale,
-          Theme::toU32(kindColor(static_cast<AgendaKind>(kind))));
-      dotX -= 10.0f * scale;
-    }
+    drawEventDots(drawList, info.kinds, min, max);
 
     // Fixture chip along the bottom of the cell.
     if (info.fixture >= 0)
     {
       const Entry& entry = entries[static_cast<std::size_t>(info.fixture)];
-      const float chipHeight = lineHeight + 4.0f * scale;
-      const ImVec2 chipMin(min.x + 3.0f * scale,
-                           max.y - chipHeight - 3.0f * scale);
-      const ImVec2 chipMax(max.x - 3.0f * scale, max.y - 3.0f * scale);
-      drawList->AddRectFilled(chipMin, chipMax, Theme::toU32(palette.raised),
-                              3.0f * scale);
-      drawList->AddRectFilled(
-          chipMin, ImVec2(chipMin.x + 3.0f * scale, chipMax.y),
-          Theme::toU32(competitionColor(entry.event.match_type)), 1.5f * scale);
-      float right = chipMax.x - 4.0f * scale;
-      if (!entry.score.empty())
-      {
-        const ImVec2 size = ImGui::CalcTextSize(entry.score.c_str());
-        right -= size.x;
-        drawList->AddText(ImVec2(right, chipMin.y + 2.0f * scale),
-                          Theme::toU32(outcomeColor(entry.outcome)),
-                          entry.score.c_str());
-        right -= 4.0f * scale;
-      }
-      const float textX = chipMin.x + 7.0f * scale;
-      UI::drawTextFitted(drawList, ImVec2(textX, chipMin.y + 2.0f * scale),
-                         Theme::toU32(palette.text), entry.title,
-                         std::max(0.0f, right - textX));
-      if (doubleClicked)
-      {
-        if (entry.event.played)
-          Navigation::openMatchReport(guiView, entry.event.date,
-                                      entry.event.home_id, entry.event.away_id);
-        else
-          Navigation::openClub(guiView, entry.opponent);
-      }
+      drawFixtureChip(drawList, entry, min, max);
+      if (doubleClicked) openEntry(guiView, entry);
     }
 
     if (hovered && (info.fixture >= 0 || info.kinds != 0 ||
                     info.international || info.winter))
     {
-      ImGui::BeginTooltip();
-      for (const std::size_t index : month_entries)
-        if (entries[index].event.date.day == day)
-          ImGui::TextUnformatted(entries[index].title.c_str());
-      if (info.international)
-        ImGui::TextColored(palette.muted, "%s",
-                           LOC("AGENDA_INTERNATIONAL_BREAK"));
-      else if (info.winter)
-        ImGui::TextColored(palette.muted, "%s", LOC("AGENDA_WINTER_BREAK"));
-      if (info.fixture >= 0)
-        ImGui::TextColored(palette.faint, "%s", LOC("CALENDAR_CELL_HINT"));
-      ImGui::EndTooltip();
+      drawDayTooltip(info, day, entries, month_entries);
     }
   }
   ImGui::SetCursorScreenPos(origin);
   ImGui::Dummy(ImVec2(
       inner, static_cast<float>(rows) * (cellHeight + spacing) - spacing));
 
-  // Legend.
-  ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
-  const auto legend = [&](const ImVec4& color, const char* key, bool first)
-  {
-    const char* label = LOC(key);
-    const float itemWidth = 14.0f * scale + ImGui::CalcTextSize(label).x;
-    if (!first) UI::sameLineIfFits(itemWidth, Theme::Space::L * scale);
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    drawList->AddCircleFilled(
-        ImVec2(at.x + 4.0f * scale, at.y + lineHeight * 0.5f), 4.0f * scale,
-        Theme::toU32(color));
-    ImGui::SetCursorScreenPos(ImVec2(at.x + 12.0f * scale, at.y));
-    ImGui::TextColored(palette.muted, "%s", label);
-  };
-  {
-    Theme::ScopedText small(Theme::Text::SMALL);
-    legend(palette.text, "CALENDAR_LEGEND_LEAGUE", true);
-    legend(palette.info, "CALENDAR_LEGEND_CUP", false);
-    legend(palette.faint, "CALENDAR_LEGEND_FRIENDLY", false);
-    legend(kindColor(AgendaKind::TransferDeadline), "CALENDAR_LEGEND_TRANSFERS",
-           false);
-    legend(kindColor(AgendaKind::BoardReview), "CALENDAR_LEGEND_CLUB", false);
-    legend(kindColor(AgendaKind::YouthIntake), "CALENDAR_LEGEND_YOUTH", false);
-  }
+  drawLegend(drawList);
   UI::endCard();
 }
 
@@ -511,42 +617,9 @@ void CalendarScene::renderDay(float width)
     any = true;
     ImGui::PushID(static_cast<int>(index));
     if (entry.event.kind == AgendaKind::Fixture)
-    {
-      UI::textFitted(entry.title, ImGui::GetContentRegionAvail().x,
-                     palette.text);
-      ImGui::TextColored(palette.muted, "%s", entry.detail.c_str());
-      if (!entry.score.empty())
-      {
-        ImGui::SameLine();
-        ImGui::TextColored(outcomeColor(entry.outcome), "%s",
-                           entry.score.c_str());
-      }
-      if (entry.event.played)
-      {
-        if (UI::primaryButton(LOC("CALENDAR_OPEN_REPORT")))
-          Navigation::openMatchReport(guiView, entry.event.date,
-                                      entry.event.home_id, entry.event.away_id);
-      }
-      else if (UI::secondaryButton(LOC("CALENDAR_OPEN_OPPONENT")))
-      {
-        Navigation::openClub(guiView, entry.opponent);
-      }
-    }
+      drawDayFixture(guiView, entry);
     else
-    {
-      const ImVec2 at = ImGui::GetCursorScreenPos();
-      const float lineHeight = ImGui::GetTextLineHeight();
-      ImGui::GetWindowDrawList()->AddCircleFilled(
-          ImVec2(at.x + 4.0f * Theme::scale(), at.y + lineHeight * 0.5f),
-          4.0f * Theme::scale(), Theme::toU32(kindColor(entry.event.kind)));
-      ImGui::SetCursorScreenPos(ImVec2(at.x + 14.0f * Theme::scale(), at.y));
-      ImGui::TextUnformatted(entry.title.c_str());
-      if (!entry.detail.empty())
-      {
-        ImGui::SameLine();
-        ImGui::TextColored(palette.muted, "%s", entry.detail.c_str());
-      }
-    }
+      drawDayEvent(entry);
     ImGui::PopID();
   }
   if (!any && (info.international || info.winter))

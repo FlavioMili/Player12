@@ -21,6 +21,8 @@
 #include <cstddef>
 #include <numbers>
 #include <optional>
+#include <utility>
+#include <vector>
 
 #include "model/match_derived_stats.h"
 #include "model/match_engine.h"
@@ -277,6 +279,458 @@ void MatchEngine::rememberStepStart()
   }
 }
 
+namespace
+{
+/** The most bodies a step's collisions take in. */
+constexpr std::size_t MOST_COLLIDERS = 64;
+
+/** Each body's straight line through the step, in metres: where it would be
+ * at time 0 (its anchor) and its velocity. A hit replaces both, so the line
+ * still gives where he is at any time in the step. */
+struct Path
+{
+  Vector2F anchor{};
+  Vector2F velocity{};
+  /** 1 / his weight (kg); 0 for an immovable obstacle (a player parked off
+   * the pitch). */
+  float inverseMass = 0.0F;
+  bool takesPart = false;
+  bool hit = false;
+};
+
+/** The players, then the touchline's bodies a player could reach. */
+struct Colliders
+{
+  std::array<MatchPlayer*, MOST_COLLIDERS> bodies{};
+  std::array<std::size_t, MOST_COLLIDERS> touchlineIndex{};
+  std::size_t playerCount = 0;
+  std::size_t count = 0;
+
+  /** Round the touchline, not one of the players. */
+  bool onLine(std::size_t index) const { return index >= playerCount; }
+};
+
+Vector2F pointOnLine(const Path& path, float time)
+{
+  return add(path.anchor, scaled(path.velocity, time));
+}
+
+/** Whether any player with a Binturong body could reach `body` this step. */
+template <typename Binturong>
+bool playerInReach(const std::vector<MatchPlayer>& players,
+                   const Colliders& colliders, const MatchPlayer& body,
+                   const MatchPitch& pitch, const Binturong& binturong)
+{
+  bool near = false;
+  for (std::size_t slot = 0; slot < colliders.playerCount && !near; ++slot)
+  {
+    const MatchPlayer& player = players[slot];
+    near = active(player) && binturong(player.isHomeTeam) &&
+           !deepInTunnel(pitch, player.position) &&
+           length(player.position - body.position) <=
+               MatchTuning::TouchlinePeople::COLLISION_RANGE_METRES;
+  }
+  return near;
+}
+
+/** The touchline's bodies (touchline plan stage 2) a player could reach this
+ * step: their slots follow the players'. */
+template <typename Binturong>
+void addTouchlineColliders(Colliders& colliders,
+                           const std::vector<MatchPlayer>& players,
+                           std::vector<MatchPlayer>& touchlineBodies,
+                           const std::vector<TouchlinePerson>& people,
+                           std::size_t stepStarts, const MatchPitch& pitch,
+                           const Binturong& binturong)
+{
+  for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
+  {
+    if (colliders.count >= MOST_COLLIDERS)
+    {
+      break;
+    }
+    const MatchPlayer& body = touchlineBodies[index];
+    // The officials collide with no one (user): they keep out of the way.
+    if (body.fallen || index >= stepStarts ||
+        deepInTunnel(pitch, body.position) || isOfficial(people[index].role) ||
+        !playerInReach(players, colliders, body, pitch, binturong))
+    {
+      continue;
+    }
+    colliders.bodies[colliders.count] = &touchlineBodies[index];
+    colliders.touchlineIndex[colliders.count] = index;
+    ++colliders.count;
+  }
+}
+
+/** Someone round the touchline: a stand-in's weight, a sub's own. */
+Path touchlinePath(const MatchPlayer& player, PitchPoint stepStart, float dt)
+{
+  Path path;
+  const Vector2F start = asVector(stepStart);
+  const Vector2F end = asVector(player.position);
+  path.takesPart = true;
+  path.anchor = start;
+  path.velocity =
+      scaled({.x = end.x - start.x, .y = end.y - start.y}, 1.0F / dt);
+  path.inverseMass =
+      1.0F / ((player.player != nullptr)
+                  ? std::max(bodyMassKilograms(
+                                 player.heightMetres,
+                                 player.derivedStat(DerivedStat::STRENGTH)),
+                             1.0F)
+                  : MatchTuning::TouchlinePeople::STAND_IN_MASS_KILOGRAMS);
+  return path;
+}
+
+/** A player's line through the step, if he takes part. */
+template <typename Binturong, typename InDive>
+Path playerPath(const MatchPlayer& player, PitchPoint stepStart,
+                const MatchPitch& pitch, float dt, const Binturong& binturong,
+                const InDive& inDive)
+{
+  Path path;
+  // A diving keeper is out of it (keepers in traffic: a later plan), and a
+  // fallen player: others hurdle him.
+  path.takesPart = (player.player != nullptr) && binturong(player.isHomeTeam) &&
+                   !player.fallen && !deepInTunnel(pitch, player.position) &&
+                   !(player.onPitch && player.isGoalkeeper && inDive(player));
+  if (!path.takesPart)
+  {
+    return path;
+  }
+  const Vector2F end = asVector(player.position);
+  if (!player.onPitch)
+  {
+    path.anchor = end;
+    return path;
+  }
+  const Vector2F start = asVector(stepStart);
+  path.velocity =
+      scaled({.x = end.x - start.x, .y = end.y - start.y}, 1.0F / dt);
+  path.anchor = start;
+  path.inverseMass =
+      1.0F /
+      std::max(bodyMassKilograms(player.heightMetres,
+                                 player.derivedStat(DerivedStat::STRENGTH)),
+               1.0F);
+  return path;
+}
+
+/** The first contact in what is left of the step, if any, and who. */
+struct Contact
+{
+  std::optional<float> time;
+  std::size_t first = 0;
+  std::size_t second = 0;
+};
+
+Contact firstContact(const std::array<Path, MOST_COLLIDERS>& paths,
+                     const Colliders& colliders, float now, float dt)
+{
+  Contact earliest;
+  for (std::size_t first = 0; first < colliders.count; ++first)
+  {
+    if (!paths[first].takesPart)
+    {
+      continue;
+    }
+    for (std::size_t second = first + 1; second < colliders.count; ++second)
+    {
+      // Two immovable never meet; round the touchline, only players run into
+      // them.
+      if (!paths[second].takesPart ||
+          (paths[first].inverseMass == 0.0F &&
+           paths[second].inverseMass == 0.0F) ||
+          (colliders.onLine(first) && colliders.onLine(second)))
+      {
+        continue;
+      }
+      const Vector2F gap{.x = paths[second].anchor.x - paths[first].anchor.x,
+                         .y = paths[second].anchor.y - paths[first].anchor.y};
+      const Vector2F closing{
+          .x = paths[second].velocity.x - paths[first].velocity.x,
+          .y = paths[second].velocity.y - paths[first].velocity.y};
+      const std::optional<float> time = contactTime(
+          gap, closing, now, dt, MatchTuning::Body::DIAMETER_METRES);
+      if (time.has_value() &&
+          (!earliest.time.has_value() || *time < *earliest.time))
+      {
+        earliest = {.time = time, .first = first, .second = second};
+      }
+    }
+  }
+  return earliest;
+}
+
+/** Where the two were at contact, and the change of velocity each took. */
+struct Impact
+{
+  Vector2F oneAt{};
+  Vector2F twoAt{};
+  std::array<Vector2F, 2> jolts{};
+};
+
+/** The hit: along the line between their centres both leave at the same
+ * speed (momentum kept, by weight: no bounce); across it each keeps his own
+ * (they slide past). */
+Impact applyHit(Path& one, Path& two, std::size_t firstIndex, float now)
+{
+  const Vector2F oneAt = pointOnLine(one, now);
+  const Vector2F twoAt = pointOnLine(two, now);
+  Vector2F line{.x = twoAt.x - oneAt.x, .y = twoAt.y - oneAt.y};
+  if (const float apart = length(line); apart > EPSILON)
+  {
+    line = scaled(line, 1.0F / apart);
+  }
+  else
+  {
+    line = Vector2F{.x = 0.0F, .y = firstIndex % 2 == 0 ? 1.0F : -1.0F};
+  }
+  const float oneAlong = dot(one.velocity, line);
+  const float twoAlong = dot(two.velocity, line);
+  const float common =
+      (oneAlong * two.inverseMass + twoAlong * one.inverseMass) /
+      (one.inverseMass + two.inverseMass);
+  const std::array<Vector2F, 2> jolts{scaled(line, common - oneAlong),
+                                      scaled(line, common - twoAlong)};
+  one.velocity = add(one.velocity, jolts[0]);
+  two.velocity = add(two.velocity, jolts[1]);
+  one.anchor = add(oneAt, scaled(one.velocity, -now));
+  two.anchor = add(twoAt, scaled(two.velocity, -now));
+  one.hit = one.inverseMass > 0.0F;
+  two.hit = two.inverseMass > 0.0F;
+  return {.oneAt = oneAt, .twoAt = twoAt, .jolts = jolts};
+}
+
+void noteSide(MatchEngine::CollisionSide& entry, const MatchPlayer& player,
+              Vector2F jolt, Vector2F after)
+{
+  entry.player = (player.player != nullptr) ? player.player->getId() : 0;
+  entry.jolt = jolt;
+  entry.after = after;
+}
+
+bool gettingIntoPosition(const MatchPlayer& man)
+{
+  using enum PlayerIntent;
+  return man.intent == HOLD_SHAPE || man.intent == OFFER_SUPPORT ||
+         man.intent == RECOVER_SHAPE;
+}
+
+/** Why the way round did not stop two players getting into position. */
+std::size_t positioningReason(const MatchPlayer& player,
+                              const MatchPlayer& other, std::size_t mine,
+                              std::size_t theirs)
+{
+  constexpr float AT_SPOT_METRES = 2.0F;
+  const auto atSpot = [](const MatchPlayer& man)
+  { return distance(man.position, man.tacticalTarget) <= AT_SPOT_METRES; };
+  const bool givingWay =
+      player.givingWayTo == static_cast<std::int8_t>(theirs) ||
+      other.givingWayTo == static_cast<std::int8_t>(mine) ||
+      player.rightOfWayOver == static_cast<std::int8_t>(theirs) ||
+      other.rightOfWayOver == static_cast<std::int8_t>(mine);
+  if (atSpot(player) || atSpot(other))
+  {
+    return 0;
+  }
+  if (givingWay)
+  {
+    return 5;
+  }
+  if (player.wayRoundOf == static_cast<std::int8_t>(theirs) ||
+      other.wayRoundOf == static_cast<std::int8_t>(mine))
+  {
+    return 1;
+  }
+  if (player.wayRoundBlockedBy == static_cast<std::int8_t>(theirs) ||
+      other.wayRoundBlockedBy == static_cast<std::int8_t>(mine))
+  {
+    return 2;
+  }
+  if (player.wayRoundOf >= 0 || other.wayRoundOf >= 0)
+  {
+    return 3;
+  }
+  return 4;
+}
+
+unsigned speedBand(float speed)
+{
+  if (speed < 1.0F)
+  {
+    return 0U;
+  }
+  if (speed < 3.0F)
+  {
+    return 1U;
+  }
+  if (speed < 5.0F)
+  {
+    return 2U;
+  }
+  return 3U;
+}
+
+/** How the two were moving: one nearly still, the same way, across, or
+ * against each other. */
+std::size_t knockMotion(Vector2F before, Vector2F otherBefore)
+{
+  const float speedA = length(before);
+  const float speedB = length(otherBefore);
+  const float cosine = speedA > EPSILON && speedB > EPSILON
+                           ? dot(before, otherBefore) / (speedA * speedB)
+                           : 1.0F;
+  if (speedA < 0.5F || speedB < 0.5F)
+  {
+    return 0;
+  }
+  if (cosine >= 0.7071F)
+  {
+    return 1;
+  }
+  if (cosine > -0.7071F)
+  {
+    return 2;
+  }
+  return 3;
+}
+
+/** A chase for a loose ball in a knock: what the other was doing. */
+void countChaseKnock(MatchStats& stats, const MatchPlayer& player,
+                     const MatchPlayer& other)
+{
+  const bool chasing = player.intent == PlayerIntent::CLAIM_LOOSE_BALL;
+  const bool otherChasing = other.intent == PlayerIntent::CLAIM_LOOSE_BALL;
+  if (!chasing && !otherChasing)
+  {
+    return;
+  }
+  std::size_t with = 0;
+  if (chasing && otherChasing)
+  {
+    with = player.isHomeTeam == other.isHomeTeam
+               ? PLAYER_INTENT_COUNT
+               : static_cast<std::size_t>(
+                     std::to_underlying(PlayerIntent::CLAIM_LOOSE_BALL));
+  }
+  else
+  {
+    with = static_cast<std::size_t>(
+        std::to_underlying(chasing ? other.intent : player.intent));
+  }
+  ++stats.collisionChaseKnocksWith[with];
+  if (chasing)
+  {
+    ++stats.collisionChaseKnocksOnChaser;
+  }
+}
+
+/** The breakdowns of one player's knock by another player. */
+void countKnockBreakdown(MatchStats& stats, const MatchPlayer& player,
+                         const MatchPlayer& other, std::size_t mine,
+                         std::size_t theirs, Vector2F before,
+                         Vector2F otherBefore)
+{
+  ++stats.collisionKnocksByIntent[static_cast<std::size_t>(
+      std::to_underlying(player.intent))];
+  ++stats.collisionKnocksByIntentPair
+        [static_cast<std::size_t>(std::to_underlying(player.intent))]
+        [static_cast<std::size_t>(std::to_underlying(other.intent))];
+  // Two players getting into position: why the way round did not stop it.
+  if (gettingIntoPosition(player) && gettingIntoPosition(other))
+  {
+    const std::size_t reason = positioningReason(player, other, mine, theirs);
+    ++stats.positioningKnocksByReason
+          [reason][player.isHomeTeam == other.isHomeTeam ? 0 : 1];
+    ++stats.positioningKnocksBySpeed[speedBand(length(before))]
+                                    [speedBand(length(otherBefore))];
+    ++stats.positioningKnocksByMotion[knockMotion(before, otherBefore)];
+  }
+  countChaseKnock(stats, player, other);
+}
+
+void countHit(MatchStats& stats, const std::array<Vector2F, 2>& jolts)
+{
+  ++stats.collisions;
+  const float hardest = std::max(length(jolts[0]), length(jolts[1]));
+  if (hardest >= 2.0F)
+  {
+    ++stats.collisionsJoltTwo;
+  }
+  if (hardest >= 4.0F)
+  {
+    ++stats.collisionsJoltFour;
+  }
+}
+
+/** Eases one overlapping pair apart. */
+void easePair(MatchPlayer& one, MatchPlayer& two, const Path& onePath,
+              const Path& twoPath, std::size_t first)
+{
+  const float inverseTotal = onePath.inverseMass + twoPath.inverseMass;
+  if (inverseTotal <= 0.0F)
+  {
+    return;
+  }
+  const Vector2F gap = two.position - one.position;
+  const float apart = length(gap);
+  const float overlap = MatchTuning::Body::DIAMETER_METRES - apart;
+  if (overlap <= 0.0F)
+  {
+    return;
+  }
+  Vector2F line{};
+  if (apart > EPSILON)
+  {
+    line = scaled(gap, 1.0F / apart);
+  }
+  else
+  {
+    line = Vector2F{.x = 0.0F, .y = first % 2 == 0 ? 1.0F : -1.0F};
+  }
+  const float easing =
+      MatchTuning::Collision::OVERLAP_EASING_PER_SECOND * overlap;
+  // Only what they lack of it: a pair already parting fast enough is left
+  // alone.
+  const float parting = dot(two.velocity, line) - dot(one.velocity, line);
+  const float needed = easing - parting;
+  if (needed <= 0.0F)
+  {
+    return;
+  }
+  one.velocity = add(
+      one.velocity, scaled(line, -needed * onePath.inverseMass / inverseTotal));
+  two.velocity = add(two.velocity,
+                     scaled(line, needed * twoPath.inverseMass / inverseTotal));
+}
+
+/** Bodies still overlapping (a pile-up, a player placed on another) are
+ * eased apart by a separating speed, shared by weight; never moved. */
+void easeOverlaps(const std::array<Path, MOST_COLLIDERS>& paths,
+                  const Colliders& colliders)
+{
+  for (std::size_t first = 0; first < colliders.count; ++first)
+  {
+    if (!paths[first].takesPart)
+    {
+      continue;
+    }
+    for (std::size_t second = first + 1; second < colliders.count; ++second)
+    {
+      if (!paths[second].takesPart ||
+          (colliders.onLine(first) && colliders.onLine(second)))
+      {
+        continue;
+      }
+      easePair(*colliders.bodies[first], *colliders.bodies[second],
+               paths[first], paths[second], first);
+    }
+  }
+}
+}  // namespace
+
 void MatchEngine::collidePlayers(float dt)
 {
   using C = MatchTuning::Collision;
@@ -285,213 +739,62 @@ void MatchEngine::collidePlayers(float dt)
                                bodyOf(false) == BodyId::BINTURONG;
       anyMomentum && dt > 0.0F)
   {
-    // Each body's straight line through the step, in metres: where it would
-    // be at time 0 (its anchor) and its velocity. A hit replaces both, so
-    // the line still gives where he is at any time in the step.
-    struct Path
+    const auto binturong = [this](bool homeTeam)
+    { return bodyOf(homeTeam) == BodyId::BINTURONG; };
+    const auto inDive = [this](const MatchPlayer& player)
+    { return keeperInDive(player); };
+
+    Colliders colliders;
+    colliders.playerCount = std::min(players.size(), stepStartPositions.size());
+    for (std::size_t index = 0; index < colliders.playerCount; ++index)
     {
-      Vector2F anchor{};
-      Vector2F velocity{};
-      /** 1 / his weight (kg); 0 for an immovable obstacle (a player parked
-       * off the pitch). */
-      float inverseMass = 0.0F;
-      bool takesPart = false;
-      bool hit = false;
-    };
-    const std::size_t playerCount =
-        std::min(players.size(), stepStartPositions.size());
-    // Then the touchline's bodies (touchline plan stage 2) a player could
-    // reach this step: their slots follow the players'.
-    constexpr std::size_t MOST = 64;
-    std::array<MatchPlayer*, MOST> colliders{};
-    std::array<std::size_t, MOST> touchlineIndex{};
-    for (std::size_t index = 0; index < playerCount; ++index)
-    {
-      colliders[index] = &players[index];
+      colliders.bodies[index] = &players[index];
     }
-    std::size_t count = playerCount;
-    for (std::size_t index = 0; index < touchlineBodies.size() && count < MOST;
-         ++index)
+    colliders.count = colliders.playerCount;
+    addTouchlineColliders(colliders, players, touchlineBodies, touchlinePeople,
+                          touchlineStepStart.size(), pitch, binturong);
+    std::array<Path, MOST_COLLIDERS> paths{};
+    for (std::size_t index = 0; index < colliders.count; ++index)
     {
-      const MatchPlayer& body = touchlineBodies[index];
-      // The officials collide with no one (user): they keep out of the way.
-      if (body.fallen || index >= touchlineStepStart.size() ||
-          deepInTunnel(body.position) ||
-          isOfficial(touchlinePeople[index].role))
-      {
-        continue;
-      }
-      bool near = false;
-      for (std::size_t slot = 0; slot < playerCount && !near; ++slot)
-      {
-        const MatchPlayer& player = players[slot];
-        near = active(player) &&
-               bodyOf(player.isHomeTeam) == BodyId::BINTURONG &&
-               !deepInTunnel(player.position) &&
-               length(player.position - body.position) <=
-                   MatchTuning::TouchlinePeople::COLLISION_RANGE_METRES;
-      }
-      if (!near)
-      {
-        continue;
-      }
-      colliders[count] = &touchlineBodies[index];
-      touchlineIndex[count] = index;
-      ++count;
+      const MatchPlayer& player = *colliders.bodies[index];
+      paths[index] =
+          colliders.onLine(index)
+              ? touchlinePath(
+                    player, touchlineStepStart[colliders.touchlineIndex[index]],
+                    dt)
+              : playerPath(player, stepStartPositions[index], pitch, dt,
+                           binturong, inDive);
     }
-    const auto onLine = [playerCount](std::size_t index)
-    { return index >= playerCount; };
-    std::array<Path, MOST> paths{};
-    for (std::size_t index = 0; index < count; ++index)
-    {
-      const MatchPlayer& player = *colliders[index];
-      Path& path = paths[index];
-      if (onLine(index))
-      {
-        // Someone round the touchline: a stand-in's weight, a sub's own.
-        const Vector2F start =
-            asVector(touchlineStepStart[touchlineIndex[index]]);
-        const Vector2F end = asVector(player.position);
-        path.takesPart = true;
-        path.anchor = start;
-        path.velocity =
-            scaled({.x = end.x - start.x, .y = end.y - start.y}, 1.0F / dt);
-        path.inverseMass =
-            1.0F /
-            ((player.player != nullptr)
-                 ? std::max(bodyMassKilograms(
-                                player.heightMetres,
-                                player.derivedStat(DerivedStat::STRENGTH)),
-                            1.0F)
-                 : MatchTuning::TouchlinePeople::STAND_IN_MASS_KILOGRAMS);
-        continue;
-      }
-      // A diving keeper is out of it (keepers in traffic: a later plan),
-      // and a fallen player: others hurdle him.
-      path.takesPart =
-          (player.player != nullptr) &&
-          bodyOf(player.isHomeTeam) == BodyId::BINTURONG && !player.fallen &&
-          !deepInTunnel(player.position) &&
-          !(player.onPitch && player.isGoalkeeper && keeperInDive(player));
-      if (!path.takesPart)
-      {
-        continue;
-      }
-      const Vector2F end = asVector(player.position);
-      if (!player.onPitch)
-      {
-        path.anchor = end;
-        continue;
-      }
-      const Vector2F start = asVector(stepStartPositions[index]);
-      path.velocity =
-          scaled({.x = end.x - start.x, .y = end.y - start.y}, 1.0F / dt);
-      path.anchor = start;
-      path.inverseMass =
-          1.0F /
-          std::max(bodyMassKilograms(player.heightMetres,
-                                     player.derivedStat(DerivedStat::STRENGTH)),
-                   1.0F);
-    }
-    const auto at = [&paths](std::size_t index, float time)
-    { return add(paths[index].anchor, scaled(paths[index].velocity, time)); };
 
     // The first contact in what is left of the step, again and again (a
     // player knocked on may meet a third), until the step is clear.
     float now = 0.0F;
     for (int contact = 0; contact < C::MAX_CONTACTS_PER_STEP; ++contact)
     {
-      std::optional<float> earliest;
-      std::size_t firstIndex = 0;
-      std::size_t secondIndex = 0;
-      for (std::size_t first = 0; first < count; ++first)
-      {
-        if (!paths[first].takesPart)
-        {
-          continue;
-        }
-        for (std::size_t second = first + 1; second < count; ++second)
-        {
-          if (!paths[second].takesPart)
-          {
-            continue;
-          }
-          if (paths[first].inverseMass == 0.0F &&
-              paths[second].inverseMass == 0.0F)
-          {
-            continue;
-          }
-          // Round the touchline, only players run into them.
-          if (onLine(first) && onLine(second))
-          {
-            continue;
-          }
-          const Vector2F gap{
-              .x = paths[second].anchor.x - paths[first].anchor.x,
-              .y = paths[second].anchor.y - paths[first].anchor.y};
-          const Vector2F closing{
-              .x = paths[second].velocity.x - paths[first].velocity.x,
-              .y = paths[second].velocity.y - paths[first].velocity.y};
-          const std::optional<float> time = contactTime(
-              gap, closing, now, dt, MatchTuning::Body::DIAMETER_METRES);
-          if (time && (!earliest || *time < *earliest))
-          {
-            earliest = time;
-            firstIndex = first;
-            secondIndex = second;
-          }
-        }
-      }
-      if (!earliest.has_value())
+      const Contact next = firstContact(paths, colliders, now, dt);
+      if (!next.time.has_value())
       {
         break;
       }
-      now = *earliest;
-
-      // The hit: along the line between their centres both leave at the
-      // same speed (momentum kept, by weight: no bounce); across it each
-      // keeps his own (they slide past).
-      Path& one = paths[firstIndex];
-      Path& two = paths[secondIndex];
-      const Vector2F oneAt = at(firstIndex, now);
-      const Vector2F twoAt = at(secondIndex, now);
-      Vector2F line{.x = twoAt.x - oneAt.x, .y = twoAt.y - oneAt.y};
-      const float apart = length(line);
-      if (apart > EPSILON)
-      {
-        line = scaled(line, 1.0F / apart);
-      }
-      else
-      {
-        line = Vector2F{.x = 0.0F, .y = firstIndex % 2 == 0 ? 1.0F : -1.0F};
-      }
-      const float oneAlong = dot(one.velocity, line);
-      const float twoAlong = dot(two.velocity, line);
-      const float common =
-          (oneAlong * two.inverseMass + twoAlong * one.inverseMass) /
-          (one.inverseMass + two.inverseMass);
-      const std::array<Vector2F, 2> jolts{scaled(line, common - oneAlong),
-                                          scaled(line, common - twoAlong)};
-      one.velocity = add(one.velocity, jolts[0]);
-      two.velocity = add(two.velocity, jolts[1]);
-      one.anchor = add(oneAt, scaled(one.velocity, -now));
-      two.anchor = add(twoAt, scaled(two.velocity, -now));
-      one.hit = one.inverseMass > 0.0F;
-      two.hit = two.inverseMass > 0.0F;
+      now = *next.time;
+      const Impact impact =
+          applyHit(paths[next.first], paths[next.second], next.first, now);
+      const Vector2F oneAt = impact.oneAt;
+      const Vector2F twoAt = impact.twoAt;
+      const std::array<Vector2F, 2>& jolts = impact.jolts;
 
       CollisionHit record;
       record.step = stepCounter;
       record.atSeconds = now;
       record.where = asPoint(scaled(add(oneAt, twoAt), 0.5F));
-      const std::array<std::size_t, 2> indices{firstIndex, secondIndex};
-      const bool bothPlayers = !onLine(firstIndex) && !onLine(secondIndex);
+      const std::array<std::size_t, 2> indices{next.first, next.second};
+      const bool bothPlayers =
+          !colliders.onLine(next.first) && !colliders.onLine(next.second);
       for (std::size_t side = 0; side < 2; ++side)
       {
-        MatchPlayer& player = *colliders[indices[side]];
+        MatchPlayer& player = *colliders.bodies[indices[side]];
         CollisionSide& entry = record.sides[side];
-        entry.player = (player.player != nullptr) ? player.player->getId() : 0;
-        entry.jolt = jolts[side];
-        entry.after = paths[indices[side]].velocity;
+        noteSide(entry, player, jolts[side], paths[indices[side]].velocity);
         if (paths[indices[side]].inverseMass == 0.0F)
         {
           continue;
@@ -517,134 +820,9 @@ void MatchEngine::collidePlayers(float dt)
               indices[side], indices[otherSide], before, otherBefore,
               scaled(add(oneAt, twoAt), 0.5F),
               getSimulatedSeconds() + static_cast<double>(now))];
-          ++stats.collisionKnocksByIntent[static_cast<std::size_t>(
-              player.intent)];
-          // A chase for a loose ball in it: what the other was doing.
-          const MatchPlayer& other = players[indices[otherSide]];
-          ++stats.collisionKnocksByIntentPair[static_cast<std::size_t>(
-              player.intent)][static_cast<std::size_t>(other.intent)];
-          // Two players getting into position: why the way round did not stop
-          // it.
-          if (const auto positioning =
-                  [](const MatchPlayer& man)
-              {
-                using enum PlayerIntent;
-                return man.intent == HOLD_SHAPE ||
-                       man.intent == OFFER_SUPPORT ||
-                       man.intent == RECOVER_SHAPE;
-              };
-              positioning(player) && positioning(other))
-          {
-            const std::size_t mine = indices[side];
-            const std::size_t theirs = indices[otherSide];
-            constexpr float AT_SPOT_METRES = 2.0F;
-            const auto atSpot = [this](const MatchPlayer& man)
-            {
-              return distance(man.position, man.tacticalTarget) <=
-                     AT_SPOT_METRES;
-            };
-            const bool givingWay =
-                player.givingWayTo == static_cast<std::int8_t>(theirs) ||
-                other.givingWayTo == static_cast<std::int8_t>(mine) ||
-                player.rightOfWayOver == static_cast<std::int8_t>(theirs) ||
-                other.rightOfWayOver == static_cast<std::int8_t>(mine);
-            std::size_t reason = 0;
-            if (atSpot(player) || atSpot(other))
-            {
-              reason = 0;
-            }
-            else if (givingWay)
-            {
-              reason = 5;
-            }
-            else if (player.wayRoundOf == static_cast<std::int8_t>(theirs) ||
-                     other.wayRoundOf == static_cast<std::int8_t>(mine))
-            {
-              reason = 1;
-            }
-            else if (player.wayRoundBlockedBy ==
-                         static_cast<std::int8_t>(theirs) ||
-                     other.wayRoundBlockedBy == static_cast<std::int8_t>(mine))
-            {
-              reason = 2;
-            }
-            else if (player.wayRoundOf >= 0 || other.wayRoundOf >= 0)
-            {
-              reason = 3;
-            }
-            else
-            {
-              reason = 4;
-            }
-            ++stats.positioningKnocksByReason
-                  [reason][player.isHomeTeam == other.isHomeTeam ? 0 : 1];
-            const auto band = [](float speed)
-            {
-              if (speed < 1.0F)
-              {
-                return 0U;
-              }
-              if (speed < 3.0F)
-              {
-                return 1U;
-              }
-              if (speed < 5.0F)
-              {
-                return 2U;
-              }
-              return 3U;
-            };
-            ++stats.positioningKnocksBySpeed[band(length(before))]
-                                            [band(length(otherBefore))];
-            const float speedA = length(before);
-            const float speedB = length(otherBefore);
-            const float cosine =
-                speedA > EPSILON && speedB > EPSILON
-                    ? dot(before, otherBefore) / (speedA * speedB)
-                    : 1.0F;
-            int motion = 0;
-            if (speedA < 0.5F || speedB < 0.5F)
-            {
-              motion = 0;
-            }
-            else if (cosine >= 0.7071F)
-            {
-              motion = 1;
-            }
-            else if (cosine > -0.7071F)
-            {
-              motion = 2;
-            }
-            else
-            {
-              motion = 3;
-            }
-            ++stats.positioningKnocksByMotion[motion];
-          }
-          const bool chasing = player.intent == PlayerIntent::CLAIM_LOOSE_BALL;
-          const bool otherChasing =
-              other.intent == PlayerIntent::CLAIM_LOOSE_BALL;
-          if (chasing || otherChasing)
-          {
-            std::size_t with = 0;
-            if (chasing && otherChasing)
-            {
-              with = player.isHomeTeam == other.isHomeTeam
-                         ? PLAYER_INTENT_COUNT
-                         : static_cast<std::size_t>(
-                               PlayerIntent::CLAIM_LOOSE_BALL);
-            }
-            else
-            {
-              with = static_cast<std::size_t>(chasing ? other.intent
-                                                      : player.intent);
-            }
-            ++stats.collisionChaseKnocksWith[with];
-            if (chasing)
-            {
-              ++stats.collisionChaseKnocksOnChaser;
-            }
-          }
+          countKnockBreakdown(stats, player, players[indices[otherSide]],
+                              indices[side], indices[otherSide], before,
+                              otherBefore);
         }
       }
       // Who ran into whom, and when: a re-hit is read against it.
@@ -656,87 +834,24 @@ void MatchEngine::collidePlayers(float dt)
             getSimulatedSeconds() + static_cast<double>(now);
       }
       lastCollisions.push_back(record);
-      ++stats.collisions;
-      const float hardest = std::max(length(jolts[0]), length(jolts[1]));
-      if (hardest >= 2.0F)
-      {
-        ++stats.collisionsJoltTwo;
-      }
-      if (hardest >= 4.0F)
-      {
-        ++stats.collisionsJoltFour;
-      }
+      countHit(stats, jolts);
     }
 
     // Wound forward to the end of the step: the hit players only (everyone
     // else's line ends where his body left him).
-    for (std::size_t index = 0; index < count; ++index)
+    for (std::size_t index = 0; index < colliders.count; ++index)
     {
       if (!paths[index].hit)
       {
         continue;
       }
-      MatchPlayer& player = *colliders[index];
-      const PitchPoint end = asPoint(at(index, dt));
+      MatchPlayer& player = *colliders.bodies[index];
+      const PitchPoint end = asPoint(pointOnLine(paths[index], dt));
       player.position = moveBody(player.position, end);
       player.velocity = paths[index].velocity;
     }
 
-    // Bodies still overlapping (a pile-up, a player placed on another) are
-    // eased apart by a separating speed, shared by weight; never moved.
-    for (std::size_t first = 0; first < count; ++first)
-    {
-      if (!paths[first].takesPart)
-      {
-        continue;
-      }
-      for (std::size_t second = first + 1; second < count; ++second)
-      {
-        if (!paths[second].takesPart || (onLine(first) && onLine(second)))
-        {
-          continue;
-        }
-        const float inverseTotal =
-            paths[first].inverseMass + paths[second].inverseMass;
-        if (inverseTotal <= 0.0F)
-        {
-          continue;
-        }
-        MatchPlayer& one = *colliders[first];
-        MatchPlayer& two = *colliders[second];
-        const Vector2F gap = two.position - one.position;
-        const float apart = length(gap);
-        const float overlap = MatchTuning::Body::DIAMETER_METRES - apart;
-        if (overlap <= 0.0F)
-        {
-          continue;
-        }
-        Vector2F line{};
-        if (apart > EPSILON)
-        {
-          line = scaled(gap, 1.0F / apart);
-        }
-        else
-        {
-          line = Vector2F{.x = 0.0F, .y = first % 2 == 0 ? 1.0F : -1.0F};
-        }
-        const float easing = C::OVERLAP_EASING_PER_SECOND * overlap;
-        // Only what they lack of it: a pair already parting fast enough is
-        // left alone.
-        const float parting = dot(two.velocity, line) - dot(one.velocity, line);
-        const float needed = easing - parting;
-        if (needed <= 0.0F)
-        {
-          continue;
-        }
-        one.velocity = add(
-            one.velocity,
-            scaled(line, -needed * paths[first].inverseMass / inverseTotal));
-        two.velocity = add(
-            two.velocity,
-            scaled(line, needed * paths[second].inverseMass / inverseTotal));
-      }
-    }
+    easeOverlaps(paths, colliders);
   }
   separatePlayers();
 }

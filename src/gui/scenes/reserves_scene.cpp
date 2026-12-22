@@ -86,6 +86,130 @@ std::string range(float low, float high)
   const auto hi = static_cast<int>(std::lround(high));
   return lo == hi ? std::to_string(lo) : std::format("{}-{}", lo, hi);
 }
+
+template <class Lines>
+void standingsTable(const Lines& table)
+{
+  const Theme::Palette& palette = Theme::palette();
+  std::array<UI::Column, TABLE_COLUMNS.size()> localized{};
+  for (std::size_t i = 0; i < TABLE_COLUMNS.size(); ++i)
+  {
+    localized[i] = TABLE_COLUMNS[i];
+    localized[i].label = LOC(TABLE_COLUMNS[i].label);
+  }
+  const std::span<const UI::Column> columns(localized);
+  const UI::ColumnMask mask =
+      UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
+  if (!UI::beginResponsiveTable(
+          "u21_table", columns, mask,
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
+    return;
+  for (const auto& line : table)
+  {
+    ImGui::TableNextRow();
+    const ImVec4 color = line.own ? palette.text : palette.muted;
+    if (UI::cell(mask, 0)) ImGui::TextColored(color, "%d", line.position);
+    if (UI::cell(mask, 1))
+      UI::textFitted(line.club, ImGui::GetContentRegionAvail().x, color);
+    if (UI::cell(mask, 2)) ImGui::TextColored(color, "%s", line.record.c_str());
+    if (UI::cell(mask, 3)) ImGui::TextColored(color, "%s", line.goals.c_str());
+    if (UI::cell(mask, 4)) ImGui::TextColored(color, "%d", line.points);
+  }
+  ImGui::EndTable();
+}
+
+/** The selectable name cell; clicking the row opens or closes its detail. */
+template <class Row>
+void nameCell(GUIView* gui, const Row& row, bool is_selected,
+              PlayerID& selected)
+{
+  const auto& view = row.view;
+  const float x = ImGui::GetCursorPosX();
+  if (ImGui::Selectable("##row", is_selected,
+                        ImGuiSelectableFlags_SpanAllColumns |
+                            ImGuiSelectableFlags_AllowOverlap))
+    selected = is_selected ? 0 : view.id;
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", LOC("YOUTH_ROW_HINT"));
+  ImGui::SameLine();
+  ImGui::SetCursorPosX(x);
+  if (UI::link(view.name.c_str(), "name")) Navigation::openPlayer(gui, view.id);
+}
+
+template <class Row>
+void ageCell(const Row& row)
+{
+  if (!row.overage)
+  {
+    ImGui::Text("%d", row.view.age);
+    return;
+  }
+  ImGui::TextColored(Theme::palette().warning, "%d", row.view.age);
+  if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", LOC("U21_OVERAGE_HINT"));
+}
+
+/** Every cell but the name. */
+template <class Row>
+void infoCell(Cell cell, const Row& row)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const auto& view = row.view;
+  using enum Cell;
+  switch (cell)
+  {
+    case NAME:
+      break;
+    case POS:
+      ImGui::TextColored(palette.muted, "%s", row.role.c_str());
+      break;
+    case AGE:
+      ageCell(row);
+      break;
+    case ABILITY:
+      ImGui::TextUnformatted(row.ability.c_str());
+      break;
+    case POTENTIAL:
+      ImGui::TextColored(Theme::ratingColor(static_cast<double>(
+                             0.5f * (view.estimate.potential_low +
+                                     view.estimate.potential_high))),
+                         "%s", row.potential.c_str());
+      break;
+    case CONTRACT:
+      ImGui::TextColored(
+          view.contract_years <= 1 ? palette.warning : palette.text, "%s",
+          row.contract.c_str());
+      break;
+    case APPS:
+      ImGui::Text("%d", view.appearances);
+      break;
+    case RATING:
+      ImGui::TextUnformatted(row.rating.c_str());
+      break;
+    case ORIGIN:
+      UI::textFitted(row.origin, ImGui::GetContentRegionAvail().x,
+                     palette.muted);
+      break;
+  }
+}
+
+template <class Row, std::size_t N>
+void playerRow(GUIView* gui, const Row& row, const std::array<Cell, N>& cells,
+               std::size_t count, UI::ColumnMask mask, PlayerID& selected)
+{
+  ImGui::PushID(static_cast<int>(row.view.id));
+  ImGui::TableNextRow(ImGuiTableRowFlags_None,
+                      UI::buttonHeight(UI::ButtonSize::COMPACT));
+  const bool is_selected = selected == row.view.id;
+  for (std::size_t column = 0; column < count; ++column)
+  {
+    if (!UI::cell(mask, static_cast<int>(column))) continue;
+    if (cells[column] == Cell::NAME)
+      nameCell(gui, row, is_selected, selected);
+    else
+      infoCell(cells[column], row);
+  }
+  ImGui::PopID();
+}
 }  // namespace
 
 ReservesScene::ReservesScene(GUIView* parent) : ManagementScene(parent) {}
@@ -307,43 +431,11 @@ void ReservesScene::renderLeague()
       twoColumns ? std::floor((available - gap) * 0.38f) : available;
   const float left = twoColumns ? available - gap - right : available;
 
-  const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("u21_table_card", league_title.c_str(), left);
   if (table.empty())
-  {
     UI::emptyState(LOC("U21_TABLE_EMPTY_TITLE"), LOC("U21_TABLE_EMPTY_BODY"));
-  }
   else
-  {
-    std::array<UI::Column, TABLE_COLUMNS.size()> localized{};
-    for (std::size_t i = 0; i < TABLE_COLUMNS.size(); ++i)
-    {
-      localized[i] = TABLE_COLUMNS[i];
-      localized[i].label = LOC(TABLE_COLUMNS[i].label);
-    }
-    const std::span<const UI::Column> columns(localized);
-    const UI::ColumnMask mask =
-        UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
-    if (UI::beginResponsiveTable(
-            "u21_table", columns, mask,
-            ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
-    {
-      for (const TableLine& line : table)
-      {
-        ImGui::TableNextRow();
-        const ImVec4 color = line.own ? palette.text : palette.muted;
-        if (UI::cell(mask, 0)) ImGui::TextColored(color, "%d", line.position);
-        if (UI::cell(mask, 1))
-          UI::textFitted(line.club, ImGui::GetContentRegionAvail().x, color);
-        if (UI::cell(mask, 2))
-          ImGui::TextColored(color, "%s", line.record.c_str());
-        if (UI::cell(mask, 3))
-          ImGui::TextColored(color, "%s", line.goals.c_str());
-        if (UI::cell(mask, 4)) ImGui::TextColored(color, "%d", line.points);
-      }
-      ImGui::EndTable();
-    }
-  }
+    standingsTable(table);
   UI::endCard();
   if (twoColumns) ImGui::SameLine();
   ImGui::BeginGroup();
@@ -390,7 +482,6 @@ void ReservesScene::renderQuotaCard(float width) const
 void ReservesScene::renderTable(const char* id, const std::vector<Row>& rows,
                                 ListKind kind)
 {
-  const Theme::Palette& palette = Theme::palette();
   const bool squad = kind == ListKind::SQUAD;
   std::array<UI::Column, SQUAD_COLUMNS.size()> localized{};
   std::array<Cell, SQUAD_COLUMNS.size()> cells{};
@@ -423,74 +514,8 @@ void ReservesScene::renderTable(const char* id, const std::vector<Row>& rows,
     while (index < rows.size() && opened == nullptr)
     {
       const Row& row = rows[index++];
-      const GameController::YouthPlayerView& view = row.view;
-      ImGui::PushID(static_cast<int>(view.id));
-      ImGui::TableNextRow(ImGuiTableRowFlags_None,
-                          UI::buttonHeight(UI::ButtonSize::COMPACT));
-      const bool isSelected = selected == view.id;
-      for (std::size_t column = 0; column < count; ++column)
-      {
-        if (!UI::cell(mask, static_cast<int>(column))) continue;
-        switch (cells[column])
-        {
-          case Cell::NAME:
-          {
-            const float x = ImGui::GetCursorPosX();
-            if (ImGui::Selectable("##row", isSelected,
-                                  ImGuiSelectableFlags_SpanAllColumns |
-                                      ImGuiSelectableFlags_AllowOverlap))
-              selected = isSelected ? 0 : view.id;
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-              ImGui::SetTooltip("%s", LOC("YOUTH_ROW_HINT"));
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(x);
-            if (UI::link(view.name.c_str(), "name"))
-              Navigation::openPlayer(guiView, view.id);
-            break;
-          }
-          case Cell::POS:
-            ImGui::TextColored(palette.muted, "%s", row.role.c_str());
-            break;
-          case Cell::AGE:
-            if (row.overage)
-            {
-              ImGui::TextColored(palette.warning, "%d", view.age);
-              if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s", LOC("U21_OVERAGE_HINT"));
-            }
-            else
-            {
-              ImGui::Text("%d", view.age);
-            }
-            break;
-          case Cell::ABILITY:
-            ImGui::TextUnformatted(row.ability.c_str());
-            break;
-          case Cell::POTENTIAL:
-            ImGui::TextColored(Theme::ratingColor(static_cast<double>(
-                                   0.5f * (view.estimate.potential_low +
-                                           view.estimate.potential_high))),
-                               "%s", row.potential.c_str());
-            break;
-          case Cell::CONTRACT:
-            ImGui::TextColored(
-                view.contract_years <= 1 ? palette.warning : palette.text, "%s",
-                row.contract.c_str());
-            break;
-          case Cell::APPS:
-            ImGui::Text("%d", view.appearances);
-            break;
-          case Cell::RATING:
-            ImGui::TextUnformatted(row.rating.c_str());
-            break;
-          case Cell::ORIGIN:
-            UI::textFitted(row.origin, ImGui::GetContentRegionAvail().x,
-                           palette.muted);
-            break;
-        }
-      }
-      ImGui::PopID();
-      if (selected == view.id) opened = &row;
+      playerRow(guiView, row, cells, count, mask, selected);
+      if (selected == row.view.id) opened = &row;
     }
     ImGui::EndTable();
     if (opened != nullptr) renderDetail(*opened, kind);

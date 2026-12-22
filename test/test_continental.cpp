@@ -173,8 +173,7 @@ void playUntil(Calendar& calendar, ContinentalCompetitions& continental,
 TEST(ContinentalTest, StageCodesRoundTrip)
 {
   using enum Round;
-  for (const Round round : {Playoff, RoundOf16,
-                            QuarterFinal, SemiFinal})
+  for (const Round round : {Playoff, RoundOf16, QuarterFinal, SemiFinal})
   {
     for (uint8_t leg = 1; leg <= 2; ++leg)
     {
@@ -184,8 +183,7 @@ TEST(ContinentalTest, StageCodesRoundTrip)
       EXPECT_EQ(Continental::legOf(stage), leg);
     }
   }
-  EXPECT_EQ(Continental::roundOf(Continental::stageCode(Final, 1)),
-            Final);
+  EXPECT_EQ(Continental::roundOf(Continental::stageCode(Final, 1)), Final);
   for (uint8_t matchday = 1; matchday <= 8; ++matchday)
     EXPECT_EQ(Continental::roundOf(matchday), LeaguePhase);
 }

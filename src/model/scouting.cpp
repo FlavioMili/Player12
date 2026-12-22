@@ -109,8 +109,8 @@ ScoutingTeamPrior buildTeamPrior(const GameData& gamedata, TeamID team_id)
   const auto& names = gamedata.getStatsConfig().possible_stats;
   GroupSums sums;
   GroupCounts counts;
-  std::vector<double> all_sums(names.size(), 0.0);
-  std::vector<int> all_counts(names.size(), 0);
+  std::vector all_sums(names.size(), 0.0);
+  std::vector all_counts(names.size(), 0);
   for (std::size_t group = 0; group < sums.size(); ++group)
   {
     sums[group].assign(names.size(), 0.0);

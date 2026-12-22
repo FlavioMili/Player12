@@ -106,6 +106,146 @@ constexpr std::array<ColumnSpec, 6> DEVELOPMENT_COLUMNS = {{
     {Cell::GROWTH, {"YOUTH_COL_GROWTH", 72.0f, 0}},
 }};
 
+// Every column but the name, which also drives the row selection.
+template <typename RowT>
+void valueCell(Cell kind, const RowT& row, const Theme::Palette& palette)
+{
+  const auto& view = row.view;
+  using enum Cell;
+  switch (kind)
+  {
+    case NAME:
+      break;
+    case POS:
+      ImGui::TextColored(palette.muted, "%s", row.role.c_str());
+      break;
+    case AGE:
+      ImGui::Text("%d", view.age);
+      break;
+    case ABILITY:
+      ImGui::TextUnformatted(row.ability.c_str());
+      break;
+    case POTENTIAL:
+      ImGui::TextColored(Theme::ratingColor(static_cast<double>(
+                             0.5f * (view.estimate.potential_low +
+                                     view.estimate.potential_high))),
+                         "%s", row.potential.c_str());
+      break;
+    case CONTRACT:
+      ImGui::TextColored(
+          view.contract_years <= 1 ? palette.warning : palette.text, "%s",
+          row.contract.c_str());
+      break;
+    case APPS:
+      ImGui::Text("%d", view.appearances);
+      break;
+    case RATING:
+      ImGui::TextUnformatted(row.rating.c_str());
+      break;
+    case PERSONALITY:
+      UI::textFitted(LOC(view.personality_key),
+                     ImGui::GetContentRegionAvail().x, palette.muted);
+      break;
+    case HOMEGROWN:
+      if (view.homegrown)
+      {
+        UI::badge(LOC("YOUTH_HOMEGROWN_BADGE"), palette.info);
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("%s", LOC("YOUTH_HOMEGROWN_HINT"));
+      }
+      break;
+    case NATION:
+      UI::textFitted(row.nationality, ImGui::GetContentRegionAvail().x,
+                     palette.muted);
+      break;
+    case HEIGHT:
+      ImGui::TextUnformatted(row.height.c_str());
+      break;
+    case GROWTH:
+    {
+      ImVec4 growthColor = palette.muted;
+      if (row.growth > 0.05f)
+        growthColor = palette.positive;
+      else if (row.growth < -0.05f)
+        growthColor = palette.negative;
+      ImGui::TextColored(growthColor, "%s", row.growth_text.c_str());
+      break;
+    }
+  }
+}
+
+// The row selects (details or chart); the name opens the profile. Returns
+// true when the name was clicked.
+template <typename OnSelect>
+bool nameCell(const char* name, bool isSelected, bool development,
+              const OnSelect& onSelect)
+{
+  const float x = ImGui::GetCursorPosX();
+  if (ImGui::Selectable("##row", isSelected,
+                        ImGuiSelectableFlags_SpanAllColumns |
+                            ImGuiSelectableFlags_AllowOverlap))
+    onSelect();
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip(
+        "%s", LOC(development ? "YOUTH_ROW_CHART_HINT" : "YOUTH_ROW_HINT"));
+  ImGui::SameLine();
+  ImGui::SetCursorPosX(x);
+  return UI::link(name, "name");
+}
+
+// Development rows with the largest growth, biggest first.
+template <typename RowT>
+std::vector<const RowT*> biggestImprovers(const std::vector<RowT>& rows)
+{
+  std::vector<const RowT*> ranked;
+  for (const RowT& row : rows)
+  {
+    if (row.view.progress.size() >= 2 && row.growth > 0.05f)
+      ranked.push_back(&row);
+  }
+  std::ranges::sort(ranked, [](const RowT* a, const RowT* b)
+                    { return a->growth > b->growth; });
+  if (ranked.size() > IMPROVERS) ranked.resize(IMPROVERS);
+  return ranked;
+}
+
+std::string previewText(const GameController::AcademyOverview& overview)
+{
+  const std::string head_name = overview.head.id != 0
+                                    ? overview.head.name
+                                    : std::string(LOC("YOUTH_ACADEMY_STAFF"));
+  if (!overview.preview_ready)
+    return formatLocalized("YOUTH_PREVIEW_PENDING",
+                           {head_name, Format::date(overview.preview_date)});
+  std::string positions = RoleUtils::shortName(overview.preview.standout[0]);
+  if (overview.preview.standout[1] != PlayerRole::UNKNOWN)
+    positions.append(", ").append(
+        RoleUtils::shortName(overview.preview.standout[1]));
+  return formatLocalized(
+      "YOUTH_PREVIEW_LINE",
+      {head_name, positions, LOC(overview.preview.personality_key),
+       std::to_string(overview.preview.size)});
+}
+
+UI::Outcome outcomeOf(int goals_for, int goals_against)
+{
+  if (goals_for > goals_against) return UI::Outcome::WIN;
+  if (goals_for == goals_against) return UI::Outcome::DRAW;
+  return UI::Outcome::LOSS;
+}
+
+// Explains why a scholar has no professional offer yet.
+void proAgeHint(const GameController::YouthPlayerView& view, float width,
+                float pad, const Theme::Palette& palette)
+{
+  if (view.offer != YouthContract::None ||
+      view.contract != YouthContract::Scholarship)
+    return;
+  ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width - 2.0f * pad);
+  ImGui::TextColored(palette.faint, "%s", LOC("YOUTH_PRO_AGE_HINT"));
+  ImGui::PopTextWrapPos();
+}
+
 std::span<const ColumnSpec> columnsFor(int kind)
 {
   switch (kind)
@@ -149,6 +289,22 @@ ImVec4 qualityColor(IntakeQuality quality)
 GameDateValue dateOfDay(const GameDateValue& today, std::int32_t ordinal)
 {
   return SeasonCalendar::addDays(today, ordinal - dayOrdinal(today));
+}
+
+// Progress bar and completion date of a running academy project.
+template <typename LineT>
+void showRunningProject(LineT& line, const GameDateValue& date)
+{
+  if (line.quote.running_done_day <= 0) return;
+  const std::int32_t today = dayOrdinal(date);
+  const auto total = static_cast<float>(
+      std::max(1, line.quote.running_done_day - line.quote.running_start_day));
+  line.progress = std::clamp(
+      static_cast<float>(today - line.quote.running_start_day) / total, 0.0f,
+      1.0f);
+  line.ready = formatLocalized(
+      "YOUTH_PROJECT_READY",
+      {Format::date(dateOfDay(date, line.quote.running_done_day))});
 }
 }  // namespace
 
@@ -235,15 +391,7 @@ void YouthScene::refresh()
         development_rows.empty() ? 0 : development_rows.front().view.id;
 
   // Biggest improvers since their first monthly snapshot.
-  std::vector<const Row*> ranked;
-  for (const Row& row : development_rows)
-  {
-    if (row.view.progress.size() >= 2 && row.growth > 0.05f)
-      ranked.push_back(&row);
-  }
-  std::ranges::sort(
-      ranked, [](const Row* a, const Row* b) { return a->growth > b->growth; });
-  if (ranked.size() > IMPROVERS) ranked.resize(IMPROVERS);
+  const std::vector<const Row*> ranked = biggestImprovers(development_rows);
   improver_values.reserve(ranked.size());
   for (const Row* row : ranked) improver_values.push_back(row->growth_text);
   const Theme::Palette& palette = Theme::palette();
@@ -268,26 +416,7 @@ void YouthScene::refresh()
                                   {std::to_string(overview.candidates),
                                    Format::date(overview.decision_deadline),
                                    std::to_string(std::max(0, days_left))});
-  const std::string head_name = overview.head.id != 0
-                                    ? overview.head.name
-                                    : std::string(LOC("YOUTH_ACADEMY_STAFF"));
-  if (overview.preview_ready)
-  {
-    std::string positions = RoleUtils::shortName(overview.preview.standout[0]);
-    if (overview.preview.standout[1] != PlayerRole::UNKNOWN)
-      positions.append(", ").append(
-          RoleUtils::shortName(overview.preview.standout[1]));
-    preview_line = formatLocalized(
-        "YOUTH_PREVIEW_LINE",
-        {head_name, positions, LOC(overview.preview.personality_key),
-         std::to_string(overview.preview.size)});
-  }
-  else
-  {
-    preview_line =
-        formatLocalized("YOUTH_PREVIEW_PENDING",
-                        {head_name, Format::date(overview.preview_date)});
-  }
+  preview_line = previewText(overview);
   squad_title =
       formatLocalized("YOUTH_CARD_SQUAD", {std::to_string(squad_rows.size())});
   // The first visit during the decision window opens on the trialists.
@@ -323,12 +452,7 @@ void YouthScene::refresh()
         "{} ({})", opponent ? opponent->get().getName() : std::string("?"),
         LOC(result.home ? "YOUTH_HOME" : "YOUTH_AWAY"));
     line.score = std::format("{}-{}", result.goals_for, result.goals_against);
-    if (result.goals_for > result.goals_against)
-      line.outcome = UI::Outcome::WIN;
-    else if (result.goals_for == result.goals_against)
-      line.outcome = UI::Outcome::DRAW;
-    else
-      line.outcome = UI::Outcome::LOSS;
+    line.outcome = outcomeOf(result.goals_for, result.goals_against);
     form.push_back(line.outcome);
     results.push_back(std::move(line));
   }
@@ -347,18 +471,7 @@ void YouthScene::refresh()
     line.target = std::to_string(line.quote.target);
     line.ready.clear();
     line.progress = 0.0f;
-    if (line.quote.running_done_day > 0)
-    {
-      const std::int32_t today = dayOrdinal(cached_date);
-      const auto total = static_cast<float>(std::max(
-          1, line.quote.running_done_day - line.quote.running_start_day));
-      line.progress = std::clamp(
-          static_cast<float>(today - line.quote.running_start_day) / total,
-          0.0f, 1.0f);
-      line.ready = formatLocalized(
-          "YOUTH_PROJECT_READY",
-          {Format::date(dateOfDay(cached_date, line.quote.running_done_day))});
-    }
+    showRunningProject(line, cached_date);
   }
 }
 
@@ -650,7 +763,26 @@ void YouthScene::renderTable(const char* id, const std::vector<Row>& rows,
   // there and continues with the same id (shared column widths).
   UI::TableHeader header = UI::TableHeader::STATIC;
   std::size_t first = 0;
-  using enum Cell;
+  const auto select = [this, development](PlayerID player, bool isSelected)
+  {
+    if (development)
+      chart_player = player;
+    else
+      selected = isSelected ? 0 : player;
+  };
+  const auto drawCell = [this, &palette, &select, development](
+                            Cell cell, const Row& row, bool isSelected)
+  {
+    if (cell != Cell::NAME)
+    {
+      valueCell(cell, row, palette);
+      return;
+    }
+    const PlayerID player = row.view.id;
+    if (nameCell(row.view.name.c_str(), isSelected, development,
+                 [&select, player, isSelected] { select(player, isSelected); }))
+      Navigation::openPlayer(guiView, player);
+  };
   while (first < rows.size())
   {
     if (!UI::beginResponsiveTable("rows", columns, mask, flags, header)) break;
@@ -669,86 +801,7 @@ void YouthScene::renderTable(const char* id, const std::vector<Row>& rows,
       for (std::size_t column = 0; column < specs.size(); ++column)
       {
         if (!UI::cell(mask, static_cast<int>(column))) continue;
-        switch (specs[column].cell)
-        {
-          case NAME:
-          {
-            // The row selects (details or chart); the name opens the profile.
-            const float x = ImGui::GetCursorPosX();
-            if (ImGui::Selectable("##row", isSelected,
-                                  ImGuiSelectableFlags_SpanAllColumns |
-                                      ImGuiSelectableFlags_AllowOverlap))
-            {
-              if (development)
-                chart_player = view.id;
-              else
-                selected = isSelected ? 0 : view.id;
-            }
-            if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-              ImGui::SetTooltip("%s", LOC(development ? "YOUTH_ROW_CHART_HINT"
-                                                      : "YOUTH_ROW_HINT"));
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(x);
-            if (UI::link(view.name.c_str(), "name"))
-              Navigation::openPlayer(guiView, view.id);
-            break;
-          }
-          case POS:
-            ImGui::TextColored(palette.muted, "%s", row.role.c_str());
-            break;
-          case AGE:
-            ImGui::Text("%d", view.age);
-            break;
-          case ABILITY:
-            ImGui::TextUnformatted(row.ability.c_str());
-            break;
-          case POTENTIAL:
-            ImGui::TextColored(Theme::ratingColor(static_cast<double>(
-                                   0.5f * (view.estimate.potential_low +
-                                           view.estimate.potential_high))),
-                               "%s", row.potential.c_str());
-            break;
-          case CONTRACT:
-            ImGui::TextColored(
-                view.contract_years <= 1 ? palette.warning : palette.text, "%s",
-                row.contract.c_str());
-            break;
-          case APPS:
-            ImGui::Text("%d", view.appearances);
-            break;
-          case RATING:
-            ImGui::TextUnformatted(row.rating.c_str());
-            break;
-          case PERSONALITY:
-            UI::textFitted(LOC(view.personality_key),
-                           ImGui::GetContentRegionAvail().x, palette.muted);
-            break;
-          case HOMEGROWN:
-            if (view.homegrown)
-            {
-              UI::badge(LOC("YOUTH_HOMEGROWN_BADGE"), palette.info);
-              if (ImGui::IsItemHovered())
-                ImGui::SetTooltip("%s", LOC("YOUTH_HOMEGROWN_HINT"));
-            }
-            break;
-          case NATION:
-            UI::textFitted(row.nationality, ImGui::GetContentRegionAvail().x,
-                           palette.muted);
-            break;
-          case HEIGHT:
-            ImGui::TextUnformatted(row.height.c_str());
-            break;
-          case GROWTH:
-          {
-            ImVec4 growthColor = palette.muted;
-            if (row.growth > 0.05f)
-              growthColor = palette.positive;
-            else if (row.growth < -0.05f)
-              growthColor = palette.negative;
-            ImGui::TextColored(growthColor, "%s", row.growth_text.c_str());
-            break;
-          }
-        }
+        drawCell(specs[column].cell, row, isSelected);
       }
       ImGui::PopID();
       if (!development && selected == view.id) opened = &row;
@@ -825,13 +878,7 @@ void YouthScene::renderDetail(const Row& row, ListKind kind)
              Format::money(guiView->getController().getReleaseCost(view.id))});
         confirm_requested = true;
       }
-      if (view.offer == YouthContract::None &&
-          view.contract == YouthContract::Scholarship)
-      {
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + width - 2.0f * pad);
-        ImGui::TextColored(palette.faint, "%s", LOC("YOUTH_PRO_AGE_HINT"));
-        ImGui::PopTextWrapPos();
-      }
+      proAgeHint(view, width, pad, palette);
       break;
     }
     case ListKind::ELIGIBLE:

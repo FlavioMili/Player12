@@ -638,6 +638,75 @@ void refreshMarket(GameData& gamedata, std::int32_t ordinal)
   completeProfiles(gamedata);
 }
 
+namespace
+{
+/** A season passes: retirement, renewal or release of one member. */
+void ageStaffMember(StaffRoster& roster, StaffID id, TeamID managed_team_id,
+                    WorldRng& rng, std::vector<std::string>& departed)
+{
+  StaffMember& member = *roster.find(id);
+  member.age = static_cast<std::uint8_t>(std::min(99, member.age + 1));
+  if (member.age >= RETIREMENT_AGE && rng.chance(0.5))
+  {
+    if (member.team_id == managed_team_id) departed.push_back(member.name());
+    roster.remove(id);
+    return;
+  }
+  if (member.team_id == FREE_AGENTS_TEAM_ID || member.contract_years == 0)
+    return;
+  if (--member.contract_years > 0) return;
+  if (member.team_id == managed_team_id)
+  {
+    departed.push_back(member.name());
+  }
+  else if (rng.chance(0.8))
+  {
+    member.contract_years = static_cast<std::uint8_t>(rng.uniformInt(2, 4));
+    member.wage = roundWage(static_cast<double>(member.wage) * 1.05);
+    return;
+  }
+  member.team_id = FREE_AGENTS_TEAM_ID;
+  member.wage = marketWage(member);
+  member.resetPost();
+}
+
+/** First market candidate of the role within the club's reach, or null. */
+StaffMember* affordableCandidate(StaffRoster& roster, std::size_t role,
+                                 float ceiling)
+{
+  for (const StaffMember* candidate : roster.market())
+  {
+    if (index(candidate->role) != role ||
+        static_cast<float>(rating(*candidate)) > ceiling)
+      continue;
+    return roster.find(candidate->id);
+  }
+  return nullptr;
+}
+
+void refillDepartment(StaffRoster& roster, TeamID team_id,
+                      std::uint8_t reputation, WorldRng& rng)
+{
+  const auto counts = roleCounts(reputation);
+  const float ceiling = clubLevel(reputation) + 10.0f;
+  for (std::size_t role = 0; role < STAFF_ROLE_COUNT; ++role)
+  {
+    std::size_t have = roster.roleCount(team_id, static_cast<StaffRole>(role));
+    while (have < counts[role])
+    {
+      StaffMember* pick = affordableCandidate(roster, role, ceiling);
+      if (!pick) break;
+      pick->team_id = team_id;
+      pick->wage = marketWage(*pick);
+      pick->contract_years = static_cast<std::uint8_t>(rng.uniformInt(2, 3));
+      pick->resetPost();
+      roster.invalidate();
+      ++have;
+    }
+  }
+}
+}  // namespace
+
 std::vector<std::string> seasonEnd(GameData& gamedata, TeamID managed_team_id,
                                    std::uint16_t year)
 {
@@ -646,32 +715,7 @@ std::vector<std::string> seasonEnd(GameData& gamedata, TeamID managed_team_id,
                                   year, SEASON_KEY_B);
   std::vector<std::string> departed;
   for (const StaffID id : sortedStaffIds(roster))
-  {
-    StaffMember& member = *roster.find(id);
-    member.age = static_cast<std::uint8_t>(std::min(99, member.age + 1));
-    if (member.age >= RETIREMENT_AGE && rng.chance(0.5))
-    {
-      if (member.team_id == managed_team_id) departed.push_back(member.name());
-      roster.remove(id);
-      continue;
-    }
-    if (member.team_id == FREE_AGENTS_TEAM_ID || member.contract_years == 0)
-      continue;
-    if (--member.contract_years > 0) continue;
-    if (member.team_id == managed_team_id)
-    {
-      departed.push_back(member.name());
-    }
-    else if (rng.chance(0.8))
-    {
-      member.contract_years = static_cast<std::uint8_t>(rng.uniformInt(2, 4));
-      member.wage = roundWage(static_cast<double>(member.wage) * 1.05);
-      continue;
-    }
-    member.team_id = FREE_AGENTS_TEAM_ID;
-    member.wage = marketWage(member);
-    member.resetPost();
-  }
+    ageStaffMember(roster, id, managed_team_id, rng, departed);
 
   // AI clubs refill their departments with the best affordable candidates.
   for (const TeamID team_id : sortedClubIds(gamedata))
@@ -679,32 +723,7 @@ std::vector<std::string> seasonEnd(GameData& gamedata, TeamID managed_team_id,
     if (team_id == managed_team_id) continue;
     const std::uint8_t reputation =
         gamedata.getTeam(team_id)->get().getReputation();
-    const auto counts = roleCounts(reputation);
-    const float ceiling = clubLevel(reputation) + 10.0f;
-    for (std::size_t role = 0; role < STAFF_ROLE_COUNT; ++role)
-    {
-      std::size_t have =
-          roster.roleCount(team_id, static_cast<StaffRole>(role));
-      while (have < counts[role])
-      {
-        StaffMember* pick = nullptr;
-        for (const StaffMember* candidate : roster.market())
-        {
-          if (index(candidate->role) != role ||
-              static_cast<float>(rating(*candidate)) > ceiling)
-            continue;
-          pick = roster.find(candidate->id);
-          break;
-        }
-        if (!pick) break;
-        pick->team_id = team_id;
-        pick->wage = marketWage(*pick);
-        pick->contract_years = static_cast<std::uint8_t>(rng.uniformInt(2, 3));
-        pick->resetPost();
-        roster.invalidate();
-        ++have;
-      }
-    }
+    refillDepartment(roster, team_id, reputation, rng);
   }
   fillMarket(roster, rng);
   completeProfiles(gamedata);
