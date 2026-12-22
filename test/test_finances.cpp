@@ -320,7 +320,14 @@ TEST_F(FinanceWorldTest, LedgersReconcileThroughMonthsOfPlayAndReload)
     EXPECT_LT(categoryTotal(finances, FinanceCategory::Wages), 0);
     EXPECT_GT(categoryTotal(finances, FinanceCategory::Broadcasting), 0);
     EXPECT_GT(categoryTotal(finances, FinanceCategory::Sponsorship), 0);
-    EXPECT_LT(categoryTotal(finances, FinanceCategory::Staff), 0);
+    // Compensation for staff who leave can outweigh the payroll.
+    EXPECT_TRUE(std::ranges::any_of(
+        finances.getLedger(),
+        [](const FinanceTransaction& entry)
+        {
+          return entry.category == FinanceCategory::Staff && entry.amount < 0;
+        }))
+        << team_ref.get().getName();
     if (categoryTotal(finances, FinanceCategory::Matchday) > 0)
       ++clubs_with_gate;
   }
