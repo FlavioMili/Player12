@@ -5,13 +5,14 @@ var searchData=
   ['textencoding_2',['TextEncoding',['../namespaceTextEncoding.html',1,'']]],
   ['theme_3',['Theme',['../namespaceTheme.html',1,'']]],
   ['theme_3a_3aspace_4',['Space',['../namespaceTheme_1_1Space.html',1,'Theme']]],
-  ['touchknobdefaults_5',['TouchKnobDefaults',['../namespaceTouchKnobDefaults.html',1,'']]],
-  ['touchline_6',['Touchline',['../namespaceTouchline.html',1,'']]],
-  ['trainingground_7',['TrainingGround',['../namespaceTrainingGround.html',1,'']]],
-  ['trainingmodel_8',['TrainingModel',['../namespaceTrainingModel.html',1,'']]],
-  ['trainingsystem_9',['TrainingSystem',['../namespaceTrainingSystem.html',1,'']]],
-  ['transfernegotiation_10',['TransferNegotiation',['../namespaceTransferNegotiation.html',1,'']]],
-  ['transfertermseditor_11',['TransferTermsEditor',['../namespaceTransferTermsEditor.html',1,'']]],
-  ['transferwindows_12',['TransferWindows',['../namespaceTransferWindows.html',1,'']]],
-  ['trueview_13',['TrueView',['../namespaceTrueView.html',1,'']]]
+  ['totals_5',['Totals',['../namespaceTotals.html',1,'']]],
+  ['touchknobdefaults_6',['TouchKnobDefaults',['../namespaceTouchKnobDefaults.html',1,'']]],
+  ['touchline_7',['Touchline',['../namespaceTouchline.html',1,'']]],
+  ['trainingground_8',['TrainingGround',['../namespaceTrainingGround.html',1,'']]],
+  ['trainingmodel_9',['TrainingModel',['../namespaceTrainingModel.html',1,'']]],
+  ['trainingsystem_10',['TrainingSystem',['../namespaceTrainingSystem.html',1,'']]],
+  ['transfernegotiation_11',['TransferNegotiation',['../namespaceTransferNegotiation.html',1,'']]],
+  ['transfertermseditor_12',['TransferTermsEditor',['../namespaceTransferTermsEditor.html',1,'']]],
+  ['transferwindows_13',['TransferWindows',['../namespaceTransferWindows.html',1,'']]],
+  ['trueview_14',['TrueView',['../namespaceTrueView.html',1,'']]]
 ];

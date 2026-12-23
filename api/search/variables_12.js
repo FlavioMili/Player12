@@ -406,7 +406,7 @@ var searchData=
   ['ring_5fradius_403',['RING_RADIUS',['../structMatchRender3DTuning_1_1Shadow.html#a972c6336949f46685f4e5956f1bacb2b',1,'MatchRender3DTuning::Shadow']]],
   ['ring_5fsegments_404',['RING_SEGMENTS',['../structMatchRender3DTuning_1_1Shadow.html#ad45445669632ab946d140b1f24aa5c5a',1,'MatchRender3DTuning::Shadow']]],
   ['ring_5fthickness_405',['RING_THICKNESS',['../structMatchRender3DTuning_1_1Shadow.html#a7ce265d4d7e5eff5f5214760078e77f1',1,'MatchRender3DTuning::Shadow']]],
-  ['rise_406',['rise',['../structMatchRender3DTuning_1_1Crowd.html#a165051ff24784b2ea43a7920707b2951',1,'MatchRender3DTuning::Crowd::RISE'],['../structBinturongShapeDetail_1_1FootPose.html#a1bdf18f4d834f4f6a7586f48a39a905c',1,'BinturongShapeDetail::FootPose::rise']]],
+  ['rise_406',['rise',['../structBinturongShapeDetail_1_1FootPose.html#a1bdf18f4d834f4f6a7586f48a39a905c',1,'BinturongShapeDetail::FootPose::rise'],['../structMatchRender3DTuning_1_1Crowd.html#a165051ff24784b2ea43a7920707b2951',1,'MatchRender3DTuning::Crowd::RISE']]],
   ['rise_5fhigh_407',['RISE_HIGH',['../structTransferTuning_1_1Negotiation.html#acf2450a0d7704ca49899fd0a5fe97389',1,'TransferTuning::Negotiation']]],
   ['rise_5fhigh_5fambition_408',['RISE_HIGH_AMBITION',['../structTransferTuning_1_1Negotiation.html#a5ec8e2c1ae4436436653fe37a0ca25cd',1,'TransferTuning::Negotiation']]],
   ['rise_5findex_409',['rise_index',['../classContractTalksDialog.html#ade74a96b60ba12e9d2f6668d96725724',1,'ContractTalksDialog']]],

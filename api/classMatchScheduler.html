@@ -114,6 +114,10 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a0372fa2cb23dcf6a9a4c207be4d64280"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad7160cdd79a09989b0b22e3f5330b6d6" id="r_ad7160cdd79a09989b0b22e3f5330b6d6"><td class="memItemLeft" align="right" valign="top">unsigned&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#ad7160cdd79a09989b0b22e3f5330b6d6">getThreadCount</a> () const</td></tr>
 <tr class="separator:ad7160cdd79a09989b0b22e3f5330b6d6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a44f927ab7ecce35bcf11018b85c06216" id="r_a44f927ab7ecce35bcf11018b85c06216"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a44f927ab7ecce35bcf11018b85c06216">setFullEngineOnly</a> (bool only)</td></tr>
+<tr class="separator:a44f927ab7ecce35bcf11018b85c06216"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aea34cbf760c0dc8f30ba2c02d340ad58" id="r_aea34cbf760c0dc8f30ba2c02d340ad58"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#aea34cbf760c0dc8f30ba2c02d340ad58">isFullEngineOnly</a> () const</td></tr>
+<tr class="separator:aea34cbf760c0dc8f30ba2c02d340ad58"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a15354d40d5e25bf01ff6e4c1e6819ddb" id="r_a15354d40d5e25bf01ff6e4c1e6819ddb"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structMatchSimulationResult.html">MatchSimulationResult</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a15354d40d5e25bf01ff6e4c1e6819ddb">run</a> (const std::vector&lt; <a class="el" href="structMatchSimulationInput.html">MatchSimulationInput</a> &gt; &amp;inputs, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config)</td></tr>
 <tr class="separator:a15354d40d5e25bf01ff6e4c1e6819ddb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a73421d171acbc33e67deb75ed23c3d75" id="r_a73421d171acbc33e67deb75ed23c3d75"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a73421d171acbc33e67deb75ed23c3d75">resetProgress</a> ()</td></tr>
@@ -125,6 +129,8 @@ Public Member Functions</h2></td></tr>
 Private Attributes</h2></td></tr>
 <tr class="memitem:a7b9936245db8dd315188c6065c606dc6" id="r_a7b9936245db8dd315188c6065c606dc6"><td class="memItemLeft" align="right" valign="top">unsigned&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a7b9936245db8dd315188c6065c606dc6">threads</a> = 1</td></tr>
 <tr class="separator:a7b9936245db8dd315188c6065c606dc6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5b83a22491416e7fcc8ecf4e19fe2429" id="r_a5b83a22491416e7fcc8ecf4e19fe2429"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a5b83a22491416e7fcc8ecf4e19fe2429">full_engine_only</a> = false</td></tr>
+<tr class="separator:a5b83a22491416e7fcc8ecf4e19fe2429"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a066c328e6ce4a473b766fd97a08a1e79" id="r_a066c328e6ce4a473b766fd97a08a1e79"><td class="memItemLeft" align="right" valign="top">std::unique_ptr&lt; <a class="el" href="classThreadPool.html">ThreadPool</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a066c328e6ce4a473b766fd97a08a1e79">pool</a></td></tr>
 <tr class="separator:a066c328e6ce4a473b766fd97a08a1e79"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a34bb1e41fb328798360b0c251efe52a7" id="r_a34bb1e41fb328798360b0c251efe52a7"><td class="memItemLeft" align="right" valign="top">std::atomic&lt; uint32_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchScheduler.html#a34bb1e41fb328798360b0c251efe52a7">completed</a> {0}</td></tr>
@@ -214,6 +220,31 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="aea34cbf760c0dc8f30ba2c02d340ad58" name="aea34cbf760c0dc8f30ba2c02d340ad58"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aea34cbf760c0dc8f30ba2c02d340ad58">&#9670;&#160;</a></span>isFullEngineOnly()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchScheduler::isFullEngineOnly </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a73421d171acbc33e67deb75ed23c3d75" name="a73421d171acbc33e67deb75ed23c3d75"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a73421d171acbc33e67deb75ed23c3d75">&#9670;&#160;</a></span>resetProgress()</h2>
 
@@ -269,6 +300,33 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a44f927ab7ecce35bcf11018b85c06216" name="a44f927ab7ecce35bcf11018b85c06216"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a44f927ab7ecce35bcf11018b85c06216">&#9670;&#160;</a></span>setFullEngineOnly()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchScheduler::setFullEngineOnly </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>only</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Plays every match with the full engine whatever its input says (for realism checks and the lab). </p>
+
+</div>
+</div>
 <a id="a0372fa2cb23dcf6a9a4c207be4d64280" name="a0372fa2cb23dcf6a9a4c207be4d64280"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0372fa2cb23dcf6a9a4c207be4d64280">&#9670;&#160;</a></span>setThreadCount()</h2>
 
@@ -300,6 +358,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::atomic&lt;uint32_t&gt; MatchScheduler::completed {0}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5b83a22491416e7fcc8ecf4e19fe2429" name="a5b83a22491416e7fcc8ecf4e19fe2429"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5b83a22491416e7fcc8ecf4e19fe2429">&#9670;&#160;</a></span>full_engine_only</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchScheduler::full_engine_only = false</td>
         </tr>
       </table>
   </td>

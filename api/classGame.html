@@ -205,6 +205,10 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a930480ff57d392cd8297f929dc8aeb4e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5360af8803a4821770ddea4262a712e4" id="r_a5360af8803a4821770ddea4262a712e4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGame.html#a5360af8803a4821770ddea4262a712e4">setSimulationThreads</a> (unsigned threads)</td></tr>
 <tr class="separator:a5360af8803a4821770ddea4262a712e4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afeb2529aaf8d78b36e95c63a8ebdd2b4" id="r_afeb2529aaf8d78b36e95c63a8ebdd2b4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGame.html#afeb2529aaf8d78b36e95c63a8ebdd2b4">setFullMatchEngineOnly</a> (bool only)</td></tr>
+<tr class="separator:afeb2529aaf8d78b36e95c63a8ebdd2b4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae23fa9b345366133deb71415c173ac40" id="r_ae23fa9b345366133deb71415c173ac40"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGame.html#ae23fa9b345366133deb71415c173ac40">isFullMatchEngineOnly</a> () const</td></tr>
+<tr class="separator:ae23fa9b345366133deb71415c173ac40"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa09d3150924b48a59befa11ac832a973" id="r_aa09d3150924b48a59befa11ac832a973"><td class="memItemLeft" align="right" valign="top">unsigned&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGame.html#aa09d3150924b48a59befa11ac832a973">getSimulationThreads</a> () const</td></tr>
 <tr class="separator:aa09d3150924b48a59befa11ac832a973"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a70674da80f5f875018c666dfcb92fe51" id="r_a70674da80f5f875018c666dfcb92fe51"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGame.html#a70674da80f5f875018c666dfcb92fe51">getCurrentDate</a> () const</td></tr>
@@ -1606,6 +1610,31 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ae23fa9b345366133deb71415c173ac40" name="ae23fa9b345366133deb71415c173ac40"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae23fa9b345366133deb71415c173ac40">&#9670;&#160;</a></span>isFullMatchEngineOnly()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool Game::isFullMatchEngineOnly </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="af72b1ef663e90dbd08984fc1334b0337" name="af72b1ef663e90dbd08984fc1334b0337"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af72b1ef663e90dbd08984fc1334b0337">&#9670;&#160;</a></span>judgeSeason()</h2>
 
@@ -1934,6 +1963,33 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Whether the assistant keeps the managed selection eligible: after each day, and at kick-off, injured or suspended players are replaced. </p>
+
+</div>
+</div>
+<a id="afeb2529aaf8d78b36e95c63a8ebdd2b4" name="afeb2529aaf8d78b36e95c63a8ebdd2b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afeb2529aaf8d78b36e95c63a8ebdd2b4">&#9670;&#160;</a></span>setFullMatchEngineOnly()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void Game::setFullMatchEngineOnly </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>only</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Plays every fixture with the full match engine, not only the manager's (slow: for realism checks and the lab). </p>
 
 </div>
 </div>

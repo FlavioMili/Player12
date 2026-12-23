@@ -1,5 +1,13 @@
 var NAVTREEINDEX23 =
 {
+"classNewsScene.html#ae6f31cf1cbaf48d4703779268cd3583c":[31,0,404,23],
+"classNewsScene.html#ae7bd30079197d72683a8147aac5e0ff4":[31,0,404,24],
+"classNextStepsCard.html":[31,0,408],
+"classNextStepsCard.html#a0578cddcf8ac1224a75326479d7fd4bf":[31,0,408,2],
+"classNextStepsCard.html#a0eea48a44a9fce1af538c73798e73fa1":[31,0,408,6],
+"classNextStepsCard.html#a0f21d375f496e76fe849ed5d914f8029":[31,0,408,5],
+"classNextStepsCard.html#a3cc49e6c9ab133c2fde062c42188a080":[31,0,408,1],
+"classNextStepsCard.html#aa9eca1ef5d2abf5c6e498c5f1950789d":[31,0,408,3],
 "classNextStepsCard.html#aeb42479b51a3f7d368c8c2b1ac329c0e":[31,0,408,4],
 "classOfferNegotiationDialog.html":[31,0,410],
 "classOfferNegotiationDialog.html#a0314ad5c7717e4a1b66c078316cbcd91":[31,0,410,36],
@@ -241,13 +249,5 @@ var NAVTREEINDEX23 =
 "classPlayerProfileScene.html#aca9d0b303dc44b3ef6690be71da1abdc":[31,0,444,39],
 "classPlayerProfileScene.html#ad06aecde101a39a8fb7449889e181530":[31,0,444,42],
 "classPlayerProfileScene.html#ad0d8ad933a33a0cd58161b2dd5b53b47":[31,0,444,32],
-"classPlayerProfileScene.html#ad0e3fb3c5c9edbd9368c1dc650c88b7c":[31,0,444,45],
-"classPlayerProfileScene.html#ad59e1056640d85b59d2500c8ede045a6":[31,0,444,41],
-"classPlayerProfileScene.html#ad8c4ff4d6d03a04bf3a11d4ba046cecf":[31,0,444,54],
-"classPlayerProfileScene.html#af580005863e542ceceb6e055d1d4b0d9":[31,0,444,44],
-"classPlayerProfileScene.html#af70851c82f5c5d3e1b6b40e55b6d8532":[31,0,444,27],
-"classPlayerProfileScene.html#af8fc5cc9c4aacc26a8bfff86ade46101":[31,0,444,31],
-"classPlayerProfileScene.html#afacfc195c39f48a1de4ef06dc182616f":[31,0,444,48],
-"classPlayerProfileScene.html#aff92b195f348049170c27bdc91e523f0":[31,0,444,5],
-"classPlayerRepository.html":[31,0,446]
+"classPlayerProfileScene.html#ad0e3fb3c5c9edbd9368c1dc650c88b7c":[31,0,444,45]
 };

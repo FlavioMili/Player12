@@ -17,5 +17,6 @@ var searchData=
   ['matchtracking_14',['MatchTracking',['../namespaceMatchTracking.html',1,'']]],
   ['medicalcentre_15',['MedicalCentre',['../namespaceMedicalCentre.html',1,'']]],
   ['mentoring_16',['Mentoring',['../namespaceMentoring.html',1,'']]],
-  ['migrations_17',['Migrations',['../namespaceMigrations.html',1,'']]]
+  ['migrations_17',['Migrations',['../namespaceMigrations.html',1,'']]],
+  ['misses_18',['Misses',['../namespaceMisses.html',1,'']]]
 ];

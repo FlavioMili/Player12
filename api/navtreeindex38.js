@@ -1,5 +1,13 @@
 var NAVTREEINDEX38 =
 {
+"inbox_8h.html#aefbfe5315c710b2b30ed3cd277a43c2b":[32,0,1,5,46,5],
+"inbox_8h.html#af44a91c57174ec2af7e590584c96add6":[32,0,1,5,46,7],
+"inbox_8h_source.html":[32,0,1,5,46],
+"inbox__dilemma__card_8cpp.html":[32,0,1,4,1,27],
+"inbox__dilemma__card_8cpp.html#a182eb11e25c77e3fff53b65636526082":[32,0,1,4,1,27,1],
+"inbox__dilemma__card_8cpp.html#a5179326032dbb67ee7212c0bbe313533":[32,0,1,4,1,27,0],
+"inbox__dilemma__card_8h.html":[32,0,1,4,1,28],
+"inbox__dilemma__card_8h.html#a182eb11e25c77e3fff53b65636526082":[32,0,1,4,1,28,2],
 "inbox__dilemma__card_8h.html#a5179326032dbb67ee7212c0bbe313533":[32,0,1,4,1,28,1],
 "inbox__dilemma__card_8h_source.html":[32,0,1,4,1,28],
 "inbox__repository_8cpp.html":[32,0,1,2,1,8],
@@ -241,13 +249,5 @@ var NAVTREEINDEX38 =
 "interactions_8h.html#a80275232ac57b41a4328631ddbb7e748a3289297424e01eda5b788c083bbf3147":[32,0,1,5,50,23,0],
 "interactions_8h.html#a80275232ac57b41a4328631ddbb7e748ae9bb5320b3890b6747c91b5a71ae5a01":[32,0,1,5,50,23,1],
 "interactions_8h.html#a80275232ac57b41a4328631ddbb7e748affb9356ff2b7da85c75c92fa7ea03b8b":[32,0,1,5,50,23,2],
-"interactions_8h.html#a86d2c99859d68faf22be3a210490fcbf":[32,0,1,5,50,37],
-"interactions_8h.html#a8c2335c34c01fca4cac1c2643e524149":[32,0,1,5,50,53],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ff":[32,0,1,5,50,22],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa16c6ab354e641f71b4685a074dc1037f":[32,0,1,5,50,22,9],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa1baaab105c9e7179012e0ebaa580bf46":[32,0,1,5,50,22,2],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa38a4235e931c8cad1dc6267354022db5":[32,0,1,5,50,22,4],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa4905ac9d6a22bdfc1ae096094ce6248d":[32,0,1,5,50,22,11],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa5b0582ba534a22975be1d953e905ccc0":[32,0,1,5,50,22,7],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa640af01808f1ca1b752d4f081f81c690":[32,0,1,5,50,22,5]
+"interactions_8h.html#a86d2c99859d68faf22be3a210490fcbf":[32,0,1,5,50,37]
 };

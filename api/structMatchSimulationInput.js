@@ -12,5 +12,6 @@ var structMatchSimulationInput =
     [ "knockout", "structMatchSimulationInput.html#aa8eaf962454524593532e83619b89fda", null ],
     [ "league_id", "structMatchSimulationInput.html#ae3ab355d07aac966579febb1f5f82607", null ],
     [ "medical_flags", "structMatchSimulationInput.html#adb647322f18dc9dcf2bb57e91515a4ef", null ],
+    [ "model", "structMatchSimulationInput.html#af33a8734ed1864f469cd54ca787258e4", null ],
     [ "seed", "structMatchSimulationInput.html#a0ba0fea9482a09c6b143f3871492fc2d", null ]
 ];

@@ -103,6 +103,8 @@ var dir_5dd65160827af56e6353642206b80129 =
     [ "match_engine_play.cpp", "match__engine__play_8cpp.html", null ],
     [ "match_engine_tracking.cpp", "match__engine__tracking_8cpp.html", null ],
     [ "match_events.h", "match__events_8h.html", "match__events_8h" ],
+    [ "match_fast.cpp", "match__fast_8cpp.html", null ],
+    [ "match_fast.h", "match__fast_8h.html", "match__fast_8h" ],
     [ "match_first_touch_knobs.h", "match__first__touch__knobs_8h.html", "match__first__touch__knobs_8h" ],
     [ "match_game_xg.cpp", "match__game__xg_8cpp.html", "match__game__xg_8cpp" ],
     [ "match_game_xg.h", "match__game__xg_8h.html", "match__game__xg_8h" ],

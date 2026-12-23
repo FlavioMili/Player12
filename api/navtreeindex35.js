@@ -1,5 +1,13 @@
 var NAVTREEINDEX35 =
 {
+"club__economy_8h_source.html":[32,0,1,5,15],
+"club__scene_8cpp.html":[32,0,1,4,1,11],
+"club__scene_8h.html":[32,0,1,4,1,12],
+"club__scene_8h_source.html":[32,0,1,4,1,12],
+"club__stature_8cpp.html":[32,0,1,5,16],
+"club__stature_8cpp.html#a39896d89e063068712e28c894efe73b3":[32,0,1,5,16,1],
+"club__stature_8cpp.html#aaeaab33c63319f850aa2e011cabd6324":[32,0,1,5,16,0],
+"club__stature_8h.html":[32,0,1,5,17],
 "club__stature_8h.html#a0612c9db2081bcd8adcdf915532a26a3":[32,0,1,5,17,9],
 "club__stature_8h.html#a39896d89e063068712e28c894efe73b3":[32,0,1,5,17,2],
 "club__stature_8h.html#a5caceb8ce39ced15560c72f365781eb0":[32,0,1,5,17,7],
@@ -59,7 +67,7 @@ var NAVTREEINDEX35 =
 "competition__view_8h.html#aa5de0f9e66a8474518e07e65197d49ef":[32,0,1,4,2,1,5],
 "competition__view_8h.html#aee72dc72719861e5a9a59369c919645c":[32,0,1,4,2,1,8],
 "competition__view_8h_source.html":[32,0,1,4,2,1],
-"conceptPortableRandom_1_1FullRangeEngine.html":[29,0,73,0],
+"conceptPortableRandom_1_1FullRangeEngine.html":[29,0,77,0],
 "conceptPortableRandom_1_1FullRangeEngine.html":[30,0,0],
 "concepts.html":[30],
 "continental_8cpp.html":[32,0,1,5,22],
@@ -241,13 +249,5 @@ var NAVTREEINDEX35 =
 "editor__fields_8h.html":[32,0,1,4,2,4],
 "editor__fields_8h.html#a1ae9b4af52270a02b97ffcf1ba994279":[32,0,1,4,2,4,3],
 "editor__fields_8h.html#a6f2e54dc44a04775cf4a7c87094b0068":[32,0,1,4,2,4,2],
-"editor__fields_8h.html#ae6fdeab46a458c8f4aeaf4c674d8d230":[32,0,1,4,2,4,1],
-"editor__fields_8h_source.html":[32,0,1,4,2,4],
-"editor__form_8cpp.html":[32,0,1,4,3,0],
-"editor__form_8cpp.html#aab0f37d639a041c48808f3db9a800d85":[32,0,1,4,3,0,0],
-"editor__form_8cpp.html#abe71976c42e95b5b9bf58cc3bcf7ab19":[32,0,1,4,3,0,1],
-"editor__form_8cpp.html#ae3e1ca572c559bbd51f16a9f990c29c8":[32,0,1,4,3,0,2],
-"editor__form_8h.html":[32,0,1,4,3,1],
-"editor__form_8h.html#aab0f37d639a041c48808f3db9a800d85":[32,0,1,4,3,1,1],
-"editor__form_8h.html#abe71976c42e95b5b9bf58cc3bcf7ab19":[32,0,1,4,3,1,2]
+"editor__fields_8h.html#ae6fdeab46a458c8f4aeaf4c674d8d230":[32,0,1,4,2,4,1]
 };

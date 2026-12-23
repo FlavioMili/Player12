@@ -308,6 +308,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:aae3cfcce872126c119e69ac088510b8f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a24a4d8091b0d7f010da515312ee4f3c8" id="r_a24a4d8091b0d7f010da515312ee4f3c8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a24a4d8091b0d7f010da515312ee4f3c8">setSimulationThreads</a> (unsigned threads)</td></tr>
 <tr class="separator:a24a4d8091b0d7f010da515312ee4f3c8"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a46116952eef2771dc3dacdb14c75082a" id="r_a46116952eef2771dc3dacdb14c75082a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a46116952eef2771dc3dacdb14c75082a">setFullMatchEngineOnly</a> (bool only)</td></tr>
+<tr class="separator:a46116952eef2771dc3dacdb14c75082a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a19deb7ca2c681a949a1127e42261f236" id="r_a19deb7ca2c681a949a1127e42261f236"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a19deb7ca2c681a949a1127e42261f236">setMatchResult</a> (<a class="el" href="structGameDateValue.html">GameDateValue</a> date, uint16_t home_id, uint16_t away_id, uint8_t home_score, uint8_t away_score)</td></tr>
 <tr class="separator:a19deb7ca2c681a949a1127e42261f236"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a70c0a49ee834179ed5d0b5f872b39902" id="r_a70c0a49ee834179ed5d0b5f872b39902"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a70c0a49ee834179ed5d0b5f872b39902">setMatchResult</a> (<a class="el" href="structGameDateValue.html">GameDateValue</a> date, uint16_t home_id, uint16_t away_id, const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine)</td></tr>
@@ -9733,6 +9735,25 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Changes one duty (fixed duties refuse). </p>
+
+</div>
+</div>
+<a id="a46116952eef2771dc3dacdb14c75082a" name="a46116952eef2771dc3dacdb14c75082a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a46116952eef2771dc3dacdb14c75082a">&#9670;&#160;</a></span>setFullMatchEngineOnly()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GameController::setFullMatchEngineOnly </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>only</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Plays every fixture of the current game with the full match engine, not only the manager's (slow: for realism checks and the lab). </p>
 
 </div>
 </div>

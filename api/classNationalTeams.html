@@ -137,6 +137,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a1237973459b1e0bf70ea4215a1c134d0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a1c270c90b98efd0ac1f4abbff33f5ee9" id="r_a1c270c90b98efd0ac1f4abbff33f5ee9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a1c270c90b98efd0ac1f4abbff33f5ee9">setResultSink</a> (<a class="el" href="classNationalTeams.html#a81f2fdde8dd9eb9268fadbc4cb38b3c6">ResultSink</a> sink)</td></tr>
 <tr class="separator:a1c270c90b98efd0ac1f4abbff33f5ee9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a479d4470c9a895420ba72d8cb09546c9" id="r_a479d4470c9a895420ba72d8cb09546c9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a479d4470c9a895420ba72d8cb09546c9">setManagedNation</a> (std::optional&lt; <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> &gt; nation)</td></tr>
+<tr class="separator:a479d4470c9a895420ba72d8cb09546c9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa34cf4b13eec90fb0e6159e37ff671a4" id="r_aa34cf4b13eec90fb0e6159e37ff671a4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#aa34cf4b13eec90fb0e6159e37ff671a4">setFinalsSink</a> (<a class="el" href="classNationalTeams.html#abc6c870bc760441e09714f834ba8dd86">FinalsSink</a> sink)</td></tr>
 <tr class="separator:aa34cf4b13eec90fb0e6159e37ff671a4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6204413b5a379ffb28811507160a0a67" id="r_a6204413b5a379ffb28811507160a0a67"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a6204413b5a379ffb28811507160a0a67">onDay</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;today, <a class="el" href="classMatchScheduler.html">MatchScheduler</a> &amp;scheduler, <a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;<a class="el" href="world__runtime_8cpp.html#a1c8861c05e97e9a8f48d86d94292921b">world</a>, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
@@ -276,6 +278,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a02732555613e1ebc89e8e950e3d74510"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7daf41b995be3a5c2ae337fa498d784a" id="r_a7daf41b995be3a5c2ae337fa498d784a"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classNationalTeams.html#a81f2fdde8dd9eb9268fadbc4cb38b3c6">ResultSink</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a7daf41b995be3a5c2ae337fa498d784a">result_sink</a></td></tr>
 <tr class="separator:a7daf41b995be3a5c2ae337fa498d784a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a25e91b4e75df17cfb7a84b146c503a9d" id="r_a25e91b4e75df17cfb7a84b146c503a9d"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a25e91b4e75df17cfb7a84b146c503a9d">managed_nation</a></td></tr>
+<tr class="separator:a25e91b4e75df17cfb7a84b146c503a9d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ace9ff800699ac19d24a32baaf9a72b68" id="r_ace9ff800699ac19d24a32baaf9a72b68"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classNationalTeams.html#abc6c870bc760441e09714f834ba8dd86">FinalsSink</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#ace9ff800699ac19d24a32baaf9a72b68">finals_sink</a></td></tr>
 <tr class="separator:ace9ff800699ac19d24a32baaf9a72b68"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -1628,6 +1632,33 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a479d4470c9a895420ba72d8cb09546c9" name="a479d4470c9a895420ba72d8cb09546c9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a479d4470c9a895420ba72d8cb09546c9">&#9670;&#160;</a></span>setManagedNation()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void NationalTeams::setManagedNation </td>
+          <td>(</td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> &gt;&#160;</td>
+          <td class="paramname"><em>nation</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The nation the human coaches: its matches get the full engine. </p>
+
+</div>
+</div>
 <a id="a1c270c90b98efd0ac1f4abbff33f5ee9" name="a1c270c90b98efd0ac1f4abbff33f5ee9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1c270c90b98efd0ac1f4abbff33f5ee9">&#9670;&#160;</a></span>setResultSink()</h2>
 
@@ -1993,6 +2024,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::vector&lt;<a class="el" href="structNationalTeams_1_1Honour.html">Honour</a>&gt; NationalTeams::honours</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a25e91b4e75df17cfb7a84b146c503a9d" name="a25e91b4e75df17cfb7a84b146c503a9d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a25e91b4e75df17cfb7a84b146c503a9d">&#9670;&#160;</a></span>managed_nation</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;<a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>&gt; NationalTeams::managed_nation</td>
         </tr>
       </table>
   </td>

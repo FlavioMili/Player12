@@ -130,6 +130,8 @@ Public Attributes</h2></td></tr>
 <tr class="separator:adb647322f18dc9dcf2bb57e91515a4ef"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a105bc559210fc7625b07768b3e2b70a5" id="r_a105bc559210fc7625b07768b3e2b70a5"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structMatchContext.html">MatchContext</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchSimulationInput.html#a105bc559210fc7625b07768b3e2b70a5">context_override</a></td></tr>
 <tr class="separator:a105bc559210fc7625b07768b3e2b70a5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af33a8734ed1864f469cd54ca787258e4" id="r_af33a8734ed1864f469cd54ca787258e4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="match__scheduler_8h.html#a8182ce329298c1266c2b84b0c6f0da66">MatchModel</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structMatchSimulationInput.html#af33a8734ed1864f469cd54ca787258e4">model</a> = <a class="el" href="match__scheduler_8h.html#a8182ce329298c1266c2b84b0c6f0da66aba7de5bc6888294e5884b024a4c894f1">MatchModel::FULL</a></td></tr>
+<tr class="separator:af33a8734ed1864f469cd54ca787258e4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Everything a headless match needs, captured on the thread that owns the game state. Simulating it only reads the <a class="el" href="classPlayer.html" title="Persistent career identity, attributes, traits and day-to-day state.">Player</a> objects the lineups point to (attributes and persistent condition), which nothing modifies while a batch runs, so inputs with distinct players can run concurrently. </p>
@@ -304,6 +306,21 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Medical staff instructions of the managed club's squad (<a class="el" href="classMatchEngine.html#afd3f43e7dc2db59ad2097e4a05f634e7">MatchEngine::setMedicalFlags</a>). </p>
+
+</div>
+</div>
+<a id="af33a8734ed1864f469cd54ca787258e4" name="af33a8734ed1864f469cd54ca787258e4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af33a8734ed1864f469cd54ca787258e4">&#9670;&#160;</a></span>model</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="match__scheduler_8h.html#a8182ce329298c1266c2b84b0c6f0da66">MatchModel</a> MatchSimulationInput::model = <a class="el" href="match__scheduler_8h.html#a8182ce329298c1266c2b84b0c6f0da66aba7de5bc6888294e5884b024a4c894f1">MatchModel::FULL</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The career asks for FAST only between clubs nobody manages. </p>
 
 </div>
 </div>

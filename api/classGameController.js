@@ -445,6 +445,7 @@ var classGameController =
     [ "setCongestionAutoAdjust", "classGameController.html#a296aaffd2b51e6ad534ecc4afcc33f7d", null ],
     [ "setDutyHolder", "classGameController.html#aa6dba0ad27da67e4fe97255ff6528a74", null ],
     [ "setDutyOwner", "classGameController.html#ad6e0649840724964978b70eda55061b0", null ],
+    [ "setFullMatchEngineOnly", "classGameController.html#a46116952eef2771dc3dacdb14c75082a", null ],
     [ "setHolidayPreferences", "classGameController.html#a6f9851c4ba07e4f12155de0e2e0baa02", null ],
     [ "setInboxView", "classGameController.html#a66afec31cfbb9d590122d63a8bcd78a7", null ],
     [ "setLoanListed", "classGameController.html#ad830f28489877f0bdc8cdda39fdfd910", null ],

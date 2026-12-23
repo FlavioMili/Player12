@@ -1,5 +1,13 @@
 var NAVTREEINDEX28 =
 {
+"classSmallSidedGameDrill.html#a79528e5e3a2a4235b94edf8726711d96":[31,0,556,57],
+"classSmallSidedGameDrill.html#a8661abb73a75944c347aeeabf150da0b":[31,0,556,7],
+"classSmallSidedGameDrill.html#a8879280ae34da71922d5ed2b2baa5a33":[31,0,556,33],
+"classSmallSidedGameDrill.html#a88d43fae3c5154da1eb9f47b04e5c856":[31,0,556,59],
+"classSmallSidedGameDrill.html#a894559e5242f2760ba9674a54e24629c":[31,0,556,46],
+"classSmallSidedGameDrill.html#a8f767638b545c90155ebb578ff99e364":[31,0,556,54],
+"classSmallSidedGameDrill.html#a90c4cbce672dffe4e7d988f4f5e40a57":[31,0,556,27],
+"classSmallSidedGameDrill.html#a95a0bdef17940205138e71b77012d3be":[31,0,556,53],
 "classSmallSidedGameDrill.html#a975af70dd080426b8031538c51d38543":[31,0,556,51],
 "classSmallSidedGameDrill.html#a987b6c786342f9faa0bdf038f4e82786":[31,0,556,68],
 "classSmallSidedGameDrill.html#a9b84b7c2519996a5414e0a6ccef6c432":[31,0,556,79],
@@ -241,13 +249,5 @@ var NAVTREEINDEX28 =
 "classStoryEngine.html#a26ec5d710d771479e35e4bcbd37ddc88":[31,0,582,2],
 "classStoryEngine.html#a28655bec9362c8e67f2de5d3b519699e":[31,0,582,21],
 "classStoryEngine.html#a291fc5e3842dc433f3325f5822bb60a5":[31,0,582,43],
-"classStoryEngine.html#a2a1ea44ceda20b4a382ae5e7fe27bf28":[31,0,582,26],
-"classStoryEngine.html#a2a7f9b712b8a23aeff0f8452619b3fe3":[31,0,582,15],
-"classStoryEngine.html#a2be29d7fae4767d56ec47607b02e1ff5":[31,0,582,44],
-"classStoryEngine.html#a308c6f9689c580e6428e1b79d4e6118c":[31,0,582,17],
-"classStoryEngine.html#a30dbd87f074a26cf79b61601f2ca3a24":[31,0,582,28],
-"classStoryEngine.html#a3b2194a86ee00df301163498556cfa8b":[31,0,582,31],
-"classStoryEngine.html#a435fc8acbdef8365dd1c1b26d8481b97":[31,0,582,6],
-"classStoryEngine.html#a50e46df96616bbf5698138806f86e9d3":[31,0,582,7],
-"classStoryEngine.html#a5312f6f8b4f23dd6d2855b5aaee1cd9e":[31,0,582,11]
+"classStoryEngine.html#a2a1ea44ceda20b4a382ae5e7fe27bf28":[31,0,582,26]
 };

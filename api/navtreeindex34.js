@@ -1,5 +1,13 @@
 var NAVTREEINDEX34 =
 {
+"classXgMapScene.html#afc4fd0b09637d22ca17da6fce2507fd0":[31,0,670,69],
+"classXgMapScene.html#aff9b84bd1cd8640797080c83ab390646":[31,0,670,52],
+"classYouthAcademy.html":[31,0,671],
+"classYouthAcademy.html#a015b2013910758a3a13b8a607a29f7df":[31,0,671,18],
+"classYouthAcademy.html#a043294b28d9f8c90de0e126d51f310bb":[31,0,671,56],
+"classYouthAcademy.html#a06e70a3699d2f25e41b87a09f8a23456":[31,0,671,61],
+"classYouthAcademy.html#a06ebb5cc3eb535abe99cbad0e6c1526d":[31,0,671,19],
+"classYouthAcademy.html#a08b669cc1b2667707c3e301081e61119":[31,0,671,45],
 "classYouthAcademy.html#a0bfb4993fc06ab17ae9702576b2e961b":[31,0,671,62],
 "classYouthAcademy.html#a0ebfcaecc34b073256c3993c903fcead":[31,0,671,42],
 "classYouthAcademy.html#a11b3dc64cea3640f63b166557ddd2786":[31,0,671,11],
@@ -241,13 +249,5 @@ var NAVTREEINDEX34 =
 "club__economy_8h.html#aed0510e205c94317fd9fae368b29dbc3":[32,0,1,5,15,7],
 "club__economy_8h.html#aef323de126f53a5b1505f3ce1d825171":[32,0,1,5,15,9],
 "club__economy_8h.html#af5256507d6bd0feae903a5a49c24e475":[32,0,1,5,15,17],
-"club__economy_8h.html#afdf353a7eeaa0f566d0dbfe4c9d73b3d":[32,0,1,5,15,18],
-"club__economy_8h_source.html":[32,0,1,5,15],
-"club__scene_8cpp.html":[32,0,1,4,1,11],
-"club__scene_8h.html":[32,0,1,4,1,12],
-"club__scene_8h_source.html":[32,0,1,4,1,12],
-"club__stature_8cpp.html":[32,0,1,5,16],
-"club__stature_8cpp.html#a39896d89e063068712e28c894efe73b3":[32,0,1,5,16,1],
-"club__stature_8cpp.html#aaeaab33c63319f850aa2e011cabd6324":[32,0,1,5,16,0],
-"club__stature_8h.html":[32,0,1,5,17]
+"club__economy_8h.html#afdf353a7eeaa0f566d0dbfe4c9d73b3d":[32,0,1,5,15,18]
 };
