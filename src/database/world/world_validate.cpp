@@ -381,6 +381,47 @@ void checkConfederation(const Context& context)
        });
 }
 
+/** Registration rules must be an object whose quotas fit its list. */
+void checkRegistration(const Context& context)
+{
+  const json* rules = Json::field(context.entity, "registration");
+  if (rules == nullptr || rules->is_null())
+  {
+    return;
+  }
+  if (!rules->is_object())
+  {
+    context.add(Severity::Error, IssueCode::WrongType, "registration",
+                "object");
+    return;
+  }
+  const std::int64_t places = Json::integer(*rules, "squad_size");
+  for (const char* key : {"homegrown_min", "club_trained_min"})
+  {
+    if (Json::integer(*rules, key) > places)
+    {
+      context.add(Severity::Error, IssueCode::OutOfRange,
+                  std::string("registration.") + key,
+                  "0-" + std::to_string(places));
+    }
+  }
+  const json* peoples = Json::field(*rules, "local_nationalities");
+  if (peoples == nullptr || !peoples->is_array())
+  {
+    return;
+  }
+  for (const json& people : *peoples)
+  {
+    if (people.is_string() &&
+        !std::ranges::contains(context.nations, people.get<std::string>()))
+    {
+      context.add(Severity::Warning, IssueCode::UnknownNationality,
+                  "registration.local_nationalities",
+                  people.get<std::string>());
+    }
+  }
+}
+
 void checkSection(const Document& document, Kind kind,
                   std::vector<Issue>& issues,
                   const std::vector<std::string>& nations)
@@ -429,6 +470,10 @@ void checkSection(const Document& document, Kind kind,
     if (kind == Kind::Confederation)
     {
       checkConfederation(context);
+    }
+    if (kind == Kind::Confederation || kind == Kind::League)
+    {
+      checkRegistration(context);
     }
     if (kind == Kind::Travel && Json::field(entity, "from") != nullptr &&
         Json::field(entity, "to") != nullptr &&

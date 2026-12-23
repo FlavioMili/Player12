@@ -282,6 +282,11 @@ class WorldSimulation
   RecordBook& getRecords() { return records; }
   const RecordBook& getRecords() const { return records; }
   FacilityProjects& getFacilityProjects() { return facility_projects; }
+  /** Development multiplier the head coach's licence gives his own squad. */
+  void setHeadCoachQuality(float multiplier)
+  {
+    head_coach_quality = multiplier;
+  }
   const FacilityProjects& getFacilityProjects() const
   {
     return facility_projects;
@@ -409,6 +414,7 @@ class WorldSimulation
   std::vector<std::string> week_recoveries;
   std::vector<std::string> week_minor_injuries;
   /** Cash review of the managed club (rebuilt from the ledger on load). */
+  float head_coach_quality = 1.0f;
   bool cash_warning_sent = false;
   bool transfer_embargo = false;
 };

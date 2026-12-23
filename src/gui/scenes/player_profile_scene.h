@@ -16,6 +16,7 @@
 #include "gui/scenes/contract_talks_dialog.h"
 #include "gui/scenes/management_scene.h"
 #include "gui/scenes/player_talk_dialog.h"
+#include "gui/scenes/skill_training_dialog.h"
 #include "gui/view_models/player_view.h"
 #include "model/player.h"
 #include "model/season_history.h"
@@ -96,11 +97,14 @@ class PlayerProfileScene : public ManagementScene
     std::string ability;
     std::string potential;
     std::string fee;
+    std::string traits; /**< Habits the scout noticed; may be empty. */
   };
 
   void renderHeader();
   void renderActions();
   void renderBio(const Player& player, float width, float height) const;
+  /** Taught positions, habits ("traits") and skill training rows. */
+  void renderSkills(const Player& player, float keyWidth) const;
   void renderStatus(float width, float height) const;
   void renderAttributes(float width, float height) const;
   void renderSuitability(float width, float height) const;
@@ -147,4 +151,5 @@ class PlayerProfileScene : public ManagementScene
   bool renew_requested = false;
   ContractTalksDialog contract_talks;
   PlayerTalkDialog talk_dialog;
+  SkillTrainingDialog skill_dialog;
 };

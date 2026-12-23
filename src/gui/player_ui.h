@@ -156,10 +156,12 @@ inline PlayerRole slotRole(Vector2F position, bool goalkeeper)
   return goalkeeper ? PlayerRole::GK : Lineup::roleAt(position);
 }
 
-/** @brief True when @p player fills a slot asking for another position. */
+/** @brief True when @p player fills a slot asking for a position that is
+ * neither his own nor one he was fully taught. */
 inline bool outOfPosition(const Player& player, PlayerRole slot)
 {
-  return slot != PlayerRole::UNKNOWN && player.getRole() != slot;
+  return slot != PlayerRole::UNKNOWN && player.getRole() != slot &&
+         !player.getSkillset().knows(slot);
 }
 
 /**
@@ -169,7 +171,8 @@ inline bool outOfPosition(const Player& player, PlayerRole slot)
 inline std::string slotLabel(const Player& player, PlayerRole slot)
 {
   if (!outOfPosition(player, slot))
-    return RoleUtils::shortName(player.getRole());
+    return RoleUtils::shortName(slot == PlayerRole::UNKNOWN ? player.getRole()
+                                                            : slot);
   return std::format("{} ({})", RoleUtils::shortName(slot),
                      RoleUtils::shortName(player.getRole()));
 }

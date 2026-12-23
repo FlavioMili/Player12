@@ -41,6 +41,23 @@ level-precision factor affects finishing. These values are not simply
 | Goalkeeping and height | Keeper positioning, reaction, reach and handling |
 | Preferred foot | Cutting inside and response to weak-foot pressure |
 
+### Habits and taught positions
+
+[player_habits.h](../../src/model/player_habits.h) holds what a player can be
+taught: positions and playing habits, shown as "traits" in the game
+(`PlayerTraits` is the hidden personality). `loadAttributes()` copies the
+`HabitSet` into `MatchPlayer::habits`, so background and watched matches see
+the same habits. `roleProfileOf()` adds them to the tactical role of his slot
+(long shots, forward runs, position in possession, passing risk, cutting
+inside); carrying the ball, engaging the carrier and going into a contest read
+`HabitEffects` directly. The nudges are bounded, draw no random numbers and are
+zero without habits, so a player without habits behaves exactly as before.
+Their sizes are estimates, not calibrated.
+
+A taught position changes selection and suitability (`PlayerSkillset::fitWith`),
+not his attributes. Habits are drawn once from `RngDomain::Habits`, keyed by
+player, and stored in the `PlayerHabits` table.
+
 Home advantage boosts selected cached attributes and also affects execution
 and refereeing. Team talks, familiarity, tactical roles and score state modify
 behavior elsewhere. A new JSON attribute has no automatic effect on AI:

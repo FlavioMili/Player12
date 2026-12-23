@@ -22,6 +22,7 @@
 #include "global/languages.h"
 #include "global/types.h"
 #include "model/gamedate.h"
+#include "model/manager_contracts.h"
 
 class DatabaseConnection;
 class GameData;
@@ -99,15 +100,6 @@ enum class ManagerAwardKind : std::uint8_t
   ManagerOfTheMonth
 };
 
-/** @brief Terms of a manager's employment. */
-struct ManagerContract
-{
-  std::int64_t weekly_wage = 0;
-  GameDateValue start = GameDateValue();
-  GameDateValue expires = GameDateValue(); /*!< 30 June of the final season. */
-  std::int64_t release_compensation = 0;   /*!< Paid by a club poaching him. */
-};
-
 /** @brief The human manager. */
 struct ManagerProfile
 {
@@ -118,7 +110,8 @@ struct ManagerProfile
   std::uint8_t age = 40;
   float reputation = 30.0f; /*!< 1-100, same scale as club reputation. */
   CoachingLicence licence = CoachingLicence::B;
-  /** Days of coaching towards the next licence (doubled on a course). */
+  /** Days of coaching since the last licence: experience for the next exam
+   * (BoardRequestModel::passChance()). */
   std::uint16_t licence_days = 0;
   ManagerStyle style = ManagerStyle::Balanced;
   ManagerBackground background = ManagerBackground::ProfessionalPlayer;
@@ -201,6 +194,7 @@ struct AiManager
   std::uint16_t matches = 0; /*!< League matches in the current job. */
   float confidence = 60.0f;  /*!< Board confidence, 0-100. */
   float form = 0.0f;         /*!< Smoothed points minus expected points. */
+  ManagerContract contract;  /*!< Meaningful while employed. */
 
   std::string name() const { return first_name + " " + last_name; }
 };
@@ -246,6 +240,7 @@ struct JobOffer
   bool unsolicited = false;
   /** Paid by this club to the manager's current employer on acceptance. */
   std::int64_t compensation = 0;
+  ManagerContractTerms terms; /*!< Objective, bonuses and severance. */
 };
 
 /** @brief What a club's board looks for in a manager. */
@@ -290,13 +285,6 @@ struct InterviewResult
   std::array<int, INTERVIEW_TOPICS> answer_fit{};
 };
 
-enum class OfferReply : std::uint8_t
-{
-  Accepted = 0, /*!< Terms agreed, the offer now carries them. */
-  Improved,     /*!< The board moved towards the demand. */
-  Withdrawn     /*!< The board walked away. */
-};
-
 /** @brief What changed during one simulated day. */
 struct CareerDayEvents
 {
@@ -317,6 +305,7 @@ struct ManagerMatchEvent
   float home_expected_points = 0.0f;
   float away_expected_points = 0.0f;
   TeamID managed_team;
+  GameDateValue date = GameDateValue(); /*!< Day of the match. */
 };
 
 /**
@@ -407,9 +396,12 @@ int interviewAnswerFit(const ClubVision& vision, InterviewTopic topic,
  * review); a vacancy stays open for a few weeks and is then filled by the
  * free AI manager whose reputation fits the club best. The human applies
  * for vacancies, is interviewed, receives offers (also unsolicited ones when
- * overachieving or out of work for long), negotiates the contract, resigns,
- * or is dismissed by the board. Out of work, time keeps running and the
- * reputation fades slowly. All randomness comes from the Managers stream.
+ * overachieving, in the last year of a contract or out of work for long),
+ * negotiates the contract and its renewals, resigns, or is dismissed by the
+ * board. Computer managers sign the same contracts and are lured away by
+ * bigger clubs, which pay their release clause. Out of work, time keeps running
+ * and the reputation fades slowly. All randomness comes from the Managers
+ * stream.
  */
 class ManagerCareer
 {
@@ -436,6 +428,11 @@ class ManagerCareer
   const std::vector<ManagerStint>& getStints() const { return stints; }
   const std::vector<ManagerSeasonLine>& getSeasons() const { return seasons; }
   const std::vector<ManagerAward>& getAwards() const { return awards; }
+  /** Competitive record against every club met, in order of first meeting. */
+  const std::vector<ManagerOpponentRecord>& getOpponents() const
+  {
+    return opponents;
+  }
 
   // ---- Managers of the world ----
 
@@ -474,10 +471,32 @@ class ManagerCareer
   /** Counter-proposal on wage and length. */
   OfferReply negotiate(std::uint32_t offer_id, std::int64_t weekly_wage,
                        std::uint8_t years, const GameDateValue& date);
+  /** Counter-proposal on the whole package. */
+  OfferReply negotiate(std::uint32_t offer_id, const ContractDemand& demand,
+                       const GameDateValue& date);
   bool decline(std::uint32_t offer_id);
   /** Removes and returns an offer that is still valid on @p date. */
   std::optional<JobOffer> takeOffer(std::uint32_t offer_id,
                                     const GameDateValue& date);
+
+  // ---- Contract renewal ----
+
+  const ContractRenewal& getRenewal() const { return renewal; }
+  /** Asks the board for a new contract; Opened puts a proposal on the
+   * table. */
+  RenewalAnswer requestRenewal(const GameDateValue& date,
+                               float board_confidence);
+  OfferReply negotiateRenewal(const ContractDemand& demand,
+                              const GameDateValue& date);
+  /** Signs the proposal: the running contract carries the new terms. */
+  bool acceptRenewal(const GameDateValue& date, Inbox& inbox);
+  /** Turns the proposal down; the running contract then ends on its day
+   * unless new talks succeed. */
+  bool declineRenewal(const GameDateValue& date);
+
+  /** What resigning on @p date would cost him (never more than he has
+   * earned). */
+  std::int64_t resignationCost(const GameDateValue& date) const;
 
   // ---- Transitions (Game moves the managed-club bindings) ----
 
@@ -490,8 +509,10 @@ class ManagerCareer
 
   /**
    * The human leaves the managed club: the spell closes and the club gets a
-   * vacancy. A sacked manager receives the remaining wages (at most a year),
-   * booked on the club's ledger and announced in the inbox. Returns them.
+   * vacancy. A sacked manager receives the remaining wages (at most the
+   * severance of his contract), booked on the club's ledger and announced in
+   * the inbox. A manager who resigns compensates the club for the contract
+   * he breaks. Returns the money he received (negative: paid).
    */
   std::int64_t leaveJob(DepartureReason reason, const GameDateValue& date,
                         Inbox& inbox);
@@ -503,6 +524,10 @@ class ManagerCareer
   void payCompensation(TeamID from_club, TeamID to_club, std::int64_t amount,
                        const GameDateValue& date);
 
+  /** A federation hiring the manager away pays his club @p amount. */
+  void receiveCompensation(TeamID club, std::int64_t amount,
+                           const GameDateValue& date);
+
   /**
    * The board of @p team_id dismisses its AI manager (results, a takeover,
    * a better candidate): a vacancy opens. False without an AI manager.
@@ -513,6 +538,11 @@ class ManagerCareer
   /** Adds an honour decided elsewhere (e.g. a monthly award). */
   void recordAward(ManagerAwardKind kind, std::uint16_t start_year,
                    TeamID team_id);
+
+  /** A passed coaching course: the licence is his, experience starts anew. */
+  void grantLicence(CoachingLicence licence);
+  /** A board's trust in its AI manager moves (a kept or broken promise). */
+  void adjustClubManagerConfidence(TeamID team_id, float delta);
 
   /** Results elsewhere (a national team) move the reputation (1-100). */
   void adjustReputation(float delta);
@@ -585,7 +615,15 @@ class ManagerCareer
   void reviewAiManagersAtSeasonEnd(const GameDateValue& date,
                                    TeamID managed_team_id,
                                    const PositionProvider& positions,
+                                   std::span<const SeasonHistoryEntry> finished,
                                    Inbox& inbox);
+  /** Pays a computer manager's season bonuses. */
+  void payAiSeasonBonuses(AiManager& manager, int position,
+                          std::span<const SeasonHistoryEntry> finished,
+                          std::uint16_t start_year, const GameDateValue& date);
+  /** The human's objective and trophy bonuses of the season. */
+  void paySeasonBonuses(int position, int trophies, std::uint16_t start_year,
+                        const GameDateValue& date, Inbox& inbox);
   void ageManagersAtSeasonEnd(const GameDateValue& date);
   float applySeasonHonours(const ManagerSeasonLine& line,
                            std::span<const SeasonHistoryEntry> finished,
@@ -593,6 +631,32 @@ class ManagerCareer
   void dismissAi(AiManager& manager, const GameDateValue& date, Inbox& inbox,
                  TeamID managed_team_id);
   void openVacancy(TeamID team_id, const GameDateValue& date);
+  const JobOffer* findOfferFrom(TeamID team_id) const;
+  void recordOpponent(TeamID team_id, int own, int other);
+  /** Wages, bonuses and compensation leave the club's account. */
+  void payFromClub(TeamID club, std::int64_t amount, const GameDateValue& date);
+  /** Expected league finish from the wage bills, as the board sees it. */
+  int expectedFinish(TeamID team_id, int& league_size) const;
+  /** Expected league finish from the clubs' reputation (cheap). */
+  int reputationFinish(TeamID team_id, int& league_size) const;
+  /** Contract a computer manager signs at @p team_id. */
+  ManagerContract aiContract(const AiManager& manager, TeamID team_id,
+                             const GameDateValue& date) const;
+  /** Contracts for managers of saves from before they had one. */
+  void completeContracts(const GameDateValue& date);
+  /** New league objectives once a new season has begun. */
+  void refreshObjectives(const GameDateValue& date, TeamID managed_team_id,
+                         int board_expected_position);
+  /** Renewal proposals: the board's own ones and those left unanswered. */
+  void reviewRenewal(const GameDateValue& date, TeamID managed_team_id,
+                     float board_confidence, Inbox& inbox);
+  void openRenewal(const GameDateValue& date, float board_confidence,
+                   bool requested);
+  /** Best candidate for a vacancy, free or lured away (nullptr if none). */
+  AiManager* bestCandidate(const Vacancy& vacancy, const GameDateValue& date,
+                           TeamID managed_team_id);
+  void loadContracts(const DatabaseConnection& db);
+  void saveContracts(const DatabaseConnection& db) const;
   /** Closes the spell and opens the vacancy, without news or severance. */
   void leaveJobQuietly(DepartureReason reason, const GameDateValue& date);
   bool makeOffer(TeamID team_id, const GameDateValue& date, bool unsolicited,
@@ -610,6 +674,8 @@ class ManagerCareer
   std::vector<ManagerStint> stints;
   std::vector<ManagerSeasonLine> seasons;
   std::vector<ManagerAward> awards;
+  std::vector<ManagerOpponentRecord> opponents;
+  ContractRenewal renewal;
   std::vector<AiManager> managers;
   std::vector<Vacancy> vacancies;
   std::vector<JobApplication> applications;

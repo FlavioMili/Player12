@@ -43,6 +43,15 @@ namespace
  * left.
  */
 constexpr std::uint16_t PLAY_THROUGH_INJURY_DAYS = 7;
+
+/** True when @p squad has a goalkeeper who satisfies @p eligible. */
+bool hasKeeper(std::span<const Player* const> squad,
+               const MatchdaySquad::Eligibility& eligible)
+{
+  return std::ranges::any_of(
+      squad, [&eligible](const Player* player)
+      { return player->getRole() == PlayerRole::GK && eligible(*player); });
+}
 }  // namespace
 
 Game::Game(std::shared_ptr<GameData> gd,
@@ -54,7 +63,8 @@ Game::Game(std::shared_ptr<GameData> gd,
       transfers(gamedata, world, competitions),
       career(gamedata),
       international(gamedata),
-      national_job(gamedata)
+      national_job(gamedata),
+      registration(gamedata)
 {
   gamedata->loadFromDB(db_conn, stop);
   // Continental news reaches the inbox when it concerns the managed club;
@@ -77,6 +87,17 @@ Game::Game(std::shared_ptr<GameData> gd,
   international.setFinalsSink(
       [this](const NationalTeams::Finals& finals, bool decided)
       { national_job.queueFinals(finals, decided); });
+  registration.setContinentalProvider(
+      [this](TeamID team_id)
+      {
+        return competitions.getContinental().competitionOf(team_id).has_value();
+      });
+  transfers.setSigningCheck(
+      [this](TeamID team_id, PlayerID player_id)
+      {
+        const auto player = gamedata->getPlayer(player_id);
+        return player && registration.hasRoomFor(team_id, player->get());
+      });
   world.setInjuryRiskProvider(
       [this](PlayerID player_id, const GameDateValue& date)
       { return international.injuryRiskMultiplier(player_id, date); });
@@ -105,6 +126,18 @@ Game::Game(std::shared_ptr<GameData> gd,
   world.getScouting().setBudgetProvider(
       [this](TeamID team_id)
       { return transfers.spendableBudget(team_id, currentDate); });
+  world.getScouting().setCompetitionProvider(
+      [this](LeagueID competition_id)
+      {
+        std::vector<TeamID> clubs;
+        for (const auto& season : competitions.getContinental().getSeasons())
+        {
+          if (season.competition_id != competition_id) continue;
+          for (const auto& entrant : season.entrants)
+            clubs.push_back(entrant.team_id);
+        }
+        return clubs;
+      });
   world.setFixtureOutlookProvider(
       [this](const GameDateValue& date, TrainingSystem::FixtureOutlook& outlook)
       {
@@ -180,12 +213,14 @@ void Game::loadGame()
     world.load(db_conn);
     transfers.load(db_conn);
     career.load(db_conn);
+    board_requests.load(db_conn);
     guidance.load(db_conn);
     medical.load(db_conn);
     supporters.load(db_conn);
     international.load(*db_conn);
     national_job.load(db_conn);
     season_archive.load(*db_conn);
+    registration.load(*db_conn);
     // Saves from before the continental competitions join them next
     // season unless the league phase can still be drawn.
     competitions.startContinentalSeason(currentDate);
@@ -201,6 +236,7 @@ void Game::loadGame()
     calendar.generate((*gamedata), currentDate);
     competitions.load(calendar, current_season);
     competitions.startContinentalSeason(currentDate);
+    registration.start(currentDate, managed_team_id, world.getInbox());
     Logger::debug("First run, initializing game state.");
     saveGame();
   }
@@ -221,6 +257,9 @@ void Game::loadGame()
     career.ensureProfile(managed_team_id, currentDate);
   career.ensureClubManagers(currentDate, managed_team_id);
   career.setInternationalDuty(national_job.hasJob());
+  // Saves from before squad registration get complete lists now.
+  registration.start(currentDate, managed_team_id, world.getInbox());
+  applyHeadCoachQuality();
 }
 
 void Game::saveGame() { serialize(false); }
@@ -254,12 +293,14 @@ void Game::serialize(bool probe)
     if (!probe) SaveManager::fault(SaveManager::FaultPoint::MidFlush);
     transfers.save(db_conn);
     career.save(db_conn);
+    board_requests.save(db_conn);
     guidance.save(db_conn);
     medical.save(db_conn);
     supporters.save(db_conn);
     international.save(*db_conn);
     national_job.save(db_conn);
     season_archive.save(*db_conn);
+    registration.save(*db_conn);
 
     for (const auto& [id, league] : (*gamedata).getLeagues())
     {
@@ -282,6 +323,7 @@ void Game::serialize(bool probe)
   transfers.onSaved();
   guidance.onSaved();
   season_archive.onSaved();
+  registration.onSaved();
 
   Logger::debug("Game saved.");
 }
@@ -320,11 +362,13 @@ void Game::advanceDay()
   if (season_ends)
   {
     handleSeasonTransition();
+    registration.onDay(currentDate, managed_team_id, world.getInbox());
     // Pre-contracts complete once expired contracts have been released.
     transfers.onDayAdvanced(currentDate, managed_team_id);
     return;
   }
 
+  registration.onDay(currentDate, managed_team_id, world.getInbox());
   if (auto& matches_today = calendar.getMatchesForDateMutable(currentDate);
       !matches_today.empty())
   {
@@ -420,10 +464,24 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
         fixMatchdaySquad(managed_team_id, match.getMatchType());
       }
     }
+    // Computer-run clubs leave out whoever is not on their list.
+    std::vector<std::pair<TeamID, Lineup>> unregistered_benched;
+    for (const TeamID team_id : {match.getHomeTeamId(), match.getAwayTeamId()})
+    {
+      if (team_id == managed_team_id) continue;
+      if (auto lineup = registeredLineup(team_id, match.getMatchType()))
+      {
+        Lineup& selected = gamedata->getTeam(team_id)->get().getLineup();
+        unregistered_benched.emplace_back(team_id, selected);
+        selected = std::move(*lineup);
+      }
+    }
     const auto swaps = competitions.benchSuspendedPlayers(match);
     std::optional<MatchSimulationInput> input =
         match.prepareSimulation(*gamedata);
     competitions.restoreLineups(swaps);
+    for (const auto& [team_id, lineup] : unregistered_benched)
+      gamedata->getTeam(team_id)->get().getLineup() = lineup;
     if (managed_selection)
       gamedata->getTeam(managed_team_id)->get().getLineup() =
           *managed_selection;
@@ -545,7 +603,39 @@ bool Game::isEligible(const Player& player, MatchType type,
   return player.isAvailable() &&
          (type == MatchType::FRIENDLY ||
           !competitions.getDiscipline().isSuspended(player.getId(), type)) &&
+         registration.mayPlay(player, type) &&
          !international.isOnDuty(player.getId(), date.value_or(currentDate));
+}
+
+std::optional<Lineup> Game::registeredLineup(TeamID team_id,
+                                             MatchType type) const
+{
+  const auto team = gamedata->getTeam(team_id);
+  if (!team) return std::nullopt;
+  const Lineup& selected = team->get().getLineup();
+  if (MatchdaySquad::ineligible(selected, [this, type](const Player& player)
+                                { return registration.mayPlay(player, type); })
+          .empty())
+    return std::nullopt;
+  std::vector<const Player*> squad;
+  for (const PlayerID player_id : team->get().getPlayerIDs())
+    if (const auto player = gamedata->getPlayer(player_id))
+      squad.push_back(&player->get());
+  const auto eligible = [this, type](const Player& player)
+  { return isEligible(player, type); };
+  // Without a registered keeper the next one gets a dispensation.
+  const bool keeper = hasKeeper(squad, eligible);
+  Lineup lineup = selected;
+  MatchdaySquad::replaceIneligible(
+      lineup, squad,
+      [&](const Player& player)
+      {
+        return eligible(player) ||
+               (!keeper && player.getRole() == PlayerRole::GK &&
+                player.isAvailable());
+      },
+      gamedata->getStatsConfig());
+  return lineup;
 }
 
 std::vector<PlayerID> Game::ineligibleSelections(TeamID team_id,
@@ -617,10 +707,24 @@ std::size_t Game::fillMatchdaySquad(Lineup& lineup, TeamID team_id,
             !competitions.getDiscipline().isSuspended(player.getId(), type)) &&
            !international.isOnDuty(player.getId(), date);
   };
-  // Players the medical staff wants rested play only when nobody else can.
-  const auto fit = [&allowed, this](const Player& player)
+  // Without a registered keeper to pick, the next one gets a dispensation
+  // rather than an outfield player going in goal.
+  const bool keeper = hasKeeper(everyone,
+                                [this, type, &allowed](const Player& player)
+                                {
+                                  return player.isAvailable() &&
+                                         allowed(player) &&
+                                         registration.mayPlay(player, type);
+                                });
+  const auto registered = [this, type, keeper](const Player& player)
   {
-    return player.isAvailable() && allowed(player) &&
+    return registration.mayPlay(player, type) ||
+           (!keeper && player.getRole() == PlayerRole::GK);
+  };
+  // Players the medical staff wants rested play only when nobody else can.
+  const auto fit = [&allowed, &registered, this](const Player& player)
+  {
+    return player.isAvailable() && allowed(player) && registered(player) &&
            !medical.isRested(player.getId());
   };
   const auto startersFit = [&lineup, &fit]
@@ -639,14 +743,17 @@ std::size_t Game::fillMatchdaySquad(Lineup& lineup, TeamID team_id,
   {
     // Nobody fit is left for every starting place: players close to fitness
     // play through their injury first, then anyone who may play at all.
+    const auto playsThrough = [&allowed](const Player& player)
+    {
+      return allowed(player) &&
+             player.getDynamics().injury_days <= PLAY_THROUGH_INJURY_DAYS;
+    };
     MatchdaySquad::replaceIneligible(
-        lineup, everyone,
-        [&allowed](const Player& player)
-        {
-          return allowed(player) &&
-                 player.getDynamics().injury_days <= PLAY_THROUGH_INJURY_DAYS;
-        },
-        config);
+        lineup, everyone, [&playsThrough, &registered](const Player& player)
+        { return playsThrough(player) && registered(player); }, config);
+    // A side short of registered players gets a dispensation for the places
+    // it cannot fill, so it always takes the field.
+    MatchdaySquad::replaceIneligible(lineup, everyone, playsThrough, config);
     MatchdaySquad::replaceIneligible(lineup, everyone, allowed, config);
     // Injured players start but never wait on the bench.
     MatchdaySquad::replaceIneligible(lineup, everyone, fit, config);
@@ -688,6 +795,15 @@ void Game::endSeason()
   }
   season_archive.recordTables(current_season, start_year, final_tables);
   beginSeasonReview(final_tables, start_year);
+  // The boards call in the promises before they judge the season.
+  board_requests.onSeasonEnd(
+      boardAccess(), start_year,
+      [&final_positions](TeamID team_id)
+      {
+        const auto found = final_positions.find(team_id);
+        return found == final_positions.end() ? 0 : found->second;
+      },
+      [this](TeamID team_id) { return youngRegulars(team_id); });
   competitions.closeSeason(calendar, current_season, start_year);
   std::vector<SeasonHistoryEntry> finished;
   for (const SeasonHistoryEntry& entry : competitions.getSeasonHistory())
@@ -720,6 +836,7 @@ void Game::endSeason()
     leaveManagedTeam(DepartureReason::ContractExpired);
   else if (sacked)
     leaveManagedTeam(DepartureReason::Sacked);
+  registration.onSeasonEnd();
   (*gamedata).ageAllPlayers();
   // Expired contracts leave gaps in the manager's line-up, nothing more.
   const std::vector<PlayerID> released =
@@ -767,6 +884,7 @@ void Game::setManagedTeamId(uint16_t id)
   managed_team_id = id;
   if (id != FREE_AGENTS_TEAM_ID) career.ensureProfile(id, currentDate);
   world.onManagedTeamSelected(currentDate, id, upcomingFixtures(id));
+  board_requests.sync(boardAccess());
 }
 
 void Game::leaveManagedTeam(DepartureReason reason)
@@ -789,6 +907,7 @@ void Game::leaveManagedTeam(DepartureReason reason)
   if (const auto team = gamedata->getTeam(managed_team_id))
     team->get().getStrategy().setOppositionOrders({});
   managed_team_id = FREE_AGENTS_TEAM_ID;
+  board_requests.sync(boardAccess());
 }
 
 void Game::takeJob(TeamID team_id, const ManagerContract& contract)
@@ -804,6 +923,27 @@ void Game::takeJob(TeamID team_id, const ManagerContract& contract)
   career.startJob(team_id, contract, currentDate);
   managed_team_id = team_id;
   world.onManagedTeamSelected(currentDate, team_id, upcomingFixtures(team_id));
+  board_requests.sync(boardAccess());
+}
+
+BoardRequests::Access Game::boardAccess()
+{
+  return {.gamedata = *gamedata,
+          .world = world,
+          .career = career,
+          .today = currentDate,
+          .managed_team_id = managed_team_id,
+          .supporters = supporters.team() == managed_team_id
+                            ? supporters.mood().index
+                            : SupporterModel::NEUTRAL};
+}
+
+void Game::applyHeadCoachQuality()
+{
+  world.setHeadCoachQuality(
+      career.hasProfile()
+          ? BoardRequestModel::coachingMultiplier(career.getProfile().licence)
+          : 1.0f);
 }
 
 void Game::runCareerDay()
@@ -816,6 +956,8 @@ void Game::runCareerDay()
       managing ? board.expected_position : 0, [this](TeamID team_id)
       { return world.leaguePosition(team_id); }, world.getInbox());
   if (managing && board.dismissed) leaveManagedTeam(DepartureReason::Sacked);
+  board_requests.onDay(boardAccess());
+  applyHeadCoachQuality();
 }
 
 void Game::recordCareerMatch(const Match& match)
@@ -830,7 +972,7 @@ void Game::recordCareerMatch(const Match& match)
        match.getMatchType() == MatchType::LEAGUE,
        BoardModel::expectedPoints(home_strength, away_strength, true),
        BoardModel::expectedPoints(away_strength, home_strength, false),
-       managed_team_id});
+       managed_team_id, match.getDate()});
 }
 
 std::vector<UpcomingFixture> Game::upcomingFixtures(TeamID team_id) const

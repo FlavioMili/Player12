@@ -387,10 +387,22 @@ void NationalManagement::leave(DepartureReason reason,
   stint.trophies = job.trophies;
   history.push_back(stint);
   const Language nation = job.nation;
+  // A federation that ends the contract pays the wages left, a year at most.
+  std::int64_t severance = 0;
+  if (reason == DepartureReason::Sacked)
+  {
+    ManagerContract contract;
+    contract.weekly_wage = job.weekly_wage;
+    contract.expires = job.expires;
+    severance = ManagerContractModel::severance(contract, date);
+  }
   job = NationalJob{};
   career.setInternationalDuty(false);
   if (reason == DepartureReason::Sacked)
+  {
     career.adjustReputation(-SACKED_REPUTATION);
+    career.addEarnings(severance);
+  }
   // The federation appoints an interim straight away and looks for a
   // permanent coach.
   teams.setCoach(nation, aiCoachName(nation, date));
@@ -399,7 +411,8 @@ void NationalManagement::leave(DepartureReason reason,
   if (reason == DepartureReason::Sacked) body = "INBOX_NT_SACKED_BODY";
   if (reason == DepartureReason::ContractExpired)
     body = "INBOX_NT_EXPIRED_BODY";
-  post(inbox, date, "INBOX_NT_LEFT_TITLE", body, {nationArg(nation)});
+  post(inbox, date, "INBOX_NT_LEFT_TITLE", body,
+       {nationArg(nation), formatMoney(severance)});
 }
 
 void NationalManagement::queueResult(const International::Fixture& fixture,
@@ -673,15 +686,22 @@ void NationalManagement::approach(const GameDateValue& date,
                                   Inbox& inbox, NationalDayEvents& events)
 {
   if (job.active || !profile.exists ||
-      profile.reputation < NationalJobModel::MIN_REPUTATION ||
-      (club_job && !NationalJobModel::canCombineWithClub(profile.reputation)))
+      profile.reputation < NationalJobModel::MIN_REPUTATION)
     return;
+  // A manager who cannot do both jobs only hears from nations that are a
+  // step up from his club; taking one means leaving it.
+  float club_stature = 0.0f;
+  if (club_job && !NationalJobModel::canCombineWithClub(profile.reputation))
+    if (const auto team = gamedata->getTeam(profile.club))
+      club_stature = static_cast<float>(team->get().getReputation());
   // The most prestigious federation that calls this week wins.
   std::optional<Language> pick;
   float best = 0.0f;
   for (const NationalVacancy& vacancy : vacancies)
   {
     if (findApplication(vacancy.nation) || recentlyLeft(vacancy.nation, date) ||
+        (club_stature > 0.0f &&
+         stature(teams, vacancy.nation) <= club_stature) ||
         std::ranges::any_of(
             offers, [nation = vacancy.nation](const NationalJobOffer& offer)
             { return offer.nation == nation; }))

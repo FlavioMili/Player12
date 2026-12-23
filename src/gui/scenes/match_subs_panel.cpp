@@ -807,7 +807,7 @@ void MatchSubsPanel::renderBench(const TouchlineContext& context,
       }
       else
       {
-        fit = MatchChanges::positionFit(reserve->getRole(), position);
+        fit = MatchChanges::positionFit(*reserve, position);
       }
       ImGui::TextColored(fit >= 0.7F ? palette.text : palette.muted, "%s",
                          fitLabel(fit));

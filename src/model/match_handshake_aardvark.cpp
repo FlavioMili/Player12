@@ -159,6 +159,8 @@ void MatchEngine::loadAttributesAardvark(MatchPlayer& matchPlayer,
   matchPlayer.physicality = attributeAardvark(player, "Physicality");
   matchPlayer.endurance = attributeAardvark(player, "Stamina");
   matchPlayer.vision = attributeAardvark(player, "Vision");
+  matchPlayer.habits =
+      player != nullptr ? player->getSkillset().habits : HabitSet{};
   if (matchPlayer.isHomeTeam)
   {
     const float BONUS = MatchTuning::Rules::HOME_ATTRIBUTE_BONUS *

@@ -228,7 +228,14 @@ TEST(StaffWorldTest, HiringReleasingAndPayrollUseTheLedger)
 {
   const SlotCleanup slot{uniqueSlot(2)};
   auto controller = makeWorld(slot.slot);
-  const TeamID managed = controller->getTeams().front().get().getId();
+  // The richest club: small ones may have no room in the staff budget for
+  // any coach on the market.
+  const auto teams = controller->getTeams();
+  const TeamID managed = std::ranges::max_element(
+                             teams, {}, [](const auto& team)
+                             { return team.get().getFinances().getBalance(); })
+                             ->get()
+                             .getId();
   EXPECT_EQ(controller->hireStaff(1, 2),
             GameController::StaffActionResult::NoClub);
   controller->selectManagedTeam(managed);
@@ -255,15 +262,20 @@ TEST(StaffWorldTest, HiringReleasingAndPayrollUseTheLedger)
   EXPECT_LT(controller->getStaffEffects(managed).coaching_fitness, before);
   EXPECT_EQ(club.getFinances().getBalance(), club.getFinances().ledgerTotal());
 
-  // Hire the best fitness coach on the market.
+  // Hire the best fitness coach the board's staff budget allows.
   const StaffMember* best = nullptr;
   for (const StaffMember* candidate : controller->getStaffMarket())
   {
-    if (candidate->role == StaffRole::FitnessCoach)
+    if (candidate->role != StaffRole::FitnessCoach) continue;
+    if (!controller->staffBudgetAllows(
+            controller->getStaffWageDemand(candidate->id)))
     {
-      best = candidate;
-      break;
+      EXPECT_EQ(controller->hireStaff(candidate->id, 3),
+                GameController::StaffActionResult::OverStaffBudget);
+      continue;
     }
+    best = candidate;
+    break;
   }
   ASSERT_NE(best, nullptr);
   const StaffID hired = best->id;

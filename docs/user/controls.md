@@ -92,11 +92,12 @@ appear as tabs above the page.
 |-----|-----|----------------|
 | F1 | Home | Home |
 | F2 | Inbox | Inbox, News |
-| F3 | Squad | Squad, Lineup, Tactics, Squad planner, Medical, Compare players, Under-21s |
+| F3 | Squad | Squad, Lineup, Tactics, Squad planner, Medical, Compare players, Under-21s, Registration |
 | F4 | Training | Training, Planning |
 | F5 | Matches | Fixtures & Results, Competitions, Calendar, Opposition, International, Call-ups (head coaches only), Data hub |
 | F6 | Recruitment | Transfers, Scouting, Youth |
-| F7 | Club | Club, Finances, Staff, Delegation, Manager, Career timeline, Awards, Records |
+| F7 | Club | Club, Finances, Board room, Staff, Delegation, Awards, Records |
+| F9 | Manager | Manager, Career timeline |
 
 Every screen can also be opened with Ctrl+K. While you are out of work, only
 the screens that make sense without a club are available (Home, Inbox,

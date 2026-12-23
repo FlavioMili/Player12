@@ -21,6 +21,7 @@
 
 #include "database/database_connection.h"
 #include "database/runtime_editor.h"
+#include "model/board_requests.h"
 #include "model/calendar.h"
 #include "model/competition_manager.h"
 #include "model/gamedate.h"
@@ -33,6 +34,7 @@
 #include "model/national_job.h"
 #include "model/national_teams.h"
 #include "model/season_review.h"
+#include "model/squad_registration.h"
 #include "model/supporters.h"
 #include "model/transfer_market.h"
 #include "model/world_simulation.h"
@@ -79,8 +81,9 @@ class Game
       MatchReport report,
       std::span<const PlayerMatchConsequence> consequences = {});
 
-  /** Fit (not injured), outside friendlies not suspended for @p type, and
-   * not away with his national team on @p date (default: today). */
+  /** Fit (not injured), outside friendlies not suspended for @p type,
+   * registered where the competition asks for it, and not away with his
+   * national team on @p date (default: today). */
   bool isEligible(const Player& player, MatchType type,
                   std::optional<GameDateValue> date = std::nullopt) const;
   /** Selected players of a club who may not play a match of @p type. */
@@ -155,6 +158,17 @@ class Game
   };
   CupRun cupRun(TeamID team_id) const;
 
+  /** Registration lists of the clubs and where players were trained. */
+  SquadRegistration& getRegistration() { return registration; }
+  const SquadRegistration& getRegistration() const { return registration; }
+  /**
+   * The selection a computer-run club fields in a match of @p type:
+   * its line-up with players missing from its registration list replaced.
+   * nullopt when the line-up can play as it is. A starter nobody can
+   * replace keeps his place, so the side is always complete.
+   */
+  std::optional<Lineup> registeredLineup(TeamID team_id, MatchType type) const;
+
   /** National teams: calendar, call-ups, finals, caps. */
   const NationalTeams& getNationalTeams() const { return international; }
   NationalTeams& getNationalTeams() { return international; }
@@ -179,6 +193,12 @@ class Game
   /** The human manager's career and the market for managers. */
   ManagerCareer& getCareer() { return career; }
   const ManagerCareer& getCareer() const { return career; }
+
+  /** Requests to the boards, promises and coaching courses. */
+  BoardRequests& getBoardRequests() { return board_requests; }
+  const BoardRequests& getBoardRequests() const { return board_requests; }
+  /** The career as the board's desk needs it, today. */
+  BoardRequests::Access boardAccess();
   /** What the manager market did on the latest simulated day. */
   const CareerDayEvents& getLastCareerEvents() const
   {
@@ -291,6 +311,8 @@ class Game
 
   /** Manager market day and the board's verdict on the manager. */
   void runCareerDay();
+  /** The head coach's licence shapes his squad's development. */
+  void applyHeadCoachQuality();
   /** Job security of AI managers and the human's record. */
   void recordCareerMatch(const Match& match);
 
@@ -317,6 +339,7 @@ class Game
   WorldSimulation world;
   TransferMarket transfers;
   ManagerCareer career;
+  BoardRequests board_requests;
   CareerDayEvents last_career_events;
   NationalTeams international;
   NationalManagement national_job;
@@ -328,6 +351,7 @@ class Game
   CareerGuidance guidance;
   MedicalDesk medical;
   Supporters supporters;
+  SquadRegistration registration;
   SeasonArchive season_archive;
   std::optional<SeasonReview> closing_review;
   /** Starting places filled at the season end: (departed, replacement). */

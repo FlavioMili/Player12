@@ -71,8 +71,11 @@ class LineupScene : public ManagementScene
   enum class Unavailability : uint8_t
   {
     INJURED,
-    SUSPENDED
+    SUSPENDED,
+    UNREGISTERED /*!< Not on the registration list of the competition. */
   };
+  /** Language key of the short tag shown on an unavailable player. */
+  static const char* unavailabilityKey(Unavailability reason);
 
   [[nodiscard]] size_t unavailableStarters() const;
 

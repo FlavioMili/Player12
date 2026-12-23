@@ -247,6 +247,7 @@ inline constexpr std::string_view NAV_TRAINING = "nav.training";
 inline constexpr std::string_view NAV_MATCHES = "nav.matches";
 inline constexpr std::string_view NAV_RECRUITMENT = "nav.recruitment";
 inline constexpr std::string_view NAV_CLUB = "nav.club";
+inline constexpr std::string_view NAV_MANAGER = "nav.manager";
 inline constexpr std::string_view NAV_PALETTE = "nav.palette";
 inline constexpr std::string_view NAV_BACK = "nav.back";
 inline constexpr std::string_view NAV_FORWARD = "nav.forward";

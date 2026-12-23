@@ -14,18 +14,22 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <optional>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "controller/game_controller.h"
 #include "database/gamedata.h"
+#include "global/global.h"
 #include "global/language_manager.h"
 #include "gui/gui_view.h"
 #include "gui/widgets/format.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/inbox.h"
+#include "model/world_rng.h"
 
 namespace
 {
@@ -33,7 +37,13 @@ constexpr float TWO_COLUMN_MIN_WIDTH = 940.0f;
 constexpr float KEY_WIDTH = 150.0f;
 constexpr const char* RELEASE_POPUP_ID = "##release_staff";
 constexpr int MAX_HIRE_YEARS = 4;
-constexpr int MAX_CONTRACT_YEARS = 5;
+constexpr int MAX_CONTRACT_YEARS = StaffCareers::MAX_CONTRACT_YEARS;
+constexpr std::array<const char*, MAX_HIRE_YEARS> YEARS_LABELS = {"1", "2", "3",
+                                                                  "4"};
+constexpr float WAGE_FIELD_WIDTH = 260.0f;
+constexpr float LEAD_COMBO_MAX_WIDTH = 360.0f;
+/** Members of other clubs listed at once, best first. */
+constexpr std::size_t OTHER_CLUBS_LIMIT = 60;
 
 /** Backroom departments, in display order. */
 constexpr std::array<const char*, 4> DEPARTMENT_KEYS = {
@@ -120,8 +130,14 @@ const char* resultKey(GameController::StaffActionResult result)
       return "STAFF_RESULT_ROLE_FULL";
     case CannotAfford:
       return "STAFF_RESULT_CANNOT_AFFORD";
+    case OverStaffBudget:
+      return "STAFF_RESULT_OVER_BUDGET";
     case InvalidTerms:
       return "STAFF_RESULT_INVALID_TERMS";
+    case NotInterested:
+      return "STAFF_RESULT_NOT_INTERESTED";
+    case TalksEnded:
+      return "STAFF_RESULT_TALKS_ENDED";
     case NotAvailable:
     case UnknownStaff:
       return "STAFF_RESULT_NOT_AVAILABLE";
@@ -150,6 +166,8 @@ void StaffScene::refresh()
   if (!managed)
   {
     market_rows.clear();
+    lead_choices.clear();
+    approach_rows.clear();
     return;
   }
   const TeamID team_id = managed->get().getId();
@@ -165,21 +183,31 @@ void StaffScene::refresh()
     row.age = member->age;
     row.rating = StaffModel::rating(*member);
     row.wage = Format::money(member->wage);
-    row.demand = Format::money(controller.getStaffWageDemand(member->id));
+    row.demand = Format::money(controller.getStaffDemand(member->id).wage);
     row.contract_years = member->contract_years;
     row.contract =
         member->contract_years == 1
             ? std::string(LOC("STAFF_CONTRACT_ONE_SEASON"))
             : formatLocalized("STAFF_CONTRACT_YEARS",
                               {std::to_string(member->contract_years)});
-    row.extend_help = formatLocalized("STAFF_EXTEND_HELP", {row.demand});
+    fillTerms(row, *member);
     staff_rows.push_back(std::move(row));
   }
   sortByDepartment(staff_rows);
 
-  // Who covers each area (the best specialist, else the assistant).
+  // Who covers each area (the coach in charge, else the best specialist,
+  // else the assistant).
   const auto holder = [&](StaffRole role) -> std::string
   {
+    for (std::size_t i = 0; i < COACHING_AREA_COUNT; ++i)
+    {
+      const auto area = static_cast<CoachingArea>(i);
+      if (area == CoachingArea::SetPieces ||
+          StaffCareers::naturalRole(area) != role)
+        continue;
+      if (const StaffMember* lead = controller.getCoachingLead(area))
+        return lead->name();
+    }
     for (const StaffMember* member : staff)
     {
       if (member->role == role) return member->name();
@@ -202,6 +230,10 @@ void StaffScene::refresh()
        holder(StaffRole::DefendingCoach)},
       {"STAFF_AREA_GOALKEEPING", effects.coaching_goalkeeping,
        holder(StaffRole::GoalkeepingCoach)},
+      {"STAFF_AREA_SET_PIECES", effects.coaching_set_pieces,
+       controller.getCoachingLead(CoachingArea::SetPieces) != nullptr
+           ? controller.getCoachingLead(CoachingArea::SetPieces)->name()
+           : std::string(LOC("STAFF_LEAD_SHARED"))},
       {"STAFF_AREA_YOUTH", effects.coaching_youth,
        holder(StaffRole::YouthCoach)},
       {"STAFF_AREA_MEDICAL", (1.12f - effects.layoff_multiplier) / 0.27f,
@@ -211,7 +243,84 @@ void StaffScene::refresh()
       {"STAFF_AREA_SCOUTING", effects.scouting_accuracy,
        holder(StaffRole::Scout)},
   };
+  rebuildLeads();
+  rebuildApproaches();
   rebuildMarket();
+}
+
+void StaffScene::fillTerms(StaffRow& row, const StaffMember& member) const
+{
+  const GameController& controller = guiView->getController();
+  row.ask = controller.getStaffDemand(member.id);
+  if (const auto best = StaffCareers::speciality(member))
+    row.speciality = formatLocalized("STAFF_SPECIALITY",
+                                     {LOC(StaffCareers::areaKey(*best))});
+  if (row.ask.compensation > 0)
+    row.compensation = Format::money(row.ask.compensation);
+}
+
+void StaffScene::rebuildLeads()
+{
+  const GameController& controller = guiView->getController();
+  lead_choices.clear();
+  const auto managed = controller.getManagedTeam();
+  if (!managed) return;
+  const auto staff = controller.getStaff(managed->get().getId());
+  for (std::size_t i = 0; i < COACHING_AREA_COUNT; ++i)
+  {
+    LeadChoice choice;
+    choice.area = static_cast<CoachingArea>(i);
+    choice.label = LOC("STAFF_LEAD_AUTOMATIC");
+    if (const StaffMember* lead = controller.getCoachingLead(choice.area))
+      choice.current = lead->id;
+    std::vector<const StaffMember*> able;
+    for (const StaffMember* member : staff)
+    {
+      if (StaffCareers::canLead(*member, choice.area)) able.push_back(member);
+    }
+    const StaffAttribute attribute = StaffCareers::attributeOf(choice.area);
+    std::ranges::stable_sort(
+        able, [attribute](const StaffMember* a, const StaffMember* b)
+        { return a->attribute(attribute) > b->attribute(attribute); });
+    for (const StaffMember* member : able)
+    {
+      std::string text = std::format("{}  ·  {}", member->name(),
+                                     member->attribute(attribute));
+      if (StaffCareers::speciality(*member) == choice.area)
+        text += std::string("  ·  ") + LOC("STAFF_LEAD_SPECIALIST");
+      if (member->id == choice.current) choice.label = text;
+      choice.coaches.emplace_back(member->id, std::move(text));
+    }
+    lead_choices.push_back(std::move(choice));
+  }
+}
+
+void StaffScene::rebuildApproaches()
+{
+  const GameController& controller = guiView->getController();
+  approach_rows.clear();
+  const auto gamedata = controller.getGameData();
+  if (!gamedata) return;
+  const std::int32_t today = dayOrdinal(controller.getCurrentDate());
+  for (const StaffApproach& approach : controller.getStaffApproaches())
+  {
+    const StaffMember* member = gamedata->getStaff().find(approach.staff_id);
+    const auto club = controller.getTeamById(approach.club_id);
+    if (member == nullptr || !club) continue;
+    const std::string wage = Format::money(approach.wage);
+    const std::string compensation = Format::money(approach.compensation);
+    ApproachRow row;
+    row.id = approach.staff_id;
+    row.text = formatLocalized(
+        "STAFF_APPROACH_TEXT",
+        {club->get().getName(), member->name(),
+         LOC(StaffModel::roleKey(member->role)), wage,
+         std::to_string(std::max(0, approach.deadline - today))});
+    row.keep_label = formatLocalized("STAFF_APPROACH_KEEP", {wage});
+    row.release_label =
+        formatLocalized("STAFF_APPROACH_LET_GO", {compensation});
+    approach_rows.push_back(std::move(row));
+  }
 }
 
 void StaffScene::rebuildMarket()
@@ -224,7 +333,14 @@ void StaffScene::rebuildMarket()
   std::array<std::size_t, STAFF_ROLE_COUNT> employed{};
   for (const StaffMember* member : controller.getStaff(managed->get().getId()))
     ++employed[static_cast<std::size_t>(std::to_underlying(member->role))];
-  for (const StaffMember* member : controller.getStaffMarket())
+  const bool other_clubs = market_source == 1;
+  const std::optional<StaffRole> wanted =
+      role_filter < 0 ? std::nullopt
+                      : std::optional(static_cast<StaffRole>(role_filter));
+  for (const StaffMember* member :
+       other_clubs ? controller.getApproachableStaff(wanted, min_rating,
+                                                     OTHER_CLUBS_LIMIT)
+                   : controller.getStaffMarket())
   {
     if (role_filter >= 0 &&
         static_cast<int>(std::to_underlying(member->role)) != role_filter)
@@ -238,8 +354,12 @@ void StaffScene::rebuildMarket()
     row.attributes = keyAttributes(*member);
     row.age = member->age;
     row.rating = rating;
-    row.demand = Format::money(controller.getStaffWageDemand(member->id));
+    row.demand = Format::money(controller.getStaffDemand(member->id).wage);
+    fillTerms(row, *member);
     row.hire_label = formatLocalized("STAFF_HIRE_FOR", {row.demand});
+    if (const auto club = controller.getTeamById(member->team_id);
+        club && member->team_id != FREE_AGENTS_TEAM_ID)
+      row.club = club->get().getName();
     const auto role =
         static_cast<std::size_t>(std::to_underlying(member->role));
     row.role_full = employed[role] >= StaffModel::ROLE_LIMITS[role];
@@ -304,6 +424,7 @@ void StaffScene::renderContent()
 
   // One scroll surface: cards grow with their content and the page scrolls.
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
+  renderApproaches();
   const float available = ImGui::GetContentRegionAvail().x;
   const float gap = ImGui::GetStyle().ItemSpacing.x;
   const bool twoColumns = available >= TWO_COLUMN_MIN_WIDTH * Theme::scale();
@@ -312,6 +433,7 @@ void StaffScene::renderContent()
   renderStaff(left);
   if (twoColumns) ImGui::SameLine();
   renderImpact(twoColumns ? available - gap - left : available);
+  renderLeads(available);
   renderMarket();
   renderReleaseConfirm();
 
@@ -320,17 +442,30 @@ void StaffScene::renderContent()
   using enum PendingAction::Kind;
   switch (pending.kind)
   {
-    case HIRE:
+    case OFFER:
+      submitOffer();
+      break;
+    case KEEP:
       showResult(static_cast<int>(std::to_underlying(
-                     controller.hireStaff(pending.id, pending.years))),
-                 "STAFF_HIRED_TOAST");
+                     controller.answerStaffApproach(pending.id, true))),
+                 "STAFF_APPROACH_KEPT_TOAST");
+      break;
+    case LET_GO:
+      showResult(static_cast<int>(std::to_underlying(
+                     controller.answerStaffApproach(pending.id, false))),
+                 "STAFF_APPROACH_LEFT_TOAST");
       selected = 0;
       break;
-    case EXTEND:
-      showResult(
-          static_cast<int>(std::to_underlying(
-              controller.extendStaffContract(pending.id, pending.years))),
-          "STAFF_EXTENDED_TOAST");
+    case LEAD:
+      if (controller.setCoachingLead(pending.area, pending.id))
+      {
+        showToast(LOC("STAFF_LEAD_SAVED"));
+        refresh();
+      }
+      else
+      {
+        showToast(LOC("STAFF_LEAD_REFUSED"), true);
+      }
       break;
     case RELEASE:
       showResult(static_cast<int>(
@@ -342,6 +477,177 @@ void StaffScene::renderContent()
       break;
   }
   pending = {};
+}
+
+void StaffScene::submitOffer()
+{
+  GameController& controller = guiView->getController();
+  const auto managed = controller.getManagedTeam();
+  const StaffMember* member =
+      controller.getGameData()->getStaff().find(pending.id);
+  const bool own =
+      managed && member != nullptr && member->team_id == managed->get().getId();
+  const GameController::StaffTalkResult result =
+      controller.proposeStaffContract(pending.id,
+                                      static_cast<uint32_t>(std::clamp<int64_t>(
+                                          pending.wage, 0, UINT32_MAX)),
+                                      pending.years);
+  if (result.status != GameController::StaffActionResult::Ok)
+  {
+    showToast(LOC(resultKey(result.status)), true);
+    return;
+  }
+  using enum StaffCareers::TalkReply;
+  switch (result.reply)
+  {
+    case Accepted:
+      showToast(LOC(own ? "STAFF_EXTENDED_TOAST" : "STAFF_HIRED_TOAST"));
+      selected = 0;
+      talk_answer.clear();
+      break;
+    case Countered:
+    {
+      const StaffCareers::Demand demand = controller.getStaffDemand(pending.id);
+      talk_answer = formatLocalized(
+          "STAFF_TALK_COUNTER",
+          {Format::money(demand.wage), std::to_string(demand.years),
+           std::to_string(demand.rounds_left)});
+      break;
+    }
+    case EndedTalks:
+      talk_answer = LOC("STAFF_RESULT_TALKS_ENDED");
+      break;
+  }
+  refresh();
+}
+
+void StaffScene::renderApproaches()
+{
+  if (approach_rows.empty()) return;
+  UI::beginAutoHeightCard("staff_approaches", LOC("STAFF_APPROACHES"));
+  for (const ApproachRow& row : approach_rows)
+  {
+    ImGui::PushID(static_cast<int>(row.id));
+    ImGui::TextWrapped("%s", row.text.c_str());
+    if (UI::primaryButton(row.keep_label.c_str()))
+      pending = {.kind = PendingAction::Kind::KEEP, .id = row.id};
+    UI::sameLineIfFits(UI::buttonWidth(row.release_label.c_str()));
+    if (UI::secondaryButton(row.release_label.c_str()))
+      pending = {.kind = PendingAction::Kind::LET_GO, .id = row.id};
+    ImGui::PopID();
+  }
+  UI::endCard();
+}
+
+void StaffScene::renderLeads(float width)
+{
+  const Theme::Palette& palette = Theme::palette();
+  UI::beginAutoHeightCard("staff_leads", LOC("STAFF_LEADS"), width);
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::TextColored(palette.muted, "%s", LOC("STAFF_LEADS_HELP"));
+  ImGui::PopTextWrapPos();
+  const float keyWidth = KEY_WIDTH * Theme::scale();
+  for (const LeadChoice& choice : lead_choices)
+  {
+    ImGui::PushID(static_cast<int>(std::to_underlying(choice.area)));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(LOC(StaffCareers::areaKey(choice.area)));
+    ImGui::SameLine(keyWidth);
+    ImGui::SetNextItemWidth(std::min(LEAD_COMBO_MAX_WIDTH * Theme::scale(),
+                                     ImGui::GetContentRegionAvail().x));
+    if (ImGui::BeginCombo("##lead", choice.label.c_str()))
+    {
+      if (ImGui::Selectable(LOC("STAFF_LEAD_AUTOMATIC"), choice.current == 0))
+        pending = {.kind = PendingAction::Kind::LEAD, .area = choice.area};
+      for (const auto& [id, label] : choice.coaches)
+      {
+        ImGui::PushID(static_cast<int>(id));
+        if (ImGui::Selectable(label.c_str(), id == choice.current))
+          pending = {
+              .kind = PendingAction::Kind::LEAD, .id = id, .area = choice.area};
+        ImGui::PopID();
+      }
+      ImGui::EndCombo();
+    }
+    ImGui::PopID();
+  }
+  UI::endCard();
+}
+
+void StaffScene::selectRow(const StaffRow& row)
+{
+  talk_answer.clear();
+  if (selected == row.id)
+  {
+    selected = 0;
+    return;
+  }
+  selected = row.id;
+  offer_wage = row.ask.wage;
+  offer_years = std::clamp(static_cast<int>(row.ask.years), 1, MAX_HIRE_YEARS);
+}
+
+void StaffScene::renderTalks(const StaffRow& row, bool market)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (!row.ask.talking)
+  {
+    ImGui::TextColored(palette.warning, "%s", LOC("STAFF_RESULT_TALKS_ENDED"));
+    return;
+  }
+  // Own members add seasons to the ones they have left.
+  const int longest =
+      market
+          ? MAX_HIRE_YEARS
+          : std::min(MAX_HIRE_YEARS, MAX_CONTRACT_YEARS - row.contract_years);
+  if (longest < 1)
+  {
+    ImGui::TextColored(palette.muted, "%s", LOC("STAFF_CONTRACT_LONGEST"));
+    return;
+  }
+  offer_years = std::clamp(offer_years, 1, longest);
+  ImGui::TextUnformatted(
+      formatLocalized("STAFF_TALK_ASK",
+                      {row.demand, std::to_string(row.ask.years),
+                       std::to_string(row.ask.rounds_left)})
+          .c_str());
+  if (!row.compensation.empty())
+    ImGui::TextColored(
+        palette.warning, "%s",
+        formatLocalized("STAFF_TALK_COMPENSATION", {row.club, row.compensation})
+            .c_str());
+  ImGui::TextColored(palette.muted, "%s", LOC("STAFF_TALK_WAGE"));
+  UI::moneyInput(
+      "##offer_wage", offer_wage,
+      {.maximum = UINT32_MAX, .width = WAGE_FIELD_WIDTH * Theme::scale()});
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextColored(palette.muted, "%s",
+                     LOC(market ? "STAFF_HIRE_YEARS" : "STAFF_EXTEND_YEARS"));
+  ImGui::SameLine();
+  if (int years = offer_years - 1; UI::segmented(
+          "##years", years,
+          std::span(YEARS_LABELS).first(static_cast<std::size_t>(longest))))
+    offer_years = years + 1;
+  const auto total = static_cast<uint8_t>(
+      market ? offer_years : row.contract_years + offer_years);
+  ImGui::BeginDisabled(row.role_full || offer_wage <= 0);
+  if (UI::primaryButton(LOC("STAFF_TALK_OFFER")))
+    pending = {.kind = PendingAction::Kind::OFFER,
+               .id = row.id,
+               .years = total,
+               .wage = offer_wage};
+  const std::string agree =
+      market ? row.hire_label
+             : formatLocalized("STAFF_TALK_AGREE", {row.demand});
+  UI::sameLineIfFits(UI::buttonWidth(agree.c_str()));
+  if (UI::secondaryButton(agree.c_str()))
+    pending = {.kind = PendingAction::Kind::OFFER,
+               .id = row.id,
+               .years = total,
+               .wage = row.ask.wage};
+  ImGui::EndDisabled();
+  if (row.role_full)
+    ImGui::TextColored(palette.warning, "%s", LOC("STAFF_RESULT_ROLE_FULL"));
 }
 
 void StaffScene::renderStaff(float width)
@@ -403,7 +709,7 @@ void StaffScene::renderGroups(const char* id, const std::vector<StaffRow>& rows,
         if (const bool isSelected = selected == row.id;
             ImGui::Selectable(row.name.c_str(), isSelected,
                               ImGuiSelectableFlags_SpanAllColumns))
-          selected = isSelected ? 0 : row.id;
+          selectRow(row);
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
           ImGui::SetTooltip("%s", LOC("STAFF_ROW_HINT"));
         if (UI::cell(mask, 1))
@@ -456,40 +762,20 @@ void StaffScene::renderDetail(const StaffRow& row, bool market)
   ImGui::TextColored(palette.muted, "%s",
                      LOC(StaffModel::roleDescriptionKey(row.role)));
   ImGui::TextUnformatted(row.attributes.c_str());
+  if (!row.speciality.empty())
+    ImGui::TextColored(palette.accent, "%s", row.speciality.c_str());
+  if (!row.club.empty())
+    ImGui::TextUnformatted(
+        formatLocalized("STAFF_EMPLOYED_AT", {row.club}).c_str());
+  if (!talk_answer.empty())
+    ImGui::TextColored(palette.warning, "%s", talk_answer.c_str());
   ImGui::PopTextWrapPos();
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
   ImGui::PushID(static_cast<int>(row.id));
-  if (market)
+  renderTalks(row, market);
+  if (!market)
   {
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(palette.muted, "%s", LOC("STAFF_HIRE_YEARS"));
-    ImGui::SameLine();
-    static constexpr std::array<const char*, MAX_HIRE_YEARS> YEARS = {"1", "2",
-                                                                      "3", "4"};
-    if (int years = hire_years - 1; UI::segmented("##years", years, YEARS))
-      hire_years = years + 1;
-    const char* hire = row.hire_label.c_str();
-    UI::sameLineIfFits(UI::buttonWidth(hire));
-    ImGui::BeginDisabled(row.role_full);
-    if (UI::primaryButton(hire))
-      pending = {PendingAction::Kind::HIRE, row.id,
-                 static_cast<uint8_t>(hire_years)};
-    ImGui::EndDisabled();
-    if (row.role_full)
-      ImGui::TextColored(palette.warning, "%s", LOC("STAFF_RESULT_ROLE_FULL"));
-  }
-  else
-  {
-    const int extended = row.contract_years + 1;
-    ImGui::BeginDisabled(extended > MAX_CONTRACT_YEARS);
-    if (UI::secondaryButton(LOC("STAFF_EXTEND")))
-      pending = {PendingAction::Kind::EXTEND, row.id,
-                 static_cast<uint8_t>(extended)};
-    ImGui::EndDisabled();
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(palette.faint, "%s", row.extend_help.c_str());
-    UI::sameLineIfFits(UI::buttonWidth(LOC("STAFF_RELEASE")));
+    ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
     if (UI::dangerButton(LOC("STAFF_RELEASE")))
     {
       release_candidate = row.id;
@@ -550,6 +836,14 @@ void StaffScene::renderFilters()
 {
   const Theme::Palette& palette = Theme::palette();
   bool filters_changed = false;
+  const std::array<const char*, 2> sources = {LOC("STAFF_SOURCE_AVAILABLE"),
+                                              LOC("STAFF_SOURCE_CLUBS")};
+  if (UI::segmented("##source", market_source, sources))
+  {
+    selected = 0;
+    talk_answer.clear();
+    filters_changed = true;
+  }
   ImGui::AlignTextToFramePadding();
   ImGui::TextColored(palette.muted, "%s", LOC("STAFF_FILTER_ROLE"));
   ImGui::SameLine();
@@ -613,7 +907,7 @@ void StaffScene::renderReleaseConfirm()
       LOC("STAFF_RELEASE"), LOC("SETTINGS_CANCEL"));
   if (result == UI::DialogResult::CONFIRM && release_candidate != 0)
   {
-    pending = {PendingAction::Kind::RELEASE, release_candidate, 0};
+    pending = {.kind = PendingAction::Kind::RELEASE, .id = release_candidate};
     release_candidate = 0;
   }
   else if (result == UI::DialogResult::CANCEL)

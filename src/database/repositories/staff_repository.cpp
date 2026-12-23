@@ -50,6 +50,10 @@ struct StoredMember
   std::string attributes;
   std::int64_t wage = 0;
   int contract_years = 0;
+  int lead_areas = 0;
+  int duties = 0;
+  int talk_rounds = 0;
+  int talk_day = 0;
   bool seen = false;
 };
 
@@ -80,7 +84,8 @@ std::vector<StaffMember> StaffRepository::loadAll() const
   std::vector<StaffMember> staff;
   sqlite3_stmt* stmt = db_conn->prepareStatement(
       "SELECT id, team_id, first_name, last_name, nationality, age, role, "
-      "attributes, wage, contract_years FROM Staff ORDER BY id;");
+      "attributes, wage, contract_years, lead_areas, duties, talk_rounds, "
+      "talk_day FROM Staff ORDER BY id;");
   while (sqlite3_step(stmt) == SQLITE_ROW)
   {
     StaffMember member;
@@ -97,10 +102,36 @@ std::vector<StaffMember> StaffRepository::loadAll() const
     member.wage = static_cast<std::uint32_t>(sqlite3_column_int64(stmt, 8));
     member.contract_years =
         static_cast<std::uint8_t>(sqlite3_column_int(stmt, 9));
+    member.lead_areas = static_cast<std::uint8_t>(sqlite3_column_int(stmt, 10));
+    member.duties = static_cast<std::uint16_t>(sqlite3_column_int(stmt, 11));
+    member.talk_rounds =
+        static_cast<std::uint8_t>(sqlite3_column_int(stmt, 12));
+    member.talk_day = sqlite3_column_int(stmt, 13);
     staff.push_back(std::move(member));
   }
   sqlite3_finalize(stmt);
   return staff;
+}
+
+std::vector<StaffApproach> StaffRepository::loadApproaches() const
+{
+  std::vector<StaffApproach> approaches;
+  sqlite3_stmt* stmt = db_conn->prepareStatement(
+      "SELECT staff_id, club_id, wage, years, compensation, deadline FROM "
+      "StaffApproaches ORDER BY staff_id;");
+  while (sqlite3_step(stmt) == SQLITE_ROW)
+  {
+    StaffApproach approach;
+    approach.staff_id = static_cast<StaffID>(sqlite3_column_int64(stmt, 0));
+    approach.club_id = static_cast<TeamID>(sqlite3_column_int(stmt, 1));
+    approach.wage = static_cast<std::uint32_t>(sqlite3_column_int64(stmt, 2));
+    approach.years = static_cast<std::uint8_t>(sqlite3_column_int(stmt, 3));
+    approach.compensation = sqlite3_column_int64(stmt, 4);
+    approach.deadline = sqlite3_column_int(stmt, 5);
+    approaches.push_back(approach);
+  }
+  sqlite3_finalize(stmt);
+  return approaches;
 }
 
 void StaffRepository::replaceAll(const StaffRoster& roster) const
@@ -110,7 +141,8 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
   std::unordered_map<StaffID, StoredMember> stored;
   sqlite3_stmt* select = db_conn->prepareStatement(
       "SELECT id, team_id, first_name, last_name, nationality, age, role, "
-      "attributes, wage, contract_years FROM Staff;");
+      "attributes, wage, contract_years, lead_areas, duties, talk_rounds, "
+      "talk_day FROM Staff;");
   while (sqlite3_step(select) == SQLITE_ROW)
   {
     StoredMember row;
@@ -123,6 +155,10 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
     row.attributes = columnText(select, 7);
     row.wage = sqlite3_column_int64(select, 8);
     row.contract_years = sqlite3_column_int(select, 9);
+    row.lead_areas = sqlite3_column_int(select, 10);
+    row.duties = sqlite3_column_int(select, 11);
+    row.talk_rounds = sqlite3_column_int(select, 12);
+    row.talk_day = sqlite3_column_int(select, 13);
     stored.try_emplace(static_cast<StaffID>(sqlite3_column_int64(select, 0)),
                        std::move(row));
   }
@@ -130,8 +166,9 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
 
   sqlite3_stmt* stmt = db_conn->prepareStatement(
       "INSERT OR REPLACE INTO Staff (id, team_id, first_name, last_name, "
-      "nationality, age, role, attributes, wage, contract_years) VALUES "
-      "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+      "nationality, age, role, attributes, wage, contract_years, lead_areas, "
+      "duties, talk_rounds, talk_day) VALUES "
+      "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
   std::string attributes;
   for (const auto& [id, member] : roster.all())
   {
@@ -148,7 +185,10 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
           row.age == member.age &&
           row.role == static_cast<int>(std::to_underlying(member.role)) &&
           row.attributes == attributes && row.wage == member.wage &&
-          row.contract_years == member.contract_years)
+          row.contract_years == member.contract_years &&
+          row.lead_areas == member.lead_areas && row.duties == member.duties &&
+          row.talk_rounds == member.talk_rounds &&
+          row.talk_day == member.talk_day)
         continue;
     }
     sqlite3_bind_int64(stmt, 1, id);
@@ -164,6 +204,10 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
                       static_cast<int>(attributes.size()), SQLITE_STATIC);
     sqlite3_bind_int64(stmt, 9, member.wage);
     sqlite3_bind_int(stmt, 10, member.contract_years);
+    sqlite3_bind_int(stmt, 11, member.lead_areas);
+    sqlite3_bind_int(stmt, 12, member.duties);
+    sqlite3_bind_int(stmt, 13, member.talk_rounds);
+    sqlite3_bind_int(stmt, 14, member.talk_day);
     db_conn->executeStep(stmt);
     sqlite3_reset(stmt);
   }
@@ -179,4 +223,24 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
     sqlite3_reset(remove);
   }
   sqlite3_finalize(remove);
+
+  sqlite3_stmt* clear =
+      db_conn->prepareStatement("DELETE FROM StaffApproaches;");
+  db_conn->executeStep(clear);
+  sqlite3_finalize(clear);
+  sqlite3_stmt* insert = db_conn->prepareStatement(
+      "INSERT OR REPLACE INTO StaffApproaches (staff_id, club_id, wage, "
+      "years, compensation, deadline) VALUES (?, ?, ?, ?, ?, ?);");
+  for (const StaffApproach& approach : roster.getApproaches())
+  {
+    sqlite3_bind_int64(insert, 1, approach.staff_id);
+    sqlite3_bind_int(insert, 2, approach.club_id);
+    sqlite3_bind_int64(insert, 3, approach.wage);
+    sqlite3_bind_int(insert, 4, approach.years);
+    sqlite3_bind_int64(insert, 5, approach.compensation);
+    sqlite3_bind_int(insert, 6, approach.deadline);
+    db_conn->executeStep(insert);
+    sqlite3_reset(insert);
+  }
+  sqlite3_finalize(insert);
 }

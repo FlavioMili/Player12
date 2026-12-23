@@ -29,6 +29,9 @@ class StaffRepository
   /** Replaces the stored staff (inside the caller's transaction). */
   void replaceAll(const StaffRoster& roster) const;
 
+  /** Pending approaches of other clubs (table StaffApproaches). */
+  std::vector<StaffApproach> loadApproaches() const;
+
  private:
   std::shared_ptr<DatabaseConnection> db_conn;
 };

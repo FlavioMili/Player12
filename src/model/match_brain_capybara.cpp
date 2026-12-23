@@ -5048,9 +5048,10 @@ bool MatchEngine::cutsInsideCapybara(const MatchPlayer& player) const
     return player.basePosition;
   }
   const SlotTactic& tactic = slotTactics[side][slot];
+  const RoleProfile profile = roleProfileOf(player);
   if (tactic.possessionOffset.x == 0.0F && tactic.possessionOffset.y == 0.0F &&
-      tactic.profile.possessionAdvanceMetres == 0.0F &&
-      tactic.profile.possessionWidthMetres == 0.0F)
+      profile.possessionAdvanceMetres == 0.0F &&
+      profile.possessionWidthMetres == 0.0F)
   {
     return player.basePosition;
   }
@@ -5063,10 +5064,10 @@ bool MatchEngine::cutsInsideCapybara(const MatchPlayer& player) const
                       : lateral > 0.0F          ? 1.0F
                                                 : -1.0F;
   PitchPoint anchor = player.basePosition;
-  anchor.x += direction * (tactic.possessionOffset.x +
-                           tactic.profile.possessionAdvanceMetres);
-  anchor.y += tactic.possessionOffset.y +
-              (flank * tactic.profile.possessionWidthMetres);
+  anchor.x +=
+      direction * (tactic.possessionOffset.x + profile.possessionAdvanceMetres);
+  anchor.y +=
+      tactic.possessionOffset.y + (flank * profile.possessionWidthMetres);
   return clampToPitch(anchor);
 }
 
@@ -5150,6 +5151,7 @@ float MatchEngine::engageBoostCapybara(const MatchPlayer& defender,
   float boost = 1.0F +
                 (roleProfileOf(defender).pressBias * T::PRESS_BIAS_ENGAGE) +
                 (talkSwing(defender.isHomeTeam) * T::TALK_ENGAGE);
+  boost += HabitEffects::engage(defender.habits);
   const OppositionInstruction order = instructionAgainst(carrier);
   if (order == OppositionInstruction::Press)
   {
@@ -5992,6 +5994,7 @@ bool MatchEngine::goesIntoContestCapybara(const MatchPlayer& defender,
   {
     bar += D::GO_IN_OWN_BOX;
   }
+  bar += HabitEffects::goInBar(defender.habits);
   bar = std::max(bar, D::GO_IN_BAR_MIN);
   const bool goes = cue >= bar;
   // A misread: in on the carrier's free foot (row 5), nothing shown.
@@ -7511,6 +7514,11 @@ MatchEngine::BallAction MatchEngine::chooseBallActionCapybara(
        .endXG = readChance("carry end xG", bestCarry.endXG, misreadOffset())});
   carry.add("time already on the ball", S::SITUATION, heldSeconds,
             weights.carryHeld);
+  if (const float habit = HabitEffects::carryBias(carrier.habits);
+      habit != 0.0F)
+  {
+    carry.add("his dribbling habit", S::ATTRIBUTE, 1.0F, habit);
+  }
 
   // Shield and clear (step E): open only when he is pressed and has no
   // pass worth playing; near his own goal it is a clearance, else a

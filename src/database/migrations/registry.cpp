@@ -226,9 +226,30 @@ constexpr std::array TRAINING_HISTORY = {
                            "TEXT NOT NULL DEFAULT ''"},
 };
 
+// Staff keep the areas and duties the manager gave them and the state of
+// their contract talks; scouting trips carry a brief and shortlisted players
+// a stage. Older saves have none of them.
+constexpr std::array STAFF_CAREERS = {
+    Migrations::ColumnSpec{"Staff", "lead_areas", "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"Staff", "duties", "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"Staff", "talk_rounds",
+                           "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"Staff", "talk_day", "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"ScoutAssignments", "brief_role",
+                           "INTEGER NOT NULL DEFAULT -1"},
+    Migrations::ColumnSpec{"ScoutAssignments", "brief_min_age",
+                           "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"ScoutAssignments", "brief_max_age",
+                           "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"ScoutAssignments", "brief_max_fee",
+                           "INTEGER NOT NULL DEFAULT 0"},
+    Migrations::ColumnSpec{"ScoutShortlist", "stage",
+                           "INTEGER NOT NULL DEFAULT 0"},
+};
+
 // Append new migrations at the end with the next number; never renumber,
 // edit or remove a released one (see README.md).
-constexpr std::array<Migrations::Migration, 16> REGISTRY = {{
+constexpr std::array<Migrations::Migration, 17> REGISTRY = {{
     {1, "0001_version_metadata", {}, &versionMetadata},
     {2, "0002_league_tiebreak", LEAGUE_TIEBREAK, nullptr},
     {3, "0003_fixture_competitions", FIXTURE_COMPETITIONS, nullptr},
@@ -245,6 +266,7 @@ constexpr std::array<Migrations::Migration, 16> REGISTRY = {{
     {14, "0014_board_targets_set", BOARD_TARGETS_SET, &boardTargetsSet},
     {15, "0015_player_nickname", PLAYER_NICKNAME, nullptr},
     {16, "0016_training_history", TRAINING_HISTORY, nullptr},
+    {17, "0017_staff_careers", STAFF_CAREERS, nullptr},
 }};
 
 static_assert(std::ranges::is_sorted(REGISTRY, {},

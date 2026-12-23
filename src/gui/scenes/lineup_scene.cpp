@@ -110,6 +110,20 @@ LineupScene::LineupScene(GUIView* parent, PlayerID focusPlayer)
 {
 }
 
+const char* LineupScene::unavailabilityKey(Unavailability reason)
+{
+  switch (reason)
+  {
+    case Unavailability::INJURED:
+      return "ROSTER_BADGE_INJURED";
+    case Unavailability::SUSPENDED:
+      return "ROSTER_BADGE_SUSPENDED";
+    case Unavailability::UNREGISTERED:
+      return "ROSTER_BADGE_UNREGISTERED";
+  }
+  return "ROSTER_BADGE_SUSPENDED";
+}
+
 void LineupScene::update(float deltaTime) { (void)deltaTime; }
 
 void LineupScene::loadLineup()
@@ -126,6 +140,9 @@ void LineupScene::loadLineup()
   const auto nextFixture = controller.getNextManagedFixture();
   const MatchType nextType =
       nextFixture ? nextFixture->type : MatchType::LEAGUE;
+  for (const PlayerID player_id : team.getPlayerIDs())
+    if (!controller.isRegisteredFor(player_id, nextType))
+      unavailable[player_id] = Unavailability::UNREGISTERED;
   for (const auto& record : controller.getSuspendedPlayers(team.getId()))
     if (record.scope == nextType && record.ban_matches > 0)
       unavailable[record.player_id] = Unavailability::SUSPENDED;
@@ -372,9 +389,7 @@ void LineupScene::renderPlayerToken(const Player& player, ImVec2 center,
                         Theme::toU32(palette.negative), 0,
                         2.5f * Theme::scale());
     Theme::ScopedText caption(Theme::Text::CAPTION);
-    const char* tag = LOC(blocked->second == Unavailability::INJURED
-                              ? "ROSTER_BADGE_INJURED"
-                              : "ROSTER_BADGE_SUSPENDED");
+    const char* tag = LOC(unavailabilityKey(blocked->second));
     const ImVec2 tagSize = ImGui::CalcTextSize(tag);
     const ImVec2 tagMin(center.x + radius * 0.4f, center.y - radius - 2.0f);
     drawList->AddRectFilled(
@@ -494,10 +509,7 @@ void LineupScene::renderBench(float height)
       ImGui::TableNextColumn();
       if (const auto blocked = unavailable.find(player->getId());
           blocked != unavailable.end())
-        UI::badge(LOC(blocked->second == Unavailability::INJURED
-                          ? "ROSTER_BADGE_INJURED"
-                          : "ROSTER_BADGE_SUSPENDED"),
-                  palette.negative);
+        UI::badge(LOC(unavailabilityKey(blocked->second)), palette.negative);
       else
         UI::ratingChip(player->getOverall(statsConfig));
     }
@@ -630,10 +642,7 @@ void LineupScene::renderOutsiders(float height)
       ImGui::TableNextColumn();
       if (const auto blocked = unavailable.find(player->getId());
           blocked != unavailable.end())
-        UI::badge(LOC(blocked->second == Unavailability::INJURED
-                          ? "ROSTER_BADGE_INJURED"
-                          : "ROSTER_BADGE_SUSPENDED"),
-                  palette.negative);
+        UI::badge(LOC(unavailabilityKey(blocked->second)), palette.negative);
       else
         UI::ratingChip(player->getOverall(controller.getStatsConfig()));
     }

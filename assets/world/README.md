@@ -83,6 +83,7 @@ confederation, and a country without a region belongs to the first region.
 | `nationalities` | Peoples (demonyms) that belong to it without a country in the world. A people with a country follows the region of the country. Peoples named nowhere join the first confederation. |
 | `routes` | Trips of its national teams: `{"to":"<confederation name>","km":16000,"hours":6}`; any other pair is 24,000 km, 12 hours. |
 | `cups` | Its continental cups (see below). Absent: one cup is made for it; `[]`: none. |
+| `registration` | Registration rules of the list its clubs submit for those cups (see "Squad registration" below). |
 
 A cup is `{"name", "name_key"?, "tier", "clubs", "matches", "places",
 "weekday_offsets", "final_offset", "prizes", "participation_bonus",
@@ -126,6 +127,7 @@ editable but do not affect matches or finances yet.
 | `tiebreak` | `goal_difference` (default) or `head_to_head`. |
 | `profile` | Economy and match profile (below). |
 | `round_days` | Optional match-day pattern (see the built-in leagues). |
+| `registration` | Registration rules of the league list (see "Squad registration" below). |
 
 `profile` fields are all optional; any value left out is derived from the
 country's `reputation`/`economy` and the division (each tier about 25
@@ -148,6 +150,35 @@ Crowds and stadium fill follow 2024-25 league averages; domestic shares follow
 CIES expatriate shares (second tiers about half the expatriates). Shapes are
 fitted to 20-club points curves, coach changes follow LMA/CIES counts and
 match styles are football-data 2022-26 averages.
+
+#### Squad registration
+
+`registration` on a league (league matches) or a confederation (its
+continental cups) limits which players a club can use. Without it, and
+without `squad_size` or `foreign_limit` in it, everybody can play. Domestic
+cups and friendlies never need a list. Every field is optional:
+
+| Field | Meaning |
+|-------|---------|
+| `squad_size` | Places on the list (0 or absent: no limit; then only foreign players need a place, when `foreign_limit` is set). |
+| `homegrown_min`, `club_trained_min` | Places kept for players who spent three seasons between 15 and 21 in the country, or at the club. Too few of them leave places empty. At most `squad_size`. |
+| `exempt_age` | Players up to this age need no place (0: nobody). Players counted by `foreign_limit` always need one. |
+| `exempt_club_seasons` | Seasons at the club from the age of 15 the exemption asks for (default 0). |
+| `foreign_limit` | Most foreign players on the list (0: none allowed; absent: no limit). |
+| `local_nationalities` | Peoples (demonyms) not counted as foreign besides the country's own. |
+| `summer_deadline_days`, `winter_deadline_days` | Days between the close of the country's transfer window and the deadline (default 0). |
+| `winter_changes` | New names allowed at mid-season (0: any number). |
+
+The built-in rules follow the real ones where a public source was found:
+Premier League and EFL (25 places, 8 home-grown), Serie A (25, 8 formed in
+Italy, 4 of them at the club), La Liga (25, three non-EU players), Ligue 1 and
+Ligue 2 (four and two non-EU players), MLS (30 places, an average share of
+eight international slots), USL (seven), the Russian Premier League (twelve
+foreigners), Liga MX (nine), Argentina (six), Brazil (nine, a match-day limit
+in reality), UEFA (list A of 25 with 8 locally trained, 4 of them at the club,
+and list B of young players) and CONMEBOL (50). The 18 places of the Italian
+second division and the two non-EU players of the Spanish one are estimates.
+Leagues without a rule here have none, or none that limits a squad list.
 
 ### clubs (id 1-65535)
 

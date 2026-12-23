@@ -164,6 +164,8 @@ void MatchEngine::loadAttributesBinturong(MatchPlayer& matchPlayer,
   matchPlayer.physicality = attributeBinturong(player, "Physicality");
   matchPlayer.endurance = attributeBinturong(player, "Stamina");
   matchPlayer.vision = attributeBinturong(player, "Vision");
+  matchPlayer.habits =
+      player != nullptr ? player->getSkillset().habits : HabitSet{};
   if (matchPlayer.isHomeTeam)
   {
     const float BONUS = MatchTuning::Rules::HOME_ATTRIBUTE_BONUS *

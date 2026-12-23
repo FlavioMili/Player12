@@ -314,7 +314,11 @@ CREATE TABLE IF NOT EXISTS ScoutAssignments (
   cost INTEGER NOT NULL,
   players_observed INTEGER NOT NULL,
   reports_filed INTEGER NOT NULL,
-  finished INTEGER NOT NULL
+  finished INTEGER NOT NULL,
+  brief_role INTEGER NOT NULL DEFAULT -1,   -- PlayerRole, -1 = any
+  brief_min_age INTEGER NOT NULL DEFAULT 0, -- 0 = no limit
+  brief_max_age INTEGER NOT NULL DEFAULT 0,
+  brief_max_fee INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS ScoutReports (
@@ -351,7 +355,8 @@ CREATE TABLE IF NOT EXISTS ScoutShortlist (
   player_id INTEGER PRIMARY KEY,
   added_date INTEGER NOT NULL,   -- YYYYMMDD
   last_team INTEGER NOT NULL,
-  last_flags INTEGER NOT NULL    -- ShortlistFlag bits of the last check
+  last_flags INTEGER NOT NULL,   -- ShortlistFlag bits of the last check
+  stage INTEGER NOT NULL DEFAULT 0  -- ShortlistStage
 );
 
 -- Scouts' background (keyed by staff id): nationality and languages
@@ -380,7 +385,21 @@ CREATE TABLE IF NOT EXISTS Staff (
   role INTEGER NOT NULL,            -- StaffRole
   attributes TEXT NOT NULL,         -- CSV of StaffAttribute values (1-100)
   wage INTEGER NOT NULL DEFAULT 0,  -- weekly
-  contract_years INTEGER NOT NULL DEFAULT 0
+  contract_years INTEGER NOT NULL DEFAULT 0,
+  lead_areas INTEGER NOT NULL DEFAULT 0,   -- CoachingArea bits
+  duties INTEGER NOT NULL DEFAULT 0,       -- Duty bits
+  talk_rounds INTEGER NOT NULL DEFAULT 0,  -- refused proposals
+  talk_day INTEGER NOT NULL DEFAULT 0      -- day ordinal, 0 = never
+);
+
+-- Other clubs' pending approaches for the managed club's staff
+CREATE TABLE IF NOT EXISTS StaffApproaches (
+  staff_id INTEGER PRIMARY KEY,
+  club_id INTEGER NOT NULL,
+  wage INTEGER NOT NULL,          -- weekly
+  years INTEGER NOT NULL,
+  compensation INTEGER NOT NULL,
+  deadline INTEGER NOT NULL       -- day ordinal
 );
 
 -- Training plan, tactical familiarity and training load of every club
@@ -406,6 +425,19 @@ CREATE TABLE IF NOT EXISTS PlayerTraining (
   pending REAL NOT NULL DEFAULT 0,  -- load of the current day
   trend REAL NOT NULL DEFAULT 0,    -- smoothed weekly overall change
   history TEXT NOT NULL DEFAULT ''  -- monthly overall, comma separated
+);
+
+-- Habits ("traits" in the game), taught positions and skill training. Players
+-- without a row draw their habits from the world seed when the save opens.
+CREATE TABLE IF NOT EXISTS PlayerHabits (
+  player_id INTEGER PRIMARY KEY,
+  habits INTEGER NOT NULL DEFAULT 0,          -- bit per PlayerHabit
+  versatility INTEGER NOT NULL DEFAULT 50,    -- 1-100
+  positions TEXT NOT NULL DEFAULT '',         -- "RB:35.5,CM:100"
+  training_kind INTEGER NOT NULL DEFAULT 0,   -- SkillTrainingKind
+  training_target INTEGER NOT NULL DEFAULT 0, -- PlayerRole or PlayerHabit
+  training_progress REAL NOT NULL DEFAULT 0,  -- 0-1
+  cooldown_until INTEGER NOT NULL DEFAULT 0   -- day ordinal
 );
 
 -- Transfer market: every completed move, oldest first (append-only)
@@ -750,6 +782,68 @@ CREATE TABLE IF NOT EXISTS ManagerJobOffers (
   compensation INTEGER NOT NULL
 );
 
+-- Managers' contracts: bonuses, objective and severance of the human
+-- (owner_id 0; wage, length and clause also in ManagerProfile) and the full
+-- contract of computer managers (owner_id = AiManagers.id)
+CREATE TABLE IF NOT EXISTS ManagerContracts (
+  owner_id INTEGER PRIMARY KEY,
+  weekly_wage INTEGER NOT NULL,
+  start_date INTEGER NOT NULL,          -- YYYYMMDD
+  expires INTEGER NOT NULL,             -- YYYYMMDD
+  release_compensation INTEGER NOT NULL,
+  objective INTEGER NOT NULL,           -- BoardObjective
+  objective_position INTEGER NOT NULL,  -- worst finish that meets it
+  objective_season INTEGER NOT NULL,    -- start year, 0 = not set
+  objective_bonus INTEGER NOT NULL,
+  win_bonus INTEGER NOT NULL,
+  trophy_bonus INTEGER NOT NULL,
+  severance_weeks INTEGER NOT NULL,
+  unpaid_wins INTEGER NOT NULL
+);
+
+-- Bonuses and objective of the offers in ManagerJobOffers
+CREATE TABLE IF NOT EXISTS ManagerOfferTerms (
+  offer_id INTEGER PRIMARY KEY,
+  objective INTEGER NOT NULL,
+  objective_position INTEGER NOT NULL,
+  objective_season INTEGER NOT NULL,
+  objective_bonus INTEGER NOT NULL,
+  win_bonus INTEGER NOT NULL,
+  trophy_bonus INTEGER NOT NULL,
+  severance_weeks INTEGER NOT NULL,
+  unpaid_wins INTEGER NOT NULL
+);
+
+-- Renewal talks between the human manager and his board (single row)
+CREATE TABLE IF NOT EXISTS ManagerRenewal (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  active INTEGER NOT NULL,
+  requested INTEGER NOT NULL,
+  expires INTEGER NOT NULL,             -- YYYYMMDD
+  weekly_wage INTEGER NOT NULL,
+  years INTEGER NOT NULL,
+  release_compensation INTEGER NOT NULL,
+  objective_bonus INTEGER NOT NULL,
+  max_wage INTEGER NOT NULL,
+  max_years INTEGER NOT NULL,
+  rounds_left INTEGER NOT NULL,
+  next_talks_day INTEGER NOT NULL,      -- day ordinal
+  turned_down INTEGER NOT NULL
+);
+
+-- The human manager's competitive record against every club met
+CREATE TABLE IF NOT EXISTS ManagerOpponents (
+  seq INTEGER PRIMARY KEY,
+  team_id INTEGER NOT NULL,
+  club_name TEXT NOT NULL,
+  played INTEGER NOT NULL,
+  won INTEGER NOT NULL,
+  drawn INTEGER NOT NULL,
+  lost INTEGER NOT NULL,
+  goals_for INTEGER NOT NULL,
+  goals_against INTEGER NOT NULL
+);
+
 -- Youth academies: recruitment network, the board-approved project being
 -- built and the club's rows in its U18 and U21 leagues this season
 CREATE TABLE IF NOT EXISTS YouthAcademies (
@@ -1041,6 +1135,59 @@ CREATE TABLE IF NOT EXISTS ProjectCooldowns (
   PRIMARY KEY(team_id, type)
 );
 
+-- Requests to the boards, promises and coaching courses
+-- (src/model/board_requests.*)
+CREATE TABLE IF NOT EXISTS BoardRequests (
+  id INTEGER PRIMARY KEY,
+  team_id INTEGER NOT NULL,
+  kind INTEGER NOT NULL,                -- BoardRequestKind
+  size INTEGER NOT NULL,
+  date INTEGER NOT NULL,                -- YYYYMMDD
+  asked INTEGER NOT NULL,
+  offered INTEGER NOT NULL,
+  offered_size INTEGER NOT NULL,
+  verdict INTEGER NOT NULL,             -- BoardVerdict
+  reason INTEGER NOT NULL,              -- BoardReason
+  promise INTEGER NOT NULL,             -- BoardPromiseKind
+  promise_value INTEGER NOT NULL,
+  state INTEGER NOT NULL                -- BoardRequestState
+);
+CREATE TABLE IF NOT EXISTS BoardPromises (
+  id INTEGER PRIMARY KEY,
+  team_id INTEGER NOT NULL,
+  manager_id INTEGER NOT NULL,          -- AI manager, 0 for the human
+  league_id INTEGER NOT NULL,
+  request INTEGER NOT NULL,             -- BoardRequestKind
+  kind INTEGER NOT NULL,                -- BoardPromiseKind
+  value INTEGER NOT NULL,
+  made INTEGER NOT NULL,                -- YYYYMMDD
+  due_year INTEGER NOT NULL,            -- start year of the season judged
+  state INTEGER NOT NULL                -- BoardPromiseState
+);
+CREATE TABLE IF NOT EXISTS BoardRequestCooldowns (
+  team_id INTEGER NOT NULL,
+  kind INTEGER NOT NULL,                -- BoardRequestKind, COUNT = all
+  until_date INTEGER NOT NULL,          -- YYYYMMDD
+  PRIMARY KEY(team_id, kind)
+);
+CREATE TABLE IF NOT EXISTS BoardTrust (
+  team_id INTEGER PRIMARY KEY,
+  promise_score REAL NOT NULL,          -- 0-100, 60 neutral
+  staff_allowance INTEGER NOT NULL      -- extra weekly staff wages
+);
+-- The human manager's coaching course (single row)
+CREATE TABLE IF NOT EXISTS LicenceCourses (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  team_id INTEGER NOT NULL,             -- club the records belong to
+  failures INTEGER NOT NULL,
+  spending INTEGER NOT NULL,            -- courses the manager paid himself
+  retake_from INTEGER NOT NULL,         -- YYYYMMDD, 0 = now
+  target INTEGER NOT NULL,              -- CoachingLicence, 0 = no course
+  start_date INTEGER NOT NULL,
+  end_date INTEGER NOT NULL,
+  funded INTEGER NOT NULL
+);
+
 -- Pre-season plan of the managed club (src/model/preseason.*)
 CREATE TABLE IF NOT EXISTS PreseasonPlan (
   id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -1108,6 +1255,43 @@ CREATE TABLE IF NOT EXISTS SupporterMood (
   mood REAL NOT NULL,              -- 0-100
   updated_day INTEGER NOT NULL,    -- day ordinal of the weekly update
   reasons TEXT NOT NULL DEFAULT '' -- "factor:points" pairs, strongest first
+);
+
+-- Squad registration (src/model/squad_registration.*): season the lists are
+-- for; the row also marks that every player has a training record
+CREATE TABLE IF NOT EXISTS RegistrationState (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  season_year INTEGER NOT NULL
+);
+
+-- A club's registration list for its league (0) or continental cup (1)
+CREATE TABLE IF NOT EXISTS RegistrationLists (
+  team_id INTEGER NOT NULL,
+  scope INTEGER NOT NULL,    -- RegistrationScope
+  phase INTEGER NOT NULL,    -- RegistrationPhase
+  touched INTEGER NOT NULL,  -- edited by the manager
+  PRIMARY KEY (team_id, scope)
+);
+
+-- Players on record for a list
+CREATE TABLE IF NOT EXISTS RegistrationEntries (
+  team_id INTEGER NOT NULL,
+  scope INTEGER NOT NULL,
+  player_id INTEGER NOT NULL,
+  flags INTEGER NOT NULL,  -- RegistrationList::Flag bits
+  PRIMARY KEY (team_id, scope, player_id)
+);
+
+-- Where players spent the seasons between 15 and 21 (home-grown and
+-- club-trained status) and where they count as local players
+CREATE TABLE IF NOT EXISTS PlayerOrigins (
+  player_id INTEGER NOT NULL,
+  slot INTEGER NOT NULL,
+  team_id INTEGER NOT NULL,     -- 0 = another club
+  country_id INTEGER NOT NULL,  -- world country, 0 = outside the world
+  seasons INTEGER NOT NULL,
+  local INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (player_id, slot)
 );
 
 -- Enable WAL mode

@@ -2868,9 +2868,10 @@ bool MatchEngine::cutsInsideBinturong(const MatchPlayer& player) const
     return player.basePosition;
   }
   const SlotTactic& tactic = slotTactics[side][slot];
+  const RoleProfile profile = roleProfileOf(player);
   if (tactic.possessionOffset.x == 0.0F && tactic.possessionOffset.y == 0.0F &&
-      tactic.profile.possessionAdvanceMetres == 0.0F &&
-      tactic.profile.possessionWidthMetres == 0.0F)
+      profile.possessionAdvanceMetres == 0.0F &&
+      profile.possessionWidthMetres == 0.0F)
   {
     return player.basePosition;
   }
@@ -2883,10 +2884,10 @@ bool MatchEngine::cutsInsideBinturong(const MatchPlayer& player) const
                       : lateral > 0.0F          ? 1.0F
                                                 : -1.0F;
   PitchPoint anchor = player.basePosition;
-  anchor.x += direction * (tactic.possessionOffset.x +
-                           tactic.profile.possessionAdvanceMetres);
-  anchor.y += tactic.possessionOffset.y +
-              (flank * tactic.profile.possessionWidthMetres);
+  anchor.x +=
+      direction * (tactic.possessionOffset.x + profile.possessionAdvanceMetres);
+  anchor.y +=
+      tactic.possessionOffset.y + (flank * profile.possessionWidthMetres);
   return clampToPitch(anchor);
 }
 
@@ -2998,6 +2999,7 @@ float MatchEngine::engageBoostBinturong(const MatchPlayer& defender,
   float boost = 1.0F +
                 (roleProfileOf(defender).pressBias * T::PRESS_BIAS_ENGAGE) +
                 (talkSwing(defender.isHomeTeam) * T::TALK_ENGAGE);
+  boost += HabitEffects::engage(defender.habits);
   const OppositionInstruction order = instructionAgainst(carrier);
   if (order == OppositionInstruction::Press)
   {
@@ -3712,6 +3714,7 @@ bool MatchEngine::goesIntoContestBinturong(const MatchPlayer& defender,
   {
     bar += D::GO_IN_OWN_BOX;
   }
+  bar += HabitEffects::goInBar(defender.habits);
   bar = std::max(bar, D::GO_IN_BAR_MIN);
   const bool goes = cue >= bar;
   // A misread: in on the carrier's free foot (row 5), nothing shown.
@@ -3933,6 +3936,12 @@ MatchEngine::BallAction MatchEngine::chooseBallActionBinturong(
     carryScore += MatchTuning::Decision::CUT_INSIDE_CARRY_BONUS;
     note(carryTerms, "cutting inside", TermSource::SLOT_ROLE,
          MatchTuning::Decision::CUT_INSIDE_CARRY_BONUS);
+  }
+  if (const float habit = HabitEffects::carryBias(carrier.habits);
+      habit != 0.0F)
+  {
+    carryScore += habit;
+    note(carryTerms, "his dribbling habit", TermSource::ATTRIBUTE, habit);
   }
 
   float shieldScore = -std::numeric_limits<float>::infinity();

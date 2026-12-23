@@ -13,6 +13,9 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
+#include <optional>
+#include <string>
 #include <utility>
 
 #include "controller/game_controller.h"
@@ -20,11 +23,13 @@
 #include "gui/gui_view.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
+#include "model/staff_careers.h"
 
 namespace
 {
 constexpr float CONTENT_MAX_WIDTH = 920.0f;
 constexpr float OWNER_CONTROL_WIDTH = 240.0f;
+constexpr float HOLDER_WIDTH = 380.0f;
 /** Below this card width the owner control goes under the text. */
 constexpr float STACK_BELOW = 560.0f;
 
@@ -89,6 +94,42 @@ void DelegationScene::renderContent()
   UI::endCard();
 }
 
+void DelegationScene::renderHolder(Duty duty, float width)
+{
+  GameController& controller = guiView->getController();
+  const auto club = controller.getManagedTeam();
+  if (!club) return;
+  const StaffMember* named = controller.getNamedDutyHolder(duty);
+  const auto label = [duty](const StaffMember& member)
+  {
+    return std::format("{} ({}) · {}", member.name(),
+                       LOC(StaffModel::roleKey(member.role)),
+                       StaffCareers::dutySkill(member, duty));
+  };
+  ImGui::SetNextItemWidth(std::min(width, HOLDER_WIDTH * Theme::scale()));
+  const std::string current =
+      named != nullptr ? label(*named)
+                       : std::string(LOC("DELEGATION_HOLDER_DEFAULT"));
+  if (ImGui::BeginCombo("##holder", current.c_str()))
+  {
+    std::optional<StaffID> chosen;
+    if (ImGui::Selectable(LOC("DELEGATION_HOLDER_DEFAULT"), named == nullptr))
+      chosen = 0;
+    for (const StaffMember* member : controller.getStaff(club->get().getId()))
+    {
+      ImGui::PushID(static_cast<int>(member->id));
+      if (ImGui::Selectable(label(*member).c_str(), member == named))
+        chosen = member->id;
+      ImGui::PopID();
+    }
+    ImGui::EndCombo();
+    if (chosen && controller.setDutyHolder(duty, *chosen))
+      showToast(LOC("DELEGATION_SAVED"));
+  }
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", LOC("DELEGATION_HOLDER_HINT"));
+}
+
 void DelegationScene::renderDuty(Duty duty, float width)
 {
   const Theme::Palette& palette = Theme::palette();
@@ -108,6 +149,7 @@ void DelegationScene::renderDuty(Duty duty, float width)
     ImGui::TextColored(palette.muted, "%s", LOC(dutyHelpKey(duty)));
   }
   ImGui::PopTextWrapPos();
+  if (policy.delegated(duty)) renderHolder(duty, textWidth);
   ImGui::EndGroup();
   const float textHeight = ImGui::GetItemRectSize().y;
 

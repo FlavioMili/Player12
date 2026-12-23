@@ -26,6 +26,7 @@
 #include "gui/input_actions.h"
 #include "gui/scenes/about_scene.h"
 #include "gui/scenes/awards_scene.h"
+#include "gui/scenes/board_requests_scene.h"
 #include "gui/scenes/calendar_scene.h"
 #include "gui/scenes/callup_scene.h"
 #include "gui/scenes/club_scene.h"
@@ -48,6 +49,7 @@
 #include "gui/scenes/player_profile_scene.h"
 #include "gui/scenes/preseason_scene.h"
 #include "gui/scenes/records_scene.h"
+#include "gui/scenes/registration_scene.h"
 #include "gui/scenes/reserves_scene.h"
 #include "gui/scenes/roster_scene.h"
 #include "gui/scenes/scouting_scene.h"
@@ -115,7 +117,7 @@ struct NavScreen
   const char* label_key;
 };
 
-constexpr size_t MAX_HUB_SECTIONS = 8;
+constexpr size_t MAX_HUB_SECTIONS = 9;
 
 /**
  * A sidebar destination: a hub of related screens shown as tabs. Its
@@ -130,7 +132,7 @@ struct NavHub
 };
 
 // Every screen, in palette order.
-constexpr std::array<NavScreen, 30> ALL_NAV = {{
+constexpr std::array<NavScreen, 32> ALL_NAV = {{
     {NavSection::HOME, "NAV_HOME"},
     {NavSection::INBOX, "NAV_INBOX"},
     {NavSection::NEWS, "NAV_NEWS"},
@@ -141,6 +143,7 @@ constexpr std::array<NavScreen, 30> ALL_NAV = {{
     {NavSection::MEDICAL, "NAV_MEDICAL"},
     {NavSection::COMPARE, "NAV_COMPARE"},
     {NavSection::RESERVES, "NAV_RESERVES"},
+    {NavSection::REGISTRATION, "NAV_REGISTRATION"},
     {NavSection::TRAINING, "NAV_TRAINING"},
     {NavSection::PLANNING, "NAV_PLANNING"},
     {NavSection::FIXTURES, "NAV_FIXTURES"},
@@ -155,6 +158,7 @@ constexpr std::array<NavScreen, 30> ALL_NAV = {{
     {NavSection::YOUTH, "NAV_YOUTH"},
     {NavSection::CLUB, "NAV_CLUB"},
     {NavSection::FINANCES, "NAV_FINANCES"},
+    {NavSection::BOARD_REQUESTS, "NAV_BOARD_REQUESTS"},
     {NavSection::STAFF, "NAV_STAFF"},
     {NavSection::DELEGATION, "NAV_DELEGATION"},
     {NavSection::MANAGER, "NAV_MANAGER"},
@@ -165,29 +169,33 @@ constexpr std::array<NavScreen, 30> ALL_NAV = {{
 
 constexpr NavSection END = NavSection::NONE;
 // clang-format off
-constexpr std::array<NavHub, 7> NAV_HUBS = {{
+constexpr std::array<NavHub, 8> NAV_HUBS = {{
     {"NAV_HOME", Input::Ids::NAV_HOME, UI::Icon::HOME,
-     {NavSection::HOME, END, END, END, END, END, END, END}},
+     {NavSection::HOME, END, END, END, END, END, END, END, END}},
     {"NAV_INBOX", Input::Ids::NAV_INBOX, UI::Icon::INBOX,
-     {NavSection::INBOX, NavSection::NEWS, END, END, END, END, END, END}},
+     {NavSection::INBOX, NavSection::NEWS, END, END, END, END, END, END, END}},
     {"NAV_SQUAD", Input::Ids::NAV_SQUAD, UI::Icon::SQUAD,
      {NavSection::SQUAD, NavSection::LINEUP, NavSection::TACTICS,
       NavSection::SQUAD_PLANNER, NavSection::MEDICAL, NavSection::COMPARE,
-      NavSection::RESERVES, END}},
+      NavSection::RESERVES, NavSection::REGISTRATION, END}},
     {"NAV_TRAINING", Input::Ids::NAV_TRAINING, UI::Icon::TACTICS,
-     {NavSection::TRAINING, NavSection::PLANNING, END, END, END, END, END,
+     {NavSection::TRAINING, NavSection::PLANNING, END, END, END, END, END, END,
       END}},
     {"NAV_HUB_MATCHES", Input::Ids::NAV_MATCHES, UI::Icon::FIXTURES,
      {NavSection::FIXTURES, NavSection::STANDINGS, NavSection::CALENDAR,
       NavSection::OPPOSITION, NavSection::INTERNATIONAL, NavSection::CALL_UPS,
-      NavSection::DATA_HUB, END}},
+      NavSection::DATA_HUB, END, END}},
     {"NAV_HUB_RECRUITMENT", Input::Ids::NAV_RECRUITMENT, UI::Icon::TRANSFERS,
-     {NavSection::TRANSFERS, NavSection::SCOUTING, NavSection::YOUTH, END,
+     {NavSection::TRANSFERS, NavSection::SCOUTING, NavSection::YOUTH, END, END,
       END, END, END, END}},
     {"NAV_CLUB", Input::Ids::NAV_CLUB, UI::Icon::CLUB,
-     {NavSection::CLUB, NavSection::FINANCES, NavSection::STAFF,
-      NavSection::DELEGATION, NavSection::MANAGER, NavSection::TIMELINE,
-      NavSection::AWARDS, NavSection::RECORDS}},
+     {NavSection::CLUB, NavSection::FINANCES,
+      NavSection::BOARD_REQUESTS, NavSection::STAFF,
+      NavSection::DELEGATION, NavSection::AWARDS, NavSection::RECORDS,
+      END, END}},
+    {"NAV_MANAGER", Input::Ids::NAV_MANAGER, UI::Icon::MANAGER,
+     {NavSection::MANAGER, NavSection::TIMELINE, END, END, END, END, END, END,
+      END}},
 }};
 // clang-format on
 
@@ -227,7 +235,8 @@ bool sectionOpen(NavSection section, bool unemployed)
   if (!unemployed) return section != NONE;
   return section == HOME || section == INBOX || section == STANDINGS ||
          section == MANAGER || section == INTERNATIONAL || section == AWARDS ||
-         section == RECORDS || section == NEWS || section == TIMELINE;
+         section == RECORDS || section == NEWS || section == TIMELINE ||
+         section == BOARD_REQUESTS;
 }
 
 const char* labelKeyOf(NavSection section)
@@ -729,11 +738,17 @@ void open(GUIView* view, NavSection section)
     case RECORDS:
       view->navigateTo(std::make_unique<RecordsScene>(view));
       return;
+    case BOARD_REQUESTS:
+      view->navigateTo(std::make_unique<BoardRequestsScene>(view));
+      return;
     case PLANNING:
       view->navigateTo(std::make_unique<PreseasonScene>(view));
       return;
     case RESERVES:
       view->navigateTo(std::make_unique<ReservesScene>(view));
+      return;
+    case REGISTRATION:
+      view->navigateTo(std::make_unique<RegistrationScene>(view));
       return;
     case CALL_UPS:
       view->navigateTo(std::make_unique<CallUpScene>(view));
@@ -1718,7 +1733,7 @@ void ManagementScene::handleShortcuts()
           "", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel))
     return;
 
-  // F1-F7 open the sidebar hubs (their first screen).
+  // F1-F7 and F9 open the sidebar hubs (their first screen).
   const bool unemployed = guiView->getController().isUnemployed();
   for (const NavHub& hub : NAV_HUBS)
   {

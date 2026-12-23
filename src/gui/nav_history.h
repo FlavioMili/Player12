@@ -54,6 +54,8 @@ enum class NavSection : uint8_t
   CALL_UPS,
   NEWS,
   TIMELINE,
+  BOARD_REQUESTS,
+  REGISTRATION,
   NONE
 };
 

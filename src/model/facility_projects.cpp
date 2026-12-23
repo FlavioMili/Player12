@@ -28,17 +28,6 @@ constexpr std::uint8_t STANDARD_MEDICAL = 50;
 /** Share of the cost paid on approval. [P] */
 constexpr double DEPOSIT_SHARE = 0.25;
 
-double seasonIncome(const GameData& gamedata, const Team& team)
-{
-  std::vector<std::uint8_t> reputations;
-  if (const auto league = gamedata.getLeague(team.getLeagueId()))
-    for (const TeamID team_id : league->get().getTeamIDs())
-      if (const auto other = gamedata.getTeam(team_id))
-        reputations.push_back(other->get().getReputation());
-  return ClubEconomy::expectedIncome(
-      makeLeagueEconomy(team.getLeagueId(), reputations), team.getReputation());
-}
-
 std::uint8_t currentLevel(const Team& team, FacilityProjectType type,
                           std::uint8_t medical)
 {
@@ -67,6 +56,18 @@ float FacilityProject::progress(const GameDateValue& today) const
                     0.0f, 1.0f);
 }
 
+double FacilityProjects::seasonIncome(const GameData& gamedata,
+                                      const Team& team)
+{
+  std::vector<std::uint8_t> reputations;
+  if (const auto league = gamedata.getLeague(team.getLeagueId()))
+    for (const TeamID team_id : league->get().getTeamIDs())
+      if (const auto other = gamedata.getTeam(team_id))
+        reputations.push_back(other->get().getReputation());
+  return ClubEconomy::expectedIncome(
+      makeLeagueEconomy(team.getLeagueId(), reputations), team.getReputation());
+}
+
 ProjectQuote FacilityProjects::quote(const GameData& gamedata, TeamID team_id,
                                      FacilityProjectType type,
                                      std::uint32_t seats) const
@@ -80,18 +81,17 @@ ProjectQuote FacilityProjects::quote(const GameData& gamedata, TeamID team_id,
       seasonIncome(gamedata, club), seats);
 }
 
-ProjectVerdict FacilityProjects::request(
-    GameData& gamedata, const BoardState& board, TeamID team_id,
-    FacilityProjectType type, std::uint32_t seats, const GameDateValue& today)
+ProjectVerdict FacilityProjects::review(const GameData& gamedata,
+                                        float confidence, TeamID team_id,
+                                        FacilityProjectType type,
+                                        std::uint32_t seats,
+                                        const GameDateValue& today) const
 {
-  using enum ProjectVerdict;
   const auto team = gamedata.getTeam(team_id);
-  if (!team || team_id == FREE_AGENTS_TEAM_ID) return AtMaximum;
-  Team& club = team->get();
-  const ProjectQuote offer = quote(gamedata, team_id, type, seats);
-
+  if (!team || team_id == FREE_AGENTS_TEAM_ID) return ProjectVerdict::AtMaximum;
+  const Team& club = team->get();
   ProjectRequestContext context;
-  context.confidence = board.team_id == team_id ? board.confidence : 60.0f;
+  context.confidence = confidence;
   context.balance = club.getFinances().getBalance();
   context.weekly_payroll =
       club.getFinances().getCurrentWageSpending(gamedata, club);
@@ -105,8 +105,23 @@ ProjectVerdict FacilityProjects::request(
         context.same_type_running || project.type == type;
   }
   context.cooling_down = cooldownUntil(team_id, type, today).has_value();
+  return BoardModel::reviewProject(quote(gamedata, team_id, type, seats),
+                                   context);
+}
 
-  const ProjectVerdict verdict = BoardModel::reviewProject(offer, context);
+ProjectVerdict FacilityProjects::request(
+    GameData& gamedata, const BoardState& board, TeamID team_id,
+    FacilityProjectType type, std::uint32_t seats, const GameDateValue& today)
+{
+  using enum ProjectVerdict;
+  const auto team = gamedata.getTeam(team_id);
+  if (!team || team_id == FREE_AGENTS_TEAM_ID) return AtMaximum;
+  Team& club = team->get();
+  const ProjectQuote offer = quote(gamedata, team_id, type, seats);
+
+  const ProjectVerdict verdict =
+      review(gamedata, board.team_id == team_id ? board.confidence : 60.0f,
+             team_id, type, seats, today);
   if (verdict != Approved)
   {
     if (verdict != AlreadyRunning && verdict != TooManyProjects &&

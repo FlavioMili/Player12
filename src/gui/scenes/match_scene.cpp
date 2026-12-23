@@ -561,6 +561,10 @@ void MatchScene::refreshLineupProblems()
             fmt::sprintf(Format::plural("MATCH_LINEUP_INJURED", days),
                          LOC(InjuryModel::nameKey(dynamics.injury)), days);
       }
+      else if (!controller.isRegisteredFor(id, *fixture_type))
+      {
+        problem.reason = LOC("MATCH_LINEUP_UNREGISTERED");
+      }
       else
       {
         const int matches = controller.getSuspensionMatches(id, *fixture_type);
@@ -656,8 +660,24 @@ void MatchScene::startMatch()
       seed = static_cast<std::uint32_t>(
           mixHash(controller.getWorldSeed(), identity.getSeed()));
     }
+    // A computer-run opponent leaves out whoever is not on its list.
+    const auto registered = [&](TeamID team_id, bool home)
+    {
+      return fixture_type.has_value() && managed_is_home.has_value() &&
+                     *managed_is_home != home
+                 ? controller.getRegisteredLineup(team_id, *fixture_type)
+                 : std::nullopt;
+    };
+    const std::optional<Lineup> home_registered =
+        registered(home_team_id, true);
+    const std::optional<Lineup> away_registered =
+        registered(away_team_id, false);
+    const Lineup& home_lineup =
+        home_registered ? *home_registered : home_team.getLineup();
+    const Lineup& away_lineup =
+        away_registered ? *away_registered : away_team.getLineup();
     engine = std::make_unique<MatchEngine>(
-        home_team.getLineup(), away_team.getLineup(), home_team.getStrategy(),
+        home_lineup, away_lineup, home_team.getStrategy(),
         away_team.getStrategy(), controller.getStatsConfig(), seed);
     // Cup ties and continental deciders are played to a winner: extra time,
     // then penalties (the first leg counts in a second leg).
@@ -668,8 +688,8 @@ void MatchScene::startMatch()
     }
     engine->setTeamNames(home_team.getName(), away_team.getName());
     // Fatigue carried over from recent matches and training.
-    MatchdaySquad::carryCondition(*engine, home_team.getLineup());
-    MatchdaySquad::carryCondition(*engine, away_team.getLineup());
+    MatchdaySquad::carryCondition(*engine, home_lineup);
+    MatchdaySquad::carryCondition(*engine, away_lineup);
     // The medical staff's minute limits: the assistant follows them when he
     // makes the managed side's changes.
     if (const Game* game = controller.getGame();

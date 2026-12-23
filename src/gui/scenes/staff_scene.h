@@ -11,15 +11,18 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "gui/scenes/management_scene.h"
 #include "model/staff.h"
+#include "model/staff_careers.h"
 
 /**
  * @brief Backroom staff: current coaches, medics and scouts with ratings and
- * responsibilities, their impact on the squad, contract actions and a
- * filterable staff market.
+ * responsibilities, the coach in charge of each area, their impact on the
+ * squad, contract talks, approaches from other clubs and a filterable list of
+ * candidates: the staff market and the staff of other clubs.
  */
 class StaffScene : public ManagementScene
 {
@@ -52,10 +55,13 @@ class StaffScene : public ManagementScene
     std::string wage;
     std::string demand; /*!< Market or renewal wage. */
     int contract_years = 0;
-    std::string contract;    /*!< Remaining seasons, formatted. */
-    std::string extend_help; /*!< Terms of a one-season extension. */
-    std::string hire_label;  /*!< Market rows: "Hire for <demand> / week". */
-    bool role_full = false;  /*!< Market rows: the club's quota is used. */
+    std::string contract;     /*!< Remaining seasons, formatted. */
+    std::string hire_label;   /*!< Market rows: "Hire for <demand> / week". */
+    bool role_full = false;   /*!< Market rows: the club's quota is used. */
+    std::string speciality;   /*!< "Speciality: Set pieces" (coaches). */
+    std::string club;         /*!< Employer of another club's member. */
+    std::string compensation; /*!< Owed to that club, formatted. */
+    StaffCareers::Demand ask; /*!< What he asks today. */
   };
 
   /** @brief Who covers an area and how well. */
@@ -66,6 +72,33 @@ class StaffScene : public ManagementScene
     std::string holder;
   };
 
+  /** @brief One coaching area and who may lead it. */
+  struct LeadChoice
+  {
+    CoachingArea area = CoachingArea::Tactics;
+    StaffID current = 0; /*!< 0: automatic. */
+    std::string label;
+    std::vector<std::pair<StaffID, std::string>> coaches;
+  };
+
+  /** @brief Another club's approach, pre-formatted. */
+  struct ApproachRow
+  {
+    StaffID id = 0;
+    std::string text;
+    std::string keep_label;
+    std::string release_label;
+  };
+
+  void rebuildLeads();
+  void rebuildApproaches();
+  void fillTerms(StaffRow& row, const StaffMember& member) const;
+  void selectRow(const StaffRow& row);
+  void renderApproaches();
+  void renderLeads(float width);
+  /** Wage and length fields, the offer button and his last answer. */
+  void renderTalks(const StaffRow& row, bool market);
+  void submitOffer();
   void renderStaff(float width);
   void renderImpact(float width) const;
   void renderMarket();
@@ -84,13 +117,17 @@ class StaffScene : public ManagementScene
     enum class Kind : uint8_t
     {
       NONE,
-      HIRE,
-      EXTEND,
-      RELEASE
+      OFFER,
+      RELEASE,
+      KEEP,
+      LET_GO,
+      LEAD
     };
     Kind kind = Kind::NONE;
     StaffID id = 0;
     uint8_t years = 0;
+    int64_t wage = 0;
+    CoachingArea area = CoachingArea::Tactics;
   };
 
   std::vector<StaffRow> staff_rows;
@@ -99,7 +136,12 @@ class StaffScene : public ManagementScene
   StaffEffects effects;
   int role_filter = -1; /*!< -1: every role. */
   int min_rating = 0;
-  int hire_years = 2;
+  int market_source = 0; /*!< 0: available, 1: at other clubs. */
+  int offer_years = 2;
+  int64_t offer_wage = 0;
+  std::string talk_answer; /*!< Reply to the last offer to the open row. */
+  std::vector<LeadChoice> lead_choices;
+  std::vector<ApproachRow> approach_rows;
   StaffID selected = 0; /*!< Row whose detail strip is open (0: none). */
   StaffID release_candidate = 0;
   std::string release_text;

@@ -199,6 +199,11 @@ add_executable(core_unit_tests
   test_scouting.cpp
   test_training.cpp
   test_staff.cpp
+  test_board_requests.cpp
+  test_manager_contracts.cpp
+  test_staff_careers.cpp
+  test_player_habits.cpp
+  test_squad_registration.cpp
   test_world_data.cpp
   test_interactions.cpp
   test_decision_moments.cpp

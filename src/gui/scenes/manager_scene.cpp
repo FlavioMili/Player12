@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <utility>
 
 #include "controller/game_controller.h"
@@ -43,6 +44,12 @@ constexpr const char* RESIGN_POPUP_ID = "##resign_job";
 constexpr const char* ACCEPT_POPUP_ID = "##accept_job";
 constexpr const char* INTERVIEW_POPUP_ID = "##job_interview";
 constexpr int MAX_YEARS = 4;
+constexpr const char* NATIONAL_ACCEPT_POPUP_ID = "##accept_national";
+constexpr float COUNTER_FIELD_WIDTH = 320.0f;
+constexpr float SECURE_CONFIDENCE = 65.0f;
+constexpr float STABLE_CONFIDENCE = 45.0f;
+/** Clubs listed in the record against clubs. */
+constexpr std::size_t MAX_OPPONENT_ROWS = 12;
 constexpr std::array<const char*, MAX_YEARS> YEAR_LABELS = {"1", "2", "3", "4"};
 
 const char* stageKey(ApplicationStage stage)
@@ -60,6 +67,13 @@ const char* stageKey(ApplicationStage stage)
       break;
   }
   return "JOB_STAGE_OFFERED";
+}
+
+const char* replyKey(OfferReply reply)
+{
+  if (reply == OfferReply::Accepted) return "JOB_TERMS_AGREED_TOAST";
+  return reply == OfferReply::Improved ? "JOB_TERMS_IMPROVED_TOAST"
+                                       : "JOB_WITHDRAWN_TOAST";
 }
 
 ImVec4 chanceColor(float chance)
@@ -135,6 +149,49 @@ const std::array<UI::Column, 4>& seasonColumns()
       {"MANAGER_COL_EXPECTED", 90.0f, 1},
   }};
   return columns;
+}
+
+const std::array<UI::Column, 5>& opponentColumns()
+{
+  static const std::array<UI::Column, 5> columns = {{
+      {"MANAGER_COL_OPPONENT", 0.0f, 0},
+      {"MANAGER_COL_PLAYED", 70.0f, 2},
+      {"MANAGER_COL_RECORD", 90.0f, 0},
+      {"MANAGER_COL_GOALS", 80.0f, 3},
+      {"MANAGER_COL_WIN_RATE", 64.0f, 1},
+  }};
+  return columns;
+}
+
+const std::array<UI::Column, 6>& leagueManagerColumns()
+{
+  static const std::array<UI::Column, 6> columns = {{
+      {"MANAGER_COL_CLUB", 0.0f, 0},
+      {"MANAGER_COL_MANAGER", 170.0f, 0},
+      {"MANAGER_FACT_STYLE", 140.0f, 4},
+      {"JOB_COL_REPUTATION", 60.0f, 3},
+      {"MANAGER_FACT_EXPIRES", 120.0f, 2},
+      {"MANAGER_COL_SECURITY", 120.0f, 1},
+  }};
+  return columns;
+}
+
+const char* securityKey(float confidence)
+{
+  if (confidence >= SECURE_CONFIDENCE) return "MANAGER_JOB_SECURE";
+  if (confidence >= STABLE_CONFIDENCE) return "MANAGER_JOB_STABLE";
+  return "MANAGER_JOB_PRESSURE";
+}
+
+/** Objective and bonuses of a contract on one line. */
+std::string bonusText(const ManagerContractTerms& terms,
+                      std::int64_t objective_bonus)
+{
+  return formatLocalized(
+      "CONTRACT_BONUS_LINE",
+      {LOC(BoardModel::objectiveKey(terms.objective)),
+       Format::money(objective_bonus), Format::money(terms.win_bonus),
+       Format::money(terms.trophy_bonus)});
 }
 
 template <std::size_t N>
@@ -391,6 +448,7 @@ void ManagerScene::refresh()
   reputation_tier_key = ManagerMarketModel::reputationTierKey(
       ManagerMarketModel::reputationTier(profile->reputation));
   licence_value = LOC(ManagerMarketModel::licenceKey(profile->licence));
+  licence_card.refresh(controller, controller.getBoardDesk());
   licence_note = profile->licence == CoachingLicence::Pro
                      ? std::string(LOC("MANAGER_LICENCE_TOP"))
                      : formatLocalized("MANAGER_LICENCE_PROGRESS",
@@ -453,18 +511,11 @@ void ManagerScene::refresh()
       {"MANAGER_FACT_SEASONS", std::to_string(profile->seasons_managed)},
       {"MANAGER_FACT_EARNINGS", Format::money(profile->career_earnings)},
   };
-  if (!unemployed)
-  {
-    profile_facts.emplace_back(
-        "MANAGER_FACT_WAGE",
-        formatLocalized("MANAGER_PER_WEEK",
-                        {Format::money(profile->contract.weekly_wage)}));
-    profile_facts.emplace_back("MANAGER_FACT_EXPIRES",
-                               Format::date(profile->contract.expires));
-    profile_facts.emplace_back(
-        "MANAGER_FACT_RELEASE",
-        Format::money(profile->contract.release_compensation));
-  }
+  profile_facts.emplace_back(
+      "MANAGER_TILE_LICENCE",
+      LOC(ManagerMarketModel::licenceKey(profile->licence)));
+  profile_facts.emplace_back("MANAGER_COL_TROPHIES", std::to_string(trophies));
+  refreshContract();
 
   for (const ManagerSeasonLine& line : controller.getManagerSeasons())
   {
@@ -525,6 +576,8 @@ void ManagerScene::refresh()
       row.compensation = formatLocalized("JOB_OFFER_COMPENSATION",
                                          {Format::money(offer.compensation)});
     row.unsolicited = offer.unsolicited;
+    row.bonuses = bonusText(offer.terms, offer.terms.objective_bonus);
+    row.objective_bonus = offer.terms.objective_bonus;
     row.weekly_wage = offer.weekly_wage;
     row.years = offer.years;
     offers.push_back(std::move(row));
@@ -587,9 +640,323 @@ void ManagerScene::renderProfile()
   renderProfileCard(left);
   if (two_columns) ImGui::SameLine();
   renderHonours(two_columns ? available - gap - left : available);
+  if (!unemployed) renderContractCard(available);
+  if (const auto answer =
+          licence_card.render(guiView->getController(), available, true))
+  {
+    showToast(answer->text, answer->negative);
+    refresh();
+  }
   renderNationalCard(available);
   renderHistory();
   renderSeasons();
+  renderOpponents();
+}
+
+void ManagerScene::refreshContract()
+{
+  const GameController& controller = guiView->getController();
+  const ManagerProfile* profile = controller.getManagerProfile();
+  opponents.clear();
+  contract_facts.clear();
+  league_managers.clear();
+  league_managers_title.clear();
+  resign_hint.clear();
+  resign_body.clear();
+  renewal_open = false;
+  if (!profile) return;
+
+  // Record against clubs, the most frequent opponents first.
+  std::vector<ManagerOpponentRecord> records = controller.getManagerOpponents();
+  std::ranges::stable_sort(records, std::ranges::greater{},
+                           &ManagerOpponentRecord::played);
+  if (records.size() > MAX_OPPONENT_ROWS) records.resize(MAX_OPPONENT_ROWS);
+  for (const ManagerOpponentRecord& record : records)
+  {
+    OpponentRow row;
+    row.club = record.club_name;
+    row.played = std::to_string(record.played);
+    row.record = std::format("{}-{}-{}", record.won, record.drawn, record.lost);
+    row.goals = std::format("{}:{}", record.goals_for, record.goals_against);
+    row.win_rate = std::format(
+        "{:.0f}%", 100.0 * record.won / std::max<int>(record.played, 1));
+    row.balance = static_cast<int>(record.won) - static_cast<int>(record.lost);
+    opponents.push_back(std::move(row));
+  }
+
+  // Managers of his league, or of the one he last worked in.
+  LeagueID league_id = 0;
+  if (const auto club = controller.getManagedTeam(); club && !unemployed)
+    league_id = club->get().getLeagueId();
+  else if (!controller.getManagerStints().empty())
+    league_id = controller.getManagerStints().back().league_id;
+  else if (const auto open_jobs = controller.getVacancies(); !open_jobs.empty())
+    league_id = open_jobs.front().league_id;
+  league_managers_title = formatLocalized("MANAGER_LEAGUE_MANAGERS",
+                                          {leagueName(controller, league_id)});
+  for (const GameController::ClubManagerView& view :
+       controller.getLeagueManagers(league_id))
+  {
+    LeagueManagerRow row;
+    row.club = clubName(controller, view.team_id);
+    row.name = view.vacant ? std::string(LOC("MANAGER_VACANT")) : view.name;
+    row.vacant = view.vacant;
+    row.human = view.human;
+    if (!view.vacant)
+    {
+      row.style_key = ManagerMarketModel::styleKey(view.style);
+      row.reputation = std::format("{:.0f}", view.reputation);
+      row.expires = Format::date(view.contract.expires);
+      row.security_key = securityKey(view.confidence);
+      row.confidence = view.confidence;
+    }
+    league_managers.push_back(std::move(row));
+  }
+
+  if (unemployed)
+  {
+    negotiating_renewal = false;
+    return;
+  }
+  const ManagerContract& contract = profile->contract;
+  const ManagerContractTerms& terms = contract.terms;
+  contract_facts = {
+      {"MANAGER_FACT_WAGE",
+       formatLocalized("MANAGER_PER_WEEK",
+                       {Format::money(contract.weekly_wage)})},
+      {"MANAGER_FACT_EXPIRES", Format::date(contract.expires)},
+      {"MANAGER_FACT_RELEASE", Format::money(contract.release_compensation)},
+      {"CONTRACT_FACT_OBJECTIVE",
+       formatLocalized("CONTRACT_OBJECTIVE_VALUE",
+                       {LOC(BoardModel::objectiveKey(terms.objective)),
+                        std::to_string(terms.objective_position)})},
+      {"CONTRACT_FACT_OBJECTIVE_BONUS", Format::money(terms.objective_bonus)},
+      {"CONTRACT_FACT_WIN_BONUS", Format::money(terms.win_bonus)},
+      {"CONTRACT_FACT_TROPHY_BONUS", Format::money(terms.trophy_bonus)},
+      {"CONTRACT_FACT_SEVERANCE",
+       Format::money(controller.getManagerSeverance())},
+  };
+  const std::int64_t cost = controller.getResignationCost();
+  resign_hint = cost > 0 ? formatLocalized("MANAGER_RESIGN_COST_HINT",
+                                           {Format::money(cost)})
+                         : std::string(LOC("MANAGER_RESIGN_HINT"));
+  resign_body = cost > 0 ? formatLocalized("MANAGER_RESIGN_COST_BODY",
+                                           {club_value, Format::money(cost)})
+                         : formatLocalized("MANAGER_RESIGN_BODY", {club_value});
+  const ContractRenewal* renewal = controller.getContractRenewal();
+  if (!renewal)
+  {
+    negotiating_renewal = false;
+    return;
+  }
+  renewal_open = true;
+  renewal_title = LOC(renewal->requested ? "CONTRACT_RENEWAL_REQUESTED"
+                                         : "CONTRACT_RENEWAL_PROPOSED");
+  renewal_weekly_wage = renewal->talk.weekly_wage;
+  renewal_objective_bonus = renewal->talk.objective_bonus;
+  renewal_years = renewal->talk.years;
+  renewal_wage = formatLocalized("MANAGER_PER_WEEK",
+                                 {Format::money(renewal->talk.weekly_wage)});
+  renewal_terms = formatLocalized(
+      "JOB_OFFER_TERMS", {std::to_string(renewal->talk.years),
+                          Format::money(renewal->talk.release_compensation),
+                          Format::date(renewal->expires)});
+  ManagerContractTerms proposed =
+      ManagerContractModel::standardTerms(renewal->talk.weekly_wage);
+  proposed.objective = terms.objective;
+  renewal_bonuses = bonusText(proposed, renewal->talk.objective_bonus);
+}
+
+void ManagerScene::renderContractCard(float width)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  UI::beginAutoHeightCard("manager_contract", LOC("CONTRACT_CARD"), width);
+  const float key_width = KEY_WIDTH * scale;
+  for (const auto& [key, value] : contract_facts)
+    UI::keyValue(LOC(key), value.c_str(), key_width);
+  ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * scale));
+  if (renewal_open) renderRenewal();
+  if (!renewal_open)
+  {
+    if (UI::primaryButton(LOC("CONTRACT_ASK_RENEWAL")))
+      pending = {PendingAction::Kind::RENEWAL_REQUEST, 0};
+    UI::sameLineIfFits(UI::buttonWidth(LOC("MANAGER_RESIGN")));
+  }
+  if (UI::dangerButton(LOC("MANAGER_RESIGN"))) resign_requested = true;
+  ImGui::PushTextWrapPos(0.0f);
+  ImGui::TextColored(palette.faint, "%s", resign_hint.c_str());
+  ImGui::PopTextWrapPos();
+  UI::endCard();
+}
+
+void ManagerScene::renderRenewal()
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID("renewal");
+  {
+    Strip strip;
+    {
+      Theme::ScopedText title(Theme::Text::TITLE);
+      UI::textFitted(renewal_title, strip.innerWidth(), palette.text);
+    }
+    ImGui::TextUnformatted(renewal_wage.c_str());
+    ImGui::TextColored(palette.muted, "%s", renewal_terms.c_str());
+    ImGui::TextColored(palette.muted, "%s", renewal_bonuses.c_str());
+    ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * Theme::scale()));
+    if (negotiating_renewal)
+    {
+      renderCounterProposal(strip.innerWidth(),
+                            PendingAction::Kind::RENEWAL_NEGOTIATE, 0,
+                            renewal_weekly_wage, renewal_objective_bonus);
+      UI::sameLineIfFits(UI::buttonWidth(LOC("SETTINGS_CANCEL")));
+      if (UI::secondaryButton(LOC("SETTINGS_CANCEL")))
+        negotiating_renewal = false;
+    }
+    else
+    {
+      if (UI::primaryButton(LOC("JOB_ACCEPT")))
+        pending = {PendingAction::Kind::RENEWAL_ACCEPT, 0};
+      UI::sameLineIfFits(UI::buttonWidth(LOC("JOB_NEGOTIATE")));
+      if (UI::secondaryButton(LOC("JOB_NEGOTIATE")))
+      {
+        negotiating_renewal = true;
+        negotiating = 0;
+        counter_wage = renewal_weekly_wage;
+        counter_bonus = renewal_objective_bonus;
+        counter_years = std::clamp(renewal_years, 1, MAX_YEARS) - 1;
+        counter_release = 0;
+      }
+      UI::sameLineIfFits(UI::buttonWidth(LOC("JOB_DECLINE")));
+      if (UI::secondaryButton(LOC("JOB_DECLINE")))
+        pending = {PendingAction::Kind::RENEWAL_DECLINE, 0};
+    }
+  }
+  ImGui::PopID();
+}
+
+ContractDemand ManagerScene::counterDemand() const
+{
+  ContractDemand demand;
+  demand.weekly_wage = counter_wage;
+  demand.years = static_cast<std::uint8_t>(counter_years + 1);
+  demand.objective_bonus = counter_bonus;
+  demand.release_compensation =
+      ManagerContractModel::standardRelease(counter_wage, demand.years) /
+      (counter_release == 0 ? 1 : 2);
+  return demand;
+}
+
+void ManagerScene::renderCounterProposal(float width, PendingAction::Kind kind,
+                                         std::uint32_t id,
+                                         std::int64_t current_wage,
+                                         std::int64_t current_bonus)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float field = std::min(width, COUNTER_FIELD_WIDTH * Theme::scale());
+  ImGui::TextColored(palette.muted, "%s", LOC("JOB_NEGOTIATE_WAGE"));
+  const std::array<UI::MoneyChip, 1> wage_chips = {
+      {{LOC("JOB_NEGOTIATE_CURRENT"), current_wage}}};
+  UI::moneyInput("##counter_wage", counter_wage,
+                 {.minimum = 0, .chips = wage_chips, .width = field});
+  ImGui::TextColored(palette.muted, "%s", LOC("CONTRACT_NEGOTIATE_BONUS"));
+  const std::array<UI::MoneyChip, 1> bonus_chips = {
+      {{LOC("JOB_NEGOTIATE_CURRENT"), current_bonus}}};
+  UI::moneyInput("##counter_bonus", counter_bonus,
+                 {.minimum = 0, .chips = bonus_chips, .width = field});
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextColored(palette.muted, "%s", LOC("JOB_NEGOTIATE_YEARS"));
+  ImGui::SameLine();
+  UI::segmented("##counter_years", counter_years, YEAR_LABELS);
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextColored(palette.muted, "%s", LOC("CONTRACT_NEGOTIATE_RELEASE"));
+  ImGui::SameLine();
+  const std::array<const char*, 2> clauses = {LOC("CONTRACT_RELEASE_USUAL"),
+                                              LOC("CONTRACT_RELEASE_HALF")};
+  UI::segmented("##counter_release", counter_release, clauses);
+  ImGui::TextColored(palette.faint, "%s", LOC("CONTRACT_NEGOTIATE_HINT"));
+  if (UI::primaryButton(LOC("JOB_NEGOTIATE_PROPOSE"))) pending = {kind, id};
+}
+
+void ManagerScene::renderOpponents() const
+{
+  if (opponents.empty()) return;
+  const Theme::Palette& palette = Theme::palette();
+  UI::beginAutoHeightCard("manager_opponents", LOC("MANAGER_OPPONENTS"));
+  const auto columns = localize(opponentColumns());
+  if (const UI::ColumnMask mask =
+          UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
+      UI::beginResponsiveTable(
+          "opponents", columns, mask,
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
+  {
+    for (const OpponentRow& row : opponents)
+    {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
+      if (UI::cell(mask, 1)) ImGui::TextUnformatted(row.played.c_str());
+      if (UI::cell(mask, 2))
+      {
+        ImVec4 color = palette.text;
+        if (row.balance > 0)
+          color = palette.positive;
+        else if (row.balance < 0)
+          color = palette.negative;
+        ImGui::TextColored(color, "%s", row.record.c_str());
+      }
+      if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.goals.c_str());
+      if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.win_rate.c_str());
+    }
+    ImGui::EndTable();
+  }
+  UI::endCard();
+}
+
+void ManagerScene::renderLeagueManagers() const
+{
+  if (league_managers.empty()) return;
+  const Theme::Palette& palette = Theme::palette();
+  UI::beginAutoHeightCard("league_managers", league_managers_title.c_str());
+  const auto columns = localize(leagueManagerColumns());
+  if (const UI::ColumnMask mask =
+          UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
+      UI::beginResponsiveTable(
+          "league_managers", columns, mask,
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
+  {
+    for (const LeagueManagerRow& row : league_managers)
+    {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
+      if (UI::cell(mask, 1))
+      {
+        ImVec4 color = palette.text;
+        if (row.vacant)
+          color = palette.warning;
+        else if (row.human)
+          color = palette.positive;
+        UI::textFitted(row.name, ImGui::GetContentRegionAvail().x, color);
+      }
+      if (UI::cell(mask, 2))
+        UI::textFitted(row.vacant ? "" : LOC(row.style_key),
+                       ImGui::GetContentRegionAvail().x, palette.muted);
+      if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.reputation.c_str());
+      if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.expires.c_str());
+      if (UI::cell(mask, 5) && !row.vacant)
+      {
+        ImVec4 color = palette.text;
+        if (row.confidence >= SECURE_CONFIDENCE)
+          color = palette.positive;
+        else if (row.confidence < STABLE_CONFIDENCE)
+          color = palette.warning;
+        ImGui::TextColored(color, "%s", LOC(row.security_key));
+      }
+    }
+    ImGui::EndTable();
+  }
+  UI::endCard();
 }
 
 void ManagerScene::renderProfileCard(float width)
@@ -613,14 +980,6 @@ void ManagerScene::renderProfileCard(float width)
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
   for (const auto& [key, value] : profile_facts)
     UI::keyValue(LOC(key), value.c_str(), key_width);
-  if (!unemployed)
-  {
-    ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * scale));
-    if (UI::dangerButton(LOC("MANAGER_RESIGN"))) resign_requested = true;
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(palette.faint, "%s", LOC("MANAGER_RESIGN_HINT"));
-  }
   UI::endCard();
 }
 
@@ -745,6 +1104,7 @@ void ManagerScene::renderJobCentre()
   renderInterviews();
   renderVacancies();
   renderNationalVacancies();
+  renderLeagueManagers();
 }
 
 void ManagerScene::renderOffers()
@@ -766,24 +1126,14 @@ void ManagerScene::renderOffers()
                                              : "JOB_OFFER_AFTER_INTERVIEW"));
     ImGui::TextUnformatted(offer.wage.c_str());
     ImGui::TextColored(palette.muted, "%s", offer.terms.c_str());
+    ImGui::TextColored(palette.muted, "%s", offer.bonuses.c_str());
     if (!offer.compensation.empty())
       ImGui::TextColored(palette.muted, "%s", offer.compensation.c_str());
     ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
     if (negotiating == offer.id)
     {
-      ImGui::TextColored(palette.muted, "%s", LOC("JOB_NEGOTIATE_WAGE"));
-      const std::array<UI::MoneyChip, 1> chips = {
-          {{LOC("JOB_NEGOTIATE_CURRENT"), offer.weekly_wage}}};
-      UI::moneyInput("##counter_wage", counter_wage,
-                     {.minimum = 0,
-                      .chips = chips,
-                      .width = std::min(strip.innerWidth(), 320.0f * scale)});
-      ImGui::AlignTextToFramePadding();
-      ImGui::TextColored(palette.muted, "%s", LOC("JOB_NEGOTIATE_YEARS"));
-      ImGui::SameLine();
-      UI::segmented("##counter_years", counter_years, YEAR_LABELS);
-      if (UI::primaryButton(LOC("JOB_NEGOTIATE_PROPOSE")))
-        pending = {PendingAction::Kind::NEGOTIATE, offer.id};
+      renderCounterProposal(strip.innerWidth(), PendingAction::Kind::NEGOTIATE,
+                            offer.id, offer.weekly_wage, offer.objective_bonus);
       UI::sameLineIfFits(UI::buttonWidth(LOC("SETTINGS_CANCEL")));
       if (UI::secondaryButton(LOC("SETTINGS_CANCEL"))) negotiating = 0;
     }
@@ -820,6 +1170,9 @@ void ManagerScene::renderOffers()
       if (UI::secondaryButton(LOC("JOB_NEGOTIATE")))
       {
         negotiating = offer.id;
+        negotiating_renewal = false;
+        counter_bonus = offer.objective_bonus;
+        counter_release = 0;
         counter_wage = offer.weekly_wage;
         counter_years = std::clamp(offer.years, 1, MAX_YEARS) - 1;
       }
@@ -1099,9 +1452,7 @@ void ManagerScene::renderConfirmations()
     resign_requested = false;
     ImGui::OpenPopup(RESIGN_POPUP_ID);
   }
-  if (const std::string resign_body =
-          formatLocalized("MANAGER_RESIGN_BODY", {club_value});
-      UI::confirmDialog(RESIGN_POPUP_ID, LOC("MANAGER_RESIGN_TITLE"),
+  if (UI::confirmDialog(RESIGN_POPUP_ID, LOC("MANAGER_RESIGN_TITLE"),
                         resign_body.c_str(), LOC("MANAGER_RESIGN"),
                         LOC("SETTINGS_CANCEL")) == UI::DialogResult::CONFIRM)
     pending = {PendingAction::Kind::RESIGN, 0};
@@ -1163,16 +1514,38 @@ void ManagerScene::runPendingAction()
       break;
     case PendingAction::Kind::NEGOTIATE:
     {
-      const OfferReply reply = controller.negotiateJobOffer(
-          action.id, counter_wage,
-          static_cast<std::uint8_t>(counter_years + 1));
+      const OfferReply reply =
+          controller.negotiateJobOffer(action.id, counterDemand());
       negotiating = 0;
-      showToast(LOC(reply == OfferReply::Accepted   ? "JOB_TERMS_AGREED_TOAST"
-                    : reply == OfferReply::Improved ? "JOB_TERMS_IMPROVED_TOAST"
-                                                    : "JOB_WITHDRAWN_TOAST"),
-                reply == OfferReply::Withdrawn);
+      showToast(LOC(replyKey(reply)), reply == OfferReply::Withdrawn);
       break;
     }
+    case PendingAction::Kind::RENEWAL_NEGOTIATE:
+    {
+      const OfferReply reply =
+          controller.negotiateContractRenewal(counterDemand());
+      negotiating_renewal = false;
+      showToast(LOC(replyKey(reply)), reply == OfferReply::Withdrawn);
+      break;
+    }
+    case PendingAction::Kind::RENEWAL_REQUEST:
+    {
+      const RenewalAnswer answer = controller.requestContractRenewal();
+      showToast(LOC(ManagerContractModel::renewalAnswerKey(answer)),
+                answer != RenewalAnswer::Opened);
+      break;
+    }
+    case PendingAction::Kind::RENEWAL_ACCEPT:
+    {
+      const bool agreed = controller.acceptContractRenewal();
+      showToast(LOC(agreed ? "CONTRACT_SIGNED_TOAST" : "JOB_OFFER_GONE_TOAST"),
+                !agreed);
+      break;
+    }
+    case PendingAction::Kind::RENEWAL_DECLINE:
+      controller.declineContractRenewal();
+      showToast(LOC("CONTRACT_DECLINED_TOAST"));
+      break;
     case PendingAction::Kind::RESIGN:
       if (controller.resignFromClub())
       {
@@ -1197,6 +1570,7 @@ void ManagerScene::runPendingAction()
     }
     case PendingAction::Kind::NATIONAL_APPLY:
     case PendingAction::Kind::NATIONAL_ACCEPT:
+    case PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB:
     case PendingAction::Kind::NATIONAL_DECLINE:
     case PendingAction::Kind::NATIONAL_RESIGN:
     case PendingAction::Kind::NONE:
@@ -1415,11 +1789,23 @@ void ManagerScene::renderNationalOffers()
     ImGui::TextUnformatted(offer.wage.c_str());
     ImGui::TextColored(palette.muted, "%s", offer.terms.c_str());
     if (national_blocked)
-      ImGui::TextColored(palette.warning, "%s", LOC("NT_CLUB_CONFLICT_HINT"));
+      ImGui::TextColored(palette.warning, "%s", LOC("NT_OFFER_LEAVE_HINT"));
     ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
-    ImGui::BeginDisabled(national_blocked || national_job);
+    ImGui::BeginDisabled(national_job);
     if (UI::primaryButton(LOC("JOB_ACCEPT")))
-      pending = {PendingAction::Kind::NATIONAL_ACCEPT, offer.id};
+    {
+      if (national_blocked)
+      {
+        national_candidate = offer.id;
+        national_accept_text =
+            formatLocalized("NT_ACCEPT_LEAVE_BODY", {offer.name, club_value});
+        national_accept_requested = true;
+      }
+      else
+      {
+        pending = {PendingAction::Kind::NATIONAL_ACCEPT, offer.id};
+      }
+    }
     ImGui::EndDisabled();
     UI::sameLineIfFits(UI::buttonWidth(LOC("JOB_DECLINE")));
     if (UI::secondaryButton(LOC("JOB_DECLINE")))
@@ -1541,6 +1927,21 @@ void ManagerScene::renderNationalConfirmation()
                         LOC("NT_RESIGN"),
                         LOC("SETTINGS_CANCEL")) == UI::DialogResult::CONFIRM)
     pending = {PendingAction::Kind::NATIONAL_RESIGN, 0};
+
+  if (national_accept_requested)
+  {
+    national_accept_requested = false;
+    ImGui::OpenPopup(NATIONAL_ACCEPT_POPUP_ID);
+  }
+  if (UI::confirmDialog(NATIONAL_ACCEPT_POPUP_ID, LOC("JOB_ACCEPT_TITLE"),
+                        national_accept_text.c_str(), LOC("JOB_ACCEPT"),
+                        LOC("SETTINGS_CANCEL")) == UI::DialogResult::CONFIRM &&
+      national_candidate != 0)
+  {
+    pending = {PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB,
+               national_candidate};
+    national_candidate = 0;
+  }
 }
 
 bool ManagerScene::runNationalAction(const PendingAction& action)
@@ -1557,9 +1958,12 @@ bool ManagerScene::runNationalAction(const PendingAction& action)
       return true;
     }
     case PendingAction::Kind::NATIONAL_ACCEPT:
+    case PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB:
     {
       const NationalApplyResult result =
-          controller.acceptNationalJobOffer(action.id);
+          action.kind == PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB
+              ? controller.acceptNationalJobLeavingClub(action.id)
+              : controller.acceptNationalJobOffer(action.id);
       showToast(LOC(result == NationalApplyResult::Ok
                         ? "NT_ACCEPTED_TOAST"
                         : NationalJobModel::applyResultKey(result)),

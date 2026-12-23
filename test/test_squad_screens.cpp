@@ -438,13 +438,14 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
   EXPECT_FALSE(Bridge::sidebarOverflows(view))
       << "every hub fits the 720p sidebar";
 
-  // F1-F7 open the hubs' first screens.
-  const std::array<std::pair<ImGuiKey, SceneID>, 7> hubs = {{
+  // F1-F7 and F9 open the hubs' first screens (F8 is Help).
+  const std::array<std::pair<ImGuiKey, SceneID>, 8> hubs = {{
       {ImGuiKey_F3, SceneID::ROSTER},
       {ImGuiKey_F4, SceneID::TRAINING},
       {ImGuiKey_F5, SceneID::FIXTURES},
       {ImGuiKey_F6, SceneID::TRANSFER_MARKET},
       {ImGuiKey_F7, SceneID::CLUB},
+      {ImGuiKey_F9, SceneID::MANAGER},
       {ImGuiKey_F2, SceneID::INBOX},
       {ImGuiKey_F1, SceneID::GAME_MENU},
   }};
@@ -455,13 +456,13 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
     EXPECT_LE(view.getOverlayDepth(), 1u);
   }
 
-  // Every hub expanded (Club is the largest, eight screens) fits the
+  // Every hub expanded (Squad is the largest, eight screens) fits the
   // sidebar without scrolling at 1280x720 and at 2560x1440 with scale 2.
   const auto everyHubFits = [&](const char* size)
   {
     for (const NavSection section :
          {NavSection::SQUAD, NavSection::TRAINING, NavSection::FIXTURES,
-          NavSection::TRANSFERS, NavSection::CLUB})
+          NavSection::TRANSFERS, NavSection::CLUB, NavSection::MANAGER})
     {
       Navigation::open(&view, section);
       frames(view, 3);
@@ -481,22 +482,23 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
   resize(view, 1280, 720);
   frames(view, 3);
 
-  // The Squad hub lists its seven screens under its label, between the
+  // The Squad hub lists its eight screens under its label, between the
   // Inbox and Training entries; each one opens, the tabs are gone.
   Navigation::open(&view, NavSection::SQUAD);
   frames(view, 3);
   const std::vector<ImVec2> entries = sidebarEntryPoints(view);
-  ASSERT_EQ(entries.size(), 14u) << "seven hubs and the seven Squad screens";
+  ASSERT_EQ(entries.size(), 16u) << "eight hubs and the eight Squad screens";
   EXPECT_TRUE(hubTabPoints(view).empty()) << "no tabs beside the full sidebar";
-  const std::array<std::pair<size_t, SceneID>, 8> screens = {{
+  const std::array<std::pair<size_t, SceneID>, 9> screens = {{
       {4, SceneID::LINEUP},
       {5, SceneID::STRATEGY},
       {6, SceneID::SQUAD_PLANNER},
       {7, SceneID::MEDICAL},
       {8, SceneID::PLAYER_COMPARE},
       {9, SceneID::RESERVES},
+      {10, SceneID::REGISTRATION},
       {3, SceneID::ROSTER},
-      {10, SceneID::TRAINING},
+      {11, SceneID::TRAINING},
   }};
   for (const auto& [index, expected] : screens)
   {
@@ -543,16 +545,16 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
   resize(view, 1000, 700);
   Navigation::open(&view, NavSection::SQUAD);
   frames(view, 3);
-  EXPECT_EQ(hubTabPoints(view).size(), 6u) << "Squad's other six screens";
+  EXPECT_EQ(hubTabPoints(view).size(), 7u) << "Squad's other seven screens";
   const std::vector<ImVec2> icons = sidebarEntryPoints(view);
-  ASSERT_EQ(icons.size(), 7u) << "seven hub icons";
+  ASSERT_EQ(icons.size(), 8u) << "eight hub icons";
   ImGui::GetIO().AddMousePosEvent(icons[6].x, icons[6].y);
   frames(view, 3);
   const ImGuiWindow* flyout = ImGui::FindWindowByName("##nav_flyout");
   ASSERT_NE(flyout, nullptr);
   EXPECT_TRUE(flyout->Active);
   capture(view, "shell_submenu_flyout.bmp");
-  // Travel into the flyout: eight entries; pick the third (Staff).
+  // Travel into the flyout: seven entries; pick the fourth (Staff).
   std::vector<ImVec2> choices;
   {
     ImGuiID last = 0;
@@ -571,8 +573,8 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
       last = hovered;
     }
   }
-  ASSERT_EQ(choices.size(), 8u) << "the Club hub's eight screens";
-  click(view, choices[2]);
+  ASSERT_EQ(choices.size(), 7u) << "the Club hub's seven screens";
+  click(view, choices[3]);
   EXPECT_EQ(activeId(view), SceneID::STAFF);
   frames(view, 30);
   EXPECT_FALSE(ImGui::FindWindowByName("##nav_flyout")->Active)
@@ -588,7 +590,7 @@ TEST(SquadScreensTest, SidebarHubsListTheirScreens)
   frames(view, 3);
   pressKey(view, ImGuiKey_F5);
   EXPECT_EQ(activeId(view), SceneID::STANDINGS);
-  pressKey(view, ImGuiKey_F7);
+  pressKey(view, ImGuiKey_F9);
   EXPECT_EQ(activeId(view), SceneID::MANAGER);
   pressKey(view, ImGuiKey_F3);
   EXPECT_EQ(activeId(view), SceneID::MANAGER) << "no Squad hub out of work";

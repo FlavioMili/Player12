@@ -1700,6 +1700,7 @@ bool TransferMarket::aiSignFreeAgent(TeamID club_id, const AiNeed& need,
                     TransferTuning::Offer::FREE_AGENT_FEE_WEEKS >
             cash)
       continue;
+    if (!canRegister(club_id, player_id)) continue;
     ++checks;
     if (!evaluateContract(context, offer, 0).accepted) continue;
     Deal deal;
@@ -1822,7 +1823,8 @@ std::optional<PlayerID> TransferMarket::bestLoanCandidate(
         !playerAcceptsLoan(world.squadRole(player_id),
                            projectedRole(player_id, club_id),
                            p.getTraits().ambition, gap, reasons) ||
-        !loanWithinLimits(player_id, parent, club_id))
+        !loanWithinLimits(player_id, parent, club_id) ||
+        !canRegister(club_id, player_id))
       continue;
     best = player_id;
     best_overall = overall;
@@ -1891,7 +1893,8 @@ std::vector<std::pair<double, PlayerID>> TransferMarket::aiBuyCandidates(
            canBeTraded(player.getId()) &&
            keepsAiKeepers(owner, player.getId()) &&
            player.getOverall(config) >= static_cast<double>(need.min_overall) &&
-           !walksAwayFromInjury(club_id, player);
+           !walksAwayFromInjury(club_id, player) &&
+           canRegister(club_id, player.getId());
   };
 
   // Listed players plus a sample of other clubs' players.
@@ -2089,7 +2092,8 @@ bool TransferMarket::tryPreContractClub(TeamID club_id,
                 static_cast<std::int64_t>(offer.weekly_wage) *
                     TransferTuning::Offer::FREE_AGENT_FEE_WEEKS >
             budget ||
-        !evaluateContract(context, offer, 0).accepted)
+        !evaluateContract(context, offer, 0).accepted ||
+        !canRegister(club_id, player_id))
       continue;
     best = player_id;
     best_offer = offer;
@@ -2148,7 +2152,8 @@ void TransferMarket::runAiApproach(TeamID club_id, const GameDateValue& date,
                      (offer.buyer == club_id || offer.loan);
             }) ||
         !wouldJoin(player_id, club_id, ContractKind::Transfer) ||
-        !aiAffordsWage(club->get(), demanded_wage(player_id), wage_room))
+        !aiAffordsWage(club->get(), demanded_wage(player_id), wage_room) ||
+        !canRegister(club_id, player_id))
       continue;
     best = player_id;
     best_overall = overall;

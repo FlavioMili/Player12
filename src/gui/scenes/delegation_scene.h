@@ -41,6 +41,8 @@ class DelegationScene : public ManagementScene
   friend class GameFlowTest_GUIFlowLifecycle_Test;
 
   void renderDuty(Duty duty, float width);
+  /** Picks the staff member who handles a delegated duty. */
+  void renderHolder(Duty duty, float width);
 
   DelegationPolicy policy;
   std::string delegate_line;

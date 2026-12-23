@@ -272,9 +272,9 @@ points out what worked and what did not.
   international duty. Call-ups tire players and can bring injuries.
 - **Planning**: pre-season friendlies, tour and training camp, facility
   projects funded by the board, and mentoring groups.
-- **Awards** and **Records** (tabs of the Club hub): monthly and season
+- **Awards** and **Records** (screens of the Club hub): monthly and season
   awards, club and league records.
-- **Manager**: your profile, reputation, coaching licence and career
+- **Manager** (its own hub, F9): your profile, reputation, coaching licence and career
   history. Clubs may approach you when you overachieve, and you can resign
   and apply elsewhere.
 - **National team**: federations look for a new head coach after failed

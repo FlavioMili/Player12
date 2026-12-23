@@ -35,7 +35,8 @@ enum class Icon : uint8_t
   SEARCH,
   EDIT,
   INBOX,
-  CLUB
+  CLUB,
+  MANAGER
 };
 
 /**

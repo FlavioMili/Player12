@@ -99,27 +99,37 @@ bool ScoutingRepository::load(ScoutingState& state) const
                state.knowledge.emplace(columnAs<PlayerID>(stmt, 0), entry);
              });
 
-  forEachRow(*db_conn,
-             "SELECT id, scout_id, kind, target_id, start_date, duration_days, "
-             "days_done, cost, players_observed, reports_filed, finished "
-             "FROM ScoutAssignments ORDER BY id;",
-             [&state](sqlite3_stmt* stmt)
-             {
-               ScoutAssignment assignment;
-               assignment.id = columnAs<std::uint32_t>(stmt, 0);
-               assignment.scout_id = columnAs<std::uint32_t>(stmt, 1);
-               assignment.kind = columnAs<ScoutTargetKind>(stmt, 2);
-               assignment.target_id = columnAs<std::uint32_t>(stmt, 3);
-               assignment.start_date =
-                   dateFromInt(columnAs<std::int32_t>(stmt, 4));
-               assignment.duration_days = columnAs<std::uint16_t>(stmt, 5);
-               assignment.days_done = columnAs<std::uint16_t>(stmt, 6);
-               assignment.cost = columnAs<std::int64_t>(stmt, 7);
-               assignment.players_observed = columnAs<std::uint16_t>(stmt, 8);
-               assignment.reports_filed = columnAs<std::uint16_t>(stmt, 9);
-               assignment.finished = sqlite3_column_int(stmt, 10) != 0;
-               state.assignments.push_back(assignment);
-             });
+  forEachRow(
+      *db_conn,
+      "SELECT id, scout_id, kind, target_id, start_date, duration_days, "
+      "days_done, cost, players_observed, reports_filed, finished, "
+      "brief_role, brief_min_age, brief_max_age, brief_max_fee "
+      "FROM ScoutAssignments ORDER BY id;",
+      [&state](sqlite3_stmt* stmt)
+      {
+        ScoutAssignment assignment;
+        assignment.id = columnAs<std::uint32_t>(stmt, 0);
+        assignment.scout_id = columnAs<std::uint32_t>(stmt, 1);
+        assignment.kind = columnAs<ScoutTargetKind>(stmt, 2);
+        assignment.target_id = columnAs<std::uint32_t>(stmt, 3);
+        assignment.start_date = dateFromInt(columnAs<std::int32_t>(stmt, 4));
+        assignment.duration_days = columnAs<std::uint16_t>(stmt, 5);
+        assignment.days_done = columnAs<std::uint16_t>(stmt, 6);
+        assignment.cost = columnAs<std::int64_t>(stmt, 7);
+        assignment.players_observed = columnAs<std::uint16_t>(stmt, 8);
+        assignment.reports_filed = columnAs<std::uint16_t>(stmt, 9);
+        assignment.finished = sqlite3_column_int(stmt, 10) != 0;
+        const int role = sqlite3_column_int(stmt, 11);
+        assignment.brief.role =
+            role < 0 || role >= static_cast<int>(
+                                    std::to_underlying(PlayerRole::UNKNOWN))
+                ? PlayerRole::UNKNOWN
+                : static_cast<PlayerRole>(role);
+        assignment.brief.min_age = columnAs<std::uint8_t>(stmt, 12);
+        assignment.brief.max_age = columnAs<std::uint8_t>(stmt, 13);
+        assignment.brief.max_fee = columnAs<std::int64_t>(stmt, 14);
+        state.assignments.push_back(assignment);
+      });
 
   forEachRow(*db_conn,
              "SELECT id, game_date, player_id, assignment_id, scout_id, "
@@ -175,7 +185,7 @@ bool ScoutingRepository::load(ScoutingState& state) const
              });
 
   forEachRow(*db_conn,
-             "SELECT player_id, added_date, last_team, last_flags "
+             "SELECT player_id, added_date, last_team, last_flags, stage "
              "FROM ScoutShortlist ORDER BY rowid;",
              [&state](sqlite3_stmt* stmt)
              {
@@ -184,6 +194,11 @@ bool ScoutingRepository::load(ScoutingState& state) const
                entry.added = dateFromInt(columnAs<std::int32_t>(stmt, 1));
                entry.last_team = columnAs<TeamID>(stmt, 2);
                entry.last_flags = columnAs<std::uint8_t>(stmt, 3);
+               const int stage = sqlite3_column_int(stmt, 4);
+               entry.stage =
+                   stage < 0 || stage >= static_cast<int>(SHORTLIST_STAGE_COUNT)
+                       ? ShortlistStage::New
+                       : static_cast<ShortlistStage>(stage);
                state.shortlist.push_back(entry);
              });
 
@@ -250,8 +265,9 @@ void ScoutingRepository::save(const ScoutingState& state) const
   insertAll(*db_conn,
             "INSERT INTO ScoutAssignments (id, scout_id, kind, target_id, "
             "start_date, duration_days, days_done, cost, players_observed, "
-            "reports_filed, finished) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-            "?);",
+            "reports_filed, finished, brief_role, brief_min_age, "
+            "brief_max_age, brief_max_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "
+            "?, ?, ?, ?, ?, ?);",
             state.assignments,
             [](sqlite3_stmt* insert, const ScoutAssignment& assignment)
             {
@@ -268,6 +284,15 @@ void ScoutingRepository::save(const ScoutingState& state) const
               sqlite3_bind_int(insert, 9, assignment.players_observed);
               sqlite3_bind_int(insert, 10, assignment.reports_filed);
               sqlite3_bind_int(insert, 11, assignment.finished ? 1 : 0);
+              const ScoutBrief& brief = assignment.brief;
+              sqlite3_bind_int(
+                  insert, 12,
+                  brief.role == PlayerRole::UNKNOWN
+                      ? -1
+                      : static_cast<int>(std::to_underlying(brief.role)));
+              sqlite3_bind_int(insert, 13, brief.min_age);
+              sqlite3_bind_int(insert, 14, brief.max_age);
+              sqlite3_bind_int64(insert, 15, brief.max_fee);
             });
 
   insertAll(
@@ -326,7 +351,7 @@ void ScoutingRepository::save(const ScoutingState& state) const
 
   insertAll(*db_conn,
             "INSERT INTO ScoutShortlist (player_id, added_date, last_team, "
-            "last_flags) VALUES (?, ?, ?, ?);",
+            "last_flags, stage) VALUES (?, ?, ?, ?, ?);",
             state.shortlist,
             [](sqlite3_stmt* insert, const ShortlistEntry& entry)
             {
@@ -334,6 +359,8 @@ void ScoutingRepository::save(const ScoutingState& state) const
               sqlite3_bind_int(insert, 2, dateToInt(entry.added));
               sqlite3_bind_int(insert, 3, entry.last_team);
               sqlite3_bind_int(insert, 4, entry.last_flags);
+              sqlite3_bind_int(
+                  insert, 5, static_cast<int>(std::to_underlying(entry.stage)));
             });
 
   insertAll(*db_conn,

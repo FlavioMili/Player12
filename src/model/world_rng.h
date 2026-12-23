@@ -44,6 +44,8 @@ enum class RngDomain : std::uint64_t
   Stories,
   Managers,
   Faces,
+  Habits,
+  BoardRequests,
 };
 
 /**

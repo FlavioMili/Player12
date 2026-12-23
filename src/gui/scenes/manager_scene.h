@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "gui/scenes/licence_course_card.h"
 #include "gui/scenes/management_scene.h"
 #include "model/manager_career.h"
 #include "model/national_job.h"
@@ -57,8 +58,9 @@ class ManagerSetupPanel
 };
 
 /**
- * @brief The manager's own screen: profile card with reputation, licence
- * and contract, career history, season finishes and honours, and the Job
+ * @brief The manager's own screen: profile card with reputation and licence,
+ * the contract with its renewal talks, career history, season finishes,
+ * record against clubs and honours, and the Job
  * Centre (vacancies with the chance of an interview, applications,
  * interviews, offers with negotiation, resignation).
  */
@@ -142,11 +144,36 @@ class ManagerScene : public ManagementScene
     std::string club;
     std::string league;
     std::string wage;
-    std::string terms; /*!< Years, release clause, expiry. */
+    std::string terms;   /*!< Years, release clause, expiry. */
+    std::string bonuses; /*!< Objective and bonuses. */
     std::string compensation;
+    std::int64_t objective_bonus = 0;
     bool unsolicited = false;
     std::int64_t weekly_wage = 0;
     int years = 2;
+  };
+
+  struct OpponentRow
+  {
+    std::string club;
+    std::string played;
+    std::string record;
+    std::string goals;
+    std::string win_rate;
+    int balance = 0; /*!< Wins minus defeats. */
+  };
+
+  struct LeagueManagerRow
+  {
+    std::string club;
+    std::string name;
+    const char* style_key = "";
+    std::string reputation;
+    std::string expires;
+    const char* security_key = "";
+    float confidence = 50.0f;
+    bool human = false;
+    bool vacant = false;
   };
 
   /** @brief A button press, executed once the page is drawn. */
@@ -161,8 +188,13 @@ class ManagerScene : public ManagementScene
       NEGOTIATE,
       RESIGN,
       INTERVIEW,
+      RENEWAL_REQUEST,
+      RENEWAL_ACCEPT,
+      RENEWAL_NEGOTIATE,
+      RENEWAL_DECLINE,
       NATIONAL_APPLY,
       NATIONAL_ACCEPT,
+      NATIONAL_ACCEPT_LEAVING_CLUB,
       NATIONAL_DECLINE,
       NATIONAL_RESIGN
     };
@@ -175,6 +207,16 @@ class ManagerScene : public ManagementScene
   void renderHonours(float width) const;
   void renderHistory() const;
   void renderSeasons() const;
+  void renderOpponents() const;
+  void refreshContract();
+  void renderContractCard(float width);
+  void renderRenewal();
+  /** Counter-proposal fields; the proposal runs as @p kind on @p id. */
+  void renderCounterProposal(float width, PendingAction::Kind kind,
+                             std::uint32_t id, std::int64_t current_wage,
+                             std::int64_t current_bonus);
+  [[nodiscard]] ContractDemand counterDemand() const;
+  void renderLeagueManagers() const;
   void renderJobCentre();
   void renderOffers();
   void renderInterviews();
@@ -202,6 +244,7 @@ class ManagerScene : public ManagementScene
   float reputation = 0.0f;
   std::string licence_value;
   std::string licence_note;
+  LicenceCourseCard licence_card;
   std::string club_value;
   std::string club_note;
   std::string record_value;
@@ -210,6 +253,21 @@ class ManagerScene : public ManagementScene
   std::vector<StintRow> stints;
   std::vector<SeasonRow> seasons;
   std::vector<AwardRow> awards;
+  std::vector<OpponentRow> opponents;
+
+  // Contract
+  std::vector<std::pair<const char*, std::string>> contract_facts;
+  std::string resign_hint;
+  std::string resign_body;
+  bool renewal_open = false;
+  std::string renewal_title;
+  std::string renewal_wage;
+  std::string renewal_terms;
+  std::string renewal_bonuses;
+  std::int64_t renewal_weekly_wage = 0;
+  std::int64_t renewal_objective_bonus = 0;
+  int renewal_years = 2;
+  bool negotiating_renewal = false;
 
   // Job Centre
   std::vector<VacancyRow> vacancies;
@@ -219,6 +277,10 @@ class ManagerScene : public ManagementScene
   std::uint32_t negotiating = 0;
   std::int64_t counter_wage = 0;
   int counter_years = 1; /*!< Index: years - 1. */
+  std::int64_t counter_bonus = 0;
+  int counter_release = 0; /*!< 0 = the usual clause, 1 = half of it. */
+  std::string league_managers_title;
+  std::vector<LeagueManagerRow> league_managers;
 
   // Interview dialog
   TeamID interview_club = 0;
@@ -269,4 +331,7 @@ class ManagerScene : public ManagementScene
   std::vector<NationalOfferRow> national_offers;
   int selected_nation = -1;
   bool resign_national_requested = false;
+  std::uint32_t national_candidate = 0;
+  std::string national_accept_text;
+  bool national_accept_requested = false;
 };

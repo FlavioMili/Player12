@@ -2,7 +2,7 @@
 
 **Management**
 
-- One management shell with seven sidebar hubs, F1-F7 shortcuts and a
+- One management shell with eight sidebar hubs, F-key shortcuts and a
   command palette (Ctrl+K) that finds players, clubs, screens and pending
   tasks; browser-style Back and Forward (touchpad swipe, mouse side
   buttons, Alt+Left/Right).

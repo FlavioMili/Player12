@@ -555,9 +555,10 @@ void Lineup::generateStartingXI(const class GameData& gamedata,
   { return role == LB || role == CB || role == RB; };
   const auto isCentralMidfielder = [](PlayerRole role)
   { return role == CDM || role == CM || role == CAM; };
-  const auto roleFit = [&](PlayerRole actual, PlayerRole expected)
+  constexpr double OWN_ROLE_FIT = 30.0;
+  const auto naturalFit = [&](PlayerRole actual, PlayerRole expected)
   {
-    if (actual == expected) return 30.0;
+    if (actual == expected) return OWN_ROLE_FIT;
     if (expected == CB && isDefender(actual)) return 16.0;
     if ((expected == LB || expected == RB) && isDefender(actual)) return 13.0;
     if (expected == CM && isCentralMidfielder(actual)) return 24.0;
@@ -570,6 +571,15 @@ void Lineup::generateStartingXI(const class GameData& gamedata,
     if (expected == ST && (actual == LW || actual == RW)) return 15.0;
     return -15.0;
   };
+  // A position he was taught closes the gap to his own.
+  const auto roleFit = [&](const Player& player, PlayerRole expected)
+  {
+    const double natural = naturalFit(player.getRole(), expected);
+    const double taught =
+        static_cast<double>(player.getSkillset().familiarityWith(expected) /
+                            PlayerSkillset::FULL_FAMILIARITY);
+    return natural + (OWN_ROLE_FIT - natural) * taught;
+  };
 
   for (size_t slot = 0;
        slot < SLOT_ROLES.size() && !potentialOutfieldPlayers.empty(); ++slot)
@@ -580,7 +590,7 @@ void Lineup::generateStartingXI(const class GameData& gamedata,
          candidate != potentialOutfieldPlayers.end(); ++candidate)
     {
       const double score = (*candidate)->getOverall(stats_config) +
-                           roleFit((*candidate)->getRole(), SLOT_ROLES[slot]);
+                           roleFit(**candidate, SLOT_ROLES[slot]);
       if (score > bestScore)
       {
         bestScore = score;

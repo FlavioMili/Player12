@@ -31,6 +31,7 @@ constexpr std::string_view KIT = "WORLD_SECTION_KIT";
 constexpr std::string_view STADIUM = "WORLD_SECTION_STADIUM";
 constexpr std::string_view ECONOMY = "WORLD_SECTION_ECONOMY";
 constexpr std::string_view MATCHES = "WORLD_SECTION_MATCHES";
+constexpr std::string_view REGISTRATION = "WORLD_SECTION_REGISTRATION";
 constexpr std::string_view ATTRIBUTES = "EDITOR_ATTRIBUTES";
 constexpr std::string_view PERSONAL = "EDITOR_PERSONAL";
 constexpr std::string_view CONTRACT = "EDITOR_CONTRACT";
@@ -89,13 +90,47 @@ std::vector<FieldSpec> languageFields()
   };
 }
 
+/** Squad registration rules of a league or a confederation's cups. */
+void addRegistrationFields(std::vector<FieldSpec>& specs)
+{
+  constexpr double MAX_SQUAD_LIST = 100;
+  constexpr double MAX_EXEMPT_AGE = 40;
+  constexpr double MAX_CLUB_SEASONS = 7;
+  constexpr double MAX_DEADLINE_DAYS = 60;
+  const auto number =
+      [&specs](std::string_view path, std::string_view label, double maximum)
+  { specs.push_back(field(path, Integer, label, REGISTRATION, 0, maximum)); };
+  number("registration.squad_size", "WORLD_FIELD_REG_SQUAD_SIZE",
+         MAX_SQUAD_LIST);
+  number("registration.homegrown_min", "WORLD_FIELD_REG_HOMEGROWN",
+         MAX_SQUAD_LIST);
+  number("registration.club_trained_min", "WORLD_FIELD_REG_CLUB_TRAINED",
+         MAX_SQUAD_LIST);
+  number("registration.exempt_age", "WORLD_FIELD_REG_EXEMPT_AGE",
+         MAX_EXEMPT_AGE);
+  number("registration.exempt_club_seasons", "WORLD_FIELD_REG_EXEMPT_SEASONS",
+         MAX_CLUB_SEASONS);
+  number("registration.foreign_limit", "WORLD_FIELD_REG_FOREIGN",
+         MAX_SQUAD_LIST);
+  specs.push_back(field("registration.local_nationalities", List,
+                        "WORLD_FIELD_REG_LOCAL", REGISTRATION));
+  number("registration.summer_deadline_days", "WORLD_FIELD_REG_SUMMER",
+         MAX_DEADLINE_DAYS);
+  number("registration.winter_deadline_days", "WORLD_FIELD_REG_WINTER",
+         MAX_DEADLINE_DAYS);
+  number("registration.winter_changes", "WORLD_FIELD_REG_WINTER_CHANGES",
+         MAX_SQUAD_LIST);
+}
+
 std::vector<FieldSpec> confederationFields()
 {
-  return {
+  std::vector<FieldSpec> specs = {
       required(field("name", Text, "WORLD_FIELD_NAME", GENERAL, 1, 64)),
       field("nationalities", List, "WORLD_FIELD_NATIONALITIES", GENERAL),
       field("national_finals", Boolean, "WORLD_FIELD_NATIONAL_FINALS", GENERAL),
   };
+  addRegistrationFields(specs);
+  return specs;
 }
 
 std::vector<FieldSpec> cupSpecs()
@@ -187,7 +222,7 @@ std::vector<FieldSpec> travelFields()
 
 std::vector<FieldSpec> leagueFields()
 {
-  return {
+  std::vector<FieldSpec> specs = {
       required(field("name", Text, "WORLD_FIELD_NAME", GENERAL, 1, 64)),
       reference("country_id", Kind::Country, "WORLD_FIELD_COUNTRY", GENERAL),
       reference("parent_league", Kind::League, "WORLD_FIELD_PARENT_LEAGUE",
@@ -233,6 +268,8 @@ std::vector<FieldSpec> leagueFields()
       field("profile.match_style.home_edge", Number, "WORLD_FIELD_HOME_EDGE",
             MATCHES, -50, 50),
   };
+  addRegistrationFields(specs);
+  return specs;
 }
 
 std::vector<FieldSpec> clubFields()
