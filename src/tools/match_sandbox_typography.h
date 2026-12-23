@@ -29,7 +29,8 @@ inline ImFontConfig manropeConfig()
 
 struct LabelBounds
 {
-  ImVec2 min{FLT_MAX, FLT_MAX}, max{-FLT_MAX, -FLT_MAX};
+  ImVec2 min{FLT_MAX, FLT_MAX};
+  ImVec2 max{-FLT_MAX, -FLT_MAX};
   bool visible = false;
 };
 
@@ -43,8 +44,8 @@ inline LabelBounds labelBounds(ImFont* font, float pixelSize, const char* label,
   auto* baked = font->GetFontBaked(pixelSize);
   const float factor = pixelSize / baked->Size;
   float x = 0;
-  for (const unsigned char* c = reinterpret_cast<const unsigned char*>(label);
-       *c != 0u; ++c)
+  for (const auto* c = reinterpret_cast<const unsigned char*>(label); *c != 0u;
+       ++c)
   {
     const auto* glyph = baked->FindGlyph(*c);
     const float gx = snap ? std::floor(x) : x;
@@ -60,7 +61,8 @@ inline LabelBounds labelBounds(ImFont* font, float pixelSize, const char* label,
   }
   if (!bounds.visible)
   {
-    bounds.min = bounds.max = ImVec2(0, 0);
+    bounds.max = ImVec2(0, 0);
+    bounds.min = bounds.max;
   }
   return bounds;
 }

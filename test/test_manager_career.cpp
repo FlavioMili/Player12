@@ -18,6 +18,7 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <print>
 #include <unordered_map>
 #include <vector>
 
@@ -174,6 +175,60 @@ std::uint32_t earnOffer(Game& game, const std::vector<TeamID>& candidates)
   }
   return 0;
 }
+
+int matchPoints(int scored, int conceded)
+{
+  if (scored > conceded) return 3;
+  return scored == conceded ? 1 : 0;
+}
+
+/** One round in every league, decided by the clubs' strength. */
+void playLeagueRound(const std::map<LeagueID, std::vector<TeamID>>& leagues,
+                     const auto& strength, WorldRng& rng,
+                     std::unordered_map<TeamID, int>& points,
+                     ManagerCareer& career)
+{
+  for (const auto& [league_id, clubs] : leagues)
+  {
+    std::vector<TeamID> order = clubs;
+    rng.shuffle(std::span<TeamID>(order));
+    for (std::size_t i = 0; i + 1 < order.size(); i += 2)
+    {
+      const TeamID home = order[i];
+      const TeamID away = order[i + 1];
+      const float diff = strength(home) - strength(away) + 2.5f;
+      const float draw = 0.27f * std::exp(-(diff / 10.0f) * (diff / 10.0f));
+      const float win = (1.0f - draw) / (1.0f + std::exp(-diff / 4.5f));
+      const double roll = rng.uniform01();
+      const int home_goals = roll < static_cast<double>(win) ? 1 : 0;
+      const int away_goals = roll >= static_cast<double>(win + draw) ? 1 : 0;
+      points[home] += matchPoints(home_goals, away_goals);
+      points[away] += matchPoints(away_goals, home_goals);
+      career.onMatchPlayed(
+          {home, away, home_goals, away_goals, true,
+           BoardModel::expectedPoints(strength(home), strength(away), true),
+           BoardModel::expectedPoints(strength(away), strength(home), false),
+           FREE_AGENTS_TEAM_ID});
+    }
+  }
+}
+
+/** Counts the clubs whose manager changed since the previous day. */
+void recordDepartures(const auto& holders, const auto& now,
+                      GameController& controller, const GameDateValue& date,
+                      int& changes, std::map<LeagueID, int>& changes_by_league,
+                      std::vector<int>& tenures)
+{
+  for (const auto& [team_id, before] : holders)
+  {
+    if (const auto after = now.find(team_id);
+        after != now.end() && after->second.id == before.id)
+      continue;
+    ++changes;
+    ++changes_by_league[controller.getTeamById(team_id)->get().getLeagueId()];
+    tenures.push_back(dayOrdinal(date) - dayOrdinal(before.appointed));
+  }
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -301,7 +356,7 @@ TEST(ManagerCareerMarket, TopFlightChangesMatchRealRates)
   };
 
   std::unordered_map<TeamID, int> points;
-  const auto position = [&](TeamID team_id)
+  const auto position = [&controller, &leagues, &points](TeamID team_id)
   {
     const auto team = controller->getTeamById(team_id);
     if (!team) return 0;
@@ -361,57 +416,12 @@ TEST(ManagerCareerMarket, TopFlightChangesMatchRealRates)
               !(date.month == 5 && date.day > 20);
           round)
       {
-        for (const auto& [league_id, clubs] : leagues)
-        {
-          std::vector<TeamID> order = clubs;
-          rng.shuffle(std::span<TeamID>(order));
-          for (std::size_t i = 0; i + 1 < order.size(); i += 2)
-          {
-            const TeamID home = order[i];
-            const TeamID away = order[i + 1];
-            const float diff = strength(home) - strength(away) + 2.5f;
-            const float draw =
-                0.27f * std::exp(-(diff / 10.0f) * (diff / 10.0f));
-            const float win = (1.0f - draw) / (1.0f + std::exp(-diff / 4.5f));
-            const double roll = rng.uniform01();
-            const int home_goals = roll < static_cast<double>(win) ? 1 : 0;
-            const int away_goals =
-                roll >= static_cast<double>(win + draw) ? 1 : 0;
-            int home_points = 0;
-            if (home_goals > away_goals)
-              home_points = 3;
-            else if (home_goals == away_goals)
-              home_points = 1;
-            points[home] += home_points;
-            int away_points = 0;
-            if (away_goals > home_goals)
-              away_points = 3;
-            else if (home_goals == away_goals)
-              away_points = 1;
-            points[away] += away_points;
-            career.onMatchPlayed({home, away, home_goals, away_goals, true,
-                                  BoardModel::expectedPoints(
-                                      strength(home), strength(away), true),
-                                  BoardModel::expectedPoints(
-                                      strength(away), strength(home), false),
-                                  FREE_AGENTS_TEAM_ID});
-          }
-        }
+        playLeagueRound(leagues, strength, rng, points, career);
       }
       const auto now = snapshot();
-      for (const auto& [team_id, before] : holders)
-      {
-        if (const auto after = now.find(team_id);
-            after != now.end() && after->second.id == before.id)
-          continue;
-        if (season >= WARMUP_SEASONS)
-        {
-          ++changes;
-          ++changes_by_league
-              [controller->getTeamById(team_id)->get().getLeagueId()];
-          tenures.push_back(dayOrdinal(date) - dayOrdinal(before.appointed));
-        }
-      }
+      if (season >= WARMUP_SEASONS)
+        recordDepartures(holders, now, *controller, date, changes,
+                         changes_by_league, tenures);
       holders = now;
     }
   }
@@ -423,10 +433,10 @@ TEST(ManagerCareerMarket, TopFlightChangesMatchRealRates)
   const double median_years =
       static_cast<double>(tenures[tenures.size() / 2]) / 365.0;
   const double micros_per_day = career_seconds * 1e6 / days;
-  std::printf(
-      "[calibration] top-flight changes per 20 clubs and season: %.2f "
-      "(target ~9, band 6-12); median tenure of departed managers %.2f "
-      "years; market cost %.1f us/day\n",
+  std::print(
+      "[calibration] top-flight changes per 20 clubs and season: {:.2f} "
+      "(target ~9, band 6-12); median tenure of departed managers {:.2f} "
+      "years; market cost {:.1f} us/day\n",
       per_twenty, median_years, micros_per_day);
   EXPECT_GE(per_twenty, 6.0);
   EXPECT_LE(per_twenty, 12.0);
@@ -434,9 +444,9 @@ TEST(ManagerCareerMarket, TopFlightChangesMatchRealRates)
   // almost every season, MLS clubs about one season in three.
   constexpr LeagueID BRAZIL = 11;
   constexpr LeagueID USA = 7;
-  std::printf(
-      "[calibration] coach changes per club-season: Brazil %.2f, "
-      "MLS %.2f\n",
+  std::print(
+      "[calibration] coach changes per club-season: Brazil {:.2f}, "
+      "MLS {:.2f}\n",
       changes_by_league[BRAZIL] / measured_seasons / 20.0,
       changes_by_league[USA] / measured_seasons / 20.0);
   EXPECT_GT(changes_by_league[BRAZIL], 2 * changes_by_league[USA]);
@@ -629,7 +639,7 @@ TEST(ManagerCareerFlow, PoachingPaysTheFormerClub)
   std::erase(candidates, first);
   // Only clubs whose transfer window is open: the new club's board bids
   // below.
-  std::erase_if(candidates, [&](TeamID club)
+  std::erase_if(candidates, [&controller](TeamID club)
                 { return !controller->isTransferWindowOpenFor(club); });
   ASSERT_FALSE(candidates.empty()) << "no candidate club has an open window";
   const std::uint32_t offer_id = earnOffer(game, candidates);
@@ -710,8 +720,9 @@ TEST(ManagerCareerFlow, LongUnemploymentFadesReputationAndBringsCalls)
     career.dismissClubManager(clubs[i * 3], date, inbox);
   const float reputation = career.getProfile().reputation;
   bool offered = false;
-  for (int day = 0; day < 150 && !offered; ++day)
+  for (int day = 0; day < 150; ++day)
   {
+    if (offered) break;
     date.nextDay();
     const CareerDayEvents events = career.onDayAdvanced(
         date, FREE_AGENTS_TEAM_ID, 50.0f, 0, [](TeamID) { return 0; }, inbox);

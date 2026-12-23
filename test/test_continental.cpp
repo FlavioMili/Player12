@@ -168,6 +168,18 @@ void playUntil(Calendar& calendar, ContinentalCompetitions& continental,
     continental.afterMatchday(calendar, day);
   }
 }
+
+/** A tie level on aggregate goes to extra time, then maybe penalties. */
+void expectDecidedAfterNinety(const ContinentalCompetitions::Tie& tie,
+                              const auto& score)
+{
+  EXPECT_TRUE(score.second_leg->wentToExtraTime());
+  if (score.second_leg->wentToPenalties())
+    EXPECT_EQ(tie.winner_id, score.second_leg->getHomePenalties() >
+                                     score.second_leg->getAwayPenalties()
+                                 ? tie.seeded_id
+                                 : tie.unseeded_id);
+}
 }  // namespace
 
 TEST(ContinentalTest, StageCodesRoundTrip)
@@ -325,8 +337,8 @@ TEST(ContinentalTest, FullCompetitionRunsToAWinnerAndPays)
   ContinentalCompetitions continental(gamedata);
   std::vector<std::pair<std::vector<TeamID>, bool>> news;
   continental.setNewsSink(
-      [&news](InboxMessage, const std::vector<TeamID>& clubs, bool headline)
-      { news.emplace_back(clubs, headline); });
+      [&news](const InboxMessage&, const std::vector<TeamID>& clubs,
+              bool headline) { news.emplace_back(clubs, headline); });
   continental.startSeason(2025, GameDateValue(2025, 7, 2));
   ASSERT_EQ(continental.getSeasons().size(), 3u);
   const auto* top = continental.getSeason(Continental::CHAMPIONS_CUP_ID);
@@ -407,14 +419,7 @@ TEST(ContinentalTest, FullCompetitionRunsToAWinnerAndPays)
                                      ? tie.seeded_id
                                      : tie.unseeded_id);
       else
-      {
-        EXPECT_TRUE(score.second_leg->wentToExtraTime());
-        if (score.second_leg->wentToPenalties())
-          EXPECT_EQ(tie.winner_id, score.second_leg->getHomePenalties() >
-                                           score.second_leg->getAwayPenalties()
-                                       ? tie.seeded_id
-                                       : tie.unseeded_id);
-      }
+        expectDecidedAfterNinety(tie, score);
     }
   }
   const auto* finished = continental.getSeason(Continental::CHAMPIONS_CUP_ID);
@@ -637,8 +642,9 @@ TEST(ContinentalTest, ExtraTimeResultCountsForTheManager)
     GameDateValue day = SeasonCalendar::addDays(world->getCurrentDate(), 2);
     // About half of the ties still level after extra time go to penalties,
     // so eight candidates make an extra-time decision all but certain.
-    for (int tries = 0; tries < 40 && candidates.size() < 8; ++tries)
+    for (int tries = 0; tries < 40; ++tries)
     {
+      if (candidates.size() >= 8) break;
       day = SeasonCalendar::addDays(day, 1);
       if (busy(*world, managed, day)) continue;
       for (const auto& team : world->getTeams())

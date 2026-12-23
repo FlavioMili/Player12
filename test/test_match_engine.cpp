@@ -578,10 +578,10 @@ TEST(MatchEngineTest, PossessionBuildsDistinctSupportAngles)
       {
         continue;
       }
-      const float targetDistance = std::hypot(
-          PITCH.fractionX(player.movementTarget.x - carrier->position.x),
-          PITCH.fractionY(player.movementTarget.y - carrier->position.y));
-      if (targetDistance > MAX_SUPPORT_DISTANCE)
+      if (const float targetDistance = std::hypot(
+              PITCH.fractionX(player.movementTarget.x - carrier->position.x),
+              PITCH.fractionY(player.movementTarget.y - carrier->position.y));
+          targetDistance > MAX_SUPPORT_DISTANCE)
       {
         continue;
       }
@@ -786,25 +786,11 @@ TEST(MatchEngineTest, MovementAssignmentsRemainCoherentAcrossLivePlay)
                 PITCH.width - MatchTuning::Pitch::PLAYER_EDGE_SIDE_METRES);
       if (player.isMakingRun)
       {
-        if (player.isHomeTeam)
-        {
-          ++homeRunners;
-        }
-        else
-        {
-          ++awayRunners;
-        }
+        ++(player.isHomeTeam ? homeRunners : awayRunners);
       }
       if (player.intent == PlayerIntent::RECEIVE_PASS)
       {
-        if (player.isHomeTeam)
-        {
-          ++homeReceivers;
-        }
-        else
-        {
-          ++awayReceivers;
-        }
+        ++(player.isHomeTeam ? homeReceivers : awayReceivers);
       }
     }
 
@@ -1163,6 +1149,36 @@ TEST(MatchEngineTest, StructuredEventsAndPlayerStatsAreConsistent)
             std::string::npos);
 }
 
+namespace
+{
+/** Reads on from `seen` up to the next dismissal, if there is one. */
+const MatchEvent* nextDismissal(const auto& events, std::size_t& seen)
+{
+  while (seen < events.size())
+  {
+    const MatchEvent& event = events[seen++];
+    if ((event.type == MatchEventType::RED_CARD ||
+         event.type == MatchEventType::SECOND_YELLOW) &&
+        event.primaryPlayerId != 0)
+    {
+      return &event;
+    }
+  }
+  return nullptr;
+}
+
+void expectOffThePitch(const MatchEngine& engine, PlayerID id)
+{
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if ((player.player != nullptr) && player.player->getId() == id)
+    {
+      EXPECT_FALSE(player.onPitch);
+    }
+  }
+}
+}  // namespace
+
 TEST(MatchEngineTest, SentOffPlayerLeavesThePitchForGood)
 {
   std::vector<std::unique_ptr<Player>> players;
@@ -1171,8 +1187,9 @@ TEST(MatchEngineTest, SentOffPlayerLeavesThePitchForGood)
   const StatsConfig config = createStatsConfig();
 
   bool inspected = false;
-  for (uint32_t seed = 1; seed <= 400 && !inspected; ++seed)
+  for (uint32_t seed = 1; seed <= 400; ++seed)
   {
+    if (inspected) break;
     MatchEngine engine(home.getLineup(), away.getLineup(), home.getStrategy(),
                        away.getStrategy(), config, seed);
     std::size_t seenEvents = 0;
@@ -1181,29 +1198,20 @@ TEST(MatchEngineTest, SentOffPlayerLeavesThePitchForGood)
     while (engine.getState() != MatchState::FULL_TIME)
     {
       engine.update(0.1F);
-      const auto& events = engine.getEvents();
-      for (; seenEvents < events.size() && sentOff == 0; ++seenEvents)
+      if (sentOff == 0)
       {
-        const MatchEvent& event = events[seenEvents];
-        if (event.type != MatchEventType::RED_CARD &&
-            event.type != MatchEventType::SECOND_YELLOW)
+        if (const MatchEvent* dismissal =
+                nextDismissal(engine.getEvents(), seenEvents))
         {
-          continue;
+          sentOff = dismissal->primaryPlayerId;
+          sentOffHome = dismissal->isHomeTeam;
         }
-        sentOff = event.primaryPlayerId;
-        sentOffHome = event.isHomeTeam;
       }
       if (sentOff == 0)
       {
         continue;
       }
-      for (const MatchPlayer& player : engine.getPlayers())
-      {
-        if ((player.player != nullptr) && player.player->getId() == sentOff)
-        {
-          EXPECT_FALSE(player.onPitch);
-        }
-      }
+      expectOffThePitch(engine, sentOff);
       EXPECT_LE(activePlayers(engine, sentOffHome), 10);
       EXPECT_NE(engine.getBall().possessionState().possessedBy &&
                     engine.getBall().possessionState().possessedBy->getId() ==
@@ -1232,8 +1240,9 @@ TEST(MatchEngineTest, InjuredPlayersAreReplacedOrLeaveThePitch)
   const StatsConfig config = createStatsConfig();
 
   int injuriesChecked = 0;
-  for (uint32_t seed = 1; seed <= 120 && injuriesChecked < 3; ++seed)
+  for (uint32_t seed = 1; seed <= 120; ++seed)
   {
+    if (injuriesChecked >= 3) break;
     MatchEngine engine(home.getLineup(), away.getLineup(), home.getStrategy(),
                        away.getStrategy(), config, seed);
     simulateToFullTime(engine, 0.1F);
@@ -1397,8 +1406,9 @@ TEST(MatchEngineTest, PenaltiesAreTakenByTheBestOutfieldShooter)
                                      {.x = 0.68F, .y = 0.16F});
 
   int penaltiesChecked = 0;
-  for (uint32_t seed = 1; seed <= 300 && penaltiesChecked < 3; ++seed)
+  for (uint32_t seed = 1; seed <= 300; ++seed)
   {
+    if (penaltiesChecked >= 3) break;
     MatchEngine engine(home.getLineup(), away.getLineup(), home.getStrategy(),
                        away.getStrategy(), config, seed);
     engine.setAutoSubstitutions(false, false);
@@ -1449,10 +1459,9 @@ TEST(MatchEngineTest, DesignatedSetPieceTakersTakeTheirDuties)
   int designatedPenalties = 0;
   int corners = 0;
   int fallbackPenalties = 0;
-  for (uint32_t seed = 1;
-       seed <= 300 && (designatedPenalties < 2 || fallbackPenalties < 2);
-       ++seed)
+  for (uint32_t seed = 1; seed <= 300; ++seed)
   {
+    if (designatedPenalties >= 2 && fallbackPenalties >= 2) break;
     // Odd seeds: the designated taker plays. Even seeds: he is replaced at
     // kick-off, so the automatic choice (the best shooter) takes over.
     const bool replaced = seed % 2 == 0;
@@ -1715,6 +1724,15 @@ TEST(MatchEngineTest, MatchContextIsSetBeforeKickOffWithinLimits)
   EXPECT_EQ(engine.getMatchContext().goalRateScale, before.goalRateScale);
 }
 
+namespace
+{
+int homePointsFrom(const MatchEngine& engine)
+{
+  if (engine.getHomeScore() > engine.getAwayScore()) return 3;
+  return engine.getHomeScore() == engine.getAwayScore() ? 1 : 0;
+}
+}  // namespace
+
 TEST(MatchEngineTest, MatchContextMovesGoalsCardsAndHomeAdvantage)
 {
   std::vector<std::unique_ptr<Player>> players;
@@ -1741,14 +1759,7 @@ TEST(MatchEngineTest, MatchContextMovesGoalsCardsAndHomeAdvantage)
       totals.goals += engine.getHomeScore() + engine.getAwayScore();
       totals.yellows +=
           engine.getStats().homeYellowCards + engine.getStats().awayYellowCards;
-      if (engine.getHomeScore() > engine.getAwayScore())
-      {
-        totals.homePoints += 3;
-      }
-      else if (engine.getHomeScore() == engine.getAwayScore())
-      {
-        totals.homePoints += 1;
-      }
+      totals.homePoints += homePointsFrom(engine);
     }
     return totals;
   };
@@ -1808,8 +1819,9 @@ TEST(MatchEngineTest, LevelKnockoutGoesToExtraTimeThenPenalties)
   rules.required = true;
 
   int shootouts = 0;
-  for (uint32_t seed = 1; seed <= 200 && shootouts < 3; ++seed)
+  for (uint32_t seed = 1; seed <= 200; ++seed)
   {
+    if (shootouts >= 3) break;
     const MatchEngine engine = playKnockout(home, away, config, seed, rules);
     ASSERT_EQ(engine.getState(), MatchState::FULL_TIME);
     ASSERT_TRUE(engine.getTieWinnerHome().has_value())
@@ -2181,11 +2193,6 @@ TEST(MatchEngineTest, BenchConditionAndFamiliarityInputs)
 
 namespace
 {
-float metresBetweenPoints(Vector2F first, Vector2F second)
-{
-  return std::hypot(first.x - second.x, first.y - second.y);
-}
-
 /** Metric distance from a point to the segment [start, end]. */
 float metresToSegment(PitchPoint point, PitchPoint start, PitchPoint end)
 {
@@ -2565,6 +2572,41 @@ TEST(MatchEngineTest, RepeatedShoutsLoseEffectAndNewShoutsNudgeTheSliders)
                     MatchTuning::Touchline::SCORE_EFFECT_OFFENSIVE);
 }
 
+namespace
+{
+void removeAwayOutfield(MatchEngine& engine)
+{
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if (player.onPitch && !player.isHomeTeam && !player.isGoalkeeper)
+    {
+      ASSERT_TRUE(engine.removeBeforeKickOff(player.player->getId()));
+    }
+  }
+}
+
+/** Everyone at home in their spot, player 105 on the ball. */
+MatchScenario holdingScenario(const MatchEngine& engine)
+{
+  MatchScenario scenario;
+  scenario.carrierId = 105;
+  scenario.ballPosition = PITCH.at(0.35F, 0.5F);
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if (player.onPitch)
+    {
+      scenario.players.push_back(
+          {.playerId = player.player->getId(),
+           .position = player.player->getId() == scenario.carrierId
+                           ? scenario.ballPosition
+                           : player.basePosition,
+           .makingRun = false});
+    }
+  }
+  return scenario;
+}
+}  // namespace
+
 TEST(MatchEngineTest, FormationChangeReshapesTheSideForAWhile)
 {
   std::vector<std::unique_ptr<Player>> players;
@@ -2587,30 +2629,10 @@ TEST(MatchEngineTest, FormationChangeReshapesTheSideForAWhile)
       MatchEngine::DrillRules rules;
       rules.minimumPlayers = false;
       engine->setDrillRules(rules);
-      for (const MatchPlayer& player : engine->getPlayers())
-      {
-        if (player.onPitch && !player.isHomeTeam && !player.isGoalkeeper)
-        {
-          ASSERT_TRUE(engine->removeBeforeKickOff(player.player->getId()));
-        }
-      }
+      ASSERT_NO_FATAL_FAILURE(removeAwayOutfield(*engine));
       ASSERT_TRUE(engine->setControlledPlayer(105));
       engine->advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
-      MatchScenario scenario;
-      scenario.carrierId = 105;
-      scenario.ballPosition = PITCH.at(0.35F, 0.5F);
-      for (const MatchPlayer& player : engine->getPlayers())
-      {
-        if (player.onPitch)
-        {
-          scenario.players.push_back(
-              {.playerId = player.player->getId(),
-               .position = player.player->getId() == scenario.carrierId
-                               ? scenario.ballPosition
-                               : player.basePosition,
-               .makingRun = false});
-        }
-      }
+      const MatchScenario scenario = holdingScenario(*engine);
       ASSERT_TRUE(engine->startDrill(scenario));
       engine->advance(120.0F);
     }
@@ -2942,8 +2964,9 @@ TEST(MatchEngineTest, ControlledCarrierPassesTowardTheAim)
   const auto buffered =
       static_cast<int>(MatchTuning::Control::ACTION_BUFFER_SECONDS /
                        MatchTuning::Timing::FIXED_STEP_SECONDS);
-  for (int step = 0; step < buffered && !passed; ++step)
+  for (int step = 0; step < buffered; ++step)
   {
+    if (passed) break;
     engine.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
     passed =
         engine.getBall().possessionState().possessedBy != carrier->player &&
@@ -3431,6 +3454,24 @@ TEST(PlayModeTest, TeamControlWithSwitchingReplaysExactly)
   EXPECT_GT(live.getStats().homePassesAttempted, 0);
 }
 
+namespace
+{
+/** Player 105 on the ball 20 m out, in front of goal. */
+MatchScenario shootingChanceScenario()
+{
+  MatchScenario scenario = playModeScenario();
+  for (MatchScenarioPlayer& placement : scenario.players)
+  {
+    if (placement.playerId == 105)
+    {
+      placement.position = PITCH.at(0.81F, 0.5F);
+    }
+  }
+  scenario.ballPosition = PITCH.at(0.81F, 0.5F);
+  return scenario;
+}
+}  // namespace
+
 TEST(PlayModeTest, ShotPowerAndAimShapeTheStrike)
 {
   std::vector<std::unique_ptr<Player>> players;
@@ -3441,16 +3482,7 @@ TEST(PlayModeTest, ShotPowerAndAimShapeTheStrike)
   {
     MatchEngine engine(home.getLineup(), away.getLineup(), home.getStrategy(),
                        away.getStrategy(), config, 77);
-    MatchScenario scenario = playModeScenario();
-    // On the ball 20 m out, in front of goal.
-    for (MatchScenarioPlayer& placement : scenario.players)
-    {
-      if (placement.playerId == 105)
-      {
-        placement.position = PITCH.at(0.81F, 0.5F);
-      }
-    }
-    scenario.ballPosition = PITCH.at(0.81F, 0.5F);
+    const MatchScenario scenario = shootingChanceScenario();
     EXPECT_TRUE(loadControlled(engine, scenario, 105));
     MatchPlayerInput input;
     input.aimX = 20.0F;
@@ -3498,6 +3530,25 @@ TEST(PlayModeTest, ThroughBallIsPlayedIntoTheRunnersPath)
   EXPECT_GT(pass.targetPoint.x, runner->position.x + 8.0F);
 }
 
+namespace
+{
+/** The away outfield player on the ball, or nullptr. */
+const MatchPlayer* awayOutfieldCarrier(const MatchEngine& engine)
+{
+  const MatchPlayer* carrier = nullptr;
+  for (const MatchPlayer& candidate : engine.getPlayers())
+  {
+    if ((candidate.player != nullptr) &&
+        candidate.player == engine.getBall().possessionState().possessedBy &&
+        !candidate.isHomeTeam && !candidate.isGoalkeeper)
+    {
+      carrier = &candidate;
+    }
+  }
+  return carrier;
+}
+}  // namespace
+
 TEST(PlayModeTest, JockeyingDefenderHoldsAGoalSideLine)
 {
   std::vector<std::unique_ptr<Player>> players;
@@ -3512,25 +3563,17 @@ TEST(PlayModeTest, JockeyingDefenderHoldsAGoalSideLine)
   // Live play: whenever an away outfielder has the ball, the best placed
   // home player is taken over and only jockeys (no stick) for a moment.
   int windows = 0;
-  for (int attempt = 0; attempt < 80 && windows < 3; ++attempt)
+  for (int attempt = 0; attempt < 80; ++attempt)
   {
+    if (windows >= 3) break;
     const MatchPlayer* carrier = nullptr;
-    for (int step = 0; step < 6'000 && (carrier == nullptr); ++step)
+    for (int step = 0; step < 6'000; ++step)
     {
+      if (carrier != nullptr) break;
       engine.advance(STEP);
-      if (engine.getState() != MatchState::PLAYING)
+      if (engine.getState() == MatchState::PLAYING)
       {
-        continue;
-      }
-      for (const MatchPlayer& candidate : engine.getPlayers())
-      {
-        if ((candidate.player != nullptr) &&
-            candidate.player ==
-                engine.getBall().possessionState().possessedBy &&
-            !candidate.isHomeTeam && !candidate.isGoalkeeper)
-        {
-          carrier = &candidate;
-        }
+        carrier = awayOutfieldCarrier(engine);
       }
     }
     if (carrier == nullptr)
@@ -3583,8 +3626,8 @@ TEST(PlayModeTest, JockeyingDefenderHoldsAGoalSideLine)
           (toGoalY / toGoal * MatchTuning::Control::JOCKEY_CONTAIN_METRES);
       const float offsetX = spotX - defender->position.x;
       const float offsetY = spotY - defender->position.y;
-      const float metres = std::hypot(offsetX, offsetY);
-      if (metres > 1.0F && previous > 0.5F)
+      if (const float metres = std::hypot(offsetX, offsetY);
+          metres > 1.0F && previous > 0.5F)
       {
         EXPECT_GT(
             (defender->velocity.x * offsetX + defender->velocity.y * offsetY) /
@@ -3934,8 +3977,9 @@ TEST(PlayModeTest, OutOfPlayRestartsAutomaticallyWithinThreeSeconds)
            state == FREE_KICK;
   };
   int restarts = 0;
-  for (int step = 0; step < 6000 && restarts < 8; ++step)
+  for (int step = 0; step < 6000; ++step)
   {
+    if (restarts >= 8) break;
     engine.advance(0.1F);
     if (!isRestart(engine.getState()))
     {
@@ -3976,8 +4020,9 @@ TEST(PlayModeTest, PassButtonReleasesOutOfPlayBallForTheRestartSide)
                      away.getStrategy(), config, 77);
   engine.setPlayHalfMinutes(5);
   int passes = 0;
-  for (int step = 0; step < 4000 && passes < 5; ++step)
+  for (int step = 0; step < 4000; ++step)
   {
+    if (passes >= 5) break;
     engine.advance(0.1F);
     const MatchState state = engine.getState();
     if (state != THROW_IN && state != GOAL_KICK && state != CORNER_KICK &&

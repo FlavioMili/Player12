@@ -808,90 +808,98 @@ TEST(MatchRenderer3DRig, PoseSelectionFollowsTheEngineState)
   EXPECT_EQ(PlayerRig::selectAction(outfield), Action::HEADER);
 }
 
+namespace
+{
+/** Walks a player at @p speed and checks where the feet are planted. */
+void expectPlantedStride(float speed)
+{
+  using P = MatchRender3DTuning::Player;
+  using R = MatchRender3DTuning::Rig;
+  constexpr float DT = 1.0F / 60.0F;
+  constexpr float PI = std::numbers::pi_v<float>;
+  std::array<PlayerRig::FootState, 2> feet{};
+  std::array<Vec3, 2> last{};
+  std::array<bool, 2> wasDown{};
+  std::array<int, 2> landings{};
+  const float cycle = P::STRIDE_BASE_METRES + (P::STRIDE_PER_SPEED * speed);
+  const float duty = PlayerRig::dutyFactor(speed);
+  float phase = 0.0F;
+  Vec3 root{.x = 10.0F, .y = 30.0F, .z = 0.0F};
+  int stanceFrames = 0;
+  int flightFrames = 0;
+  float worstSlide = 0.0F;
+  float worstReach = 0.0F;
+  for (int frame = 0; frame < 900; ++frame)
+  {
+    const float step = speed * DT;
+    root.x += step;
+    phase = std::fmod(phase + (2.0F * PI * step / cycle), 2.0F * PI);
+    bool anyDown = false;
+    for (std::size_t leg = 0; leg < 2; ++leg)
+    {
+      PlayerRig::StrideInput input;
+      input.rest = root + Vec3{.x = 0.0F,
+                               .y = (leg == 0 ? 1.0F : -1.0F) * R::STANCE_WIDTH,
+                               .z = 0.0F};
+      input.forward = {.x = 1.0F, .y = 0.0F, .z = 0.0F};
+      input.legPhase = std::fmod(phase + (leg == 0 ? 0.0F : PI), 2.0F * PI);
+      input.duty = duty;
+      input.stanceLength = duty * cycle;
+      input.frontReach = R::FRONT_REACH;
+      input.liftHeight = R::WALK_LIFT;
+      input.maxDrift = R::MAX_DRIFT;
+      input.deltaSeconds = DT;
+      const Vec3 foot = PlayerRig::stepFoot(feet[leg], input);
+      const bool planted = feet[leg].inStance;
+      if (planted && wasDown[leg])
+      {
+        worstSlide = std::max(worstSlide, RenderMath::length(foot - last[leg]));
+        ++stanceFrames;
+      }
+      else if (planted)
+      {
+        ++landings[leg];
+      }
+      if (planted)
+      {
+        anyDown = true;
+        EXPECT_FLOAT_EQ(foot.z, 0.0F);
+        worstReach = std::max(worstReach, std::abs(foot.x - root.x));
+      }
+      last[leg] = foot;
+      wasDown[leg] = feet[leg].inStance;
+    }
+    if (!anyDown)
+    {
+      ++flightFrames;
+    }
+  }
+  EXPECT_GT(stanceFrames, 150) << speed;
+  EXPECT_LT(worstSlide, 1e-4F) << speed;
+  // Both legs keep stepping, the same number of times give or take one.
+  EXPECT_GT(landings[0], 3) << speed;
+  EXPECT_LE(std::abs(landings[0] - landings[1]), 1) << speed;
+  // A planted foot never ends up further from the body than a stride.
+  EXPECT_LT(worstReach, duty * cycle + 0.05F) << speed;
+  if (speed < 2.0F)
+  {
+    EXPECT_EQ(flightFrames, 0) << "walking keeps a foot down";
+  }
+  else if (speed > 7.0F)
+  {
+    EXPECT_GT(flightFrames, 0) << "sprinting has flight phases";
+  }
+}
+}  // namespace
+
 TEST(MatchRenderer3DRig, PlantedFootStaysPutThroughTheStance)
 {
   // A player crossing the pitch at a walk, a jog and a sprint at 60 frames
   // per second: every foot on the ground keeps its exact spot until it
   // lifts, the legs alternate, and walking always keeps a foot down.
-  using P = MatchRender3DTuning::Player;
-  using R = MatchRender3DTuning::Rig;
-  constexpr float DT = 1.0F / 60.0F;
-  constexpr float PI = std::numbers::pi_v<float>;
   for (const float speed : {1.4F, 4.0F, 7.5F})
   {
-    std::array<PlayerRig::FootState, 2> feet{};
-    std::array<Vec3, 2> last{};
-    std::array<bool, 2> wasDown{};
-    std::array<int, 2> landings{};
-    const float cycle = P::STRIDE_BASE_METRES + (P::STRIDE_PER_SPEED * speed);
-    const float duty = PlayerRig::dutyFactor(speed);
-    float phase = 0.0F;
-    Vec3 root{.x = 10.0F, .y = 30.0F, .z = 0.0F};
-    int stanceFrames = 0;
-    int flightFrames = 0;
-    float worstSlide = 0.0F;
-    float worstReach = 0.0F;
-    for (int frame = 0; frame < 900; ++frame)
-    {
-      const float step = speed * DT;
-      root.x += step;
-      phase = std::fmod(phase + (2.0F * PI * step / cycle), 2.0F * PI);
-      bool anyDown = false;
-      for (std::size_t leg = 0; leg < 2; ++leg)
-      {
-        PlayerRig::StrideInput input;
-        input.rest =
-            root + Vec3{.x = 0.0F,
-                        .y = (leg == 0 ? 1.0F : -1.0F) * R::STANCE_WIDTH,
-                        .z = 0.0F};
-        input.forward = {.x = 1.0F, .y = 0.0F, .z = 0.0F};
-        input.legPhase = std::fmod(phase + (leg == 0 ? 0.0F : PI), 2.0F * PI);
-        input.duty = duty;
-        input.stanceLength = duty * cycle;
-        input.frontReach = R::FRONT_REACH;
-        input.liftHeight = R::WALK_LIFT;
-        input.maxDrift = R::MAX_DRIFT;
-        input.deltaSeconds = DT;
-        const Vec3 foot = PlayerRig::stepFoot(feet[leg], input);
-        if (feet[leg].inStance)
-        {
-          anyDown = true;
-          if (wasDown[leg])
-          {
-            worstSlide =
-                std::max(worstSlide, RenderMath::length(foot - last[leg]));
-            ++stanceFrames;
-          }
-          else
-          {
-            ++landings[leg];
-          }
-          EXPECT_FLOAT_EQ(foot.z, 0.0F);
-          worstReach = std::max(worstReach, std::abs(foot.x - root.x));
-        }
-        last[leg] = foot;
-        wasDown[leg] = feet[leg].inStance;
-      }
-      if (!anyDown)
-      {
-        ++flightFrames;
-      }
-    }
-    EXPECT_GT(stanceFrames, 150) << speed;
-    EXPECT_LT(worstSlide, 1e-4F) << speed;
-    // Both legs keep stepping, the same number of times give or take one.
-    EXPECT_GT(landings[0], 3) << speed;
-    EXPECT_LE(std::abs(landings[0] - landings[1]), 1) << speed;
-    // A planted foot never ends up further from the body than a stride.
-    EXPECT_LT(worstReach, duty * cycle + 0.05F) << speed;
-    if (speed < 2.0F)
-    {
-      EXPECT_EQ(flightFrames, 0) << "walking keeps a foot down";
-    }
-    else if (speed > 7.0F)
-    {
-      EXPECT_GT(flightFrames, 0) << "sprinting has flight phases";
-    }
+    expectPlantedStride(speed);
   }
 }
 
@@ -1085,6 +1093,69 @@ class MatchRenderer3DSceneTest : public ::testing::Test
 
   std::unique_ptr<GameController> controller;
 };
+
+namespace
+{
+/**
+ * Renders @p frames frames straight through @p target while the match runs,
+ * and returns the median render time in milliseconds.
+ */
+float renderDirect(MatchEngine& engine, SDL_Renderer* renderer,
+                   float frameSeconds, IMatchRenderer& target,
+                   const MatchRenderOptions& options, int frames,
+                   const std::vector<MatchEvent>* events)
+{
+  std::vector<float> timings;
+  timings.reserve(static_cast<std::size_t>(frames));
+  for (int index = 0; index < frames; ++index)
+  {
+    ImGui_ImplSDLRenderer3_NewFrame();
+    ImGui_ImplSDL3_NewFrame();
+    ImGui::NewFrame();
+    engine.advance(frameSeconds);
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    ImGui::SetNextWindowPos({0.0F, 0.0F});
+    ImGui::SetNextWindowSize(display);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
+    ImGui::Begin("direct", nullptr,
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground);
+    MatchRenderSnapshot snapshot = buildMatchRenderSnapshot(engine);
+    if (events && index > 0)
+    {
+      snapshot.events = events;
+    }
+    // The 2D pitch keeps its proportions inside an apron.
+    const MatchViewport pitch =
+        options.pressureOverlay
+            ? computeMatchViewport(40.0F, 40.0F, display.x - 80.0F,
+                                   display.y - 80.0F)
+            : MatchViewport{.x = 0.0F,
+                            .y = 0.0F,
+                            .width = display.x,
+                            .height = display.y};
+    const auto started = std::chrono::steady_clock::now();
+    target.render(snapshot, options, pitch);
+    timings.push_back(std::chrono::duration<float, std::milli>(
+                          std::chrono::steady_clock::now() - started)
+                          .count());
+    ImGui::End();
+    ImGui::PopStyleVar();
+    ImGui::Render();
+    SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
+    SDL_RenderClear(renderer);
+    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+  }
+  std::ranges::sort(timings);
+  return timings[timings.size() / 2];
+}
+
+void reportLook(const std::string& name, const char* camera, float median)
+{
+  std::cout << "[match-3d] " << name << " " << camera << " render CPU median "
+            << median << " ms (renderer only), draw list "
+            << ImGui::GetDrawData()->TotalVtxCount << " vertices\n";
+}
+}  // namespace
 
 TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
 {
@@ -1417,13 +1488,19 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
     // (full-match playback: highlights would skip it).
     press(SDLK_1);
     scene.setHighlightsOnly(false);
-    bool scored = false;
-    for (int step = 0; step < 60 * 100 && !scored; ++step)
+    const auto playToGoal = [&scene]()
     {
-      scene.engine->advance(1.0F);
-      scored = scene.engine->getState() == MatchState::GOAL;
-    }
-    if (scored)
+      bool goal = false;
+      int step = 0;
+      while (step < 60 * 100 && !goal)
+      {
+        scene.engine->advance(1.0F);
+        goal = scene.engine->getState() == MatchState::GOAL;
+        ++step;
+      }
+      return goal;
+    };
+    if (playToGoal())
     {
       for (int index = 0; index < 20; ++index)
       {
@@ -1518,49 +1595,8 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
                             const MatchRenderOptions& options, int frames,
                             const std::vector<MatchEvent>* events)
     {
-      std::vector<float> timings;
-      timings.reserve(static_cast<std::size_t>(frames));
-      for (int index = 0; index < frames; ++index)
-      {
-        ImGui_ImplSDLRenderer3_NewFrame();
-        ImGui_ImplSDL3_NewFrame();
-        ImGui::NewFrame();
-        scene.engine->advance(FRAME_SECONDS);
-        const ImVec2 display = ImGui::GetIO().DisplaySize;
-        ImGui::SetNextWindowPos({0.0F, 0.0F});
-        ImGui::SetNextWindowSize(display);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0.0F, 0.0F});
-        ImGui::Begin(
-            "direct", nullptr,
-            ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground);
-        MatchRenderSnapshot snapshot = buildMatchRenderSnapshot(*scene.engine);
-        if (events && index > 0)
-        {
-          snapshot.events = events;
-        }
-        // The 2D pitch keeps its proportions inside an apron.
-        const MatchViewport pitch =
-            options.pressureOverlay
-                ? computeMatchViewport(40.0F, 40.0F, display.x - 80.0F,
-                                       display.y - 80.0F)
-                : MatchViewport{.x = 0.0F,
-                                .y = 0.0F,
-                                .width = display.x,
-                                .height = display.y};
-        const auto started = std::chrono::steady_clock::now();
-        target.render(snapshot, options, pitch);
-        timings.push_back(std::chrono::duration<float, std::milli>(
-                              std::chrono::steady_clock::now() - started)
-                              .count());
-        ImGui::End();
-        ImGui::PopStyleVar();
-        ImGui::Render();
-        SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
-        SDL_RenderClear(renderer);
-        ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
-      }
-      std::ranges::sort(timings);
-      return timings[timings.size() / 2];
+      return renderDirect(*scene.engine, renderer, FRAME_SECONDS, target,
+                          options, frames, events);
     };
     MatchRenderer3D dayRenderer;
     MatchRenderOptions dayOptions;
@@ -1587,15 +1623,11 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
       options.cameraMode = MatchCameraMode::BROADCAST;
       const std::string name = "match_3d_" + prefix + (day ? "_day" : "_night");
       const float broadcast = direct(lookRenderer, options, 60, nullptr);
-      std::cout << "[match-3d] " << name << " broadcast render CPU median "
-                << broadcast << " ms (renderer only), draw list "
-                << ImGui::GetDrawData()->TotalVtxCount << " vertices\n";
+      reportLook(name, "broadcast", broadcast);
       capture(name + "_broadcast.bmp");
       options.cameraMode = MatchCameraMode::PLAYER_FOLLOW;
       const float follow = direct(lookRenderer, options, 60, nullptr);
-      std::cout << "[match-3d] " << name << " follow render CPU median "
-                << follow << " ms (renderer only), draw list "
-                << ImGui::GetDrawData()->TotalVtxCount << " vertices\n";
+      reportLook(name, "follow", follow);
       capture(name + "_follow.bmp");
       return broadcast;
     };
@@ -1615,13 +1647,7 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
     EXPECT_LT(hidpiNight, 12.0F);
     EXPECT_LT(hidpiDay, 12.0F);
     // The next goal at 1440p, by night and in a second renderer by day.
-    bool scoredAgain = false;
-    for (int step = 0; step < 60 * 100 && !scoredAgain; ++step)
-    {
-      scene.engine->advance(1.0F);
-      scoredAgain = scene.engine->getState() == MatchState::GOAL;
-    }
-    if (scoredAgain)
+    if (playToGoal())
     {
       MatchRenderer3D goalRenderer;
       MatchRenderOptions goalOptions;

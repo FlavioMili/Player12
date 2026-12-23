@@ -172,8 +172,7 @@ void DrillMeasureScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -294,9 +293,12 @@ void DrillMeasureScene::render()
   const ImVec2 available = ImGui::GetContentRegionAvail();
   const float gutter = (BUTTON_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
   const bool columns = available.x >= 1000 * scale;
-  const float panel =
-      columns ? (available.x >= 1400 * scale ? 440.0F : 400.0F) * scale
-              : available.x - gutter;
+  float panel = available.x - gutter;
+  if (columns)
+  {
+    const float width = available.x >= 1400 * scale ? 440.0F : 400.0F;
+    panel = width * scale;
+  }
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   if (columns)
   {
@@ -879,8 +881,8 @@ void DrillMeasureScene::renderChart(ImVec2 size)
   ImDrawList& draw = *ImGui::GetWindowDrawList();
   chart.place(origin, ImVec2(size.x, plotHeight));
   chart.drawAxes(draw);
-  const MeasurePoint* hovered = chart.drawCurves(draw);
-  if ((hovered != nullptr) && hovering)
+  if (const MeasurePoint* hovered = chart.drawCurves(draw);
+      (hovered != nullptr) && hovering)
   {
     chart.tooltip(*hovered);
   }
@@ -891,8 +893,9 @@ void DrillMeasureScene::renderTable(ImVec2 size)
 {
   const MeasureSpec& spec = measure->spec();
   const auto& names = measure->metricNames();
-  const int columns = 2 + (spec.by ? 1 : 0) + static_cast<int>(names.size());
-  if (!ImGui::BeginTable("##table", columns,
+  if (const int columns =
+          2 + (spec.by ? 1 : 0) + static_cast<int>(names.size());
+      !ImGui::BeginTable("##table", columns,
                          ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
                              ImGuiTableFlags_ScrollX | ImGuiTableFlags_ScrollY |
                              ImGuiTableFlags_SizingFixedFit,
@@ -938,18 +941,15 @@ void DrillMeasureScene::renderTable(ImVec2 size)
         SandboxText::disabledText("-");
         continue;
       }
-      const MeasureStat& stat = found->second;
-      if (stat.count > 1 && stat.sd >= DISPLAYED_SD_THRESHOLD)
+      if (const MeasureStat& stat = found->second;
+          stat.count > 1 && stat.sd >= DISPLAYED_SD_THRESHOLD)
       {
-        ImGui::TextUnformatted(std::format("{:.2f} ± {:.2f}",
-                                           static_cast<double>(stat.mean),
-                                           static_cast<double>(stat.sd))
-                                   .c_str());
+        ImGui::TextUnformatted(
+            std::format("{:.2f} ± {:.2f}", stat.mean, stat.sd).c_str());
       }
       else
       {
-        ImGui::TextUnformatted(
-            std::format("{:.2f}", static_cast<double>(stat.mean)).c_str());
+        ImGui::TextUnformatted(std::format("{:.2f}", stat.mean).c_str());
       }
       if (static_cast<int>(index) == metric)
       {

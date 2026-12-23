@@ -283,15 +283,8 @@ struct Fnv
   }
 };
 
-/**
- * Hash of everything the days change: tables, played fixtures with their
- * full reports, club money and selections, every player's dynamics and
- * statistics, the inbox and the transfer history. Floats print in shortest
- * round-trip form, so an equal hash means bit-identical values.
- */
-std::uint64_t worldFingerprint(const GameController& controller)
+void addTables(Fnv& fnv, const GameController& controller)
 {
-  Fnv fnv;
   for (const League& league : controller.getLeagues())
   {
     for (const StandingRow& row : controller.getStandings(league.getId()))
@@ -300,6 +293,10 @@ std::uint64_t worldFingerprint(const GameController& controller)
                           row.won, row.drawn, row.lost, row.goals_for,
                           row.goals_against, row.points, row.form));
   }
+}
+
+void addFixtures(Fnv& fnv, const GameController& controller)
+{
   for (const auto& [date, matches] :
        controller.getGame()->getCalendar().getFullCalendar())
   {
@@ -321,6 +318,10 @@ std::uint64_t worldFingerprint(const GameController& controller)
       }
     }
   }
+}
+
+void addClubs(Fnv& fnv, const GameController& controller)
+{
   for (const Team& team : controller.getTeams())
   {
     const Lineup& lineup = team.getLineup();
@@ -334,6 +335,10 @@ std::uint64_t worldFingerprint(const GameController& controller)
       line += std::format(" p{}", id);
     fnv.add(line);
   }
+}
+
+void addPlayers(Fnv& fnv, const GameController& controller)
+{
   for (const auto& [id, player] : controller.getGameData()->getPlayers())
   {
     const PlayerDynamics& dynamics = player.getDynamics();
@@ -350,6 +355,10 @@ std::uint64_t worldFingerprint(const GameController& controller)
       line += std::format(" {}={}", name, value);
     fnv.add(line);
   }
+}
+
+void addInbox(Fnv& fnv, const GameController& controller)
+{
   for (const InboxMessage& message : controller.getInbox())
   {
     std::string line =
@@ -358,12 +367,33 @@ std::uint64_t worldFingerprint(const GameController& controller)
     for (const std::string& argument : message.args) line += " " + argument;
     fnv.add(line);
   }
+}
+
+void addTransfers(Fnv& fnv, const GameController& controller)
+{
   for (const TransferRecord& record :
        controller.getGame()->getTransfers().history())
     fnv.add(std::format("transfer {} {} {} {} {} {}", record.player_id,
                         record.date.toString(), record.from_team,
                         record.to_team, record.fee,
                         static_cast<int>(std::to_underlying(record.kind))));
+}
+
+/**
+ * Hash of everything the days change: tables, played fixtures with their
+ * full reports, club money and selections, every player's dynamics and
+ * statistics, the inbox and the transfer history. Floats print in shortest
+ * round-trip form, so an equal hash means bit-identical values.
+ */
+std::uint64_t worldFingerprint(const GameController& controller)
+{
+  Fnv fnv;
+  addTables(fnv, controller);
+  addFixtures(fnv, controller);
+  addClubs(fnv, controller);
+  addPlayers(fnv, controller);
+  addInbox(fnv, controller);
+  addTransfers(fnv, controller);
   fnv.add(controller.getCurrentDate().toString());
   return fnv.hash;
 }
@@ -418,7 +448,8 @@ TEST(PerfBudget, ContinueOnBusyAndQuietDays)
   }
   ASSERT_TRUE(busy);
   std::optional<GameDateValue> quiet;
-  for (int offset = 1; offset <= SEARCH_DAYS && !quiet; ++offset)
+  int offset = 1;
+  while (offset <= SEARCH_DAYS && !quiet)
   {
     const GameDateValue day = SeasonCalendar::addDays(*busy, offset);
     const GameDateValue before = SeasonCalendar::addDays(day, -1);
@@ -426,6 +457,7 @@ TEST(PerfBudget, ContinueOnBusyAndQuietDays)
     // yesterday are played on Continue).
     if (matchesOn(*controller, day) == 0 && matchesOn(*controller, before) == 0)
       quiet = day;
+    ++offset;
   }
   ASSERT_TRUE(quiet);
 
@@ -528,33 +560,34 @@ TEST(PerfBudget, ManagementScreenFrames)
     std::function<void()> open;
   };
   std::vector<Screen> screens;
+  using enum NavSection;
   const std::array<std::pair<NavSection, const char*>, 26> sections = {{
-      {NavSection::HOME, "home"},
-      {NavSection::INBOX, "inbox"},
-      {NavSection::CLUB, "club"},
-      {NavSection::SQUAD, "squad"},
-      {NavSection::LINEUP, "lineup"},
-      {NavSection::TACTICS, "tactics"},
-      {NavSection::FIXTURES, "fixtures"},
-      {NavSection::STANDINGS, "standings"},
-      {NavSection::TRANSFERS, "transfers"},
-      {NavSection::FINANCES, "finances"},
-      {NavSection::SCOUTING, "scouting"},
-      {NavSection::TRAINING, "training"},
-      {NavSection::STAFF, "staff"},
-      {NavSection::YOUTH, "youth"},
-      {NavSection::MANAGER, "manager"},
-      {NavSection::MEDICAL, "medical"},
-      {NavSection::CALENDAR, "calendar"},
-      {NavSection::SQUAD_PLANNER, "squad planner"},
-      {NavSection::COMPARE, "compare"},
-      {NavSection::DELEGATION, "delegation"},
-      {NavSection::DATA_HUB, "data hub"},
-      {NavSection::OPPOSITION, "opposition"},
-      {NavSection::INTERNATIONAL, "international"},
-      {NavSection::AWARDS, "awards"},
-      {NavSection::RECORDS, "records"},
-      {NavSection::PLANNING, "planning"},
+      {HOME, "home"},
+      {INBOX, "inbox"},
+      {CLUB, "club"},
+      {SQUAD, "squad"},
+      {LINEUP, "lineup"},
+      {TACTICS, "tactics"},
+      {FIXTURES, "fixtures"},
+      {STANDINGS, "standings"},
+      {TRANSFERS, "transfers"},
+      {FINANCES, "finances"},
+      {SCOUTING, "scouting"},
+      {TRAINING, "training"},
+      {STAFF, "staff"},
+      {YOUTH, "youth"},
+      {MANAGER, "manager"},
+      {MEDICAL, "medical"},
+      {CALENDAR, "calendar"},
+      {SQUAD_PLANNER, "squad planner"},
+      {COMPARE, "compare"},
+      {DELEGATION, "delegation"},
+      {DATA_HUB, "data hub"},
+      {OPPOSITION, "opposition"},
+      {INTERNATIONAL, "international"},
+      {AWARDS, "awards"},
+      {RECORDS, "records"},
+      {PLANNING, "planning"},
   }};
   for (const auto& [section, name] : sections)
     screens.emplace_back(

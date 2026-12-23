@@ -9,10 +9,12 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <nlohmann/json.hpp>
 #include <ostream>
 #include <string>
+#include <utility>
 
 #include "model/match_engine.h"
 #include "model/match_recorder.h"
@@ -45,7 +47,7 @@ Json snapshot(const PossessionSnapshot& state)
           {"legacy_deflector", state.legacyDeflector},
           {"last_physical_touch", nullptr},
           {"last_deliberate_play", nullptr},
-          {"last_controlled_home", state.lastControlledTeamHome
+          {"last_controlled_home", state.lastControlledTeamHome.has_value()
                                        ? Json(*state.lastControlledTeamHome)
                                        : Json(nullptr)},
           {"in_touch", state.inTouch},
@@ -53,8 +55,9 @@ Json snapshot(const PossessionSnapshot& state)
           {"claim_uncontrolled_seconds", state.claimUncontrolledSeconds},
           {"pass_offside_players", state.passOffsidePlayers},
           {"claim_unrecoverable_seconds", state.claimUnrecoverableSeconds},
-          {"foot_control",
-           state.footControlled ? Json(*state.footControlled) : Json(nullptr)},
+          {"foot_control", state.footControlled.has_value()
+                               ? Json(*state.footControlled)
+                               : Json(nullptr)},
           {"dropping", state.dropping},
           {"hands", state.inHands},
           {"pass", state.pass},
@@ -178,13 +181,14 @@ class PossessionTrace final : public MatchRecorder
                                     "advance-shot-flight-clock",
                                     "note-throw-team",
                                     "expire-touch-claim"});
-    static_assert(NAMES.size() ==
-                  static_cast<unsigned>(PossessionObservation::COUNT));
+    static_assert(NAMES.size() == static_cast<unsigned>(std::to_underlying(
+                                      PossessionObservation::COUNT)));
     emit({{"type", "helper"},
-          {"operation", NAMES.at(static_cast<std::size_t>(kind))},
+          {"operation",
+           NAMES.at(static_cast<std::size_t>(std::to_underlying(kind)))},
           {"executed_possession", possessionKey(executedVersion)},
           {"state", snapshot(state)},
-          {"match_state", static_cast<int>(engine.getState())},
+          {"match_state", std::to_underlying(engine.getState())},
           {"intermediate", true}});
     ++helperEvents;
   }
@@ -245,7 +249,7 @@ class PossessionTrace final : public MatchRecorder
     emit({{"type", "step"},
           {"state", snapshot(state)},
           {"issue_mask", issues},
-          {"match_state", static_cast<int>(engine.getState())},
+          {"match_state", std::to_underlying(engine.getState())},
           {"ball_position",
            {engine.getPitch().fractionX(ball.position),
             engine.getPitch().fractionY(ball.position)}},
@@ -257,7 +261,8 @@ class PossessionTrace final : public MatchRecorder
   void emit(const Json& record) { *out << record.dump() << '\n'; }
   [[nodiscard]] std::uint64_t helperEventCount() const { return helperEvents; }
   [[nodiscard]] std::uint64_t issueStepCount() const { return issueSteps; }
-  [[nodiscard]] const std::map<std::string, std::uint64_t>& nearbyGates() const
+  [[nodiscard]] const std::map<std::string, std::uint64_t, std::less<>>&
+  nearbyGates() const
   {
     return gates;
   }
@@ -266,7 +271,7 @@ class PossessionTrace final : public MatchRecorder
   std::ostream* out;
   std::uint64_t helperEvents = 0;
   std::uint64_t issueSteps = 0;
-  std::map<std::string, std::uint64_t> gates;
+  std::map<std::string, std::uint64_t, std::less<>> gates;
 };
 }  // namespace
 
@@ -294,7 +299,8 @@ int tracePossessionPair(MatchEngine& observed, MatchEngine& reference,
 
    private:
     MatchEngine* engine;
-  } detach{observed};
+  };
+  const Detach detach{observed};
   const MatchEngine copied(observed);
   const bool copyDetached =
       copied.getRecorder() == nullptr &&
@@ -327,9 +333,8 @@ int tracePossessionPair(MatchEngine& observed, MatchEngine& reference,
   bool identical = copyDetached && observed.getPossessionSnapshot() ==
                                        reference.getPossessionSnapshot();
   std::uint64_t advanced = 0;
-  for (; advanced < ticks && identical &&
-         observed.getState() != MatchState::FULL_TIME;
-       ++advanced)
+  while (advanced < ticks && identical &&
+         observed.getState() != MatchState::FULL_TIME)
   {
     observed.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
     reference.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
@@ -342,6 +347,7 @@ int tracePossessionPair(MatchEngine& observed, MatchEngine& reference,
     {
       return 2;
     }
+    ++advanced;
   }
   trace.emit({{"type", "summary"},
               {"ticks_compared", advanced},

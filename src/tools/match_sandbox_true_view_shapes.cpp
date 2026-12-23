@@ -15,6 +15,7 @@
 #include <format>
 #include <initializer_list>
 #include <numbers>
+#include <utility>
 
 #include "gui/widgets/text.h"
 #include "model/match_body_shape_binturong.h"
@@ -448,11 +449,12 @@ void Painter::cylinderSides(float radius, float bottom, float top,
 Tuning Tuning::from(const FirstTouchKnobs& touch, const StrikeKnobs& strikes,
                     const StretchMap& stretch, StrikeKind strikeKind)
 {
+  using enum TouchKnob;
   Tuning tuning;
-  tuning.feetReach = touch[TouchKnob::FEET_REACH];
-  tuning.comfortGap = touch[TouchKnob::COMFORT_GAP];
-  tuning.deadAngle = touch[TouchKnob::DEAD_ZONE_ANGLE];
-  tuning.pressureRadius = touch[TouchKnob::PRESSURE_RADIUS];
+  tuning.feetReach = touch[FEET_REACH];
+  tuning.comfortGap = touch[COMFORT_GAP];
+  tuning.deadAngle = touch[DEAD_ZONE_ANGLE];
+  tuning.pressureRadius = touch[PRESSURE_RADIUS];
   tuning.feetStretch = stretch;
   // A header's profile keeps the head's own stretch map; every other
   // strike reads the feet's (as the engine sets them).
@@ -521,7 +523,7 @@ class BodyDrawer
     paint.facing = drawn.facing;
   }
 
-  void draw()
+  void draw() const
   {
     if (layers.body || !full)
     {
@@ -632,11 +634,13 @@ class BodyDrawer
   /** His sides: in a match his shirt colour tells the sides apart. */
   [[nodiscard]] ImU32 sideTint() const
   {
-    return body.kit != 0
-               ? withAlpha(body.kit,
-                           full ? KIT_SIDE_ALPHA : KIT_SIDE_OUTLINE_ALPHA)
-               : colour(BODY_SIDE_BLUE,
-                        full ? PLAIN_SIDE_ALPHA : PLAIN_SIDE_OUTLINE_ALPHA);
+    if (body.kit != 0)
+    {
+      return withAlpha(body.kit,
+                       full ? KIT_SIDE_ALPHA : KIT_SIDE_OUTLINE_ALPHA);
+    }
+    return colour(BODY_SIDE_BLUE,
+                  full ? PLAIN_SIDE_ALPHA : PLAIN_SIDE_OUTLINE_ALPHA);
   }
 
   void drawCylinder() const
@@ -821,15 +825,16 @@ class BodyDrawer
 
   void drawTechniqueRanges() const
   {
-    if (technique == Technique::DRIBBLE || technique == Technique::ALL)
+    using enum Technique;
+    if (technique == DRIBBLE || technique == ALL)
     {
       drawDribbleRange();
     }
-    if (technique == Technique::TACKLE || technique == Technique::ALL)
+    if (technique == TACKLE || technique == ALL)
     {
       drawTackleRange();
     }
-    if (technique == Technique::SHOT_BLOCK || technique == Technique::ALL)
+    if (technique == SHOT_BLOCK || technique == ALL)
     {
       drawShotBlock();
     }
@@ -1042,8 +1047,8 @@ class BodyDrawer
           powerColour(profile.powerBehind, 1.0F));
     const std::string kind =
         header ? "Header"
-               : std::string(STRIKE_KIND_NAMES.at(
-                     static_cast<std::size_t>(tuning->strikeKind)));
+               : std::string(STRIKE_KIND_NAMES.at(static_cast<std::size_t>(
+                     std::to_underlying(tuning->strikeKind))));
     add(kind + ": power left square inward / outward / behind",
         std::format(
             "{:.0f}% / {:.0f}% / {:.0f}%", profile.powerInwardSquare * 100.0F,
@@ -1438,6 +1443,7 @@ void drawLegGhost(const Painter& paint, const Body& body, const ShotLegs& legs,
   paint.line(at(pose.legs[0].hip), at(pose.legs[1].hip), thigh, LINE_HEAVIEST);
   if (labels != nullptr)
   {
+    const auto reaction = legs.reacted ? legs.noBlock : "not yet reacted";
     labels->push_back(
         {.at = at({.x = 0.0F,
                    .y = 0.0F,
@@ -1446,10 +1452,8 @@ void drawLegGhost(const Painter& paint, const Body& body, const ShotLegs& legs,
                              "reaction block, leg {:.0f}% out, miss {:.2f} m, "
                              "{:.2f} s ago",
                              100.0F * legs.outShare, legs.error, ageSeconds)
-                       : std::format(
-                             "stride for a shot ({}), {:.2f} s ago",
-                             legs.reacted ? legs.noBlock : "not yet reacted",
-                             ageSeconds),
+                       : std::format("stride for a shot ({}), {:.2f} s ago",
+                                     reaction, ageSeconds),
          .tint = thigh});
   }
 }

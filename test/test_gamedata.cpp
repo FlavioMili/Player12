@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <latch>
+#include <ranges>
 #include <thread>
 
 #include "controller/game_controller.h"
@@ -28,10 +29,11 @@ TEST(GameControllerIdentity, ConcurrentFirstReadsShareOneStableCache)
   std::array<const ClubIdentity*, 8> results{};
   std::latch start(static_cast<std::ptrdiff_t>(results.size()));
   std::vector<std::jthread> readers;
-  for (std::size_t index = 0; index < results.size(); ++index)
+  for (const std::size_t index :
+       std::views::iota(std::size_t{0}, results.size()))
   {
     readers.emplace_back(
-        [&, index]
+        [index, team, &start, &results, &controller]
         {
           start.arrive_and_wait();
           results[index] = controller.getClubIdentity(team);

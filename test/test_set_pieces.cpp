@@ -60,13 +60,13 @@ struct SlotCleanup
 
 TEST(SetPiecesTest, ScoresFollowTheRelevantAttributes)
 {
-  const Player striker = makePlayer(1, PlayerRole::ST, 85, 60, 60);
-  const Player playmaker = makePlayer(2, PlayerRole::CM, 60, 88, 55);
-  const Player keeper = makePlayer(3, PlayerRole::GK, 90, 90, 90);
-  const Player tall =
-      makePlayer(4, PlayerRole::CB, 40, 50, 85, Foot::Right, 194);
-  const Player lefty = makePlayer(5, PlayerRole::LM, 60, 80, 55, Foot::Left);
-  const Player righty = makePlayer(6, PlayerRole::RM, 60, 80, 55, Foot::Right);
+  using enum PlayerRole;
+  const Player striker = makePlayer(1, ST, 85, 60, 60);
+  const Player playmaker = makePlayer(2, CM, 60, 88, 55);
+  const Player keeper = makePlayer(3, GK, 90, 90, 90);
+  const Player tall = makePlayer(4, CB, 40, 50, 85, Foot::Right, 194);
+  const Player lefty = makePlayer(5, LM, 60, 80, 55, Foot::Left);
+  const Player righty = makePlayer(6, RM, 60, 80, 55, Foot::Right);
 
   using SetPieces::score;
   EXPECT_GT(score(SetPieceDuty::Penalties, striker),
@@ -91,6 +91,7 @@ TEST(SetPiecesTest, ScoresFollowTheRelevantAttributes)
 
 TEST(SetPiecesTest, DesignatedStarterTakesItElseTheBestStarter)
 {
+  using enum SetPieceDuty;
   const Player keeper = makePlayer(1, PlayerRole::GK, 20, 40, 60);
   const Player striker = makePlayer(2, PlayerRole::ST, 85, 60, 60);
   const Player midfielder = makePlayer(3, PlayerRole::CM, 70, 80, 60);
@@ -101,23 +102,23 @@ TEST(SetPiecesTest, DesignatedStarterTakesItElseTheBestStarter)
   lineup.addOutfieldPlayer(&midfielder, {0.5f, 0.5f});
   lineup.setReserves({&substitute});
 
-  EXPECT_EQ(lineup.effectiveTaker(SetPieceDuty::Penalties), &striker);
-  lineup.setDesignated(SetPieceDuty::Penalties, midfielder.getId());
-  EXPECT_EQ(lineup.effectiveTaker(SetPieceDuty::Penalties), &midfielder);
+  EXPECT_EQ(lineup.effectiveTaker(Penalties), &striker);
+  lineup.setDesignated(Penalties, midfielder.getId());
+  EXPECT_EQ(lineup.effectiveTaker(Penalties), &midfielder);
   // A designated player on the bench does not take it.
-  lineup.setDesignated(SetPieceDuty::Penalties, substitute.getId());
-  EXPECT_EQ(lineup.effectiveTaker(SetPieceDuty::Penalties), &striker);
+  lineup.setDesignated(Penalties, substitute.getId());
+  EXPECT_EQ(lineup.effectiveTaker(Penalties), &striker);
   // A goalkeeper designated for corners is ignored.
-  lineup.setDesignated(SetPieceDuty::CornersLeft, keeper.getId());
-  EXPECT_EQ(lineup.effectiveTaker(SetPieceDuty::CornersLeft), &midfielder);
+  lineup.setDesignated(CornersLeft, keeper.getId());
+  EXPECT_EQ(lineup.effectiveTaker(CornersLeft), &midfielder);
 
   // Captaincy: automatic (nullptr) until designated; the vice stands in.
-  EXPECT_EQ(lineup.effectiveTaker(SetPieceDuty::Captain), nullptr);
-  lineup.setDesignated(SetPieceDuty::Captain, substitute.getId());
-  lineup.setDesignated(SetPieceDuty::ViceCaptain, striker.getId());
-  EXPECT_EQ(lineup.effectiveTaker(SetPieceDuty::Captain), &striker);
-  lineup.setDesignated(SetPieceDuty::Captain, striker.getId());
-  EXPECT_EQ(lineup.getDesignated(SetPieceDuty::ViceCaptain), PlayerID{})
+  EXPECT_EQ(lineup.effectiveTaker(Captain), nullptr);
+  lineup.setDesignated(Captain, substitute.getId());
+  lineup.setDesignated(ViceCaptain, striker.getId());
+  EXPECT_EQ(lineup.effectiveTaker(Captain), &striker);
+  lineup.setDesignated(Captain, striker.getId());
+  EXPECT_EQ(lineup.getDesignated(ViceCaptain), PlayerID{})
       << "the captain cannot also be his own vice";
 }
 

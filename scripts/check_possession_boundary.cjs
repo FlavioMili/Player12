@@ -13,7 +13,7 @@ function declaration(name) {
   if(start < 0) throw new Error('Missing declaration: ' + name);
   return cleanHeader.slice(start, cleanHeader.indexOf('\n};', start) + 3);
 }
-const fields = text => [...text.matchAll(/^  (?!struct\b)(?:const\s+)?[\w:<>]+(?:\s*\*)?\s+(\w+)\s*(?:=|\{|;)/gm)].map(m => m[1]);
+const fields = text => [...text.matchAll(/^ {2}(?!struct\b)(?:const\s+)?[\w:<>]+(?:\s*\*)?\s+(\w+)\s*[={;]/gm)].map(m => m[1]);
 const owned = fields(declaration('MatchPossessionState')).filter(f => f !== 'history');
 const residual = fields(declaration('MatchBall')).filter(f => f !== 'possession');
 const context = fields(declaration('PossessionHistory'));
@@ -30,10 +30,14 @@ const physical = new Set(['position','z','velocity','velocityZ','spin','inGoalMo
 const planning = new Set(['dribbleGoal','ownTouchCooldown','meetFor','meetRecovering','knockedOn',
   'plannedTouchIn','pushDirection','meetPace','meetPoint','meetSeconds','meetOut','meetPush','meetLegStart']);
 const eligibility = new Set(['kickerLockout','touchAttempts','commitMisses','touchWaiting']);
-const policy = Object.fromEntries([...owned,...residual].map(f => [f, owned.includes(f) ?
-  'selected possession state' : physical.has(f) ? 'physics/rules placement or net geometry' :
-  planning.has(f) ? 'brain/body plan, not control or receipt authority' :
-  eligibility.has(f) ? 'body/rules eligibility timer or mask' : 'body/contact diagnostics and exposure']));
+function classify(f) {
+  if(owned.includes(f)) return 'selected possession state';
+  if(physical.has(f)) return 'physics/rules placement or net geometry';
+  if(planning.has(f)) return 'brain/body plan, not control or receipt authority';
+  if(eligibility.has(f)) return 'body/rules eligibility timer or mask';
+  return 'body/contact diagnostics and exposure';
+}
+const policy = Object.fromEntries([...owned,...residual].map(f => [f, classify(f)]));
 const files = [];
 function walk(dir) { for(const entry of fs.readdirSync(dir,{withFileTypes:true})) {
   const full=path.join(dir,entry.name);if(entry.isDirectory())walk(full);
@@ -44,46 +48,64 @@ const rows=[],aggregates=[],aliases=[],violations=[],readerViolations=[];
 const ownerFile = f => /^src\/model\/match_possession_(aardvark|binturong)\.cpp$/.test(f);
 // This adapter consumes MatchRenderBall, whose compatibility names are values.
 const renderProjectionFile = f => f === 'src/gui/render/match_renderer_3d.cpp';
-const assignment = '(?:=(?!=)|[+*/&|^%-]=|\\+\\+|--)';
-const rawLegacy = new RegExp('(?<![\\w.>])(?:this->)?ball\\.('+owned.join('|')+')\\b','g');
-for(const full of files.sort((a,b)=>a<b?-1:a>b?1:0)) {
+const assignment = String.raw`(?:=(?!=)|[+*/&|^%-]=|\+\+|--)`;
+const rawLegacy = new RegExp(String.raw`(?<![\w.>])(?:this->)?ball\.(`+owned.join('|')+String.raw`)\b`,'g');
+function compareText(a,b) {
+  if(a<b) return -1;
+  return a>b?1:0;
+}
+function auditWrites(file,line,row) {
+  const writes=new RegExp(String.raw`(?<![\w.>])(?:this->)?ball\.(?:possession\.(?:history\.)?)?(\w+)(?:\.[xyz])?\s*`+assignment,'g');
+  for(const m of line.matchAll(writes)) {
+    const field=m[1];rows.push(row(field,policy[field] || 'possession history/restore'));
+    if((owned.includes(field)||context.includes(field)||field==='history'||field==='possession')&&!ownerFile(file))
+      violations.push(row(field,'mutation outside selected owner'));
+  }
+  const prefix=/(?:\+\+|--)\s*(?:this->)?ball\.(?:possession\.(?:history\.)?)?(\w+)/g;
+  for(const m of line.matchAll(prefix)) {
+    rows.push(row(m[1],policy[m[1]] || 'possession history'));
+    if((owned.includes(m[1])||context.includes(m[1]))&&!ownerFile(file))
+      violations.push(row(m[1],'prefix mutation outside selected owner'));
+  }
+}
+// An old bare history field must not be reintroduced as a second authority.
+function auditBareHistory(file,line,row) {
+  if(!file.endsWith('.cpp')) return;
+  for(const field of context)
+    if(new RegExp(String.raw`(?<![\w.>])${field}\s*(?:${assignment}|\.reset\s*\()`).test(line))
+      violations.push(row(field,'bare legacy history mutation'));
+}
+function auditWholeBall(file,line,entry) {
+  const localDeclaration=/\b(?!(?:else|return|if)\b)(?:const\s+)?[\w:<>]+(?:\s*[&*])?\s+ball\s*=/.test(line);
+  if(!localDeclaration && /(?<![\w.>])(?:this->)?ball\s*=(?!=)/.test(line)) {
+    const r=entry();aggregates.push(r);
+    if(!ownerFile(file))violations.push([...r,'whole ball restore outside selected owner']);
+  }
+}
+function auditLine(file,line,row,entry) {
+  if(new RegExp(String.raw`(?:getPossessionState|possessionState|getPossessionHistory)\s*\(\s*\)\.(?:history\.)?\w+\s*`+assignment).test(line))
+    violations.push(row('view','mutation through const possession view'));
+  const backing=/(?<![\w.>])(?:this->)?ball\.possession\b/.test(line);
+  if(backing && !ownerFile(file)) violations.push(row('possession','private backing outside selected owner'));
+  if(!renderProjectionFile(file))
+    for(const match of line.matchAll(rawLegacy)) readerViolations.push(row(match[1],'removed legacy ball field'));
+  auditWrites(file,line,row);
+  auditBareHistory(file,line,row);
+  if(/\bconst_cast\b/.test(line)&&/Possession|MatchBall|possession/.test(line))
+    violations.push(row('cast','const possession access bypass'));
+  auditWholeBall(file,line,entry);
+  if(/\bMatchBall\s*[&*]|\bauto\s*&\s*\w+\s*=.*\bball\b|\b\w+(?:->|\.)ball\./.test(line))
+    aliases.push(entry());
+}
+for(const full of files.sort(compareText)) {
   const file=path.relative(repo,full).replaceAll('\\','/');
   const raw=fs.readFileSync(full,'utf8').split(/\r?\n/);
   const lines=scrub(raw.join('\n')).split('\n');let method='';
   lines.forEach((line,index) => {
     const fn=line.match(/\bMatchEngine::(\w+)\s*\(/);if(fn)method=fn[1];
     const row=(field,classification)=>[file,index+1,method,field,classification,raw[index].trim()];
-    if(new RegExp('(?:getPossessionState|possessionState|getPossessionHistory)\\s*\\(\\s*\\)\\.(?:history\\.)?\\w+\\s*'+assignment).test(line))
-      violations.push(row('view','mutation through const possession view'));
-    const backing=/(?<![\w.>])(?:this->)?ball\.possession\b/.test(line);
-    if(backing && !ownerFile(file)) violations.push(row('possession','private backing outside selected owner'));
-    if(!renderProjectionFile(file))
-      for(const match of line.matchAll(rawLegacy)) readerViolations.push(row(match[1],'removed legacy ball field'));
-    const writes=new RegExp('(?<![\\w.>])(?:this->)?ball\\.(?:possession\\.(?:history\\.)?)?(\\w+)(?:\\.[xyz])?\\s*'+assignment,'g');
-    for(const m of line.matchAll(writes)) {
-      const field=m[1];rows.push(row(field,policy[field] || 'possession history/restore'));
-      if((owned.includes(field)||context.includes(field)||field==='history'||field==='possession')&&!ownerFile(file))
-        violations.push(row(field,'mutation outside selected owner'));
-    }
-    const prefix=/(?:\+\+|--)\s*(?:this->)?ball\.(?:possession\.(?:history\.)?)?(\w+)/g;
-    for(const m of line.matchAll(prefix)) {
-      rows.push(row(m[1],policy[m[1]] || 'possession history'));
-      if((owned.includes(m[1])||context.includes(m[1]))&&!ownerFile(file))
-        violations.push(row(m[1],'prefix mutation outside selected owner'));
-    }
-    // An old bare history field must not be reintroduced as a second authority.
-    for(const field of context) if(file.endsWith('.cpp') &&
-      new RegExp('(?<![\\w.>])'+field+'\\s*(?:'+assignment+'|\\.reset\\s*\\()').test(line))
-      violations.push(row(field,'bare legacy history mutation'));
-    if(/\bconst_cast\b/.test(line)&&/Possession|MatchBall|possession/.test(line))
-      violations.push(row('cast','const possession access bypass'));
-    const localDeclaration=/\b(?!(?:else|return|if)\b)(?:const\s+)?[\w:<>]+(?:\s*[&*])?\s+ball\s*=/.test(line);
-    if(!localDeclaration && /(?<![\w.>])(?:this->)?ball\s*=(?!=)/.test(line)) {
-      const r=[file,index+1,method,raw[index].trim()];aggregates.push(r);
-      if(!ownerFile(file))violations.push([...r,'whole ball restore outside selected owner']);
-    }
-    if(/\bMatchBall\s*[&*]|\bauto\s*&\s*\w+\s*=.*\bball\b|\b\w+(?:->|\.)ball\./.test(line))
-      aliases.push([file,index+1,method,raw[index].trim()]);
+    const entry=()=>[file,index+1,method,raw[index].trim()];
+    auditLine(file,line,row,entry);
   });
 }
 const result={schema:3,fields:92,legacyBallFields:87,policyFields,guardedBallFields:owned,guardedEngineContext:context,

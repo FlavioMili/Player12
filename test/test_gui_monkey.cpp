@@ -399,6 +399,199 @@ class Rng
 // ---- Domain invariants
 // ---------------------------------------------------------
 
+using Report = std::function<void(const std::string&, std::string)>;
+
+void checkSquadSize(TeamID teamId, TeamID managedId, size_t squad,
+                    const Report& report)
+{
+  if (teamId != managedId && (squad < 16 || squad > 45))
+    report("squad size", std::format("club {} has {} players", teamId, squad));
+  if (teamId == managedId && squad > 60)
+    report("squad size", std::format("managed club has {} players", squad));
+}
+
+/** Club players (senior squad plus academy), each in one squad only. */
+void checkMembership(const GameData& data, TeamID teamId, const Team& team,
+                     std::unordered_map<PlayerID, TeamID>& owner,
+                     const Report& report)
+{
+  std::vector<PlayerID> members = team.getPlayerIDs();
+  members.insert(members.end(), team.getAcademyIDs().begin(),
+                 team.getAcademyIDs().end());
+  for (const PlayerID playerId : members)
+  {
+    const auto [previous, inserted] = owner.emplace(playerId, teamId);
+    const auto player = data.getPlayer(playerId);
+    if (!inserted)
+      report("membership", std::format("player {} listed by clubs {} and {}",
+                                       playerId, previous->second, teamId));
+    else if (!player)
+      report("membership",
+             std::format("club {} lists unknown player {}", teamId, playerId));
+    else if (player->get().getTeamId() != teamId)
+      report("membership",
+             std::format("club {} lists player {} whose club is {}", teamId,
+                         playerId, player->get().getTeamId()));
+  }
+}
+
+/**
+ * Lineups hold raw pointers: every one must still point at a live player (a
+ * released/retired player must not linger as a dangling one).
+ */
+void checkLineup(const Lineup& lineup, TeamID teamId, TeamID managedId,
+                 const std::unordered_set<const Player*>& alive,
+                 const Report& report)
+{
+  std::vector selected{lineup.getGoalkeeper()};
+  for (const auto& positioned : lineup.getOutfieldPlayers())
+    selected.push_back(positioned.player);
+  for (const Player* reserve : lineup.getReserves())
+    selected.push_back(reserve);
+  for (const Player* player : selected)
+  {
+    if (player == nullptr) continue;
+    if (!alive.contains(player))
+      report("lineup", std::format("club {} selects a player that no longer "
+                                   "exists (dangling pointer)",
+                                   teamId));
+    else if (teamId == managedId && player->getTeamId() != teamId)
+      report("lineup", std::format("managed lineup keeps player {} of club {}",
+                                   player->getId(), player->getTeamId()));
+  }
+}
+
+void checkLedger(const GameController& controller, TeamID teamId,
+                 const Team& team, const Report& report)
+{
+  const auto& ledger = controller.getFinanceLedger(teamId);
+  const int64_t sum =
+      std::accumulate(ledger.begin(), ledger.end(), int64_t{0},
+                      [](int64_t total, const FinanceTransaction& entry)
+                      { return total + entry.amount; });
+  if (sum != team.getFinances().getBalance())
+    report("ledger", std::format("club {} balance {} != ledger sum {}", teamId,
+                                 team.getFinances().getBalance(), sum));
+}
+
+void checkDynamics(const Player& player, const Report& report)
+{
+  const PlayerDynamics& dynamics = player.getDynamics();
+  for (const auto& [name, value] : {std::pair{"condition", dynamics.condition},
+                                    std::pair{"sharpness", dynamics.sharpness},
+                                    std::pair{"morale", dynamics.morale}})
+    if (!std::isfinite(value) || value < 0.0f || value > 100.0f)
+      report("player state",
+             std::format("player {} {} = {}", player.getId(), name, value));
+  for (const auto& [name, value] : player.getStats())
+    if (!std::isfinite(value) || value < 0.0f || value > 100.0f)
+      report("player stats",
+             std::format("player {} {} = {}", player.getId(), name, value));
+}
+
+void checkPlayers(const GameData& data,
+                  const std::unordered_map<PlayerID, TeamID>& owner,
+                  const Report& report)
+{
+  for (const auto& playerRef : data.getPlayersVector())
+  {
+    const Player& player = playerRef.get();
+    if (player.getTeamId() != FREE_AGENTS_TEAM_ID &&
+        !owner.contains(player.getId()))
+      report("membership", std::format("player {} of club {} missing from "
+                                       "the squad list",
+                                       player.getId(), player.getTeamId()));
+    checkDynamics(player, report);
+    if (player.getAge() < 15 || player.getAge() > 45)
+      report("player age",
+             std::format("player {} is {}", player.getId(), player.getAge()));
+  }
+}
+
+/** The broken rule of a table row, or empty. */
+std::string rowProblem(const StandingRow& row, size_t clubs)
+{
+  if (row.points != 3 * row.won + row.drawn) return "points != 3W+D";
+  if (row.played != row.won + row.drawn + row.lost) return "played != W+D+L";
+  if (row.goal_difference != row.goals_for - row.goals_against)
+    return "GD != GF-GA";
+  if (row.played > 2 * (clubs - 1))
+    return "more games than a double round robin";
+  return {};
+}
+
+void checkTables(const GameController& controller, const Report& report)
+{
+  for (const auto& leagueRef : controller.getLeagues())
+  {
+    const League& league = leagueRef.get();
+    const auto table = controller.getStandings(league.getId());
+    int won = 0;
+    int lost = 0;
+    int goalsFor = 0;
+    int goalsAgainst = 0;
+    for (const StandingRow& row : table)
+    {
+      won += row.won;
+      lost += row.lost;
+      goalsFor += row.goals_for;
+      goalsAgainst += row.goals_against;
+      const std::string problem = rowProblem(row, table.size());
+      if (!problem.empty())
+        report("table", std::format("{} club {}: {}", league.getName(),
+                                    row.team_id, problem));
+    }
+    if (won != lost || goalsFor != goalsAgainst)
+      report("table",
+             std::format("{} totals W{} L{} GF{} GA{}", league.getName(), won,
+                         lost, goalsFor, goalsAgainst));
+  }
+}
+
+void checkFixture(const Match& match, const GameDateValue& date,
+                  const GameDateValue& today, TeamID managedId,
+                  std::unordered_set<TeamID>& busy,
+                  std::set<std::tuple<LeagueID, TeamID, TeamID>>& pairings,
+                  const Report& report)
+{
+  const TeamID home = match.getHomeTeamId();
+  const TeamID away = match.getAwayTeamId();
+  if (home == away)
+    report("fixtures",
+           std::format("{}: club {} plays itself", date.toString(), home));
+  if (!busy.insert(home).second || !busy.insert(away).second)
+    report("fixtures", std::format("{}: club {} or {} plays twice",
+                                   date.toString(), home, away));
+  if (match.getMatchType() == MatchType::LEAGUE &&
+      !pairings.emplace(match.getCompetitionId(), home, away).second)
+    report("fixtures",
+           std::format("league pairing {}-{} scheduled twice", home, away));
+  if (date < today && !match.isPlayed())
+    report(
+        "fixtures",
+        std::format("{} {}-{} ({}) in the past but unplayed", date.toString(),
+                    home, away,
+                    home == managedId || away == managedId ? "managed" : "AI"));
+}
+
+/**
+ * Fixtures: nobody plays twice a day, each league pairing once per season,
+ * and every fixture before today has been played.
+ */
+void checkFixtures(const GameController& controller, TeamID managedId,
+                   const Report& report)
+{
+  const GameDateValue today = controller.getCurrentDate();
+  std::set<std::tuple<LeagueID, TeamID, TeamID>> pairings;
+  for (const auto& [date, matches] :
+       controller.getGame()->getCalendar().getFullCalendar())
+  {
+    std::unordered_set<TeamID> busy;
+    for (const Match& match : matches)
+      checkFixture(match, date, today, managedId, busy, pairings, report);
+  }
+}
+
 /**
  * World invariants that must hold after any user action. Returns one line
  * per violated rule (at most a few per rule). Never call while a Continue
@@ -430,152 +623,15 @@ std::vector<std::string> checkWorld(const GameController& controller)
   {
     if (teamId == FREE_AGENTS_TEAM_ID) continue;
     const Team& team = data->getTeam(teamId)->get();
-    const size_t squad = team.getPlayerIDs().size();
-    if (teamId != managedId && (squad < 16 || squad > 45))
-      report("squad size",
-             std::format("club {} has {} players", teamId, squad));
-    if (teamId == managedId && squad > 60)
-      report("squad size", std::format("managed club has {} players", squad));
-    // Club players: the senior squad plus the academy.
-    std::vector<PlayerID> members = team.getPlayerIDs();
-    members.insert(members.end(), team.getAcademyIDs().begin(),
-                   team.getAcademyIDs().end());
-    for (const PlayerID playerId : members)
-    {
-      const auto [previous, inserted] = owner.emplace(playerId, teamId);
-      const auto player = data->getPlayer(playerId);
-      if (!inserted)
-        report("membership", std::format("player {} listed by clubs {} and {}",
-                                         playerId, previous->second, teamId));
-      else if (!player)
-        report("membership", std::format("club {} lists unknown player {}",
-                                         teamId, playerId));
-      else if (player->get().getTeamId() != teamId)
-        report("membership",
-               std::format("club {} lists player {} whose club is {}", teamId,
-                           playerId, player->get().getTeamId()));
-    }
-
-    // Lineups hold raw pointers: every one must still point at a live
-    // player (a released/retired player must not linger as a dangling one).
-    const Lineup& lineup = team.getLineup();
-    std::vector selected{lineup.getGoalkeeper()};
-    for (const auto& positioned : lineup.getOutfieldPlayers())
-      selected.push_back(positioned.player);
-    for (const Player* reserve : lineup.getReserves())
-      selected.push_back(reserve);
-    for (const Player* player : selected)
-    {
-      if (player == nullptr) continue;
-      if (!alive.contains(player))
-        report("lineup", std::format("club {} selects a player that no longer "
-                                     "exists (dangling pointer)",
-                                     teamId));
-      else if (teamId == managedId && player->getTeamId() != teamId)
-        report("lineup",
-               std::format("managed lineup keeps player {} of club {}",
-                           player->getId(), player->getTeamId()));
-    }
-
-    const auto& ledger = controller.getFinanceLedger(teamId);
-    const int64_t sum =
-        std::accumulate(ledger.begin(), ledger.end(), int64_t{0},
-                        [](int64_t total, const FinanceTransaction& entry)
-                        { return total + entry.amount; });
-    if (sum != team.getFinances().getBalance())
-      report("ledger",
-             std::format("club {} balance {} != ledger sum {}", teamId,
-                         team.getFinances().getBalance(), sum));
+    checkSquadSize(teamId, managedId, team.getPlayerIDs().size(), report);
+    checkMembership(*data, teamId, team, owner, report);
+    checkLineup(team.getLineup(), teamId, managedId, alive, report);
+    checkLedger(controller, teamId, team, report);
   }
 
-  for (const auto& playerRef : data->getPlayersVector())
-  {
-    const Player& player = playerRef.get();
-    if (player.getTeamId() != FREE_AGENTS_TEAM_ID &&
-        !owner.contains(player.getId()))
-      report("membership", std::format("player {} of club {} missing from "
-                                       "the squad list",
-                                       player.getId(), player.getTeamId()));
-    const PlayerDynamics& dynamics = player.getDynamics();
-    for (const auto& [name, value] :
-         {std::pair{"condition", dynamics.condition},
-          std::pair{"sharpness", dynamics.sharpness},
-          std::pair{"morale", dynamics.morale}})
-      if (!std::isfinite(value) || value < 0.0f || value > 100.0f)
-        report("player state",
-               std::format("player {} {} = {}", player.getId(), name, value));
-    for (const auto& [name, value] : player.getStats())
-      if (!std::isfinite(value) || value < 0.0f || value > 100.0f)
-        report("player stats",
-               std::format("player {} {} = {}", player.getId(), name, value));
-    if (player.getAge() < 15 || player.getAge() > 45)
-      report("player age",
-             std::format("player {} is {}", player.getId(), player.getAge()));
-  }
-
-  for (const auto& leagueRef : controller.getLeagues())
-  {
-    const League& league = leagueRef.get();
-    const auto table = controller.getStandings(league.getId());
-    int won = 0;
-    int lost = 0;
-    int goalsFor = 0;
-    int goalsAgainst = 0;
-    for (const StandingRow& row : table)
-    {
-      won += row.won;
-      lost += row.lost;
-      goalsFor += row.goals_for;
-      goalsAgainst += row.goals_against;
-      std::string problem;
-      if (row.points != 3 * row.won + row.drawn)
-        problem = "points != 3W+D";
-      else if (row.played != row.won + row.drawn + row.lost)
-        problem = "played != W+D+L";
-      else if (row.goal_difference != row.goals_for - row.goals_against)
-        problem = "GD != GF-GA";
-      else if (row.played > 2 * (table.size() - 1))
-        problem = "more games than a double round robin";
-      if (!problem.empty())
-        report("table", std::format("{} club {}: {}", league.getName(),
-                                    row.team_id, problem));
-    }
-    if (won != lost || goalsFor != goalsAgainst)
-      report("table",
-             std::format("{} totals W{} L{} GF{} GA{}", league.getName(), won,
-                         lost, goalsFor, goalsAgainst));
-  }
-
-  // Fixtures: nobody plays twice a day, each league pairing once per season,
-  // and every fixture before today has been played.
-  const GameDateValue today = controller.getCurrentDate();
-  std::set<std::tuple<LeagueID, TeamID, TeamID>> pairings;
-  for (const auto& [date, matches] :
-       controller.getGame()->getCalendar().getFullCalendar())
-  {
-    std::unordered_set<TeamID> busy;
-    for (const Match& match : matches)
-    {
-      const TeamID home = match.getHomeTeamId();
-      const TeamID away = match.getAwayTeamId();
-      if (home == away)
-        report("fixtures",
-               std::format("{}: club {} plays itself", date.toString(), home));
-      if (!busy.insert(home).second || !busy.insert(away).second)
-        report("fixtures", std::format("{}: club {} or {} plays twice",
-                                       date.toString(), home, away));
-      if (match.getMatchType() == MatchType::LEAGUE &&
-          !pairings.emplace(match.getCompetitionId(), home, away).second)
-        report("fixtures",
-               std::format("league pairing {}-{} scheduled twice", home, away));
-      if (date < today && !match.isPlayed())
-        report("fixtures",
-               std::format(
-                   "{} {}-{} ({}) in the past but unplayed", date.toString(),
-                   home, away,
-                   home == managedId || away == managedId ? "managed" : "AI"));
-    }
-  }
+  checkPlayers(*data, owner, report);
+  checkTables(controller, report);
+  checkFixtures(controller, managedId, report);
   return problems;
 }
 
@@ -694,6 +750,15 @@ struct Target
   ImVec2 point;
   ImVec2 min{FLT_MAX, FLT_MAX};
   ImVec2 max{-FLT_MAX, -FLT_MAX};
+};
+
+struct StringHash
+{
+  using is_transparent = void;
+  size_t operator()(std::string_view text) const
+  {
+    return std::hash<std::string_view>{}(text);
+  }
 };
 
 /**
@@ -994,8 +1059,8 @@ class Driver
       path += description;
     }
     // Pointer IDs differ between runs: keep the log replayable.
-    for (size_t at = path.find("0x"); at != std::string::npos;
-         at = path.find("0x", at + 3))
+    size_t at = path.find("0x");
+    while (at != std::string::npos)
     {
       size_t end = at + 2;
       while (end < path.size() &&
@@ -1003,6 +1068,7 @@ class Driver
               path[end] == 'x'))
         ++end;
       path.replace(at, end - at, "0x?");
+      at = path.find("0x", at + 3);
     }
     return path;
   }
@@ -1107,9 +1173,7 @@ class Driver
               match != nullptr && Bridge::quickResultPending(*match);
           !running && !loadingSlot() && !quick)
       {
-        if (!requested) break;
-        if (active() != base) break;
-        if (++stuckFrames > 6) break;
+        if (!requested || active() != base || ++stuckFrames > 6) break;
       }
       if (Clock::now() - start > CONTINUE_DEADLINE)
       {
@@ -1123,7 +1187,6 @@ class Driver
     return true;
   }
 
- private:
   int frame_counter = 0;
   /** Set while a hover sweep runs (see SWEEP_RASTER_EVERY). */
   bool sweeping = false;
@@ -1141,7 +1204,9 @@ class Driver
     bool outer;
   };
   ImGuiID continue_id = 0;
-  std::unordered_map<std::string, std::pair<ImGuiID, ImVec2>> found_labels;
+  std::unordered_map<std::string, std::pair<ImGuiID, ImVec2>, StringHash,
+                     std::equal_to<>>
+      found_labels;
 };
 
 /** Fresh process-wide singletons so every run starts identically. */
@@ -1279,59 +1344,8 @@ class Monkey
                 .string());
       }
 
-      if (driver.imgui_errors > 0)
-        problems.push_back(std::format("imgui: {} usage error(s) on '{}'",
-                                       driver.imgui_errors,
-                                       driver.imgui_error_scene));
-      if (driver.worst_frame_ms > budget)
-        problems.push_back(std::format("frame: UI build took {:.0f} ms on '{}'",
-                                       driver.worst_frame_ms,
-                                       driver.worst_frame_scene));
-      slowest_frame_ms = std::max(slowest_frame_ms, driver.worst_frame_ms);
-      // Wall-clock data stays out of the (replayable) action log.
-      if (driver.worst_frame_ms > 100.0)
-        perf_file << std::format("step {} [{}] {:.0f} ms UI build: {}\n", step,
-                                 driver.worst_frame_scene,
-                                 driver.worst_frame_ms, detail);
-      if (const MainGameScene* hub = driver.hub();
-          hub && !hub->isAdvancing() && !Bridge::continueRequested(*hub) &&
-          Bridge::backdropAlive(view))
-        problems.emplace_back("continue: frozen backdrop left after Continue");
-      if (const MainGameScene* hub = driver.hub();
-          hub && Bridge::continueRequested(*hub) && driver.active() != hub)
-        problems.push_back(std::format(
-            "continue: request pending while '{}' is shown (never starts)",
-            sceneName(driver.activeId())));
-
-      if (!driver.advancing() && driver.menu() == nullptr &&
-          controller.isGameLoaded())
-      {
-        for (std::string& problem : checkWorld(controller))
-          problems.push_back(std::move(problem));
-        const GameDateValue today = controller.getCurrentDate();
-        if (sawMenu) lastDate.reset();
-        if (lastDate && today < *lastDate)
-          problems.push_back(std::format("date: went back from {} to {}",
-                                         lastDate->toString(),
-                                         today.toString()));
-        lastDate = today;
-      }
-      for (std::string& problem : problems)
-      {
-        // One report per kind of problem (digits ignored): the first
-        // occurrence is the one to replay.
-        std::string kind =
-            problem.starts_with("imgui") || problem.starts_with("exception")
-                ? problem
-                : problem.substr(0, problem.find(':'));
-        std::erase_if(
-            kind, [](char character)
-            { return std::isdigit(static_cast<unsigned char>(character)); });
-        if (!reported.insert(kind).second) continue;
-        line("  !! " + problem);
-        violations.push_back(std::format("step {} [{}] {} -> {}", step,
-                                         sceneName(scene), detail, problem));
-      }
+      checkAfterStep(driver, view, budget, detail, sawMenu, lastDate, problems);
+      reportProblems(problems, scene, detail);
     }
     line(std::format(
         "done: {} steps, {} violations, {:.1f} s, slowest UI "
@@ -1370,6 +1384,71 @@ class Monkey
   std::vector<std::string> violations;
   std::set<std::string, std::less<>> reported;
   double slowest_frame_ms = 0.0;
+
+  /** The violations visible once the step's action has settled. */
+  void checkAfterStep(const Driver& driver, GUIView& view, double budget,
+                      const std::string& detail, bool sawMenu,
+                      std::optional<GameDateValue>& lastDate,
+                      std::vector<std::string>& problems)
+  {
+    if (driver.imgui_errors > 0)
+      problems.push_back(std::format("imgui: {} usage error(s) on '{}'",
+                                     driver.imgui_errors,
+                                     driver.imgui_error_scene));
+    if (driver.worst_frame_ms > budget)
+      problems.push_back(std::format("frame: UI build took {:.0f} ms on '{}'",
+                                     driver.worst_frame_ms,
+                                     driver.worst_frame_scene));
+    slowest_frame_ms = std::max(slowest_frame_ms, driver.worst_frame_ms);
+    // Wall-clock data stays out of the (replayable) action log.
+    if (driver.worst_frame_ms > 100.0)
+      perf_file << std::format("step {} [{}] {:.0f} ms UI build: {}\n", step,
+                               driver.worst_frame_scene, driver.worst_frame_ms,
+                               detail);
+    if (const MainGameScene* hub = driver.hub();
+        hub && !hub->isAdvancing() && !Bridge::continueRequested(*hub) &&
+        Bridge::backdropAlive(view))
+      problems.emplace_back("continue: frozen backdrop left after Continue");
+    if (const MainGameScene* hub = driver.hub();
+        hub && Bridge::continueRequested(*hub) && driver.active() != hub)
+      problems.push_back(std::format(
+          "continue: request pending while '{}' is shown (never starts)",
+          sceneName(driver.activeId())));
+
+    if (!driver.advancing() && driver.menu() == nullptr &&
+        driver.controller.isGameLoaded())
+    {
+      for (std::string& problem : checkWorld(driver.controller))
+        problems.push_back(std::move(problem));
+      const GameDateValue today = driver.controller.getCurrentDate();
+      if (sawMenu) lastDate.reset();
+      if (lastDate && today < *lastDate)
+        problems.push_back(std::format("date: went back from {} to {}",
+                                       lastDate->toString(), today.toString()));
+      lastDate = today;
+    }
+  }
+
+  void reportProblems(const std::vector<std::string>& problems, SceneID scene,
+                      const std::string& detail)
+  {
+    for (const std::string& problem : problems)
+    {
+      // One report per kind of problem (digits ignored): the first
+      // occurrence is the one to replay.
+      std::string kind =
+          problem.starts_with("imgui") || problem.starts_with("exception")
+              ? problem
+              : problem.substr(0, problem.find(':'));
+      std::erase_if(
+          kind, [](char character)
+          { return std::isdigit(static_cast<unsigned char>(character)); });
+      if (!reported.insert(kind).second) continue;
+      line("  !! " + problem);
+      violations.push_back(std::format("step {} [{}] {} -> {}", step,
+                                       sceneName(scene), detail, problem));
+    }
+  }
 
   void line(const std::string& text)
   {
@@ -1442,7 +1521,6 @@ class Monkey
   std::string perform(Driver& driver, Action action,
                       std::vector<std::string>& problems)
   {
-    const GameController& controller = driver.controller;
     switch (action)
     {
       case Action::CLICK:
@@ -1452,34 +1530,9 @@ class Monkey
       case Action::RIGHT_CLICK:
         return clickTarget(driver, 1, ImGuiMouseButton_Right, "right-click");
       case Action::SCROLL:
-      {
-        const auto rects = Driver::reachableWindows();
-        if (rects.empty()) return "scroll: no window";
-        const ImRect& rect = rects[rng.below(rects.size())];
-        const ImVec2 point(rect.Min.x + rng.unit() * rect.GetWidth(),
-                           rect.Min.y + rng.unit() * rect.GetHeight());
-        const auto amount = static_cast<float>(rng.range(-8, 8));
-        driver.wheel(point, amount);
-        Driver::parkMouse();
-        driver.frame();
-        return std::format("scroll {:+.0f} at ({:.0f},{:.0f})", amount, point.x,
-                           point.y);
-      }
+        return scrollSomewhere(driver);
       case Action::DRAG:
-      {
-        const auto targets = driver.probe(rng, 12);
-        if (targets.empty()) return "drag: nothing hoverable";
-        const Target& target = targets[rng.below(targets.size())];
-        const std::string label = driver.labelOf(target.id, target.point);
-        const ImVec2 to(
-            target.point.x + static_cast<float>(rng.range(-300, 300)),
-            target.point.y + static_cast<float>(rng.range(-200, 200)));
-        driver.drag(target.point, to);
-        Driver::parkMouse();
-        driver.frame();
-        return std::format("drag `{}` by ({:.0f},{:.0f})", label,
-                           to.x - target.point.x, to.y - target.point.y);
-      }
+        return dragSomething(driver);
       case Action::NAV_KEY:
       {
         const KeySpec& key = NAV_KEYS[rng.below(NAV_KEYS.size())];
@@ -1499,17 +1552,7 @@ class Monkey
         return std::format("type '{}'", text);
       }
       case Action::PALETTE:
-      {
-        driver.key(KEY_CTRL_K);
-        const char* text = TEXT_SAMPLES[rng.below(TEXT_SAMPLES.size())];
-        driver.type(text);
-        std::string detail = std::format("palette '{}'", text);
-        for (int index = rng.range(0, 3); index > 0; --index)
-          driver.key(KEY_DOWN);
-        const bool accept = rng.chance(0.6f);
-        driver.key(accept ? KEY_ENTER : KEY_ESCAPE);
-        return detail + (accept ? " + Enter" : " + Escape");
-      }
+        return usePalette(driver);
       case Action::CONTINUE_KEY:
       {
         const bool space = rng.chance(0.5f);
@@ -1538,19 +1581,7 @@ class Monkey
         return std::format("ui scale {}", scale);
       }
       case Action::THEME:
-      {
-        Settings& settings = SettingsManager::instance()->get();
-        settings.theme_preset = static_cast<int>(rng.below(
-            static_cast<size_t>(std::to_underlying(Theme::Preset::COUNT))));
-        settings.compact_density = rng.chance(0.5f);
-        settings.reduced_motion = rng.chance(0.3f);
-        driver.view.refreshTheme();
-        driver.skip_budget = true;
-        driver.frame(true);
-        return std::format("theme {} compact {} reduced motion {}",
-                           settings.theme_preset, settings.compact_density,
-                           settings.reduced_motion);
-      }
+        return changeTheme(driver);
       case Action::LANGUAGE:
       {
         using enum Language;
@@ -1564,25 +1595,7 @@ class Monkey
       case Action::SAVE_RELOAD:
         return saveReload(driver, problems);
       case Action::BACK_FORWARD:
-      {
-        std::string detail = "back/forward:";
-        for (int index = rng.range(2, 6); index > 0; --index)
-        {
-          if (rng.chance(0.5f))
-          {
-            const bool alt = rng.chance(0.5f);
-            driver.key(alt ? KEY_ALT_LEFT : KEY_ESCAPE);
-            detail += alt ? " Alt+Left" : " Esc";
-          }
-          else
-          {
-            const KeySpec& key = NAV_KEYS[rng.below(NAV_KEYS.size())];
-            driver.key(key);
-            detail += std::string(" ") + key.name;
-          }
-        }
-        return detail;
-      }
+        return backAndForward(driver);
       case Action::MATCH_KEY:
       {
         const KeySpec& key = MATCH_KEYS[rng.below(MATCH_KEYS.size())];
@@ -1590,68 +1603,155 @@ class Monkey
         return std::format("match key {}", key.name);
       }
       case Action::MATCH_RUN:
-      {
-        auto* match = dynamic_cast<MatchScene*>(driver.active());
-        if (match == nullptr || Bridge::engine(*match) == nullptr)
-          return "match run: no live match";
-        const float speed = rng.chance(0.5f) ? 16.0f : 4.0f;
-        Bridge::setSpeed(*match, speed);
-        const int updates = rng.range(20, 400);
-        for (int index = 0; index < updates && !Bridge::finished(*match);
-             ++index)
-          Bridge::update(driver.view, 0.1f);
-        driver.frame(true);
-        const MatchEngine* engine = Bridge::engine(*match);
-        return std::format("match run {}x {} updates -> minute {:.0f} {}-{}{}",
-                           speed, updates, engine->getMatchTimeMinutes(),
-                           engine->getHomeScore(), engine->getAwayScore(),
-                           Bridge::paused(*match) ? " (paused)" : "");
-      }
+        return runMatch(driver);
       case Action::MATCH_FINISH:
-      {
-        // What a player does at full time: find and press Finish match.
-        const ImVec2 display = ImGui::GetIO().DisplaySize;
-        const auto point =
-            driver.findLabel(LOC("MATCH_FINISH"), ImVec2(0.0f, 0.0f),
-                             ImVec2(display.x * 0.6f, display.y * 0.35f));
-        if (!point) return "finish: button not found";
-        driver.click(*point);
-        Driver::parkMouse();
-        driver.frame();
-        // The hub simulates the rest of the day before the report opens.
-        driver.settle(problems);
-        return std::format("finish match -> '{}' {}",
-                           sceneName(driver.activeId()),
-                           controller.getCurrentDate().toString());
-      }
+        return finishMatch(driver, problems);
       case Action::CLOSE_DIALOG:
-      {
-        ImVec2 min(0.0f, 0.0f);
-        ImVec2 max = ImGui::GetIO().DisplaySize;
-        if (GImGui->OpenPopupStack.Size > 0)
-          if (const ImGuiWindow* popup = GImGui->OpenPopupStack.back().Window)
-          {
-            min = popup->Rect().Min;
-            max = popup->Rect().Max;
-          }
-        const auto point = driver.findLabel(
-            std::vector<std::string>{
-                "#CLOSE", LOC("SUBSTITUTION_CLOSE"), LOC("SETTINGS_CANCEL"),
-                LOC("SETTINGS_APPLY"), LOC("TEAM_SELECTION_CONFIRM"),
-                LOC("NAV_BACK")},
-            min, max, true);
-        if (!point) return "way out: none found";
-        const std::string label = driver.labelOf(GImGui->HoveredId, *point);
-        driver.click(*point);
-        Driver::parkMouse();
-        driver.frame();
-        return std::format("way out `{}` -> '{}'", label,
-                           sceneName(driver.activeId()));
-      }
+        return closeDialog(driver);
       case Action::COUNT:
         break;
     }
     return "?";
+  }
+
+  std::string scrollSomewhere(Driver& driver)
+  {
+    const auto rects = Driver::reachableWindows();
+    if (rects.empty()) return "scroll: no window";
+    const ImRect& rect = rects[rng.below(rects.size())];
+    const ImVec2 point(rect.Min.x + rng.unit() * rect.GetWidth(),
+                       rect.Min.y + rng.unit() * rect.GetHeight());
+    const auto amount = static_cast<float>(rng.range(-8, 8));
+    driver.wheel(point, amount);
+    Driver::parkMouse();
+    driver.frame();
+    return std::format("scroll {:+.0f} at ({:.0f},{:.0f})", amount, point.x,
+                       point.y);
+  }
+
+  std::string dragSomething(Driver& driver)
+  {
+    const auto targets = driver.probe(rng, 12);
+    if (targets.empty()) return "drag: nothing hoverable";
+    const Target& target = targets[rng.below(targets.size())];
+    const std::string label = driver.labelOf(target.id, target.point);
+    const ImVec2 to(target.point.x + static_cast<float>(rng.range(-300, 300)),
+                    target.point.y + static_cast<float>(rng.range(-200, 200)));
+    driver.drag(target.point, to);
+    Driver::parkMouse();
+    driver.frame();
+    return std::format("drag `{}` by ({:.0f},{:.0f})", label,
+                       to.x - target.point.x, to.y - target.point.y);
+  }
+
+  std::string usePalette(Driver& driver)
+  {
+    driver.key(KEY_CTRL_K);
+    const char* text = TEXT_SAMPLES[rng.below(TEXT_SAMPLES.size())];
+    driver.type(text);
+    std::string detail = std::format("palette '{}'", text);
+    for (int index = rng.range(0, 3); index > 0; --index) driver.key(KEY_DOWN);
+    const bool accept = rng.chance(0.6f);
+    driver.key(accept ? KEY_ENTER : KEY_ESCAPE);
+    return detail + (accept ? " + Enter" : " + Escape");
+  }
+
+  std::string changeTheme(Driver& driver)
+  {
+    Settings& settings = SettingsManager::instance()->get();
+    settings.theme_preset = static_cast<int>(rng.below(
+        static_cast<size_t>(std::to_underlying(Theme::Preset::COUNT))));
+    settings.compact_density = rng.chance(0.5f);
+    settings.reduced_motion = rng.chance(0.3f);
+    driver.view.refreshTheme();
+    driver.skip_budget = true;
+    driver.frame(true);
+    return std::format("theme {} compact {} reduced motion {}",
+                       settings.theme_preset, settings.compact_density,
+                       settings.reduced_motion);
+  }
+
+  std::string backAndForward(Driver& driver)
+  {
+    std::string detail = "back/forward:";
+    for (int index = rng.range(2, 6); index > 0; --index)
+    {
+      if (rng.chance(0.5f))
+      {
+        const bool alt = rng.chance(0.5f);
+        driver.key(alt ? KEY_ALT_LEFT : KEY_ESCAPE);
+        detail += alt ? " Alt+Left" : " Esc";
+      }
+      else
+      {
+        const KeySpec& key = NAV_KEYS[rng.below(NAV_KEYS.size())];
+        driver.key(key);
+        detail += std::string(" ") + key.name;
+      }
+    }
+    return detail;
+  }
+
+  std::string runMatch(Driver& driver)
+  {
+    auto* match = dynamic_cast<MatchScene*>(driver.active());
+    if (match == nullptr || Bridge::engine(*match) == nullptr)
+      return "match run: no live match";
+    const float speed = rng.chance(0.5f) ? 16.0f : 4.0f;
+    Bridge::setSpeed(*match, speed);
+    const int updates = rng.range(20, 400);
+    for (int index = 0; index < updates && !Bridge::finished(*match); ++index)
+      Bridge::update(driver.view, 0.1f);
+    driver.frame(true);
+    const MatchEngine* engine = Bridge::engine(*match);
+    return std::format("match run {}x {} updates -> minute {:.0f} {}-{}{}",
+                       speed, updates, engine->getMatchTimeMinutes(),
+                       engine->getHomeScore(), engine->getAwayScore(),
+                       Bridge::paused(*match) ? " (paused)" : "");
+  }
+
+  static std::string finishMatch(Driver& driver,
+                                 std::vector<std::string>& problems)
+  {
+    const GameController& controller = driver.controller;
+    // What a player does at full time: find and press Finish match.
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    const auto point =
+        driver.findLabel(LOC("MATCH_FINISH"), ImVec2(0.0f, 0.0f),
+                         ImVec2(display.x * 0.6f, display.y * 0.35f));
+    if (!point) return "finish: button not found";
+    driver.click(*point);
+    Driver::parkMouse();
+    driver.frame();
+    // The hub simulates the rest of the day before the report opens.
+    driver.settle(problems);
+    return std::format("finish match -> '{}' {}", sceneName(driver.activeId()),
+                       controller.getCurrentDate().toString());
+  }
+
+  static std::string closeDialog(Driver& driver)
+  {
+    ImVec2 min(0.0f, 0.0f);
+    ImVec2 max = ImGui::GetIO().DisplaySize;
+    if (GImGui->OpenPopupStack.Size > 0)
+      if (const ImGuiWindow* popup = GImGui->OpenPopupStack.back().Window)
+      {
+        min = popup->Rect().Min;
+        max = popup->Rect().Max;
+      }
+    const auto point = driver.findLabel(
+        std::vector<std::string>{"#CLOSE", LOC("SUBSTITUTION_CLOSE"),
+                                 LOC("SETTINGS_CANCEL"), LOC("SETTINGS_APPLY"),
+                                 LOC("TEAM_SELECTION_CONFIRM"),
+                                 LOC("NAV_BACK")},
+        min, max, true);
+    if (!point) return "way out: none found";
+    const std::string label = driver.labelOf(GImGui->HoveredId, *point);
+    driver.click(*point);
+    Driver::parkMouse();
+    driver.frame();
+    return std::format("way out `{}` -> '{}'", label,
+                       sceneName(driver.activeId()));
   }
 
   /** Clicks the top bar's Continue 1-3 times in consecutive frames. */
@@ -1931,6 +2031,144 @@ constexpr std::array<std::pair<const char*, const char*>, 3>
         {"shell_holiday", "advances time (holiday); same as Continue"},
     }};
 
+/** What a screen shows and holds, to tell whether a click did anything. */
+struct Signature
+{
+  SceneID scene;
+  size_t depth;
+  bool popup;
+  uint64_t pixels;
+  uint64_t state;
+  bool operator==(const Signature&) const = default;
+};
+
+Signature signatureOf(Driver& driver)
+{
+  Driver::parkMouse();
+  driver.frame();
+  driver.frame();
+  return Signature{driver.activeId(), driver.view.getOverlayDepth(),
+                   ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId |
+                                              ImGuiPopupFlags_AnyPopupLevel),
+                   drawHash(), stateHash(driver.controller)};
+}
+
+void closePopups(Driver& driver)
+{
+  for (int attempt = 0;
+       attempt < 3 && ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId |
+                                                 ImGuiPopupFlags_AnyPopupLevel);
+       ++attempt)
+    driver.key(KEY_ESCAPE);
+}
+
+enum class Outcome : uint8_t
+{
+  EFFECT,
+  NONE,
+  GONE
+};
+
+/** Moves down the column of @p point until the widget @p id is hovered. */
+bool findInColumn(Driver& driver, ImGuiID id, ImVec2& point)
+{
+  const float height = ImGui::GetIO().DisplaySize.y;
+  for (int y_index = 0; 3.0f + 6.0f * static_cast<float>(y_index) < height;
+       ++y_index)
+  {
+    const float y = 3.0f + 6.0f * static_cast<float>(y_index);
+    Driver::mouseTo({point.x, y});
+    driver.frame();
+    if (GImGui->HoveredId == id)
+    {
+      point.y = y;
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Reopens @p section and clicks @p item at @p point. */
+Outcome probeEffect(Driver& driver, NavSection section, const Target& item,
+                    ImVec2 point, bool offCentre)
+{
+  using enum Outcome;
+  Navigation::open(&driver.view, section);
+  driver.frames(2);
+  Driver::mouseTo(point);
+  driver.frame();
+  if (GImGui->HoveredId != item.id)
+  {
+    if (offCentre) return NONE;
+    // Layouts shift vertically (a dismissed tip): scan the column.
+    if (!findInColumn(driver, item.id, point)) return GONE;
+  }
+  const Signature before = signatureOf(driver);
+  if (!(before == signatureOf(driver))) return EFFECT;  // Animates.
+  driver.click(point);
+  const Signature after = signatureOf(driver);
+  closePopups(driver);
+  return after == before ? NONE : EFFECT;
+}
+
+/** The ID path without its last @p levels parts. */
+std::string ancestorPath(const std::string& path, int levels)
+{
+  std::string result = path;
+  for (int level = 0; level < levels; ++level)
+    result = result.substr(0, result.rfind('/'));
+  return result;
+}
+
+/** Selects the sibling @p other, then clicks @p item: did that do anything? */
+bool changesAfter(Driver& driver, NavSection section, const Target& item,
+                  const Target& other)
+{
+  Navigation::open(&driver.view, section);
+  driver.frames(2);
+  Driver::mouseTo(other.point);
+  driver.frame();
+  if (GImGui->HoveredId != other.id) return false;
+  driver.click(other.point);
+  closePopups(driver);
+  Driver::mouseTo(item.point);
+  driver.frame();
+  if (GImGui->HoveredId != item.id) return false;
+  const Signature before = signatureOf(driver);
+  driver.click(item.point);
+  const Signature after = signatureOf(driver);
+  closePopups(driver);
+  return !(after == before);
+}
+
+/** Siblings share the parent path (or the grandparent: numbered rows). */
+bool switchesBack(
+    Driver& driver, NavSection section, const Target& item,
+    const std::string& label,
+    const std::vector<std::pair<const Target*, std::string>>& order)
+{
+  for (int levels = 1; levels <= 2; ++levels)
+  {
+    const std::string parent = ancestorPath(label, levels);
+    for (const auto& [other, otherLabel] : order)
+    {
+      if (other->id == item.id || ancestorPath(otherLabel, levels) != parent)
+        continue;
+      if (changesAfter(driver, section, item, *other)) return true;
+    }
+  }
+  return false;
+}
+
+std::string withoutDigits(const std::string& label)
+{
+  std::string kind;
+  for (const char character : label)
+    if (!std::isdigit(static_cast<unsigned char>(character)))
+      kind.push_back(character);
+  return kind;
+}
+
 TEST(GuiWidgetSweep, EveryEnabledWidgetHasAnEffect)
 {
   setDefaultEnvironment();
@@ -1958,34 +2196,6 @@ TEST(GuiWidgetSweep, EveryEnabledWidgetHasAnEffect)
   driver.frames(3);
   ASSERT_EQ(driver.activeId(), SceneID::GAME_MENU);
 
-  struct Signature
-  {
-    SceneID scene;
-    size_t depth;
-    bool popup;
-    uint64_t pixels;
-    uint64_t state;
-    bool operator==(const Signature&) const = default;
-  };
-  const auto signature = [&]()
-  {
-    Driver::parkMouse();
-    driver.frame();
-    driver.frame();
-    return Signature{driver.activeId(), view.getOverlayDepth(),
-                     ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId |
-                                                ImGuiPopupFlags_AnyPopupLevel),
-                     drawHash(), stateHash(controller)};
-  };
-  const auto closePopups = [&]()
-  {
-    for (int attempt = 0;
-         attempt < 3 &&
-         ImGui::IsPopupOpen(
-             "", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel);
-         ++attempt)
-      driver.key(KEY_ESCAPE);
-  };
   constexpr std::array<std::pair<NavSection, const char*>, 27> SECTIONS = {{
       {NavSection::HOME, "home"},
       {NavSection::INBOX, "inbox"},
@@ -2047,96 +2257,22 @@ TEST(GuiWidgetSweep, EveryEnabledWidgetHasAnEffect)
                               { return label.contains(entry.first); }))
         continue;
       // One click per kind of widget: row buttons differ only in digits.
-      std::string kind;
-      for (const char character : label)
-        if (!std::isdigit(static_cast<unsigned char>(character)))
-          kind.push_back(character);
-      if (!tested.insert(kind).second) continue;
+      if (!tested.insert(withoutDigits(label)).second) continue;
       ++clicked;
       // Earlier clicks may have moved or removed the widget (a dismissed
       // tip, a hidden checklist): find it again by ID before judging it.
-      enum class Outcome : uint8_t
-      {
-        EFFECT,
-        NONE,
-        GONE
-      };
       using enum Outcome;
-      const auto effect = [&](ImVec2 point, bool offCentre)
-      {
-        Navigation::open(&view, section);
-        driver.frames(2);
-        Driver::mouseTo(point);
-        driver.frame();
-        if (GImGui->HoveredId != item->id)
-        {
-          if (offCentre) return NONE;
-          // Layouts shift vertically (a dismissed tip): scan the column.
-          bool found = false;
-          const float height = ImGui::GetIO().DisplaySize.y;
-          for (int y_index = 0;
-               3.0f + 6.0f * static_cast<float>(y_index) < height && !found;
-               ++y_index)
-          {
-            const float y = 3.0f + 6.0f * static_cast<float>(y_index);
-            Driver::mouseTo({point.x, y});
-            driver.frame();
-            found = GImGui->HoveredId == item->id;
-            if (found) point.y = y;
-          }
-          if (!found) return GONE;
-        }
-        const Signature before = signature();
-        if (!(before == signature())) return EFFECT;  // Animates.
-        driver.click(point);
-        const Signature after = signature();
-        closePopups();
-        return after == before ? NONE : EFFECT;
-      };
-      Outcome outcome = effect(item->point, false);
+      Outcome outcome = probeEffect(driver, section, *item, item->point, false);
       // A slider clicked at its current value does not move: off-centre.
       if (outcome == NONE && item->max.x - item->min.x >= 40.0f)
-        outcome = effect(
+        outcome = probeEffect(
+            driver, section, *item,
             {item->min.x + (item->max.x - item->min.x) * 0.2f, item->point.y},
             true);
       // An option that is already selected (tab, filter, preset, row) does
       // nothing: select a sibling first, then it must switch back.
-      // Siblings share the parent path (or the grandparent: numbered rows).
-      const auto ancestor = [](const std::string& path, int levels)
-      {
-        std::string result = path;
-        for (int level = 0; level < levels; ++level)
-          result = result.substr(0, result.rfind('/'));
-        return result;
-      };
-      for (int levels = 1; levels <= 2 && outcome == NONE; ++levels)
-      {
-        const std::string parent = ancestor(label, levels);
-        for (const auto& [other, otherLabel] : order)
-        {
-          if (other->id == item->id || ancestor(otherLabel, levels) != parent)
-            continue;
-          Navigation::open(&view, section);
-          driver.frames(2);
-          Driver::mouseTo(other->point);
-          driver.frame();
-          if (GImGui->HoveredId != other->id) continue;
-          driver.click(other->point);
-          closePopups();
-          Driver::mouseTo(item->point);
-          driver.frame();
-          if (GImGui->HoveredId != item->id) continue;
-          const Signature before = signature();
-          driver.click(item->point);
-          const Signature after = signature();
-          closePopups();
-          if (!(after == before))
-          {
-            outcome = EFFECT;
-            break;
-          }
-        }
-      }
+      if (outcome == NONE && switchesBack(driver, section, *item, label, order))
+        outcome = EFFECT;
       const bool changed = outcome != NONE;
       const char* outcome_name = "none";
       if (outcome == EFFECT)

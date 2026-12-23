@@ -14,6 +14,14 @@
 
 #include "global/background_task.h"
 
+namespace
+{
+class WorkerFailure : public std::runtime_error
+{
+  using std::runtime_error::runtime_error;
+};
+}  // namespace
+
 TEST(BackgroundTask, ReturnsAResult)
 {
   std::jthread worker;
@@ -25,13 +33,13 @@ TEST(BackgroundTask, PropagatesWorkerExceptionsThroughTheFuture)
 {
   std::jthread worker;
   auto result = launchBackgroundTask(
-      worker, []() -> int { throw std::runtime_error("worker failed"); });
+      worker, []() -> int { throw WorkerFailure("worker failed"); });
   EXPECT_THROW(result.get(), std::runtime_error);
 }
 
 TEST(BackgroundTask, SupportsMoveOnlyCapturesAndJoinsAtDestruction)
 {
-  std::atomic<int> value{0};
+  std::atomic value{0};
   {
     std::jthread worker;
     auto result =

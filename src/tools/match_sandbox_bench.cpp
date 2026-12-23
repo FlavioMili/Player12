@@ -115,7 +115,8 @@ std::vector<std::string> csvFields(const std::string& line)
 {
   std::vector<std::string> fields(1);
   bool quoted = false;
-  for (std::size_t index = 0; index < line.size(); ++index)
+  std::size_t index = 0;
+  while (index < line.size())
   {
     const char c = line[index];
     if (quoted)
@@ -146,11 +147,13 @@ std::vector<std::string> csvFields(const std::string& line)
     {
       fields.back() += c;
     }
+    ++index;
   }
   return fields;
 }
 
-std::string tagsText(const std::map<std::string, std::string>& tags)
+std::string tagsText(
+    const std::map<std::string, std::string, std::less<>>& tags)
 {
   std::string text;
   for (const auto& [key, value] : tags)
@@ -160,17 +163,17 @@ std::string tagsText(const std::map<std::string, std::string>& tags)
   return text;
 }
 
-std::map<std::string, std::string> tagsFrom(const std::string& text)
+std::map<std::string, std::string, std::less<>> tagsFrom(std::string_view text)
 {
-  std::map<std::string, std::string> tags;
+  std::map<std::string, std::string, std::less<>> tags;
   std::size_t start = 0;
   while (start < text.size())
   {
     const std::size_t end = std::min(text.find(';', start), text.size());
-    const std::string pair = text.substr(start, end - start);
+    const std::string_view pair = text.substr(start, end - start);
     if (const std::size_t equals = pair.find('='); equals != std::string::npos)
     {
-      tags[pair.substr(0, equals)] = pair.substr(equals + 1);
+      tags[std::string(pair.substr(0, equals))] = pair.substr(equals + 1);
     }
     start = end + 1;
   }
@@ -314,15 +317,16 @@ bool BenchSuccess::judge(const std::vector<DrillMetric>& metrics,
 
 std::string BenchSuccess::describe(std::optional<float> range) const
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::FLAG:
+    case FLAG:
       return metric;
-    case Kind::AT_MOST:
+    case AT_MOST:
       return std::format("{} <= {:g}", metric, threshold);
-    case Kind::AT_LEAST:
+    case AT_LEAST:
       return std::format("{} >= {:g}", metric, threshold);
-    case Kind::STRIKE:
+    case STRIKE:
       return range ? std::format(
                          "lands or runs within {:.1f} m of the target "
                          "({:g} m pass)",
@@ -349,7 +353,7 @@ std::filesystem::path benchCataloguePath()
 
 std::vector<float> defaultBenchSkills()
 {
-  std::vector<float> skills{1.0F};
+  std::vector skills{1.0F};
   for (int value = DEFAULT_SKILL_STEP; value <= DEFAULT_SKILL_MAX;
        value += DEFAULT_SKILL_STEP)
   {
@@ -407,7 +411,7 @@ bool readBenchSettings(const nlohmann::json& settings,
     }
     std::string error;
     const auto number = settingValue(*parameter, value, error);
-    if (!number)
+    if (!number.has_value())
     {
       problems.add(error);
       ok = false;
@@ -529,9 +533,8 @@ std::optional<BenchTest> readBenchTest(
   if (!readBenchSuccess(entry.value("success", nlohmann::json("strike")),
                         test.success))
   {
-    problems.add(
-        "success: expected \"strike\", {\"flag\": NAME} or {\"metric\": "
-        "NAME, \"atMost\" or \"atLeast\": VALUE}");
+    problems.add(R"(success: expected "strike", {"flag": NAME} or {"metric": )"
+                 R"(NAME, "atMost" or "atLeast": VALUE})");
     ok = false;
   }
   readBenchRange(entry, test);
@@ -690,7 +693,7 @@ std::string BenchResults::csv() const
     for (const std::string& name : names)
     {
       text += ",";
-      if (const auto value = metricOf(row.metrics, name))
+      if (const auto value = metricOf(row.metrics, name); value.has_value())
       {
         text += std::format("{:.4f}", *value);
       }
@@ -793,7 +796,7 @@ BenchRow savedRow(const std::vector<std::string>& fields,
   for (std::size_t index = static_cast<std::size_t>(toleranceColumn) + 1;
        index < header.size() && index < fields.size(); ++index)
   {
-    if (const auto value = toFloat(fields[index]))
+    if (const auto value = toFloat(fields[index]); value.has_value())
     {
       row.metrics.push_back(
           {.name = header[index], .value = static_cast<double>(*value)});
@@ -859,7 +862,7 @@ std::optional<BenchResults> BenchResults::load(
   }
   BenchResults results;
   results.label = path.stem().string();
-  std::map<std::string, std::size_t> testIndex;
+  std::map<std::string, std::size_t, std::less<>> testIndex;
   while (std::getline(file, line))
   {
     if (line.empty() || line == "\r")
@@ -871,7 +874,7 @@ std::optional<BenchResults> BenchResults::load(
     auto found = testIndex.find(id);
     if (found == testIndex.end())
     {
-      found = testIndex.emplace(id, results.tests.size()).first;
+      found = testIndex.try_emplace(id, results.tests.size()).first;
       results.tests.push_back(savedTest(fields, columns));
     }
     BenchRow row = savedRow(fields, columns, found->second);
@@ -964,8 +967,8 @@ std::vector<float> skillPriority(std::vector<float> order)
 struct WorkerDrills
 {
   std::vector<std::unique_ptr<Drill>> drills = makeDrills();
-  std::map<std::string, Drill*> byName;
-  std::map<Drill*, std::map<std::string, float>> defaults;
+  std::map<std::string, Drill*, std::less<>> byName;
+  std::map<Drill*, std::map<std::string, float, std::less<>>> defaults;
 
   WorkerDrills()
   {
@@ -994,7 +997,7 @@ void runBenchRow(BenchRow& row, const BenchTest& test, WorkerDrills& set,
     return;
   }
   Drill& drill = *found->second;
-  std::map<std::string, float> values = set.defaults[&drill];
+  std::map<std::string, float, std::less<>> values = set.defaults[&drill];
   for (const auto& [name, value] : test.settings)
   {
     values[name] = value;
@@ -1012,6 +1015,7 @@ void runBenchRow(BenchRow& row, const BenchTest& test, WorkerDrills& set,
     DrillRun run(drill, config, false, prepare);
     while (run.step())
     {
+      // Each step advances the run; nothing else to do until it ends.
     }
   }
   row.metrics = drill.metrics();
@@ -1199,12 +1203,12 @@ std::vector<float> benchSkills(const std::string& value)
 {
   std::vector<float> skills;
   const std::vector<std::string> parts = splitText(value, ',', false);
-  if (parts.size() == 1 && value.find(':') != std::string::npos)
+  if (parts.size() == 1 && value.contains(':'))
   {
     std::vector<float> range;
     for (const std::string& part : splitText(value, ':', true))
     {
-      if (const auto number = toFloat(part))
+      if (const auto number = toFloat(part); number.has_value())
       {
         range.push_back(*number);
       }
@@ -1218,7 +1222,7 @@ std::vector<float> benchSkills(const std::string& value)
   }
   for (const std::string& part : parts)
   {
-    if (const auto number = toFloat(part))
+    if (const auto number = toFloat(part); number.has_value())
     {
       skills.push_back(*number);
     }
@@ -1227,7 +1231,7 @@ std::vector<float> benchSkills(const std::string& value)
 }
 
 /** The options that only set the spec. */
-bool readBenchSpecOption(const std::string& argument, BenchSpec& spec,
+bool readBenchSpecOption(std::string_view argument, BenchSpec& spec,
                          const std::string& value)
 {
   if (argument == "--repeats")
@@ -1402,9 +1406,9 @@ int runBenchCommand(const StatsConfig& config,
                            runner.runsDone());
   printBenchRates(results);
 
-  const std::filesystem::path path =
-      command.csvPath ? *command.csvPath : benchResultsPath();
-  if (results.save(path))
+  if (const std::filesystem::path path =
+          command.csvPath ? *command.csvPath : benchResultsPath();
+      results.save(path))
   {
     std::cout << "\nSaved " << path.string() << '\n';
   }

@@ -194,8 +194,10 @@ TEST(MatchdaySelectionTest, AssistantPreservesRegularsAndAutoPickSelectsBestXI)
   bool checkedLeague = false;
   bool checkedCup = false;
   bool checkedReload = false;
-  for (int day = 0; day < 110 && !(checkedLeague && checkedCup); ++day)
+  int day = 0;
+  while (day < 110 && !(checkedLeague && checkedCup))
   {
+    ++day;
     // The assistant may replace unavailable players, but cannot override a
     // healthy manager-selected regular simply to improve the overall rating.
     const Lineup& previous = controller.getManagedTeam()->get().getLineup();

@@ -179,10 +179,145 @@ const PlayerMatchStats* statsOf(const MatchEngine& engine, PlayerID id)
   return engine.findPlayerStats(id);
 }
 
-bool homeHasBall(const MatchEngine& engine)
+/** Where the left back is sent with the given duty. */
+float leftBackTargetX(const Squad& homeSquad, const Squad& awaySquad,
+                      const StatsConfig& config, const MatchScenario& scenario,
+                      RoleDuty duty)
 {
-  const Player* carrier = engine.getBall().possessionState().possessedBy;
-  return (carrier != nullptr) && carrier->getTeamId() == 1;
+  const Strategy home =
+      withSlots({{LEFT_BACK,
+                  {.anchor = {},
+                   .role = TacticalRole::Standard,
+                   .duty = duty,
+                   .possessionOffset = {.x = 0.0F, .y = 0.0F}}}});
+  MatchEngine engine(homeSquad.lineup, awaySquad.lineup, home, Strategy{},
+                     config, 101);
+  engine.setControlledPlayer(scenario.carrierId);
+  engine.advance(0.1F);
+  EXPECT_TRUE(engine.applyScenario(scenario));
+  engine.advance(0.1F);
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if (player.player->getId() == playerId(1, LEFT_BACK))
+    {
+      return PITCH.fractionX(player.tacticalTarget);
+    }
+  }
+  ADD_FAILURE() << "Full-back missing from scenario";
+  return 0.0F;
+}
+
+/** Where the left back is sent, with or without a shifted slot and ball. */
+float leftBackTargetY(const Squad& homeSquad, const Squad& awaySquad,
+                      const StatsConfig& config, bool shifted, bool withBall)
+{
+  const Strategy home = withSlots(
+      {{LEFT_BACK,
+        {.anchor = {},
+         .role = TacticalRole::Standard,
+         .duty = RoleDuty::Support,
+         .possessionOffset = shifted ? Vector2F{.x = 0.0F, .y = 0.18F}
+                                     : Vector2F{.x = 0.0F, .y = 0.0F}}}});
+  MatchEngine engine(homeSquad.lineup, awaySquad.lineup, home, Strategy{},
+                     config, SEEDS[0]);
+  MatchScenario scenario;
+  scenario.carrierId = playerId(withBall ? 1 : 2, LEFT_CENTRAL_MIDFIELDER);
+  scenario.ballPosition = PITCH.at(POSITIONS[LEFT_CENTRAL_MIDFIELDER].x,
+                                   POSITIONS[LEFT_CENTRAL_MIDFIELDER].y);
+  for (size_t index = 0; index < POSITIONS.size(); ++index)
+  {
+    scenario.players.push_back(
+        {.playerId = playerId(1, index),
+         .position = PITCH.at(POSITIONS[index].x, POSITIONS[index].y),
+         .makingRun = false});
+    scenario.players.push_back({.playerId = playerId(2, index),
+                                .position = PITCH.at(1.0F - POSITIONS[index].x,
+                                                     1.0F - POSITIONS[index].y),
+                                .makingRun = false});
+  }
+  engine.setControlledPlayer(scenario.carrierId);
+  engine.advance(0.1F);
+  EXPECT_TRUE(engine.applyScenario(scenario));
+  engine.advance(0.1F);
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if (player.player->getId() == playerId(1, LEFT_BACK))
+    {
+      return PITCH.fractionY(player.tacticalTarget);
+    }
+  }
+  ADD_FAILURE() << "Full-back missing from scenario";
+  return 0.0F;
+}
+
+/** Adds the two strikers' pressures once the match is over. */
+void addStrikerPressures(const MatchEngine& engine, int& pressures)
+{
+  if (engine.getState() != MatchState::FULL_TIME)
+  {
+    return;
+  }
+  for (const std::size_t index : {FIRST_STRIKER, FIRST_STRIKER + 1})
+  {
+    if (const PlayerMatchStats* stats = statsOf(engine, playerId(1, index)))
+    {
+      pressures += stats->pressures;
+    }
+  }
+}
+
+/** Pressures of both strikers over the sample matches with @p role. */
+int strikerPressures(TacticalRole role)
+{
+  const Strategy home = withSlots({{FIRST_STRIKER,
+                                    {.anchor = {},
+                                     .role = role,
+                                     .duty = RoleDuty::Support,
+                                     .possessionOffset = {}}},
+                                   {FIRST_STRIKER + 1,
+                                    {.anchor = {},
+                                     .role = role,
+                                     .duty = RoleDuty::Support,
+                                     .possessionOffset = {}}}});
+  int pressures = 0;
+  for (const std::uint32_t seed : SEEDS)
+  {
+    playMatch(home, Strategy{}, seed, [&pressures](const MatchEngine& engine)
+              { addStrikerPressures(engine, pressures); });
+  }
+  return pressures;
+}
+
+/** Touches of @p target over many matches, tightly marked or left free. */
+int touchesOf(PlayerID target, std::uint32_t samples, bool marked)
+{
+  Strategy home;
+  if (marked)
+  {
+    home.setOppositionOrders(
+        {{.player = target, .instruction = OppositionInstruction::TightMark}});
+  }
+  int total = 0;
+  // Marking changes subsequent passes, shots and possession, so paired
+  // full matches diverge even with the same seed. Use a representative
+  // sample, including the original four seeds, to measure touch reduction
+  // rather than the score and possession noise of a handful of games.
+  for (std::uint32_t sample = 1; sample <= samples; ++sample)
+  {
+    playMatch(home, Strategy{}, sample * SEEDS.front(),
+              [&total, target](const MatchEngine& engine)
+              {
+                if (engine.getState() != MatchState::FULL_TIME)
+                {
+                  return;
+                }
+                if (const PlayerMatchStats* stats = statsOf(engine, target))
+                {
+                  total += stats->touches;
+                }
+              });
+  }
+  return total;
 }
 }  // namespace
 
@@ -341,34 +476,12 @@ TEST(TacticsTest, AttackingFullBackPlaysHigherThanDefendingOne)
                                                      1.0F - POSITIONS[index].y),
                                 .makingRun = false});
   }
-  const auto targetX = [&](RoleDuty duty)
-  {
-    const Strategy home =
-        withSlots({{LEFT_BACK,
-                    {.anchor = {},
-                     .role = TacticalRole::Standard,
-                     .duty = duty,
-                     .possessionOffset = {.x = 0.0F, .y = 0.0F}}}});
-    MatchEngine engine(homeSquad->lineup, awaySquad->lineup, home, Strategy{},
-                       config, 101);
-    engine.setControlledPlayer(scenario.carrierId);
-    engine.advance(0.1F);
-    EXPECT_TRUE(engine.applyScenario(scenario));
-    engine.advance(0.1F);
-    for (const MatchPlayer& player : engine.getPlayers())
-    {
-      if (player.player->getId() == playerId(1, LEFT_BACK))
-      {
-        return PITCH.fractionX(player.tacticalTarget);
-      }
-    }
-    ADD_FAILURE() << "Full-back missing from scenario";
-    return 0.0F;
-  };
   // Compare duties in the same possession, rather than two whole matches
   // whose shots, turnovers and possession samples diverge with the duty.
-  const float attacking = targetX(RoleDuty::Attack);
-  const float defending = targetX(RoleDuty::Defend);
+  const float attacking = leftBackTargetX(*homeSquad, *awaySquad, config,
+                                          scenario, RoleDuty::Attack);
+  const float defending = leftBackTargetX(*homeSquad, *awaySquad, config,
+                                          scenario, RoleDuty::Defend);
   EXPECT_GT(attacking, defending + 0.04F);
 }
 
@@ -379,46 +492,10 @@ TEST(TacticsTest, InPossessionShapeMovesTheSlotWithTheBallOnly)
   const StatsConfig config = createStatsConfig();
   const auto homeSquad = makeSquad(1);
   const auto awaySquad = makeSquad(2);
-  const auto targetY = [&](bool shifted, bool withBall)
+  const auto targetY =
+      [&homeSquad, &awaySquad, &config](bool shifted, bool withBall)
   {
-    const Strategy home = withSlots(
-        {{LEFT_BACK,
-          {.anchor = {},
-           .role = TacticalRole::Standard,
-           .duty = RoleDuty::Support,
-           .possessionOffset = shifted ? Vector2F{.x = 0.0F, .y = 0.18F}
-                                       : Vector2F{.x = 0.0F, .y = 0.0F}}}});
-    MatchEngine engine(homeSquad->lineup, awaySquad->lineup, home, Strategy{},
-                       config, SEEDS[0]);
-    MatchScenario scenario;
-    scenario.carrierId = playerId(withBall ? 1 : 2, LEFT_CENTRAL_MIDFIELDER);
-    scenario.ballPosition = PITCH.at(POSITIONS[LEFT_CENTRAL_MIDFIELDER].x,
-                                     POSITIONS[LEFT_CENTRAL_MIDFIELDER].y);
-    for (size_t index = 0; index < POSITIONS.size(); ++index)
-    {
-      scenario.players.push_back(
-          {.playerId = playerId(1, index),
-           .position = PITCH.at(POSITIONS[index].x, POSITIONS[index].y),
-           .makingRun = false});
-      scenario.players.push_back(
-          {.playerId = playerId(2, index),
-           .position =
-               PITCH.at(1.0F - POSITIONS[index].x, 1.0F - POSITIONS[index].y),
-           .makingRun = false});
-    }
-    engine.setControlledPlayer(scenario.carrierId);
-    engine.advance(0.1F);
-    EXPECT_TRUE(engine.applyScenario(scenario));
-    engine.advance(0.1F);
-    for (const MatchPlayer& player : engine.getPlayers())
-    {
-      if (player.player->getId() == playerId(1, LEFT_BACK))
-      {
-        return PITCH.fractionY(player.tacticalTarget);
-      }
-    }
-    ADD_FAILURE() << "Full-back missing from scenario";
-    return 0.0F;
+    return leftBackTargetY(*homeSquad, *awaySquad, config, shifted, withBall);
   };
   // Comparing whole-match positions also measures different possessions,
   // turnovers and opponent responses. Hold those fixed to test the shape.
@@ -441,41 +518,6 @@ TEST(TacticsTest, InPossessionShapeMovesTheSlotWithTheBallOnly)
 
 TEST(TacticsTest, PressingForwardsPressMore)
 {
-  const auto strikerPressures = [](TacticalRole role)
-  {
-    const Strategy home = withSlots({{FIRST_STRIKER,
-                                      {.anchor = {},
-                                       .role = role,
-                                       .duty = RoleDuty::Support,
-                                       .possessionOffset = {}}},
-                                     {FIRST_STRIKER + 1,
-                                      {.anchor = {},
-                                       .role = role,
-                                       .duty = RoleDuty::Support,
-                                       .possessionOffset = {}}}});
-    int pressures = 0;
-    for (const std::uint32_t seed : SEEDS)
-    {
-      playMatch(
-          home, Strategy{}, seed,
-          [&pressures](const MatchEngine& engine)
-          {
-            if (engine.getState() != MatchState::FULL_TIME)
-            {
-              return;
-            }
-            for (const std::size_t index : {FIRST_STRIKER, FIRST_STRIKER + 1})
-            {
-              if (const PlayerMatchStats* stats =
-                      statsOf(engine, playerId(1, index)))
-              {
-                pressures += stats->pressures;
-              }
-            }
-          });
-    }
-    return pressures;
-  };
   const int standard = strikerPressures(TacticalRole::Standard);
   const int pressing = strikerPressures(TacticalRole::PressingForward);
   EXPECT_GT(standard, 0);
@@ -487,39 +529,8 @@ TEST(TacticsTest, TightlyMarkedPlayerGetsFewerTouches)
 {
   constexpr std::uint32_t MATCH_SAMPLE_SIZE = 64;
   const PlayerID target = playerId(2, LEFT_CENTRAL_MIDFIELDER);
-  const auto touches = [&](bool marked)
-  {
-    Strategy home;
-    if (marked)
-    {
-      home.setOppositionOrders(
-          {{.player = target,
-            .instruction = OppositionInstruction::TightMark}});
-    }
-    int total = 0;
-    // Marking changes subsequent passes, shots and possession, so paired
-    // full matches diverge even with the same seed. Use a representative
-    // sample, including the original four seeds, to measure touch reduction
-    // rather than the score and possession noise of a handful of games.
-    for (std::uint32_t sample = 1; sample <= MATCH_SAMPLE_SIZE; ++sample)
-    {
-      playMatch(home, Strategy{}, sample * SEEDS.front(),
-                [&total, target](const MatchEngine& engine)
-                {
-                  if (engine.getState() != MatchState::FULL_TIME)
-                  {
-                    return;
-                  }
-                  if (const PlayerMatchStats* stats = statsOf(engine, target))
-                  {
-                    total += stats->touches;
-                  }
-                });
-    }
-    return total;
-  };
-  const int free = touches(false);
-  const int marked = touches(true);
+  const int free = touchesOf(target, MATCH_SAMPLE_SIZE, false);
+  const int marked = touchesOf(target, MATCH_SAMPLE_SIZE, true);
   EXPECT_GT(free, 0);
   EXPECT_LT(marked, free * 0.9) << "marked " << marked << " free " << free;
 }

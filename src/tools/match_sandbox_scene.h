@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "global/types.h"
@@ -128,7 +129,8 @@ class MatchSandboxScene : public GUIScene
   ImFont* setup_medium_font = nullptr;
   std::vector<std::unique_ptr<Drill>> drills = makeDrills();
   int drill_index = 0;
-  std::array<int, static_cast<std::size_t>(DrillCategory::Count)>
+  std::array<int,
+             static_cast<std::size_t>(std::to_underlying(DrillCategory::Count))>
       category_drill_indices{};
 
   // Training: a session for the home club's squad.
@@ -225,5 +227,5 @@ class MatchSandboxScene : public GUIScene
   bool debug_at_kick_off = false;
   MatchTrueView true_view;
   /** The sandbox's sections in the match's side panel. */
-  void renderMatchPanel(MatchEngine& engine, bool& paused);
+  void renderMatchPanel(const MatchEngine& engine, bool& paused);
 };

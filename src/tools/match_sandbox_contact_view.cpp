@@ -333,8 +333,7 @@ void ContactViewScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -349,7 +348,10 @@ void ContactViewScene::onEnter()
   boldFont = font("Manrope-Bold.ttf", HEADER_FONT_SIZE);
 }
 
-void ContactViewScene::update(float /*deltaTime*/) {}
+void ContactViewScene::update(float /*deltaTime*/)
+{
+  // Nothing moves between frames: the view only changes through its controls.
+}
 
 ContactProfile ContactViewScene::chosenProfile() const
 {
@@ -484,9 +486,9 @@ void ContactViewScene::render()
   const ImVec2 available = ImGui::GetContentRegionAvail();
   const bool columns = available.x >= 1000 * scale;
   const float gutter = (BUTTON_GAP * scale) + ImGui::GetStyle().ScrollbarSize;
-  const float panel =
-      columns ? (available.x >= 1400 * scale ? 440.0F : 400.0F) * scale
-              : available.x - gutter;
+  const auto columnWidth = [&]
+  { return (available.x >= 1400 * scale ? 440.0F : 400.0F) * scale; };
+  const float panel = columns ? columnWidth() : available.x - gutter;
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
   if (columns)
   {
@@ -1574,10 +1576,11 @@ void ContactViewScene::renderStretchDistances()
     ImGui::SetNextItemWidth(-1.0F);
     const float low =
         column == 0 ? 0.0F : sandboxTuning().stretch.distances.at(column - 1);
-    const float high = column + 1 == StretchMap::DISTANCES
-                           ? 1.0F
-                           : sandboxTuning().stretch.distances.at(column + 1);
-    if (ImGui::DragFloat("##distance",
+    if (const float high =
+            column + 1 == StretchMap::DISTANCES
+                ? 1.0F
+                : sandboxTuning().stretch.distances.at(column + 1);
+        ImGui::DragFloat("##distance",
                          &sandboxTuning().stretch.distances.at(column),
                          DISTANCE_DRAG_SPEED, low, high, "%.2f",
                          ImGuiSliderFlags_AlwaysClamp))
@@ -1597,10 +1600,10 @@ void ContactViewScene::renderStretchRow(std::size_t row)
   ImGui::SetNextItemWidth(-1.0F);
   const float low =
       row == 0 ? 0.0F : sandboxTuning().stretch.angles.at(row - 1);
-  const float high = row + 1 == StretchMap::ANGLES
-                         ? HALF_TURN_DEGREES
-                         : sandboxTuning().stretch.angles.at(row + 1);
-  if (ImGui::DragFloat("##angle", &sandboxTuning().stretch.angles.at(row),
+  if (const float high = row + 1 == StretchMap::ANGLES
+                             ? HALF_TURN_DEGREES
+                             : sandboxTuning().stretch.angles.at(row + 1);
+      ImGui::DragFloat("##angle", &sandboxTuning().stretch.angles.at(row),
                        ANGLE_DRAG_SPEED, low, high, "%.0f°",
                        ImGuiSliderFlags_AlwaysClamp))
   {

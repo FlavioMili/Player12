@@ -15,6 +15,7 @@
 #include <numbers>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "global/paths.h"
 #include "gui/gui_view.h"
@@ -114,8 +115,7 @@ void TrueViewScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -289,7 +289,8 @@ void TrueViewScene::renderPlayerControls(float width, float scale)
   {
     const char* label;
     int Stats::* value;
-    int min, max;
+    int min;
+    int max;
     const char* tip;
   };
   const std::array<StatField, 7> fields{
@@ -379,33 +380,33 @@ void TrueViewScene::renderPlayerControls(float width, float scale)
 void TrueViewScene::renderPoseControls(float width, float scale)
 {
   namespace Page = SandboxPageUI;
+  using enum Pose;
   Page::beginCard("##true_view_pose", "POSE & PLAYBACK", width, Page::MID,
                   scale, boldFont);
   trueViewField("Pose");
-  int poseIndex = static_cast<int>(pose);
-  if (SandboxPageUI::combo("##pose", &poseIndex, POSE_NAMES.data(),
+  if (auto poseIndex = std::to_underlying(pose);
+      SandboxPageUI::combo("##pose", &poseIndex, POSE_NAMES.data(),
                            static_cast<int>(POSE_NAMES.size())))
   {
     pose = static_cast<Pose>(poseIndex);
     clock = 0;
   }
-  if (pose == Pose::STANDING || pose == Pose::STUMBLING)
+  if (pose == STANDING || pose == STUMBLING)
   {
     ImGui::Checkbox("Moving faster than his thigh allows", &moving);
   }
-  if (pose == Pose::FALLEN || pose == Pose::GETTING_UP)
+  if (pose == FALLEN || pose == GETTING_UP)
   {
     trueViewField("Lying");
     ImGui::SliderFloat("##lying", &lyingOffset, -MAX_LYING_DEGREES,
                        MAX_LYING_DEGREES, "%.0f deg off facing");
     ImGui::Checkbox("Fell on his front", &fellOnFront);
   }
-  if (pose == Pose::FALLEN)
+  if (pose == FALLEN)
   {
     ImGui::Checkbox("Rolling about (big hit)", &rolling);
   }
-  if (pose != Pose::STANDING && pose != Pose::PLANTED &&
-      pose != Pose::STUMBLING)
+  if (pose != STANDING && pose != PLANTED && pose != STUMBLING)
   {
     ImGui::Checkbox("Play", &playing);
     ImGui::SameLine(0, SandboxPageUI::PANEL_GAP * scale);
@@ -427,10 +428,9 @@ void TrueViewScene::renderTechniqueControls(float width, float scale)
   Page::beginCard("##true_view_technique", "TECHNIQUE", width, Page::MID, scale,
                   boldFont);
   trueViewField("Pick out");
-  int techniqueIndex = static_cast<int>(technique);
-  if (SandboxPageUI::combo("##technique", &techniqueIndex,
-                           TrueView::TECHNIQUE_NAMES.data(),
-                           static_cast<int>(TrueView::TECHNIQUE_NAMES.size())))
+  if (auto techniqueIndex = std::to_underlying(technique); SandboxPageUI::combo(
+          "##technique", &techniqueIndex, TrueView::TECHNIQUE_NAMES.data(),
+          static_cast<int>(TrueView::TECHNIQUE_NAMES.size())))
   {
     technique = static_cast<TrueView::Technique>(techniqueIndex);
   }
@@ -496,13 +496,14 @@ void TrueViewScene::renderPanel(float width)
   }
   switch (controlTab)
   {
-    case ControlTab::PLAYER:
+    using enum ControlTab;
+    case PLAYER:
       renderPlayerControls(width, scale);
       break;
-    case ControlTab::POSE:
+    case POSE:
       renderPoseControls(width, scale);
       break;
-    case ControlTab::TECHNIQUE:
+    case TECHNIQUE:
       renderTechniqueControls(width, scale);
       break;
     default:
@@ -714,24 +715,25 @@ TrueViewMoment TrueViewScene::poseMoment(TrueView::Body& body,
   using C = MatchTuning::Collision;
   switch (pose)
   {
-    case Pose::STANDING:
+    using enum Pose;
+    case STANDING:
       return {.caption =
                   moving ? "Standing, moving faster than 1.0 m/s" : "Standing"};
-    case Pose::STANDING_JUMP:
+    case STANDING_JUMP:
       return jumpMoment(body, rises.standing);
-    case Pose::RUNNING_JUMP:
+    case RUNNING_JUMP:
       return jumpMoment(body, rises.running);
-    case Pose::FALLEN:
+    case FALLEN:
       return fallenMoment(body);
-    case Pose::GETTING_UP:
+    case GETTING_UP:
       return gettingUpMoment(body);
-    case Pose::STUMBLING:
+    case STUMBLING:
       return {.caption = std::format(
                   "Stumbling ({:.1f}-{:.1f} s): no drive or steering, "
                   "recovery steps brake at {:.0f}%",
                   C::STUMBLE_SHORTEST_SECONDS, C::STUMBLE_LONGEST_SECONDS,
                   C::STUMBLE_BRAKING_SHARE * 100.0F)};
-    case Pose::PLANTED:
+    case PLANTED:
       return {.caption = std::format(
                   "Planted after a thigh touch: no acceleration for {:.1f} s",
                   B::THIGH_PLANTED_SECONDS)};
@@ -743,6 +745,7 @@ TrueViewMoment TrueViewScene::poseMoment(TrueView::Body& body,
  * caller). */
 TrueView::Body TrueViewScene::statsBody() const
 {
+  using enum Pose;
   TrueView::Body body;
   body.facing = radians(stats.facing);
   body.rightFooted = stats.rightFooted;
@@ -751,9 +754,8 @@ TrueView::Body TrueViewScene::statsBody() const
   body.physicality = rating(stats.physicality);
   // His thigh only nearly stopped: off moving, and on a running jump's
   // run-up (at least a jog).
-  body.thighOff =
-      (moving && (pose == Pose::STANDING || pose == Pose::STUMBLING)) ||
-      pose == Pose::RUNNING_JUMP;
+  body.thighOff = (moving && (pose == STANDING || pose == STUMBLING)) ||
+                  pose == RUNNING_JUMP;
   return body;
 }
 
@@ -780,7 +782,7 @@ void TrueViewScene::renderCanvas(ImVec2 size)
   const float height = static_cast<float>(stats.heightCentimetres) / 100.0F;
   const DerivedRecipe& jumpRecipe =
       DEFAULT_DERIVED_RECIPES[static_cast<std::size_t>(
-          DerivedStat::JUMPING_REACH)];
+          std::to_underlying(DerivedStat::JUMPING_REACH))];
   const float jumpRating =
       std::clamp(derivedRatingOnHeight(DerivedStat::JUMPING_REACH, jumpRecipe,
                                        rating(stats.jump), height),

@@ -40,7 +40,6 @@ class SetUpStandIn final
 {
  public:
   SetUpStandIn(std::optional<BrainId> brain, std::optional<BodyId> body)
-      : brains(sandboxBrains()), bodies(sandboxBodies())
   {
     if (brain)
     {
@@ -62,8 +61,8 @@ class SetUpStandIn final
   SetUpStandIn& operator=(SetUpStandIn&&) = delete;
 
  private:
-  std::array<BrainId, 2> brains;
-  std::array<BodyId, 2> bodies;
+  std::array<BrainId, 2> brains = sandboxBrains();
+  std::array<BodyId, 2> bodies = sandboxBodies();
 };
 
 /** A zone's pitch placed on the ground: what its players are carried on and
@@ -220,9 +219,42 @@ SessionPlan smallSidedRotation()
 
 const std::vector<SessionPlan>& sessionPlans()
 {
-  static const std::vector<SessionPlan> plans{smallSidedRotation()};
+  static const std::vector plans{smallSidedRotation()};
   return plans;
 }
+
+namespace
+{
+/** Sets the drill's parameters the zone has a value for. */
+void applyZoneSettings(Drill& drill, const SessionZone& zone)
+{
+  for (const DrillParameter& parameter : drill.parameters())
+  {
+    if (parameter.value != nullptr)
+    {
+      if (const auto found = zone.settings.find(parameter.name);
+          found != zone.settings.end())
+      {
+        *parameter.value = found->second;
+      }
+    }
+  }
+}
+
+/** Whether `box` comes closer than `gap` to any footprint already placed. */
+bool isTooClose(const ZoneFootprint& box,
+                const std::vector<ZoneFootprint>& placed, float gap)
+{
+  return std::ranges::any_of(placed,
+                             [&](const ZoneFootprint& other)
+                             {
+                               return box.minX < other.maxX + gap &&
+                                      other.minX < box.maxX + gap &&
+                                      box.minY < other.maxY + gap &&
+                                      other.minY < box.maxY + gap;
+                             });
+}
+}  // namespace
 
 std::unique_ptr<Drill> makeSessionDrill(const SessionZone& zone)
 {
@@ -232,17 +264,7 @@ std::unique_ptr<Drill> makeSessionDrill(const SessionZone& zone)
     {
       continue;
     }
-    for (const DrillParameter& parameter : drill->parameters())
-    {
-      if (parameter.value != nullptr)
-      {
-        if (const auto found = zone.settings.find(parameter.name);
-            found != zone.settings.end())
-        {
-          *parameter.value = found->second;
-        }
-      }
-    }
+    applyZoneSettings(*drill, zone);
     return std::move(drill);
   }
   return nullptr;
@@ -290,16 +312,10 @@ std::optional<std::string> checkSessionPlan(const SessionPlan& plan)
       {
         return std::format("{} ({}): off the ground", zone.name, exercise.name);
       }
-      for (const ZoneFootprint& other : placed)
+      if (isTooClose(box, placed, INTER_ZONE_GAP))
       {
-        if (box.minX < other.maxX + INTER_ZONE_GAP &&
-            other.minX < box.maxX + INTER_ZONE_GAP &&
-            box.minY < other.maxY + INTER_ZONE_GAP &&
-            other.minY < box.maxY + INTER_ZONE_GAP)
-        {
-          return std::format("{} ({}): too close to another zone", zone.name,
-                             exercise.name);
-        }
+        return std::format("{} ({}): too close to another zone", zone.name,
+                           exercise.name);
       }
       placed.push_back(box);
     }
@@ -503,13 +519,12 @@ void SessionRun::finishExercise()
     for (const std::size_t index : zone.plan->players)
     {
       const PlayerID id = players[index]->getId();
-      if (std::ranges::find(resting, index) == resting.end())
+      const bool isResting = std::ranges::find(resting, index) != resting.end();
+      if (const auto now =
+              isResting ? std::nullopt : zone.run->engine().carriedPlayer(id))
       {
-        if (const auto now = zone.run->engine().carriedPlayer(id))
-        {
-          carried[id] =
-              toGround(zonePlacement(*zone.plan, zone.run->engine()), *now);
-        }
+        carried[id] =
+            toGround(zonePlacement(*zone.plan, zone.run->engine()), *now);
       }
       if (const auto saved = carried.find(id); saved != carried.end())
       {
@@ -670,7 +685,7 @@ void SessionRun::beginChange(std::size_t next)
         continue;
       }
       const Mover mover = nextPlace(index, changingRoomPlace(benchSpot));
-      if (!mover.toZone)
+      if (!mover.toZone.has_value())
       {
         ++benchSpot;
       }
@@ -769,7 +784,7 @@ void SessionRun::finishChange()
     {
       ++arrived;
     }
-    if (!mover.toZone)
+    if (!mover.toZone.has_value())
     {
       continue;
     }
@@ -818,14 +833,13 @@ bool SessionRun::step(const DrillRun::CoachWhistle& coachWhistle)
     bool allThere = true;
     for (const Mover& mover : movers)
     {
-      if (const auto state = regroup->engine().carriedPlayer(
-              players[mover.squadIndex]->getId()))
+      const auto state =
+          regroup->engine().carriedPlayer(players[mover.squadIndex]->getId());
+      if (state &&
+          std::hypot(state->position.x - mover.target.x,
+                     state->position.y - mover.target.y) > ARRIVED_METRES)
       {
-        if (std::hypot(state->position.x - mover.target.x,
-                       state->position.y - mover.target.y) > ARRIVED_METRES)
-        {
-          allThere = false;
-        }
+        allThere = false;
       }
     }
     if (allThere || elapsed - changeStart >= CHANGE_LIMIT_SECONDS)
@@ -995,6 +1009,34 @@ void fillSessionRenderSnapshot(const SessionRun& run,
   }
 }
 
+namespace
+{
+/** Runs one step; the largest change of speed among the players carried in
+ * `states`. */
+float speedChange(DrillRun& run,
+                  const std::vector<MatchEngine::CarriedPlayer>& states)
+{
+  std::vector<float> before;
+  before.reserve(states.size());
+  for (const MatchEngine::CarriedPlayer& state : states)
+  {
+    before.push_back(std::hypot(state.velocity.x, state.velocity.y));
+  }
+  run.step();
+  float worst = 0.0F;
+  for (std::size_t index = 0; index < states.size(); ++index)
+  {
+    if (const auto now = run.engine().carriedPlayer(states[index].id))
+    {
+      worst = std::max(worst,
+                       std::abs(std::hypot(now->velocity.x, now->velocity.y) -
+                                before[index]));
+    }
+  }
+  return worst;
+}
+}  // namespace
+
 std::vector<std::string> runCarryCheck(const StatsConfig& config)
 {
   constexpr float DRILL_RUNG = 3.0F;
@@ -1028,7 +1070,7 @@ std::vector<std::string> runCarryCheck(const StatsConfig& config)
   first->seed = ORIGINAL_SEED;
   second->seed = CARRIED_SEED;
   DrillRun original(*first, config, false, {}, picks);
-  constexpr double STEP =
+  constexpr auto STEP =
       static_cast<double>(MatchTuning::Timing::FIXED_STEP_SECONDS);
   constexpr double CARRY_CHECK_SECONDS = 30.0;
   for (std::size_t tick = 0;
@@ -1066,36 +1108,16 @@ std::vector<std::string> runCarryCheck(const StatsConfig& config)
     }
   }
   // One step on in each: the change of speed, carried against the original.
-  const auto speedChange = [&](DrillRun& run)
-  {
-    std::vector<float> before;
-    before.reserve(states.size());
-    for (const MatchEngine::CarriedPlayer& state : states)
-    {
-      before.push_back(std::hypot(state.velocity.x, state.velocity.y));
-    }
-    run.step();
-    float worst = 0.0F;
-    for (std::size_t index = 0; index < states.size(); ++index)
-    {
-      if (const auto now = run.engine().carriedPlayer(states[index].id))
-      {
-        worst = std::max(worst,
-                         std::abs(std::hypot(now->velocity.x, now->velocity.y) -
-                                  before[index]));
-      }
-    }
-    return worst;
-  };
-  const float originalChange = speedChange(original);
-  const float carriedChange = speedChange(carried);
+  const float originalChange = speedChange(original, states);
+  const float carriedChange = speedChange(carried, states);
   // The changing room: one player off at once; the game plays on without
   // him.
   const PlayerID resting = picks.front()->getId();
   const bool takenOff = carried.engine().takeOffForDrill(resting);
   int stepsAfter = 0;
-  for (; stepsAfter < STEPS_AFTER_TAKE_OFF && carried.step(); ++stepsAfter)
+  while (stepsAfter < STEPS_AFTER_TAKE_OFF && carried.step())
   {
+    ++stepsAfter;
   }
   const bool stillOff = !carried.engine().carriedPlayer(resting).has_value();
   return {

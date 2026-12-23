@@ -61,13 +61,15 @@ void runToFullTime(Engine& engine, std::uint32_t seed, bool background)
   }
   else
   {
-    for (int step = 0; engine.getState() != MatchState::FULL_TIME; ++step)
+    int step = 0;
+    while (engine.getState() != MatchState::FULL_TIME)
     {
       if (step >= MAX_HEADLESS_UPDATES)
       {
         throw SimulationError(seed, "match did not reach full time");
       }
       engine.update(HEADLESS_STEP_SECONDS);
+      ++step;
     }
   }
   if (engine.getState() != MatchState::FULL_TIME)
@@ -124,15 +126,15 @@ void accumulateGameStates(MatchSample& sample,
     const int diff = score[team] - score[1 - team];
     if (diff == 1)
     {
-      return LEAD_BY_ONE;
+      return std::to_underlying(GameStateIndex::LEAD_BY_ONE);
     }
     if (diff == 0)
     {
-      return LEVEL;
+      return std::to_underlying(GameStateIndex::LEVEL);
     }
     if (diff == -1)
     {
-      return TRAIL_BY_ONE;
+      return std::to_underlying(GameStateIndex::TRAIL_BY_ONE);
     }
     return -1;
   };
@@ -140,13 +142,13 @@ void accumulateGameStates(MatchSample& sample,
   {
     if (sentOff[team] > sentOff[1 - team])
     {
-      return MAN_DOWN;
+      return std::to_underlying(StrengthIndex::MAN_DOWN);
     }
     if (sentOff[team] < sentOff[1 - team])
     {
-      return MAN_UP;
+      return std::to_underlying(StrengthIndex::MAN_UP);
     }
-    return EVEN;
+    return std::to_underlying(StrengthIndex::EVEN);
   };
   const auto addMinutes = [&](double until)
   {
@@ -184,64 +186,18 @@ void accumulateGameStates(MatchSample& sample,
   addMinutes(length);
 }
 
-void extractEngine(MatchSample& sample, const MatchEngine& engine)
+void countRestarts(MatchSample& sample, const MatchEngine& engine)
 {
-  const MatchStats& stats = engine.getStats();
-  sample.detailed = true;
-  sample.abandoned = engine.isAbandoned();
-  sample.goals = {engine.getHomeScore(), engine.getAwayScore()};
-  sample.shots = {stats.homeShots, stats.awayShots};
-  sample.on_target = {stats.homeOnTarget, stats.awayOnTarget};
-  sample.passes_attempted = {stats.homePassesAttempted,
-                             stats.awayPassesAttempted};
-  sample.passes_completed = {stats.homePassesCompleted,
-                             stats.awayPassesCompleted};
-  sample.fouls = {stats.homeFouls, stats.awayFouls};
-  sample.xg = {static_cast<double>(stats.homeShotXG),
-               static_cast<double>(stats.awayShotXG)};
-  sample.home_possession = stats.homePossession;
-  sample.corners = stats.homeCorners + stats.awayCorners;
   for (const MatchEvent& event : engine.getEvents())
   {
     sample.throw_ins += event.type == MatchEventType::THROW_IN ? 1 : 0;
     sample.goal_kicks += event.type == MatchEventType::GOAL_KICK ? 1 : 0;
     sample.free_kicks += event.type == MatchEventType::FREE_KICK ? 1 : 0;
   }
-  sample.event_log_full =
-      engine.getEvents().size() >= MatchTuning::Timing::MAX_EVENTS;
-  sample.yellows = stats.homeYellowCards + stats.awayYellowCards;
-  sample.reds = stats.homeRedCards + stats.awayRedCards;
-  sample.offsides = stats.homeOffsides + stats.awayOffsides;
-  sample.inside_box = stats.homeShotsInsideBox + stats.awayShotsInsideBox;
-  sample.headed_goals = stats.homeHeadedGoals + stats.awayHeadedGoals;
-  sample.set_piece_goals = stats.homeSetPieceGoals + stats.awaySetPieceGoals;
-  sample.penalty_goals = stats.homePenaltyGoals + stats.awayPenaltyGoals;
-  sample.penalties = stats.homePenalties + stats.awayPenalties;
-  sample.substitutions = stats.homeSubstitutions + stats.awaySubstitutions;
-  sample.injuries = stats.homeInjuries + stats.awayInjuries;
-  sample.take_ons = {stats.homeTakeOns, stats.awayTakeOns};
-  sample.take_ons_won = {stats.homeTakeOnsWon, stats.awayTakeOnsWon};
-  // The duel roll's attempts: free-ball and contest tackles have no roll.
-  sample.tackle_duels = {stats.homeTackleAttempts - stats.homeFreeBallTackles -
-                             stats.homeContestTackles,
-                         stats.awayTackleAttempts - stats.awayFreeBallTackles -
-                             stats.awayContestTackles};
-  sample.contest_tackles = stats.homeContestTackles + stats.awayContestTackles;
-  sample.contest_tackles_won =
-      stats.homeContestTacklesWon + stats.awayContestTacklesWon;
-  sample.carrier_air_swings =
-      stats.homeCarrierAirSwings + stats.awayCarrierAirSwings;
-  sample.tackler_air_swings =
-      stats.homeTacklerAirSwings + stats.awayTacklerAirSwings;
-  sample.commit_misses = stats.homeCommitMisses + stats.awayCommitMisses;
-  sample.blocks = stats.homeBlocks + stats.awayBlocks;
-  sample.blocks_committed = stats.blocksCommitted;
-  sample.blocks_popped = stats.blocksPoppedUp;
-  sample.touches_shielded = stats.touchesShielded;
-  sample.step_in_moves = stats.stepInMoves;
-  sample.passes_loose_off_target = stats.passesLooseOffTarget;
-  sample.passes_loose_ran_past = stats.passesLooseRanPast;
-  sample.tackle_touches = stats.tackleTouches;
+}
+
+void extractBodyHits(MatchSample& sample, const MatchStats& stats)
+{
   for (const int count : stats.shotBlocksByPart)
   {
     sample.shot_body_blocks += count;
@@ -268,9 +224,10 @@ void extractEngine(MatchSample& sample, const MatchEngine& engine)
     sample.keeper_body_hits += count;
   }
   sample.keeper_body_still_on_goal = stats.keeperBodyStillOnGoal;
-  sample.keeper_hand_hits =
-      stats.keeperBodyHitsByPart[static_cast<std::size_t>(ShotBodyPart::HAND)] +
-      stats.keeperBodyHitsByPart[static_cast<std::size_t>(ShotBodyPart::ARM)];
+  sample.keeper_hand_hits = stats.keeperBodyHitsByPart[static_cast<std::size_t>(
+                                std::to_underlying(ShotBodyPart::HAND))] +
+                            stats.keeperBodyHitsByPart[static_cast<std::size_t>(
+                                std::to_underlying(ShotBodyPart::ARM))];
   sample.keeper_hands_went = stats.keeperHandsWent;
   sample.keeper_hands_together = stats.keeperHandsTogether;
   sample.keeper_hands_late = stats.keeperHandsLate;
@@ -307,11 +264,283 @@ void extractEngine(MatchSample& sample, const MatchEngine& engine)
       sample.ball_leg_hits += stats.ballBodyHitsByPart[part];
     }
   }
-  sample.ball_head_hits =
-      stats.ballBodyHitsByPart[static_cast<std::size_t>(ShotBodyPart::HEAD)];
+  sample.ball_head_hits = stats.ballBodyHitsByPart[static_cast<std::size_t>(
+      std::to_underlying(ShotBodyPart::HEAD))];
   sample.ball_reaction_blocks = stats.ballReactionBlocks;
   sample.passes_blocked = stats.passesBlocked;
   sample.ball_deflections = stats.ballDeflections;
+}
+
+void extractTimeline(MatchSample& sample, const MatchEngine& engine)
+{
+  using enum MatchEventType;
+  // Clock of the second half restarts at 45; convert to elapsed minutes.
+  const double secondHalf = std::max(
+      0.0, static_cast<double>(engine.getMatchTimeMinutes()) - HALF_MINUTES);
+  const double firstHalf = std::max(0.0, sample.match_length - secondHalf);
+  std::vector<ScoringEvent> timeline;
+  for (const MatchEvent& event : engine.getEvents())
+  {
+    const auto minute = static_cast<double>(event.timeMinute);
+    const double elapsed =
+        event.period <= 1 ? minute : firstHalf + (minute - HALF_MINUTES);
+    const bool goal = event.type == GOAL;
+    const bool ownGoal = event.type == OWN_GOAL;
+    if (event.type == SHOT_BLOCKED && event.detail != MatchEventDetail::WALL)
+    {
+      ++sample.shots_blocked;
+    }
+    if (goal || ownGoal)
+    {
+      if (ownGoal)
+      {
+        ++sample.own_goals;
+      }
+      if (event.period >= 2 && minute >= REGULATION_MINUTES)
+      {
+        ++sample.late_goals;
+      }
+      ++sample.goal_bins[goalBin(event.period, minute)];
+      // An own goal counts for the side of the other team.
+      const bool home = ownGoal ? !event.isHomeTeam : event.isHomeTeam;
+      timeline.push_back({.time = elapsed, .goal = true, .home = home});
+    }
+    else if ((event.type == RED_CARD || event.type == SECOND_YELLOW) &&
+             event.hasTeam)
+    {
+      timeline.push_back(
+          {.time = elapsed, .goal = false, .home = event.isHomeTeam});
+    }
+  }
+  std::ranges::stable_sort(timeline, {}, &ScoringEvent::time);
+  accumulateGameStates(sample, timeline, sample.match_length);
+  sample.first_half_minutes = firstHalf;
+  sample.second_half_minutes = secondHalf;
+}
+
+/** Where the player's busiest five minutes fell, and what followed. */
+void extractPeakWindow(MatchSample& sample, const PlayerMatchStats& entry)
+{
+  const auto& windows = entry.runningByFive;
+  constexpr std::size_t PER_HALF = PlayerMatchStats::FIVE_MINUTE_WINDOWS / 2;
+  double windowSum = 0.0;
+  for (const float metres : windows)
+  {
+    windowSum += static_cast<double>(metres);
+  }
+  const auto peak = static_cast<std::size_t>(std::ranges::max_element(windows) -
+                                             windows.begin());
+  if (windowSum > 0.0 && peak % PER_HALF != PER_HALF - 1)
+  {
+    const double mean = windowSum / static_cast<double>(windows.size());
+    sample.peak_next_change_sum +=
+        static_cast<double>(windows[peak + 1]) / mean - 1.0;
+    ++sample.peak_next_players;
+  }
+}
+
+/** Running figures of an outfield player who played the whole match. */
+void extractFullMatch(MatchSample& sample, const PlayerMatchStats& entry)
+{
+  ++sample.full_match_players;
+  sample.full_match_distance += static_cast<double>(entry.distanceMetres);
+  sample.second_half_distance +=
+      static_cast<double>(entry.secondHalfDistanceMetres);
+  sample.full_match_high_intensity +=
+      static_cast<double>(entry.highIntensityMetres);
+  sample.full_match_sprint += static_cast<double>(entry.sprintMetres);
+  sample.full_match_sprints += entry.sprints;
+  sample.full_match_walk += static_cast<double>(entry.walkMetres);
+  sample.full_match_jog += static_cast<double>(entry.jogMetres);
+  sample.full_match_run += static_cast<double>(entry.runMetres);
+  sample.full_match_energy +=
+      static_cast<double>(entry.metabolicEnergy) / 1000.0;
+  sample.full_match_anaerobic +=
+      static_cast<double>(entry.anaerobicEnergy) / 1000.0;
+  sample.full_match_braking_energy +=
+      static_cast<double>(entry.brakingEnergy) / 1000.0;
+  sample.full_match_braking_anaerobic +=
+      static_cast<double>(entry.brakingAnaerobicEnergy) / 1000.0;
+  for (std::size_t mode = 0; mode < MOVEMENT_MODE_COUNT; ++mode)
+  {
+    sample.mode_seconds[mode] += static_cast<double>(entry.modeSeconds[mode]);
+    sample.mode_metres[mode] += static_cast<double>(entry.modeMetres[mode]);
+  }
+  if (entry.emptyAtMinute >= 0.0F)
+  {
+    ++sample.emptied_players;
+    sample.empty_minute_sum += static_cast<double>(entry.emptyAtMinute);
+  }
+  extractPeakWindow(sample, entry);
+}
+
+void extractPlayerStats(MatchSample& sample, const MatchEngine& engine)
+{
+  for (const PlayerMatchStats& entry : engine.getPlayerStats())
+  {
+    sample.tackles_attempted += entry.tacklesAttempted;
+    sample.tackles_won += entry.tacklesWon;
+    sample.interceptions += entry.interceptions;
+    sample.clearances += entry.clearances;
+    sample.aerial_duels += entry.aerialDuelsWon + entry.aerialDuelsLost;
+    sample.pressures += entry.pressures;
+    sample.key_passes += entry.keyPasses;
+    sample.saves += entry.saves;
+    sample.touches += entry.touches;
+    if (const bool fullMatch = entry.started && !entry.substitutedOff &&
+                               !entry.sentOff && !entry.injured;
+        !fullMatch || entry.role == PlayerRole::GK)
+    {
+      continue;
+    }
+    extractFullMatch(sample, entry);
+  }
+}
+
+void extractLoad(MatchSample& sample, const MatchEngine& engine)
+{
+  for (const LoadProfileStats& side : engine.getLoadProfile())
+  {
+    for (std::size_t spell = 0; spell < LoadProfileStats::SPELLS; ++spell)
+    {
+      sample.load.metres[spell] += side.metres[spell];
+      sample.load.highIntensityMetres[spell] += side.highIntensityMetres[spell];
+      sample.load.playerSeconds[spell] += side.playerSeconds[spell];
+    }
+  }
+}
+
+std::size_t fuelBand(float fuel)
+{
+  if (fuel >= 0.6F)
+  {
+    return 0;
+  }
+  if (fuel >= 0.3F)
+  {
+    return 1;
+  }
+  if (fuel >= 0.1F)
+  {
+    return 2;
+  }
+  return fuel > 0.005F ? 3 : 4;
+}
+
+void extractPlayers(MatchSample& sample, const MatchEngine& engine)
+{
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if (player.player == nullptr)
+    {
+      continue;
+    }
+    if (player.onPitch && !player.isGoalkeeper)
+    {
+      ++sample.finishers;
+      const float fuel = player.stamina;
+      sample.end_fuel_sum += static_cast<double>(fuel);
+      sample.end_fuel_square_sum +=
+          static_cast<double>(fuel) * static_cast<double>(fuel);
+      sample.end_fuel_min = std::min(sample.end_fuel_min, fuel);
+      if (fuel <= engine.fuelFloor(player.isHomeTeam) + 0.005F)
+      {
+        ++sample.finishers_at_floor;
+      }
+      ++sample.end_fuel_bands[fuelBand(fuel)];
+    }
+    ++sample.derived_players;
+    for (std::size_t index = 0; index < DERIVED_STAT_COUNT; ++index)
+    {
+      sample.derived_sum[index] += static_cast<double>(player.derived[index]);
+    }
+  }
+}
+
+void extractJitter(MatchSample& sample, const MatchEngine& engine)
+{
+  for (const MovementJitterStats& side : engine.getMovementJitter())
+  {
+    MovementJitterStats& total = sample.jitter;
+    for (std::size_t intent = 0; intent < PLAYER_INTENT_COUNT; ++intent)
+    {
+      const auto& from = side.byIntent[intent];
+      auto& to = total.byIntent[intent];
+      to.refreshes += from.refreshes;
+      to.targetMoveMetres += from.targetMoveMetres;
+      to.moves += from.moves;
+      to.reversals += from.reversals;
+      to.switchesIn += from.switchesIn;
+      to.flipBacks += from.flipBacks;
+      to.runningSeconds += from.runningSeconds;
+      to.speedReversals += from.speedReversals;
+    }
+    total.eventRefreshes += side.eventRefreshes;
+    total.eventTargetMoveMetres += side.eventTargetMoveMetres;
+    total.playerSeconds += side.playerSeconds;
+    total.pathMetres += side.pathMetres;
+    total.netMetres += side.netMetres;
+    total.turnSamples += side.turnSamples;
+    total.sharpTurns += side.sharpTurns;
+    total.runningSeconds += side.runningSeconds;
+    total.speedReversals += side.speedReversals;
+  }
+}
+
+void extractEngine(MatchSample& sample, const MatchEngine& engine)
+{
+  const MatchStats& stats = engine.getStats();
+  sample.detailed = true;
+  sample.abandoned = engine.isAbandoned();
+  sample.goals = {engine.getHomeScore(), engine.getAwayScore()};
+  sample.shots = {stats.homeShots, stats.awayShots};
+  sample.on_target = {stats.homeOnTarget, stats.awayOnTarget};
+  sample.passes_attempted = {stats.homePassesAttempted,
+                             stats.awayPassesAttempted};
+  sample.passes_completed = {stats.homePassesCompleted,
+                             stats.awayPassesCompleted};
+  sample.fouls = {stats.homeFouls, stats.awayFouls};
+  sample.xg = {static_cast<double>(stats.homeShotXG),
+               static_cast<double>(stats.awayShotXG)};
+  sample.home_possession = stats.homePossession;
+  sample.corners = stats.homeCorners + stats.awayCorners;
+  countRestarts(sample, engine);
+  sample.event_log_full =
+      engine.getEvents().size() >= MatchTuning::Timing::MAX_EVENTS;
+  sample.yellows = stats.homeYellowCards + stats.awayYellowCards;
+  sample.reds = stats.homeRedCards + stats.awayRedCards;
+  sample.offsides = stats.homeOffsides + stats.awayOffsides;
+  sample.inside_box = stats.homeShotsInsideBox + stats.awayShotsInsideBox;
+  sample.headed_goals = stats.homeHeadedGoals + stats.awayHeadedGoals;
+  sample.set_piece_goals = stats.homeSetPieceGoals + stats.awaySetPieceGoals;
+  sample.penalty_goals = stats.homePenaltyGoals + stats.awayPenaltyGoals;
+  sample.penalties = stats.homePenalties + stats.awayPenalties;
+  sample.substitutions = stats.homeSubstitutions + stats.awaySubstitutions;
+  sample.injuries = stats.homeInjuries + stats.awayInjuries;
+  sample.take_ons = {stats.homeTakeOns, stats.awayTakeOns};
+  sample.take_ons_won = {stats.homeTakeOnsWon, stats.awayTakeOnsWon};
+  // The duel roll's attempts: free-ball and contest tackles have no roll.
+  sample.tackle_duels = {stats.homeTackleAttempts - stats.homeFreeBallTackles -
+                             stats.homeContestTackles,
+                         stats.awayTackleAttempts - stats.awayFreeBallTackles -
+                             stats.awayContestTackles};
+  sample.contest_tackles = stats.homeContestTackles + stats.awayContestTackles;
+  sample.contest_tackles_won =
+      stats.homeContestTacklesWon + stats.awayContestTacklesWon;
+  sample.carrier_air_swings =
+      stats.homeCarrierAirSwings + stats.awayCarrierAirSwings;
+  sample.tackler_air_swings =
+      stats.homeTacklerAirSwings + stats.awayTacklerAirSwings;
+  sample.commit_misses = stats.homeCommitMisses + stats.awayCommitMisses;
+  sample.blocks = stats.homeBlocks + stats.awayBlocks;
+  sample.blocks_committed = stats.blocksCommitted;
+  sample.blocks_popped = stats.blocksPoppedUp;
+  sample.touches_shielded = stats.touchesShielded;
+  sample.step_in_moves = stats.stepInMoves;
+  sample.passes_loose_off_target = stats.passesLooseOffTarget;
+  sample.passes_loose_ran_past = stats.passesLooseRanPast;
+  sample.tackle_touches = stats.tackleTouches;
+  extractBodyHits(sample, stats);
   sample.direct_free_kicks = stats.directFreeKicks;
   sample.direct_free_kicks_on_target = stats.directFreeKicksOnTarget;
   sample.direct_free_kicks_blocked = stats.directFreeKicksBlocked;
@@ -462,184 +691,16 @@ void extractEngine(MatchSample& sample, const MatchEngine& engine)
     sample.substitution_minute_sum += static_cast<double>(change.timeMinute);
   }
 
-  // Clock of the second half restarts at 45; convert to elapsed minutes.
-  const double secondHalf = std::max(
-      0.0, static_cast<double>(engine.getMatchTimeMinutes()) - HALF_MINUTES);
-  const double firstHalf = std::max(0.0, sample.match_length - secondHalf);
-  std::vector<ScoringEvent> timeline;
-  for (const MatchEvent& event : engine.getEvents())
-  {
-    const auto minute = static_cast<double>(event.timeMinute);
-    const double elapsed =
-        event.period <= 1 ? minute : firstHalf + (minute - HALF_MINUTES);
-    using enum MatchEventType;
-    const bool goal = event.type == MatchEventType::GOAL;
-    const bool ownGoal = event.type == MatchEventType::OWN_GOAL;
-    if (event.type == MatchEventType::SHOT_BLOCKED &&
-        event.detail != MatchEventDetail::WALL)
-    {
-      ++sample.shots_blocked;
-    }
-    if (goal || ownGoal)
-    {
-      if (ownGoal)
-      {
-        ++sample.own_goals;
-      }
-      if (event.period >= 2 && minute >= REGULATION_MINUTES)
-      {
-        ++sample.late_goals;
-      }
-      ++sample.goal_bins[goalBin(event.period, minute)];
-      // An own goal counts for the side of the other team.
-      const bool home = ownGoal ? !event.isHomeTeam : event.isHomeTeam;
-      timeline.push_back({.time = elapsed, .goal = true, .home = home});
-    }
-    else if ((event.type == RED_CARD || event.type == SECOND_YELLOW) &&
-             event.hasTeam)
-    {
-      timeline.push_back(
-          {.time = elapsed, .goal = false, .home = event.isHomeTeam});
-    }
-  }
-  std::ranges::stable_sort(timeline, {}, &ScoringEvent::time);
-  accumulateGameStates(sample, timeline, sample.match_length);
+  extractTimeline(sample, engine);
 
-  for (const PlayerMatchStats& entry : engine.getPlayerStats())
-  {
-    sample.tackles_attempted += entry.tacklesAttempted;
-    sample.tackles_won += entry.tacklesWon;
-    sample.interceptions += entry.interceptions;
-    sample.clearances += entry.clearances;
-    sample.aerial_duels += entry.aerialDuelsWon + entry.aerialDuelsLost;
-    sample.pressures += entry.pressures;
-    sample.key_passes += entry.keyPasses;
-    sample.saves += entry.saves;
-    sample.touches += entry.touches;
-    const bool fullMatch = entry.started && !entry.substitutedOff &&
-                           !entry.sentOff && !entry.injured;
-    if (!fullMatch || entry.role == PlayerRole::GK)
-    {
-      continue;
-    }
-    ++sample.full_match_players;
-    sample.full_match_distance += static_cast<double>(entry.distanceMetres);
-    sample.second_half_distance +=
-        static_cast<double>(entry.secondHalfDistanceMetres);
-    sample.full_match_high_intensity +=
-        static_cast<double>(entry.highIntensityMetres);
-    sample.full_match_sprint += static_cast<double>(entry.sprintMetres);
-    sample.full_match_sprints += entry.sprints;
-    sample.full_match_walk += static_cast<double>(entry.walkMetres);
-    sample.full_match_jog += static_cast<double>(entry.jogMetres);
-    sample.full_match_run += static_cast<double>(entry.runMetres);
-    sample.full_match_energy +=
-        static_cast<double>(entry.metabolicEnergy) / 1000.0;
-    sample.full_match_anaerobic +=
-        static_cast<double>(entry.anaerobicEnergy) / 1000.0;
-    sample.full_match_braking_energy +=
-        static_cast<double>(entry.brakingEnergy) / 1000.0;
-    sample.full_match_braking_anaerobic +=
-        static_cast<double>(entry.brakingAnaerobicEnergy) / 1000.0;
-    for (std::size_t mode = 0; mode < MOVEMENT_MODE_COUNT; ++mode)
-    {
-      sample.mode_seconds[mode] += static_cast<double>(entry.modeSeconds[mode]);
-      sample.mode_metres[mode] += static_cast<double>(entry.modeMetres[mode]);
-    }
-    if (entry.emptyAtMinute >= 0.0F)
-    {
-      ++sample.emptied_players;
-      sample.empty_minute_sum += static_cast<double>(entry.emptyAtMinute);
-    }
-    const auto& windows = entry.runningByFive;
-    constexpr std::size_t PER_HALF = PlayerMatchStats::FIVE_MINUTE_WINDOWS / 2;
-    double windowSum = 0.0;
-    for (const float metres : windows)
-    {
-      windowSum += static_cast<double>(metres);
-    }
-    const auto peak = static_cast<std::size_t>(
-        std::ranges::max_element(windows) - windows.begin());
-    if (windowSum > 0.0 && peak % PER_HALF != PER_HALF - 1)
-    {
-      const double mean = windowSum / static_cast<double>(windows.size());
-      sample.peak_next_change_sum +=
-          static_cast<double>(windows[peak + 1]) / mean - 1.0;
-      ++sample.peak_next_players;
-    }
-  }
-  for (const LoadProfileStats& side : engine.getLoadProfile())
-  {
-    for (std::size_t spell = 0; spell < LoadProfileStats::SPELLS; ++spell)
-    {
-      sample.load.metres[spell] += side.metres[spell];
-      sample.load.highIntensityMetres[spell] += side.highIntensityMetres[spell];
-      sample.load.playerSeconds[spell] += side.playerSeconds[spell];
-    }
-  }
-  for (const MatchPlayer& player : engine.getPlayers())
-  {
-    if (player.player == nullptr)
-    {
-      continue;
-    }
-    if (player.onPitch && !player.isGoalkeeper)
-    {
-      ++sample.finishers;
-      const float fuel = player.stamina;
-      sample.end_fuel_sum += static_cast<double>(fuel);
-      sample.end_fuel_square_sum +=
-          static_cast<double>(fuel) * static_cast<double>(fuel);
-      sample.end_fuel_min = std::min(sample.end_fuel_min, fuel);
-      if (fuel <= engine.fuelFloor(player.isHomeTeam) + 0.005F)
-      {
-        ++sample.finishers_at_floor;
-      }
-      const std::size_t band = fuel >= 0.6F    ? 0
-                               : fuel >= 0.3F  ? 1
-                               : fuel >= 0.1F  ? 2
-                               : fuel > 0.005F ? 3
-                                               : 4;
-      ++sample.end_fuel_bands[band];
-    }
-    ++sample.derived_players;
-    for (std::size_t index = 0; index < DERIVED_STAT_COUNT; ++index)
-    {
-      sample.derived_sum[index] += static_cast<double>(player.derived[index]);
-    }
-  }
-  for (const MovementJitterStats& side : engine.getMovementJitter())
-  {
-    MovementJitterStats& total = sample.jitter;
-    for (std::size_t intent = 0; intent < PLAYER_INTENT_COUNT; ++intent)
-    {
-      const auto& from = side.byIntent[intent];
-      auto& to = total.byIntent[intent];
-      to.refreshes += from.refreshes;
-      to.targetMoveMetres += from.targetMoveMetres;
-      to.moves += from.moves;
-      to.reversals += from.reversals;
-      to.switchesIn += from.switchesIn;
-      to.flipBacks += from.flipBacks;
-      to.runningSeconds += from.runningSeconds;
-      to.speedReversals += from.speedReversals;
-    }
-    total.eventRefreshes += side.eventRefreshes;
-    total.eventTargetMoveMetres += side.eventTargetMoveMetres;
-    total.playerSeconds += side.playerSeconds;
-    total.pathMetres += side.pathMetres;
-    total.netMetres += side.netMetres;
-    total.turnSamples += side.turnSamples;
-    total.sharpTurns += side.sharpTurns;
-    total.runningSeconds += side.runningSeconds;
-    total.speedReversals += side.speedReversals;
-  }
+  extractPlayerStats(sample, engine);
+  extractLoad(sample, engine);
+  extractPlayers(sample, engine);
+  extractJitter(sample, engine);
   sample.strike_contacts = engine.getStrikeContacts();
   sample.body_contacts = engine.getBodyContacts();
   sample.first_half_distance =
       sample.full_match_distance - sample.second_half_distance;
-  sample.first_half_minutes = firstHalf;
-  sample.second_half_minutes = secondHalf;
 }
 
 bool finite(const MatchSample& sample)
@@ -756,43 +817,45 @@ auto withMatchEngine(const MatchJob& job, const StatsConfig& config, Use&& use)
 
 MatchSample simulateMatch(const MatchJob& job, const StatsConfig& config)
 {
-  return withMatchEngine(
-      job, config,
-      [&](MatchEngine& engine, const Lineup& home, const Lineup& away)
-      {
-        runToFullTime(engine, job.seed, job.background);
-        MatchSample sample;
-        sample.seed = job.seed;
-        sample.rating = {lineupRating(home, config),
-                         lineupRating(away, config)};
-        extractEngine(sample, engine);
-        if (!finite(sample))
-        {
-          throw SimulationError(job.seed,
-                                "match produced non-finite statistics");
-        }
-        return sample;
-      });
+  return withMatchEngine(job, config,
+                         [&job, &config](MatchEngine& engine,
+                                         const Lineup& home, const Lineup& away)
+                         {
+                           runToFullTime(engine, job.seed, job.background);
+                           MatchSample sample;
+                           sample.seed = job.seed;
+                           sample.rating = {lineupRating(home, config),
+                                            lineupRating(away, config)};
+                           extractEngine(sample, engine);
+                           if (!finite(sample))
+                           {
+                             throw SimulationError(
+                                 job.seed,
+                                 "match produced non-finite statistics");
+                           }
+                           return sample;
+                         });
 }
 
 void traceMatch(const MatchJob& job, const StatsConfig& config, int ticks,
                 std::string_view run, std::ostream& out)
 {
-  withMatchEngine(job, config,
-                  [&](MatchEngine& engine, const Lineup&, const Lineup&)
-                  {
-                    writeTraceRows(out, run, 0, engine);
-                    for (int tick = 1; tick <= ticks; ++tick)
-                    {
-                      if (engine.getState() == MatchState::FULL_TIME)
-                      {
-                        break;
-                      }
-                      engine.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
-                      writeTraceRows(out, run, tick, engine);
-                    }
-                    return 0;
-                  });
+  withMatchEngine(
+      job, config,
+      [ticks, run, &out](MatchEngine& engine, const Lineup&, const Lineup&)
+      {
+        writeTraceRows(out, run, 0, engine);
+        for (int tick = 1; tick <= ticks; ++tick)
+        {
+          if (engine.getState() == MatchState::FULL_TIME)
+          {
+            break;
+          }
+          engine.advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
+          writeTraceRows(out, run, tick, engine);
+        }
+        return 0;
+      });
 }
 
 std::vector<MatchSample> simulateMatches(
@@ -913,7 +976,7 @@ void addBlockCheck(std::map<std::string, Estimate>& metrics,
     };
     const std::vector<double> bandShots =
         inBand(&MatchSample::block_band_shots);
-    const std::string name = "block_check_band_" + std::to_string(band);
+    const std::string name = std::format("block_check_band_{}", band);
     metrics[name + "_share"] = ratioEstimate(bandShots, shots);
     metrics[name + "_predicted"] =
         ratioEstimate(inBand(&MatchSample::block_band_predicted), bandShots);
@@ -923,6 +986,163 @@ void addBlockCheck(std::map<std::string, Estimate>& metrics,
         ratioEstimate(inBand(&MatchSample::block_band_team_mate), bandShots);
   }
 }
+
+namespace
+{
+/** Sample variance over mean of the resampled totals; NaN if undefined. */
+double goalsVarianceMean(const std::vector<double>& goals,
+                         std::span<const std::size_t> indices)
+{
+  if (indices.size() < 2)
+  {
+    return std::nan("");
+  }
+  double sum = 0.0;
+  for (const std::size_t i : indices)
+  {
+    sum += goals[i];
+  }
+  const double mean = sum / static_cast<double>(indices.size());
+  if (mean <= 0.0)
+  {
+    return std::nan("");
+  }
+  double squares = 0.0;
+  for (const std::size_t i : indices)
+  {
+    squares += (goals[i] - mean) * (goals[i] - mean);
+  }
+  return squares / static_cast<double>(indices.size() - 1) / mean;
+}
+
+double secondHalfDistanceChange(const std::vector<const MatchSample*>& valid,
+                                std::span<const std::size_t> indices)
+{
+  double first = 0.0;
+  double second = 0.0;
+  double firstTime = 0.0;
+  double secondTime = 0.0;
+  for (const std::size_t i : indices)
+  {
+    const MatchSample& s = *valid[i];
+    const auto players = static_cast<double>(s.full_match_players);
+    first += s.first_half_distance;
+    second += s.second_half_distance;
+    firstTime += s.first_half_minutes * players;
+    secondTime += s.second_half_minutes * players;
+  }
+  if (first <= 0.0 || firstTime <= 0.0 || secondTime <= 0.0)
+  {
+    return std::nan("");
+  }
+  return ((second / secondTime) / (first / firstTime)) - 1.0;
+}
+
+double lateChangeValue(const std::vector<const MatchSample*>& valid,
+                       bool highIntensity, std::span<const std::size_t> indices)
+{
+  constexpr std::size_t FIRST = 0;
+  constexpr std::size_t LAST = LoadProfileStats::SPELLS - 1;
+  double first = 0.0;
+  double last = 0.0;
+  double firstTime = 0.0;
+  double lastTime = 0.0;
+  for (const std::size_t i : indices)
+  {
+    const LoadProfileStats& load = valid[i]->load;
+    const auto& metres = highIntensity ? load.highIntensityMetres : load.metres;
+    first += metres[FIRST];
+    last += metres[LAST];
+    firstTime += load.playerSeconds[FIRST];
+    lastTime += load.playerSeconds[LAST];
+  }
+  if (first <= 0.0 || firstTime <= 0.0 || lastTime <= 0.0)
+  {
+    return std::nan("");
+  }
+  return ((last / lastTime) / (first / firstTime)) - 1.0;
+}
+
+double endFuelSd(const std::vector<const MatchSample*>& valid,
+                 std::span<const std::size_t> indices)
+{
+  double finisherCount = 0.0;
+  double sum = 0.0;
+  double squares = 0.0;
+  for (const std::size_t i : indices)
+  {
+    finisherCount += valid[i]->finishers;
+    sum += valid[i]->end_fuel_sum;
+    squares += valid[i]->end_fuel_square_sum;
+  }
+  if (finisherCount < 2.0)
+  {
+    return std::nan("");
+  }
+  const double mean = sum / finisherCount;
+  return std::sqrt(std::max(0.0, (squares / finisherCount) - (mean * mean)));
+}
+
+template <typename Minutes, typename Goals>
+double stateRateRatio(const std::vector<const MatchSample*>& valid,
+                      Minutes minutes, Goals goalsOf, std::size_t state,
+                      std::size_t reference,
+                      std::span<const std::size_t> indices)
+{
+  double stateMinutes = 0.0;
+  double referenceMinutes = 0.0;
+  double stateGoals = 0.0;
+  double referenceGoals = 0.0;
+  for (const std::size_t i : indices)
+  {
+    stateMinutes += minutes(*valid[i])[state];
+    referenceMinutes += minutes(*valid[i])[reference];
+    stateGoals += goalsOf(*valid[i])[state];
+    referenceGoals += goalsOf(*valid[i])[reference];
+  }
+  if (stateMinutes <= 0.0 || referenceMinutes <= 0.0 || referenceGoals <= 0.0)
+  {
+    return std::nan("");
+  }
+  return (stateGoals / stateMinutes) / (referenceGoals / referenceMinutes);
+}
+
+void addGapMetrics(std::map<std::string, Estimate>& metrics,
+                   const std::vector<const MatchSample*>& valid)
+{
+  // NFR-019: the stronger side (higher starter rating) wins; exact rating
+  // ties have no stronger side and are left out.
+  static constexpr std::array<std::pair<const char*, std::array<double, 2>>, 4>
+      GAP_BANDS = {{{"stronger_win_gap_lt3", {0.0, 3.0}},
+                    {"stronger_win_gap_3_8", {3.0, 8.0}},
+                    {"stronger_win_gap_8_15", {8.0, 15.0}},
+                    {"stronger_win_gap_gt15", {15.0, 1.0e9}}}};
+  for (const auto& [key, band] : GAP_BANDS)
+  {
+    std::size_t matches = 0;
+    std::size_t wins = 0;
+    for (const MatchSample* sample : valid)
+    {
+      if (const double gap = std::abs(static_cast<double>(sample->rating[0]) -
+                                      static_cast<double>(sample->rating[1]));
+          gap < RATING_TIE || gap < band[0] || gap >= band[1])
+      {
+        continue;
+      }
+      ++matches;
+      const std::size_t strong = sample->rating[0] > sample->rating[1] ? 0 : 1;
+      if (sample->goals[strong] > sample->goals[1 - strong])
+      {
+        ++wins;
+      }
+    }
+    if (matches > 0)
+    {
+      metrics[key] = proportionEstimate(wins, matches);
+    }
+  }
+}
+}  // namespace
 
 std::map<std::string, Estimate> matchMetrics(
     std::span<const MatchSample> samples)
@@ -953,7 +1173,7 @@ std::map<std::string, Estimate> matchMetrics(
   }
 
   const std::size_t n = valid.size();
-  const auto column = [&](auto extract)
+  const auto column = [&valid, n](auto extract)
   {
     std::vector<double> values;
     values.reserve(n);
@@ -963,10 +1183,11 @@ std::map<std::string, Estimate> matchMetrics(
     }
     return values;
   };
-  const auto count = [&](auto predicate)
+  const auto count = [&valid](auto predicate)
   {
-    return static_cast<std::size_t>(std::ranges::count_if(
-        valid, [&](const MatchSample* sample) { return predicate(*sample); }));
+    return static_cast<std::size_t>(
+        std::ranges::count_if(valid, [&predicate](const MatchSample* sample)
+                              { return predicate(*sample); }));
   };
 
   const std::vector<double> goals =
@@ -997,31 +1218,8 @@ std::map<std::string, Estimate> matchMetrics(
       count([](const MatchSample& s) { return s.totalGoals() == 1; }), n);
   // Dispersion of total goals: sample variance / mean (Poisson = 1).
   metrics["goals_variance_mean"] = bootstrapEstimate(
-      n,
-      [&goals](std::span<const std::size_t> indices)
-      {
-        if (indices.size() < 2)
-        {
-          return std::nan("");
-        }
-        double sum = 0.0;
-        for (const std::size_t i : indices)
-        {
-          sum += goals[i];
-        }
-        const double mean = sum / static_cast<double>(indices.size());
-        if (mean <= 0.0)
-        {
-          return std::nan("");
-        }
-        double squares = 0.0;
-        for (const std::size_t i : indices)
-        {
-          squares += (goals[i] - mean) * (goals[i] - mean);
-        }
-        return squares / static_cast<double>(indices.size() - 1) / mean;
-      },
-      0xB0075747ULL);
+      n, [&goals](std::span<const std::size_t> indices)
+      { return goalsVarianceMean(goals, indices); }, 0xB0075747ULL);
   // Per-team counts are per-match totals halved.
   const auto perTeam = [&column](auto extract)
   {
@@ -1194,7 +1392,8 @@ std::map<std::string, Estimate> matchMetrics(
                         }),
                     legChances);
   static constexpr std::array<const char*,
-                              static_cast<std::size_t>(ShotLegOutcome::COUNT)>
+                              static_cast<std::size_t>(
+                                  std::to_underlying(ShotLegOutcome::COUNT))>
       LEG_OUTCOME_METRICS{
           "shot_leg_out_share",          "shot_leg_feet_busy_share",
           "shot_leg_chose_not_share",    "shot_leg_not_travelling_share",
@@ -1214,7 +1413,7 @@ std::map<std::string, Estimate> matchMetrics(
           [](const MatchSample& s)
           {
             return s.shot_leg_outcomes[static_cast<std::size_t>(
-                ShotLegOutcome::LEG_OUT)];
+                std::to_underlying(ShotLegOutcome::LEG_OUT))];
           }));
   // Mean xG of the engine's own shot model per shot.
   metrics["xg_per_shot"] = ratioEstimate(
@@ -1333,14 +1532,16 @@ std::map<std::string, Estimate> matchMetrics(
       perTeam([](const MatchSample& s) { return s.touches; });
   // Contests by side: with different bodies home and away, each side's
   // success rate shows how its body fares against the other's.
-  const auto bySide = [&](const char* name, auto successes, auto attempts)
+  const auto bySide =
+      [&metrics, &column](const char* name, auto successes, auto attempts)
   {
     for (const std::size_t side : {std::size_t{0}, std::size_t{1}})
     {
       metrics[std::string(name) + (side == 0 ? "_home" : "_away")] =
-          ratioEstimate(
-              column([&](const MatchSample& s) { return successes(s)[side]; }),
-              column([&](const MatchSample& s) { return attempts(s)[side]; }));
+          ratioEstimate(column([&successes, side](const MatchSample& s)
+                               { return successes(s)[side]; }),
+                        column([&attempts, side](const MatchSample& s)
+                               { return attempts(s)[side]; }));
     }
   };
   metrics["take_ons_per_team"] = perTeam(
@@ -1914,58 +2115,16 @@ std::map<std::string, Estimate> matchMetrics(
   // Second-half vs first-half distance per minute of those players, pooled
   // over matches (distance / (half length x players)); bootstrap.
   metrics["second_half_distance_change"] = bootstrapEstimate(
-      n,
-      [&valid](std::span<const std::size_t> indices)
-      {
-        double first = 0.0;
-        double second = 0.0;
-        double firstTime = 0.0;
-        double secondTime = 0.0;
-        for (const std::size_t i : indices)
-        {
-          const MatchSample& s = *valid[i];
-          const auto players = static_cast<double>(s.full_match_players);
-          first += s.first_half_distance;
-          second += s.second_half_distance;
-          firstTime += s.first_half_minutes * players;
-          secondTime += s.second_half_minutes * players;
-        }
-        if (first <= 0.0 || firstTime <= 0.0 || secondTime <= 0.0)
-        {
-          return std::nan("");
-        }
-        return ((second / secondTime) / (first / firstTime)) - 1.0;
-      },
-      0xD157ULL);
+      n, [&valid](std::span<const std::size_t> indices)
+      { return secondHalfDistanceChange(valid, indices); }, 0xD157ULL);
 
   // Last vs first 15 minutes (clock 75-90+ vs 0-15) per outfield minute on
   // the pitch, pooled over matches; bootstrap.
-  const auto lateChange = [&](bool highIntensity, std::uint64_t seed)
+  const auto lateChange = [&valid, n](bool highIntensity, std::uint64_t seed)
   {
-    constexpr std::size_t FIRST = 0;
-    constexpr std::size_t LAST = LoadProfileStats::SPELLS - 1;
     return bootstrapEstimate(
-        n,
-        [&, highIntensity](std::span<const std::size_t> indices)
-        {
-          double first = 0.0, last = 0.0, firstTime = 0.0, lastTime = 0.0;
-          for (const std::size_t i : indices)
-          {
-            const LoadProfileStats& load = valid[i]->load;
-            const auto& metres =
-                highIntensity ? load.highIntensityMetres : load.metres;
-            first += metres[FIRST];
-            last += metres[LAST];
-            firstTime += load.playerSeconds[FIRST];
-            lastTime += load.playerSeconds[LAST];
-          }
-          if (first <= 0.0 || firstTime <= 0.0 || lastTime <= 0.0)
-          {
-            return std::nan("");
-          }
-          return ((last / lastTime) / (first / firstTime)) - 1.0;
-        },
-        seed);
+        n, [&valid, highIntensity](std::span<const std::size_t> indices)
+        { return lateChangeValue(valid, highIntensity, indices); }, seed);
   };
   metrics["late_distance_change"] = lateChange(false, 0x15A1ULL);
   metrics["late_high_intensity_change"] = lateChange(true, 0x15A2ULL);
@@ -1979,25 +2138,8 @@ std::map<std::string, Estimate> matchMetrics(
       finishers);
   // Its spread over all finishers, pooled; bootstrap.
   metrics["end_fuel_sd"] = bootstrapEstimate(
-      n,
-      [&](std::span<const std::size_t> indices)
-      {
-        double finisherCount = 0.0, sum = 0.0, squares = 0.0;
-        for (const std::size_t i : indices)
-        {
-          finisherCount += valid[i]->finishers;
-          sum += valid[i]->end_fuel_sum;
-          squares += valid[i]->end_fuel_square_sum;
-        }
-        if (finisherCount < 2.0)
-        {
-          return std::nan("");
-        }
-        const double mean = sum / finisherCount;
-        return std::sqrt(
-            std::max(0.0, (squares / finisherCount) - (mean * mean)));
-      },
-      0xF0E1ULL);
+      n, [&valid](std::span<const std::size_t> indices)
+      { return endFuelSd(valid, indices); }, 0xF0E1ULL);
   metrics["end_fuel_min_mean"] =
       ratioEstimate(column([](const MatchSample& s) { return s.end_fuel_min; }),
                     column([](const MatchSample&) { return 1; }));
@@ -2013,32 +2155,17 @@ std::map<std::string, Estimate> matchMetrics(
 
   // Rate multipliers: goals per team-minute in a state / in the reference
   // state, pooled over matches; bootstrap over matches.
-  const auto rateMultiplier = [&](auto minutes, auto goalsOf, std::size_t state,
-                                  std::size_t reference, std::uint64_t seed)
+  const auto rateMultiplier =
+      [&valid, n](auto minutes, auto goalsOf, std::size_t state,
+                  std::size_t reference, std::uint64_t seed)
   {
     return bootstrapEstimate(
         n,
         [&valid, minutes, goalsOf, state,
          reference](std::span<const std::size_t> indices)
         {
-          double stateMinutes = 0.0;
-          double referenceMinutes = 0.0;
-          double stateGoals = 0.0;
-          double referenceGoals = 0.0;
-          for (const std::size_t i : indices)
-          {
-            stateMinutes += minutes(*valid[i])[state];
-            referenceMinutes += minutes(*valid[i])[reference];
-            stateGoals += goalsOf(*valid[i])[state];
-            referenceGoals += goalsOf(*valid[i])[reference];
-          }
-          if (stateMinutes <= 0.0 || referenceMinutes <= 0.0 ||
-              referenceGoals <= 0.0)
-          {
-            return std::nan("");
-          }
-          return (stateGoals / stateMinutes) /
-                 (referenceGoals / referenceMinutes);
+          return stateRateRatio(valid, minutes, goalsOf, state, reference,
+                                indices);
         },
         seed);
   };
@@ -2050,64 +2177,31 @@ std::map<std::string, Estimate> matchMetrics(
   { return s.strength_minutes; };
   const auto strengthGoals = [](const MatchSample& s) -> const auto&
   { return s.strength_goals; };
-  metrics["lead1_goal_multiplier"] =
-      rateMultiplier(stateMinutes, stateGoals, LEAD_BY_ONE, LEVEL, 0x1EAD1ULL);
-  metrics["trail1_goal_multiplier"] =
-      rateMultiplier(stateMinutes, stateGoals, TRAIL_BY_ONE, LEVEL, 0x7EA11ULL);
-  metrics["red_penalised_multiplier"] = rateMultiplier(
-      strengthMinutes, strengthGoals, MAN_DOWN, EVEN, 0x4EDD0ULL);
+  const auto state = [](GameStateIndex index)
+  { return static_cast<std::size_t>(std::to_underlying(index)); };
+  const auto strength = [](StrengthIndex index)
+  { return static_cast<std::size_t>(std::to_underlying(index)); };
+  using enum GameStateIndex;
+  using enum StrengthIndex;
+  metrics["lead1_goal_multiplier"] = rateMultiplier(
+      stateMinutes, stateGoals, state(LEAD_BY_ONE), state(LEVEL), 0x1EAD1ULL);
+  metrics["trail1_goal_multiplier"] = rateMultiplier(
+      stateMinutes, stateGoals, state(TRAIL_BY_ONE), state(LEVEL), 0x7EA11ULL);
+  metrics["red_penalised_multiplier"] =
+      rateMultiplier(strengthMinutes, strengthGoals, strength(MAN_DOWN),
+                     strength(EVEN), 0x4EDD0ULL);
   metrics["red_opponent_multiplier"] =
-      rateMultiplier(strengthMinutes, strengthGoals, MAN_UP, EVEN, 0x4EDA1ULL);
+      rateMultiplier(strengthMinutes, strengthGoals, strength(MAN_UP),
+                     strength(EVEN), 0x4EDA1ULL);
 
-  // NFR-019: the stronger side (higher starter rating) wins; exact rating
-  // ties have no stronger side and are left out.
-  static constexpr std::array<std::pair<const char*, std::array<double, 2>>, 4>
-      GAP_BANDS = {{{"stronger_win_gap_lt3", {0.0, 3.0}},
-                    {"stronger_win_gap_3_8", {3.0, 8.0}},
-                    {"stronger_win_gap_8_15", {8.0, 15.0}},
-                    {"stronger_win_gap_gt15", {15.0, 1.0e9}}}};
-  for (const auto& [key, band] : GAP_BANDS)
-  {
-    std::size_t matches = 0;
-    std::size_t wins = 0;
-    for (const MatchSample* sample : valid)
-    {
-      if (const double gap = std::abs(static_cast<double>(sample->rating[0]) -
-                                      static_cast<double>(sample->rating[1]));
-          gap < RATING_TIE || gap < band[0] || gap >= band[1])
-      {
-        continue;
-      }
-      ++matches;
-      const std::size_t strong = sample->rating[0] > sample->rating[1] ? 0 : 1;
-      if (sample->goals[strong] > sample->goals[1 - strong])
-      {
-        ++wins;
-      }
-    }
-    if (matches > 0)
-    {
-      metrics[key] = proportionEstimate(wins, matches);
-    }
-  }
+  addGapMetrics(metrics, valid);
   return metrics;
 }
 
-std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
+namespace
 {
-  std::vector<const MatchSample*> valid;
-  for (const MatchSample& sample : samples)
-  {
-    if (!sample.abandoned)
-    {
-      valid.push_back(&sample);
-    }
-  }
-  std::vector<TextTable> tables;
-  if (valid.empty())
-  {
-    return tables;
-  }
+TextTable totalGoalsTable(const std::vector<const MatchSample*>& valid)
+{
   const std::size_t n = valid.size();
 
   TextTable histogram{
@@ -2134,8 +2228,12 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
          percent(share(totals[static_cast<std::size_t>(goals)], n)),
          percent(reference)});
   }
-  tables.push_back(std::move(histogram));
+  return histogram;
+}
 
+TextTable scorelineTable(const std::vector<const MatchSample*>& valid)
+{
+  const std::size_t n = valid.size();
   std::map<std::pair<int, int>, std::size_t> scorelines;
   for (const MatchSample* sample : valid)
   {
@@ -2156,8 +2254,11 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
          std::to_string(sorted[i].second),
          percent(share(sorted[i].second, n))});
   }
-  tables.push_back(std::move(top));
+  return top;
+}
 
+TextTable goalTimingTable(const std::vector<const MatchSample*>& valid)
+{
   static constexpr std::array<const char*, GOAL_TIME_BINS> BIN_NAMES = {
       "0-15", "16-30", "31-45+", "46-60", "61-75", "76-90+"};
   std::array<std::size_t, GOAL_TIME_BINS> bins{};
@@ -2178,8 +2279,11 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
     timing.rows.push_back({BIN_NAMES[bin], std::to_string(bins[bin]),
                            percent(share(bins[bin], goals))});
   }
-  tables.push_back(std::move(timing));
+  return timing;
+}
 
+TextTable intentJitterTable(const std::vector<const MatchSample*>& valid)
+{
   // Movement jitter by the intent planned (scheduled refreshes).
   MovementJitterStats jitter;
   std::uint64_t allRefreshes = 0;
@@ -2219,7 +2323,7 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
     {
       continue;
     }
-    const double count = static_cast<double>(bucket.refreshes);
+    const auto count = static_cast<double>(bucket.refreshes);
     byIntent.rows.push_back(
         {std::string(MatchEngineInternal::intentName(
              static_cast<PlayerIntent>(intent))),
@@ -2235,164 +2339,179 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
                          ? 60.0 * bucket.speedReversals / bucket.runningSeconds
                          : 0.0)});
   }
-  tables.push_back(std::move(byIntent));
+  return byIntent;
+}
 
-  // Stumbles and falls by what each player was doing: the knocked player's
-  // intent down the side, the other's across (per match).
+/** Counts by the knocked player's intent (down) and the other's (across). */
+using IntentGrid =
+    std::array<std::array<double, PLAYER_INTENT_COUNT>, PLAYER_INTENT_COUNT>;
+
+IntentGrid knockGrid(const std::vector<const MatchSample*>& valid)
+{
+  IntentGrid grid{};
+  for (const MatchSample* sample : valid)
   {
-    static constexpr std::array<const char*, PLAYER_INTENT_COUNT> SHORT{
-        "hold",  "carry", "support", "receive", "behind", "box",     "overlap",
-        "press", "cover", "lane",    "mark",    "claim",  "recover", "keeper"};
-    std::array<std::array<double, PLAYER_INTENT_COUNT>, PLAYER_INTENT_COUNT>
-        grid{};
-    for (const MatchSample* sample : valid)
-    {
-      for (std::size_t knocked = 0; knocked < PLAYER_INTENT_COUNT; ++knocked)
-      {
-        for (std::size_t other = 0; other < PLAYER_INTENT_COUNT; ++other)
-        {
-          grid[knocked][other] +=
-              sample->collision_knocks_by_intent_pair[knocked][other];
-        }
-      }
-    }
-    const double matches =
-        std::max<double>(1.0, static_cast<double>(valid.size()));
-    std::array<bool, PLAYER_INTENT_COUNT> rowUsed{};
-    std::array<bool, PLAYER_INTENT_COUNT> columnUsed{};
     for (std::size_t knocked = 0; knocked < PLAYER_INTENT_COUNT; ++knocked)
     {
       for (std::size_t other = 0; other < PLAYER_INTENT_COUNT; ++other)
       {
-        if (grid[knocked][other] > 0.0)
-        {
-          rowUsed[knocked] = true;
-          columnUsed[other] = true;
-        }
+        grid[knocked][other] +=
+            sample->collision_knocks_by_intent_pair[knocked][other];
       }
     }
-    std::vector<std::string> header{"Knocked \\ other"};
+  }
+  return grid;
+}
+
+// Stumbles and falls by what each player was doing: the knocked player's
+// intent down the side, the other's across (per match).
+TextTable knockPairTable(const std::vector<const MatchSample*>& valid)
+{
+  static constexpr std::array<const char*, PLAYER_INTENT_COUNT> SHORT{
+      "hold",  "carry", "support", "receive", "behind", "box",     "overlap",
+      "press", "cover", "lane",    "mark",    "claim",  "recover", "keeper"};
+  const IntentGrid grid = knockGrid(valid);
+  const double matches =
+      std::max<double>(1.0, static_cast<double>(valid.size()));
+  std::array<bool, PLAYER_INTENT_COUNT> rowUsed{};
+  std::array<bool, PLAYER_INTENT_COUNT> columnUsed{};
+  for (std::size_t knocked = 0; knocked < PLAYER_INTENT_COUNT; ++knocked)
+  {
     for (std::size_t other = 0; other < PLAYER_INTENT_COUNT; ++other)
     {
-      if (columnUsed[other])
+      if (grid[knocked][other] > 0.0)
       {
-        header.emplace_back(SHORT[other]);
+        rowUsed[knocked] = true;
+        columnUsed[other] = true;
       }
     }
-    header.emplace_back("all");
-    TextTable pairs{
-        .title =
-            "Stumbles and falls per match: what the knocked player (down) and "
-            "the other (across) were doing",
-        .header = header,
-        .rows = {}};
-    for (std::size_t knocked = 0; knocked < PLAYER_INTENT_COUNT; ++knocked)
+  }
+  std::vector<std::string> header{"Knocked \\ other"};
+  for (std::size_t other = 0; other < PLAYER_INTENT_COUNT; ++other)
+  {
+    if (columnUsed[other])
     {
-      if (!rowUsed[knocked])
+      header.emplace_back(SHORT[other]);
+    }
+  }
+  header.emplace_back("all");
+  TextTable pairs{
+      .title =
+          "Stumbles and falls per match: what the knocked player (down) and "
+          "the other (across) were doing",
+      .header = header,
+      .rows = {}};
+  for (std::size_t knocked = 0; knocked < PLAYER_INTENT_COUNT; ++knocked)
+  {
+    if (!rowUsed[knocked])
+    {
+      continue;
+    }
+    std::vector<std::string> row{SHORT[knocked]};
+    double total = 0.0;
+    for (std::size_t other = 0; other < PLAYER_INTENT_COUNT; ++other)
+    {
+      if (!columnUsed[other])
       {
         continue;
       }
-      std::vector<std::string> row{SHORT[knocked]};
-      double total = 0.0;
-      for (std::size_t other = 0; other < PLAYER_INTENT_COUNT; ++other)
-      {
-        if (!columnUsed[other])
-        {
-          continue;
-        }
-        const double perMatch = grid[knocked][other] / matches;
-        total += perMatch;
-        row.push_back(perMatch >= 0.05 ? std::format("{:.1f}", perMatch)
-                                       : std::string("."));
-      }
-      row.push_back(std::format("{:.1f}", total));
-      pairs.rows.push_back(std::move(row));
+      const double perMatch = grid[knocked][other] / matches;
+      total += perMatch;
+      row.push_back(perMatch >= 0.05 ? std::format("{:.1f}", perMatch)
+                                     : std::string("."));
     }
-    tables.push_back(std::move(pairs));
+    row.push_back(std::format("{:.1f}", total));
+    pairs.rows.push_back(std::move(row));
   }
+  return pairs;
+}
 
-  // Two players getting into position (holding shape, offering support,
-  // recovering shape) knocking one over: why the way round did not stop it,
-  // how fast each was going, and how they were moving (per match).
+// Two players getting into position (holding shape, offering support,
+// recovering shape) knocking one over: why the way round did not stop it,
+// how fast each was going, and how they were moving (per match).
+void addPositioningTables(std::vector<TextTable>& tables,
+                          const std::vector<const MatchSample*>& valid)
+{
+  std::array<std::array<double, 2>, 6> reasons{};
+  std::array<std::array<double, 4>, 4> speeds{};
+  std::array<double, 4> motions{};
+  for (const MatchSample* sample : valid)
   {
-    std::array<std::array<double, 2>, 6> reasons{};
-    std::array<std::array<double, 4>, 4> speeds{};
-    std::array<double, 4> motions{};
-    for (const MatchSample* sample : valid)
-    {
-      for (std::size_t reason = 0; reason < 6; ++reason)
-      {
-        for (std::size_t team = 0; team < 2; ++team)
-        {
-          reasons[reason][team] +=
-              sample->positioning_knocks_by_reason[reason][team];
-        }
-      }
-      for (std::size_t mine = 0; mine < 4; ++mine)
-      {
-        for (std::size_t theirs = 0; theirs < 4; ++theirs)
-        {
-          speeds[mine][theirs] +=
-              sample->positioning_knocks_by_speed[mine][theirs];
-        }
-      }
-      for (std::size_t motion = 0; motion < 4; ++motion)
-      {
-        motions[motion] += sample->positioning_knocks_by_motion[motion];
-      }
-    }
-    const double matches =
-        std::max<double>(1.0, static_cast<double>(valid.size()));
-    const auto perMatch = [&](double count)
-    { return std::format("{:.1f}", count / matches); };
-    static constexpr std::array<const char*, 6> REASONS{
-        "one within 2 m of his spot",
-        "one going round the other",
-        "one saw the other, no clear side",
-        "one going round someone else",
-        "neither saw it coming",
-        "one giving way to the other"};
-    TextTable why{
-        .title =
-            "Positioning knocks per match: why the way round did not stop them",
-        .header = {"Why", "Team-mates", "Opponents", "All"},
-        .rows = {}};
     for (std::size_t reason = 0; reason < 6; ++reason)
     {
-      why.rows.push_back({REASONS[reason], perMatch(reasons[reason][0]),
-                          perMatch(reasons[reason][1]),
-                          perMatch(reasons[reason][0] + reasons[reason][1])});
+      for (std::size_t team = 0; team < 2; ++team)
+      {
+        reasons[reason][team] +=
+            sample->positioning_knocks_by_reason[reason][team];
+      }
     }
-    tables.push_back(std::move(why));
-    static constexpr std::array<const char*, 4> BANDS{"under 1 m/s", "1-3 m/s",
-                                                      "3-5 m/s", "over 5 m/s"};
-    TextTable fast{
-        .title =
-            "Positioning knocks per match: the knocked player's speed (down) "
-            "and "
-            "the other's (across), just before",
-        .header = {"Knocked \\ other", BANDS[0], BANDS[1], BANDS[2], BANDS[3]},
-        .rows = {}};
     for (std::size_t mine = 0; mine < 4; ++mine)
     {
-      fast.rows.push_back({BANDS[mine], perMatch(speeds[mine][0]),
-                           perMatch(speeds[mine][1]), perMatch(speeds[mine][2]),
-                           perMatch(speeds[mine][3])});
+      for (std::size_t theirs = 0; theirs < 4; ++theirs)
+      {
+        speeds[mine][theirs] +=
+            sample->positioning_knocks_by_speed[mine][theirs];
+      }
     }
-    tables.push_back(std::move(fast));
-    static constexpr std::array<const char*, 4> MOTIONS{
-        "one standing (under 0.5 m/s)", "the same way (within 45 deg)",
-        "crossing", "head-on (over 135 deg)"};
-    TextTable how{.title = "Positioning knocks per match: how they were moving",
-                  .header = {"Moving", "Knocks"},
-                  .rows = {}};
     for (std::size_t motion = 0; motion < 4; ++motion)
     {
-      how.rows.push_back({MOTIONS[motion], perMatch(motions[motion])});
+      motions[motion] += sample->positioning_knocks_by_motion[motion];
     }
-    tables.push_back(std::move(how));
   }
+  const double matches =
+      std::max<double>(1.0, static_cast<double>(valid.size()));
+  const auto perMatch = [&](double count)
+  { return std::format("{:.1f}", count / matches); };
+  static constexpr std::array<const char*, 6> REASONS{
+      "one within 2 m of his spot",
+      "one going round the other",
+      "one saw the other, no clear side",
+      "one going round someone else",
+      "neither saw it coming",
+      "one giving way to the other"};
+  TextTable why{
+      .title =
+          "Positioning knocks per match: why the way round did not stop them",
+      .header = {"Why", "Team-mates", "Opponents", "All"},
+      .rows = {}};
+  for (std::size_t reason = 0; reason < 6; ++reason)
+  {
+    why.rows.push_back({REASONS[reason], perMatch(reasons[reason][0]),
+                        perMatch(reasons[reason][1]),
+                        perMatch(reasons[reason][0] + reasons[reason][1])});
+  }
+  tables.push_back(std::move(why));
+  static constexpr std::array<const char*, 4> BANDS{"under 1 m/s", "1-3 m/s",
+                                                    "3-5 m/s", "over 5 m/s"};
+  TextTable fast{
+      .title =
+          "Positioning knocks per match: the knocked player's speed (down) "
+          "and "
+          "the other's (across), just before",
+      .header = {"Knocked \\ other", BANDS[0], BANDS[1], BANDS[2], BANDS[3]},
+      .rows = {}};
+  for (std::size_t mine = 0; mine < 4; ++mine)
+  {
+    fast.rows.push_back({BANDS[mine], perMatch(speeds[mine][0]),
+                         perMatch(speeds[mine][1]), perMatch(speeds[mine][2]),
+                         perMatch(speeds[mine][3])});
+  }
+  tables.push_back(std::move(fast));
+  static constexpr std::array<const char*, 4> MOTIONS{
+      "one standing (under 0.5 m/s)", "the same way (within 45 deg)",
+      "crossing", "head-on (over 135 deg)"};
+  TextTable how{.title = "Positioning knocks per match: how they were moving",
+                .header = {"Moving", "Knocks"},
+                .rows = {}};
+  for (std::size_t motion = 0; motion < 4; ++motion)
+  {
+    how.rows.push_back({MOTIONS[motion], perMatch(motions[motion])});
+  }
+  tables.push_back(std::move(how));
+}
 
+TextTable derivedStatTable(const std::vector<const MatchSample*>& valid)
+{
   // Derived stats over every player who took part: do the recipes give the
   // intended spread?
   std::array<double, DERIVED_STAT_COUNT> derivedSums{};
@@ -2423,8 +2542,12 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
                                              stat, static_cast<float>(rating)),
                                          info.unit)});
   }
-  tables.push_back(std::move(derived));
+  return derived;
+}
 
+TextTable strikeContactTable(const std::vector<const MatchSample*>& valid)
+{
+  const std::size_t n = valid.size();
   // Strikes as the contact model reads them (contact plan step 2): how
   // often each condition comes up, before it changes anything.
   StrikeContactStats strikes;
@@ -2474,13 +2597,13 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
     strikeTable.rows.push_back(std::move(row));
   };
   strikeRow("Strikes per team",
-            [&](const StrikeContactStats::ByKind& kind)
+            [n](const StrikeContactStats::ByKind& kind)
             {
               return std::format("{:.1f}", static_cast<double>(kind.strikes) /
                                                (2.0 * static_cast<double>(n)));
             });
   strikeRow("Dropped off the ground per team",
-            [&](const StrikeContactStats::ByKind& kind)
+            [n](const StrikeContactStats::ByKind& kind)
             {
               return std::format("{:.2f}",
                                  static_cast<double>(kind.droppedOffGround) /
@@ -2535,8 +2658,12 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
                     percent(share(kind.factorMarked[index], kind.strikes)));
               });
   }
-  tables.push_back(std::move(strikeTable));
+  return strikeTable;
+}
 
+TextTable bodyContactTable(const std::vector<const MatchSample*>& valid)
+{
+  const std::size_t n = valid.size();
   // Loose balls played with the body, by the part that met them (chest and
   // thigh control plan step 2).
   MatchEngine::BodyContactStats body;
@@ -2567,7 +2694,35 @@ std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
   };
   bodyRow("Receiver of a team-mate's pass", body.receiver);
   bodyRow("Anyone else", body.other);
-  tables.push_back(std::move(bodyTable));
+  return bodyTable;
+}
+}  // namespace
+
+std::vector<TextTable> matchTables(std::span<const MatchSample> samples)
+{
+  std::vector<const MatchSample*> valid;
+  for (const MatchSample& sample : samples)
+  {
+    if (!sample.abandoned)
+    {
+      valid.push_back(&sample);
+    }
+  }
+  std::vector<TextTable> tables;
+  if (valid.empty())
+  {
+    return tables;
+  }
+
+  tables.push_back(totalGoalsTable(valid));
+  tables.push_back(scorelineTable(valid));
+  tables.push_back(goalTimingTable(valid));
+  tables.push_back(intentJitterTable(valid));
+  tables.push_back(knockPairTable(valid));
+  addPositioningTables(tables, valid);
+  tables.push_back(derivedStatTable(valid));
+  tables.push_back(strikeContactTable(valid));
+  tables.push_back(bodyContactTable(valid));
   return tables;
 }
 
@@ -2629,9 +2784,19 @@ TextTable perSideTable(std::span<const MatchSample> samples)
 {
   struct Side
   {
-    double wins = 0, goals = 0, shots = 0, onTarget = 0, xg = 0, possession = 0,
-           passes = 0, completed = 0, fouls = 0, takeOns = 0, takeOnsWon = 0,
-           duels = 0, duelsWon = 0;
+    double wins = 0;
+    double goals = 0;
+    double shots = 0;
+    double onTarget = 0;
+    double xg = 0;
+    double possession = 0;
+    double passes = 0;
+    double completed = 0;
+    double fouls = 0;
+    double takeOns = 0;
+    double takeOnsWon = 0;
+    double duels = 0;
+    double duelsWon = 0;
   };
   std::array<Side, 2> sides{};
   double matches = 0;
@@ -2748,25 +2913,94 @@ std::array<std::size_t, 2> tacticPresetsOf(std::size_t job_index,
                             : std::array<std::size_t, 2>{b, a};
 }
 
+namespace
+{
+struct PresetTotals
+{
+  std::vector<double> points;
+  int wins = 0;
+  int draws = 0;
+  int losses = 0;
+  double goals_for = 0.0;
+  double goals_against = 0.0;
+  double shots = 0.0;
+  double possession = 0.0;
+  double fouls = 0.0;
+  double passes_attempted = 0.0;
+  double passes_completed = 0.0;
+};
+/** Adds one side's match to its preset's totals; returns its points. */
+double addSideResult(PresetTotals& preset, const MatchSample& sample,
+                     std::size_t side)
+{
+  const int own = sample.goals[side];
+  const int other = sample.goals[1 - side];
+  double points = 0.0;
+  if (own > other)
+  {
+    points = 3.0;
+    ++preset.wins;
+  }
+  else if (own == other)
+  {
+    points = 1.0;
+    ++preset.draws;
+  }
+  else
+  {
+    ++preset.losses;
+  }
+  preset.points.push_back(points);
+  preset.goals_for += own;
+  preset.goals_against += other;
+  preset.shots += sample.shots[side];
+  if (side == 0)
+  {
+    preset.possession += static_cast<double>(sample.home_possession);
+  }
+  else
+  {
+    preset.possession += 100.0 - static_cast<double>(sample.home_possession);
+  }
+  preset.fouls += sample.fouls[side];
+  preset.passes_attempted += sample.passes_attempted[side];
+  preset.passes_completed += sample.passes_completed[side];
+  return points;
+}
+
+template <std::size_t Presets>
+TextTable headToHeadTable(
+    const std::array<std::array<double, Presets>, Presets>& headPoints,
+    const std::array<std::array<int, Presets>, Presets>& headMatches)
+{
+  TextTable matrix{.title = "Head to head: points per match of the row preset",
+                   .header = {"Preset"},
+                   .rows = {}};
+  for (const TacticPreset& preset : TACTIC_PRESETS)
+  {
+    matrix.header.emplace_back(preset.name);
+  }
+  for (std::size_t row = 0; row < Presets; ++row)
+  {
+    std::vector cells{std::string(TACTIC_PRESETS[row].name)};
+    for (std::size_t col = 0; col < Presets; ++col)
+    {
+      cells.push_back(headMatches[row][col] == 0
+                          ? "-"
+                          : std::format("{:.2f}", headPoints[row][col] /
+                                                      headMatches[row][col]));
+    }
+    matrix.rows.push_back(std::move(cells));
+  }
+  return matrix;
+}
+}  // namespace
+
 void tacticMetrics(std::span<const MatchSample> samples, int seeds_per_pair,
                    std::map<std::string, Estimate>& metrics,
                    std::vector<TextTable>& tables)
 {
   constexpr std::size_t PRESETS = TACTIC_PRESETS.size();
-  struct PresetTotals
-  {
-    std::vector<double> points;
-    int wins = 0;
-    int draws = 0;
-    int losses = 0;
-    double goals_for = 0.0;
-    double goals_against = 0.0;
-    double shots = 0.0;
-    double possession = 0.0;
-    double fouls = 0.0;
-    double passes_attempted = 0.0;
-    double passes_completed = 0.0;
-  };
   std::array<PresetTotals, PRESETS> totals{};
   std::array<std::array<double, PRESETS>, PRESETS> headPoints{};
   std::array<std::array<int, PRESETS>, PRESETS> headMatches{};
@@ -2782,36 +3016,7 @@ void tacticMetrics(std::span<const MatchSample> samples, int seeds_per_pair,
     for (std::size_t side = 0; side < 2; ++side)
     {
       PresetTotals& preset = totals[presets[side]];
-      const int own = sample.goals[side];
-      const int other = sample.goals[1 - side];
-      double points = 0.0;
-      if (own > other)
-      {
-        points = 3.0;
-      }
-      else if (own == other)
-      {
-        points = 1.0;
-      }
-      preset.points.push_back(points);
-      (own > other    ? preset.wins
-       : own == other ? preset.draws
-                      : preset.losses) += 1;
-      preset.goals_for += own;
-      preset.goals_against += other;
-      preset.shots += sample.shots[side];
-      if (side == 0)
-      {
-        preset.possession += static_cast<double>(sample.home_possession);
-      }
-      else
-      {
-        preset.possession +=
-            100.0 - static_cast<double>(sample.home_possession);
-      }
-      preset.fouls += sample.fouls[side];
-      preset.passes_attempted += sample.passes_attempted[side];
-      preset.passes_completed += sample.passes_completed[side];
+      const double points = addSideResult(preset, sample, side);
       headPoints[presets[side]][presets[1 - side]] += points;
       ++headMatches[presets[side]][presets[1 - side]];
     }
@@ -2853,25 +3058,6 @@ void tacticMetrics(std::span<const MatchSample> samples, int seeds_per_pair,
   metrics["max_preset_points_share"] = best;
   tables.push_back(std::move(table));
 
-  TextTable matrix{.title = "Head to head: points per match of the row preset",
-                   .header = {"Preset"},
-                   .rows = {}};
-  for (const TacticPreset& preset : TACTIC_PRESETS)
-  {
-    matrix.header.emplace_back(preset.name);
-  }
-  for (std::size_t row = 0; row < PRESETS; ++row)
-  {
-    std::vector cells{std::string(TACTIC_PRESETS[row].name)};
-    for (std::size_t col = 0; col < PRESETS; ++col)
-    {
-      cells.push_back(headMatches[row][col] == 0
-                          ? "-"
-                          : std::format("{:.2f}", headPoints[row][col] /
-                                                      headMatches[row][col]));
-    }
-    matrix.rows.push_back(std::move(cells));
-  }
-  tables.push_back(std::move(matrix));
+  tables.push_back(headToHeadTable(headPoints, headMatches));
 }
 }  // namespace Lab

@@ -18,6 +18,7 @@
 #include <iostream>
 #include <numbers>
 #include <string_view>
+#include <utility>
 
 namespace
 {
@@ -151,9 +152,9 @@ GameXgSweep::GameXgSweep(Drill& shotDrill, const StatsConfig& config_ref,
   {
     const int every =
         std::max(1, static_cast<int>(std::lround(band.step / fine)));
-    const int lines = static_cast<int>(
+    const auto lines = static_cast<int>(
         std::floor(((band.lineTo - setup.lineFrom) / fine) + 1e-3F));
-    const int sides =
+    const auto sides =
         static_cast<int>(std::floor((band.sideMax / fine) + 1e-3F));
     for (int line = 0; line <= std::min(lines, lineCells); line += every)
     {
@@ -219,7 +220,7 @@ void GameXgSweep::queue(int line, int side)
     const Key key{line, side, level};
     if (!index.contains(key))
     {
-      index.emplace(key, points.size());
+      index.try_emplace(key, points.size());
       points.push_back({.line = line, .side = side, .level = level});
     }
   }
@@ -229,18 +230,19 @@ std::vector<GameXgSweep::SweepSpot> GameXgSweep::spots() const
 {
   // A spot's levels are queued together, so they sit side by side in
   // `points`: measured before nextPoint, waiting after it.
+  using enum SpotState;
   std::vector<SweepSpot> out;
   for (std::size_t at = 0; at < points.size(); at += levels())
   {
     const std::size_t last = at + levels() - 1;
-    SpotState state = SpotState::MEASURING;
+    SpotState state = MEASURING;
     if ((stage == Stage::DONE && !halted) || last < nextPoint)
     {
-      state = SpotState::MEASURED;
+      state = MEASURED;
     }
     else if (at > nextPoint || (at == nextPoint && nextRepeat == 0))
     {
-      state = SpotState::WAITING;
+      state = WAITING;
     }
     out.push_back({.line = lineMetres(points[at].line),
                    .side = sideMetres(points[at].side),
@@ -275,10 +277,11 @@ void GameXgSweep::runOne()
 {
   Point& point = points[nextPoint];
   restored = false;
-  std::map<std::string, float> values = saved;
+  std::map<std::string, float, std::less<>> values = saved;
   values[LINE] = lineMetres(point.line);
   values[SIDE] = sideMetres(point.side);
-  values[GOALS] = static_cast<float>(static_cast<int>(setup.goal) - 1);
+  values[GOALS] =
+      static_cast<float>(static_cast<int>(std::to_underlying(setup.goal)) - 1);
   values[SHOOTING] = shootingOf(point.level);
   values[KEEPER] = keeperLayer() ? 1.0F : 0.0F;
   if (keeperLayer())
@@ -304,6 +307,7 @@ void GameXgSweep::runOne()
     DrillRun run(drill, config, false);
     while (run.step())
     {
+      // Each step plays the run on; its metrics are read once it ends.
     }
     metrics = drill.metrics();
   }
@@ -458,7 +462,7 @@ void GameXgSweep::finish()
                              (lineMetres(lineCells) - setup.lineFrom) / step)) +
                          1};
   const float sideMax = sideMetres(sideCells);
-  const int sideSteps = static_cast<int>(std::lround(sideMax / step));
+  const auto sideSteps = static_cast<int>(std::lround(sideMax / step));
   table.side = folding ? GameXgTable::Axis{.from = 0.0F,
                                            .step = step,
                                            .count = sideSteps + 1}
@@ -481,6 +485,19 @@ void GameXgSweep::finish()
   table.values.clear();
   table.values.reserve(levels() * static_cast<std::size_t>(table.line.count) *
                        static_cast<std::size_t>(table.side.count));
+  // A grid point's value from one level's measured spots.
+  const auto valueAt = [this, &table](const std::vector<SmoothingDatum>& data,
+                                      std::size_t level, float line, float side)
+  {
+    const float chance = smoothedAt(data, line, side, halfWidth());
+    if (!emptyGoal)
+    {
+      return chance;
+    }
+    const float open = std::max(
+        MIN_EMPTY_CHANCE, emptyGoal->value(line, side, shootingOf(level)));
+    return std::clamp(chance / open, 0.0F, 1.0F);
+  };
   for (std::size_t level = 0; level < levels(); ++level)
   {
     const std::vector<SmoothingDatum> data = levelData(level);
@@ -490,15 +507,7 @@ void GameXgSweep::finish()
       {
         const float line = table.line.at(li);
         const float side = table.side.at(si);
-        const float chance = smoothedAt(data, line, side, halfWidth());
-        if (!emptyGoal)
-        {
-          table.values.push_back(chance);
-          continue;
-        }
-        const float open = std::max(
-            MIN_EMPTY_CHANCE, emptyGoal->value(line, side, shootingOf(level)));
-        table.values.push_back(std::clamp(chance / open, 0.0F, 1.0F));
+        table.values.push_back(valueAt(data, level, line, side));
       }
     }
   }
@@ -575,7 +584,7 @@ float smoothedAt(const std::vector<SmoothingDatum>& data, float x, float y,
       2.0 * static_cast<double>(bandwidth) * static_cast<double>(bandwidth);
   // And by how differently each spot sees the goal: across a post on the
   // goal line the chance jumps, and the spots either side mustn't pool.
-  const double angle = static_cast<double>(mouthAngle(x, y, halfWidth));
+  const auto angle = static_cast<double>(mouthAngle(x, y, halfWidth));
   constexpr double TWO_ANGLE_SIGMA_SQUARED =
       2.0 * ANGLE_BANDWIDTH_RADIANS * ANGLE_BANDWIDTH_RADIANS;
   double goals = 0.0;
@@ -656,6 +665,17 @@ GameXgLegSweep::GameXgLegSweep(Drill& blockDrill, const StatsConfig& config_ref,
   // Team-mates put no leg out, so their rating doesn't count: measured at
   // the middle one only.
   const std::size_t middle = setup.ratings.size() / 2;
+  const auto addCells = [this](std::size_t kind, std::size_t rating)
+  {
+    for (std::size_t d = 0; d < setup.distances.size(); ++d)
+    {
+      for (std::size_t o = 0; o < setup.offsets.size(); ++o)
+      {
+        cells.push_back(
+            {.kind = kind, .rating = rating, .distance = d, .offset = o});
+      }
+    }
+  };
   for (std::size_t kind = 0; kind < GameXgLegTable::KINDS; ++kind)
   {
     const bool teammate = kind >= MOVEMENTS;
@@ -665,14 +685,7 @@ GameXgLegSweep::GameXgLegSweep(Drill& blockDrill, const StatsConfig& config_ref,
       {
         continue;
       }
-      for (std::size_t d = 0; d < setup.distances.size(); ++d)
-      {
-        for (std::size_t o = 0; o < setup.offsets.size(); ++o)
-        {
-          cells.push_back(
-              {.kind = kind, .rating = r, .distance = d, .offset = o});
-        }
-      }
+      addCells(kind, r);
     }
   }
   const std::size_t bins = GameXgLegTable::KINDS * setup.ratings.size() *
@@ -733,9 +746,10 @@ long long GameXgLegSweep::runsQueued() const
   return runs;
 }
 
-std::map<std::string, float> GameXgLegSweep::runValues(const Cell& cell) const
+std::map<std::string, float, std::less<>> GameXgLegSweep::runValues(
+    const Cell& cell) const
 {
-  std::map<std::string, float> values = saved;
+  std::map<std::string, float, std::less<>> values = saved;
   values[BLOCK_SIDE] = 0.0F;
   values[BLOCK_AIM_ACROSS] = 0.0F;
   values[BLOCK_POWER] = setup.power;
@@ -787,12 +801,12 @@ std::optional<std::size_t> GameXgLegSweep::offsetBin(double gap) const
     }
   }
   // Beyond the last offset by more than half a step: off the grid.
-  const double step =
-      setup.offsets.size() > 1
-          ? static_cast<double>(setup.offsets.back() -
-                                setup.offsets[setup.offsets.size() - 2])
-          : 0.0;
-  if (gap > static_cast<double>(setup.offsets.back()) + (step * HALF_STEP))
+  if (const double step =
+          setup.offsets.size() > 1
+              ? static_cast<double>(setup.offsets.back() -
+                                    setup.offsets[setup.offsets.size() - 2])
+              : 0.0;
+      gap > static_cast<double>(setup.offsets.back()) + (step * HALF_STEP))
   {
     return std::nullopt;
   }
@@ -897,7 +911,7 @@ void GameXgLegSweep::tallyRun(const Cell& cell,
   const std::optional<std::size_t> bin =
       offsetBin(metricOf(metrics, "Ball gap passing him (m)"));
   RunResult outcome = RunResult::PAST_HIGH;
-  if (!bin)
+  if (!bin.has_value())
   {
     outcome = RunResult::OFF_GRID;
   }
@@ -914,7 +928,7 @@ void GameXgLegSweep::tallyRun(const Cell& cell,
     outcome = RunResult::PAST_LOW;
   }
   noteView(cell, metrics, hip, outcome, bin);
-  if (!bin || !(leg || below))
+  if (!bin.has_value() || !(leg || below))
   {
     return;
   }
@@ -930,7 +944,7 @@ void GameXgLegSweep::runOne()
 {
   const Cell& cell = cells[nextCell];
   restored = false;
-  std::map<std::string, float> values = runValues(cell);
+  std::map<std::string, float, std::less<>> values = runValues(cell);
   for (const DrillParameter& parameter : drill.parameters())
   {
     if ((parameter.value != nullptr) && values.contains(parameter.name))
@@ -946,6 +960,7 @@ void GameXgLegSweep::runOne()
     DrillRun run(drill, config, false);
     while (run.step())
     {
+      // Each step plays the run on; its metrics are read once it ends.
     }
     metrics = drill.metrics();
   }
@@ -1122,7 +1137,8 @@ std::optional<float> number(std::string_view text)
 
 std::optional<GoalKind> goalNamed(std::string_view name)
 {
-  for (int kind = 1; kind <= static_cast<int>(GoalKind::POP_UP); ++kind)
+  for (int kind = 1;
+       kind <= static_cast<int>(std::to_underlying(GoalKind::POP_UP)); ++kind)
   {
     if (name == goalKindName(static_cast<GoalKind>(kind)))
     {
@@ -1132,48 +1148,54 @@ std::optional<GoalKind> goalNamed(std::string_view name)
   return std::nullopt;
 }
 
-void printTable(const GameXgTable& table)
+/** One grid of the table: metres out (rows) by metres off centre. */
+void printShootingGrid(const GameXgTable& table, float goalkeeping,
+                       float shooting, const std::vector<float>& sides)
 {
   constexpr std::array<float, 12> LINES{0,  2,  6,  11, 16, 20,
                                         25, 30, 35, 40, 45, 52};
+  constexpr double PERCENT = 100.0;
+  std::cout << std::format(
+      "\nShooting {:g}{}: {} (%) by metres out (rows) and off centre\n",
+      shooting,
+      table.goalkeeping.empty()
+          ? std::string()
+          : std::format(", Goalkeeping {:g}", goalkeeping),
+      table.goalkeeping.empty() ? "chance" : "keeper factor on the empty goal");
+  std::string header = "        ";
+  for (const float side : sides)
+  {
+    header += std::format("{:>6g}", side);
+  }
+  std::cout << header << '\n';
+  for (const float line : LINES)
+  {
+    std::string row = std::format("{:>6g}  ", line);
+    for (const float side : sides)
+    {
+      row += std::format("{:>6.0f}",
+                         PERCENT * static_cast<double>(table.value(
+                                       line, side, shooting, goalkeeping)));
+    }
+    std::cout << row << '\n';
+  }
+}
+
+void printTable(const GameXgTable& table)
+{
   constexpr std::array<float, 9> HALF{0, 4, 8, 12, 16, 20, 24, 28, 32};
   constexpr std::array<float, 17> BOTH{-32, -28, -24, -20, -16, -12, -8, -4, 0,
                                        4,   8,   12,  16,  20,  24,  28, 32};
   const std::vector<float> SIDES =
       table.mirrored ? std::vector<float>(HALF.begin(), HALF.end())
                      : std::vector<float>(BOTH.begin(), BOTH.end());
-  constexpr double PERCENT = 100.0;
   const std::vector<float> keepers =
       table.goalkeeping.empty() ? std::vector<float>{0.0F} : table.goalkeeping;
   for (const float goalkeeping : keepers)
   {
     for (const float shooting : table.shooting)
     {
-      std::cout << std::format(
-          "\nShooting {:g}{}: {} (%) by metres out (rows) and off centre\n",
-          shooting,
-          table.goalkeeping.empty()
-              ? std::string()
-              : std::format(", Goalkeeping {:g}", goalkeeping),
-          table.goalkeeping.empty() ? "chance"
-                                    : "keeper factor on the empty goal");
-      std::string header = "        ";
-      for (const float side : SIDES)
-      {
-        header += std::format("{:>6g}", side);
-      }
-      std::cout << header << '\n';
-      for (const float line : LINES)
-      {
-        std::string row = std::format("{:>6g}  ", line);
-        for (const float side : SIDES)
-        {
-          row += std::format("{:>6.0f}",
-                             PERCENT * static_cast<double>(table.value(
-                                           line, side, shooting, goalkeeping)));
-        }
-        std::cout << row << '\n';
-      }
+      printShootingGrid(table, goalkeeping, shooting, SIDES);
     }
   }
 }
@@ -1191,7 +1213,7 @@ struct GameXgOptions
   std::string out;
 };
 
-std::optional<std::vector<GoalKind>> goalsNamed(const std::string& value)
+std::optional<std::vector<GoalKind>> goalsNamed(std::string_view value)
 {
   if (value != "all")
   {
@@ -1199,23 +1221,23 @@ std::optional<std::vector<GoalKind>> goalsNamed(const std::string& value)
     return kind ? std::optional(std::vector<GoalKind>{*kind}) : std::nullopt;
   }
   std::vector<GoalKind> goals;
-  for (int kind = 1; kind <= static_cast<int>(GoalKind::POP_UP); ++kind)
+  for (int kind = 1;
+       kind <= static_cast<int>(std::to_underlying(GoalKind::POP_UP)); ++kind)
   {
     goals.push_back(static_cast<GoalKind>(kind));
   }
   return goals;
 }
 
-std::optional<std::vector<float>> numbers(const std::string& value)
+std::optional<std::vector<float>> numbers(std::string_view value)
 {
   std::vector<float> out;
   std::size_t start = 0;
   while (start <= value.size())
   {
     const std::size_t end = std::min(value.find(',', start), value.size());
-    const auto parsed =
-        number(std::string_view(value).substr(start, end - start));
-    if (!parsed)
+    const auto parsed = number(value.substr(start, end - start));
+    if (!parsed.has_value())
     {
       return std::nullopt;
     }
@@ -1228,11 +1250,11 @@ std::optional<std::vector<float>> numbers(const std::string& value)
 /** A numeric option onto the spec; false if it isn't one or doesn't parse. */
 // Argument order: the flag then its value, in command-line order.
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters)
-bool numericOption(const std::string& argument, const std::string& value,
+bool numericOption(std::string_view argument, std::string_view value,
                    GameXgSweepSpec& spec)
 {
   const auto parsed = number(value);
-  if (!parsed)
+  if (!parsed.has_value())
   {
     return false;
   }
@@ -1392,9 +1414,11 @@ std::optional<GameXgOptions> parseOptions(
 {
   GameXgOptions options;
   bool shootingGiven = false;
-  for (std::size_t index = 0; index < arguments.size(); ++index)
+  std::size_t index = 0;
+  while (index < arguments.size())
   {
     const std::string& argument = arguments[index];
+    ++index;
     if (argument == "--no-save")
     {
       options.save = false;
@@ -1405,13 +1429,14 @@ std::optional<GameXgOptions> parseOptions(
       options.print = true;
       continue;
     }
-    if (index + 1 >= arguments.size())
+    if (index >= arguments.size())
     {
       error = std::format("\"{}\" needs a value", argument);
       return std::nullopt;
     }
     const std::string problem =
-        readGameXgOption(argument, arguments[++index], options, shootingGiven);
+        readGameXgOption(argument, arguments[index], options, shootingGiven);
+    ++index;
     if (!problem.empty())
     {
       error = problem;
@@ -1450,11 +1475,38 @@ Drill* gameXgDrill(const std::vector<std::unique_ptr<Drill>>& drills)
 namespace
 {
 /** fm_lab game-xg --layer legs: the leg-chance sweep, printed and saved. */
+/** One kind and rating's grid: distance (rows) by metres off the line. */
+void printLegGrid(const GameXgLegTable& table, std::size_t kind, float rating)
+{
+  constexpr double PERCENT = 100.0;
+  std::cout << std::format(
+      "\n{}, rating {:g}: leg chance (%) by metres from the shooter "
+      "(rows) and metres off the line\n      ",
+      GameXgLegTable::kindName(static_cast<GameXgLegTable::Kind>(kind)),
+      rating);
+  for (const float offset : table.offsets)
+  {
+    std::cout << std::format("{:>5g}", offset);
+  }
+  std::cout << '\n';
+  for (const float distance : table.distances)
+  {
+    std::string row = std::format("{:>5g} ", distance);
+    for (const float offset : table.offsets)
+    {
+      row += std::format("{:>5.0f}",
+                         PERCENT * static_cast<double>(table.value(
+                                       static_cast<GameXgLegTable::Kind>(kind),
+                                       rating, distance, offset)));
+    }
+    std::cout << row << '\n';
+  }
+}
+
 /** Prints a leg table: its chances by kind and rating, and the shooter's
  * error points. */
 void printLegTable(const GameXgLegTable& table)
 {
-  constexpr double PERCENT = 100.0;
   for (std::size_t kind = 0; kind < GameXgLegTable::KINDS; ++kind)
   {
     for (const float rating : table.ratings)
@@ -1464,44 +1516,22 @@ void printLegTable(const GameXgLegTable& table)
       {
         continue;
       }
-      std::cout << std::format(
-          "\n{}, rating {:g}: leg chance (%) by metres from the shooter "
-          "(rows) and metres off the line\n      ",
-          GameXgLegTable::kindName(static_cast<GameXgLegTable::Kind>(kind)),
-          rating);
-      for (const float offset : table.offsets)
-      {
-        std::cout << std::format("{:>5g}", offset);
-      }
-      std::cout << '\n';
-      for (const float distance : table.distances)
-      {
-        std::string row = std::format("{:>5g} ", distance);
-        for (const float offset : table.offsets)
-        {
-          row += std::format(
-              "{:>5.0f}", PERCENT * static_cast<double>(table.value(
-                                        static_cast<GameXgLegTable::Kind>(kind),
-                                        rating, distance, offset)));
-        }
-        std::cout << row << '\n';
-      }
+      printLegGrid(table, kind, rating);
     }
   }
   constexpr double DEGREES_PER_RADIAN = 180.0 / std::numbers::pi;
   std::cout << "\nShooter's error (deg), equal shares: over the ground | "
                "upward\n";
-  for (std::size_t s = 0; s < table.scatterShooting.size(); ++s)
+  for (const float shooting : table.scatterShooting)
   {
-    std::string row =
-        std::format("  Shooting {:>3g}:", table.scatterShooting[s]);
-    for (const float point : table.acrossPoints(table.scatterShooting[s]))
+    std::string row = std::format("  Shooting {:>3g}:", shooting);
+    for (const float point : table.acrossPoints(shooting))
     {
       row += std::format(" {:+6.2f}",
                          static_cast<double>(point) * DEGREES_PER_RADIAN);
     }
     row += "  |";
-    for (const float point : table.upPoints(table.scatterShooting[s]))
+    for (const float point : table.upPoints(shooting))
     {
       row += std::format(" {:+6.2f}",
                          static_cast<double>(point) * DEGREES_PER_RADIAN);
@@ -1543,8 +1573,7 @@ int runLegSweep(const StatsConfig& config,
     const std::filesystem::path path = options.out.empty()
                                            ? GameXg::legFile()
                                            : std::filesystem::path(options.out);
-    std::string problem;
-    if (!table.save(path, problem))
+    if (std::string problem; !table.save(path, problem))
     {
       std::cerr << "game-xg: " << problem << '\n';
       return 1;
@@ -1553,6 +1582,31 @@ int runLegSweep(const StatsConfig& config,
     GameXg::reload();
   }
   return 0;
+}
+
+/** Saves a swept map (to --out if given) and reloads the game's; false,
+ * with the reason printed, if it could not be written. */
+bool saveMap(const GameXgTable& table, GoalKind goal,
+             const GameXgOptions& options)
+{
+  std::filesystem::path path = GameXg::file(table.layer, goal);
+  if (!options.out.empty())
+  {
+    path = options.out;
+    if (options.goals.size() > 1)
+    {
+      path.replace_filename(path.stem().string() + "_" + goalKindName(goal) +
+                            path.extension().string());
+    }
+  }
+  if (std::string problem; !table.save(path, problem))
+  {
+    std::cerr << "game-xg: " << problem << '\n';
+    return false;
+  }
+  std::cout << "Saved " << path.string() << '\n';
+  GameXg::reload();
+  return true;
 }
 }  // namespace
 
@@ -1607,26 +1661,9 @@ int runGameXgCommand(const StatsConfig& config,
     {
       printTable(table);
     }
-    if (save)
+    if (save && !saveMap(table, goal, *options))
     {
-      std::filesystem::path path = GameXg::file(table.layer, goal);
-      if (!options->out.empty())
-      {
-        path = options->out;
-        if (options->goals.size() > 1)
-        {
-          path.replace_filename(path.stem().string() + "_" +
-                                goalKindName(goal) + path.extension().string());
-        }
-      }
-      std::string problem;
-      if (!table.save(path, problem))
-      {
-        std::cerr << "game-xg: " << problem << '\n';
-        return 1;
-      }
-      std::cout << "Saved " << path.string() << '\n';
-      GameXg::reload();
+      return 1;
     }
   }
   return 0;

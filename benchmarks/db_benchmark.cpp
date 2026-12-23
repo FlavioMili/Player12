@@ -64,6 +64,9 @@ Player makeBenchmarkPlayer(PlayerID id, TeamID teamId, int sequence)
 class DatabaseFixture : public benchmark::Fixture
 {
  public:
+  using benchmark::Fixture::SetUp;
+  using benchmark::Fixture::TearDown;
+
   void SetUp(::benchmark::State& state) override
   {
     (void)state;
@@ -175,7 +178,7 @@ BENCHMARK_DEFINE_F(DatabaseFixture,
   }
   db_conn->commitTransaction();
 
-  for (auto _ : state)
+  for ([[maybe_unused]] auto _ : state)
   {
     const auto& players = gamedata.getPlayersForTeam(TEAM_ID_TO_QUERY);
     benchmark::DoNotOptimize(players.data());

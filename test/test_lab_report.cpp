@@ -138,7 +138,7 @@ TEST(LabStats, BandClassification)
 
 TEST(LabReport, TargetTableCoversEverySpecRow)
 {
-  std::set<std::string> ids;
+  std::set<std::string, std::less<>> ids;
   for (const Lab::TargetSpec& spec : Lab::targetTable())
   {
     EXPECT_TRUE(ids.insert(std::string(spec.id)).second)
@@ -206,7 +206,7 @@ TEST(LabReport, JsonRoundTripPreservesTheReport)
                              std::vector<std::string>{"Score", "Share"},
                              std::vector<std::vector<std::string>>{
                                  {"1|1", "12.0%"}, {"1-0", "10.0%"}});
-  report.notes.push_back("note");
+  report.notes.emplace_back("note");
 
   const std::string text = Lab::toJson(report).dump();
   const Lab::LabReport parsed =

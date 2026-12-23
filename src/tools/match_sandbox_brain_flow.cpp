@@ -14,9 +14,11 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "global/paths.h"
@@ -92,8 +94,14 @@ constexpr StageSpec OFF_BALL{
 void readingStage();
 void goalStage();
 
-std::size_t at(Layer layer) { return static_cast<std::size_t>(layer); }
-std::size_t at(OptionIndex option) { return static_cast<std::size_t>(option); }
+std::size_t at(Layer layer)
+{
+  return static_cast<std::size_t>(std::to_underlying(layer));
+}
+std::size_t at(OptionIndex option)
+{
+  return static_cast<std::size_t>(std::to_underlying(option));
+}
 
 /** The layer a term's own weight comes from, if a switchable one. */
 std::optional<Layer> layerOfTerm(TermSource source)
@@ -306,14 +314,62 @@ constexpr BrainFlowScene::ExampleSettings DEFAULT_SETTINGS{
     .pace = 50.0F,
     .vision = 50.0F};
 
+// The drill players fill the first slots of the default shape, so the
+// carrier is slot 0 and the striker slot 3.
+constexpr std::size_t CARRIER_SLOT = 0;
+constexpr std::size_t STRIKER_SLOT = 3;
+
+std::size_t choiceIndex(int index, std::size_t count)
+{
+  return static_cast<std::size_t>(
+      std::clamp(index, 0, static_cast<int>(count) - 1));
+}
+
+/** The home side of the example: its sliders, carrier and striker. */
+Strategy homeStrategy(const BrainFlowScene::ExampleSettings& settings,
+                      const Formation::Preset& shape)
+{
+  Strategy home;
+  home.setOffensiveBias(settings.attacking);
+  home.setRiskTaking(settings.risk);
+  home.setSlot({.anchor = shape.slots.at(CARRIER_SLOT).position,
+                .role = CARRIER_ROLES.at(
+                    choiceIndex(settings.carrierRole, CARRIER_ROLES.size())),
+                .duty = static_cast<RoleDuty>(
+                    choiceIndex(settings.carrierDuty, DUTY_NAMES.size()))});
+  home.setSlot({.anchor = shape.slots.at(STRIKER_SLOT).position,
+                .role = STRIKER_ROLES.at(
+                    choiceIndex(settings.strikerRole, STRIKER_ROLES.size())),
+                .duty = RoleDuty::Attack});
+  return home;
+}
+
+/** The away side's switched-on orders against the example's players. */
+std::vector<PlayerInstruction> oppositionOrders(
+    const BrainFlowScene::ExampleSettings& settings, const auto& ids)
+{
+  std::vector<PlayerInstruction> orders;
+  if (settings.tightMarkStriker && ids.size() > STRIKER_SLOT)
+  {
+    orders.push_back({.player = ids.at(STRIKER_SLOT),
+                      .instruction = OppositionInstruction::TightMark});
+  }
+  if (settings.weakFootCarrier && !ids.empty())
+  {
+    orders.push_back({.player = ids.front(),
+                      .instruction = OppositionInstruction::ShowWeakFoot});
+  }
+  return orders;
+}
+
 /** A combo over a list of names; true when the choice changes. */
 template <std::size_t N>
 bool pick(const char* id, int& index, const std::array<const char*, N>& list)
 {
   bool changed = false;
-  const auto current =
-      static_cast<std::size_t>(std::clamp(index, 0, static_cast<int>(N) - 1));
-  if (ImGui::BeginCombo(id, list.at(current)))
+  if (const auto current = static_cast<std::size_t>(
+          std::clamp(index, 0, static_cast<int>(N) - 1));
+      ImGui::BeginCombo(id, list.at(current)))
   {
     for (std::size_t option = 0; option < N; ++option)
     {
@@ -346,8 +402,7 @@ void BrainFlowScene::onEnter()
     const auto config = SandboxTypography::manropeConfig();
     for (auto* existing : atlas->Fonts)
     {
-      if (std::string_view(existing->GetDebugName()).find(file) !=
-              std::string_view::npos &&
+      if (std::string_view(existing->GetDebugName()).contains(file) &&
           !existing->Sources.empty() &&
           existing->Sources[0]->ExtraSizeScale == config.ExtraSizeScale)
       {
@@ -362,7 +417,10 @@ void BrainFlowScene::onEnter()
   boldFont = font("Manrope-Bold.ttf", SandboxPageUI::BOLD_FONT_SIZE);
 }
 
-void BrainFlowScene::update(float /*deltaTime*/) {}
+void BrainFlowScene::update(float /*deltaTime*/)
+{
+  // Nothing moves over time: the example is rebuilt when a setting changes.
+}
 
 bool BrainFlowScene::layerOn(Layer layer) const
 {
@@ -382,47 +440,15 @@ void BrainFlowScene::rebuild()
   BrainFlowExample example(settings);
   example.seed = rollSeed;
   const Formation::Preset& shape = Formation::PRESETS[0];
-  const auto choice = [](int index, std::size_t count)
+  const auto prepare = [this, &shape, &example](MatchEngine& engine)
   {
-    return static_cast<std::size_t>(
-        std::clamp(index, 0, static_cast<int>(count) - 1));
-  };
-  const auto prepare = [&](MatchEngine& engine)
-  {
-    // Capybara on both sides; the layers' settings for this example. The
-    // drill players fill the first slots of the default shape, so the
-    // carrier is slot 0 and the striker slot 3.
+    // Capybara on both sides; the layers' settings for this example.
     engine.setBrain(true, BrainId::CAPYBARA);
     engine.setBrain(false, BrainId::CAPYBARA);
-    constexpr std::size_t CARRIER_SLOT = 0;
-    constexpr std::size_t STRIKER_SLOT = 3;
-    Strategy home;
-    home.setOffensiveBias(settings.attacking);
-    home.setRiskTaking(settings.risk);
-    home.setSlot({.anchor = shape.slots.at(CARRIER_SLOT).position,
-                  .role = CARRIER_ROLES.at(
-                      choice(settings.carrierRole, CARRIER_ROLES.size())),
-                  .duty = static_cast<RoleDuty>(
-                      choice(settings.carrierDuty, DUTY_NAMES.size()))});
-    home.setSlot({.anchor = shape.slots.at(STRIKER_SLOT).position,
-                  .role = STRIKER_ROLES.at(
-                      choice(settings.strikerRole, STRIKER_ROLES.size())),
-                  .duty = RoleDuty::Attack});
-    engine.setStrategy(true, home);
+    engine.setStrategy(true, homeStrategy(settings, shape));
     Strategy away;
-    std::vector<PlayerInstruction> orders;
-    if (settings.tightMarkStriker &&
-        example.spotPlayerIds().size() > STRIKER_SLOT)
-    {
-      orders.push_back({.player = example.spotPlayerIds().at(STRIKER_SLOT),
-                        .instruction = OppositionInstruction::TightMark});
-    }
-    if (settings.weakFootCarrier && !example.spotPlayerIds().empty())
-    {
-      orders.push_back({.player = example.spotPlayerIds().front(),
-                        .instruction = OppositionInstruction::ShowWeakFoot});
-    }
-    away.setOppositionOrders(orders);
+    away.setOppositionOrders(
+        oppositionOrders(settings, example.spotPlayerIds()));
     engine.setStrategy(false, away);
     if (settings.shout > 0)
     {
@@ -470,8 +496,8 @@ void BrainFlowScene::rebuild()
   // example placed again, nobody deciding, the team planner run once.
   offBall = {};
   const auto& ids = example.spotPlayerIds();
-  const auto pick = static_cast<std::size_t>(offBallPlayer);
-  if (pick < ids.size())
+  if (const auto pick = static_cast<std::size_t>(offBallPlayer);
+      pick < ids.size())
   {
     BrainFlow::CarrierRecord holder;
     holder.offBall.player = ids.at(pick);
@@ -653,15 +679,16 @@ void BrainFlowScene::renderLayerSettings(Layer layer)
   constexpr int LAST_MINUTE = 90;
   constexpr int MOST_GOALS = 5;
   bool changed = false;
+  using enum BrainFlow::Layer;
   switch (layer)
   {
-    case Layer::INSTRUCTIONS:
+    case INSTRUCTIONS:
       changed |= ImGui::SliderFloat("##attacking", &settings.attacking, 0.0F,
                                     1.0F, "attacking %.2f");
       changed |= ImGui::SliderFloat("##risk", &settings.risk, 0.0F, 1.0F,
                                     "risk-taking %.2f");
       break;
-    case Layer::ROLE:
+    case ROLE:
       muted("Carrier, his duty, the striker:");
       changed |=
           pick("##carrier_role", settings.carrierRole, CARRIER_ROLE_NAMES);
@@ -669,16 +696,16 @@ void BrainFlowScene::renderLayerSettings(Layer layer)
       changed |=
           pick("##striker_role", settings.strikerRole, STRIKER_ROLE_NAMES);
       break;
-    case Layer::SHOUT:
+    case SHOUT:
       changed |= pick("##shout", settings.shout, SHOUT_NAMES);
       break;
-    case Layer::OPPOSITION_ORDERS:
+    case OPPOSITION_ORDERS:
       changed |=
           ImGui::Checkbox("tight mark the striker", &settings.tightMarkStriker);
       changed |= ImGui::Checkbox("show the carrier onto his weaker foot",
                                  &settings.weakFootCarrier);
       break;
-    case Layer::GAME_STATE:
+    case GAME_STATE:
       changed |= ImGui::SliderInt("##minute", &settings.minute, 0, LAST_MINUTE,
                                   "minute %d");
       changed |= ImGui::SliderInt("##ours", &settings.ourGoals, 0, MOST_GOALS,
@@ -686,11 +713,11 @@ void BrainFlowScene::renderLayerSettings(Layer layer)
       changed |= ImGui::SliderInt("##theirs", &settings.theirGoals, 0,
                                   MOST_GOALS, "their goals %d");
       break;
-    case Layer::MOOD:
+    case MOOD:
       changed |= ImGui::SliderFloat("##familiarity", &settings.familiarity,
                                     0.0F, 1.0F, "familiarity %.2f");
       break;
-    case Layer::COUNT:
+    case COUNT:
       break;
   }
   if (changed)
@@ -835,7 +862,7 @@ void BrainFlowScene::dragPlayers(const BrainPitchFrame& frame)
       }
     }
   }
-  if (dragging && ImGui::IsItemActive())
+  if (dragging.has_value() && ImGui::IsItemActive())
   {
     auto& spot = settings.spots.at(*dragging);
     spot[0] = std::clamp((mouse.x - frame.origin.x) / frame.width, PITCH_EDGE,
@@ -843,7 +870,7 @@ void BrainFlowScene::dragPlayers(const BrainPitchFrame& frame)
     spot[1] = std::clamp((mouse.y - frame.origin.y) / frame.height, PITCH_EDGE,
                          1.0F - PITCH_EDGE);
   }
-  if (dragging && ImGui::IsItemDeactivated())
+  if (dragging.has_value() && ImGui::IsItemDeactivated())
   {
     dragging.reset();
     preset = -1;
@@ -925,7 +952,8 @@ void BrainFlowScene::drawOffBall(ImDrawList* draw,
   namespace Page = SandboxPageUI;
   const float scale = Theme::scale();
   const auto offBallIndex = static_cast<std::size_t>(offBallPlayer);
-  if (dragging || !offBall.filled || offBallIndex >= settings.spots.size())
+  if (dragging.has_value() || !offBall.filled ||
+      offBallIndex >= settings.spots.size())
   {
     return;
   }
@@ -946,7 +974,7 @@ void BrainFlowScene::renderPitch(float width)
   ImDrawList* draw = ImGui::GetWindowDrawList();
   drawPitchMarkings(draw, frame);
   // The options (not while dragging: they are from before the move).
-  if (!dragging && layered.filled && !exampleIds.empty())
+  if (!dragging.has_value() && layered.filled && !exampleIds.empty())
   {
     drawOptionLines(draw, frame);
   }
@@ -1056,7 +1084,8 @@ namespace
 {
 constexpr BrainFlow::LayerMask bit(Layer layer)
 {
-  return static_cast<BrainFlow::LayerMask>(1U << static_cast<unsigned>(layer));
+  return static_cast<BrainFlow::LayerMask>(
+      1U << static_cast<unsigned>(std::to_underlying(layer)));
 }
 /** The team sliders carry three layers: the manager's tactics, the game
  * state (team mentality) and the shout. */
@@ -1513,6 +1542,37 @@ void situationDetail(const Situation& situation, BrainFlow::LayerMask on)
     }
   }
 }
+
+/** The cards of one level; a click selects that card on the path. */
+void situationRow(const std::vector<std::size_t>& children, std::size_t level,
+                  std::vector<std::size_t>& path, BrainFlow::LayerMask on)
+{
+  const float scale = Theme::scale();
+  const float right =
+      ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+  bool first = true;
+  for (const std::size_t index : children)
+  {
+    if (!first)
+    {
+      // Wrap to a new line when the next card would not fit.
+      const float next = ImGui::GetItemRectMax().x + (CARD_GAP * scale);
+      const float width = ImGui::CalcTextSize(SITUATIONS.at(index).title).x +
+                          (2.0F * CARD_PADDING_X * scale);
+      if (next + width <= right)
+      {
+        ImGui::SameLine(0, CARD_GAP * scale);
+      }
+    }
+    first = false;
+    const bool selected = level < path.size() && path.at(level) == index;
+    if (situationCard(index, selected, on))
+    {
+      path.resize(level);
+      path.push_back(index);
+    }
+  }
+}
 }  // namespace
 
 void BrainFlowScene::situationStage()
@@ -1524,44 +1584,22 @@ void BrainFlowScene::situationStage()
   const float scale = Theme::scale();
   // A row of cards for each level, down the selected path.
   std::optional<std::size_t> parent;
-  for (std::size_t level = 0;; ++level)
+  bool deeper = true;
+  for (std::size_t level = 0; deeper; ++level)
   {
     const std::vector<std::size_t> children = childrenOf(parent);
     if (children.empty())
     {
       break;
     }
-    const float right =
-        ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
-    bool first = true;
-    for (const std::size_t index : children)
+    situationRow(children, level, situationPath, layers);
+    // Go down only below a card that is selected on this level.
+    deeper = level < situationPath.size();
+    if (deeper)
     {
-      if (!first)
-      {
-        // Wrap to a new line when the next card would not fit.
-        const float next = ImGui::GetItemRectMax().x + (CARD_GAP * scale);
-        const float width = ImGui::CalcTextSize(SITUATIONS.at(index).title).x +
-                            (2.0F * CARD_PADDING_X * scale);
-        if (next + width <= right)
-        {
-          ImGui::SameLine(0, CARD_GAP * scale);
-        }
-      }
-      first = false;
-      const bool selected =
-          level < situationPath.size() && situationPath.at(level) == index;
-      if (situationCard(index, selected, layers))
-      {
-        situationPath.resize(level);
-        situationPath.push_back(index);
-      }
+      parent = situationPath.at(level);
+      ImGui::Dummy(ImVec2(1.0F, CARD_GAP * scale));
     }
-    if (level >= situationPath.size())
-    {
-      break;
-    }
-    parent = situationPath.at(level);
-    ImGui::Dummy(ImVec2(1.0F, CARD_GAP * scale));
   }
   if (!situationPath.empty())
   {
@@ -1665,8 +1703,8 @@ void carryGrid(const BrainFlow::CarrierRecord& record)
   muted(
       "Carry candidates, scored at each 1 s point on the true chances "
       "(hover a score for its keep and end xG):");
-  constexpr int COLUMNS = 1 + static_cast<int>(PACE_NAMES.size());
-  if (!ImGui::BeginTable(
+  if (constexpr int COLUMNS = 1 + static_cast<int>(PACE_NAMES.size());
+      !ImGui::BeginTable(
           "##carry_candidates", COLUMNS,
           ImGuiTableFlags_SizingFixedFit | ImGuiTableFlags_BordersInnerV))
   {
@@ -1697,7 +1735,8 @@ void carryGrid(const BrainFlow::CarrierRecord& record)
       ImGui::TableSetColumnIndex(1 +
                                  static_cast<int>(paceIndex(candidate.level)));
       text(std::format("{:.2f}", candidate.score),
-           &candidate == &*best ? SandboxPageUI::LIME : SandboxPageUI::CREAM);
+           &candidate == std::to_address(best) ? SandboxPageUI::LIME
+                                               : SandboxPageUI::CREAM);
       if (ImGui::IsItemHovered())
       {
         ImGui::BeginTooltip();
@@ -1713,6 +1752,36 @@ void carryGrid(const BrainFlow::CarrierRecord& record)
   muted(
       "Missing cells: off the pitch, backwards near his own goal, or a pace "
       "the Dribbling cap makes the same as the one before.");
+}
+
+/** One option's terms and their measures, a term tagged when a switched-on
+ * layer gives its weight. */
+void listScore(const char* name, const DecisionFrame::Score& score,
+               const DecisionFrame::Score& before, BrainFlow::LayerMask on)
+{
+  if (!score.isAvailable())
+  {
+    return;
+  }
+  text(name, SandboxPageUI::LIME);
+  const auto terms = score.allTerms();
+  const auto old = before.allTerms();
+  for (std::size_t index = 0; index < terms.size(); ++index)
+  {
+    const DecisionFrame::Term& term = terms[index];
+    const float was = index < old.size() ? old[index].measure : term.measure;
+    const std::string line =
+        std::format("{}: {}", term.name, change(was, term.measure));
+    if (const auto layer = layerOfTerm(term.layer);
+        layer && BrainFlow::isOn(on, *layer))
+    {
+      tagged(*layer, line);
+    }
+    else
+    {
+      text(line);
+    }
+  }
 }
 }  // namespace
 
@@ -1762,35 +1831,9 @@ void BrainFlowScene::measuresStage()
   }
   ImGui::Spacing();
   muted("Each option's measures (the terms' measures, before weights):");
-  const auto list = [this](const char* name, const DecisionFrame::Score& score,
-                           const DecisionFrame::Score& before)
-  {
-    if (!score.isAvailable())
-    {
-      return;
-    }
-    text(name, SandboxPageUI::LIME);
-    const auto terms = score.allTerms();
-    const auto old = before.allTerms();
-    for (std::size_t index = 0; index < terms.size(); ++index)
-    {
-      const DecisionFrame::Term& term = terms[index];
-      const float was = index < old.size() ? old[index].measure : term.measure;
-      const std::string line =
-          std::format("{}: {}", term.name, change(was, term.measure));
-      if (const auto layer = layerOfTerm(term.layer); layer && layerOn(*layer))
-      {
-        tagged(*layer, line);
-      }
-      else
-      {
-        text(line);
-      }
-    }
-  };
-  list("Best pass", layered.bestPass, base.bestPass);
-  list("Shot", layered.options.at(at(OptionIndex::SHOT)).score,
-       base.options.at(at(OptionIndex::SHOT)).score);
+  listScore("Best pass", layered.bestPass, base.bestPass, layers);
+  listScore("Shot", layered.options.at(at(OptionIndex::SHOT)).score,
+            base.options.at(at(OptionIndex::SHOT)).score, layers);
   if (layered.options.at(at(OptionIndex::SHOT)).score.isAvailable())
   {
     // Where the shot's xG comes from (game xG plan).
@@ -1810,9 +1853,9 @@ void BrainFlowScene::measuresStage()
       muted("xG: the game's empty-goal map (no keeper map yet).");
     }
   }
-  list("Carry (the best candidate)",
-       layered.options.at(at(OptionIndex::CARRY)).score,
-       base.options.at(at(OptionIndex::CARRY)).score);
+  listScore("Carry (the best candidate)",
+            layered.options.at(at(OptionIndex::CARRY)).score,
+            base.options.at(at(OptionIndex::CARRY)).score, layers);
   if (layered.options.at(at(OptionIndex::CARRY)).score.isAvailable())
   {
     muted(
@@ -1822,10 +1865,10 @@ void BrainFlowScene::measuresStage()
         "they stand now; whether they can reach the line in time comes "
         "later.");
   }
-  list("Shield", layered.options.at(at(OptionIndex::SHIELD)).score,
-       base.options.at(at(OptionIndex::SHIELD)).score);
-  list("Clear", layered.options.at(at(OptionIndex::CLEAR)).score,
-       base.options.at(at(OptionIndex::CLEAR)).score);
+  listScore("Shield", layered.options.at(at(OptionIndex::SHIELD)).score,
+            base.options.at(at(OptionIndex::SHIELD)).score, layers);
+  listScore("Clear", layered.options.at(at(OptionIndex::CLEAR)).score,
+            base.options.at(at(OptionIndex::CLEAR)).score, layers);
   if (layered.options.at(at(OptionIndex::CLEAR)).score.isAvailable())
   {
     text(
@@ -2188,8 +2231,7 @@ void BrainFlowScene::bodyStage()
     muted("No choice.");
     return;
   }
-  const auto option = static_cast<OptionIndex>(layered.chosen);
-  switch (option)
+  switch (const auto option = static_cast<OptionIndex>(layered.chosen); option)
   {
     case OptionIndex::PASS:
       text(std::format("Plays the pass to {}", nameOf(layered.bestReceiver)));

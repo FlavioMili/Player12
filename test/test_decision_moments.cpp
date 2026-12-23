@@ -79,7 +79,7 @@ TeamID otherClub(const GameController& controller)
   return FREE_AGENTS_TEAM_ID;
 }
 
-Player& mutablePlayer(GameController& controller, PlayerID id)
+Player& mutablePlayer(const GameController& controller, PlayerID id)
 {
   return controller.getGameData()->getPlayers().at(id);
 }
@@ -458,6 +458,20 @@ TEST(DilemmaTest, EveryMomentHasKeysAndAnAction)
   }
 }
 
+namespace
+{
+void expectBounded(const DilemmaEffects& effects)
+{
+  for (const float morale : {effects.morale, effects.other_morale})
+    EXPECT_LE(std::abs(morale), Stories::DILEMMA_MAX_MORALE);
+  for (const float trust : {effects.trust, effects.other_trust})
+    EXPECT_LE(std::abs(trust), Stories::DILEMMA_MAX_TRUST);
+  EXPECT_LE(std::abs(effects.squad_morale), Stories::DILEMMA_MAX_SQUAD_MORALE);
+  EXPECT_LE(std::abs(effects.sharpness), Stories::DILEMMA_MAX_SHARPNESS);
+  EXPECT_LE(std::abs(effects.money), Stories::DILEMMA_MAX_MONEY);
+}
+}  // namespace
+
 TEST(DilemmaTest, EffectsAreBoundedAndEveryAnswerCostsSomething)
 {
   std::array<ClubProfile, 2> profiles{};
@@ -473,14 +487,7 @@ TEST(DilemmaTest, EffectsAreBoundedAndEveryAnswerCostsSomething)
       {
         const DilemmaEffects effects =
             Stories::dilemmaEffects(kind, option, profile);
-        for (const float morale : {effects.morale, effects.other_morale})
-          EXPECT_LE(std::abs(morale), Stories::DILEMMA_MAX_MORALE);
-        for (const float trust : {effects.trust, effects.other_trust})
-          EXPECT_LE(std::abs(trust), Stories::DILEMMA_MAX_TRUST);
-        EXPECT_LE(std::abs(effects.squad_morale),
-                  Stories::DILEMMA_MAX_SQUAD_MORALE);
-        EXPECT_LE(std::abs(effects.sharpness), Stories::DILEMMA_MAX_SHARPNESS);
-        EXPECT_LE(std::abs(effects.money), Stories::DILEMMA_MAX_MONEY);
+        expectBounded(effects);
         any_cost[option] = effects.morale < 0 || effects.trust < 0 ||
                            effects.other_morale < 0 ||
                            effects.other_trust < 0 ||

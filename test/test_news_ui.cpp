@@ -100,7 +100,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const std::string& name)
+void capture(const GUIView& view, const std::string& name)
 {
   const auto path = RuntimePaths::capturePath(name.c_str());
   std::filesystem::remove(path);
@@ -108,7 +108,7 @@ void capture(GUIView& view, const std::string& name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};

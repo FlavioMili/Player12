@@ -476,6 +476,55 @@ int poissonGoals(WorldRng& rng, double lambda)
   return goals;
 }
 
+void playFixture(GameData& gamedata, WorldSimulation& world, WorldRng& scores,
+                 const GameDateValue& date, LeagueID league_id, TeamID home,
+                 TeamID away)
+{
+  const double diff =
+      (world.lineupStrength(home) - world.lineupStrength(away)) / 12.0;
+  const auto home_goals = static_cast<std::uint8_t>(
+      poissonGoals(scores, 1.5 * std::exp(0.5 * diff)));
+  const auto away_goals = static_cast<std::uint8_t>(
+      poissonGoals(scores, 1.15 * std::exp(-0.5 * diff)));
+  Match match(home, away, date, MatchType::LEAGUE, league_id);
+  match.setPlayedResult(home_goals, away_goals);
+  League& league = gamedata.getLeagues().at(league_id);
+  if (home_goals > away_goals)
+    league.addPoints(home, 3);
+  else if (home_goals < away_goals)
+    league.addPoints(away, 3);
+  else
+  {
+    league.addPoints(home, 1);
+    league.addPoints(away, 1);
+  }
+  MatchReport report;
+  world.onMatchPlayed(match, report, FREE_AGENTS_TEAM_ID);
+}
+
+void playRound(GameData& gamedata, WorldSimulation& world, WorldRng& scores,
+               const GameDateValue& date, LeagueID league_id,
+               const std::vector<TeamID>& teams, int round)
+{
+  const std::size_t size = teams.size();
+  if (round >= static_cast<int>(2 * (size - 1))) return;
+  // Circle method: the first club stays, the others rotate.
+  std::vector<TeamID> order(teams.begin(), teams.end());
+  std::rotate(order.begin() + 1,
+              order.begin() + 1 +
+                  static_cast<std::ptrdiff_t>(static_cast<std::size_t>(round) %
+                                              (size - 1)),
+              order.end());
+  for (std::size_t i = 0; i < size / 2; ++i)
+  {
+    TeamID home = order[i];
+    TeamID away = order[size - 1 - i];
+    if (home == FREE_AGENTS_TEAM_ID || away == FREE_AGENTS_TEAM_ID) continue;
+    if ((round + static_cast<int>(i)) % 2 == 1) std::swap(home, away);
+    playFixture(gamedata, world, scores, date, league_id, home, away);
+  }
+}
+
 /** Plays one synthetic double round robin per league (weekly from August)
  * through the world simulation, with strength-driven scores. */
 void playWorldSeason(const GameController& controller, WorldSimulation& world)
@@ -506,46 +555,8 @@ void playWorldSeason(const GameController& controller, WorldSimulation& world)
         (date.month == 8 && date.day < 8))
       continue;
     ++round;
-    for (auto& [league_id, teams] : leagues)
-    {
-      const std::size_t size = teams.size();
-      if (round >= static_cast<int>(2 * (size - 1))) continue;
-      // Circle method: the first club stays, the others rotate.
-      std::vector<TeamID> order(teams.begin(), teams.end());
-      std::rotate(order.begin() + 1,
-                  order.begin() + 1 +
-                      static_cast<std::ptrdiff_t>(
-                          static_cast<std::size_t>(round) % (size - 1)),
-                  order.end());
-      for (std::size_t i = 0; i < size / 2; ++i)
-      {
-        TeamID home = order[i];
-        TeamID away = order[size - 1 - i];
-        if (home == FREE_AGENTS_TEAM_ID || away == FREE_AGENTS_TEAM_ID)
-          continue;
-        if ((round + static_cast<int>(i)) % 2 == 1) std::swap(home, away);
-        const double diff =
-            (world.lineupStrength(home) - world.lineupStrength(away)) / 12.0;
-        const auto home_goals = static_cast<std::uint8_t>(
-            poissonGoals(scores, 1.5 * std::exp(0.5 * diff)));
-        const auto away_goals = static_cast<std::uint8_t>(
-            poissonGoals(scores, 1.15 * std::exp(-0.5 * diff)));
-        Match match(home, away, date, MatchType::LEAGUE, league_id);
-        match.setPlayedResult(home_goals, away_goals);
-        League& league = gamedata->getLeagues().at(league_id);
-        if (home_goals > away_goals)
-          league.addPoints(home, 3);
-        else if (home_goals < away_goals)
-          league.addPoints(away, 3);
-        else
-        {
-          league.addPoints(home, 1);
-          league.addPoints(away, 1);
-        }
-        MatchReport report;
-        world.onMatchPlayed(match, report, FREE_AGENTS_TEAM_ID);
-      }
-    }
+    for (const auto& [league_id, teams] : leagues)
+      playRound(*gamedata, world, scores, date, league_id, teams, round);
   }
 }
 

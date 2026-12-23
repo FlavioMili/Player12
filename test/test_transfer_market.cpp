@@ -428,12 +428,13 @@ TEST_F(TransferMarketTest, StructuredOfferContractTalksAndLedger)
                             GameDateValue(2027, 7, 3)};
   const std::array expected = {market.committedPayables(managed, dates[0]),
                                market.committedPayables(managed, dates[1])};
-  std::atomic<bool> consistent{true};
+  std::atomic consistent{true};
   std::latch start(8);
   std::vector<std::jthread> readers;
   for (std::size_t thread = 0; thread < 8; ++thread)
     readers.emplace_back(
-        [&, index = thread % dates.size()]
+        [&start, &market, &managed, &dates, &expected, &consistent,
+         index = thread % dates.size()]
         {
           start.arrive_and_wait();
           for (int attempt = 0; attempt < 100; ++attempt)

@@ -16,7 +16,9 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "global/stats_config.h"
@@ -39,23 +41,24 @@ enum class DrillCategory
 
 inline const char* drillCategoryName(DrillCategory category)
 {
+  using enum DrillCategory;
   switch (category)
   {
-    case DrillCategory::Movement:
+    case Movement:
       return "MOVEMENT";
-    case DrillCategory::Passing:
+    case Passing:
       return "PASSING";
-    case DrillCategory::Shooting:
+    case Shooting:
       return "SHOOTING";
-    case DrillCategory::Control:
+    case Control:
       return "CONTROL";
-    case DrillCategory::Duels:
+    case Duels:
       return "DUELS";
-    case DrillCategory::Aerial:
+    case Aerial:
       return "AERIAL";
-    case DrillCategory::Goalkeeping:
+    case Goalkeeping:
       return "GOALKEEPING";
-    case DrillCategory::Count:
+    case Count:
       break;
   }
   return "DRILLS";
@@ -150,7 +153,7 @@ class Drill
   /** Named situations to start from (Watch: a picker; Measure: --preset). */
   [[nodiscard]] virtual std::vector<DrillPreset> presets() const { return {}; }
   /** Sets the preset's settings; false for an unknown preset name. */
-  bool applyPreset(const std::string& name);
+  bool applyPreset(std::string_view name);
   /** Settings widgets: presets, then parameters as sliders or choices.
    * Two columns place labels above controls and retain section headers.
    * includeSeed adds seed entry; stackedLabels also puts the situation picker
@@ -160,7 +163,10 @@ class Drill
                       bool stackedLabels = false);
   /** Shown below the settings (after the knobs): e.g. how hard the last
    * run's strike was. */
-  virtual void renderAfterSettings() const {}
+  virtual void renderAfterSettings() const
+  {
+    // Most drills show nothing below their settings.
+  }
   /** The players this drill needs (their ids follow, in this order). */
   [[nodiscard]] virtual std::vector<DrillPlayerSpec> players() const = 0;
   /** False for a run with nothing layered on the players' decisions
@@ -170,7 +176,10 @@ class Drill
   /** Sets a run up on a fresh engine: positions, ball, first commands. */
   virtual void begin(MatchEngine& engine, const std::vector<PlayerID>& ids) = 0;
   /** Before every step: input for a scripted controlled player. */
-  virtual void beforeStep(MatchEngine& /*engine*/) {}
+  virtual void beforeStep(MatchEngine& /*engine*/)
+  {
+    // Only drills with a scripted controlled player give input.
+  }
   /** After every step: steers the run; false once it is over. */
   virtual bool afterStep(MatchEngine& engine) = 0;
   /** Whether the drill has a shot map (a grid of spots, heatmap). */
@@ -184,6 +193,7 @@ class Drill
   virtual void drawOverlay(const IMatchRenderer& /*renderer*/,
                            ImDrawList& /*draw*/) const
   {
+    // A drill without markers draws none.
   }
   /** Progress and results of the current run, one line each. */
   [[nodiscard]] virtual std::vector<std::string> report() const = 0;
@@ -246,14 +256,14 @@ class DrillRun
                 Lineup& lineup, PlayerID& nextId);
   /** The player for a slot: the session's own, or a new reference one. */
   Player* playerFor(const Slot& at, const std::vector<DrillPlayerSpec>& specs,
-                    const StatsConfig& config,
-                    const std::vector<Player*>& squad, PlayerID& nextId);
+                    const StatsConfig& config, std::span<Player* const> squad,
+                    PlayerID& nextId);
   void prepareEngine(const std::vector<DrillPlayerSpec>& specs, bool record);
 
   Drill& drill;
   std::vector<std::unique_ptr<Player>> pool;
   std::vector<PlayerID> drillIds;
-  std::unique_ptr<SandboxRecorder> log;
+  std::unique_ptr<SandboxRecorder> log = std::make_unique<SandboxRecorder>();
   std::unique_ptr<MatchEngine> match;
   bool over = false;
 };

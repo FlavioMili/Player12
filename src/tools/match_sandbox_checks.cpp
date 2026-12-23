@@ -29,6 +29,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -54,8 +55,13 @@
 #define NOMINMAX
 // psapi.h requires the Windows types to be declared first.
 // clang-format off
+#ifdef _MSC_VER
+#include <Windows.h>
+#include <Psapi.h>
+#else
 #include <windows.h>
 #include <psapi.h>
+#endif
 // clang-format on
 #endif
 
@@ -130,8 +136,8 @@ constexpr std::size_t INTENT_LETTERS = 7;
 std::optional<std::size_t> privateBytes()
 {
 #if defined(_WIN32)
-  PROCESS_MEMORY_COUNTERS_EX counters{};
-  if (K32GetProcessMemoryInfo(
+  if (PROCESS_MEMORY_COUNTERS_EX counters{};
+      K32GetProcessMemoryInfo(
           GetCurrentProcess(),
           // The API takes the base struct; the _EX one extends it.
           // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast)
@@ -305,7 +311,7 @@ std::pair<std::uint64_t, std::uint64_t> sprintRun(const Team& home,
   const PitchPoint target = PITCH.at(SPRINT_TARGET_X, MIDDLE_Y);
   engine->setDrillTarget(runner->getId(), target, true);
   std::uint64_t arrived = 0;
-  for (int tick = 0; started && tick < SPRINT_TICKS && arrived == 0; ++tick)
+  for (int tick = 0; started && tick < SPRINT_TICKS; ++tick)
   {
     engine->advance(MatchTuning::Timing::FIXED_STEP_SECONDS);
     for (const MatchPlayer& slot : engine->getPlayers())
@@ -316,6 +322,10 @@ std::pair<std::uint64_t, std::uint64_t> sprintRun(const Team& home,
       {
         arrived = engine->getSimulatedSteps();
       }
+    }
+    if (arrived != 0)
+    {
+      break;
     }
   }
   return std::pair{arrived, SandboxRecorder::stateChecksum(*engine)};
@@ -333,7 +343,7 @@ bool checkDrillSprint(const Team& home, const Team& away,
   if (first.first > 2)
   {
     const auto rebuilt = MatchRewind::rebuild(recorded, first.first / 2);
-    rewound = rebuilt.engine && !rebuilt.divergedAt;
+    rewound = rebuilt.engine && !rebuilt.divergedAt.has_value();
   }
   std::cout << std::format(
       "\nDrill sprint: 31.5 m in {:.1f} s ({}), same twice: {}, rewinds "
@@ -349,19 +359,17 @@ bool checkDrillSprint(const Team& home, const Team& away,
 std::optional<std::string> shotEnding(const MatchEngine& engine,
                                       const Player* keeper)
 {
+  using enum MatchEventType;
   for (const MatchEvent& event : engine.getEvents())
   {
-    if (event.type == MatchEventType::GOAL ||
-        event.type == MatchEventType::SAVE ||
-        event.type == MatchEventType::WOODWORK ||
-        event.type == MatchEventType::SHOT_BLOCKED)
+    if (event.type == GOAL || event.type == SAVE || event.type == WOODWORK ||
+        event.type == SHOT_BLOCKED)
     {
       return std::string(matchEventTypeName(event.type));
     }
     // The engine logs no "off target" event: a miss goes out of play.
-    if (event.type == MatchEventType::GOAL_KICK ||
-        event.type == MatchEventType::CORNER ||
-        event.type == MatchEventType::THROW_IN)
+    if (event.type == GOAL_KICK || event.type == CORNER ||
+        event.type == THROW_IN)
     {
       return std::string("off target");
     }
@@ -415,7 +423,7 @@ std::string forcedShot(const Team& home, const Team& away,
 bool checkDrillForcedShot(const Team& home, const Team& away,
                           const StatsConfig& config)
 {
-  std::map<std::string, int> outcomes;
+  std::map<std::string, int, std::less<>> outcomes;
   for (std::uint32_t seed = 1; seed <= SHOT_SEEDS; ++seed)
   {
     ++outcomes[forcedShot(home, away, config, seed)];
@@ -444,17 +452,18 @@ std::pair<std::vector<std::string>, bool> drillToEnd(Drill& drill,
   DrillRun run(drill, config);
   while (run.step())
   {
+    // Nothing to do between steps: run to the end.
   }
   bool exact = true;
   if (rewind)
   {
     const std::uint64_t middle = run.engine().getSimulatedSteps() / 2;
     const auto rebuilt = MatchRewind::rebuild(run.recorder(), middle);
-    exact = rebuilt.engine && !rebuilt.divergedAt;
+    exact = rebuilt.engine && !rebuilt.divergedAt.has_value();
   }
   // Running tallies over several runs differ by design: left out.
   std::vector<std::string> report = drill.report();
-  std::erase_if(report, [](const std::string& line)
+  std::erase_if(report, [](std::string_view line)
                 { return line.starts_with("These settings so far"); });
   return std::pair{report, exact};
 }
@@ -470,14 +479,14 @@ std::optional<bool> checkDrillVariant(Drill& drill, const StatsConfig& config,
   {
     return std::nullopt;
   }
-  const auto first = drillToEnd(drill, config, true);
-  const auto second = drillToEnd(drill, config, false);
-  const bool same = first.first == second.first && first.second;
+  const auto [report, exact] = drillToEnd(drill, config, true);
+  const auto [repeated, repeatExact] = drillToEnd(drill, config, false);
+  const bool same = report == repeated && exact;
   // The headline result: the total or finish line (the run completed), else
   // the last line.
-  std::string result = first.first.empty() ? "" : first.first.back();
+  std::string result = report.empty() ? "" : report.back();
   bool completed = false;
-  for (const std::string& line : first.first)
+  for (const std::string& line : report)
   {
     if (line.starts_with("TOTAL") || line.starts_with("FINISH") ||
         line.starts_with("Decrement") || line.starts_with("OUTCOME"))
@@ -532,6 +541,7 @@ bool checkDrillMeasure(const StatsConfig& config)
   DrillMeasure measure(sprint, config, spec);
   while (measure.work(1.0))
   {
+    // Work until every run is measured.
   }
   const std::vector<float> after = parameterValues(sprint);
   // The same point run directly: Pace 70 with the ball, seed 2.
@@ -543,6 +553,7 @@ bool checkDrillMeasure(const StatsConfig& config)
     DrillRun run(sprint, config, false);
     while (run.step())
     {
+      // Nothing to do between steps: run to the end.
     }
     direct = metricValue(sprint.metrics(), "Finish (s)", direct);
   }
@@ -570,6 +581,7 @@ std::vector<std::tuple<int, int, double>> shotMapCells(
   ShotMap map(drill, config, spec);
   while (map.work(1.0))
   {
+    // Work until every spot is done.
   }
   std::vector<std::tuple<int, int, double>> cells;
   for (const ShotMapCell& cell : map.cells())
@@ -672,13 +684,14 @@ bool derivedRowOk(std::size_t index)
  * match-engine-only stat. Counts each layer's stats into `layerCounts`. */
 bool derivedLayersOk(std::array<int, 2>& layerCounts)
 {
+  using enum DerivedLayer;
   bool layersOk = true;
   for (std::size_t index = 0; index < DERIVED_STAT_COUNT; ++index)
   {
     const DerivedLayer layer = DERIVED_STATS.at(index).layer;
-    ++layerCounts.at(static_cast<std::size_t>(layer));
-    if (index > 0 && layer == DerivedLayer::FUTURE_GAME_STAT &&
-        DERIVED_STATS.at(index - 1).layer != DerivedLayer::FUTURE_GAME_STAT)
+    ++layerCounts.at(static_cast<std::size_t>(std::to_underlying(layer)));
+    if (index > 0 && layer == FUTURE_GAME_STAT &&
+        DERIVED_STATS.at(index - 1).layer != FUTURE_GAME_STAT)
     {
       layersOk = false;
     }
@@ -686,10 +699,9 @@ bool derivedLayersOk(std::array<int, 2>& layerCounts)
     {
       const bool reads =
           DEFAULT_DERIVED_RECIPES.at(index).futureWeights.at(read) != 0.0F;
-      layersOk =
-          layersOk && (!reads || (layer == DerivedLayer::MATCH_ENGINE_ONLY &&
-                                  DERIVED_STATS.at(read).layer ==
-                                      DerivedLayer::FUTURE_GAME_STAT));
+      layersOk = layersOk &&
+                 (!reads || (layer == MATCH_ENGINE_ONLY &&
+                             DERIVED_STATS.at(read).layer == FUTURE_GAME_STAT));
     }
   }
   return layersOk;
@@ -1041,8 +1053,8 @@ class FirstTouchTracker
           "{:.6f}/{:.6f} "
           "cooldown {:.6f}/{:.6f} touched {} path {:.6f}/{:.6f} "
           "position {:.9f},{:.9f}/{:.9f},{:.9f} sent {:.9f},{:.9f}\n",
-          seed, static_cast<unsigned>(setup->brain),
-          static_cast<unsigned>(setup->body), steps,
+          seed, static_cast<unsigned>(std::to_underlying(setup->brain)),
+          static_cast<unsigned>(std::to_underlying(setup->body)), steps,
           (claimOwner != nullptr) ? claimOwner->getId() : 0,
           pointGap(lastPosition, ball.position), allowed, lastSpeed,
           speedOf(ball.velocity), lastLaunchSpeed, ball.touchLaunchSpeed,
@@ -1382,7 +1394,8 @@ std::string describeReplay(const Recordings::Replay& replay)
   {
     return "failed: " + replay.error;
   }
-  if (!replay.divergedAt && !replay.firstDifferentDecision)
+  if (!replay.divergedAt.has_value() &&
+      !replay.firstDifferentDecision.has_value())
   {
     return "same as the recording";
   }
@@ -1426,13 +1439,14 @@ void reportRestartStall(const MatchEngine& engine, std::uint32_t seed,
         "speed {:.4f},{:.4f} fallen {} injured {} facing {:.5f} "
         "requested {} {:.5f} "
         "feet {:.4f} stamina {:.4f} reserve {:.4f}\n",
-        seed, static_cast<unsigned>(version), engine.getSimulatedSteps(),
-        static_cast<unsigned>(engine.getState()), b.position.x, b.position.y,
-        player.player->getId(), player.position.x, player.position.y,
-        player.movementTarget.x, player.movementTarget.y, player.velocity.x,
-        player.velocity.y, player.fallen, player.isInjured, player.facingAngle,
-        player.facingRequested, player.facingRequest, player.feetHeight,
-        player.stamina, player.sprintReserve);
+        seed, static_cast<unsigned>(std::to_underlying(version)),
+        engine.getSimulatedSteps(),
+        static_cast<unsigned>(std::to_underlying(engine.getState())),
+        b.position.x, b.position.y, player.player->getId(), player.position.x,
+        player.position.y, player.movementTarget.x, player.movementTarget.y,
+        player.velocity.x, player.velocity.y, player.fallen, player.isInjured,
+        player.facingAngle, player.facingRequested, player.facingRequest,
+        player.feetHeight, player.stamina, player.sprintReserve);
   }
 }
 
@@ -1488,8 +1502,9 @@ void runRestartMatch(const std::vector<const Team*>& clubs,
     }
     // A restart taken: play resumes from it.
     const MatchState now = engine->getState();
-    const auto index = static_cast<std::size_t>(previous);
-    if (now == MatchState::PLAYING && previous != MatchState::PLAYING &&
+    if (const auto index =
+            static_cast<std::size_t>(std::to_underlying(previous));
+        now == MatchState::PLAYING && previous != MatchState::PLAYING &&
         index < totals.taken.size())
     {
       ++totals.taken.at(index);
@@ -1649,7 +1664,7 @@ struct RecordedMatchTotals
 
 /** A recorder's entry and byte counts (and its entries by kind, if asked). */
 std::pair<std::size_t, std::size_t> recorderSize(
-    SandboxRecorder& recorder, RecordedMatchTotals* totals = nullptr)
+    const SandboxRecorder& recorder, RecordedMatchTotals* totals = nullptr)
 {
   const auto guard = recorder.lock();
   if (totals != nullptr)
@@ -1778,7 +1793,7 @@ void reportEngineCopies(const std::vector<const Team*>& clubs,
     std::cout << std::format("Engine copy at {:>4.1f}': {:.3f} ms",
                              engine->getMatchTimeMinutes(),
                              seconds * MS_PER_SECOND / COPIES);
-    if (before && after)
+    if (before.has_value() && after.has_value())
     {
       std::cout << std::format(
           ", ~{:.0f} KB each",
@@ -1837,7 +1852,7 @@ constexpr int DETAIL_STRETCHES = 12;
 
 /** Rebuilds at ticks across the whole match: how many differed from the
  * recording, and the seconds spent seeking. */
-std::pair<int, double> checkSeeks(SandboxRecorder& recorder,
+std::pair<int, double> checkSeeks(const SandboxRecorder& recorder,
                                   std::uint64_t lastTick)
 {
   double seekSeconds = 0.0;
@@ -1850,7 +1865,7 @@ std::pair<int, double> checkSeeks(SandboxRecorder& recorder,
     const MatchRewind::Result rebuilt = MatchRewind::rebuild(recorder, tick);
     seekSeconds += secondsSince(started);
     const auto guard = recorder.lock();
-    const bool exact = rebuilt.engine && !rebuilt.divergedAt &&
+    const bool exact = rebuilt.engine && !rebuilt.divergedAt.has_value() &&
                        rebuilt.engine->getSimulatedSteps() == tick &&
                        recorder.checksum(tick) ==
                            SandboxRecorder::stateChecksum(*rebuilt.engine);
@@ -1931,19 +1946,20 @@ struct DetailTotals
 
   void addDuels(const DetailRecorder& detail)
   {
+    using enum MatchDuelDetail::Kind;
     for (const auto& at : detail.duels)
     {
       ++duels;
       check(at.detail.chance, "duel chance");
-      if (at.detail.kind == MatchDuelDetail::Kind::TACKLE)
+      if (at.detail.kind == TACKLE)
       {
         check(at.detail.foul, "foul propensity");
       }
-      if (at.detail.kind == MatchDuelDetail::Kind::FIRST_TOUCH)
+      if (at.detail.kind == FIRST_TOUCH)
       {
         check(at.detail.foul, "first-touch weight difficulty");
       }
-      if (at.detail.kind == MatchDuelDetail::Kind::STRIKE)
+      if (at.detail.kind == STRIKE)
       {
         check(at.detail.foul, "strike weight difficulty");
       }
@@ -1953,7 +1969,8 @@ struct DetailTotals
 
 /** Full detail: stretches rebuilt with every score broken down must still
  * reproduce the match, and every breakdown must add up to its score. */
-DetailTotals checkFullDetail(SandboxRecorder& recorder, std::uint64_t lastTick)
+DetailTotals checkFullDetail(const SandboxRecorder& recorder,
+                             std::uint64_t lastTick)
 {
   DetailTotals totals;
   for (int stretch = 1; stretch <= DETAIL_STRETCHES; ++stretch)
@@ -1977,7 +1994,8 @@ DetailTotals checkFullDetail(SandboxRecorder& recorder, std::uint64_t lastTick)
 }
 
 /** Scenario export: a decision becomes a test case with all 22 players. */
-bool checkScenarioExport(SandboxRecorder& recorder, std::uint64_t lastTick)
+bool checkScenarioExport(const SandboxRecorder& recorder,
+                         std::uint64_t lastTick)
 {
   DetailRecorder detail;
   const std::uint64_t tick = lastTick / 3;
@@ -1998,8 +2016,8 @@ bool checkScenarioExport(SandboxRecorder& recorder, std::uint64_t lastTick)
   {
     ++placements;
   }
-  const bool exported = placements == EXPORTED_PLAYERS &&
-                        text.find("spec.carrierId") != std::string::npos;
+  const bool exported =
+      placements == EXPORTED_PLAYERS && text.contains("spec.carrierId");
   const std::filesystem::path sample =
       RuntimePaths::createToolOutputDirectory("scenario-export") /
       "player12-sandbox-check-scenario.cpp.txt";
@@ -2047,12 +2065,12 @@ struct ReplayFindings
  * version, with the versions being developed (information only), and with a
  * fingerprint and a decision tampered with (both must be found). */
 ReplayFindings replayRecording(const MatchRecording& loaded,
-                               GameController& controller)
+                               const GameController& controller)
 {
   ReplayFindings found;
   const Recordings::Replay replay = Recordings::replay(loaded, controller);
-  found.exact =
-      replay.match && !replay.divergedAt && !replay.firstDifferentDecision;
+  found.exact = replay.match && !replay.divergedAt.has_value() &&
+                !replay.firstDifferentDecision.has_value();
   const auto other = loaded.setup.possession == PossessionId::AARDVARK
                          ? PossessionId::BINTURONG
                          : PossessionId::AARDVARK;
@@ -2064,8 +2082,8 @@ ReplayFindings replayRecording(const MatchRecording& loaded,
   found.possessionOverride =
       std::format("{} selected: {}; {}", possessionName(other),
                   possessionSelected(overridden, other) ? "yes" : "NO",
-                  overridden.match && !overridden.divergedAt &&
-                          !overridden.firstDifferentDecision
+                  overridden.match && !overridden.divergedAt.has_value() &&
+                          !overridden.firstDifferentDecision.has_value()
                       ? "same as recording"
                       : "different/failed");
   // Side by side with the brain being developed (information only:
@@ -2294,7 +2312,7 @@ int runSandboxChecks(GameController& controller, int matches,
   reportEngineCopies(clubs, config);
 
   const std::optional<bool> rewindExact = checkRewind(controller, clubs);
-  if (!rewindExact)
+  if (!rewindExact.has_value())
   {
     return 1;
   }
@@ -2336,9 +2354,9 @@ struct TraceMoment
 /** Getting into position: holding shape, offering support, recovering. */
 bool isPositioning(PlayerIntent intent)
 {
-  return intent == PlayerIntent::HOLD_SHAPE ||
-         intent == PlayerIntent::OFFER_SUPPORT ||
-         intent == PlayerIntent::RECOVER_SHAPE;
+  using enum PlayerIntent;
+  return intent == HOLD_SHAPE || intent == OFFER_SUPPORT ||
+         intent == RECOVER_SHAPE;
 }
 
 std::string intentText(PlayerIntent intent)
@@ -2543,6 +2561,7 @@ class CollisionTrace
       yielding = std::format(" · right of way over {}",
                              nameOf(static_cast<std::size_t>(m.rightOver)));
     }
+    const char* side = m.roundSide > 0 ? "left" : "right";
     return std::format(
         "{:.1f} m/s course {:.0f} · {} · target {:.1f} m{} · {}{}{}", speed,
         course, intentText(m.intent).substr(0, INTENT_LETTERS),
@@ -2553,8 +2572,7 @@ class CollisionTrace
             : std::string(),
         m.roundOf >= 0
             ? std::format("going round {} on his {}",
-                          nameOf(static_cast<std::size_t>(m.roundOf)),
-                          m.roundSide > 0 ? "left" : "right")
+                          nameOf(static_cast<std::size_t>(m.roundOf)), side)
             : std::string("not going round"),
         m.blockedBy >= 0
             ? std::format(" (blocked by {})",
@@ -2571,8 +2589,8 @@ class CollisionTrace
     const std::size_t count = std::min(historyA.size(), historyB.size());
     for (std::size_t back = count; back-- > 0;)
     {
-      const bool shownStep = back % 2 == 1 || back == 0;
-      if (!shownStep || back >= historyA.size() || back >= historyB.size())
+      if (const bool shownStep = back % 2 == 1 || back == 0;
+          !shownStep || back >= historyA.size() || back >= historyB.size())
       {
         continue;
       }

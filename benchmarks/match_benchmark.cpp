@@ -56,7 +56,7 @@ StatsConfig createStatsConfig()
 Team createBenchmarkTeam(TeamID id, const std::string& name,
                          std::vector<std::unique_ptr<Player>>& players)
 {
-  Team team(id, BENCHMARK_LEAGUE_ID, std::move(name), BENCHMARK_TEAM_BUDGET, {},
+  Team team(id, BENCHMARK_LEAGUE_ID, name, BENCHMARK_TEAM_BUDGET, {},
             Strategy{}, Lineup{});
   using enum PlayerRole;
   static constexpr std::array<PlayerRole, 11> ROLES = {GK, LB, CB, CB, RB, CM,

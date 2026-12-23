@@ -9,7 +9,9 @@
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <format>
 #include <string>
+#include <utility>
 
 #include "database/world/world_combine.h"
 
@@ -18,7 +20,10 @@ using json = nlohmann::json;
 
 namespace
 {
-constexpr std::size_t slot(Kind kind) { return static_cast<std::size_t>(kind); }
+constexpr std::size_t slot(Kind kind)
+{
+  return static_cast<std::size_t>(std::to_underlying(kind));
+}
 
 Document makeDocument(const std::string& name,
                       std::optional<int> season = std::nullopt)
@@ -73,6 +78,7 @@ Document spain(const std::string& name = "Base", int balance = 1000)
 
 TEST(CombineDisjoint, ShiftsIdsAndRewritesReferences)
 {
+  using enum World::Kind;
   Document base = spain();
   Document incoming = makeDocument("Other");
   addCountry(incoming, 1, "England");
@@ -82,18 +88,17 @@ TEST(CombineDisjoint, ShiftsIdsAndRewritesReferences)
 
   const CombineResult result = combine(base, incoming);
   EXPECT_TRUE(result.conflicts.empty());
-  EXPECT_EQ(result.document.count(Kind::Country), 2U);
-  EXPECT_EQ(result.document.count(Kind::Club), 2U);
-  EXPECT_EQ(result.added[slot(Kind::Player)], 1U);
-  const std::int64_t country = result.id_map[slot(Kind::Country)].at(1);
-  const std::int64_t league = result.id_map[slot(Kind::League)].at(1);
-  const std::int64_t club = result.id_map[slot(Kind::Club)].at(1);
-  const std::int64_t player = result.id_map[slot(Kind::Player)].at(1);
+  EXPECT_EQ(result.document.count(Country), 2U);
+  EXPECT_EQ(result.document.count(Club), 2U);
+  EXPECT_EQ(result.added[slot(Player)], 1U);
+  const std::int64_t country = result.id_map[slot(Country)].at(1);
+  const std::int64_t league = result.id_map[slot(League)].at(1);
+  const std::int64_t club = result.id_map[slot(Club)].at(1);
+  const std::int64_t player = result.id_map[slot(Player)].at(1);
   EXPECT_EQ(country, 2);
-  EXPECT_EQ(result.document.find(Kind::League, league)->at("country_id"),
-            country);
-  EXPECT_EQ(result.document.find(Kind::Club, club)->at("league_id"), league);
-  EXPECT_EQ(result.document.find(Kind::Player, player)->at("team_id"), club);
+  EXPECT_EQ(result.document.find(League, league)->at("country_id"), country);
+  EXPECT_EQ(result.document.find(Club, club)->at("league_id"), league);
+  EXPECT_EQ(result.document.find(Player, player)->at("team_id"), club);
 }
 
 TEST(CombineDisjoint, IdOverflowFallsBackToFreeId)
@@ -253,29 +258,30 @@ TEST(CombinePlayers, IdentityWithAndWithoutSeason)
 
 TEST(CombineTravel, ReversedPairMatches)
 {
+  using enum World::Kind;
   Document base = makeDocument("Base");
   Document incoming = makeDocument("Other");
   for (Document* d : {&base, &incoming})
   {
     addCountry(*d, 1, "Italy");
-    d->add(Kind::City, {{"id", 1}, {"name", "Roma"}, {"country_id", 1}});
-    d->add(Kind::City, {{"id", 2}, {"name", "Milano"}, {"country_id", 1}});
+    d->add(City, {{"id", 1}, {"name", "Roma"}, {"country_id", 1}});
+    d->add(City, {{"id", 2}, {"name", "Milano"}, {"country_id", 1}});
   }
-  base.add(Kind::Travel, {{"from", 1}, {"to", 2}, {"minutes", 200}});
-  incoming.add(Kind::Travel, {{"from", 2}, {"to", 1}, {"minutes", 200}});
+  base.add(Travel, {{"from", 1}, {"to", 2}, {"minutes", 200}});
+  incoming.add(Travel, {{"from", 2}, {"to", 1}, {"minutes", 200}});
   const CombineResult same = combine(base, incoming);
-  EXPECT_EQ(same.document.count(Kind::Travel), 1U);
-  EXPECT_EQ(same.merged[slot(Kind::Travel)], 1U);
+  EXPECT_EQ(same.document.count(Travel), 1U);
+  EXPECT_EQ(same.merged[slot(Travel)], 1U);
   EXPECT_TRUE(same.conflicts.empty());
 
-  incoming.section(Kind::Travel)[0]["minutes"] = 250;
+  incoming.section(Travel)[0]["minutes"] = 250;
   const CombineResult different = combine(base, incoming);
   ASSERT_EQ(different.conflicts.size(), 1U);
   EXPECT_EQ(different.conflicts.front().fields,
             std::vector<std::string>{"minutes"});
   Document resolved = different.document;
   resolve(resolved, different.conflicts.front(), Choice::KeepIncoming);
-  EXPECT_EQ(resolved.section(Kind::Travel)[0].at("minutes"), 250);
+  EXPECT_EQ(resolved.section(Travel)[0].at("minutes"), 250);
 }
 
 TEST(CombineNames, PoolsUnion)
@@ -333,8 +339,8 @@ TEST(CombinePerformance, FifteenThousandPlayersUnderOneSecond)
   addClub(incoming, 1, "Real Madrid", 1);
   for (int i = 1; i <= 15000; ++i)
   {
-    addPlayer(base, i, "First" + std::to_string(i), "Last", 25, 1);
-    addPlayer(incoming, i, "Other" + std::to_string(i), "Last", 25, 1);
+    addPlayer(base, i, std::format("First{}", i), "Last", 25, 1);
+    addPlayer(incoming, i, std::format("Other{}", i), "Last", 25, 1);
   }
   const auto start = std::chrono::steady_clock::now();
   const CombineResult result = combine(base, incoming);

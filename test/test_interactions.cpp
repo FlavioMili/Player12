@@ -80,7 +80,7 @@ std::vector<PlayerID> squadByOverall(const GameController& controller)
   return ids;
 }
 
-Player& mutablePlayer(GameController& controller, PlayerID id)
+Player& mutablePlayer(const GameController& controller, PlayerID id)
 {
   return controller.getGameData()->getPlayers().at(id);
 }
@@ -96,6 +96,36 @@ TalkContext neutralContext()
   context.rated_matches = 5;
   context.form = context.expected_rating;
   return context;
+}
+
+/** The same talk gives the same, bounded and localized outcome. */
+void expectStableTalk(const TalkContext& context, TalkOption option,
+                      double roll, const nlohmann::json& english,
+                      const nlohmann::json& italian)
+{
+  for (const double variant : {0.0, 0.5, 0.999})
+  {
+    const TalkOutcome a =
+        Interactions::evaluateTalk(context, option, roll, variant);
+    const TalkOutcome b =
+        Interactions::evaluateTalk(context, option, roll, variant);
+    EXPECT_EQ(a.reaction, b.reaction);
+    EXPECT_EQ(a.reply_key, b.reply_key);
+    EXPECT_LE(std::abs(a.morale_delta), 12.0f);
+    EXPECT_LE(std::abs(a.trust_delta), 10.0f);
+    EXPECT_TRUE(english.contains(a.reply_key)) << a.reply_key;
+    EXPECT_TRUE(italian.contains(a.reply_key)) << a.reply_key;
+  }
+}
+
+/** About half of the squad, each with a random share of the match. */
+std::vector<std::pair<PlayerID, int>> randomMinutes(
+    const std::vector<PlayerID>& squad, WorldRng& rng)
+{
+  std::vector<std::pair<PlayerID, int>> lines;
+  for (const PlayerID id : squad)
+    if (rng.chance(0.5)) lines.emplace_back(id, rng.uniformInt(1, 90));
+  return lines;
 }
 
 MatchReport reportFor(const GameDateValue& date, TeamID team_id,
@@ -225,21 +255,7 @@ TEST(InteractionsTest, OutcomesAreDeterministicBoundedAndLocalized)
     {
       context.traits = {trait, trait, trait, trait, 50};
       for (const double roll : {0.0, 0.3, 0.6, 0.999})
-      {
-        for (const double variant : {0.0, 0.5, 0.999})
-        {
-          const TalkOutcome a =
-              Interactions::evaluateTalk(context, option, roll, variant);
-          const TalkOutcome b =
-              Interactions::evaluateTalk(context, option, roll, variant);
-          EXPECT_EQ(a.reaction, b.reaction);
-          EXPECT_EQ(a.reply_key, b.reply_key);
-          EXPECT_LE(std::abs(a.morale_delta), 12.0f);
-          EXPECT_LE(std::abs(a.trust_delta), 10.0f);
-          EXPECT_TRUE(english.contains(a.reply_key)) << a.reply_key;
-          EXPECT_TRUE(italian.contains(a.reply_key)) << a.reply_key;
-        }
-      }
+        expectStableTalk(context, option, roll, english, italian);
     }
     for (const char* key : {Interactions::optionKey(option),
                             Interactions::optionDescriptionKey(option)})
@@ -623,9 +639,7 @@ TEST(InteractionsCareerTest, EveryPromiseResolvesByItsDeadline)
   {
     if (dayOrdinal(date) % 4 == 0)
     {
-      std::vector<std::pair<PlayerID, int>> lines;
-      for (const PlayerID id : squad)
-        if (rng.chance(0.5)) lines.emplace_back(id, rng.uniformInt(1, 90));
+      const auto lines = randomMinutes(squad, rng);
       system.onMatchPlayed(reportFor(date, managed, managed + 1, lines),
                            managed);
     }

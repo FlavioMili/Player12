@@ -169,6 +169,12 @@ std::string firstDifferentTable(const std::string& left,
   return left.substr(start, left.find('\n', start) - start);
 }
 
+/** A failure raised on purpose, or one that stops the test. */
+class TestFailure : public std::runtime_error
+{
+  using std::runtime_error::runtime_error;
+};
+
 /** Opens a closed save file directly, like a hand-edited save. */
 class RawDb
 {
@@ -176,7 +182,7 @@ class RawDb
   explicit RawDb(const fs::path& path)
   {
     if (sqlite3_open(path.string().c_str(), &db) != SQLITE_OK)
-      throw std::runtime_error("cannot open " + path.string());
+      throw TestFailure("cannot open " + path.string());
   }
   ~RawDb() { sqlite3_close(db); }
   RawDb(const RawDb&) = delete;
@@ -409,7 +415,7 @@ TEST(SaveMigrations, OfferNegotiationsUpgradeASaveFromBeforeThem)
         "UPDATE save_meta SET schema_version = 8;",
         "INSERT INTO TransferOffers (id, kind, player_id, club_id, created, "
         "expires, rounds, terms) VALUES (7, 0, 1, 2, 20250710, 20250715, 0, "
-        "'{\"offer\":{\"fee\":1000000},\"max_fee\":1200000}');",
+        R"sql('{"offer":{"fee":1000000},"max_fee":1200000}');)sql",
         "INSERT INTO PlayerMarketFlags (player_id, loan_listed) VALUES (1, "
         "1);"})
     execSql(db, sql);
@@ -617,7 +623,7 @@ TEST(SaveMigrations, FailingMigrationLeavesThePreviousVersion)
                                                 Migrations::registry().end());
   migrations.emplace_back(version + 1, "9999_throws", NEW_COLUMN,
                           [](const Migrations::MigrationContext&)
-                          { throw std::runtime_error("injected failure"); });
+                          { throw TestFailure("injected failure"); });
 
   EXPECT_THROW(Migrations::migrate(connection, migrations), DatabaseException);
   sqlite3* db = connection.getRaw();
@@ -935,7 +941,7 @@ TEST(SaveSafety, InterruptedSaveKeepsThePreviousSave)
       const FaultHookGuard hook(
           [point](SaveManager::FaultPoint reached, sqlite3*)
           {
-            if (reached == point) throw std::runtime_error("power cut");
+            if (reached == point) throw TestFailure("power cut");
           });
       EXPECT_FALSE(controller->saveGame());
     }
@@ -1228,11 +1234,9 @@ TEST(SaveSafety, FailedNewGameKeepsTheOldCareer)
   const FaultHookGuard guard(
       [&flushes_to_survive](SaveManager::FaultPoint point, sqlite3*)
       {
-        if (point == SaveManager::FaultPoint::MidFlush)
-        {
-          if (flushes_to_survive-- == 0)
-            throw std::runtime_error("disk unplugged");
-        }
+        if (point == SaveManager::FaultPoint::MidFlush &&
+            flushes_to_survive-- == 0)
+          throw TestFailure("disk unplugged");
       });
   {
     GameController fresh;
@@ -1349,8 +1353,8 @@ TEST(SaveWrites, PlayerRowsRoundTripExactly)
   Logger::init();
   auto connection = std::make_shared<DatabaseConnection>(":memory:");
   Migrations::migrate(*connection);
-  Player player(7, 3, "Ada", "Quote\"Back\\slash", PlayerRole::ST, Language::IT,
-                1500, 0, 24, 3, 181, Foot::Left,
+  Player player(7, 3, "Ada", R"(Quote"Back\slash)", PlayerRole::ST,
+                Language::IT, 1500, 0, 24, 3, 181, Foot::Left,
                 {{"Pace", 78.00740814208984f},
                  {"Shooting", 1e-7f},
                  {"Vision", 99.99999f}});

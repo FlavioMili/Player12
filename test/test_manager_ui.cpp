@@ -120,7 +120,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -128,7 +128,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -212,7 +212,7 @@ std::string scrollViolations()
   {
     if (!window->Active || window->Hidden) continue;
     const std::string_view name(window->Name);
-    if (name.find("##team_selection") == std::string_view::npos) continue;
+    if (!name.contains("##team_selection")) continue;
     if (window->ScrollbarX) found += std::format(" [sideways: {}]", name);
     if (!window->ScrollbarY) continue;
     if (name == "##team_selection")
@@ -236,7 +236,7 @@ bool startButtonReachable(GUIView& view)
   {
     const std::string_view name(window->Name);
     if (window->Active && (name.ends_with("##selected_club") ||
-                           name.find("/##selected_club_") != std::string::npos))
+                           name.contains("/##selected_club_")))
       card = window;
   }
   if (card == nullptr) return false;
@@ -311,8 +311,7 @@ TEST(ManagerUiTest, TeamSelectionKeepsStartVisibleAtEverySize)
     const ImGuiWindow* strip = nullptr;
     for (const ImGuiWindow* window : GImGui->Windows)
       if (window->Active &&
-          std::string_view(window->Name).find("/##selected_club_strip") !=
-              std::string_view::npos)
+          std::string_view(window->Name).contains("/##selected_club_strip"))
         strip = window;
     ASSERT_NE(page, nullptr);
     ASSERT_NE(strip, nullptr) << "the stacked layout shows the club strip";
@@ -374,7 +373,7 @@ TEST(ManagerUiTest, ManagerScreenAndJobCentre)
   capture(view, "manager_unemployed_home.bmp");
 
   // An application, an interview and an offer.
-  ManagerCareer& career = game.getCareer();
+  const ManagerCareer& career = game.getCareer();
   const TeamID target = clubs[7];
   ASSERT_EQ(controller.applyForJob(target), ApplyResult::Ok);
   const TeamID invited = clubs[14];

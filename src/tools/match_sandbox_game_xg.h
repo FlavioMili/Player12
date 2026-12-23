@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -222,7 +223,7 @@ class GameXgSweep
   std::string trouble;
   /** The keeper layer: the empty-goal map its factor divides by. */
   std::optional<GameXgTable> emptyGoal;
-  std::map<std::string, float> saved;
+  std::map<std::string, float, std::less<>> saved;
   std::uint32_t savedSeed = 1;
   bool restored = false;
 };
@@ -366,7 +367,8 @@ class GameXgLegSweep
   void restore();
   [[nodiscard]] int repeatsOf(const Cell& cell) const;
   /** The drill's settings for a run of `cell`. */
-  [[nodiscard]] std::map<std::string, float> runValues(const Cell& cell) const;
+  [[nodiscard]] std::map<std::string, float, std::less<>> runValues(
+      const Cell& cell) const;
   /** The offset index nearest a measured gap (m); none off the grid. */
   [[nodiscard]] std::optional<std::size_t> offsetBin(double gap) const;
   /** Keeps a run for the view (his hip's height in m). */
@@ -408,7 +410,7 @@ class GameXgLegSweep
   bool finishedAll = false;
   bool halted = false;
   GameXgLegTable result;
-  std::map<std::string, float> saved;
+  std::map<std::string, float, std::less<>> saved;
   std::uint32_t savedSeed = 1;
   bool restored = false;
   std::deque<RunView> recent;

@@ -10,6 +10,7 @@
 
 #include <sqlite3.h>
 
+#include <array>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -29,7 +30,11 @@
 
 #if defined(_WIN32)
 #define WIN32_LEAN_AND_MEAN
+#ifdef _MSC_VER
+#include <Windows.h>
+#else
 #include <windows.h>
+#endif
 #elif defined(__APPLE__)
 #include <mach-o/dyld.h>
 #include <signal.h>
@@ -47,17 +52,23 @@ namespace TestWorlds
 {
 namespace
 {
+class FixtureError : public std::runtime_error
+{
+  using std::runtime_error::runtime_error;
+};
+
 fs::path executablePath()
 {
 #if defined(_WIN32)
-  char buffer[MAX_PATH] = {};
-  const DWORD size = GetModuleFileNameA(nullptr, buffer, MAX_PATH);
-  return size > 0 ? fs::path(std::string(buffer, size)) : fs::path();
+  std::array<char, MAX_PATH> buffer{};
+  const DWORD size = GetModuleFileNameA(nullptr, buffer.data(), MAX_PATH);
+  return size > 0 ? fs::path(std::string(buffer.data(), size)) : fs::path();
 #elif defined(__APPLE__)
-  char buffer[4096] = {};
-  std::uint32_t size = sizeof(buffer);
-  return _NSGetExecutablePath(buffer, &size) == 0 ? fs::path(buffer)
-                                                  : fs::path();
+  std::array<char, 4096> buffer{};
+  auto size = static_cast<std::uint32_t>(buffer.size());
+  return _NSGetExecutablePath(buffer.data(), &size) == 0
+             ? fs::path(buffer.data())
+             : fs::path();
 #else
   std::error_code error;
   return fs::read_symlink("/proc/self/exe", error);
@@ -163,6 +174,23 @@ void removeOtherBuilds(const fs::path& directory, const std::string& stamp)
   }
 }
 
+/** Releases a production lock on scope exit. */
+class LockRelease
+{
+ public:
+  explicit LockRelease(fs::path lock) : path(std::move(lock)) {}
+  LockRelease(const LockRelease&) = delete;
+  LockRelease& operator=(const LockRelease&) = delete;
+  ~LockRelease()
+  {
+    std::error_code ignored;
+    fs::remove(path, ignored);
+  }
+
+ private:
+  fs::path path;
+};
+
 /**
  * Path of the cached checkpoint for @p key, produced by @p produce(path) when
  * missing. Production is serialised across processes by a lock directory and
@@ -188,15 +216,7 @@ fs::path diskCheckpoint(const std::string& key,
     if (fs::create_directory(lock, error))
     {
       // We own production. A stale lock of a crashed producer expires below.
-      struct Unlock
-      {
-        fs::path path;
-        ~Unlock()
-        {
-          std::error_code ignored;
-          fs::remove(path, ignored);
-        }
-      } unlock{lock};
+      const LockRelease release{lock};
       writeOwner(lock);
       removeOtherBuilds(directory, stamp);
       if (fs::exists(file, error)) return file;
@@ -225,11 +245,11 @@ fs::path diskCheckpoint(const std::string& key,
 void backup(sqlite3* from, sqlite3* to)
 {
   sqlite3_backup* copy = sqlite3_backup_init(to, "main", from, "main");
-  if (!copy) throw std::runtime_error("TestWorlds: cannot start SQLite backup");
+  if (!copy) throw FixtureError("TestWorlds: cannot start SQLite backup");
   const int step = sqlite3_backup_step(copy, -1);
   sqlite3_backup_finish(copy);
   if (step != SQLITE_DONE)
-    throw std::runtime_error("TestWorlds: SQLite backup failed");
+    throw FixtureError("TestWorlds: SQLite backup failed");
 }
 
 struct WorldTemplate
@@ -252,8 +272,9 @@ World defaultWorld(std::uint64_t seed)
     GameData generated;
     generated.setWorldSeed(seed);
     if (!generated.loadFromDB(connection))
-      throw std::runtime_error("TestWorlds: world generation failed");
-    it = templates.emplace(seed, WorldTemplate{std::move(connection)}).first;
+      throw FixtureError("TestWorlds: world generation failed");
+    it =
+        templates.try_emplace(seed, WorldTemplate{std::move(connection)}).first;
   }
   World world;
   world.connection = std::make_shared<DatabaseConnection>(":memory:");
@@ -261,16 +282,16 @@ World defaultWorld(std::uint64_t seed)
   world.data = std::make_shared<GameData>();
   world.data->setWorldSeed(seed);
   if (!world.data->loadFromDB(world.connection))
-    throw std::runtime_error("TestWorlds: world load failed");
+    throw FixtureError("TestWorlds: world load failed");
   return world;
 }
 
 int uniqueSlot(int offset)
 {
 #if defined(_WIN32)
-  const int pid = static_cast<int>(GetCurrentProcessId());
+  const auto pid = static_cast<int>(GetCurrentProcessId());
 #else
-  const int pid = static_cast<int>(getpid());
+  const auto pid = static_cast<int>(getpid());
 #endif
   return 7'000'000 + pid % 100'000 * 10 + offset;
 }
@@ -284,7 +305,7 @@ std::unique_ptr<GameController> loadOrBuild(int slot, const std::string& key,
   Logger::init();
   const std::string full_key =
       std::format("{}.{}{}", seed, managed ? "" : "unmanaged.", key);
-  const auto build = [&](int build_slot)
+  const auto build = [seed, managed, &prepare, &key](int build_slot)
   {
     GameController controller;
     controller.newGame(build_slot, seed);
@@ -292,12 +313,12 @@ std::unique_ptr<GameController> loadOrBuild(int slot, const std::string& key,
       controller.selectManagedTeam(controller.getTeams().front().get().getId());
     if (prepare) prepare(controller);
     if (!controller.saveGame())
-      throw std::runtime_error("TestWorlds: cannot save checkpoint " + key);
+      throw FixtureError("TestWorlds: cannot save checkpoint " + key);
   };
 
   const fs::path cached = diskCheckpoint(
       full_key,
-      [&](const fs::path& target)
+      [&build](const fs::path& target)
       {
         const int build_slot = uniqueSlot(8);
         RuntimePaths::removeSave(build_slot);
@@ -306,8 +327,7 @@ std::unique_ptr<GameController> loadOrBuild(int slot, const std::string& key,
         fs::copy_file(RuntimePaths::savePath(build_slot), target,
                       fs::copy_options::overwrite_existing, error);
         RuntimePaths::removeSave(build_slot);
-        if (error)
-          throw std::runtime_error("TestWorlds: cannot store checkpoint");
+        if (error) throw FixtureError("TestWorlds: cannot store checkpoint");
       });
 
   RuntimePaths::removeSave(slot);
@@ -322,12 +342,11 @@ std::unique_ptr<GameController> loadOrBuild(int slot, const std::string& key,
     fs::create_directories(RuntimePaths::saveDirectory(), error);
     fs::copy_file(cached, RuntimePaths::savePath(slot),
                   fs::copy_options::overwrite_existing, error);
-    if (error)
-      throw std::runtime_error("TestWorlds: cannot copy checkpoint " + key);
+    if (error) throw FixtureError("TestWorlds: cannot copy checkpoint " + key);
   }
   auto controller = std::make_unique<GameController>();
   if (!controller->loadGame(slot))
-    throw std::runtime_error("TestWorlds: cannot load checkpoint " + key);
+    throw FixtureError("TestWorlds: cannot load checkpoint " + key);
   return controller;
 }
 }  // namespace

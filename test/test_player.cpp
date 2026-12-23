@@ -27,12 +27,12 @@ TEST(PlayerTest, ConcurrentPriceRefreshAndCopiesKeepIndependentCaches)
   const auto expected = player.getMarketValue();
   ASSERT_GT(expected, 0U);
   const Player& shared = player;
-  std::atomic<bool> consistent{true};
+  std::atomic consistent{true};
   std::latch start(8);
   std::vector<std::jthread> readers;
   for (int thread = 0; thread < 8; ++thread)
     readers.emplace_back(
-        [&]
+        [&start, &shared, &config, &expected, &consistent]
         {
           start.arrive_and_wait();
           for (int attempt = 0; attempt < 500; ++attempt)

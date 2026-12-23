@@ -94,6 +94,42 @@ std::unique_ptr<GameController> careerAt(int slot, TeamID& managed)
   return controller;
 }
 
+/** Records today's results of the managed club: it wins or loses them all. */
+void recordManagedResults(GameController& controller, TeamID managed, bool wins,
+                          const GameDateValue& today)
+{
+  for (const Match& match : controller.getTeamFixtures(managed))
+  {
+    if (match.getDate() != today || match.isPlayed()) continue;
+    const bool home = match.getHomeTeamId() == managed;
+    const std::uint8_t ours = wins ? 3 : 0;
+    const std::uint8_t theirs = wins ? 0 : 3;
+    controller.setMatchResult(today, match.getHomeTeamId(),
+                              match.getAwayTeamId(), home ? ours : theirs,
+                              home ? theirs : ours);
+  }
+}
+
+/** Gives every other match of @p date a fixed score. */
+void playOtherMatches(Game& game, TeamID managed, const GameDateValue& date)
+{
+  for (Match& match : game.getCalendar().getMatchesForDateMutable(date))
+  {
+    if (match.isPlayed() || match.getHomeTeamId() == managed ||
+        match.getAwayTeamId() == managed)
+      continue;
+    const auto home_goals =
+        static_cast<std::uint8_t>((match.getHomeTeamId() * 7U + date.day) % 4U);
+    const auto away_goals = static_cast<std::uint8_t>(
+        (match.getAwayTeamId() * 3U + date.month) % 3U);
+    if (match.isKnockout() && home_goals == away_goals)
+      match.setKnockoutResult(home_goals, away_goals, true,
+                              std::make_pair(std::uint8_t{5}, std::uint8_t{4}));
+    else
+      match.setPlayedResult(home_goals, away_goals);
+  }
+}
+
 /**
  * Plays the calendar by results: the managed club wins (or loses) every
  * match through the real pipeline, everybody else gets a fixed score, so a
@@ -106,33 +142,8 @@ void playUntil(GameController& controller, TeamID managed, bool wins,
   while (game.getCurrentDate() < stop && game.getManagedTeamId() == managed)
   {
     const GameDateValue today = game.getCurrentDate();
-    for (const Match& match : controller.getTeamFixtures(managed))
-    {
-      if (match.getDate() != today || match.isPlayed()) continue;
-      const bool home = match.getHomeTeamId() == managed;
-      const std::uint8_t ours = wins ? 3 : 0;
-      const std::uint8_t theirs = wins ? 0 : 3;
-      controller.setMatchResult(today, match.getHomeTeamId(),
-                                match.getAwayTeamId(), home ? ours : theirs,
-                                home ? theirs : ours);
-    }
-    const GameDateValue next = SeasonCalendar::addDays(today, 1);
-    for (Match& match : game.getCalendar().getMatchesForDateMutable(next))
-    {
-      if (match.isPlayed() || match.getHomeTeamId() == managed ||
-          match.getAwayTeamId() == managed)
-        continue;
-      const auto home_goals = static_cast<std::uint8_t>(
-          (match.getHomeTeamId() * 7U + next.day) % 4U);
-      const auto away_goals = static_cast<std::uint8_t>(
-          (match.getAwayTeamId() * 3U + next.month) % 3U);
-      if (match.isKnockout() && home_goals == away_goals)
-        match.setKnockoutResult(
-            home_goals, away_goals, true,
-            std::make_pair(std::uint8_t{5}, std::uint8_t{4}));
-      else
-        match.setPlayedResult(home_goals, away_goals);
-    }
+    recordManagedResults(controller, managed, wins, today);
+    playOtherMatches(game, managed, SeasonCalendar::addDays(today, 1));
     // Keeps a losing manager in the job until the season verdict.
     if (protect_job) game.getWorld().adjustBoardConfidence(100.0f);
     controller.advanceDay();
@@ -145,7 +156,7 @@ int countTitle(const Inbox& inbox, std::string_view key)
       std::ranges::count(inbox.getMessages(), key, &InboxMessage::title_key));
 }
 
-std::optional<std::uint32_t> firstId(const Inbox& inbox, const std::string& key,
+std::optional<std::uint32_t> firstId(const Inbox& inbox, std::string_view key,
                                      const GameDateValue& date)
 {
   for (const InboxMessage& message : inbox.getMessages())
@@ -240,19 +251,20 @@ TEST(SeasonVerdict, LateAppointmentsAreNotJudged)
 
 TEST(SeasonVerdict, CupFinancesAndYouthMoveTheVerdict)
 {
+  using enum ObjectiveGrade;
   const float base = SeasonReviewModel::judge(midTable()).confidence;
   SeasonVerdictInputs cup = midTable();
-  cup.cup = ObjectiveGrade::Exceeded;
+  cup.cup = Exceeded;
   EXPECT_GT(SeasonReviewModel::judge(cup).confidence, base);
   SeasonVerdictInputs youth = midTable();
-  youth.youth = ObjectiveGrade::Failed;
+  youth.youth = Failed;
   EXPECT_LT(SeasonReviewModel::judge(youth).confidence, base);
 
   // Broke books fail a season that met its league target.
   SeasonVerdictInputs broke = midTable();
-  broke.finances = ObjectiveGrade::Failed;
+  broke.finances = Failed;
   const SeasonVerdictResult result = SeasonReviewModel::judge(broke);
-  EXPECT_EQ(result.finances, ObjectiveGrade::Failed);
+  EXPECT_EQ(result.finances, Failed);
   EXPECT_GE(static_cast<int>(result.verdict),
             static_cast<int>(SeasonVerdict::Warned));
 }
@@ -680,7 +692,7 @@ TEST(ContinueStop, StopEndsAHolidayAfterTheCurrentDay)
   const GameDateValue start = controller->getCurrentDate();
   std::jthread worker;
   auto run = launchBackgroundTask(
-      worker, [&] { return controller->goOnHoliday(plan); });
+      worker, [&controller, &plan] { return controller->goOnHoliday(plan); });
   const auto deadline =
       std::chrono::steady_clock::now() + std::chrono::seconds(60);
   while (controller->getContinueProgress().days_done < 1 &&
@@ -734,7 +746,8 @@ TEST(ContinueStop, StopEndsAContinueToTheNextFixture)
     GTEST_SKIP() << "the first fixture is too close to stop on the way";
   std::jthread worker;
   auto run = launchBackgroundTask(
-      worker, [&] { return controller->advanceToNextManagedFixture(); });
+      worker,
+      [&controller] { return controller->advanceToNextManagedFixture(); });
   const auto deadline =
       std::chrono::steady_clock::now() + std::chrono::seconds(60);
   while (controller->getContinueProgress().days_done < 1 &&
