@@ -244,6 +244,16 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:ae1e016229cb81f9ac2fef0a811b8f058"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7e525473cca5a2272288c71e65d703bb" id="r_a7e525473cca5a2272288c71e65d703bb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a7e525473cca5a2272288c71e65d703bb">applyPendingSceneChanges</a> ()</td></tr>
 <tr class="separator:a7e525473cca5a2272288c71e65d703bb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a58351d71e6a6657f334918b076d6b873" id="r_a58351d71e6a6657f334918b076d6b873"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a58351d71e6a6657f334918b076d6b873">changeBaseScene</a> (std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt; &amp;&amp;scene)</td></tr>
+<tr class="separator:a58351d71e6a6657f334918b076d6b873"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8e70b4a42421d56f23953623aee4579d" id="r_a8e70b4a42421d56f23953623aee4579d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a8e70b4a42421d56f23953623aee4579d">pushOverlay</a> (std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt; &amp;&amp;scene)</td></tr>
+<tr class="separator:a8e70b4a42421d56f23953623aee4579d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a583065d2cf1787c11a8f8e40e340cf62" id="r_a583065d2cf1787c11a8f8e40e340cf62"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a583065d2cf1787c11a8f8e40e340cf62">popOverlay</a> ()</td></tr>
+<tr class="separator:a583065d2cf1787c11a8f8e40e340cf62"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa9e3231e3d1fd6c36129751a56a20109" id="r_aa9e3231e3d1fd6c36129751a56a20109"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#aa9e3231e3d1fd6c36129751a56a20109">replaceOverlays</a> (std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt; &amp;&amp;scene)</td></tr>
+<tr class="separator:aa9e3231e3d1fd6c36129751a56a20109"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a693dc253149cd98c13b3c3c2a2514167" id="r_a693dc253149cd98c13b3c3c2a2514167"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a693dc253149cd98c13b3c3c2a2514167">exitOverlays</a> ()</td></tr>
+<tr class="separator:a693dc253149cd98c13b3c3c2a2514167"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-attribs" name="pri-attribs"></a>
 Private Attributes</h2></td></tr>
@@ -253,7 +263,7 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a5ca054ab5ecd4413d6adaa2a8c01a851"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0c4d2af0aad819e66b1f32a94d782595" id="r_a0c4d2af0aad819e66b1f32a94d782595"><td class="memItemLeft" align="right" valign="top">SDL_Renderer *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a0c4d2af0aad819e66b1f32a94d782595">renderer</a> = nullptr</td></tr>
 <tr class="separator:a0c4d2af0aad819e66b1f32a94d782595"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:adb591d44135de010b50b2c2068803f50" id="r_adb591d44135de010b50b2c2068803f50"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#adb591d44135de010b50b2c2068803f50">running</a></td></tr>
+<tr class="memitem:adb591d44135de010b50b2c2068803f50" id="r_adb591d44135de010b50b2c2068803f50"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#adb591d44135de010b50b2c2068803f50">running</a> = false</td></tr>
 <tr class="separator:adb591d44135de010b50b2c2068803f50"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8592805a6ad9454cbfabcde9d1da7d13" id="r_a8592805a6ad9454cbfabcde9d1da7d13"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a8592805a6ad9454cbfabcde9d1da7d13">screenshotPending</a> = false</td></tr>
 <tr class="separator:a8592805a6ad9454cbfabcde9d1da7d13"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -559,6 +569,32 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a58351d71e6a6657f334918b076d6b873" name="a58351d71e6a6657f334918b076d6b873"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a58351d71e6a6657f334918b076d6b873">&#9670;&#160;</a></span>changeBaseScene()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::changeBaseScene </td>
+          <td>(</td>
+          <td class="paramtype">std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt; &amp;&amp;&#160;</td>
+          <td class="paramname"><em>scene</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ad52c6aba9aaa9df5aba80493a0314875" name="ad52c6aba9aaa9df5aba80493a0314875"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad52c6aba9aaa9df5aba80493a0314875">&#9670;&#160;</a></span>changeScene()</h2>
 
@@ -600,6 +636,31 @@ Friends</h2></td></tr>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
           <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a693dc253149cd98c13b3c3c2a2514167" name="a693dc253149cd98c13b3c3c2a2514167"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a693dc253149cd98c13b3c3c2a2514167">&#9670;&#160;</a></span>exitOverlays()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::exitOverlays </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
         </tr>
       </table>
   </td>
@@ -1054,6 +1115,31 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a583065d2cf1787c11a8f8e40e340cf62" name="a583065d2cf1787c11a8f8e40e340cf62"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a583065d2cf1787c11a8f8e40e340cf62">&#9670;&#160;</a></span>popOverlay()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::popOverlay </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a9a2b8f8ce4199c06cddce663094622a9" name="a9a2b8f8ce4199c06cddce663094622a9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9a2b8f8ce4199c06cddce663094622a9">&#9670;&#160;</a></span>popScene()</h2>
 
@@ -1071,6 +1157,33 @@ Friends</h2></td></tr>
 
 <p>Pops the top overlaid scene. </p>
 <p>This is the functio to pop Overlaid scenes </p>
+
+</div>
+</div>
+<a id="a8e70b4a42421d56f23953623aee4579d" name="a8e70b4a42421d56f23953623aee4579d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8e70b4a42421d56f23953623aee4579d">&#9670;&#160;</a></span>pushOverlay()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::pushOverlay </td>
+          <td>(</td>
+          <td class="paramtype">std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt; &amp;&amp;&#160;</td>
+          <td class="paramname"><em>scene</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Enters <code>scene</code> and stacks it above the others; null does nothing. </p>
 
 </div>
 </div>
@@ -1169,6 +1282,32 @@ Friends</h2></td></tr>
           <td class="memname">void GUIView::render </td>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa9e3231e3d1fd6c36129751a56a20109" name="aa9e3231e3d1fd6c36129751a56a20109"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa9e3231e3d1fd6c36129751a56a20109">&#9670;&#160;</a></span>replaceOverlays()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::replaceOverlays </td>
+          <td>(</td>
+          <td class="paramtype">std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt; &amp;&amp;&#160;</td>
+          <td class="paramname"><em>scene</em></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -1746,7 +1885,7 @@ Friends</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">bool GUIView::running</td>
+          <td class="memname">bool GUIView::running = false</td>
         </tr>
       </table>
   </td>

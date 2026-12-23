@@ -110,11 +110,7 @@ Classes</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a2f8cdd6f180830f16f912c2e013b6302" id="r_a2f8cdd6f180830f16f912c2e013b6302"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structVector2F.html">Vector2F</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__point_8h.html#a2f8cdd6f180830f16f912c2e013b6302">operator-</a> (<a class="el" href="structPitchPoint.html">PitchPoint</a> to, <a class="el" href="structPitchPoint.html">PitchPoint</a> from)</td></tr>
-<tr class="separator:a2f8cdd6f180830f16f912c2e013b6302"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a978121226a3f38088722319ef1d0fd7c" id="r_a978121226a3f38088722319ef1d0fd7c"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__point_8h.html#a978121226a3f38088722319ef1d0fd7c">operator+</a> (<a class="el" href="structPitchPoint.html">PitchPoint</a> from, <a class="el" href="structVector2F.html">Vector2F</a> step)</td></tr>
-<tr class="separator:a978121226a3f38088722319ef1d0fd7c"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ae3574988dc02f3ffb4826b26de69a5c6" id="r_ae3574988dc02f3ffb4826b26de69a5c6"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structVector2F.html">Vector2F</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__point_8h.html#ae3574988dc02f3ffb4826b26de69a5c6">asVector</a> (<a class="el" href="structPitchPoint.html">PitchPoint</a> point)</td></tr>
+<tr class="memitem:ae3574988dc02f3ffb4826b26de69a5c6" id="r_ae3574988dc02f3ffb4826b26de69a5c6"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structVector2F.html">Vector2F</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__point_8h.html#ae3574988dc02f3ffb4826b26de69a5c6">asVector</a> (<a class="el" href="structPitchPoint.html">PitchPoint</a> <a class="el" href="match__stadium__3d_8cpp.html#acd6461f933f536d5bcf8e90f1a1ac659">point</a>)</td></tr>
 <tr class="separator:ae3574988dc02f3ffb4826b26de69a5c6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a072067e3f63cb8d39c3d6a8d07d8b6e8" id="r_a072067e3f63cb8d39c3d6a8d07d8b6e8"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__point_8h.html#a072067e3f63cb8d39c3d6a8d07d8b6e8">asPoint</a> (<a class="el" href="structVector2F.html">Vector2F</a> metres)</td></tr>
 <tr class="separator:a072067e3f63cb8d39c3d6a8d07d8b6e8"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -171,80 +167,6 @@ Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>The point as a metric vector from the top left corner, for geometry worked in <a class="el" href="structVector2F.html" title="A simple 2D float vector for pitch coordinates.">Vector2F</a> (the same numbers: both are metres). </p>
-
-</div>
-</div>
-<a id="a978121226a3f38088722319ef1d0fd7c" name="a978121226a3f38088722319ef1d0fd7c"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a978121226a3f38088722319ef1d0fd7c">&#9670;&#160;</a></span>operator+()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">constexpr <a class="el" href="structPitchPoint.html">PitchPoint</a> operator+ </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
-          <td class="paramname"><em>from</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
-          <td class="paramname"><em>step</em>&#160;</td>
-        </tr>
-        <tr>
-          <td></td>
-          <td>)</td>
-          <td></td><td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p><code>from</code> moved by <code>step</code> (metres). </p>
-
-</div>
-</div>
-<a id="a2f8cdd6f180830f16f912c2e013b6302" name="a2f8cdd6f180830f16f912c2e013b6302"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2f8cdd6f180830f16f912c2e013b6302">&#9670;&#160;</a></span>operator-()</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">constexpr <a class="el" href="structVector2F.html">Vector2F</a> operator- </td>
-          <td>(</td>
-          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
-          <td class="paramname"><em>to</em>, </td>
-        </tr>
-        <tr>
-          <td class="paramkey"></td>
-          <td></td>
-          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
-          <td class="paramname"><em>from</em>&#160;</td>
-        </tr>
-        <tr>
-          <td></td>
-          <td>)</td>
-          <td></td><td></td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<p>The step from <code>from</code> to <code>to</code>, in metres. </p>
 
 </div>
 </div>

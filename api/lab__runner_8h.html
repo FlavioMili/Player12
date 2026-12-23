@@ -112,6 +112,7 @@ $(document).ready(function(){initNavTree('lab__runner_8h.html',''); initResizabl
 <code>#include &lt;stdexcept&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
+<code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="stats__config_8h_source.html">global/stats_config.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="match__ball__physics_8h_source.html">model/match_ball_physics.h</a>&quot;</code><br />
@@ -147,14 +148,14 @@ Namespaces</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
-<tr class="memitem:aa4670de7a4e3b6b325866db20fc346fc" id="r_aa4670de7a4e3b6b325866db20fc346fc"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc">Lab::GameStateIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca4912a737b0fb3d77c86d74267c58958e">Lab::LEAD_BY_ONE</a> = 0
-, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca81642e93a2976a93922ea3e89bfb8902">Lab::LEVEL</a> = 1
-, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca826917be6e0aa18cbb179b982258582c">Lab::TRAIL_BY_ONE</a> = 2
+<tr class="memitem:aa4670de7a4e3b6b325866db20fc346fc" id="r_aa4670de7a4e3b6b325866db20fc346fc"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc">Lab::GameStateIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0">Lab::LEAD_BY_ONE</a> = 0
+, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fcaec46cfef93df98a48cda0c5df179485e">Lab::LEVEL</a> = 1
+, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fcaafcbbf4a7f6495f49618581ec5105201">Lab::TRAIL_BY_ONE</a> = 2
  }</td></tr>
 <tr class="separator:aa4670de7a4e3b6b325866db20fc346fc"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a5d8168eea5b561c6175abcee0ff1b66f" id="r_a5d8168eea5b561c6175abcee0ff1b66f"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f">Lab::StrengthIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa7677bbb9b3d8108d30e53e408c72336f">Lab::MAN_DOWN</a> = 0
-, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa19068398198e6fea7c4907d8c36a63c5">Lab::EVEN</a> = 1
-, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa30ab46b3d7cf65d0b7d9b9fc4bb2fe2b">Lab::MAN_UP</a> = 2
+<tr class="memitem:a5d8168eea5b561c6175abcee0ff1b66f" id="r_a5d8168eea5b561c6175abcee0ff1b66f"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f">Lab::StrengthIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fad6ca44cdb2578dbdc51af9b2e3c7f721">Lab::MAN_DOWN</a> = 0
+, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa6634c67f28ba9a80efe941b9519aa106">Lab::EVEN</a> = 1
+, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa3758d22eb9b9cc0f9b8b77219a7be655">Lab::MAN_UP</a> = 2
  }</td></tr>
 <tr class="separator:a5d8168eea5b561c6175abcee0ff1b66f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">

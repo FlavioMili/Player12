@@ -1,7 +1,9 @@
 var namespaceMatchEngineInternal =
 [
     [ "DirectionMix", "structMatchEngineInternal_1_1DirectionMix.html", "structMatchEngineInternal_1_1DirectionMix" ],
+    [ "FrameSpot", "structMatchEngineInternal_1_1FrameSpot.html", "structMatchEngineInternal_1_1FrameSpot" ],
     [ "active", "namespaceMatchEngineInternal.html#a07be8879fbdc101f0cb06fe0133adf83", null ],
+    [ "awayFrom", "namespaceMatchEngineInternal.html#ad09c361cea087e6deef4e8d68105f2d2", null ],
     [ "clampToBoards", "namespaceMatchEngineInternal.html#a04ce7c051a15e52f2e96cb43f36aa38b", null ],
     [ "clampToBoardsX", "namespaceMatchEngineInternal.html#ad60911084e50da96a4a8578a20867ed5", null ],
     [ "clampToBoardsY", "namespaceMatchEngineInternal.html#a61de46a279d773a26698b09b9156d273", null ],
@@ -21,10 +23,13 @@ var namespaceMatchEngineInternal =
     [ "isAttackingRole", "namespaceMatchEngineInternal.html#a1c4a45ce031eed1f72efad9cd84454de", null ],
     [ "isDefensiveRole", "namespaceMatchEngineInternal.html#ac4c5220c2eb581c123b0a0f834c93f58", null ],
     [ "isHighlightTrigger", "namespaceMatchEngineInternal.html#a76e292140eb881779d42faedda31f6a0", null ],
+    [ "keepOffBackNet", "namespaceMatchEngineInternal.html#a85d3e98874bf2f0736cfa1a0c24d955c", null ],
     [ "keepOffGround", "namespaceMatchEngineInternal.html#af413f4311646ced43140ad9bdba4af6b", null ],
+    [ "keepOffSideNets", "namespaceMatchEngineInternal.html#aefca8b1563faa179c05177e01a4f333f", null ],
     [ "keepOffWall", "namespaceMatchEngineInternal.html#aa583c8800e8605df54f6e7583dfc25f9", null ],
     [ "keepOffWallEnd", "namespaceMatchEngineInternal.html#a0bd8c484ada6affbe3e47122e06211c8", null ],
     [ "keepOutOfGoalFrames", "namespaceMatchEngineInternal.html#a31e5ab5f62a5e15f6f7b0e173fadaf8a", null ],
+    [ "keepRoundPosts", "namespaceMatchEngineInternal.html#aa56bdf9fa1658b2521c9a19e417de33a", null ],
     [ "length", "namespaceMatchEngineInternal.html#a31de89c783bdbfbf02b9b66e7f055673", null ],
     [ "metricDirection", "namespaceMatchEngineInternal.html#a258f57aaaef695e883e29650c1d06e23", null ],
     [ "moveBody", "namespaceMatchEngineInternal.html#a4b06733d54257ca07a89f67c4d1c393c", null ],

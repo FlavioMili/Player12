@@ -24,7 +24,7 @@ var classSandboxRecorder =
       [ "SUPPORTER_3", "classSandboxRecorder.html#ace5bb26d47d71ab6572f2b0a7349babfa4f479c8e1416afecfa51e6b47a5df830", null ],
       [ "COVER_OUTLET", "classSandboxRecorder.html#ace5bb26d47d71ab6572f2b0a7349babfabe811e944ec18bb4dabd1c05ba48a36c", null ]
     ] ],
-    [ "append", "classSandboxRecorder.html#a952dda70989c325415ae0e65194c4577", null ],
+    [ "append", "classSandboxRecorder.html#a1c75f990fc36b9149fd6d862f71e74ff", null ],
     [ "appendLogs", "classSandboxRecorder.html#a101d4ea3bf5a8a8515e42769a7623113", null ],
     [ "approximateBytes", "classSandboxRecorder.html#ae44f35b115ae5e0c36908506d3284ff6", null ],
     [ "checksum", "classSandboxRecorder.html#a07a848f7d3d3a877869c3f3e79fd9a23", null ],

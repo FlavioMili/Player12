@@ -62,7 +62,7 @@ var classGameXgSweep =
     [ "pooledZ", "classGameXgSweep.html#a26519af109ddcfc5bc220a3748c184c8", null ],
     [ "restored", "classGameXgSweep.html#afb7af4874849d6ab950a83d8ce4cf160", null ],
     [ "result", "classGameXgSweep.html#a34bfd4ada7b96eaa1df690b0a8b68161", null ],
-    [ "saved", "classGameXgSweep.html#a7cc273d1d57c7907e949c1363cec7065", null ],
+    [ "saved", "classGameXgSweep.html#a33703b25b22722d1804f3a45636e0ffd", null ],
     [ "savedSeed", "classGameXgSweep.html#adf265593599f0ceb4c7c036385f99866", null ],
     [ "setup", "classGameXgSweep.html#ac50a3f912be783d4baf052c290fc5a5b", null ],
     [ "sideCells", "classGameXgSweep.html#a60bbac3f4f5c57506c39b725bef197ad", null ],

@@ -107,7 +107,7 @@ $(document).ready(function(){initNavTree('classBenchResults.html',''); initResiz
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a7b91270de20285895b0cb53c77bc60bc" id="r_a7b91270de20285895b0cb53c77bc60bc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classBenchResults.html#a7b91270de20285895b0cb53c77bc60bc">add</a> (<a class="el" href="structBenchRow.html">BenchRow</a> row)</td></tr>
+<tr class="memitem:a7b91270de20285895b0cb53c77bc60bc" id="r_a7b91270de20285895b0cb53c77bc60bc"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classBenchResults.html#a7b91270de20285895b0cb53c77bc60bc">add</a> (<a class="el" href="structBenchRow.html">BenchRow</a> <a class="el" href="match__stadium__3d_8cpp.html#af1d3cff2e4538e23400e260bae3dadad">row</a>)</td></tr>
 <tr class="separator:a7b91270de20285895b0cb53c77bc60bc"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aafc7ead1fb09c315e3cc7af365794669" id="r_aafc7ead1fb09c315e3cc7af365794669"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structBenchRow.html">BenchRow</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classBenchResults.html#aafc7ead1fb09c315e3cc7af365794669">rows</a> () const</td></tr>
 <tr class="separator:aafc7ead1fb09c315e3cc7af365794669"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -144,8 +144,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a8fcccb7126e0e4fa9c941b36614b9b1f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abc0907be8d5e14d54ae30bd1240d3821" id="r_abc0907be8d5e14d54ae30bd1240d3821"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classBenchResults.html#abc0907be8d5e14d54ae30bd1240d3821">names</a></td></tr>
 <tr class="separator:abc0907be8d5e14d54ae30bd1240d3821"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:aa0ad88407be445901a4cad4f52e73950" id="r_aa0ad88407be445901a4cad4f52e73950"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, std::map&lt; float, <a class="el" href="structBenchCell.html">BenchCell</a> &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classBenchResults.html#aa0ad88407be445901a4cad4f52e73950">cells</a></td></tr>
-<tr class="separator:aa0ad88407be445901a4cad4f52e73950"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa339ee4f4562c8c6b4a4e8fc31699a9a" id="r_aa339ee4f4562c8c6b4a4e8fc31699a9a"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, std::map&lt; float, <a class="el" href="structBenchCell.html">BenchCell</a> &gt;, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classBenchResults.html#aa339ee4f4562c8c6b4a4e8fc31699a9a">cells</a></td></tr>
+<tr class="separator:aa339ee4f4562c8c6b4a4e8fc31699a9a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A bench run's results (or one loaded back from its CSV). </p>
@@ -342,8 +342,8 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="aa0ad88407be445901a4cad4f52e73950" name="aa0ad88407be445901a4cad4f52e73950"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aa0ad88407be445901a4cad4f52e73950">&#9670;&#160;</a></span>cells</h2>
+<a id="aa339ee4f4562c8c6b4a4e8fc31699a9a" name="aa339ee4f4562c8c6b4a4e8fc31699a9a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa339ee4f4562c8c6b4a4e8fc31699a9a">&#9670;&#160;</a></span>cells</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -352,7 +352,7 @@ Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::map&lt;std::string, std::map&lt;float, <a class="el" href="structBenchCell.html">BenchCell</a>&gt; &gt; BenchResults::cells</td>
+          <td class="memname">std::map&lt;std::string, std::map&lt;float, <a class="el" href="structBenchCell.html">BenchCell</a>&gt;, std::less&lt;&gt; &gt; BenchResults::cells</td>
         </tr>
       </table>
   </td>

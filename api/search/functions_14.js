@@ -82,7 +82,7 @@ var searchData=
   ['updatetouchbinturong_79',['updateTouchBinturong',['../classMatchEngine.html#a818ad368559f8a200f09e1f7e49e3ad8',1,'MatchEngine']]],
   ['updatetouchline_80',['updateTouchline',['../classMatchEngine.html#ab2c04e6f32531fa4c8cd0c1630b33959',1,'MatchEngine']]],
   ['updatewalk_81',['updateWalk',['../classMatchEngine.html#a217ca1e593fe4e850e6bbdd09c630525',1,'MatchEngine']]],
-  ['updateweeklymorale_82',['updateWeeklyMorale',['../classWorldSimulation.html#a97be4f039ddaa7547555ebb5d0bedf67',1,'WorldSimulation']]],
+  ['updateweeklymorale_82',['updateWeeklyMorale',['../classWorldSimulation.html#a54d218222531283a9940fd7453f4df11',1,'WorldSimulation']]],
   ['upfrontamount_83',['upfrontAmount',['../namespaceTransferNegotiation.html#aa9b107c29e3c48664c2589c4039c575f',1,'TransferNegotiation']]],
   ['upgrade_84',['upgrade',['../namespaceWorld.html#a363cc65927183009514cb367669e179f',1,'World']]],
   ['upgradecost_85',['upgradeCost',['../namespaceYouthModel.html#a5739b7c26139daafcac5ec62ad49ed00',1,'YouthModel']]],

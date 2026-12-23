@@ -182,34 +182,39 @@ $(document).ready(function(){initNavTree('match__possession__claim_8h_source.htm
 <div class="line"><a id="l00069" name="l00069"></a><span class="lineno"><a class="line" href="namespacePossessionClaim.html#aa1f481b3ad72c9acb4b6b27d970a8412">   69</a></span><span class="keyword">constexpr</span> <a class="code hl_struct" href="structPossessionClaim_1_1Decision.html">Decision</a> <a class="code hl_function" href="namespacePossessionClaim.html#aa1f481b3ad72c9acb4b6b27d970a8412">evaluate</a>(<span class="keywordtype">bool</span> available, <span class="keywordtype">bool</span> controlled, <span class="keywordtype">bool</span> recoverable,</div>
 <div class="line"><a id="l00070" name="l00070"></a><span class="lineno">   70</span>                            <span class="keywordtype">float</span> age, <span class="keywordtype">float</span> unrecoverable, <span class="keywordtype">float</span> dt)</div>
 <div class="line"><a id="l00071" name="l00071"></a><span class="lineno">   71</span>{</div>
-<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>  <span class="keywordflow">if</span> (!available)</div>
-<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>  {</div>
-<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>    <span class="keywordflow">return</span> {.<a class="code hl_variable" href="structPossessionClaim_1_1Decision.html#a68806f22b0992d75c432a672442f927f">uncontrolledSeconds</a> = 0.0F,</div>
-<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>            .unrecoverableSeconds = 0.0F,</div>
-<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>            .expiry = <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a084f4ca2c0fe703e46514a144b4d6ead">Expiry::UNAVAILABLE</a>};</div>
-<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>  }</div>
-<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>  <span class="keywordflow">if</span> (controlled)</div>
-<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>  {</div>
-<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>    <span class="keywordflow">return</span> {};</div>
-<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>  }</div>
-<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> elapsed = std::max(0.0F, dt);</div>
-<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> nextAge = std::max(0.0F, age) + elapsed;</div>
-<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> nextUnrecoverable =</div>
-<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>      recoverable ? 0.0F : std::max(0.0F, unrecoverable) + elapsed;</div>
-<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>  <span class="keyword">const</span> <span class="keyword">auto</span> reason = nextAge + 1e-6F &gt;= <a class="code hl_variable" href="namespacePossessionClaim.html#a87e9d854cbf21169d76b8fb707c31be7">MAX_UNCONTROLLED_SECONDS</a></div>
-<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>                          ? <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a0eb9cf5ece8a82813d691e0b91214e1d">Expiry::AGE_LIMIT</a></div>
-<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>                      : nextUnrecoverable + 1e-6F &gt;= <a class="code hl_variable" href="namespacePossessionClaim.html#af90462db327cf1443eb0b96e0bb7ba76">UNRECOVERABLE_GRACE_SECONDS</a></div>
-<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>                          ? <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a2d3eac8104b0ba972114e6e0a764d4f5">Expiry::UNRECOVERABLE</a></div>
-<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>                          : <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009ab50339a10e1de285ac99d4c3990b8693">Expiry::NONE</a>;</div>
-<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>  <span class="keywordflow">return</span> {.uncontrolledSeconds = nextAge,</div>
-<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>          .unrecoverableSeconds = nextUnrecoverable,</div>
-<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>          .expiry = reason};</div>
-<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>}</div>
+<div class="line"><a id="l00072" name="l00072"></a><span class="lineno">   72</span>  <span class="keyword">using </span>enum <a class="code hl_enumeration" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009">Expiry</a>;</div>
+<div class="line"><a id="l00073" name="l00073"></a><span class="lineno">   73</span>  <span class="keywordflow">if</span> (!available)</div>
+<div class="line"><a id="l00074" name="l00074"></a><span class="lineno">   74</span>  {</div>
+<div class="line"><a id="l00075" name="l00075"></a><span class="lineno">   75</span>    <span class="keywordflow">return</span> {.<a class="code hl_variable" href="structPossessionClaim_1_1Decision.html#a68806f22b0992d75c432a672442f927f">uncontrolledSeconds</a> = 0.0F,</div>
+<div class="line"><a id="l00076" name="l00076"></a><span class="lineno">   76</span>            .unrecoverableSeconds = 0.0F,</div>
+<div class="line"><a id="l00077" name="l00077"></a><span class="lineno">   77</span>            .expiry = <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a084f4ca2c0fe703e46514a144b4d6ead">UNAVAILABLE</a>};</div>
+<div class="line"><a id="l00078" name="l00078"></a><span class="lineno">   78</span>  }</div>
+<div class="line"><a id="l00079" name="l00079"></a><span class="lineno">   79</span>  <span class="keywordflow">if</span> (controlled)</div>
+<div class="line"><a id="l00080" name="l00080"></a><span class="lineno">   80</span>  {</div>
+<div class="line"><a id="l00081" name="l00081"></a><span class="lineno">   81</span>    <span class="keywordflow">return</span> {};</div>
+<div class="line"><a id="l00082" name="l00082"></a><span class="lineno">   82</span>  }</div>
+<div class="line"><a id="l00083" name="l00083"></a><span class="lineno">   83</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> elapsed = std::max(0.0F, dt);</div>
+<div class="line"><a id="l00084" name="l00084"></a><span class="lineno">   84</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> nextAge = std::max(0.0F, age) + elapsed;</div>
+<div class="line"><a id="l00085" name="l00085"></a><span class="lineno">   85</span>  <span class="keyword">const</span> <span class="keywordtype">float</span> nextUnrecoverable =</div>
+<div class="line"><a id="l00086" name="l00086"></a><span class="lineno">   86</span>      recoverable ? 0.0F : std::max(0.0F, unrecoverable) + elapsed;</div>
+<div class="line"><a id="l00087" name="l00087"></a><span class="lineno">   87</span>  <span class="keyword">auto</span> reason = <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009ab50339a10e1de285ac99d4c3990b8693">NONE</a>;</div>
+<div class="line"><a id="l00088" name="l00088"></a><span class="lineno">   88</span>  <span class="keywordflow">if</span> (nextAge + 1e-6F &gt;= <a class="code hl_variable" href="namespacePossessionClaim.html#a87e9d854cbf21169d76b8fb707c31be7">MAX_UNCONTROLLED_SECONDS</a>)</div>
+<div class="line"><a id="l00089" name="l00089"></a><span class="lineno">   89</span>  {</div>
+<div class="line"><a id="l00090" name="l00090"></a><span class="lineno">   90</span>    reason = <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a0eb9cf5ece8a82813d691e0b91214e1d">AGE_LIMIT</a>;</div>
+<div class="line"><a id="l00091" name="l00091"></a><span class="lineno">   91</span>  }</div>
+<div class="line"><a id="l00092" name="l00092"></a><span class="lineno">   92</span>  <span class="keywordflow">else</span> <span class="keywordflow">if</span> (nextUnrecoverable + 1e-6F &gt;= <a class="code hl_variable" href="namespacePossessionClaim.html#af90462db327cf1443eb0b96e0bb7ba76">UNRECOVERABLE_GRACE_SECONDS</a>)</div>
+<div class="line"><a id="l00093" name="l00093"></a><span class="lineno">   93</span>  {</div>
+<div class="line"><a id="l00094" name="l00094"></a><span class="lineno">   94</span>    reason = <a class="code hl_enumvalue" href="namespacePossessionClaim.html#a7f28bc65254eaefe91ec90586eb62009a2d3eac8104b0ba972114e6e0a764d4f5">UNRECOVERABLE</a>;</div>
+<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>  }</div>
+<div class="line"><a id="l00096" name="l00096"></a><span class="lineno">   96</span>  <span class="keywordflow">return</span> {.uncontrolledSeconds = nextAge,</div>
+<div class="line"><a id="l00097" name="l00097"></a><span class="lineno">   97</span>          .unrecoverableSeconds = nextUnrecoverable,</div>
+<div class="line"><a id="l00098" name="l00098"></a><span class="lineno">   98</span>          .expiry = reason};</div>
+<div class="line"><a id="l00099" name="l00099"></a><span class="lineno">   99</span>}</div>
 </div>
-<div class="line"><a id="l00095" name="l00095"></a><span class="lineno">   95</span>}  <span class="comment">// namespace PossessionClaim</span></div>
+<div class="line"><a id="l00100" name="l00100"></a><span class="lineno">  100</span>}  <span class="comment">// namespace PossessionClaim</span></div>
 </div>
-<div class="ttc" id="amatch__sandbox__true__view__shapes_8cpp_html_a6e27e0e65fa4b37ceffc4071917f2bcb"><div class="ttname"><a href="match__sandbox__true__view__shapes_8cpp.html#a6e27e0e65fa4b37ceffc4071917f2bcb">feetHeight</a></div><div class="ttdeci">float feetHeight</div><div class="ttdef"><b>Definition</b> match_sandbox_true_view_shapes.cpp:1343</div></div>
-<div class="ttc" id="amatch__sandbox__true__view__shapes_8cpp_html_aec3f3270b9c9a786c01326e81db15681"><div class="ttname"><a href="match__sandbox__true__view__shapes_8cpp.html#aec3f3270b9c9a786c01326e81db15681">top</a></div><div class="ttdeci">float top</div><div class="ttdef"><b>Definition</b> match_sandbox_true_view_shapes.cpp:483</div></div>
+<div class="ttc" id="amatch__sandbox__true__view__shapes_8cpp_html_a6e27e0e65fa4b37ceffc4071917f2bcb"><div class="ttname"><a href="match__sandbox__true__view__shapes_8cpp.html#a6e27e0e65fa4b37ceffc4071917f2bcb">feetHeight</a></div><div class="ttdeci">float feetHeight</div><div class="ttdef"><b>Definition</b> match_sandbox_true_view_shapes.cpp:1348</div></div>
+<div class="ttc" id="amatch__sandbox__true__view__shapes_8cpp_html_aec3f3270b9c9a786c01326e81db15681"><div class="ttname"><a href="match__sandbox__true__view__shapes_8cpp.html#aec3f3270b9c9a786c01326e81db15681">top</a></div><div class="ttdeci">float top</div><div class="ttdef"><b>Definition</b> match_sandbox_true_view_shapes.cpp:485</div></div>
 <div class="ttc" id="anamespacePossessionClaim_html"><div class="ttname"><a href="namespacePossessionClaim.html">PossessionClaim</a></div><div class="ttdef"><b>Definition</b> match_possession_claim.h:17</div></div>
 <div class="ttc" id="anamespacePossessionClaim_html_a199eb525f1a01d75c6f24f9dfb126e5b"><div class="ttname"><a href="namespacePossessionClaim.html#a199eb525f1a01d75c6f24f9dfb126e5b">PossessionClaim::SAMPLE_SECONDS</a></div><div class="ttdeci">constexpr float SAMPLE_SECONDS</div><div class="ttdef"><b>Definition</b> match_possession_claim.h:19</div></div>
 <div class="ttc" id="anamespacePossessionClaim_html_a531deb109d333a45ebbd18544e1ace54"><div class="ttname"><a href="namespacePossessionClaim.html#a531deb109d333a45ebbd18544e1ace54">PossessionClaim::travelBudget</a></div><div class="ttdeci">float travelBudget(float towardSpeed, float topSpeed, float acceleration, float seconds)</div><div class="ttdef"><b>Definition</b> match_possession_claim.h:40</div></div>

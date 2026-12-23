@@ -1,6 +1,7 @@
 var world__generation_8h =
 [
     [ "NamePool", "structNamePool.html", "structNamePool" ],
+    [ "NameHash", "structNameHash.html", "structNameHash" ],
     [ "NameRegistry", "classNameRegistry.html", "classNameRegistry" ],
     [ "SquadSurnames", "classSquadSurnames.html", "classSquadSurnames" ],
     [ "applyOpeningBudgets", "world__generation_8h.html#af3b587f38b9fd37de7431442aa7e3ae0", null ],

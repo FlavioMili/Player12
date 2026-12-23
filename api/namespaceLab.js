@@ -25,9 +25,9 @@ var namespaceLab =
     [ "TierVitals", "structLab_1_1TierVitals.html", "structLab_1_1TierVitals" ],
     [ "FormationSlots", "namespaceLab.html#a25af3061f222a997ffc585bfad2abb24", null ],
     [ "GameStateIndex", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc", [
-      [ "LEAD_BY_ONE", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca4912a737b0fb3d77c86d74267c58958e", null ],
-      [ "LEVEL", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca81642e93a2976a93922ea3e89bfb8902", null ],
-      [ "TRAIL_BY_ONE", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca826917be6e0aa18cbb179b982258582c", null ]
+      [ "LEAD_BY_ONE", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0", null ],
+      [ "LEVEL", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fcaec46cfef93df98a48cda0c5df179485e", null ],
+      [ "TRAIL_BY_ONE", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fcaafcbbf4a7f6495f49618581ec5105201", null ]
     ] ],
     [ "Scope", "namespaceLab.html#a2affe0b945622097dde54c8ee92df54f", [
       [ "Match", "namespaceLab.html#a2affe0b945622097dde54c8ee92df54fa6da89265a9a8b0b28eb4946bb2ec0c6d", null ],
@@ -36,9 +36,9 @@ var namespaceLab =
       [ "Tactics", "namespaceLab.html#a2affe0b945622097dde54c8ee92df54fa09e66c45bd28f44dbb0b13f9984e163e", null ]
     ] ],
     [ "StrengthIndex", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f", [
-      [ "MAN_DOWN", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa7677bbb9b3d8108d30e53e408c72336f", null ],
-      [ "EVEN", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa19068398198e6fea7c4907d8c36a63c5", null ],
-      [ "MAN_UP", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa30ab46b3d7cf65d0b7d9b9fc4bb2fe2b", null ]
+      [ "MAN_DOWN", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fad6ca44cdb2578dbdc51af9b2e3c7f721", null ],
+      [ "EVEN", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa6634c67f28ba9a80efe941b9519aa106", null ],
+      [ "MAN_UP", "namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa3758d22eb9b9cc0f9b8b77219a7be655", null ]
     ] ],
     [ "Tier", "namespaceLab.html#a6df902b9b851f2074a00121f34cd0806", [
       [ "Gate", "namespaceLab.html#a6df902b9b851f2074a00121f34cd0806ad25b4bd4c72aa2c07ee87adb10b59f16", null ],

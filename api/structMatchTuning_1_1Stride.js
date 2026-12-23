@@ -16,8 +16,8 @@ var structMatchTuning_1_1Stride =
     [ "REFERENCE_HEIGHT_METRES", "structMatchTuning_1_1Stride.html#a0fd3e898d16971a6e0ca990da63e5ff7", null ],
     [ "RUN_TOP_SPEED", "structMatchTuning_1_1Stride.html#a46b78ac73616c2950fe27d26cd131345", null ],
     [ "RUNNING_FEET_APART", "structMatchTuning_1_1Stride.html#ad976377a71e7bf2f7543e8f40b6fd676", null ],
-    [ "SHARE_FULL", "structMatchTuning_1_1Stride.html#a596749839338613f838f3d53e53e41f9", null ],
-    [ "SHARE_PART", "structMatchTuning_1_1Stride.html#a230e61b1dbe8ce9bb27723e68907b1c0", null ],
+    [ "SHARE_FULL", "structMatchTuning_1_1Stride.html#ade5ec7e2caf9ad8b42d63908d9839cf9", null ],
+    [ "SHARE_PART", "structMatchTuning_1_1Stride.html#ad9711326103c4e7eba467b3b23d64e6c", null ],
     [ "SHIN_RADIUS", "structMatchTuning_1_1Stride.html#aff702ba67da6e6ce9a38c6043c5e58a3", null ],
     [ "SHUFFLE_TOP_SPEED", "structMatchTuning_1_1Stride.html#a1bb4b27e963ebdd738e066bbeb10cd77", null ],
     [ "SIDESTEP_DEGREES", "structMatchTuning_1_1Stride.html#a3213b04e3aa405ff7fbba37067953879", null ],
@@ -32,8 +32,8 @@ var structMatchTuning_1_1Stride =
     [ "STEP_SIDESTEP", "structMatchTuning_1_1Stride.html#a9247920ea1bd97eed6333e30fd2a2b53", null ],
     [ "STEP_SPRINT", "structMatchTuning_1_1Stride.html#ac99770fdb476862015e5e9f7161c1e58", null ],
     [ "STEP_WALK", "structMatchTuning_1_1Stride.html#aa6a0af3f34f6c6a4a734f331ac5b98b6", null ],
-    [ "SWING_RISE_PART", "structMatchTuning_1_1Stride.html#aadc6e34237c485e41e39676bb4509e68", null ],
-    [ "SWING_RISE_PASSING", "structMatchTuning_1_1Stride.html#a37d9b544d20389737fb53fd766c2c6f5", null ],
+    [ "SWING_RISE_PART", "structMatchTuning_1_1Stride.html#acb75f705e763a2ee134edc3b600ca0d1", null ],
+    [ "SWING_RISE_PASSING", "structMatchTuning_1_1Stride.html#a4589e6f6655913dd5c8e771c329107e0", null ],
     [ "THIGH_RADIUS", "structMatchTuning_1_1Stride.html#a8ae45816d1c5a273ab41a80061547c59", null ],
     [ "WALK_TOP_SPEED", "structMatchTuning_1_1Stride.html#af75306511e06239c983d67e562a1152f", null ]
 ];

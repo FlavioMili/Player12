@@ -12,7 +12,7 @@ var structSettings =
     [ "fps_limit", "structSettings.html#a23e5a6c3a469756b947472762fdb82f9", null ],
     [ "fullscreen", "structSettings.html#a3d28191427be4bd21df6bf77e689790b", null ],
     [ "hidden_columns", "structSettings.html#af8c1d2af6191649b20be9bbafc0532cb", null ],
-    [ "key_bindings", "structSettings.html#ac2010df4f2b7dee5c7803a47ecc68f68", null ],
+    [ "key_bindings", "structSettings.html#adfeddb2799b154db2bca4a19c0d8b139", null ],
     [ "language", "structSettings.html#ad87f4c5f2f2385700f45fdc9dcec5b61", null ],
     [ "master_volume", "structSettings.html#a42321e1b16d47aa586fc0550af51ec8e", null ],
     [ "pause_at_breaks", "structSettings.html#afc7462dabdc3427628a5247088c07145", null ],

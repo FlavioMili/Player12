@@ -1,5 +1,6 @@
 var languages_8h =
 [
+    [ "LanguageNameHash", "structLanguageNameHash.html", "structLanguageNameHash" ],
     [ "Language", "languages_8h.html#a15be38758ec16bd1229f53bd53c7084d", [
       [ "EN", "languages_8h.html#a15be38758ec16bd1229f53bd53c7084daaa85f1840e282d8a8304dbc2c0d7c9b2", null ],
       [ "IT", "languages_8h.html#a15be38758ec16bd1229f53bd53c7084dacd32106bcb6de321930cf34574ea388c", null ],
@@ -162,5 +163,5 @@ var languages_8h =
       [ "MU", "languages_8h.html#a15be38758ec16bd1229f53bd53c7084dae5919ba9cf2e803bdbc98334a7f64daa", null ]
     ] ],
     [ "languageToString", "languages_8h.html#a2f07d9425b4166af10feff3f67f349ae", null ],
-    [ "stringToLanguage", "languages_8h.html#abab92034cdd048c7d531b8359c39b5e9", null ]
+    [ "stringToLanguage", "languages_8h.html#a6e8aba05b56c52b4eaf2bc0eaa6e1c35", null ]
 ];

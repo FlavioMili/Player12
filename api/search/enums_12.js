@@ -38,13 +38,14 @@ var searchData=
   ['staffactionresult_35',['StaffActionResult',['../classGameController.html#a08b0e5690f1073a9ca14402fc693d9ac',1,'GameController']]],
   ['staffattribute_36',['StaffAttribute',['../staff_8h.html#aae09d0ac82ac02c9f14da22f734754fd',1,'staff.h']]],
   ['staffrole_37',['StaffRole',['../staff_8h.html#abc021cbda2f5ab03ec42c7ace8d1e02a',1,'staff.h']]],
-  ['stage_38',['stage',['../classGameXgSweep.html#a1a76a11fd54427d75053bbab34d380ae',1,'GameXgSweep::Stage'],['../structPendingSubstitution.html#a5bea2e3219a02a39288acb46598148e8',1,'PendingSubstitution::Stage'],['../namespaceInternational.html#a0aa1208292429b450cecf3d453b113eb',1,'International::Stage']]],
+  ['stage_38',['stage',['../classGameXgSweep.html#a1a76a11fd54427d75053bbab34d380ae',1,'GameXgSweep::Stage'],['../namespaceInternational.html#a0aa1208292429b450cecf3d453b113eb',1,'International::Stage'],['../structPendingSubstitution.html#a5bea2e3219a02a39288acb46598148e8',1,'PendingSubstitution::Stage']]],
   ['step_39',['Step',['../classSwipeGesture.html#a7bf77d9d514891920d938c7ef9a055a7',1,'SwipeGesture']]],
   ['storykind_40',['StoryKind',['../stories_8h.html#a57dc725ce2aabeb226169f6518cb002a',1,'stories.h']]],
   ['strengthindex_41',['StrengthIndex',['../namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f',1,'Lab']]],
-  ['strikekind_42',['StrikeKind',['../match__strike__knobs_8h.html#a78a115c20291f5fbc01e6a8933c3a9e3',1,'match_strike_knobs.h']]],
-  ['strikeknob_43',['StrikeKnob',['../match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441',1,'match_strike_knobs.h']]],
-  ['substitutionreason_44',['SubstitutionReason',['../match__events_8h.html#ae257f0d2298bc549b1760ca062ab8c5e',1,'match_events.h']]],
-  ['suggestionreason_45',['SuggestionReason',['../namespaceMatchChanges.html#ab97632059aaace8971a7a47c0d10d7c5',1,'MatchChanges']]],
-  ['supporterfactor_46',['SupporterFactor',['../supporters_8h.html#aa48394cc3d97914b23573a4c83b1a4ea',1,'supporters.h']]]
+  ['stridekind_42',['StrideKind',['../namespaceBinturongShapeDetail.html#af2309c143db27a0cdd7d7b4911fffc21',1,'BinturongShapeDetail']]],
+  ['strikekind_43',['StrikeKind',['../match__strike__knobs_8h.html#a78a115c20291f5fbc01e6a8933c3a9e3',1,'match_strike_knobs.h']]],
+  ['strikeknob_44',['StrikeKnob',['../match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441',1,'match_strike_knobs.h']]],
+  ['substitutionreason_45',['SubstitutionReason',['../match__events_8h.html#ae257f0d2298bc549b1760ca062ab8c5e',1,'match_events.h']]],
+  ['suggestionreason_46',['SuggestionReason',['../namespaceMatchChanges.html#ab97632059aaace8971a7a47c0d10d7c5',1,'MatchChanges']]],
+  ['supporterfactor_47',['SupporterFactor',['../supporters_8h.html#aa48394cc3d97914b23573a4c83b1a4ea',1,'supporters.h']]]
 ];

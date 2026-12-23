@@ -170,12 +170,12 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a5a69f4350a4080876af4f80f17b4a175"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af64ec64b7137e7547e1a960cbd833ece" id="r_af64ec64b7137e7547e1a960cbd833ece"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#af64ec64b7137e7547e1a960cbd833ece">notes</a></td></tr>
 <tr class="separator:af64ec64b7137e7547e1a960cbd833ece"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:af70786a4c68fc08ca158da87099bbc9f" id="r_af70786a4c68fc08ca158da87099bbc9f"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#af70786a4c68fc08ca158da87099bbc9f">saved</a></td></tr>
-<tr class="separator:af70786a4c68fc08ca158da87099bbc9f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa3f6fc30f2a61adab2fd7a4d537bb9fb" id="r_aa3f6fc30f2a61adab2fd7a4d537bb9fb"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, float, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#aa3f6fc30f2a61adab2fd7a4d537bb9fb">saved</a></td></tr>
+<tr class="separator:aa3f6fc30f2a61adab2fd7a4d537bb9fb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4e0b86c736fb5b7db9ceab0f335716f7" id="r_a4e0b86c736fb5b7db9ceab0f335716f7"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#a4e0b86c736fb5b7db9ceab0f335716f7">savedSeed</a> = 1</td></tr>
 <tr class="separator:a4e0b86c736fb5b7db9ceab0f335716f7"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:affdfb7c762c6c85404ebf04862f1d8bf" id="r_affdfb7c762c6c85404ebf04862f1d8bf"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#affdfb7c762c6c85404ebf04862f1d8bf">choiceNames</a></td></tr>
-<tr class="separator:affdfb7c762c6c85404ebf04862f1d8bf"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2d130a937817c3dece99dcc4bc9bc767" id="r_a2d130a937817c3dece99dcc4bc9bc767"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, std::vector&lt; std::string &gt;, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#a2d130a937817c3dece99dcc4bc9bc767">choiceNames</a></td></tr>
+<tr class="separator:a2d130a937817c3dece99dcc4bc9bc767"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9afd7725a03d9899b9d9e34086afd607" id="r_a9afd7725a03d9899b9d9e34086afd607"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDrillMeasure.html#a9afd7725a03d9899b9d9e34086afd607">restored</a> = false</td></tr>
 <tr class="separator:a9afd7725a03d9899b9d9e34086afd607"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -351,8 +351,7 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
-<p>A headless run has no "You": the AI runs instead.</p>
-<p>Nobody plays a headless run: "You" becomes the AI. </p>
+<p>A headless run has no "You": the AI runs instead. </p>
 
 </div>
 </div>
@@ -669,8 +668,8 @@ Private Attributes</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Data Documentation</h2>
-<a id="affdfb7c762c6c85404ebf04862f1d8bf" name="affdfb7c762c6c85404ebf04862f1d8bf"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#affdfb7c762c6c85404ebf04862f1d8bf">&#9670;&#160;</a></span>choiceNames</h2>
+<a id="a2d130a937817c3dece99dcc4bc9bc767" name="a2d130a937817c3dece99dcc4bc9bc767"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2d130a937817c3dece99dcc4bc9bc767">&#9670;&#160;</a></span>choiceNames</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -679,7 +678,7 @@ Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::map&lt;std::string, std::vector&lt;std::string&gt; &gt; DrillMeasure::choiceNames</td>
+          <td class="memname">std::map&lt;std::string, std::vector&lt;std::string&gt;, std::less&lt;&gt; &gt; DrillMeasure::choiceNames</td>
         </tr>
       </table>
   </td>
@@ -868,8 +867,8 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="af70786a4c68fc08ca158da87099bbc9f" name="af70786a4c68fc08ca158da87099bbc9f"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af70786a4c68fc08ca158da87099bbc9f">&#9670;&#160;</a></span>saved</h2>
+<a id="aa3f6fc30f2a61adab2fd7a4d537bb9fb" name="aa3f6fc30f2a61adab2fd7a4d537bb9fb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa3f6fc30f2a61adab2fd7a4d537bb9fb">&#9670;&#160;</a></span>saved</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -878,7 +877,7 @@ Private Attributes</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">std::map&lt;std::string, float&gt; DrillMeasure::saved</td>
+          <td class="memname">std::map&lt;std::string, float, std::less&lt;&gt; &gt; DrillMeasure::saved</td>
         </tr>
       </table>
   </td>

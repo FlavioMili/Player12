@@ -136,7 +136,7 @@ Functions</h2></td></tr>
 <tr class="memitem:aed305c002850006140e463deb6a9fec0" id="r_aed305c002850006140e463deb6a9fec0"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structMatchChanges_1_1Suggestion.html">Suggestion</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#aed305c002850006140e463deb6a9fec0">MatchChanges::suggestSubstitutions</a> (const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine, bool home, std::span&lt; const <a class="el" href="classPlayer.html">Player</a> *const  &gt; bench, const <a class="el" href="classMatchChanges_1_1SubstitutionPlan.html">SubstitutionPlan</a> &amp;plan, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config, std::size_t <a class="el" href="runtime__editor__validation_8cpp.html#aa7b36871a10bfa589f989605012dc460">maximum</a>)</td></tr>
 <tr class="memdesc:aed305c002850006140e463deb6a9fec0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Up to <code>maximum</code> substitutions the assistant would make now: injured players first, then tired ones and booked defenders or midfielders late in the game, each with the best free substitute for the position (goalkeepers only for goalkeepers). Players already in the plan are left out; nothing is suggested when no change is allowed.  <br /></td></tr>
 <tr class="separator:aed305c002850006140e463deb6a9fec0"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:acbbfc1a05a7dbd2bbed64311eba6efc6" id="r_acbbfc1a05a7dbd2bbed64311eba6efc6"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#acbbfc1a05a7dbd2bbed64311eba6efc6">MatchChanges::sameSliders</a> (const <a class="el" href="structStrategySliders.html">StrategySliders</a> &amp;left, const <a class="el" href="structStrategySliders.html">StrategySliders</a> &amp;right)</td></tr>
+<tr class="memitem:acbbfc1a05a7dbd2bbed64311eba6efc6" id="r_acbbfc1a05a7dbd2bbed64311eba6efc6"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#acbbfc1a05a7dbd2bbed64311eba6efc6">MatchChanges::sameSliders</a> (const <a class="el" href="structStrategySliders.html">StrategySliders</a> &amp;<a class="el" href="match__stadium__3d_8cpp.html#a98b4c06df0a3ede72d411d7ade37b2d2">left</a>, const <a class="el" href="structStrategySliders.html">StrategySliders</a> &amp;<a class="el" href="match__stadium__3d_8cpp.html#a134b29444cbf8097fe9622cfffc31ee7">right</a>)</td></tr>
 <tr class="memdesc:acbbfc1a05a7dbd2bbed64311eba6efc6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Every slider within a small tolerance.  <br /></td></tr>
 <tr class="separator:acbbfc1a05a7dbd2bbed64311eba6efc6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9c2386f8ef1b4bac4a8f990c0745b20e" id="r_a9c2386f8ef1b4bac4a8f990c0745b20e"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#a9c2386f8ef1b4bac4a8f990c0745b20e">MatchChanges::detectTacticPreset</a> (const <a class="el" href="structStrategySliders.html">StrategySliders</a> &amp;sliders)</td></tr>
@@ -148,10 +148,81 @@ Functions</h2></td></tr>
 <tr class="memitem:a5fccfef1a551b17e5109a38960208911" id="r_a5fccfef1a551b17e5109a38960208911"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structVector2F.html">Vector2F</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#a5fccfef1a551b17e5109a38960208911">MatchChanges::formationFor</a> (const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine, bool home, const <a class="el" href="structFormation_1_1Preset.html">Formation::Preset</a> &amp;preset)</td></tr>
 <tr class="memdesc:a5fccfef1a551b17e5109a38960208911"><td class="mdescLeft">&#160;</td><td class="mdescRight">The side's current shape rearranged as <code>preset:</code> each occupied slot gets the preset position that best suits its player (natural role first, then the nearest spot), empty slots take what is left. Returns the current shape unchanged when it does not have ten slots.  <br /></td></tr>
 <tr class="separator:a5fccfef1a551b17e5109a38960208911"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a1cfe3101d61efb92ee22eb959d01f9fa" id="r_a1cfe3101d61efb92ee22eb959d01f9fa"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#a1cfe3101d61efb92ee22eb959d01f9fa">MatchChanges::reshapeCost</a> (std::span&lt; const <a class="el" href="structVector2F.html">Vector2F</a> &gt; from, std::span&lt; const <a class="el" href="structVector2F.html">Vector2F</a> &gt; to)</td></tr>
+<tr class="memitem:a1cfe3101d61efb92ee22eb959d01f9fa" id="r_a1cfe3101d61efb92ee22eb959d01f9fa"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchChanges.html#a1cfe3101d61efb92ee22eb959d01f9fa">MatchChanges::reshapeCost</a> (std::span&lt; const <a class="el" href="structVector2F.html">Vector2F</a> &gt; <a class="el" href="match__stadium__3d_8cpp.html#a1e74303da6a244d804ddbcf0fe38336d">from</a>, std::span&lt; const <a class="el" href="structVector2F.html">Vector2F</a> &gt; <a class="el" href="match__stadium__3d_8cpp.html#afdd30c23275e829c81988300cc51cd2f">to</a>)</td></tr>
 <tr class="memdesc:a1cfe3101d61efb92ee22eb959d01f9fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Tactical familiarity the side gives up for a while when its shape changes from <code>from</code> to <code>to</code>, in [0, 1] (the engine's reshape rule).  <br /></td></tr>
 <tr class="separator:a1cfe3101d61efb92ee22eb959d01f9fa"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
+<h2 class="groupheader">Variable Documentation</h2>
+<a id="a9b9faf5069df262c9e7ea53a0441b709" name="a9b9faf5069df262c9e7ea53a0441b709"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9b9faf5069df262c9e7ea53a0441b709">&#9670;&#160;</a></span>player</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a>* player</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af8c0f96ca02f1c06e727588c3ef34b09" name="af8c0f96ca02f1c06e727588c3ef34b09"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af8c0f96ca02f1c06e727588c3ef34b09">&#9670;&#160;</a></span>reasons</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::byte reasons</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae7de6760ec2050a769e141af66352389" name="ae7de6760ec2050a769e141af66352389"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae7de6760ec2050a769e141af66352389">&#9670;&#160;</a></span>slot</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t slot = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a162886b7e664f98bb4bfac2d2273d947" name="a162886b7e664f98bb4bfac2d2273d947"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a162886b7e664f98bb4bfac2d2273d947">&#9670;&#160;</a></span>spot</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t spot = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae10db85819ea0fd0bfbd842283480624" name="ae10db85819ea0fd0bfbd842283480624"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae10db85819ea0fd0bfbd842283480624">&#9670;&#160;</a></span>urgency</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">float urgency</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 </div><!-- contents -->
 </div><!-- doc-content -->
 <!-- start footer part -->

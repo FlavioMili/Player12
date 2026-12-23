@@ -1,6 +1,6 @@
 var classGameDate =
 [
-    [ "GameDate", "classGameDate.html#ab0e226510ab6260cd438add7ad3b0e6f", null ],
+    [ "GameDate", "classGameDate.html#af28ff3dbdd26b46fc8d65a16b11f3b9f", null ],
     [ "GameDate", "classGameDate.html#a3a8f12da3463bdc05b96fdccd3d11539", null ],
     [ "getCurrent", "classGameDate.html#a6957a774dd557ae310a320d45315322b", null ],
     [ "instance", "classGameDate.html#a682a097a82ead75da41663d01583e7d8", null ],

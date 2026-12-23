@@ -105,6 +105,7 @@ $(document).ready(function(){initNavTree('world__schema_8cpp.html',''); initResi
 <code>#include &lt;array&gt;</code><br />
 <code>#include &lt;cctype&gt;</code><br />
 <code>#include &lt;deque&gt;</code><br />
+<code>#include &lt;memory&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &quot;<a class="el" href="languages_8h_source.html">global/languages.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="player_8h_source.html">model/player.h</a>&quot;</code><br />
@@ -122,7 +123,7 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a30e99a632e4c8c609ed34d743e542fe3" id="r_a30e99a632e4c8c609ed34d743e542fe3"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structWorld_1_1FieldSpec.html">FieldSpec</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a30e99a632e4c8c609ed34d743e542fe3">World::fields</a> (<a class="el" href="namespaceWorld.html#ace0dc5621c2c620153915641134e2cd0">Kind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>)</td></tr>
+<tr class="memitem:a30e99a632e4c8c609ed34d743e542fe3" id="r_a30e99a632e4c8c609ed34d743e542fe3"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structWorld_1_1FieldSpec.html">FieldSpec</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a30e99a632e4c8c609ed34d743e542fe3">World::fields</a> (<a class="el" href="namespaceWorld.html#ace0dc5621c2c620153915641134e2cd0">Kind</a> <a class="el" href="world__combine_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>)</td></tr>
 <tr class="separator:a30e99a632e4c8c609ed34d743e542fe3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7b38964efe474aec54a6ceda2e7018bf" id="r_a7b38964efe474aec54a6ceda2e7018bf"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structWorld_1_1FieldSpec.html">FieldSpec</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a7b38964efe474aec54a6ceda2e7018bf">World::cupFields</a> ()</td></tr>
 <tr class="separator:a7b38964efe474aec54a6ceda2e7018bf"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -140,7 +141,7 @@ Functions</h2></td></tr>
 <tr class="separator:a49b288f4aecb1deccd1812131248fb63"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a68ec463f2626f48d86df8c6b3217f7e5" id="r_a68ec463f2626f48d86df8c6b3217f7e5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a68ec463f2626f48d86df8c6b3217f7e5">World::set</a> (<a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;<a class="el" href="world__combine_8cpp.html#a9fa059c538dff7d6a6060f62afa431e2">entity</a>, std::string_view path, <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> value)</td></tr>
 <tr class="separator:a68ec463f2626f48d86df8c6b3217f7e5"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a987cea561d97a5de10c9bf69ea31a91f" id="r_a987cea561d97a5de10c9bf69ea31a91f"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a987cea561d97a5de10c9bf69ea31a91f">World::differingPaths</a> (const <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;left, const <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;right)</td></tr>
+<tr class="memitem:a987cea561d97a5de10c9bf69ea31a91f" id="r_a987cea561d97a5de10c9bf69ea31a91f"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a987cea561d97a5de10c9bf69ea31a91f">World::differingPaths</a> (const <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;<a class="el" href="match__stadium__3d_8cpp.html#a98b4c06df0a3ede72d411d7ade37b2d2">left</a>, const <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;<a class="el" href="match__stadium__3d_8cpp.html#a134b29444cbf8097fe9622cfffc31ee7">right</a>)</td></tr>
 <tr class="separator:a987cea561d97a5de10c9bf69ea31a91f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Typedef Documentation</h2>

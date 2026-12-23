@@ -103,6 +103,8 @@ $(document).ready(function(){initNavTree('world__combine_8cpp.html',''); initRes
 <div class="textblock"><code>#include &quot;<a class="el" href="world__combine_8h_source.html">database/world/world_combine.h</a>&quot;</code><br />
 <code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;array&gt;</code><br />
+<code>#include &lt;format&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;iterator&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;set&gt;</code><br />
@@ -122,7 +124,7 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a3682bf679044f4a008d5df381e0b0188" id="r_a3682bf679044f4a008d5df381e0b0188"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a3682bf679044f4a008d5df381e0b0188">World::identityKey</a> (<a class="el" href="namespaceWorld.html#ace0dc5621c2c620153915641134e2cd0">Kind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, const <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;<a class="el" href="world__combine_8cpp.html#a9fa059c538dff7d6a6060f62afa431e2">entity</a>, const <a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>)</td></tr>
+<tr class="memitem:a3682bf679044f4a008d5df381e0b0188" id="r_a3682bf679044f4a008d5df381e0b0188"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a3682bf679044f4a008d5df381e0b0188">World::identityKey</a> (<a class="el" href="namespaceWorld.html#ace0dc5621c2c620153915641134e2cd0">Kind</a> <a class="el" href="world__combine_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, const <a class="el" href="datagenerator_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d">json</a> &amp;<a class="el" href="world__combine_8cpp.html#a9fa059c538dff7d6a6060f62afa431e2">entity</a>, const <a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>)</td></tr>
 <tr class="separator:a3682bf679044f4a008d5df381e0b0188"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adb9f4b270ec5c6c78698a425bd5a087c" id="r_adb9f4b270ec5c6c78698a425bd5a087c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#adb9f4b270ec5c6c78698a425bd5a087c">World::lookAlike</a> (std::string_view first, std::string_view second)</td></tr>
 <tr class="separator:adb9f4b270ec5c6c78698a425bd5a087c"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -134,9 +136,9 @@ Functions</h2></td></tr>
 <tr class="separator:a3d2f7c941cafd0fe5c496320e9ec580b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae385238a4602d97c936720b0902d899b" id="r_ae385238a4602d97c936720b0902d899b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#ae385238a4602d97c936720b0902d899b">World::resolveFields</a> (<a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>, const <a class="el" href="structWorld_1_1Conflict.html">Conflict</a> &amp;conflict, const std::vector&lt; std::string &gt; &amp;incoming_paths)</td></tr>
 <tr class="separator:ae385238a4602d97c936720b0902d899b"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:afa971698c05bdabf48a58af4601eae96" id="r_afa971698c05bdabf48a58af4601eae96"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#afa971698c05bdabf48a58af4601eae96">World::resolveAll</a> (<a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>, std::vector&lt; <a class="el" href="structWorld_1_1Conflict.html">Conflict</a> &gt; &amp;conflicts, const std::string &amp;source)</td></tr>
-<tr class="separator:afa971698c05bdabf48a58af4601eae96"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a46d89d0287dafcf4cf0534bbdadd8a28" id="r_a46d89d0287dafcf4cf0534bbdadd8a28"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a46d89d0287dafcf4cf0534bbdadd8a28">World::mergeInto</a> (<a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>, <a class="el" href="namespaceWorld.html#ace0dc5621c2c620153915641134e2cd0">Kind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::int64_t keep_id, std::int64_t drop_id)</td></tr>
+<tr class="memitem:a08cc2c479a0a1cfda5f20ffae8f4760f" id="r_a08cc2c479a0a1cfda5f20ffae8f4760f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a08cc2c479a0a1cfda5f20ffae8f4760f">World::resolveAll</a> (<a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>, std::vector&lt; <a class="el" href="structWorld_1_1Conflict.html">Conflict</a> &gt; &amp;conflicts, std::string_view source)</td></tr>
+<tr class="separator:a08cc2c479a0a1cfda5f20ffae8f4760f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a46d89d0287dafcf4cf0534bbdadd8a28" id="r_a46d89d0287dafcf4cf0534bbdadd8a28"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorld.html#a46d89d0287dafcf4cf0534bbdadd8a28">World::mergeInto</a> (<a class="el" href="classWorld_1_1Document.html">Document</a> &amp;<a class="el" href="world__validate_8cpp.html#a8bcabe36c2bb9667c5171f59378fa011">document</a>, <a class="el" href="namespaceWorld.html#ace0dc5621c2c620153915641134e2cd0">Kind</a> <a class="el" href="world__combine_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::int64_t keep_id, std::int64_t drop_id)</td></tr>
 <tr class="separator:a46d89d0287dafcf4cf0534bbdadd8a28"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Typedef Documentation</h2>
@@ -155,6 +157,34 @@ Functions</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Variable Documentation</h2>
+<a id="a5440be0f8255d6bb692c27004c7933d6" name="a5440be0f8255d6bb692c27004c7933d6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5440be0f8255d6bb692c27004c7933d6">&#9670;&#160;</a></span>base_count</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t base_count</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a47b1979bcb4a4ef259716542ece431b2" name="a47b1979bcb4a4ef259716542ece431b2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a47b1979bcb4a4ef259716542ece431b2">&#9670;&#160;</a></span>by_year</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool by_year</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a9fa059c538dff7d6a6060f62afa431e2" name="a9fa059c538dff7d6a6060f62afa431e2"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9fa059c538dff7d6a6060f62afa431e2">&#9670;&#160;</a></span>entity</h2>
 
@@ -177,6 +207,92 @@ Functions</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::int64_t id</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a21b389b89f77b997f798fd5f3cae136d" name="a21b389b89f77b997f798fd5f3cae136d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a21b389b89f77b997f798fd5f3cae136d">&#9670;&#160;</a></span>ids</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::int64_t&gt; ids</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a7e0555869af3db50d3346064e8eb732b" name="a7e0555869af3db50d3346064e8eb732b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7e0555869af3db50d3346064e8eb732b">&#9670;&#160;</a></span>incoming_season</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;int&gt; incoming_season</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aadc9f66741070c833ba460371b9a7e28" name="aadc9f66741070c833ba460371b9a7e28"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aadc9f66741070c833ba460371b9a7e28">&#9670;&#160;</a></span>key_count</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">KeyCount key_count</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa97499ee2d1b88d53a6da452d4e5029a" name="aa97499ee2d1b88d53a6da452d4e5029a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa97499ee2d1b88d53a6da452d4e5029a">&#9670;&#160;</a></span>keys</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::string&gt; keys</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Strong identity of each record. </p>
+
+</div>
+</div>
+<a id="ad4f6a38e725118afcde5fbb91ccbbb12" name="ad4f6a38e725118afcde5fbb91ccbbb12"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad4f6a38e725118afcde5fbb91ccbbb12">&#9670;&#160;</a></span>kind</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">Kind kind</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a324a64290358439aa4e979243836d90f" name="a324a64290358439aa4e979243836d90f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a324a64290358439aa4e979243836d90f">&#9670;&#160;</a></span>known</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unordered_multimap&lt;std::string, std::int64_t&gt; known</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -225,6 +341,36 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a35f4b0abbb5a624e45dc7dda2900dce4" name="a35f4b0abbb5a624e45dc7dda2900dce4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a35f4b0abbb5a624e45dc7dda2900dce4">&#9670;&#160;</a></span>records</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;Record&gt; records</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a5facef6719e57043c6071f21ff746764" name="a5facef6719e57043c6071f21ff746764"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5facef6719e57043c6071f21ff746764">&#9670;&#160;</a></span>shift</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t shift</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Highest id of the base document. </p>
+
+</div>
+</div>
 <a id="a4dc37e404b3236fb77934d6f5faad64b" name="a4dc37e404b3236fb77934d6f5faad64b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a4dc37e404b3236fb77934d6f5faad64b">&#9670;&#160;</a></span>stripped</h2>
 
@@ -252,6 +398,34 @@ Functions</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Combined id; for travel a row position. </p>
+
+</div>
+</div>
+<a id="a84ef3cc328269fb33fb782c66c37a7c9" name="a84ef3cc328269fb33fb782c66c37a7c9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84ef3cc328269fb33fb782c66c37a7c9">&#9670;&#160;</a></span>used</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unordered_set&lt;std::int64_t&gt; used</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="afc179b978a39fed12d9710475248cfa1" name="afc179b978a39fed12d9710475248cfa1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afc179b978a39fed12d9710475248cfa1">&#9670;&#160;</a></span>weak</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::unordered_multimap&lt;std::string, std::int64_t&gt; weak</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
 
 </div>
 </div>

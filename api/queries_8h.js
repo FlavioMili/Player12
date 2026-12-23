@@ -1,6 +1,7 @@
 var queries_8h =
 [
     [ "QueryMapEntry", "structQueryMapEntry.html", "structQueryMapEntry" ],
+    [ "QueryIdHash", "structQueryIdHash.html", "structQueryIdHash" ],
     [ "Query", "queries_8h.html#a9eb5191b99123f36e7ee07068f87be85", [
       [ "INSERT_LEAGUE", "queries_8h.html#a9eb5191b99123f36e7ee07068f87be85a96dc518cff7a8ff336400ef57767779f", null ],
       [ "INSERT_LEAGUE_WITH_ID", "queries_8h.html#a9eb5191b99123f36e7ee07068f87be85a0e5871273e156050f9b76dd58f4f8702", null ],
@@ -30,5 +31,5 @@ var queries_8h =
       [ "LOAD_ALL_TRANSFER_LISTINGS", "queries_8h.html#a9eb5191b99123f36e7ee07068f87be85a41d77fc401c82ec9068b235e0e832298", null ],
       [ "COUNT", "queries_8h.html#a9eb5191b99123f36e7ee07068f87be85a4905ac9d6a22bdfc1ae096094ce6248d", null ]
     ] ],
-    [ "string_to_query_map", "queries_8h.html#ac14409a867c1c3c46cf759af18ce4ade", null ]
+    [ "string_to_query_map", "queries_8h.html#a82f9660ce7a3a76242ffbc4a53df9359", null ]
 ];

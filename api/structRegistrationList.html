@@ -94,9 +94,9 @@ $(document).ready(function(){initNavTree('structRegistrationList.html',''); init
 
 <div class="header">
   <div class="summary">
-<a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pub-attribs">Public Attributes</a> &#124;
+<a href="#pub-static-attribs">Static Public Attributes</a> &#124;
 <a href="structRegistrationList-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">RegistrationList Struct Reference</div></div>
 </div><!--header-->
@@ -107,19 +107,10 @@ $(document).ready(function(){initNavTree('structRegistrationList.html',''); init
 
 <p><code>#include &lt;<a class="el" href="squad__registration_8h_source.html">squad_registration.h</a>&gt;</code></p>
 <table class="memberdecls">
-<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-types" name="pub-types"></a>
-Public Types</h2></td></tr>
-<tr class="memitem:a9d6f38b335566edd1a9e67be551b26ce" id="r_a9d6f38b335566edd1a9e67be551b26ce"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a9d6f38b335566edd1a9e67be551b26ce">Flag</a> : std::uint8_t { <a class="el" href="structRegistrationList.html#a9d6f38b335566edd1a9e67be551b26cea0294bd637587524821cb640f1eb4a0cd">REGISTERED</a> = 1
-, <a class="el" href="structRegistrationList.html#a9d6f38b335566edd1a9e67be551b26cea36924bb890f988b3d4e97687d1e26e28">BASE</a> = 2
-, <a class="el" href="structRegistrationList.html#a9d6f38b335566edd1a9e67be551b26cea80e9b0558ca06770ae823f017f871bbd">LEFT_OUT</a> = 4
-, <a class="el" href="structRegistrationList.html#a9d6f38b335566edd1a9e67be551b26ceac26028b5503a95160628597cb03de0c1">NOTIFIED</a> = 8
- }</td></tr>
-<tr class="separator:a9d6f38b335566edd1a9e67be551b26ce"><td class="memSeparator" colspan="2">&#160;</td></tr>
-</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:af472a1bd313613d18d432f7f09984831" id="r_af472a1bd313613d18d432f7f09984831"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#af472a1bd313613d18d432f7f09984831">has</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player, std::uint8_t flag) const</td></tr>
-<tr class="separator:af472a1bd313613d18d432f7f09984831"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a797060be1ac0949af647f75231ec93f3" id="r_a797060be1ac0949af647f75231ec93f3"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a797060be1ac0949af647f75231ec93f3">has</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> <a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, std::byte flag) const</td></tr>
+<tr class="separator:a797060be1ac0949af647f75231ec93f3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a29a41265b1c488c261c1be30274a7847" id="r_a29a41265b1c488c261c1be30274a7847"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a29a41265b1c488c261c1be30274a7847">operator==</a> (const <a class="el" href="structRegistrationList.html">RegistrationList</a> &amp;) const =default</td></tr>
 <tr class="separator:a29a41265b1c488c261c1be30274a7847"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
@@ -129,40 +120,25 @@ Public Attributes</h2></td></tr>
 <tr class="separator:aaecf29e5c723ec3031799111ae04fdd1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5e03bdee22b02c7f13334bb4808701ed" id="r_a5e03bdee22b02c7f13334bb4808701ed"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a5e03bdee22b02c7f13334bb4808701ed">touched</a> = false</td></tr>
 <tr class="separator:a5e03bdee22b02c7f13334bb4808701ed"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a61e845ac7e1ccb100384e134dbf9f211" id="r_a61e845ac7e1ccb100384e134dbf9f211"><td class="memItemLeft" align="right" valign="top">std::map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, std::uint8_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a61e845ac7e1ccb100384e134dbf9f211">players</a></td></tr>
-<tr class="separator:a61e845ac7e1ccb100384e134dbf9f211"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a07a0043d2721e846d1b3e9d67399bad4" id="r_a07a0043d2721e846d1b3e9d67399bad4"><td class="memItemLeft" align="right" valign="top">std::map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, std::byte &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a07a0043d2721e846d1b3e9d67399bad4">players</a></td></tr>
+<tr class="separator:a07a0043d2721e846d1b3e9d67399bad4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
+Static Public Attributes</h2></td></tr>
+<tr class="memitem:adf0f2ed5058552e9466f5925330ddf8d" id="r_adf0f2ed5058552e9466f5925330ddf8d"><td class="memItemLeft" align="right" valign="top">static constexpr std::byte&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#adf0f2ed5058552e9466f5925330ddf8d">REGISTERED</a> {1}</td></tr>
+<tr class="separator:adf0f2ed5058552e9466f5925330ddf8d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a035899faf1a8c116bd67ef2d0faa2363" id="r_a035899faf1a8c116bd67ef2d0faa2363"><td class="memItemLeft" align="right" valign="top">static constexpr std::byte&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a035899faf1a8c116bd67ef2d0faa2363">BASE</a> {2}</td></tr>
+<tr class="separator:a035899faf1a8c116bd67ef2d0faa2363"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6886fb78dc9d4b48b368bb2b9f3245c7" id="r_a6886fb78dc9d4b48b368bb2b9f3245c7"><td class="memItemLeft" align="right" valign="top">static constexpr std::byte&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a6886fb78dc9d4b48b368bb2b9f3245c7">LEFT_OUT</a> {4}</td></tr>
+<tr class="separator:a6886fb78dc9d4b48b368bb2b9f3245c7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a52634ee451711d56ae1f766acb4783b2" id="r_a52634ee451711d56ae1f766acb4783b2"><td class="memItemLeft" align="right" valign="top">static constexpr std::byte&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structRegistrationList.html#a52634ee451711d56ae1f766acb4783b2">NOTIFIED</a> {8}</td></tr>
+<tr class="separator:a52634ee451711d56ae1f766acb4783b2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One club's list for one scope. </p>
-</div><h2 class="groupheader">Member Enumeration Documentation</h2>
-<a id="a9d6f38b335566edd1a9e67be551b26ce" name="a9d6f38b335566edd1a9e67be551b26ce"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a9d6f38b335566edd1a9e67be551b26ce">&#9670;&#160;</a></span>Flag</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">enum <a class="el" href="structRegistrationList.html#a9d6f38b335566edd1a9e67be551b26ce">RegistrationList::Flag</a> : std::uint8_t</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-<p>Flags of a player on record (persisted). </p>
-<table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a9d6f38b335566edd1a9e67be551b26cea0294bd637587524821cb640f1eb4a0cd" name="a9d6f38b335566edd1a9e67be551b26cea0294bd637587524821cb640f1eb4a0cd"></a>REGISTERED&#160;</td><td class="fielddoc"><p>On the list. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a9d6f38b335566edd1a9e67be551b26cea36924bb890f988b3d4e97687d1e26e28" name="a9d6f38b335566edd1a9e67be551b26cea36924bb890f988b3d4e97687d1e26e28"></a>BASE&#160;</td><td class="fielddoc"><p>On the list submitted before the season. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a9d6f38b335566edd1a9e67be551b26cea80e9b0558ca06770ae823f017f871bbd" name="a9d6f38b335566edd1a9e67be551b26cea80e9b0558ca06770ae823f017f871bbd"></a>LEFT_OUT&#160;</td><td class="fielddoc"><p>At the club at a deadline without a place. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a9d6f38b335566edd1a9e67be551b26ceac26028b5503a95160628597cb03de0c1" name="a9d6f38b335566edd1a9e67be551b26ceac26028b5503a95160628597cb03de0c1"></a>NOTIFIED&#160;</td><td class="fielddoc"><p>The manager was told he has no place. </p>
-</td></tr>
-</table>
-
-</div>
-</div>
-<h2 class="groupheader">Member Function Documentation</h2>
-<a id="af472a1bd313613d18d432f7f09984831" name="af472a1bd313613d18d432f7f09984831"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af472a1bd313613d18d432f7f09984831">&#9670;&#160;</a></span>has()</h2>
+</div><h2 class="groupheader">Member Function Documentation</h2>
+<a id="a797060be1ac0949af647f75231ec93f3" name="a797060be1ac0949af647f75231ec93f3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a797060be1ac0949af647f75231ec93f3">&#9670;&#160;</a></span>has()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -176,7 +152,7 @@ Public Attributes</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">std::uint8_t&#160;</td>
+          <td class="paramtype">std::byte&#160;</td>
           <td class="paramname"><em>flag</em>&#160;</td>
         </tr>
         <tr>
@@ -216,6 +192,75 @@ Public Attributes</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Data Documentation</h2>
+<a id="a035899faf1a8c116bd67ef2d0faa2363" name="a035899faf1a8c116bd67ef2d0faa2363"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a035899faf1a8c116bd67ef2d0faa2363">&#9670;&#160;</a></span>BASE</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::byte RegistrationList::BASE {2}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>On the list submitted before the season. </p>
+
+</div>
+</div>
+<a id="a6886fb78dc9d4b48b368bb2b9f3245c7" name="a6886fb78dc9d4b48b368bb2b9f3245c7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6886fb78dc9d4b48b368bb2b9f3245c7">&#9670;&#160;</a></span>LEFT_OUT</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::byte RegistrationList::LEFT_OUT {4}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>At the club at a deadline without a place. </p>
+
+</div>
+</div>
+<a id="a52634ee451711d56ae1f766acb4783b2" name="a52634ee451711d56ae1f766acb4783b2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a52634ee451711d56ae1f766acb4783b2">&#9670;&#160;</a></span>NOTIFIED</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::byte RegistrationList::NOTIFIED {8}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The manager was told he has no place. </p>
+
+</div>
+</div>
 <a id="aaecf29e5c723ec3031799111ae04fdd1" name="aaecf29e5c723ec3031799111ae04fdd1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aaecf29e5c723ec3031799111ae04fdd1">&#9670;&#160;</a></span>phase</h2>
 
@@ -230,17 +275,40 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a61e845ac7e1ccb100384e134dbf9f211" name="a61e845ac7e1ccb100384e134dbf9f211"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a61e845ac7e1ccb100384e134dbf9f211">&#9670;&#160;</a></span>players</h2>
+<a id="a07a0043d2721e846d1b3e9d67399bad4" name="a07a0043d2721e846d1b3e9d67399bad4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a07a0043d2721e846d1b3e9d67399bad4">&#9670;&#160;</a></span>players</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">std::map&lt;<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, std::uint8_t&gt; RegistrationList::players</td>
+          <td class="memname">std::map&lt;<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, std::byte&gt; RegistrationList::players</td>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="adf0f2ed5058552e9466f5925330ddf8d" name="adf0f2ed5058552e9466f5925330ddf8d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adf0f2ed5058552e9466f5925330ddf8d">&#9670;&#160;</a></span>REGISTERED</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::byte RegistrationList::REGISTERED {1}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Flags of a player on record (persisted). On the list. </p>
 
 </div>
 </div>

@@ -107,6 +107,7 @@ $(document).ready(function(){initNavTree('match__strike__knobs_8h.html',''); ini
 <code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
+<code>#include &lt;utility&gt;</code><br />
 <code>#include &quot;<a class="el" href="match__tuning_8h_source.html">model/match_tuning.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="tactics_8h_source.html">model/tactics.h</a>&quot;</code><br />
 </div>
@@ -221,9 +222,9 @@ Functions</h2></td></tr>
 <tr class="memitem:a93cb5a81187db4bb3407e354f5d03528" id="r_a93cb5a81187db4bb3407e354f5d03528"><td class="memTemplParams" colspan="2">template&lt;typename P &gt; </td></tr>
 <tr class="memitem:a93cb5a81187db4bb3407e354f5d03528"><td class="memTemplItemLeft" align="right" valign="top">constexpr float&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="match__strike__knobs_8h.html#a93cb5a81187db4bb3407e354f5d03528">strikeProfileDefault</a> (<a class="el" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441">StrikeKnob</a> knob)</td></tr>
 <tr class="separator:a93cb5a81187db4bb3407e354f5d03528"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a4af3ca39c3f7c18f9ef67c1d4a76b4fc" id="r_a4af3ca39c3f7c18f9ef67c1d4a76b4fc"><td class="memItemLeft" align="right" valign="top">constexpr float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__strike__knobs_8h.html#a4af3ca39c3f7c18f9ef67c1d4a76b4fc">strikeKnobDefault</a> (<a class="el" href="match__strike__knobs_8h.html#a78a115c20291f5fbc01e6a8933c3a9e3">StrikeKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, <a class="el" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441">StrikeKnob</a> knob)</td></tr>
+<tr class="memitem:a4af3ca39c3f7c18f9ef67c1d4a76b4fc" id="r_a4af3ca39c3f7c18f9ef67c1d4a76b4fc"><td class="memItemLeft" align="right" valign="top">constexpr float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__strike__knobs_8h.html#a4af3ca39c3f7c18f9ef67c1d4a76b4fc">strikeKnobDefault</a> (<a class="el" href="match__strike__knobs_8h.html#a78a115c20291f5fbc01e6a8933c3a9e3">StrikeKind</a> <a class="el" href="world__combine_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, <a class="el" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441">StrikeKnob</a> knob)</td></tr>
 <tr class="separator:a4af3ca39c3f7c18f9ef67c1d4a76b4fc"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:acc390a8ed8f1e94731181116eeb0c4af" id="r_acc390a8ed8f1e94731181116eeb0c4af"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__strike__knobs_8h.html#acc390a8ed8f1e94731181116eeb0c4af">strikeKnobName</a> (<a class="el" href="match__strike__knobs_8h.html#a78a115c20291f5fbc01e6a8933c3a9e3">StrikeKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, <a class="el" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441">StrikeKnob</a> knob)</td></tr>
+<tr class="memitem:acc390a8ed8f1e94731181116eeb0c4af" id="r_acc390a8ed8f1e94731181116eeb0c4af"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__strike__knobs_8h.html#acc390a8ed8f1e94731181116eeb0c4af">strikeKnobName</a> (<a class="el" href="match__strike__knobs_8h.html#a78a115c20291f5fbc01e6a8933c3a9e3">StrikeKind</a> <a class="el" href="world__combine_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, <a class="el" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441">StrikeKnob</a> knob)</td></tr>
 <tr class="separator:acc390a8ed8f1e94731181116eeb0c4af"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="var-members" name="var-members"></a>
@@ -560,7 +561,7 @@ template&lt;typename P &gt; </div>
 </table>
 </div><div class="memdoc">
 <b>Initial value:</b><div class="fragment"><div class="line">=</div>
-<div class="line">    <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(<a class="code hl_enumvalue" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441a4905ac9d6a22bdfc1ae096094ce6248d">StrikeKnob::COUNT</a>)</div>
+<div class="line">    <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(std::to_underlying(<a class="code hl_enumvalue" href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441a4905ac9d6a22bdfc1ae096094ce6248d">StrikeKnob::COUNT</a>))</div>
 <div class="ttc" id="amatch__strike__knobs_8h_html_ac8f4f586c44035afce9b9c927aff2441a4905ac9d6a22bdfc1ae096094ce6248d"><div class="ttname"><a href="match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441a4905ac9d6a22bdfc1ae096094ce6248d">StrikeKnob::COUNT</a></div><div class="ttdeci">@ COUNT</div></div>
 </div><!-- fragment -->
 </div>

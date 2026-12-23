@@ -20,12 +20,12 @@ var classStrategy =
     [ "setPressing", "classStrategy.html#a2259d10cc516a366bb43999014a5ce19", null ],
     [ "setRiskTaking", "classStrategy.html#ad3ae5574d7307feb015f0656dcc219b1", null ],
     [ "setSlot", "classStrategy.html#afb9f90855f7830e411d0d3b89c206d68", null ],
-    [ "setSlotInstructions", "classStrategy.html#a341e33f2f53045276a4d664761e14672", null ],
+    [ "setSlotInstructions", "classStrategy.html#aa36b392fe13224f00239ac89cd76102b", null ],
     [ "setWidthUsage", "classStrategy.html#ae7bed3114f720128884a1991993004c8", null ],
     [ "goalkeeper", "classStrategy.html#a2773d90551bb30e59c0f681ce4faf30b", null ],
     [ "keeper_role", "classStrategy.html#a21e792ee935fd254428deef454c88b5b", null ],
     [ "opposition_orders", "classStrategy.html#a68de47cb6ef6dedff4a68ff7910799b9", null ],
-    [ "outfield", "classStrategy.html#aa4083f7ef292d6078637698df290799d", null ],
+    [ "outfield", "classStrategy.html#a44ae0875677ae1ded5739928835d0c79", null ],
     [ "sliders", "classStrategy.html#ad3b1cb86285ac93d86850d3a9736107a", null ],
     [ "slots", "classStrategy.html#a77406747e0a41166bcece1b0aec0f71a", null ]
 ];

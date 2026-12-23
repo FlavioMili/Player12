@@ -248,7 +248,7 @@ var structLab_1_1MatchSample =
     [ "shot_deflections", "structLab_1_1MatchSample.html#a0177d63d594c531dfba8feb2abc455ae", null ],
     [ "shot_leg_blocks", "structLab_1_1MatchSample.html#a7346936b4f036e781686c100392b620f", null ],
     [ "shot_leg_chances", "structLab_1_1MatchSample.html#a06c9fa681ece4ef8b2e1c9b82bb0bbdc", null ],
-    [ "shot_leg_outcomes", "structLab_1_1MatchSample.html#aced4b1031327cd07e6e237cfe0935ecf", null ],
+    [ "shot_leg_outcomes", "structLab_1_1MatchSample.html#aaa41e3e6119ac1a6a334aead303574df", null ],
     [ "shot_reaction_blocks", "structLab_1_1MatchSample.html#af69e8d807bf4757f480fb47ccb1cdd9c", null ],
     [ "shot_torso_inside_at_start", "structLab_1_1MatchSample.html#a3e4e42a7e232d0ac2a63e5420e0f2e21", null ],
     [ "shot_torso_pass_throughs", "structLab_1_1MatchSample.html#a4c991dcf2d31b304adf6f123d336ab00", null ],

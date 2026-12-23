@@ -20,7 +20,7 @@ var classDrillMeasure =
     [ "valueText", "classDrillMeasure.html#af9d8991ef150c0acba637e86bc32ad4d", null ],
     [ "warnings", "classDrillMeasure.html#ab593e47df68b689071ed906f9b9b6e41", null ],
     [ "work", "classDrillMeasure.html#a33ff0ff8392769700d2be783b508202a", null ],
-    [ "choiceNames", "classDrillMeasure.html#affdfb7c762c6c85404ebf04862f1d8bf", null ],
+    [ "choiceNames", "classDrillMeasure.html#a2d130a937817c3dece99dcc4bc9bc767", null ],
     [ "config", "classDrillMeasure.html#aa98d5f2af3f32a3a563e804cac266029", null ],
     [ "drill", "classDrillMeasure.html#a7ff13f3964d861bdb438b1102696c733", null ],
     [ "elapsed", "classDrillMeasure.html#af197f4051820a6a285fc77c72475a638", null ],
@@ -29,7 +29,7 @@ var classDrillMeasure =
     [ "notes", "classDrillMeasure.html#af64ec64b7137e7547e1a960cbd833ece", null ],
     [ "restored", "classDrillMeasure.html#a9afd7725a03d9899b9d9e34086afd607", null ],
     [ "results", "classDrillMeasure.html#a943a434a5c033235cd248bd857daec81", null ],
-    [ "saved", "classDrillMeasure.html#af70786a4c68fc08ca158da87099bbc9f", null ],
+    [ "saved", "classDrillMeasure.html#aa3f6fc30f2a61adab2fd7a4d537bb9fb", null ],
     [ "savedSeed", "classDrillMeasure.html#a4e0b86c736fb5b7db9ceab0f335716f7", null ],
     [ "setup", "classDrillMeasure.html#a42496293e59e9d395d06480ed30215a2", null ],
     [ "total", "classDrillMeasure.html#ae66db671a8fc16a9647851b9fe8cb6b9", null ]

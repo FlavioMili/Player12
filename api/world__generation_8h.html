@@ -100,7 +100,9 @@ $(document).ready(function(){initNavTree('world__generation_8h.html',''); initRe
   <div class="headertitle"><div class="title">world_generation.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &lt;cstdint&gt;</code><br />
+<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;map&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
@@ -121,6 +123,8 @@ $(document).ready(function(){initNavTree('world__generation_8h.html',''); initRe
 Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structNamePool.html">NamePool</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">First and last names of the installed world (or the built-in pools).  <a href="structNamePool.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structNameHash.html">NameHash</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNameRegistry.html">NameRegistry</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Full names in use in a world, so that no two players share one.  <a href="classNameRegistry.html#details">More...</a><br /></td></tr>
@@ -155,7 +159,7 @@ Functions</h2></td></tr>
 <tr class="separator:a3e2b7a7e9de302deea0eeadb2832d037"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adf3719d1d48d3071f8b0789c1aec9b43" id="r_adf3719d1d48d3071f8b0789c1aec9b43"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="classPlayer.html">Player</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorldGeneration.html#adf3719d1d48d3071f8b0789c1aec9b43">WorldGeneration::generateSquad</a> (const <a class="el" href="classTeam.html">Team</a> &amp;team, const <a class="el" href="structLeagueEconomy.html">LeagueEconomy</a> &amp;economy, std::size_t existing_players, std::int64_t existing_weekly_wages, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &amp;next_player_id, std::uint64_t world_seed, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;stats_config)</td></tr>
 <tr class="separator:adf3719d1d48d3071f8b0789c1aec9b43"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:afda09bd221fbf265b5e5b8e10ced52d2" id="r_afda09bd221fbf265b5e5b8e10ced52d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorldGeneration.html#afda09bd221fbf265b5e5b8e10ced52d2">WorldGeneration::initializeHiddenAttributes</a> (<a class="el" href="classPlayer.html">Player</a> &amp;player, <a class="el" href="classWorldRng.html">WorldRng</a> &amp;rng, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;stats_config)</td></tr>
+<tr class="memitem:afda09bd221fbf265b5e5b8e10ced52d2" id="r_afda09bd221fbf265b5e5b8e10ced52d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorldGeneration.html#afda09bd221fbf265b5e5b8e10ced52d2">WorldGeneration::initializeHiddenAttributes</a> (<a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="classWorldRng.html">WorldRng</a> &amp;rng, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;stats_config)</td></tr>
 <tr class="separator:afda09bd221fbf265b5e5b8e10ced52d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af3b587f38b9fd37de7431442aa7e3ae0" id="r_af3b587f38b9fd37de7431442aa7e3ae0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceWorldGeneration.html#af3b587f38b9fd37de7431442aa7e3ae0">WorldGeneration::applyOpeningBudgets</a> (<a class="el" href="classTeam.html">Team</a> &amp;team, const <a class="el" href="structLeagueEconomy.html">LeagueEconomy</a> &amp;economy, std::int64_t weekly_payroll)</td></tr>
 <tr class="separator:af3b587f38b9fd37de7431442aa7e3ae0"><td class="memSeparator" colspan="2">&#160;</td></tr>

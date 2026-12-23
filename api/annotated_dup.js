@@ -13,6 +13,10 @@ var annotated_dup =
       [ "Svf", "classAudio_1_1Svf.html", "classAudio_1_1Svf" ],
       [ "Voice", "classAudio_1_1Voice.html", "classAudio_1_1Voice" ]
     ] ],
+    [ "BinturongShapeDetail", "namespaceBinturongShapeDetail.html", [
+      [ "FootPose", "structBinturongShapeDetail_1_1FootPose.html", "structBinturongShapeDetail_1_1FootPose" ],
+      [ "Stride", "structBinturongShapeDetail_1_1Stride.html", "structBinturongShapeDetail_1_1Stride" ]
+    ] ],
     [ "BoardText", "namespaceBoardText.html", [
       [ "Answer", "structBoardText_1_1Answer.html", "structBoardText_1_1Answer" ]
     ] ],
@@ -129,7 +133,8 @@ var annotated_dup =
       [ "TacticPreset", "structMatchChanges_1_1TacticPreset.html", "structMatchChanges_1_1TacticPreset" ]
     ] ],
     [ "MatchEngineInternal", "namespaceMatchEngineInternal.html", [
-      [ "DirectionMix", "structMatchEngineInternal_1_1DirectionMix.html", "structMatchEngineInternal_1_1DirectionMix" ]
+      [ "DirectionMix", "structMatchEngineInternal_1_1DirectionMix.html", "structMatchEngineInternal_1_1DirectionMix" ],
+      [ "FrameSpot", "structMatchEngineInternal_1_1FrameSpot.html", "structMatchEngineInternal_1_1FrameSpot" ]
     ] ],
     [ "MatchGround", "namespaceMatchGround.html", [
       [ "Layout", "structMatchGround_1_1Layout.html", "structMatchGround_1_1Layout" ],
@@ -531,6 +536,7 @@ var annotated_dup =
     [ "KitColors", "structKitColors.html", "structKitColors" ],
     [ "KitPalette", "structKitPalette.html", "structKitPalette" ],
     [ "LanguageManager", "classLanguageManager.html", "classLanguageManager" ],
+    [ "LanguageNameHash", "structLanguageNameHash.html", "structLanguageNameHash" ],
     [ "LayerStepsCapybara", "structLayerStepsCapybara.html", "structLayerStepsCapybara" ],
     [ "LeaderInfo", "structLeaderInfo.html", "structLeaderInfo" ],
     [ "League", "classLeague.html", "classLeague" ],
@@ -657,6 +663,7 @@ var annotated_dup =
     [ "MentoringSystem", "classMentoringSystem.html", "classMentoringSystem" ],
     [ "MetricComparison", "structMetricComparison.html", "structMetricComparison" ],
     [ "MovementJitterStats", "structMovementJitterStats.html", "structMovementJitterStats" ],
+    [ "NameHash", "structNameHash.html", "structNameHash" ],
     [ "NamePool", "structNamePool.html", "structNamePool" ],
     [ "NameRegistry", "classNameRegistry.html", "classNameRegistry" ],
     [ "NationalApplication", "structNationalApplication.html", "structNationalApplication" ],
@@ -738,6 +745,7 @@ var annotated_dup =
     [ "ProjectQuote", "structProjectQuote.html", "structProjectQuote" ],
     [ "ProjectRequestContext", "structProjectRequestContext.html", "structProjectRequestContext" ],
     [ "Promise", "structPromise.html", "structPromise" ],
+    [ "QueryIdHash", "structQueryIdHash.html", "structQueryIdHash" ],
     [ "QueryMapEntry", "structQueryMapEntry.html", "structQueryMapEntry" ],
     [ "RecordBook", "classRecordBook.html", "classRecordBook" ],
     [ "RecordEntry", "structRecordEntry.html", "structRecordEntry" ],

@@ -23,7 +23,7 @@ var searchData=
   ['advance_5fshot_5fflight_5fclock_20',['ADVANCE_SHOT_FLIGHT_CLOCK',['../match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da72cb18e8b38cc3976957a5d7835b42b8',1,'match_possession.h']]],
   ['advantage_21',['ADVANTAGE',['../match__events_8h.html#a6af6e0b936779ad5be26463896f0e5fda372beb0cc74bbf5dc5b444d7ebf822ca',1,'match_events.h']]],
   ['ae_22',['AE',['../languages_8h.html#a15be38758ec16bd1229f53bd53c7084daea8a1a99f6c94c275a58dcd78f418c1f',1,'languages.h']]],
-  ['aerial_23',['aerial',['../match__sandbox__drill_8h.html#abc98f7d23e410425da66ae737016ab48ae9d313040a8fb97cb1e960d9faaed3c9',1,'Aerial:&#160;match_sandbox_drill.h'],['../match__brain__capybara__members_8h.html#a5ad3619ab705fc4008255be8f75ab26baa038e765934a05dd56931ed3788d569a',1,'AERIAL:&#160;match_brain_capybara_members.h']]],
+  ['aerial_23',['aerial',['../match__brain__capybara__members_8h.html#a5ad3619ab705fc4008255be8f75ab26baa038e765934a05dd56931ed3788d569a',1,'AERIAL:&#160;match_brain_capybara_members.h'],['../match__sandbox__drill_8h.html#abc98f7d23e410425da66ae737016ab48ae9d313040a8fb97cb1e960d9faaed3c9',1,'Aerial:&#160;match_sandbox_drill.h']]],
   ['aerial_5freach_24',['AERIAL_REACH',['../match__derived__stats_8h.html#a64343db498eb20ecb263819930bef09bac01af9d7b4beca4b178a0ad03afaf0ff',1,'match_derived_stats.h']]],
   ['af_25',['AF',['../languages_8h.html#a15be38758ec16bd1229f53bd53c7084da06fa567b72d78b7e3ea746973fbbd1d5',1,'languages.h']]],
   ['africa_26',['africa',['../namespacePlayerFace.html#a5500446000de560290141539723dd5c6af5cd262901883dff68d06b215fb0f28e',1,'PlayerFace::Africa'],['../scout__expertise_8h.html#ae899de94bea7aa21847790f7bd2e76f4af5cd262901883dff68d06b215fb0f28e',1,'Africa:&#160;scout_expertise.h']]],

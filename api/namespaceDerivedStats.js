@@ -12,6 +12,7 @@ var namespaceDerivedStats =
     [ "jumpingReachRecipe", "namespaceDerivedStats.html#a40ade9479c71c2596c8e7654706297e3", null ],
     [ "levelRecipe", "namespaceDerivedStats.html#a3cae7bc3274f1076bbc5b728b6b93647", null ],
     [ "only", "namespaceDerivedStats.html#a4cc4bd65115ede9e361c08fd69b118bb", null ],
+    [ "slotOf", "namespaceDerivedStats.html#aee9fb3d3d858327a58e5886f512a8bac", null ],
     [ "techniqueRecipe", "namespaceDerivedStats.html#ab75ca1a04c2674ae33121f652d0d2566", null ],
     [ "SPREAD_LOOSE", "namespaceDerivedStats.html#a29866fbf0117477dc8f66886e38868aa", null ],
     [ "SPREAD_MEDIUM", "namespaceDerivedStats.html#a2eb010ac3a671d73771a1d6e84fa877d", null ],

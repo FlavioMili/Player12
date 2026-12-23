@@ -1,7 +1,7 @@
 var classSettingsManager =
 [
     [ "SettingsManager", "classSettingsManager.html#a07295ed235508bb4dcd0e7a040ef01db", null ],
-    [ "apply", "classSettingsManager.html#aed41cfc1aac9518e1aad970bfc463ad1", null ],
+    [ "apply", "classSettingsManager.html#a96552f1bf0c6086d3ebeb496fefbd64c", null ],
     [ "get", "classSettingsManager.html#a17fcdb0a6ab7dd27fff899847d0a613f", null ],
     [ "get", "classSettingsManager.html#a364757a5b30e830558ef4840367ef62b", null ],
     [ "getSettings", "classSettingsManager.html#a4c3ca7dace95a7194a5b896d4c74ea48", null ],

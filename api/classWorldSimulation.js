@@ -1,5 +1,6 @@
 var classWorldSimulation =
 [
+    [ "CategoryHash", "structWorldSimulation_1_1CategoryHash.html", "structWorldSimulation_1_1CategoryHash" ],
     [ "FocusStats", "structWorldSimulation_1_1FocusStats.html", "structWorldSimulation_1_1FocusStats" ],
     [ "WorldSimulation", "classWorldSimulation.html#a1b4bd3f9403d73cb262de998fc9b72d1", null ],
     [ "adjustBoardConfidence", "classWorldSimulation.html#aab694ddfd584176ea68add1bc4e90a1a", null ],
@@ -85,14 +86,14 @@ var classWorldSimulation =
     [ "squadRole", "classWorldSimulation.html#ae04b766d588459cafe71496ffa5b5dcc", null ],
     [ "standings", "classWorldSimulation.html#a80fa723ff2c84ffafd80fa30481be4e1", null ],
     [ "trimAiSquads", "classWorldSimulation.html#ade2199ff36178f51eae300a32e295eea", null ],
-    [ "updateWeeklyMorale", "classWorldSimulation.html#a97be4f039ddaa7547555ebb5d0bedf67", null ],
+    [ "updateWeeklyMorale", "classWorldSimulation.html#a54d218222531283a9940fd7453f4df11", null ],
     [ "awards", "classWorldSimulation.html#a84ed5f39415b573792787f9468339ea8", null ],
     [ "board", "classWorldSimulation.html#a3ac4ad92559421fee26e6712b147122b", null ],
     [ "cash_warning_sent", "classWorldSimulation.html#aabc22c6b00b46571cda53bcdb673f2fa", null ],
     [ "facility_projects", "classWorldSimulation.html#a75d170e087157bb76400c83d332be285", null ],
     [ "fixture_outlook", "classWorldSimulation.html#aa54218db10217a492448a94737e2b24c", null ],
     [ "fixture_outlook_provider", "classWorldSimulation.html#a7740ee7e63c150e15bad81be099223f6", null ],
-    [ "focus_by_category", "classWorldSimulation.html#ac1a050656e28203158981fc05d729bd6", null ],
+    [ "focus_by_category", "classWorldSimulation.html#a7ff1587282824866bd9c60adbe04a6c1", null ],
     [ "focus_cache_mutex", "classWorldSimulation.html#a7f1f57ae4b61d51b690817cf18d70333", null ],
     [ "free_agent_hold", "classWorldSimulation.html#a379016bd2643930ba0dbe80969b99d1e", null ],
     [ "gamedata", "classWorldSimulation.html#a67bfdaee10c76f5a2f3d8c1817ec91ca", null ],

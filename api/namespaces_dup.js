@@ -21,6 +21,7 @@ var namespaces_dup =
       [ "TEAM_OF_SEASON_SIZE", "namespaceAwards.html#a4c48af9741cb6ce05aa9ce82f21556b4", null ],
       [ "YOUNG_MAX_AGE", "namespaceAwards.html#acf449295b5b3a81ad35a849586a58cc6", null ]
     ] ],
+    [ "BinturongShapeDetail", "namespaceBinturongShapeDetail.html", "namespaceBinturongShapeDetail" ],
     [ "BoardModel", "namespaceBoardModel.html", [
       [ "adjustConfidence", "namespaceBoardModel.html#afb9b93936ffcf50dfc2d4080b0418131", null ],
       [ "cupObjectiveFor", "namespaceBoardModel.html#ae03ec9a8b143f2b190defc3c5bb7121e", null ],

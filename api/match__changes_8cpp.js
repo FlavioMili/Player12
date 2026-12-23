@@ -11,5 +11,10 @@ var match__changes_8cpp =
     [ "reshapeCost", "match__changes_8cpp.html#a1cfe3101d61efb92ee22eb959d01f9fa", null ],
     [ "rulesRefusal", "match__changes_8cpp.html#a567cc314c16ad15223a5bb0503c07681", null ],
     [ "sameSliders", "match__changes_8cpp.html#acbbfc1a05a7dbd2bbed64311eba6efc6", null ],
-    [ "suggestSubstitutions", "match__changes_8cpp.html#aed305c002850006140e463deb6a9fec0", null ]
+    [ "suggestSubstitutions", "match__changes_8cpp.html#aed305c002850006140e463deb6a9fec0", null ],
+    [ "player", "match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709", null ],
+    [ "reasons", "match__changes_8cpp.html#af8c0f96ca02f1c06e727588c3ef34b09", null ],
+    [ "slot", "match__changes_8cpp.html#ae7de6760ec2050a769e141af66352389", null ],
+    [ "spot", "match__changes_8cpp.html#a162886b7e664f98bb4bfac2d2273d947", null ],
+    [ "urgency", "match__changes_8cpp.html#ae10db85819ea0fd0bfbd842283480624", null ]
 ];

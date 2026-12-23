@@ -98,6 +98,7 @@ $(document).ready(function(){initNavTree('structGameDateValue.html',''); initRes
 <a href="#pub-static-methods">Static Public Member Functions</a> &#124;
 <a href="#pub-attribs">Public Attributes</a> &#124;
 <a href="#pri-static-methods">Static Private Member Functions</a> &#124;
+<a href="#friends">Friends</a> &#124;
 <a href="structGameDateValue-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">GameDateValue Struct Reference</div></div>
 </div><!--header-->
@@ -125,18 +126,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a3c21ff0c98a95187042f96977f4ce9fa" id="r_a3c21ff0c98a95187042f96977f4ce9fa"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameDateValue.html">GameDateValue</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a3c21ff0c98a95187042f96977f4ce9fa">operator[]</a> (size_t i) const</td></tr>
 <tr class="memdesc:a3c21ff0c98a95187042f96977f4ce9fa"><td class="mdescLeft">&#160;</td><td class="mdescRight">Accesses the date part by index (0=year, 1=month, 2=day).  <br /></td></tr>
 <tr class="separator:a3c21ff0c98a95187042f96977f4ce9fa"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a2906f3ab8ba774c9364326bf5f119b26" id="r_a2906f3ab8ba774c9364326bf5f119b26"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameDateValue.html">GameDateValue</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a2906f3ab8ba774c9364326bf5f119b26">operator+</a> (size_t days) const</td></tr>
-<tr class="memdesc:a2906f3ab8ba774c9364326bf5f119b26"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds a specified number of days to the date.  <br /></td></tr>
-<tr class="separator:a2906f3ab8ba774c9364326bf5f119b26"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:acc349bc5e5eddb6aa488ae4111ab4b3b" id="r_acc349bc5e5eddb6aa488ae4111ab4b3b"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameDateValue.html">GameDateValue</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#acc349bc5e5eddb6aa488ae4111ab4b3b">operator-</a> (size_t days) const</td></tr>
-<tr class="memdesc:acc349bc5e5eddb6aa488ae4111ab4b3b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Subtracts a specified number of days from the date.  <br /></td></tr>
-<tr class="separator:acc349bc5e5eddb6aa488ae4111ab4b3b"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a5613dd2d74c7e6329fb3e24cf311b0c9" id="r_a5613dd2d74c7e6329fb3e24cf311b0c9"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a5613dd2d74c7e6329fb3e24cf311b0c9">operator&lt;</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;other) const</td></tr>
-<tr class="memdesc:a5613dd2d74c7e6329fb3e24cf311b0c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks if this date is earlier than another.  <br /></td></tr>
-<tr class="separator:a5613dd2d74c7e6329fb3e24cf311b0c9"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a4a370d1a6d40686b48a36aa8a8da78ec" id="r_a4a370d1a6d40686b48a36aa8a8da78ec"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a4a370d1a6d40686b48a36aa8a8da78ec">operator==</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;other) const</td></tr>
-<tr class="memdesc:a4a370d1a6d40686b48a36aa8a8da78ec"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks if this date is equal to another.  <br /></td></tr>
-<tr class="separator:a4a370d1a6d40686b48a36aa8a8da78ec"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aedcf0179798fc2fea0af836cd431db00" id="r_aedcf0179798fc2fea0af836cd431db00"><td class="memItemLeft" align="right" valign="top">std::strong_ordering&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#aedcf0179798fc2fea0af836cd431db00">operator&lt;=&gt;</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;other) const =default</td></tr>
+<tr class="memdesc:aedcf0179798fc2fea0af836cd431db00"><td class="mdescLeft">&#160;</td><td class="mdescRight">Orders dates chronologically (year, then month, then day).  <br /></td></tr>
+<tr class="separator:aedcf0179798fc2fea0af836cd431db00"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a930c563b5b0e798144b9a0120799b739" id="r_a930c563b5b0e798144b9a0120799b739"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a930c563b5b0e798144b9a0120799b739">operator==</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;other) const =default</td></tr>
+<tr class="memdesc:a930c563b5b0e798144b9a0120799b739"><td class="mdescLeft">&#160;</td><td class="mdescRight">Checks if this date is equal to another.  <br /></td></tr>
+<tr class="separator:a930c563b5b0e798144b9a0120799b739"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5ce5a76ec1495d2e19744e61aea7452e" id="r_a5ce5a76ec1495d2e19744e61aea7452e"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a5ce5a76ec1495d2e19744e61aea7452e">toString</a> () const</td></tr>
 <tr class="memdesc:a5ce5a76ec1495d2e19744e61aea7452e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Converts the date to a string representation.  <br /></td></tr>
 <tr class="separator:a5ce5a76ec1495d2e19744e61aea7452e"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -165,6 +160,15 @@ Static Private Member Functions</h2></td></tr>
 <tr class="separator:a88e85074d96d94d14129c38889300c57"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a53cb8587fde4a478b1c47bce6e7f1332" id="r_a53cb8587fde4a478b1c47bce6e7f1332"><td class="memItemLeft" align="right" valign="top">static uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#a53cb8587fde4a478b1c47bce6e7f1332">daysInMonth</a> (uint8_t m, uint16_t y)</td></tr>
 <tr class="separator:a53cb8587fde4a478b1c47bce6e7f1332"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="friends" name="friends"></a>
+Friends</h2></td></tr>
+<tr class="memitem:aa834db0acb852cbf3f8ca3b2b916ba42" id="r_aa834db0acb852cbf3f8ca3b2b916ba42"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameDateValue.html">GameDateValue</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#aa834db0acb852cbf3f8ca3b2b916ba42">operator+</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, size_t days)</td></tr>
+<tr class="memdesc:aa834db0acb852cbf3f8ca3b2b916ba42"><td class="mdescLeft">&#160;</td><td class="mdescRight">Adds a specified number of days to the date.  <br /></td></tr>
+<tr class="separator:aa834db0acb852cbf3f8ca3b2b916ba42"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afd214f82caa44542217a25d0420aaf37" id="r_afd214f82caa44542217a25d0420aaf37"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameDateValue.html">GameDateValue</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameDateValue.html#afd214f82caa44542217a25d0420aaf37">operator-</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, size_t days)</td></tr>
+<tr class="memdesc:afd214f82caa44542217a25d0420aaf37"><td class="mdescLeft">&#160;</td><td class="mdescRight">Subtracts a specified number of days from the date.  <br /></td></tr>
+<tr class="separator:afd214f82caa44542217a25d0420aaf37"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Represents a specific date in the game world. </p>
@@ -400,92 +404,42 @@ Static Private Member Functions</h2></td></tr>
 
 </div>
 </div>
-<a id="a2906f3ab8ba774c9364326bf5f119b26" name="a2906f3ab8ba774c9364326bf5f119b26"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a2906f3ab8ba774c9364326bf5f119b26">&#9670;&#160;</a></span>operator+()</h2>
+<a id="aedcf0179798fc2fea0af836cd431db00" name="aedcf0179798fc2fea0af836cd431db00"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aedcf0179798fc2fea0af836cd431db00">&#9670;&#160;</a></span>operator&lt;=&gt;()</h2>
 
 <div class="memitem">
 <div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="structGameDateValue.html">GameDateValue</a> GameDateValue::operator+ </td>
-          <td>(</td>
-          <td class="paramtype">size_t&#160;</td>
-          <td class="paramname"><em>days</em></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Adds a specified number of days to the date. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">days</td><td>Days to add. </td></tr>
-  </table>
-  </dd>
-</dl>
-<dl class="section return"><dt>Returns</dt><dd>The new date. </dd></dl>
-
-</div>
-</div>
-<a id="acc349bc5e5eddb6aa488ae4111ab4b3b" name="acc349bc5e5eddb6aa488ae4111ab4b3b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#acc349bc5e5eddb6aa488ae4111ab4b3b">&#9670;&#160;</a></span>operator-()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname"><a class="el" href="structGameDateValue.html">GameDateValue</a> GameDateValue::operator- </td>
-          <td>(</td>
-          <td class="paramtype">size_t&#160;</td>
-          <td class="paramname"><em>days</em></td><td>)</td>
-          <td> const</td>
-        </tr>
-      </table>
-</div><div class="memdoc">
-
-<p>Subtracts a specified number of days from the date. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">days</td><td>Days to subtract. </td></tr>
-  </table>
-  </dd>
-</dl>
-<dl class="section return"><dt>Returns</dt><dd>The new date. </dd></dl>
-
-</div>
-</div>
-<a id="a5613dd2d74c7e6329fb3e24cf311b0c9" name="a5613dd2d74c7e6329fb3e24cf311b0c9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a5613dd2d74c7e6329fb3e24cf311b0c9">&#9670;&#160;</a></span>operator&lt;()</h2>
-
-<div class="memitem">
-<div class="memproto">
-      <table class="memname">
-        <tr>
-          <td class="memname">bool GameDateValue::operator&lt; </td>
+          <td class="memname">std::strong_ordering GameDateValue::operator&lt;=&gt; </td>
           <td>(</td>
           <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
           <td class="paramname"><em>other</em></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">default</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
-<p>Checks if this date is earlier than another. </p>
-<dl class="params"><dt>Parameters</dt><dd>
-  <table class="params">
-    <tr><td class="paramname">other</td><td>The date to compare against. </td></tr>
-  </table>
-  </dd>
-</dl>
-<dl class="section return"><dt>Returns</dt><dd>True if earlier, false otherwise. </dd></dl>
+<p>Orders dates chronologically (year, then month, then day). </p>
 
 </div>
 </div>
-<a id="a4a370d1a6d40686b48a36aa8a8da78ec" name="a4a370d1a6d40686b48a36aa8a8da78ec"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4a370d1a6d40686b48a36aa8a8da78ec">&#9670;&#160;</a></span>operator==()</h2>
+<a id="a930c563b5b0e798144b9a0120799b739" name="a930c563b5b0e798144b9a0120799b739"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a930c563b5b0e798144b9a0120799b739">&#9670;&#160;</a></span>operator==()</h2>
 
 <div class="memitem">
 <div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
           <td class="memname">bool GameDateValue::operator== </td>
@@ -495,6 +449,11 @@ Static Private Member Functions</h2></td></tr>
           <td> const</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">default</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 <p>Checks if this date is equal to another. </p>
@@ -552,6 +511,97 @@ Static Private Member Functions</h2></td></tr>
 
 <p>Converts the date to a string representation. </p>
 <dl class="section return"><dt>Returns</dt><dd>String representation of the date. </dd></dl>
+
+</div>
+</div>
+<h2 class="groupheader">Friends And Related Symbol Documentation</h2>
+<a id="aa834db0acb852cbf3f8ca3b2b916ba42" name="aa834db0acb852cbf3f8ca3b2b916ba42"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa834db0acb852cbf3f8ca3b2b916ba42">&#9670;&#160;</a></span>operator+</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameDateValue.html">GameDateValue</a> operator+ </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t&#160;</td>
+          <td class="paramname"><em>days</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Adds a specified number of days to the date. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">days</td><td>Days to add. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The new date. </dd></dl>
+
+</div>
+</div>
+<a id="afd214f82caa44542217a25d0420aaf37" name="afd214f82caa44542217a25d0420aaf37"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afd214f82caa44542217a25d0420aaf37">&#9670;&#160;</a></span>operator-</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameDateValue.html">GameDateValue</a> operator- </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>date</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t&#160;</td>
+          <td class="paramname"><em>days</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Subtracts a specified number of days from the date. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">days</td><td>Days to subtract. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The new date. </dd></dl>
 
 </div>
 </div>

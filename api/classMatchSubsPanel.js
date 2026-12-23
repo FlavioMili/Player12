@@ -18,7 +18,7 @@ var classMatchSubsPanel =
     [ "resetPopup", "classMatchSubsPanel.html#a8b9dc37fda3934b749232c846b644145", null ],
     [ "resetSelection", "classMatchSubsPanel.html#ab50b24531c1c1d2529f754702e41b97f", null ],
     [ "selectionChanged", "classMatchSubsPanel.html#a8b827e8751f0f8b94e26e8247630d4b6", null ],
-    [ "substituteNow", "classMatchSubsPanel.html#a058de155479748bedafcf96d33b32075", null ],
+    [ "substituteNow", "classMatchSubsPanel.html#a1ce0bda9c998a5ba940fdd052d855741", null ],
     [ "swapPositions", "classMatchSubsPanel.html#a91070b3778f68110fe67afead9ba6db3", null ],
     [ "update", "classMatchSubsPanel.html#aa362a0ffc61640cc43ca0c883d4980f0", null ],
     [ "close_requested", "classMatchSubsPanel.html#ad713cab628481f63fa981275f0b61956", null ],

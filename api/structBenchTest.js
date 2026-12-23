@@ -6,8 +6,8 @@ var structBenchTest =
     [ "name", "structBenchTest.html#a53d2bbb457ddcae738764069538d5843", null ],
     [ "range", "structBenchTest.html#a2a92fd81d45db1e94c860c7ac92c6613", null ],
     [ "section", "structBenchTest.html#a7faa8d5c47eac599c7880144c4ebca9f", null ],
-    [ "settings", "structBenchTest.html#af0a3ce83d140e6585ea055525a8ffa8e", null ],
+    [ "settings", "structBenchTest.html#a6e0deb1b6e8ee4cf57dea11bfc42d206", null ],
     [ "skill", "structBenchTest.html#a9f8448df047e4e996e668937982a384c", null ],
     [ "success", "structBenchTest.html#a1e13a7ec8daaa6293e655954db36c21d", null ],
-    [ "tags", "structBenchTest.html#a4de62fd5b6284c750d02d7f94d3e05c2", null ]
+    [ "tags", "structBenchTest.html#a819b29edf2a24753a7d961707fdbf745", null ]
 ];

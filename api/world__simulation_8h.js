@@ -3,6 +3,7 @@ var world__simulation_8h =
     [ "PlayerMatchConsequence", "structPlayerMatchConsequence.html", "structPlayerMatchConsequence" ],
     [ "UpcomingFixture", "structUpcomingFixture.html", "structUpcomingFixture" ],
     [ "WorldSimulation", "classWorldSimulation.html", "classWorldSimulation" ],
+    [ "WorldSimulation::CategoryHash", "structWorldSimulation_1_1CategoryHash.html", "structWorldSimulation_1_1CategoryHash" ],
     [ "WorldSimulation::FocusStats", "structWorldSimulation_1_1FocusStats.html", "structWorldSimulation_1_1FocusStats" ],
     [ "SquadRole", "world__simulation_8h.html#aac1ce0b351573c60ceaa4f8f2774c713", [
       [ "KeyPlayer", "world__simulation_8h.html#aac1ce0b351573c60ceaa4f8f2774c713ab6cb75cc54a5888e685f4ee814b0876f", null ],

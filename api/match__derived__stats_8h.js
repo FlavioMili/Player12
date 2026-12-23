@@ -80,6 +80,7 @@ var match__derived__stats_8h =
     [ "levelRecipe", "match__derived__stats_8h.html#a3cae7bc3274f1076bbc5b728b6b93647", null ],
     [ "only", "match__derived__stats_8h.html#a4cc4bd65115ede9e361c08fd69b118bb", null ],
     [ "playerStatDeviation", "match__derived__stats_8h.html#a6cf9c3628d2bba5e84768c049c92260f", null ],
+    [ "slotOf", "match__derived__stats_8h.html#aee9fb3d3d858327a58e5886f512a8bac", null ],
     [ "techniqueRecipe", "match__derived__stats_8h.html#ab75ca1a04c2674ae33121f652d0d2566", null ],
     [ "BASE_ATTRIBUTE_COUNT", "match__derived__stats_8h.html#a280d332890890fd7bcee54755371862f", null ],
     [ "DEFAULT_DERIVED_RECIPES", "match__derived__stats_8h.html#a0f74b4e414a18c9b10ffecc3bf583bf9", null ],

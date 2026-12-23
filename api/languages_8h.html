@@ -94,12 +94,15 @@ $(document).ready(function(){initNavTree('languages_8h.html',''); initResizable(
 
 <div class="header">
   <div class="summary">
+<a href="#nested-classes">Classes</a> &#124;
 <a href="#enum-members">Enumerations</a> &#124;
 <a href="#var-members">Variables</a>  </div>
   <div class="headertitle"><div class="title">languages.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &lt;cstdint&gt;</code><br />
+<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;unordered_map&gt;</code><br />
@@ -107,6 +110,11 @@ $(document).ready(function(){initNavTree('languages_8h.html',''); initResizable(
 </div>
 <p><a href="languages_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="nested-classes" name="nested-classes"></a>
+Classes</h2></td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structLanguageNameHash.html">LanguageNameHash</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="enum-members" name="enum-members"></a>
 Enumerations</h2></td></tr>
 <tr class="memitem:a15be38758ec16bd1229f53bd53c7084d" id="r_a15be38758ec16bd1229f53bd53c7084d"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> : NationalityID { <br />
@@ -318,9 +326,9 @@ Variables</h2></td></tr>
 <tr class="memitem:a2f07d9425b4166af10feff3f67f349ae" id="r_a2f07d9425b4166af10feff3f67f349ae"><td class="memItemLeft" align="right" valign="top">const std::unordered_map&lt; <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>, std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="languages_8h.html#a2f07d9425b4166af10feff3f67f349ae">languageToString</a></td></tr>
 <tr class="memdesc:a2f07d9425b4166af10feff3f67f349ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Maps a Language enum value to its corresponding string representation.  <br /></td></tr>
 <tr class="separator:a2f07d9425b4166af10feff3f67f349ae"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:abab92034cdd048c7d531b8359c39b5e9" id="r_abab92034cdd048c7d531b8359c39b5e9"><td class="memItemLeft" align="right" valign="top">const std::unordered_map&lt; std::string, <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="languages_8h.html#abab92034cdd048c7d531b8359c39b5e9">stringToLanguage</a></td></tr>
-<tr class="memdesc:abab92034cdd048c7d531b8359c39b5e9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Maps a string representation of a language back to its Language enum value.  <br /></td></tr>
-<tr class="separator:abab92034cdd048c7d531b8359c39b5e9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6e8aba05b56c52b4eaf2bc0eaa6e1c35" id="r_a6e8aba05b56c52b4eaf2bc0eaa6e1c35"><td class="memItemLeft" align="right" valign="top">const std::unordered_map&lt; std::string, <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>, <a class="el" href="structLanguageNameHash.html">LanguageNameHash</a>, std::equal_to&lt;&gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="languages_8h.html#a6e8aba05b56c52b4eaf2bc0eaa6e1c35">stringToLanguage</a></td></tr>
+<tr class="memdesc:a6e8aba05b56c52b4eaf2bc0eaa6e1c35"><td class="mdescLeft">&#160;</td><td class="mdescRight">Maps a string representation of a language back to its Language enum value.  <br /></td></tr>
+<tr class="separator:a6e8aba05b56c52b4eaf2bc0eaa6e1c35"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Enumeration Type Documentation</h2>
 <a id="a15be38758ec16bd1229f53bd53c7084d" name="a15be38758ec16bd1229f53bd53c7084d"></a>
@@ -526,14 +534,14 @@ Variables</h2></td></tr>
 
 </div>
 </div>
-<a id="abab92034cdd048c7d531b8359c39b5e9" name="abab92034cdd048c7d531b8359c39b5e9"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#abab92034cdd048c7d531b8359c39b5e9">&#9670;&#160;</a></span>stringToLanguage</h2>
+<a id="a6e8aba05b56c52b4eaf2bc0eaa6e1c35" name="a6e8aba05b56c52b4eaf2bc0eaa6e1c35"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6e8aba05b56c52b4eaf2bc0eaa6e1c35">&#9670;&#160;</a></span>stringToLanguage</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">const std::unordered_map&lt;std::string, <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>&gt; stringToLanguage</td>
+          <td class="memname">const std::unordered_map&lt;std::string, <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>, <a class="el" href="structLanguageNameHash.html">LanguageNameHash</a>, std::equal_to&lt;&gt; &gt; stringToLanguage</td>
         </tr>
       </table>
 </div><div class="memdoc">

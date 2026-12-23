@@ -166,14 +166,14 @@ Enumerations</h2></td></tr>
 , <a class="el" href="namespaceLab.html#a3bfac8a8a018979a6662ef12e642d4aeaadaaee4b22041c27198d410c68d952c9">Percent</a>
  }</td></tr>
 <tr class="separator:a3bfac8a8a018979a6662ef12e642d4ae"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:aa4670de7a4e3b6b325866db20fc346fc" id="r_aa4670de7a4e3b6b325866db20fc346fc"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc">GameStateIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca4912a737b0fb3d77c86d74267c58958e">LEAD_BY_ONE</a> = 0
-, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca81642e93a2976a93922ea3e89bfb8902">LEVEL</a> = 1
-, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca826917be6e0aa18cbb179b982258582c">TRAIL_BY_ONE</a> = 2
+<tr class="memitem:aa4670de7a4e3b6b325866db20fc346fc" id="r_aa4670de7a4e3b6b325866db20fc346fc"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc">GameStateIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0">LEAD_BY_ONE</a> = 0
+, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fcaec46cfef93df98a48cda0c5df179485e">LEVEL</a> = 1
+, <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fcaafcbbf4a7f6495f49618581ec5105201">TRAIL_BY_ONE</a> = 2
  }</td></tr>
 <tr class="separator:aa4670de7a4e3b6b325866db20fc346fc"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a5d8168eea5b561c6175abcee0ff1b66f" id="r_a5d8168eea5b561c6175abcee0ff1b66f"><td class="memItemLeft" align="right" valign="top">enum &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f">StrengthIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa7677bbb9b3d8108d30e53e408c72336f">MAN_DOWN</a> = 0
-, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa19068398198e6fea7c4907d8c36a63c5">EVEN</a> = 1
-, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa30ab46b3d7cf65d0b7d9b9fc4bb2fe2b">MAN_UP</a> = 2
+<tr class="memitem:a5d8168eea5b561c6175abcee0ff1b66f" id="r_a5d8168eea5b561c6175abcee0ff1b66f"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f">StrengthIndex</a> : std::uint8_t { <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fad6ca44cdb2578dbdc51af9b2e3c7f721">MAN_DOWN</a> = 0
+, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa6634c67f28ba9a80efe941b9519aa106">EVEN</a> = 1
+, <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66fa3758d22eb9b9cc0f9b8b77219a7be655">MAN_UP</a> = 2
  }</td></tr>
 <tr class="separator:a5d8168eea5b561c6175abcee0ff1b66f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0630ae14998d5a31bba3c8f90a4347cd" id="r_a0630ae14998d5a31bba3c8f90a4347cd"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a0630ae14998d5a31bba3c8f90a4347cd">Verdict</a> : std::uint8_t { <br />
@@ -203,7 +203,7 @@ Functions</h2></td></tr>
 <tr class="separator:affca39dda71a3e982137351b35e25374"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a1f6b3c1cb80a8459a757e43a76245cb0" id="r_a1f6b3c1cb80a8459a757e43a76245cb0"><td class="memItemLeft" align="right" valign="top">std::string_view&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a1f6b3c1cb80a8459a757e43a76245cb0">verdictName</a> (<a class="el" href="namespaceLab.html#a0630ae14998d5a31bba3c8f90a4347cd">Verdict</a> verdict)</td></tr>
 <tr class="separator:a1f6b3c1cb80a8459a757e43a76245cb0"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ae4e69e417a61d4af6658f2b6145aaac5" id="r_ae4e69e417a61d4af6658f2b6145aaac5"><td class="memItemLeft" align="right" valign="top">std::string_view&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#ae4e69e417a61d4af6658f2b6145aaac5">tierName</a> (<a class="el" href="namespaceLab.html#a6df902b9b851f2074a00121f34cd0806">Tier</a> tier)</td></tr>
+<tr class="memitem:ae4e69e417a61d4af6658f2b6145aaac5" id="r_ae4e69e417a61d4af6658f2b6145aaac5"><td class="memItemLeft" align="right" valign="top">std::string_view&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#ae4e69e417a61d4af6658f2b6145aaac5">tierName</a> (<a class="el" href="namespaceLab.html#a6df902b9b851f2074a00121f34cd0806">Tier</a> <a class="el" href="match__stadium__3d_8cpp.html#a5051b27db15b60ce3bbe4e989b4c2243">tier</a>)</td></tr>
 <tr class="separator:ae4e69e417a61d4af6658f2b6145aaac5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6fe8da3fede8707a0ae6d05165473d98" id="r_a6fe8da3fede8707a0ae6d05165473d98"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a6fe8da3fede8707a0ae6d05165473d98">formatValue</a> (double value, <a class="el" href="namespaceLab.html#a3bfac8a8a018979a6662ef12e642d4ae">Unit</a> unit)</td></tr>
 <tr class="separator:a6fe8da3fede8707a0ae6d05165473d98"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -240,7 +240,7 @@ Functions</h2></td></tr>
 <tr class="separator:ae1715685f817cf60f35ae33dcc542d3b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a39ba8f8a809da1c5433a20b8a1ab58d2" id="r_a39ba8f8a809da1c5433a20b8a1ab58d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a39ba8f8a809da1c5433a20b8a1ab58d2">tacticMetrics</a> (std::span&lt; const <a class="el" href="structLab_1_1MatchSample.html">MatchSample</a> &gt; samples, int seeds_per_pair, std::map&lt; std::string, <a class="el" href="structLab_1_1Estimate.html">Estimate</a> &gt; &amp;metrics, std::vector&lt; <a class="el" href="structLab_1_1TextTable.html">TextTable</a> &gt; &amp;<a class="el" href="match__game__xg_8cpp.html#a686d5c790b5ad7b8fa46d6c917d87afe">tables</a>)</td></tr>
 <tr class="separator:a39ba8f8a809da1c5433a20b8a1ab58d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a542cd10e472f4914f32ad4a7763abbad" id="r_a542cd10e472f4914f32ad4a7763abbad"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1LabReport.html">LabReport</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a542cd10e472f4914f32ad4a7763abbad">runSeasons</a> (const <a class="el" href="structLab_1_1SeasonOptions.html">SeasonOptions</a> &amp;options)</td></tr>
+<tr class="memitem:a542cd10e472f4914f32ad4a7763abbad" id="r_a542cd10e472f4914f32ad4a7763abbad"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1LabReport.html">LabReport</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a542cd10e472f4914f32ad4a7763abbad">runSeasons</a> (const <a class="el" href="structLab_1_1SeasonOptions.html">SeasonOptions</a> &amp;<a class="el" href="transfer__terms__editor_8cpp.html#a54d57317eca30d3a1deeae2a28d997b5">options</a>)</td></tr>
 <tr class="separator:a542cd10e472f4914f32ad4a7763abbad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6fad31e96727cded38e20fd491a0849b" id="r_a6fad31e96727cded38e20fd491a0849b"><td class="memItemLeft" align="right" valign="top">double&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a6fad31e96727cded38e20fd491a0849b">tQuantile975</a> (std::size_t degrees_of_freedom)</td></tr>
 <tr class="separator:a6fad31e96727cded38e20fd491a0849b"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -299,17 +299,25 @@ Variables</h2></td></tr>
 
 <div class="memitem">
 <div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">enum <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc">Lab::GameStateIndex</a> : std::uint8_t</td>
+          <td class="memname">enum class <a class="el" href="namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc">Lab::GameStateIndex</a> : std::uint8_t</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">strong</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 <p>Leading by one, level, trailing by one (team perspective). </p>
 <table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aa4670de7a4e3b6b325866db20fc346fca4912a737b0fb3d77c86d74267c58958e" name="aa4670de7a4e3b6b325866db20fc346fca4912a737b0fb3d77c86d74267c58958e"></a>LEAD_BY_ONE&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="aa4670de7a4e3b6b325866db20fc346fca81642e93a2976a93922ea3e89bfb8902" name="aa4670de7a4e3b6b325866db20fc346fca81642e93a2976a93922ea3e89bfb8902"></a>LEVEL&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="aa4670de7a4e3b6b325866db20fc346fca826917be6e0aa18cbb179b982258582c" name="aa4670de7a4e3b6b325866db20fc346fca826917be6e0aa18cbb179b982258582c"></a>TRAIL_BY_ONE&#160;</td><td class="fielddoc"></td></tr>
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0" name="aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0"></a>LEAD_BY_ONE&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aa4670de7a4e3b6b325866db20fc346fcaec46cfef93df98a48cda0c5df179485e" name="aa4670de7a4e3b6b325866db20fc346fcaec46cfef93df98a48cda0c5df179485e"></a>LEVEL&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aa4670de7a4e3b6b325866db20fc346fcaafcbbf4a7f6495f49618581ec5105201" name="aa4670de7a4e3b6b325866db20fc346fcaafcbbf4a7f6495f49618581ec5105201"></a>TRAIL_BY_ONE&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
 </div>
@@ -352,17 +360,25 @@ Variables</h2></td></tr>
 
 <div class="memitem">
 <div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">enum <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f">Lab::StrengthIndex</a> : std::uint8_t</td>
+          <td class="memname">enum class <a class="el" href="namespaceLab.html#a5d8168eea5b561c6175abcee0ff1b66f">Lab::StrengthIndex</a> : std::uint8_t</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">strong</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 <p>Fewer players, equal numbers, more players (team perspective). </p>
 <table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a5d8168eea5b561c6175abcee0ff1b66fa7677bbb9b3d8108d30e53e408c72336f" name="a5d8168eea5b561c6175abcee0ff1b66fa7677bbb9b3d8108d30e53e408c72336f"></a>MAN_DOWN&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="a5d8168eea5b561c6175abcee0ff1b66fa19068398198e6fea7c4907d8c36a63c5" name="a5d8168eea5b561c6175abcee0ff1b66fa19068398198e6fea7c4907d8c36a63c5"></a>EVEN&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="a5d8168eea5b561c6175abcee0ff1b66fa30ab46b3d7cf65d0b7d9b9fc4bb2fe2b" name="a5d8168eea5b561c6175abcee0ff1b66fa30ab46b3d7cf65d0b7d9b9fc4bb2fe2b"></a>MAN_UP&#160;</td><td class="fielddoc"></td></tr>
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a5d8168eea5b561c6175abcee0ff1b66fad6ca44cdb2578dbdc51af9b2e3c7f721" name="a5d8168eea5b561c6175abcee0ff1b66fad6ca44cdb2578dbdc51af9b2e3c7f721"></a>MAN_DOWN&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a5d8168eea5b561c6175abcee0ff1b66fa6634c67f28ba9a80efe941b9519aa106" name="a5d8168eea5b561c6175abcee0ff1b66fa6634c67f28ba9a80efe941b9519aa106"></a>EVEN&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a5d8168eea5b561c6175abcee0ff1b66fa3758d22eb9b9cc0f9b8b77219a7be655" name="a5d8168eea5b561c6175abcee0ff1b66fa3758d22eb9b9cc0f9b8b77219a7be655"></a>MAN_UP&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
 </div>
@@ -950,7 +966,7 @@ template&lt;typename Column &gt; </div>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Ratio of sums sum(num) / sum(den) over sampling units (e.g. goals per shot with matches as units). Delta-method interval: var(R) = sum((num_i - R den_i)^2) / (n (n - 1) mean(den)^2). Units with den = 0 still count (their numerator must then be 0). The lower bound is clamped at 0 when all inputs are non-negative. </p>
+<p>Ratio of sums <a class="el" href="match__stadium__3d_8cpp.html#a88346fe5506c73fc608f39102eeef35d">sum(num)</a> / <a class="el" href="match__stadium__3d_8cpp.html#a88346fe5506c73fc608f39102eeef35d">sum(den)</a> over sampling units (e.g. goals per shot with matches as units). Delta-method interval: var(R) = sum((num_i - R den_i)^2) / (n (n - 1) mean(den)^2). Units with den = 0 still count (their numerator must then be 0). The lower bound is clamped at 0 when all inputs are non-negative. </p>
 
 </div>
 </div>

@@ -100,7 +100,10 @@ $(document).ready(function(){initNavTree('queries_8h.html',''); initResizable();
   <div class="headertitle"><div class="title">queries.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &lt;stdexcept&gt;</code><br />
+<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<code>#include &lt;functional&gt;</code><br />
+<code>#include &lt;stdexcept&gt;</code><br />
+<code>#include &lt;string&gt;</code><br />
 <code>#include &lt;string_view&gt;</code><br />
 <code>#include &lt;unordered_map&gt;</code><br />
 </div>
@@ -110,6 +113,8 @@ $(document).ready(function(){initNavTree('queries_8h.html',''); initResizable();
 Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structQueryMapEntry.html">QueryMapEntry</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Represents an entry linking a string identifier to a Query enum.  <a href="structQueryMapEntry.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structQueryIdHash.html">QueryIdHash</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="enum-members" name="enum-members"></a>
@@ -155,9 +160,9 @@ Enumerations</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
-<tr class="memitem:ac14409a867c1c3c46cf759af18ce4ade" id="r_ac14409a867c1c3c46cf759af18ce4ade"><td class="memItemLeft" align="right" valign="top">const std::unordered_map&lt; std::string, <a class="el" href="queries_8h.html#a9eb5191b99123f36e7ee07068f87be85">Query</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="queries_8h.html#ac14409a867c1c3c46cf759af18ce4ade">string_to_query_map</a></td></tr>
-<tr class="memdesc:ac14409a867c1c3c46cf759af18ce4ade"><td class="mdescLeft">&#160;</td><td class="mdescRight">A map resolving string identifiers to Query enum values.  <br /></td></tr>
-<tr class="separator:ac14409a867c1c3c46cf759af18ce4ade"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a82f9660ce7a3a76242ffbc4a53df9359" id="r_a82f9660ce7a3a76242ffbc4a53df9359"><td class="memItemLeft" align="right" valign="top">const std::unordered_map&lt; std::string, <a class="el" href="queries_8h.html#a9eb5191b99123f36e7ee07068f87be85">Query</a>, <a class="el" href="structQueryIdHash.html">QueryIdHash</a>, std::equal_to&lt;&gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="queries_8h.html#a82f9660ce7a3a76242ffbc4a53df9359">string_to_query_map</a></td></tr>
+<tr class="memdesc:a82f9660ce7a3a76242ffbc4a53df9359"><td class="mdescLeft">&#160;</td><td class="mdescRight">A map resolving string identifiers to Query enum values.  <br /></td></tr>
+<tr class="separator:a82f9660ce7a3a76242ffbc4a53df9359"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Enumeration Type Documentation</h2>
 <a id="a9eb5191b99123f36e7ee07068f87be85" name="a9eb5191b99123f36e7ee07068f87be85"></a>
@@ -215,14 +220,14 @@ Variables</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Variable Documentation</h2>
-<a id="ac14409a867c1c3c46cf759af18ce4ade" name="ac14409a867c1c3c46cf759af18ce4ade"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ac14409a867c1c3c46cf759af18ce4ade">&#9670;&#160;</a></span>string_to_query_map</h2>
+<a id="a82f9660ce7a3a76242ffbc4a53df9359" name="a82f9660ce7a3a76242ffbc4a53df9359"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a82f9660ce7a3a76242ffbc4a53df9359">&#9670;&#160;</a></span>string_to_query_map</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname">const std::unordered_map&lt;std::string, <a class="el" href="queries_8h.html#a9eb5191b99123f36e7ee07068f87be85">Query</a>&gt; string_to_query_map</td>
+          <td class="memname">const std::unordered_map&lt;std::string, <a class="el" href="queries_8h.html#a9eb5191b99123f36e7ee07068f87be85">Query</a>, <a class="el" href="structQueryIdHash.html">QueryIdHash</a>, std::equal_to&lt;&gt; &gt; string_to_query_map</td>
         </tr>
       </table>
 </div><div class="memdoc">

@@ -49,7 +49,7 @@ var classTechniqueBenchScene =
     [ "catalogue", "classTechniqueBenchScene.html#a6e57e4539a79fa243249814c38a0ad7f", null ],
     [ "colourBy", "classTechniqueBenchScene.html#a730339646a7d16d6f7546eff835603df", null ],
     [ "compareIndex", "classTechniqueBenchScene.html#a6b045aa29ae695c1ea59984ae94a191b", null ],
-    [ "filters", "classTechniqueBenchScene.html#a537febbf287f8cdd6cd7b358536839df", null ],
+    [ "filters", "classTechniqueBenchScene.html#a1d566debc74795181ad90741abcee4a5", null ],
     [ "firstSeed", "classTechniqueBenchScene.html#afcdfc7a157ec1923318e52e43df8591e", null ],
     [ "focus", "classTechniqueBenchScene.html#a82791a970f27eaeab913e61b7edfdfea", null ],
     [ "gridChange", "classTechniqueBenchScene.html#aaca9fa70e5b031de53bd72aa7efa765b", null ],
@@ -69,7 +69,7 @@ var classTechniqueBenchScene =
     [ "tagValues", "classTechniqueBenchScene.html#a59c1e3f6e0f12934208b4d98ec19340e", null ],
     [ "ticked", "classTechniqueBenchScene.html#a1dfae2411dc3efce39c4a3990fc16822", null ],
     [ "view", "classTechniqueBenchScene.html#a1a12ffa18ff752f8154a89d0d18920f6", null ],
-    [ "watchDefaults", "classTechniqueBenchScene.html#a927655cc4f00fc9f2ef0b530c4e1502c", null ],
+    [ "watchDefaults", "classTechniqueBenchScene.html#ac1db97431e213b5dbcd59e8c6c22fa42", null ],
     [ "watchDrills", "classTechniqueBenchScene.html#a874583c126563dd1d2335017d14d9649", null ],
     [ "watchSeed", "classTechniqueBenchScene.html#aef5f2a1b9691461885750029846c1df0", null ],
     [ "watchSkill", "classTechniqueBenchScene.html#a7b3c9d63a0657746d1acbafc3f7089d6", null ]

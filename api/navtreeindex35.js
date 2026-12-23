@@ -1,5 +1,11 @@
 var NAVTREEINDEX35 =
 {
+"club__stature_8h.html#a0612c9db2081bcd8adcdf915532a26a3":[32,0,1,5,17,9],
+"club__stature_8h.html#a39896d89e063068712e28c894efe73b3":[32,0,1,5,17,2],
+"club__stature_8h.html#a5caceb8ce39ced15560c72f365781eb0":[32,0,1,5,17,7],
+"club__stature_8h.html#a66e7b5ad4a4b1d763a83e71acf3d73c6":[32,0,1,5,17,4],
+"club__stature_8h.html#a7ee9674f1287ae1ec33ff726883c01cb":[32,0,1,5,17,10],
+"club__stature_8h.html#a821bd91f10e69ed79ebb0da7b0c4a6e1":[32,0,1,5,17,5],
 "club__stature_8h.html#a9d3cb84dff1dcdee3c23d207c924d50e":[32,0,1,5,17,6],
 "club__stature_8h.html#aaa42002582b3cd346780199e7f031f44":[32,0,1,5,17,8],
 "club__stature_8h.html#aaeaab33c63319f850aa2e011cabd6324":[32,0,1,5,17,1],
@@ -53,7 +59,7 @@ var NAVTREEINDEX35 =
 "competition__view_8h.html#aa5de0f9e66a8474518e07e65197d49ef":[32,0,1,4,2,1,5],
 "competition__view_8h.html#aee72dc72719861e5a9a59369c919645c":[32,0,1,4,2,1,8],
 "competition__view_8h_source.html":[32,0,1,4,2,1],
-"conceptPortableRandom_1_1FullRangeEngine.html":[29,0,72,0],
+"conceptPortableRandom_1_1FullRangeEngine.html":[29,0,73,0],
 "conceptPortableRandom_1_1FullRangeEngine.html":[30,0,0],
 "concepts.html":[30],
 "continental_8cpp.html":[32,0,1,5,22],
@@ -243,11 +249,5 @@ var NAVTREEINDEX35 =
 "editor__form_8cpp.html#ae3e1ca572c559bbd51f16a9f990c29c8":[32,0,1,4,3,0,2],
 "editor__form_8h.html":[32,0,1,4,3,1],
 "editor__form_8h.html#aab0f37d639a041c48808f3db9a800d85":[32,0,1,4,3,1,1],
-"editor__form_8h.html#abe71976c42e95b5b9bf58cc3bcf7ab19":[32,0,1,4,3,1,2],
-"editor__form_8h.html#ae3e1ca572c559bbd51f16a9f990c29c8":[32,0,1,4,3,1,3],
-"editor__form_8h_source.html":[32,0,1,4,3,1],
-"face_8cpp.html":[32,0,1,4,3,2],
-"face_8cpp.html#a418d0027f5b12684f9378104fd893a7c":[32,0,1,4,3,2,0],
-"face_8h.html":[32,0,1,4,3,3],
-"face_8h.html#a418d0027f5b12684f9378104fd893a7c":[32,0,1,4,3,3,0]
+"editor__form_8h.html#abe71976c42e95b5b9bf58cc3bcf7ab19":[32,0,1,4,3,1,2]
 };

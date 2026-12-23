@@ -5,14 +5,14 @@ var lab__runner_8h =
     [ "Lab::MatchJob", "structLab_1_1MatchJob.html", "structLab_1_1MatchJob" ],
     [ "Lab::SimulationError", "classLab_1_1SimulationError.html", "classLab_1_1SimulationError" ],
     [ "GameStateIndex", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fc", [
-      [ "LEAD_BY_ONE", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fca4912a737b0fb3d77c86d74267c58958e", null ],
-      [ "LEVEL", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fca81642e93a2976a93922ea3e89bfb8902", null ],
-      [ "TRAIL_BY_ONE", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fca826917be6e0aa18cbb179b982258582c", null ]
+      [ "LEAD_BY_ONE", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0", null ],
+      [ "LEVEL", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fcaec46cfef93df98a48cda0c5df179485e", null ],
+      [ "TRAIL_BY_ONE", "lab__runner_8h.html#aa4670de7a4e3b6b325866db20fc346fcaafcbbf4a7f6495f49618581ec5105201", null ]
     ] ],
     [ "StrengthIndex", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66f", [
-      [ "MAN_DOWN", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66fa7677bbb9b3d8108d30e53e408c72336f", null ],
-      [ "EVEN", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66fa19068398198e6fea7c4907d8c36a63c5", null ],
-      [ "MAN_UP", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66fa30ab46b3d7cf65d0b7d9b9fc4bb2fe2b", null ]
+      [ "MAN_DOWN", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66fad6ca44cdb2578dbdc51af9b2e3c7f721", null ],
+      [ "EVEN", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66fa6634c67f28ba9a80efe941b9519aa106", null ],
+      [ "MAN_UP", "lab__runner_8h.html#a5d8168eea5b561c6175abcee0ff1b66fa3758d22eb9b9cc0f9b8b77219a7be655", null ]
     ] ],
     [ "matchMetrics", "lab__runner_8h.html#ab53f9d52b78415d721a80ae0a0cd0280", null ],
     [ "matchSeed", "lab__runner_8h.html#a86a562a2a72ef00853b3e05b9adfcc91", null ],

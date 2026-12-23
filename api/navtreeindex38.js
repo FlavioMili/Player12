@@ -1,7 +1,15 @@
 var NAVTREEINDEX38 =
 {
-"index.html":[0],
+"inbox__dilemma__card_8h.html#a5179326032dbb67ee7212c0bbe313533":[32,0,1,4,1,28,1],
+"inbox__dilemma__card_8h_source.html":[32,0,1,4,1,28],
+"inbox__repository_8cpp.html":[32,0,1,2,1,8],
+"inbox__repository_8h.html":[32,0,1,2,1,9],
+"inbox__repository_8h_source.html":[32,0,1,2,1,9],
+"inbox__scene_8cpp.html":[32,0,1,4,1,29],
+"inbox__scene_8h.html":[32,0,1,4,1,30],
+"inbox__scene_8h_source.html":[32,0,1,4,1,30],
 "index.html":[],
+"index.html":[0],
 "index.html#autotoc_md1":[0,0],
 "index.html#autotoc_md2":[0,1],
 "index.html#autotoc_md3":[0,2],
@@ -241,13 +249,5 @@ var NAVTREEINDEX38 =
 "interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa38a4235e931c8cad1dc6267354022db5":[32,0,1,5,50,22,4],
 "interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa4905ac9d6a22bdfc1ae096094ce6248d":[32,0,1,5,50,22,11],
 "interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa5b0582ba534a22975be1d953e905ccc0":[32,0,1,5,50,22,7],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa640af01808f1ca1b752d4f081f81c690":[32,0,1,5,50,22,5],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa9435279dd9ff1eba4c8eb99146fec1ce":[32,0,1,5,50,22,1],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffaa1270cf8f7816c23e9910f9847d4c89d":[32,0,1,5,50,22,8],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffab3a6ea0d4832e2b20613fca5a382a9d9":[32,0,1,5,50,22,6],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffabbbc60df51550d0c51416ab155a45244":[32,0,1,5,50,22,3],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffaf5c194eb09b1ebbd4c38c950efc11020":[32,0,1,5,50,22,10],
-"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffaf80f2328115af3e6116ce32164c34335":[32,0,1,5,50,22,0],
-"interactions_8h.html#aae209323176e88bb2b04f21de3e143e5":[32,0,1,5,50,50],
-"interactions_8h.html#ab5064c18c0f793eb18cd68ed64520ea4":[32,0,1,5,50,51]
+"interactions_8h.html#aa8e7a97ca6d6cad147e8a063859337ffa640af01808f1ca1b752d4f081f81c690":[32,0,1,5,50,22,5]
 };

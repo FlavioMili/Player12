@@ -2,7 +2,7 @@ var classDrill =
 [
     [ "~Drill", "classDrill.html#a756a04c2400ded916d1c79dfb232a1b8", null ],
     [ "afterStep", "classDrill.html#afbcb4da560f4160692d842841bf414d7", null ],
-    [ "applyPreset", "classDrill.html#aaacd6a74c5ad5664e288dbd0f367848a", null ],
+    [ "applyPreset", "classDrill.html#a4c6eb2ae5016ba58d5b64046d0376bc3", null ],
     [ "beforeStep", "classDrill.html#a7b2dd68a38f737ae179f4335c24b7370", null ],
     [ "begin", "classDrill.html#a9ecb855d475446873de4a3483fd6f9d0", null ],
     [ "drawOverlay", "classDrill.html#a8b0ff63f73dbabcbd54de29655683ea6", null ],

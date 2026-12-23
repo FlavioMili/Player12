@@ -96,6 +96,7 @@ $(document).ready(function(){initNavTree('structPitchPoint.html',''); initResiza
   <div class="summary">
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pub-attribs">Public Attributes</a> &#124;
+<a href="#friends">Friends</a> &#124;
 <a href="structPitchPoint-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">PitchPoint Struct Reference<span class="mlabels"><span class="mlabel">final</span></span></div></div>
 </div><!--header-->
@@ -116,6 +117,13 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a32674721f5842dbc5056dcff89f096f5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8b8230af379cb5a81414259eb7e10df9" id="r_a8b8230af379cb5a81414259eb7e10df9"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPitchPoint.html#a8b8230af379cb5a81414259eb7e10df9">y</a> = 0.0F</td></tr>
 <tr class="separator:a8b8230af379cb5a81414259eb7e10df9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="friends" name="friends"></a>
+Friends</h2></td></tr>
+<tr class="memitem:a2f8cdd6f180830f16f912c2e013b6302" id="r_a2f8cdd6f180830f16f912c2e013b6302"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structVector2F.html">Vector2F</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPitchPoint.html#a2f8cdd6f180830f16f912c2e013b6302">operator-</a> (<a class="el" href="structPitchPoint.html">PitchPoint</a> <a class="el" href="match__stadium__3d_8cpp.html#afdd30c23275e829c81988300cc51cd2f">to</a>, <a class="el" href="structPitchPoint.html">PitchPoint</a> <a class="el" href="match__stadium__3d_8cpp.html#a1e74303da6a244d804ddbcf0fe38336d">from</a>)</td></tr>
+<tr class="separator:a2f8cdd6f180830f16f912c2e013b6302"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a978121226a3f38088722319ef1d0fd7c" id="r_a978121226a3f38088722319ef1d0fd7c"><td class="memItemLeft" align="right" valign="top">constexpr <a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structPitchPoint.html#a978121226a3f38088722319ef1d0fd7c">operator+</a> (<a class="el" href="structPitchPoint.html">PitchPoint</a> <a class="el" href="match__stadium__3d_8cpp.html#a1e74303da6a244d804ddbcf0fe38336d">from</a>, <a class="el" href="structVector2F.html">Vector2F</a> step)</td></tr>
+<tr class="separator:a978121226a3f38088722319ef1d0fd7c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A point on an engine's pitch, in metres: x along its length (0 at the left goal line; the home side attacks +x), y across its width (0 at the top touchline).</p>
@@ -179,6 +187,81 @@ Public Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<h2 class="groupheader">Friends And Related Symbol Documentation</h2>
+<a id="a978121226a3f38088722319ef1d0fd7c" name="a978121226a3f38088722319ef1d0fd7c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a978121226a3f38088722319ef1d0fd7c">&#9670;&#160;</a></span>operator+</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr <a class="el" href="structPitchPoint.html">PitchPoint</a> operator+ </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>from</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
+          <td class="paramname"><em>step</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p><code>from</code> moved by <code>step</code> (metres). </p>
+
+</div>
+</div>
+<a id="a2f8cdd6f180830f16f912c2e013b6302" name="a2f8cdd6f180830f16f912c2e013b6302"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2f8cdd6f180830f16f912c2e013b6302">&#9670;&#160;</a></span>operator-</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr <a class="el" href="structVector2F.html">Vector2F</a> operator- </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>to</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
+          <td class="paramname"><em>from</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">friend</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The step from <code>from</code> to <code>to</code>, in metres. </p>
 
 </div>
 </div>

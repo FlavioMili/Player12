@@ -29,7 +29,7 @@ var classGameXgLegSweep =
     [ "runOne", "classGameXgLegSweep.html#adf249e985d78668bc064a0c5c6df72a4", null ],
     [ "runsDone", "classGameXgLegSweep.html#a52ff8e5c9e16beb1af2556f51284bdf7", null ],
     [ "runsQueued", "classGameXgLegSweep.html#adee73b18499a66624d023719df1a4599", null ],
-    [ "runValues", "classGameXgLegSweep.html#a10313cd560f45753156366d6a89e0abb", null ],
+    [ "runValues", "classGameXgLegSweep.html#aeb582457389413015227f5636630c1af", null ],
     [ "scattering", "classGameXgLegSweep.html#a45b1fec5ee126271c934bf55802f7cde", null ],
     [ "seconds", "classGameXgLegSweep.html#ac24dbd5211a2fd0e2792af4a98a74d90", null ],
     [ "spec", "classGameXgLegSweep.html#a77e8fbc21c455d7c412c735955240d83", null ],
@@ -56,7 +56,7 @@ var classGameXgLegSweep =
     [ "restored", "classGameXgLegSweep.html#a7ce09e80ad4f40f9fbaada5b4d6c3bcf", null ],
     [ "result", "classGameXgLegSweep.html#af19301eb6aaba38d152ff9b09900363f", null ],
     [ "runsBefore", "classGameXgLegSweep.html#a39263e45f95b917d75bb705dbfa6a200", null ],
-    [ "saved", "classGameXgLegSweep.html#a78a548fecf5d2d3c3a255c9416b9c3fe", null ],
+    [ "saved", "classGameXgLegSweep.html#aa89df9554f2fd37b4a3314ec1a96caf6", null ],
     [ "savedSeed", "classGameXgLegSweep.html#a6b55a5bff56c330687db22b2d4ccfbe7", null ],
     [ "setup", "classGameXgLegSweep.html#ab9e92fdbedb70f8cc2f946467b95bf94", null ],
     [ "upErrors", "classGameXgLegSweep.html#a0f55550a47d0d640e7f03d054e1293a1", null ]

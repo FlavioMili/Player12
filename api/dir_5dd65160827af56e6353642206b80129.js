@@ -39,7 +39,7 @@ var dir_5dd65160827af56e6353642206b80129 =
     [ "game.cpp", "game_8cpp.html", null ],
     [ "game.h", "game_8h.html", "game_8h" ],
     [ "game_season.cpp", "game__season_8cpp.html", null ],
-    [ "gamedate.cpp", "gamedate_8cpp.html", null ],
+    [ "gamedate.cpp", "gamedate_8cpp.html", "gamedate_8cpp" ],
     [ "gamedate.h", "gamedate_8h.html", "gamedate_8h" ],
     [ "guidance.cpp", "guidance_8cpp.html", null ],
     [ "guidance.h", "guidance_8h.html", "guidance_8h" ],
