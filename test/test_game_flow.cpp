@@ -1805,7 +1805,10 @@ TEST_F(GameFlowTest, TheSeasonSummaryOpensOnceOnTheHub)
 #if defined(__linux__)
 namespace
 {
-/** This process's environment, with its runtime root replaced by @p base. */
+/**
+ * This process's environment, with its runtime root replaced by @p base. The
+ * shard settings are left out: the child would skip a test of another shard.
+ */
 std::vector<std::string> childEnvironment(const std::filesystem::path& base,
                                           bool keep)
 {
@@ -1814,7 +1817,10 @@ std::vector<std::string> childEnvironment(const std::filesystem::path& base,
   {
     const std::string_view variable(*entry);
     if (variable.starts_with("FM_TEST_RUNTIME_ROOT=") ||
-        variable.starts_with("FM_KEEP_TEST_ARTIFACTS="))
+        variable.starts_with("FM_KEEP_TEST_ARTIFACTS=") ||
+        variable.starts_with("GTEST_TOTAL_SHARDS=") ||
+        variable.starts_with("GTEST_SHARD_INDEX=") ||
+        variable.starts_with("GTEST_SHARD_STATUS_FILE="))
       continue;
     variables.emplace_back(variable);
   }
