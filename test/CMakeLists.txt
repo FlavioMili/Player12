@@ -12,6 +12,12 @@
 # tests to `scenario`, or to `fuzz` with an explicit timeout. Fixtures that
 # avoid long simulations live in test/support (test_worlds.h).
 # ---------------------------------------------------------------------------
+# Test code itself is not hot (the game's libraries keep their -O3), and -O1
+# nearly halves the time to compile it.
+if(NOT MSVC)
+  add_compile_options($<$<CONFIG:Release>:-O1>)
+endif()
+
 # Debug and sanitizer builds run several times slower: scale every timeout.
 set(FM_TEST_TIMEOUT_SCALE 1 CACHE STRING
   "Multiplier for the per-test timeouts (use 10 for sanitizer builds)")
@@ -133,8 +139,10 @@ add_library(fm_test_support OBJECT
   support/test_worlds.cpp
   support/test_state_guard.cpp)
 target_include_directories(fm_test_support PUBLIC support)
-target_compile_definitions(fm_test_support PUBLIC
-  FM_TEST_TIMEOUT_SCALE=${FM_TEST_TIMEOUT_SCALE})
+# Only for the file that needs it: a definition for every test would keep
+# builds with another scale from sharing the compiler cache.
+set_source_files_properties(test_match_calibration.cpp PROPERTIES
+  COMPILE_DEFINITIONS "FM_TEST_TIMEOUT_SCALE=${FM_TEST_TIMEOUT_SCALE}")
 target_link_libraries(fm_test_support PUBLIC fm_core GTest::gtest)
 
 set(FM_TEST_MATCH_SEED 424242)
@@ -255,8 +263,8 @@ include(GoogleTest)
 fm_discover(runtime_editor_tests LABELS "unit;core;editor")
 fm_discover(runtime_editor_ui_tests LABELS "unit;gui;editor")
 fm_discover(world_editor_ui_tests LABELS "unit;gui;editor")
-fm_register(unit_tests LABELS "unit;gui" SHARDS 2 FUZZ_HOME)
-fm_register(core_unit_tests PREFIX "core::" LABELS "unit;core;leak-check" SHARDS 4)
+fm_register(unit_tests LABELS "unit;gui" SHARDS 4 FUZZ_HOME)
+fm_register(core_unit_tests PREFIX "core::" LABELS "unit;core;leak-check" SHARDS 12)
 
 # Match audio: mixer, procedural sounds and event mapping (headless, rendered
 # by hand; the device test uses the dummy audio driver).

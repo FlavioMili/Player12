@@ -78,8 +78,9 @@ jobs:
             build/_deps/*-src
           key: fetchcontent-sources-v2-${{ github.repository }}-linux-${{ hashFiles('CMakeLists.txt') }}
 
-      - name: Cache ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-linux-gcc14-${{ github.sha }}
@@ -100,10 +101,18 @@ jobs:
       - name: Build
         run: cmake --build build --parallel 4 ${{ !inputs.run-tests && '--target FootballManagement fm_lab' || '' }}
 
+      # Saved before the tests, so a failing run still speeds up the next one.
+      - name: Save ccache
+        if: steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-linux-gcc14-${{ github.sha }}
+
       - name: Test (headless, excluding playtest/monkey/slow)
         if: inputs.run-tests
         run: >
-          ctest --test-dir build --output-on-failure --parallel 2
+          ctest --test-dir build --output-on-failure --parallel 4
           --timeout 900 -L "unit|scenario" -LE "$CTEST_LABEL_EXCLUDE"
 
       - name: Smoke test normal install
@@ -211,8 +220,9 @@ jobs:
             build/_deps/*-src
           key: fetchcontent-sources-v2-${{ github.repository }}-macos-${{ hashFiles('CMakeLists.txt') }}
 
-      - name: Cache ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-macos-llvm20-${{ github.sha }}
@@ -237,6 +247,14 @@ jobs:
       - name: Build
         run: cmake --build build --parallel 3 ${{ !inputs.run-tests && '--target FootballManagement fm_lab' || '' }}
 
+      # Saved before the tests, so a failing run still speeds up the next one.
+      - name: Save ccache
+        if: steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-macos-llvm20-${{ github.sha }}
+
       - name: Check the game links no Homebrew libraries
         run: |
           exe=build/src/Player12.app/Contents/MacOS/Player12
@@ -260,7 +278,7 @@ jobs:
       - name: Test (headless, excluding playtest/monkey/slow)
         if: inputs.run-tests
         run: >
-          ctest --test-dir build --output-on-failure --parallel 2
+          ctest --test-dir build --output-on-failure --parallel 3
           --timeout 900 -L "unit|scenario" -LE "$CTEST_LABEL_EXCLUDE"
 
       - name: Package (zip with Player12.app)
@@ -331,8 +349,9 @@ jobs:
           $clang = "$vs\VC\Tools\Llvm\x64\bin\clang-cl.exe" -replace '\\', '/'
           "FM_CLANG_CL=$clang" >> $env:GITHUB_ENV
 
-      - name: Cache ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-windows-clangcl-${{ github.sha }}
@@ -357,6 +376,14 @@ jobs:
       - name: Build
         shell: pwsh
         run: cmake --build build --parallel 4 --target FootballManagement fm_lab
+
+      # Saved before the package checks, so a failing run still speeds up the next one.
+      - name: Save ccache
+        if: steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-windows-clangcl-${{ github.sha }}
 
       - name: Compile cache statistics
         run: ccache --show-stats

@@ -50,19 +50,22 @@ jobs:
             libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev \
             libudev-dev libwayland-dev libdecor-0-dev liburing-dev
 
-      - name: Cache FetchContent sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # This job builds exactly what the Linux package job builds, so it reads
+      # that job's caches (main's, or this pull request's previous run) and
+      # saves none of its own: caches are limited to 10 GB per repository.
+      - name: Restore FetchContent sources
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             build/_deps/*-src
-          key: fetchcontent-sources-v2-${{ github.repository }}-linux-full-${{ hashFiles('CMakeLists.txt') }}
+          key: fetchcontent-sources-v2-${{ github.repository }}-linux-${{ hashFiles('CMakeLists.txt') }}
 
-      - name: Cache ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
-          key: ccache-linux-full-${{ github.sha }}
-          restore-keys: ccache-linux-full-
+          key: ccache-linux-gcc14-${{ github.sha }}
+          restore-keys: ccache-linux-gcc14-
 
       # The fuzz-lane budgets in test/test_budgets.txt are measured on a
       # developer machine; the 4-vCPU runner running four of them at once is
@@ -72,11 +75,16 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DBUILD_TESTING=ON
           -DFM_TEST_TIMEOUT_SCALE=3
+          -DSDLTTF_VENDORED=ON
+          -DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON
           -DCMAKE_C_COMPILER_LAUNCHER=ccache
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        run: cmake --build build --parallel 4
+        run: |
+          ccache --zero-stats
+          cmake --build build --parallel 4
+          ccache --show-stats
 
       - name: Run the slow lanes
         run: >
