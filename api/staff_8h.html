@@ -123,6 +123,9 @@ Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html">StaffMember</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A coach, medic, scout or academy manager.  <a href="structStaffMember.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffApproach.html">StaffApproach</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Another club wants a member of the managed club's staff.  <a href="structStaffApproach.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffEffects.html">StaffEffects</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a club's staff does for the squad (all bounded).  <a href="structStaffEffects.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -175,11 +178,26 @@ Enumerations</h2></td></tr>
 , <br />
 &#160;&#160;<a class="el" href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda8d3df9cdae154164f8126d8cad2f9f19">JudgingAbility</a>
 , <a class="el" href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda08bce29da78951dfb41bf7d78918bd40">JudgingPotential</a>
+, <a class="el" href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fdaea6ae742110e9f5b90f8c9e13e894a36">SetPieces</a>
 , <a class="el" href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda4905ac9d6a22bdfc1ae096094ce6248d">COUNT</a>
 <br />
  }</td></tr>
 <tr class="memdesc:aae09d0ac82ac02c9f14da22f734754fd"><td class="mdescLeft">&#160;</td><td class="mdescRight">Staff attributes on a 1-100 scale (order is persisted).  <a href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fd">More...</a><br /></td></tr>
 <tr class="separator:aae09d0ac82ac02c9f14da22f734754fd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aaf3b9bccf346227bd10192e418ddfe96" id="r_aaf3b9bccf346227bd10192e418ddfe96"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a> : std::uint8_t { <br />
+&#160;&#160;<a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e">Tactics</a> = 0
+, <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a5fdc392497df040d7becce28583ce58f">Fitness</a>
+, <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a8abd002ea36128383f3269de7e74039b">Attacking</a>
+, <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96afb08a52d95d398c12b24d6c075d43051">Defending</a>
+, <br />
+&#160;&#160;<a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a74c643bacfd4bda946ab07380bb088ce">Goalkeeping</a>
+, <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96aea6ae742110e9f5b90f8c9e13e894a36">SetPieces</a>
+, <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a508d0751b4cf128f2e89e842e89c2d30">Youth</a>
+, <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d">COUNT</a>
+<br />
+ }</td></tr>
+<tr class="memdesc:aaf3b9bccf346227bd10192e418ddfe96"><td class="mdescLeft">&#160;</td><td class="mdescRight">Areas of the training ground a coach can lead or specialise in (bit positions in <a class="el" href="structStaffMember.html#af84995d8026b41ff3a9c8d85ed9b0171">StaffMember::lead_areas</a> are persisted).  <a href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">More...</a><br /></td></tr>
+<tr class="separator:aaf3b9bccf346227bd10192e418ddfe96"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -189,6 +207,10 @@ Functions</h2></td></tr>
 <tr class="separator:a5b33304443fc25bce55cb0d4b9a29615"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad1086524d6a93064422673451005d63c" id="r_ad1086524d6a93064422673451005d63c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structStaffEffects.html">StaffEffects</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ad1086524d6a93064422673451005d63c">StaffModel::computeEffects</a> (std::span&lt; const <a class="el" href="structStaffMember.html">StaffMember</a> *const &gt; staff)</td></tr>
 <tr class="separator:ad1086524d6a93064422673451005d63c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae1fdb538a885a380f3c4e12bd5f54f92" id="r_ae1fdb538a885a380f3c4e12bd5f54f92"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ae1fdb538a885a380f3c4e12bd5f54f92">StaffModel::typicalLevel</a> (std::uint8_t reputation)</td></tr>
+<tr class="separator:ae1fdb538a885a380f3c4e12bd5f54f92"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a557da4b6fe456ba4813e10906f6153b1" id="r_a557da4b6fe456ba4813e10906f6153b1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a557da4b6fe456ba4813e10906f6153b1">StaffModel::completeProfiles</a> (<a class="el" href="classGameData.html">GameData</a> &amp;gamedata)</td></tr>
+<tr class="separator:a557da4b6fe456ba4813e10906f6153b1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0cbfa0410344029e3972e7972b3d7aad" id="r_a0cbfa0410344029e3972e7972b3d7aad"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a0cbfa0410344029e3972e7972b3d7aad">StaffModel::marketWage</a> (const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member)</td></tr>
 <tr class="separator:a0cbfa0410344029e3972e7972b3d7aad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a232e53bcbeb93420617cd1d5a65baaa9" id="r_a232e53bcbeb93420617cd1d5a65baaa9"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a232e53bcbeb93420617cd1d5a65baaa9">StaffModel::renewalWage</a> (const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member)</td></tr>
@@ -220,6 +242,8 @@ Variables</h2></td></tr>
 <tr class="separator:a73e9c36f852bff4788170c5013c3e0c3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aacd5a86147aec1bf12e05eef71738bc3" id="r_aacd5a86147aec1bf12e05eef71738bc3"><td class="memItemLeft" align="right" valign="top">constexpr std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="staff_8h.html#aacd5a86147aec1bf12e05eef71738bc3">STAFF_ATTRIBUTE_COUNT</a></td></tr>
 <tr class="separator:aacd5a86147aec1bf12e05eef71738bc3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae4f0285afb97414dbba4ec7b6e7a8108" id="r_ae4f0285afb97414dbba4ec7b6e7a8108"><td class="memItemLeft" align="right" valign="top">constexpr std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="staff_8h.html#ae4f0285afb97414dbba4ec7b6e7a8108">COACHING_AREA_COUNT</a></td></tr>
+<tr class="separator:ae4f0285afb97414dbba4ec7b6e7a8108"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac41c47ffe6fc1ad92a6f1f097d0b7c17" id="r_ac41c47ffe6fc1ad92a6f1f097d0b7c17"><td class="memItemLeft" align="right" valign="top">constexpr std::array&lt; std::uint8_t, <a class="el" href="staff_8h.html#a73e9c36f852bff4788170c5013c3e0c3">STAFF_ROLE_COUNT</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ac41c47ffe6fc1ad92a6f1f097d0b7c17">StaffModel::ROLE_LIMITS</a></td></tr>
 <tr class="separator:ac41c47ffe6fc1ad92a6f1f097d0b7c17"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af405a3e843ac666d3ba64a7153d4ec53" id="r_af405a3e843ac666d3ba64a7153d4ec53"><td class="memItemLeft" align="right" valign="top">constexpr std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#af405a3e843ac666d3ba64a7153d4ec53">StaffModel::MARKET_SIZE</a> = 70</td></tr>
@@ -245,6 +269,40 @@ Variables</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Enumeration Type Documentation</h2>
+<a id="aaf3b9bccf346227bd10192e418ddfe96" name="aaf3b9bccf346227bd10192e418ddfe96"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aaf3b9bccf346227bd10192e418ddfe96">&#9670;&#160;</a></span>CoachingArea</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">enum class <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a> : std::uint8_t</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">strong</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Areas of the training ground a coach can lead or specialise in (bit positions in <a class="el" href="structStaffMember.html#af84995d8026b41ff3a9c8d85ed9b0171">StaffMember::lead_areas</a> are persisted). </p>
+<table class="fieldtable">
+<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e" name="aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e"></a>Tactics&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96a5fdc392497df040d7becce28583ce58f" name="aaf3b9bccf346227bd10192e418ddfe96a5fdc392497df040d7becce28583ce58f"></a>Fitness&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96a8abd002ea36128383f3269de7e74039b" name="aaf3b9bccf346227bd10192e418ddfe96a8abd002ea36128383f3269de7e74039b"></a>Attacking&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96afb08a52d95d398c12b24d6c075d43051" name="aaf3b9bccf346227bd10192e418ddfe96afb08a52d95d398c12b24d6c075d43051"></a>Defending&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96a74c643bacfd4bda946ab07380bb088ce" name="aaf3b9bccf346227bd10192e418ddfe96a74c643bacfd4bda946ab07380bb088ce"></a>Goalkeeping&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96aea6ae742110e9f5b90f8c9e13e894a36" name="aaf3b9bccf346227bd10192e418ddfe96aea6ae742110e9f5b90f8c9e13e894a36"></a>SetPieces&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96a508d0751b4cf128f2e89e842e89c2d30" name="aaf3b9bccf346227bd10192e418ddfe96a508d0751b4cf128f2e89e842e89c2d30"></a>Youth&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d" name="aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d"></a>COUNT&#160;</td><td class="fielddoc"></td></tr>
+</table>
+
+</div>
+</div>
 <a id="aae09d0ac82ac02c9f14da22f734754fd" name="aae09d0ac82ac02c9f14da22f734754fd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aae09d0ac82ac02c9f14da22f734754fd">&#9670;&#160;</a></span>StaffAttribute</h2>
 
@@ -286,6 +344,8 @@ Variables</h2></td></tr>
 <tr><td class="fieldname"><a id="aae09d0ac82ac02c9f14da22f734754fda8d3df9cdae154164f8126d8cad2f9f19" name="aae09d0ac82ac02c9f14da22f734754fda8d3df9cdae154164f8126d8cad2f9f19"></a>JudgingAbility&#160;</td><td class="fielddoc"><p>Assessing current ability. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="aae09d0ac82ac02c9f14da22f734754fda08bce29da78951dfb41bf7d78918bd40" name="aae09d0ac82ac02c9f14da22f734754fda08bce29da78951dfb41bf7d78918bd40"></a>JudgingPotential&#160;</td><td class="fielddoc"><p>Assessing potential. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="aae09d0ac82ac02c9f14da22f734754fdaea6ae742110e9f5b90f8c9e13e894a36" name="aae09d0ac82ac02c9f14da22f734754fdaea6ae742110e9f5b90f8c9e13e894a36"></a>SetPieces&#160;</td><td class="fielddoc"><p>Rehearsing set pieces, attacking and defending. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="aae09d0ac82ac02c9f14da22f734754fda4905ac9d6a22bdfc1ae096094ce6248d" name="aae09d0ac82ac02c9f14da22f734754fda4905ac9d6a22bdfc1ae096094ce6248d"></a>COUNT&#160;</td><td class="fielddoc"></td></tr>
 </table>
@@ -331,6 +391,31 @@ Variables</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Variable Documentation</h2>
+<a id="ae4f0285afb97414dbba4ec7b6e7a8108" name="ae4f0285afb97414dbba4ec7b6e7a8108"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae4f0285afb97414dbba4ec7b6e7a8108">&#9670;&#160;</a></span>COACHING_AREA_COUNT</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::size_t COACHING_AREA_COUNT</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<b>Initial value:</b><div class="fragment"><div class="line">=</div>
+<div class="line">    <span class="keyword">static_cast&lt;</span>std::size_t<span class="keyword">&gt;</span>(std::to_underlying(<a class="code hl_enumvalue" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d">CoachingArea::COUNT</a>))</div>
+<div class="ttc" id="astaff_8h_html_aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d"><div class="ttname"><a href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d">CoachingArea::COUNT</a></div><div class="ttdeci">@ COUNT</div></div>
+</div><!-- fragment -->
+</div>
+</div>
 <a id="aacd5a86147aec1bf12e05eef71738bc3" name="aacd5a86147aec1bf12e05eef71738bc3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aacd5a86147aec1bf12e05eef71738bc3">&#9670;&#160;</a></span>STAFF_ATTRIBUTE_COUNT</h2>
 

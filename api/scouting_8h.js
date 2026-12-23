@@ -1,6 +1,7 @@
 var scouting_8h =
 [
     [ "ScoutProfile", "structScoutProfile.html", "structScoutProfile" ],
+    [ "ScoutBrief", "structScoutBrief.html", "structScoutBrief" ],
     [ "ScoutAssignment", "structScoutAssignment.html", "structScoutAssignment" ],
     [ "ScoutReport", "structScoutReport.html", "structScoutReport" ],
     [ "RecruitmentFocus", "structRecruitmentFocus.html", "structRecruitmentFocus" ],
@@ -23,7 +24,8 @@ var scouting_8h =
       [ "ScoutBusy", "scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4ca28f949f79afe3a2e78328457be4920e7", null ],
       [ "InvalidTarget", "scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4ca6f923f50457fdf3e12863922643f9a71", null ],
       [ "InvalidDuration", "scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4ca4cbc6205a6721191e257c9ed3f3cccec", null ],
-      [ "InsufficientFunds", "scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4ca09d9ff5c9cf461998dc29f4c90f2c60c", null ]
+      [ "InsufficientFunds", "scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4ca09d9ff5c9cf461998dc29f4c90f2c60c", null ],
+      [ "InvalidBrief", "scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4ca0b2c663226933ceafbc5d5955cb94e19", null ]
     ] ],
     [ "ScoutGrade", "scouting_8h.html#a958a12af689f56faf4a5e771f2c08c15", [
       [ "A", "scouting_8h.html#a958a12af689f56faf4a5e771f2c08c15a7fc56270e7a70fa81a5935b72eacbe29", null ],
@@ -40,16 +42,27 @@ var scouting_8h =
       [ "League", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8a1252bb2582abaece8d30e08e4a386bd2", null ],
       [ "Country", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8a59716c97497eb9694541f7c3d37b1a4d", null ],
       [ "FreeAgents", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8a52a68aacd66780c987818ad9b4b000e5", null ],
-      [ "Region", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8af447ac856e7e72435904956e3b15f433", null ]
+      [ "Region", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8af447ac856e7e72435904956e3b15f433", null ],
+      [ "Competition", "scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8a1bdedea8c6cb664d4dc2f80c4286dd2c", null ]
     ] ],
     [ "ShortlistFlag", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384", [
       [ "Listed", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a525c60bc5b6fc463f44f887863122fa4", null ],
       [ "Expiring", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384a5ed8e32f10a404fcc8598cd30a2d2063", null ],
       [ "Injured", "scouting_8h.html#aff3a7cab60ca5402167f6f06c843a384aa3d6f367c5127b11d0c795964fbbfa5a", null ]
     ] ],
+    [ "ShortlistStage", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304", [
+      [ "New", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304a03c2e7e41ffc181a4e84080b4710e81e", null ],
+      [ "Scouting", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304ae272faf7e793793edb61fd49a0c9430a", null ],
+      [ "Assessed", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304a2c051fa737a0d6c7274f4508448b7f8a", null ],
+      [ "Target", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304ac41a31890959544c6523af684561abe5", null ],
+      [ "Passed", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304aa0d0628f6b4e4d78d2ffef4d4d1c4b15", null ],
+      [ "COUNT", "scouting_8h.html#a84a49269520fdcf24b493913a93d5304a4905ac9d6a22bdfc1ae096094ce6248d", null ]
+    ] ],
     [ "scoutAssignErrorKey", "scouting_8h.html#a1297fa02bfcda36a165012fe9a996cf1", null ],
     [ "scoutGradeKey", "scouting_8h.html#afa56b31d83733b0d8493eef55a59aced", null ],
     [ "scoutTargetKindKey", "scouting_8h.html#abbcbedf94a65162dd4661e3ea37177d7", null ],
+    [ "shortlistStageKey", "scouting_8h.html#a608717a1e43087985435203a8df2f854", null ],
+    [ "ASSESSED_KNOWLEDGE", "scouting_8h.html#a8898efb54cc93935eb8c05f5d1fc5906", null ],
     [ "ATTRIBUTE_POPULATION_SD", "scouting_8h.html#ad8cff3b8e3dd5edb65c5dfde7bde1365", null ],
     [ "ATTRIBUTE_SD_FLOOR", "scouting_8h.html#abba2159a07dc1593a5b7a1b53377616f", null ],
     [ "ATTRIBUTE_SD_UNSEEN", "scouting_8h.html#a0ad1833e2bd095db88fd7fc046f7b4e4", null ],
@@ -83,5 +96,6 @@ var scouting_8h =
     [ "REPORT_KNOWLEDGE", "scouting_8h.html#aadc80680b4c5c35f70bcdd250f21d56c", null ],
     [ "SAME_COUNTRY_KNOWLEDGE", "scouting_8h.html#afb6a9b99bbda0a8ffebebd5c5db9dced", null ],
     [ "SAME_LEAGUE_KNOWLEDGE", "scouting_8h.html#a70f3eab9b2a1e03197d4513533342ccb", null ],
+    [ "SHORTLIST_STAGE_COUNT", "scouting_8h.html#a285984efab58a1f73f7d3f517187501c", null ],
     [ "UNLISTED_FEE_PREMIUM", "scouting_8h.html#ae3a9cf7adbacade1b0412a87f89d1ad0", null ]
 ];

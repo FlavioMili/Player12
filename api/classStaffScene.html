@@ -105,7 +105,7 @@ $(document).ready(function(){initNavTree('classStaffScene.html',''); initResizab
 </div><!--header-->
 <div class="contents">
 
-<p>Backroom staff: current coaches, medics and scouts with ratings and responsibilities, their impact on the squad, contract actions and a filterable staff market.  
+<p>Backroom staff: current coaches, medics and scouts with ratings and responsibilities, the coach in charge of each area, their impact on the squad, contract talks, approaches from other clubs and a filterable list of candidates: the staff market and the staff of other clubs.  
  <a href="classStaffScene.html#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="staff__scene_8h_source.html">staff_scene.h</a>&gt;</code></p>
@@ -122,6 +122,12 @@ Inheritance diagram for StaffScene:</div>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1ApproachRow.html">ApproachRow</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Another club's approach, pre-formatted.  <a href="structStaffScene_1_1ApproachRow.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1LeadChoice.html">LeadChoice</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One coaching area and who may lead it.  <a href="structStaffScene_1_1LeadChoice.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html">PendingAction</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A button press, executed once the tables are drawn.  <a href="structStaffScene_1_1PendingAction.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -211,6 +217,22 @@ Protected Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
+<tr class="memitem:a420a28324aeb52e436cf6ba37c948bb5" id="r_a420a28324aeb52e436cf6ba37c948bb5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a420a28324aeb52e436cf6ba37c948bb5">rebuildLeads</a> ()</td></tr>
+<tr class="separator:a420a28324aeb52e436cf6ba37c948bb5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0f8e5701c6175c6b056c7ade3191c940" id="r_a0f8e5701c6175c6b056c7ade3191c940"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a0f8e5701c6175c6b056c7ade3191c940">rebuildApproaches</a> ()</td></tr>
+<tr class="separator:a0f8e5701c6175c6b056c7ade3191c940"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9101cbcd168f864e09eadd84f5118550" id="r_a9101cbcd168f864e09eadd84f5118550"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a9101cbcd168f864e09eadd84f5118550">fillTerms</a> (<a class="el" href="structStaffScene_1_1StaffRow.html">StaffRow</a> &amp;row, const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member) const</td></tr>
+<tr class="separator:a9101cbcd168f864e09eadd84f5118550"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8fe0925adfddfdfb280493e0323395d3" id="r_a8fe0925adfddfdfb280493e0323395d3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a8fe0925adfddfdfb280493e0323395d3">selectRow</a> (const <a class="el" href="structStaffScene_1_1StaffRow.html">StaffRow</a> &amp;row)</td></tr>
+<tr class="separator:a8fe0925adfddfdfb280493e0323395d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a20a10d02ec3dc84930f493385576d602" id="r_a20a10d02ec3dc84930f493385576d602"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a20a10d02ec3dc84930f493385576d602">renderApproaches</a> ()</td></tr>
+<tr class="separator:a20a10d02ec3dc84930f493385576d602"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a34eee6d9a392debc501961d1baf068f3" id="r_a34eee6d9a392debc501961d1baf068f3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a34eee6d9a392debc501961d1baf068f3">renderLeads</a> (float width)</td></tr>
+<tr class="separator:a34eee6d9a392debc501961d1baf068f3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0dd3d26b395a6da49bb1a72dc87503f5" id="r_a0dd3d26b395a6da49bb1a72dc87503f5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a0dd3d26b395a6da49bb1a72dc87503f5">renderTalks</a> (const <a class="el" href="structStaffScene_1_1StaffRow.html">StaffRow</a> &amp;row, bool market)</td></tr>
+<tr class="separator:a0dd3d26b395a6da49bb1a72dc87503f5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac5c88cea6fb3d96342a5d0f5a3d67553" id="r_ac5c88cea6fb3d96342a5d0f5a3d67553"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#ac5c88cea6fb3d96342a5d0f5a3d67553">submitOffer</a> ()</td></tr>
+<tr class="separator:ac5c88cea6fb3d96342a5d0f5a3d67553"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2f5b00654525f4fa91966027f879b142" id="r_a2f5b00654525f4fa91966027f879b142"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a2f5b00654525f4fa91966027f879b142">renderStaff</a> (float width)</td></tr>
 <tr class="separator:a2f5b00654525f4fa91966027f879b142"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a87fb39763cbd7f387d21559d544dec02" id="r_a87fb39763cbd7f387d21559d544dec02"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a87fb39763cbd7f387d21559d544dec02">renderImpact</a> (float width) const</td></tr>
@@ -244,8 +266,18 @@ Private Attributes</h2></td></tr>
 <tr class="separator:ad9e505d8908044db27445f9a95a4c985"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abe66d4e20f7766744191dd24e99146ed" id="r_abe66d4e20f7766744191dd24e99146ed"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#abe66d4e20f7766744191dd24e99146ed">min_rating</a> = 0</td></tr>
 <tr class="separator:abe66d4e20f7766744191dd24e99146ed"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a4f43fc3e068da607b9fdae99fc887dc7" id="r_a4f43fc3e068da607b9fdae99fc887dc7"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a4f43fc3e068da607b9fdae99fc887dc7">hire_years</a> = 2</td></tr>
-<tr class="separator:a4f43fc3e068da607b9fdae99fc887dc7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae56caefe371da44d8fe48009d908ba03" id="r_ae56caefe371da44d8fe48009d908ba03"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#ae56caefe371da44d8fe48009d908ba03">market_source</a> = 0</td></tr>
+<tr class="separator:ae56caefe371da44d8fe48009d908ba03"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8c44a99d2207910c5239c2a24a912c54" id="r_a8c44a99d2207910c5239c2a24a912c54"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a8c44a99d2207910c5239c2a24a912c54">offer_years</a> = 2</td></tr>
+<tr class="separator:a8c44a99d2207910c5239c2a24a912c54"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1a520f35597af37950a54e9bedbe38a0" id="r_a1a520f35597af37950a54e9bedbe38a0"><td class="memItemLeft" align="right" valign="top">int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a1a520f35597af37950a54e9bedbe38a0">offer_wage</a> = 0</td></tr>
+<tr class="separator:a1a520f35597af37950a54e9bedbe38a0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a00afd6363377caf089e65390674ecfca" id="r_a00afd6363377caf089e65390674ecfca"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a00afd6363377caf089e65390674ecfca">talk_answer</a></td></tr>
+<tr class="separator:a00afd6363377caf089e65390674ecfca"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a09f879dbe4d1bf59315b87b92df814d3" id="r_a09f879dbe4d1bf59315b87b92df814d3"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structStaffScene_1_1LeadChoice.html">LeadChoice</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a09f879dbe4d1bf59315b87b92df814d3">lead_choices</a></td></tr>
+<tr class="separator:a09f879dbe4d1bf59315b87b92df814d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a76188701de6bfc55cd536e3b1a0c8fc0" id="r_a76188701de6bfc55cd536e3b1a0c8fc0"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structStaffScene_1_1ApproachRow.html">ApproachRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a76188701de6bfc55cd536e3b1a0c8fc0">approach_rows</a></td></tr>
+<tr class="separator:a76188701de6bfc55cd536e3b1a0c8fc0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afda10730e02f11a5fc70c8166178aeb4" id="r_afda10730e02f11a5fc70c8166178aeb4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#afda10730e02f11a5fc70c8166178aeb4">selected</a> = 0</td></tr>
 <tr class="separator:afda10730e02f11a5fc70c8166178aeb4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a11250ebacd7810c68d67dfcb2a2b3d49" id="r_a11250ebacd7810c68d67dfcb2a2b3d49"><td class="memItemLeft" align="right" valign="top"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html#a11250ebacd7810c68d67dfcb2a2b3d49">release_candidate</a> = 0</td></tr>
@@ -269,7 +301,7 @@ Additional Inherited Members</h2></td></tr>
 <tr class="separator:af5bdff54b79d3b097e7bdf4df2d5e4c9 inherit pro_attribs_classGUIScene"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Backroom staff: current coaches, medics and scouts with ratings and responsibilities, their impact on the squad, contract actions and a filterable staff market. </p>
+<div class="textblock"><p>Backroom staff: current coaches, medics and scouts with ratings and responsibilities, the coach in charge of each area, their impact on the squad, contract talks, approaches from other clubs and a filterable list of candidates: the staff market and the staff of other clubs. </p>
 </div><h2 class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="aec2c8c20a810de974a68eeffdc820e7b" name="aec2c8c20a810de974a68eeffdc820e7b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aec2c8c20a810de974a68eeffdc820e7b">&#9670;&#160;</a></span>StaffScene()</h2>
@@ -298,6 +330,42 @@ Additional Inherited Members</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Function Documentation</h2>
+<a id="a9101cbcd168f864e09eadd84f5118550" name="a9101cbcd168f864e09eadd84f5118550"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9101cbcd168f864e09eadd84f5118550">&#9670;&#160;</a></span>fillTerms()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::fillTerms </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structStaffScene_1_1StaffRow.html">StaffRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;&#160;</td>
+          <td class="paramname"><em>member</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="aed66eb1d661be9c20dc9d378660ca14b" name="aed66eb1d661be9c20dc9d378660ca14b"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aed66eb1d661be9c20dc9d378660ca14b">&#9670;&#160;</a></span>getID()</h2>
 
@@ -358,6 +426,56 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a0f8e5701c6175c6b056c7ade3191c940" name="a0f8e5701c6175c6b056c7ade3191c940"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0f8e5701c6175c6b056c7ade3191c940">&#9670;&#160;</a></span>rebuildApproaches()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::rebuildApproaches </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a420a28324aeb52e436cf6ba37c948bb5" name="a420a28324aeb52e436cf6ba37c948bb5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a420a28324aeb52e436cf6ba37c948bb5">&#9670;&#160;</a></span>rebuildLeads()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::rebuildLeads </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="af735a3eb2b5d6be0dfb65bbab7d4a554" name="af735a3eb2b5d6be0dfb65bbab7d4a554"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af735a3eb2b5d6be0dfb65bbab7d4a554">&#9670;&#160;</a></span>rebuildMarket()</h2>
 
@@ -409,6 +527,31 @@ Additional Inherited Members</h2></td></tr>
 <p>Rebuilds cached view models from the game state. </p>
 
 <p>Reimplemented from <a class="el" href="classManagementScene.html#af886eddb1a9a30d31d59a1b7dd4818ec">ManagementScene</a>.</p>
+
+</div>
+</div>
+<a id="a20a10d02ec3dc84930f493385576d602" name="a20a10d02ec3dc84930f493385576d602"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a20a10d02ec3dc84930f493385576d602">&#9670;&#160;</a></span>renderApproaches()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::renderApproaches </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -571,6 +714,32 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a34eee6d9a392debc501961d1baf068f3" name="a34eee6d9a392debc501961d1baf068f3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a34eee6d9a392debc501961d1baf068f3">&#9670;&#160;</a></span>renderLeads()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::renderLeads </td>
+          <td>(</td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>width</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a0163ab1b3269842d3158cff1ce7f189e" name="a0163ab1b3269842d3158cff1ce7f189e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0163ab1b3269842d3158cff1ce7f189e">&#9670;&#160;</a></span>renderMarket()</h2>
 
@@ -647,6 +816,69 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a0dd3d26b395a6da49bb1a72dc87503f5" name="a0dd3d26b395a6da49bb1a72dc87503f5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0dd3d26b395a6da49bb1a72dc87503f5">&#9670;&#160;</a></span>renderTalks()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::renderTalks </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structStaffScene_1_1StaffRow.html">StaffRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>market</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Wage and length fields, the offer button and his last answer. </p>
+
+</div>
+</div>
+<a id="a8fe0925adfddfdfb280493e0323395d3" name="a8fe0925adfddfdfb280493e0323395d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8fe0925adfddfdfb280493e0323395d3">&#9670;&#160;</a></span>selectRow()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::selectRow </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structStaffScene_1_1StaffRow.html">StaffRow</a> &amp;&#160;</td>
+          <td class="paramname"><em>row</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="abb9f40954520160886130b2ebd28fd67" name="abb9f40954520160886130b2ebd28fd67"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abb9f40954520160886130b2ebd28fd67">&#9670;&#160;</a></span>showResult()</h2>
 
@@ -672,6 +904,31 @@ Additional Inherited Members</h2></td></tr>
           <td></td>
           <td>)</td>
           <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ac5c88cea6fb3d96342a5d0f5a3d67553" name="ac5c88cea6fb3d96342a5d0f5a3d67553"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac5c88cea6fb3d96342a5d0f5a3d67553">&#9670;&#160;</a></span>submitOffer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffScene::submitOffer </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
         </tr>
       </table>
   </td>
@@ -743,6 +1000,28 @@ Additional Inherited Members</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Data Documentation</h2>
+<a id="a76188701de6bfc55cd536e3b1a0c8fc0" name="a76188701de6bfc55cd536e3b1a0c8fc0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a76188701de6bfc55cd536e3b1a0c8fc0">&#9670;&#160;</a></span>approach_rows</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="structStaffScene_1_1ApproachRow.html">ApproachRow</a>&gt; StaffScene::approach_rows</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="afa248908e194ebd45647dec97d1e2ffe" name="afa248908e194ebd45647dec97d1e2ffe"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afa248908e194ebd45647dec97d1e2ffe">&#9670;&#160;</a></span>effects</h2>
 
@@ -765,8 +1044,8 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
-<a id="a4f43fc3e068da607b9fdae99fc887dc7" name="a4f43fc3e068da607b9fdae99fc887dc7"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a4f43fc3e068da607b9fdae99fc887dc7">&#9670;&#160;</a></span>hire_years</h2>
+<a id="a09f879dbe4d1bf59315b87b92df814d3" name="a09f879dbe4d1bf59315b87b92df814d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a09f879dbe4d1bf59315b87b92df814d3">&#9670;&#160;</a></span>lead_choices</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -775,7 +1054,7 @@ Additional Inherited Members</h2></td></tr>
   <td class="mlabels-left">
       <table class="memname">
         <tr>
-          <td class="memname">int StaffScene::hire_years = 2</td>
+          <td class="memname">std::vector&lt;<a class="el" href="structStaffScene_1_1LeadChoice.html">LeadChoice</a>&gt; StaffScene::lead_choices</td>
         </tr>
       </table>
   </td>
@@ -809,6 +1088,29 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="ae56caefe371da44d8fe48009d908ba03" name="ae56caefe371da44d8fe48009d908ba03"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae56caefe371da44d8fe48009d908ba03">&#9670;&#160;</a></span>market_source</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int StaffScene::market_source = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>0: available, 1: at other clubs. </p>
+
+</div>
+</div>
 <a id="abe66d4e20f7766744191dd24e99146ed" name="abe66d4e20f7766744191dd24e99146ed"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#abe66d4e20f7766744191dd24e99146ed">&#9670;&#160;</a></span>min_rating</h2>
 
@@ -820,6 +1122,50 @@ Additional Inherited Members</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">int StaffScene::min_rating = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a1a520f35597af37950a54e9bedbe38a0" name="a1a520f35597af37950a54e9bedbe38a0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1a520f35597af37950a54e9bedbe38a0">&#9670;&#160;</a></span>offer_wage</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int64_t StaffScene::offer_wage = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8c44a99d2207910c5239c2a24a912c54" name="a8c44a99d2207910c5239c2a24a912c54"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c44a99d2207910c5239c2a24a912c54">&#9670;&#160;</a></span>offer_years</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int StaffScene::offer_years = 2</td>
         </tr>
       </table>
   </td>
@@ -1006,6 +1352,29 @@ Additional Inherited Members</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a00afd6363377caf089e65390674ecfca" name="a00afd6363377caf089e65390674ecfca"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a00afd6363377caf089e65390674ecfca">&#9670;&#160;</a></span>talk_answer</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string StaffScene::talk_answer</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Reply to the last offer to the open row. </p>
 
 </div>
 </div>

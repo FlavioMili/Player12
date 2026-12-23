@@ -13,7 +13,7 @@ var searchData=
   ['jockey_5fcontain_5fmetres_10',['JOCKEY_CONTAIN_METRES',['../structMatchTuning_1_1Control.html#adcd92042d3514b0dddbb0dc74aa0bc29',1,'MatchTuning::Control']]],
   ['jockey_5fspeed_5fshare_11',['JOCKEY_SPEED_SHARE',['../structMatchTuning_1_1Control.html#aa251fdd1e16f246d361e3d7f6d51b7c7',1,'MatchTuning::Control']]],
   ['jockey_5ftake_5fon_5fpenalty_12',['JOCKEY_TAKE_ON_PENALTY',['../structMatchTuning_1_1Control.html#afee063ec9a037a5b150db55ef9e3dc22',1,'MatchTuning::Control']]],
-  ['jog_13',['jog',['../structPlayerRig_1_1GaitBands.html#af597ac997fecf21f335f2e93c6b34474',1,'PlayerRig::GaitBands::jog'],['../structSpeedBandTops.html#a234969f8de0cc4c7026f22717be01d61',1,'SpeedBandTops::jog'],['../structMatchRender3DTuning_1_1Gait.html#a31e9722cf467c12e37f19ea758c2b1ff',1,'MatchRender3DTuning::Gait::JOG']]],
+  ['jog_13',['jog',['../structMatchRender3DTuning_1_1Gait.html#a31e9722cf467c12e37f19ea758c2b1ff',1,'MatchRender3DTuning::Gait::JOG'],['../structPlayerRig_1_1GaitBands.html#af597ac997fecf21f335f2e93c6b34474',1,'PlayerRig::GaitBands::jog'],['../structSpeedBandTops.html#a234969f8de0cc4c7026f22717be01d61',1,'SpeedBandTops::jog']]],
   ['jog_5frun_5fcritical_5fshare_14',['JOG_RUN_CRITICAL_SHARE',['../match__engine_8h.html#a74d48cee81fd8ff1d50e3846c8a99dd3',1,'match_engine.h']]],
   ['jog_5fspeed_15',['JOG_SPEED',['../structMatchTuning_1_1Load.html#a8c0b5a44ddd8d6dfd6ede26b77b265d0',1,'MatchTuning::Load']]],
   ['jog_5fspeed_5fshare_16',['JOG_SPEED_SHARE',['../structMatchTuning_1_1Control.html#a7ff57845fd710fc4164174e604db9b7a',1,'MatchTuning::Control']]],

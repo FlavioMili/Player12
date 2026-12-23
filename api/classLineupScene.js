@@ -2,7 +2,8 @@ var classLineupScene =
 [
     [ "Unavailability", "classLineupScene.html#a6a91317aee8a382171e4dcd7f36bdfa4", [
       [ "INJURED", "classLineupScene.html#a6a91317aee8a382171e4dcd7f36bdfa4a1dc91ead2a9ffbac6963fed5cdd65e44", null ],
-      [ "SUSPENDED", "classLineupScene.html#a6a91317aee8a382171e4dcd7f36bdfa4a0cb707127aebaa0023eb38363993843a", null ]
+      [ "SUSPENDED", "classLineupScene.html#a6a91317aee8a382171e4dcd7f36bdfa4a0cb707127aebaa0023eb38363993843a", null ],
+      [ "UNREGISTERED", "classLineupScene.html#a6a91317aee8a382171e4dcd7f36bdfa4ac65b6b5a311f669f99365e0b45ca6907", null ]
     ] ],
     [ "LineupScene", "classLineupScene.html#a3059349b24961731aad77834cb92f9ab", null ],
     [ "LineupScene", "classLineupScene.html#a36a3456ebf11b3c8f57dc0654e019e37", null ],
@@ -21,6 +22,7 @@ var classLineupScene =
     [ "selectedBenchPlayer", "classLineupScene.html#a244d98711358616cf2b0d7d89ea7eaa3", null ],
     [ "selectedOutsider", "classLineupScene.html#af78f8201c2eddce0e593ce21b52ed5b0", null ],
     [ "selectedPitchPlayer", "classLineupScene.html#afa3002b49c888b8b4a39760323bbc172", null ],
+    [ "unavailabilityKey", "classLineupScene.html#ae784750ce2ac1aaac0e439e284688b32", null ],
     [ "unavailableStarters", "classLineupScene.html#afda49272e4a09d37c7fa166c54b85586", null ],
     [ "update", "classLineupScene.html#a3a3999dba0b62e91ba7daf02dd9b22bd", null ],
     [ "GameFlowTest_GUIFlowLifecycle_Test", "classLineupScene.html#af70851c82f5c5d3e1b6b40e55b6d8532", null ],

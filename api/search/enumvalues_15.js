@@ -8,5 +8,6 @@ var searchData=
   ['vertical_5fturn_5fangle_5',['vertical_turn_angle',['../match__first__touch__knobs_8h.html#a1cbcef95209a1d93d71493b72d7d421ca1e8d3c04ef733984979000f792dbd9e4',1,'VERTICAL_TURN_ANGLE:&#160;match_first_touch_knobs.h'],['../match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441a1e8d3c04ef733984979000f792dbd9e4',1,'VERTICAL_TURN_ANGLE:&#160;match_strike_knobs.h']]],
   ['vicecaptain_6',['ViceCaptain',['../lineup_8h.html#a291a2e4766aa959684b2153d628f6471aaba39cc702d0ce7b462a42e720f72a22',1,'lineup.h']]],
   ['vision_7',['VISION',['../match__derived__stats_8h.html#ae42178eb08665e5044f49811374c7086a7e0587ea8ffdd03a191500efa700d619',1,'match_derived_stats.h']]],
-  ['voided_8',['Voided',['../interactions_8h.html#a1820199837e5b2c023bfa2d89bc9135eafbd8a56b7556bf3a2fd8c1905a5c0f9c',1,'interactions.h']]]
+  ['void_8',['Void',['../board__requests_8h.html#a2401cba14305c23698b024fc8645d827a81ceb48a978444906d80119200aa358d',1,'board_requests.h']]],
+  ['voided_9',['Voided',['../interactions_8h.html#a1820199837e5b2c023bfa2d89bc9135eafbd8a56b7556bf3a2fd8c1905a5c0f9c',1,'interactions.h']]]
 ];

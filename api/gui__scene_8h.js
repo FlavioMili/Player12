@@ -40,6 +40,8 @@ var gui__scene_8h =
       [ "NEWS", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942faff4e2dc4962dc25a1512353299992c8d", null ],
       [ "TIMELINE", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942fa7970cd1c3f3d736ce0164035d30be1e8", null ],
       [ "MATCH_SANDBOX", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942fae1a795e7781bd83728395e328ee9d304", null ],
-      [ "WORLD_EDITOR", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942fa7c306f93d9577aa470414637d3372cd9", null ]
+      [ "WORLD_EDITOR", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942fa7c306f93d9577aa470414637d3372cd9", null ],
+      [ "BOARD_REQUESTS", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942fa8c91425b978288461267553e2dea4a13", null ],
+      [ "REGISTRATION", "gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942fa6e276bad0eec495e271a9b1bfdb7e46e", null ]
     ] ]
 ];

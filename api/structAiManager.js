@@ -5,6 +5,7 @@ var structAiManager =
     [ "age", "structAiManager.html#a714d4130fae8bc90a34ec50c9b0d063d", null ],
     [ "appointed", "structAiManager.html#ac815abf264fb494e3ed0e86804ddbec9", null ],
     [ "confidence", "structAiManager.html#ab9b6a8759f90a4c8c0c5c153a141debc", null ],
+    [ "contract", "structAiManager.html#a5c484ab27164c701c6b1e65b9bf8b297", null ],
     [ "first_name", "structAiManager.html#a0eb7f4772b35b3e3a7a037b2b88cc11d", null ],
     [ "form", "structAiManager.html#a67174254202ed94c961bebe1bd708539", null ],
     [ "id", "structAiManager.html#ac94c1f90bbb573195d424e9a13fbabbd", null ],

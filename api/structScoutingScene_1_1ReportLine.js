@@ -8,5 +8,6 @@ var structScoutingScene_1_1ReportLine =
     [ "player_name", "structScoutingScene_1_1ReportLine.html#a6151514434ba908c9764842e966484b1", null ],
     [ "potential_text", "structScoutingScene_1_1ReportLine.html#a1762d0bd88a5f832e109e5fe4f1ca846", null ],
     [ "report", "structScoutingScene_1_1ReportLine.html#a3b353a1252f3e2d309d6089ad0a78b97", null ],
-    [ "shortlisted", "structScoutingScene_1_1ReportLine.html#a51cb0ea80ec51be47aed60e5fc8e8f3b", null ]
+    [ "shortlisted", "structScoutingScene_1_1ReportLine.html#a51cb0ea80ec51be47aed60e5fc8e8f3b", null ],
+    [ "traits_text", "structScoutingScene_1_1ReportLine.html#ad47822382087ae72238a456e1e5d36e6", null ]
 ];

@@ -759,7 +759,7 @@ var classMatchEngine =
     [ "restartsByServe", "classMatchEngine.html#a7cb6a2f0e293106a29f102348235c8b9", null ],
     [ "restartSpot", "classMatchEngine.html#ad1b2b7994d4b1b6871dfebe5ef04fcef", null ],
     [ "restartTaker", "classMatchEngine.html#a56ae3f3ad05b4794fbf216da11e23935", null ],
-    [ "roleProfileOf", "classMatchEngine.html#ade8af78674181ac4ad000bd3079766b4", null ],
+    [ "roleProfileOf", "classMatchEngine.html#aba96e89e73ad7be7c8c6a90a844501dd", null ],
     [ "routeViaTunnel", "classMatchEngine.html#a9413683600c8ccae465b201ce078f31b", null ],
     [ "runAiSubstitutions", "classMatchEngine.html#a987ccd1b46454da814e21135078b0c24", null ],
     [ "runAiSubstitutionsFor", "classMatchEngine.html#af5e5740db3124c7554933c3f82898f1d", null ],

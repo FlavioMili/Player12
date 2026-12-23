@@ -102,10 +102,12 @@ $(document).ready(function(){initNavTree('staff_8cpp.html',''); initResizable();
 <div class="textblock"><code>#include &quot;<a class="el" href="staff_8h_source.html">model/staff.h</a>&quot;</code><br />
 <code>#include &lt;algorithm&gt;</code><br />
 <code>#include &lt;cmath&gt;</code><br />
+<code>#include &lt;optional&gt;</code><br />
 <code>#include &lt;utility&gt;</code><br />
 <code>#include &quot;<a class="el" href="gamedata_8h_source.html">database/gamedata.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="global_8h_source.html">global/global.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="club__economy_8h_source.html">model/club_economy.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="staff__careers_8h_source.html">model/staff_careers.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="team_8h_source.html">model/team.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="world__generation_8h_source.html">model/world_generation.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="world__rng_8h_source.html">model/world_rng.h</a>&quot;</code><br />
@@ -125,6 +127,10 @@ Functions</h2></td></tr>
 <tr class="separator:a5c0a98a7db1294f19799a9341bfc4c36"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad1086524d6a93064422673451005d63c" id="r_ad1086524d6a93064422673451005d63c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structStaffEffects.html">StaffEffects</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ad1086524d6a93064422673451005d63c">StaffModel::computeEffects</a> (std::span&lt; const <a class="el" href="structStaffMember.html">StaffMember</a> *const &gt; staff)</td></tr>
 <tr class="separator:ad1086524d6a93064422673451005d63c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae1fdb538a885a380f3c4e12bd5f54f92" id="r_ae1fdb538a885a380f3c4e12bd5f54f92"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ae1fdb538a885a380f3c4e12bd5f54f92">StaffModel::typicalLevel</a> (std::uint8_t reputation)</td></tr>
+<tr class="separator:ae1fdb538a885a380f3c4e12bd5f54f92"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a557da4b6fe456ba4813e10906f6153b1" id="r_a557da4b6fe456ba4813e10906f6153b1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a557da4b6fe456ba4813e10906f6153b1">StaffModel::completeProfiles</a> (<a class="el" href="classGameData.html">GameData</a> &amp;gamedata)</td></tr>
+<tr class="separator:a557da4b6fe456ba4813e10906f6153b1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0cbfa0410344029e3972e7972b3d7aad" id="r_a0cbfa0410344029e3972e7972b3d7aad"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a0cbfa0410344029e3972e7972b3d7aad">StaffModel::marketWage</a> (const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member)</td></tr>
 <tr class="separator:a0cbfa0410344029e3972e7972b3d7aad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a232e53bcbeb93420617cd1d5a65baaa9" id="r_a232e53bcbeb93420617cd1d5a65baaa9"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a232e53bcbeb93420617cd1d5a65baaa9">StaffModel::renewalWage</a> (const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member)</td></tr>

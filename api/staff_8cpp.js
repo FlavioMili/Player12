@@ -1,6 +1,7 @@
 var staff_8cpp =
 [
     [ "attributeKey", "staff_8cpp.html#a5b5a3b1bdb4d2cb1a7fd8a54849b7ce1", null ],
+    [ "completeProfiles", "staff_8cpp.html#a557da4b6fe456ba4813e10906f6153b1", null ],
     [ "computeEffects", "staff_8cpp.html#ad1086524d6a93064422673451005d63c", null ],
     [ "generateClubStaff", "staff_8cpp.html#af4a90be22bf771508ea9d35f17b9a491", null ],
     [ "generateWorld", "staff_8cpp.html#a7c99b3dfafa6bd745e82c49ffcf36842", null ],
@@ -14,5 +15,6 @@ var staff_8cpp =
     [ "roleDescriptionKey", "staff_8cpp.html#aa614836fc88a964f4d6dd0052ccebc00", null ],
     [ "roleKey", "staff_8cpp.html#a166c536d51d9e30aff063547c22f97a7", null ],
     [ "seasonEnd", "staff_8cpp.html#aa64585ea56177491d04cbf63b3316dbc", null ],
-    [ "severance", "staff_8cpp.html#a1b06f4c27dac0f6c6aef1c5cc279ff7e", null ]
+    [ "severance", "staff_8cpp.html#a1b06f4c27dac0f6c6aef1c5cc279ff7e", null ],
+    [ "typicalLevel", "staff_8cpp.html#ae1fdb538a885a380f3c4e12bd5f54f92", null ]
 ];

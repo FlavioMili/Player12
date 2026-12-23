@@ -139,6 +139,10 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a8a71644c7fcce3619f79e9ad608610b2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7bbbfd2cd39a890130cd8b761abba81c" id="r_a7bbbfd2cd39a890130cd8b761abba81c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#a7bbbfd2cd39a890130cd8b761abba81c">invalidate</a> ()</td></tr>
 <tr class="separator:a7bbbfd2cd39a890130cd8b761abba81c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8106b10e2486cb9008609693f2043b73" id="r_a8106b10e2486cb9008609693f2043b73"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#a8106b10e2486cb9008609693f2043b73">getApproaches</a> () const</td></tr>
+<tr class="separator:a8106b10e2486cb9008609693f2043b73"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae563255815035cfecdbea58dbadc20fa" id="r_ae563255815035cfecdbea58dbadc20fa"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#ae563255815035cfecdbea58dbadc20fa">mutableApproaches</a> ()</td></tr>
+<tr class="separator:ae563255815035cfecdbea58dbadc20fa"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6e6344b7843f6a608b77dda5c7dbf002" id="r_a6e6344b7843f6a608b77dda5c7dbf002"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#a6e6344b7843f6a608b77dda5c7dbf002">restore</a> (std::vector&lt; <a class="el" href="structStaffMember.html">StaffMember</a> &gt; loaded)</td></tr>
 <tr class="separator:a6e6344b7843f6a608b77dda5c7dbf002"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
@@ -151,6 +155,8 @@ Private Member Functions</h2></td></tr>
 Private Attributes</h2></td></tr>
 <tr class="memitem:ada036275dfc984ef35eba2f4f339efdd" id="r_ada036275dfc984ef35eba2f4f339efdd"><td class="memItemLeft" align="right" valign="top">std::unordered_map&lt; <a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>, <a class="el" href="structStaffMember.html">StaffMember</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#ada036275dfc984ef35eba2f4f339efdd">members</a></td></tr>
 <tr class="separator:ada036275dfc984ef35eba2f4f339efdd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab17977221fe4e985d8d2cd93c7f76bbf" id="r_ab17977221fe4e985d8d2cd93c7f76bbf"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#ab17977221fe4e985d8d2cd93c7f76bbf">approaches</a></td></tr>
+<tr class="separator:ab17977221fe4e985d8d2cd93c7f76bbf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2407e886faab5a86485398264c689e23" id="r_a2407e886faab5a86485398264c689e23"><td class="memItemLeft" align="right" valign="top">std::mutex&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#a2407e886faab5a86485398264c689e23">cache_mutex</a></td></tr>
 <tr class="separator:a2407e886faab5a86485398264c689e23"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2156bb3eba01c8c5569da84a802773f4" id="r_a2156bb3eba01c8c5569da84a802773f4"><td class="memItemLeft" align="right" valign="top">std::unordered_map&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>, <a class="el" href="structStaffEffects.html">StaffEffects</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffRoster.html#a2156bb3eba01c8c5569da84a802773f4">effects_cache</a></td></tr>
@@ -350,6 +356,32 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a8106b10e2486cb9008609693f2043b73" name="a8106b10e2486cb9008609693f2043b73"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8106b10e2486cb9008609693f2043b73">&#9670;&#160;</a></span>getApproaches()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">const std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt; &amp; StaffRoster::getApproaches </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Other clubs' pending approaches for the managed club's staff. </p>
+
+</div>
+</div>
 <a id="a7bbbfd2cd39a890130cd8b761abba81c" name="a7bbbfd2cd39a890130cd8b761abba81c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7bbbfd2cd39a890130cd8b761abba81c">&#9670;&#160;</a></span>invalidate()</h2>
 
@@ -391,6 +423,31 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Unattached staff, best first. </p>
+
+</div>
+</div>
+<a id="ae563255815035cfecdbea58dbadc20fa" name="ae563255815035cfecdbea58dbadc20fa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae563255815035cfecdbea58dbadc20fa">&#9670;&#160;</a></span>mutableApproaches()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt; &amp; StaffRoster::mutableApproaches </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -540,6 +597,28 @@ Private Attributes</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Data Documentation</h2>
+<a id="ab17977221fe4e985d8d2cd93c7f76bbf" name="ab17977221fe4e985d8d2cd93c7f76bbf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab17977221fe4e985d8d2cd93c7f76bbf">&#9670;&#160;</a></span>approaches</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="structStaffApproach.html">StaffApproach</a>&gt; StaffRoster::approaches</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a2407e886faab5a86485398264c689e23" name="a2407e886faab5a86485398264c689e23"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a2407e886faab5a86485398264c689e23">&#9670;&#160;</a></span>cache_mutex</h2>
 

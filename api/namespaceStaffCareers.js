@@ -1,0 +1,36 @@
+var namespaceStaffCareers =
+[
+    [ "Demand", "structStaffCareers_1_1Demand.html", "structStaffCareers_1_1Demand" ],
+    [ "TalkReply", "namespaceStaffCareers.html#a280fa9956676b384c9d550472f62e3b4", [
+      [ "Accepted", "namespaceStaffCareers.html#a280fa9956676b384c9d550472f62e3b4a382ab522931673c11e398ead1b7b1678", null ],
+      [ "Countered", "namespaceStaffCareers.html#a280fa9956676b384c9d550472f62e3b4aa7759c353efda5cc2ce6baa4f3ab848f", null ],
+      [ "EndedTalks", "namespaceStaffCareers.html#a280fa9956676b384c9d550472f62e3b4af09bff292bc2183535a5daa5b30bdd61", null ]
+    ] ],
+    [ "acceptApproach", "namespaceStaffCareers.html#a60fc797754067a423f190d2074bfa1e5", null ],
+    [ "areaKey", "namespaceStaffCareers.html#a34e4ca44e4c93c3326605013fbf7c475", null ],
+    [ "areaQuality", "namespaceStaffCareers.html#aa8a55a301cca274ee2b0e789fc6a2798", null ],
+    [ "attributeOf", "namespaceStaffCareers.html#a72e7f65d67b023eb4955fbeaf81f1325", null ],
+    [ "canLead", "namespaceStaffCareers.html#a22d991372577d05ed8389118242449fb", null ],
+    [ "demandFor", "namespaceStaffCareers.html#aa03a811490be4fecc7d035a7b9ea13f7", null ],
+    [ "dismiss", "namespaceStaffCareers.html#a7e4b62da5f347f55159411585c873df7", null ],
+    [ "dutyHolder", "namespaceStaffCareers.html#afea5ba5e3ada70c10ecf74f4d56a781a", null ],
+    [ "dutySkill", "namespaceStaffCareers.html#aaad66242491da4fef30213c4bb30ea1a", null ],
+    [ "isCoach", "namespaceStaffCareers.html#a130e0b002e6e01c2c9122e6275ed4c59", null ],
+    [ "leadOf", "namespaceStaffCareers.html#a49a40eb8c335d4d4a1800a7b0cab93fa", null ],
+    [ "leadQuality", "namespaceStaffCareers.html#a0307f4c91086e51b6266298fd96fd401", null ],
+    [ "matchApproach", "namespaceStaffCareers.html#a2f17dc7173ffcdbbebe7ad0a30ab4fbf", null ],
+    [ "moveTo", "namespaceStaffCareers.html#ad32a0072f5f3a12d76e2b7dd86baff67", null ],
+    [ "naturalRole", "namespaceStaffCareers.html#a7b853fcaf12078e8df889d641332ba85", null ],
+    [ "onDayAdvanced", "namespaceStaffCareers.html#a5383e2941af0374aada56261c5fdd930", null ],
+    [ "propose", "namespaceStaffCareers.html#a346bafd7f02bbf111ea38037c10cbc79", null ],
+    [ "setDutyHolder", "namespaceStaffCareers.html#abfa4cfd23cd18fe6d249e233ec191b6b", null ],
+    [ "setLead", "namespaceStaffCareers.html#a03ca5dcefd6999941ca053dd845584e4", null ],
+    [ "speciality", "namespaceStaffCareers.html#af0be8adb24aedc5930906c4165a68085", null ],
+    [ "APPROACH_DAYS", "namespaceStaffCareers.html#a3951cd58ba63bcf015aca19b18bfb5a5", null ],
+    [ "COMFORTABLE_AREAS", "namespaceStaffCareers.html#a93f1089164b0e9970e645c9e8e3d319f", null ],
+    [ "MAX_CONTRACT_YEARS", "namespaceStaffCareers.html#a19007c78f66808d1ede03946418d699a", null ],
+    [ "MAX_TALK_ROUNDS", "namespaceStaffCareers.html#a5a4f333bb068b6b8eb9d38abed859dbb", null ],
+    [ "OVERLOAD_PENALTY", "namespaceStaffCareers.html#a001133f849b4a9dbadd855cf497bd856", null ],
+    [ "SPECIALITY_BONUS", "namespaceStaffCareers.html#a6156789db8e11af85ede0be988d9c3b2", null ],
+    [ "TALKS_COOLDOWN_DAYS", "namespaceStaffCareers.html#a52fa320a848dcb409d9e3ad04ea636af", null ]
+];

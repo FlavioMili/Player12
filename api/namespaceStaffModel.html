@@ -111,6 +111,10 @@ Functions</h2></td></tr>
 <tr class="separator:a5c0a98a7db1294f19799a9341bfc4c36"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad1086524d6a93064422673451005d63c" id="r_ad1086524d6a93064422673451005d63c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structStaffEffects.html">StaffEffects</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ad1086524d6a93064422673451005d63c">computeEffects</a> (std::span&lt; const <a class="el" href="structStaffMember.html">StaffMember</a> *const &gt; staff)</td></tr>
 <tr class="separator:ad1086524d6a93064422673451005d63c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae1fdb538a885a380f3c4e12bd5f54f92" id="r_ae1fdb538a885a380f3c4e12bd5f54f92"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#ae1fdb538a885a380f3c4e12bd5f54f92">typicalLevel</a> (std::uint8_t reputation)</td></tr>
+<tr class="separator:ae1fdb538a885a380f3c4e12bd5f54f92"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a557da4b6fe456ba4813e10906f6153b1" id="r_a557da4b6fe456ba4813e10906f6153b1"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a557da4b6fe456ba4813e10906f6153b1">completeProfiles</a> (<a class="el" href="classGameData.html">GameData</a> &amp;gamedata)</td></tr>
+<tr class="separator:a557da4b6fe456ba4813e10906f6153b1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0cbfa0410344029e3972e7972b3d7aad" id="r_a0cbfa0410344029e3972e7972b3d7aad"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a0cbfa0410344029e3972e7972b3d7aad">marketWage</a> (const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member)</td></tr>
 <tr class="separator:a0cbfa0410344029e3972e7972b3d7aad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a232e53bcbeb93420617cd1d5a65baaa9" id="r_a232e53bcbeb93420617cd1d5a65baaa9"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceStaffModel.html#a232e53bcbeb93420617cd1d5a65baaa9">renewalWage</a> (const <a class="el" href="structStaffMember.html">StaffMember</a> &amp;member)</td></tr>
@@ -163,6 +167,25 @@ Variables</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a557da4b6fe456ba4813e10906f6153b1" name="a557da4b6fe456ba4813e10906f6153b1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a557da4b6fe456ba4813e10906f6153b1">&#9670;&#160;</a></span>completeProfiles()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffModel::completeProfiles </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classGameData.html">GameData</a> &amp;&#160;</td>
+          <td class="paramname"><em>gamedata</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Gives members without one a set-piece rating (new members and saves from before it existed). Drawn per member id, so the order never matters. </p>
 
 </div>
 </div>
@@ -476,6 +499,25 @@ Variables</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Compensation for terminating a contract (up to a year's wages). </p>
+
+</div>
+</div>
+<a id="ae1fdb538a885a380f3c4e12bd5f54f92" name="ae1fdb538a885a380f3c4e12bd5f54f92"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae1fdb538a885a380f3c4e12bd5f54f92">&#9670;&#160;</a></span>typicalLevel()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">float StaffModel::typicalLevel </td>
+          <td>(</td>
+          <td class="paramtype">std::uint8_t&#160;</td>
+          <td class="paramname"><em>reputation</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Quality level (1-100) typical of the staff of a club. </p>
 
 </div>
 </div>

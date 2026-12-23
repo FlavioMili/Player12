@@ -13,6 +13,8 @@ var structTrainingScene_1_1PlayerRow =
     [ "ratio_text", "structTrainingScene_1_1PlayerRow.html#a2ce869d720110929497f7d91b7706061", null ],
     [ "risk", "structTrainingScene_1_1PlayerRow.html#a1f11edd05286f395fe13f905b14643e5", null ],
     [ "role", "structTrainingScene_1_1PlayerRow.html#affc3de9d9422f0054cabdcedd2dc7cb4", null ],
+    [ "teaching", "structTrainingScene_1_1PlayerRow.html#a812329f749e765e8414ca7c46fb3cef9", null ],
+    [ "teaching_help", "structTrainingScene_1_1PlayerRow.html#a928cc3d626862d139dae09aa6c5d65d8", null ],
     [ "trend", "structTrainingScene_1_1PlayerRow.html#a190871ceef6209900b94dbc4987c6eaa", null ],
     [ "veteran", "structTrainingScene_1_1PlayerRow.html#abccec9c65b950a819cbd01386051947c", null ]
 ];

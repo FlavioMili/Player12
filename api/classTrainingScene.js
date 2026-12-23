@@ -25,6 +25,7 @@ var classTrainingScene =
     [ "has_plan", "classTrainingScene.html#a89633424c6691b8f04202a1148dc0a7c", null ],
     [ "plan", "classTrainingScene.html#a5ba0413d258b892ba6a1033f13fb2440", null ],
     [ "rows", "classTrainingScene.html#ac72a35d98d39b859824b2a9d3828f591", null ],
+    [ "skill_dialog", "classTrainingScene.html#a41a4ba29f3b98c50d6e0e26053ad2da4", null ],
     [ "sort_ascending", "classTrainingScene.html#a17ee2e79d5762f7d3457faadf0e9a3c1", null ],
     [ "sort_column", "classTrainingScene.html#ac9bc7cef0a3d9d3272d12309b5ff2e42", null ],
     [ "week", "classTrainingScene.html#a9a2888f309d6187e765678047894ae24", null ]

@@ -4,6 +4,7 @@ var structStaffEffects =
     [ "coaching_defending", "structStaffEffects.html#aa42768bf2b767639666e9b010c06e234", null ],
     [ "coaching_fitness", "structStaffEffects.html#ae53a103ec582b30067ce265f2c197eff", null ],
     [ "coaching_goalkeeping", "structStaffEffects.html#a3840fd315e0d849f0603710395340566", null ],
+    [ "coaching_set_pieces", "structStaffEffects.html#abee94e02b1faa9291c61791a967be74d", null ],
     [ "coaching_tactical", "structStaffEffects.html#a3bc56b1dd692b3fd0ed214e780b5c830", null ],
     [ "coaching_youth", "structStaffEffects.html#ab833d759a647a6e62d93f77cf6619d1c", null ],
     [ "familiarity_rate", "structStaffEffects.html#ac8c13468e278c0690c3abd8639ccf71d", null ],

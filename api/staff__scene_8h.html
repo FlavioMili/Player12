@@ -101,22 +101,30 @@ $(document).ready(function(){initNavTree('staff__scene_8h.html',''); initResizab
 <div class="textblock"><code>#include &lt;array&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
+<code>#include &lt;utility&gt;</code><br />
 <code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="management__scene_8h_source.html">gui/scenes/management_scene.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="staff_8h_source.html">model/staff.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="staff__careers_8h_source.html">model/staff_careers.h</a>&quot;</code><br />
 </div>
 <p><a href="staff__scene_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classStaffScene.html">StaffScene</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Backroom staff: current coaches, medics and scouts with ratings and responsibilities, their impact on the squad, contract actions and a filterable staff market.  <a href="classStaffScene.html#details">More...</a><br /></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Backroom staff: current coaches, medics and scouts with ratings and responsibilities, the coach in charge of each area, their impact on the squad, contract talks, approaches from other clubs and a filterable list of candidates: the staff market and the staff of other clubs.  <a href="classStaffScene.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1StaffRow.html">StaffScene::StaffRow</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One staff line, pre-formatted.  <a href="structStaffScene_1_1StaffRow.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1Responsibility.html">StaffScene::Responsibility</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Who covers an area and how well.  <a href="structStaffScene_1_1Responsibility.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1LeadChoice.html">StaffScene::LeadChoice</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">One coaching area and who may lead it.  <a href="structStaffScene_1_1LeadChoice.html#details">More...</a><br /></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1ApproachRow.html">StaffScene::ApproachRow</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Another club's approach, pre-formatted.  <a href="structStaffScene_1_1ApproachRow.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html">StaffScene::PendingAction</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A button press, executed once the tables are drawn.  <a href="structStaffScene_1_1PendingAction.html#details">More...</a><br /></td></tr>

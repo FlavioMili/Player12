@@ -108,6 +108,10 @@ $(document).ready(function(){initNavTree('structStaffMember.html',''); initResiz
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
+<tr class="memitem:ab707d9210bec78a1658bb6febde17daa" id="r_ab707d9210bec78a1658bb6febde17daa"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#ab707d9210bec78a1658bb6febde17daa">leads</a> (<a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a> area) const</td></tr>
+<tr class="separator:ab707d9210bec78a1658bb6febde17daa"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9598e895f30e86d04a7a6769aa86eb8f" id="r_a9598e895f30e86d04a7a6769aa86eb8f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#a9598e895f30e86d04a7a6769aa86eb8f">resetPost</a> ()</td></tr>
+<tr class="separator:a9598e895f30e86d04a7a6769aa86eb8f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa07e60652566865ff658e30c49bb4c9d" id="r_aa07e60652566865ff658e30c49bb4c9d"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#aa07e60652566865ff658e30c49bb4c9d">name</a> () const</td></tr>
 <tr class="separator:aa07e60652566865ff658e30c49bb4c9d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac5132b083747cfd4def84cec0a376152" id="r_ac5132b083747cfd4def84cec0a376152"><td class="memItemLeft" align="right" valign="top">std::uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#ac5132b083747cfd4def84cec0a376152">attribute</a> (<a class="el" href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fd">StaffAttribute</a> which) const</td></tr>
@@ -135,6 +139,14 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a2fc4dae39ccec12244950d45af7833a8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a880bc7e090c9f11d0bb5684760b5bc9b" id="r_a880bc7e090c9f11d0bb5684760b5bc9b"><td class="memItemLeft" align="right" valign="top">std::uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#a880bc7e090c9f11d0bb5684760b5bc9b">contract_years</a> = 0</td></tr>
 <tr class="separator:a880bc7e090c9f11d0bb5684760b5bc9b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af84995d8026b41ff3a9c8d85ed9b0171" id="r_af84995d8026b41ff3a9c8d85ed9b0171"><td class="memItemLeft" align="right" valign="top">std::uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#af84995d8026b41ff3a9c8d85ed9b0171">lead_areas</a> = 0</td></tr>
+<tr class="separator:af84995d8026b41ff3a9c8d85ed9b0171"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0e15499f144049c875f046c67caaf99f" id="r_a0e15499f144049c875f046c67caaf99f"><td class="memItemLeft" align="right" valign="top">std::uint16_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#a0e15499f144049c875f046c67caaf99f">duties</a> = 0</td></tr>
+<tr class="separator:a0e15499f144049c875f046c67caaf99f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5b37730f210b922b1e508954a848c303" id="r_a5b37730f210b922b1e508954a848c303"><td class="memItemLeft" align="right" valign="top">std::uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#a5b37730f210b922b1e508954a848c303">talk_rounds</a> = 0</td></tr>
+<tr class="separator:a5b37730f210b922b1e508954a848c303"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aab2358f0637f9362a4921d87ae4744f5" id="r_aab2358f0637f9362a4921d87ae4744f5"><td class="memItemLeft" align="right" valign="top">std::int32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffMember.html#aab2358f0637f9362a4921d87ae4744f5">talk_day</a> = 0</td></tr>
+<tr class="separator:aab2358f0637f9362a4921d87ae4744f5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A coach, medic, scout or academy manager. </p>
@@ -154,6 +166,32 @@ Public Attributes</h2></td></tr>
           <td>(</td>
           <td class="paramtype"><a class="el" href="staff_8h.html#aae09d0ac82ac02c9f14da22f734754fd">StaffAttribute</a>&#160;</td>
           <td class="paramname"><em>which</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab707d9210bec78a1658bb6febde17daa" name="ab707d9210bec78a1658bb6febde17daa"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab707d9210bec78a1658bb6febde17daa">&#9670;&#160;</a></span>leads()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool StaffMember::leads </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a>&#160;</td>
+          <td class="paramname"><em>area</em></td><td>)</td>
           <td> const</td>
         </tr>
       </table>
@@ -188,6 +226,32 @@ Public Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9598e895f30e86d04a7a6769aa86eb8f" name="a9598e895f30e86d04a7a6769aa86eb8f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9598e895f30e86d04a7a6769aa86eb8f">&#9670;&#160;</a></span>resetPost()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void StaffMember::resetPost </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Forgets the tasks and talks of the club he is leaving (or joining). </p>
 
 </div>
 </div>
@@ -234,6 +298,21 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a0e15499f144049c875f046c67caaf99f" name="a0e15499f144049c875f046c67caaf99f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0e15499f144049c875f046c67caaf99f">&#9670;&#160;</a></span>duties</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint16_t StaffMember::duties = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Duty bits he handles by the manager's choice. </p>
+
+</div>
+</div>
 <a id="aa485e557e34f1bf5de55ce4d1bbb6394" name="aa485e557e34f1bf5de55ce4d1bbb6394"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa485e557e34f1bf5de55ce4d1bbb6394">&#9670;&#160;</a></span>first_name</h2>
 
@@ -276,6 +355,21 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="af84995d8026b41ff3a9c8d85ed9b0171" name="af84995d8026b41ff3a9c8d85ed9b0171"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af84995d8026b41ff3a9c8d85ed9b0171">&#9670;&#160;</a></span>lead_areas</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint8_t StaffMember::lead_areas = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>CoachingArea bits this coach leads by the manager's choice. </p>
+
+</div>
+</div>
 <a id="a46fec53ebf70c96cdf67301beaa3c889" name="a46fec53ebf70c96cdf67301beaa3c889"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a46fec53ebf70c96cdf67301beaa3c889">&#9670;&#160;</a></span>nationality</h2>
 
@@ -301,6 +395,36 @@ Public Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="aab2358f0637f9362a4921d87ae4744f5" name="aab2358f0637f9362a4921d87ae4744f5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aab2358f0637f9362a4921d87ae4744f5">&#9670;&#160;</a></span>talk_day</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int32_t StaffMember::talk_day = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Day ordinal of the last proposal. </p>
+
+</div>
+</div>
+<a id="a5b37730f210b922b1e508954a848c303" name="a5b37730f210b922b1e508954a848c303"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5b37730f210b922b1e508954a848c303">&#9670;&#160;</a></span>talk_rounds</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint8_t StaffMember::talk_rounds = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Rejected contract proposals of the current talks. </p>
 
 </div>
 </div>

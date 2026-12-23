@@ -7,6 +7,8 @@ var manager__scene_8h =
     [ "ManagerScene::AwardRow", "structManagerScene_1_1AwardRow.html", "structManagerScene_1_1AwardRow" ],
     [ "ManagerScene::VacancyRow", "structManagerScene_1_1VacancyRow.html", "structManagerScene_1_1VacancyRow" ],
     [ "ManagerScene::OfferRow", "structManagerScene_1_1OfferRow.html", "structManagerScene_1_1OfferRow" ],
+    [ "ManagerScene::OpponentRow", "structManagerScene_1_1OpponentRow.html", "structManagerScene_1_1OpponentRow" ],
+    [ "ManagerScene::LeagueManagerRow", "structManagerScene_1_1LeagueManagerRow.html", "structManagerScene_1_1LeagueManagerRow" ],
     [ "ManagerScene::PendingAction", "structManagerScene_1_1PendingAction.html", "structManagerScene_1_1PendingAction" ],
     [ "ManagerScene::NationalVacancyRow", "structManagerScene_1_1NationalVacancyRow.html", "structManagerScene_1_1NationalVacancyRow" ],
     [ "ManagerScene::NationalOfferRow", "structManagerScene_1_1NationalOfferRow.html", "structManagerScene_1_1NationalOfferRow" ]

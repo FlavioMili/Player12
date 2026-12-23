@@ -3,6 +3,7 @@ var classTransferMarket =
     [ "AiNeed", "structTransferMarket_1_1AiNeed.html", "structTransferMarket_1_1AiNeed" ],
     [ "DeadlineSummary", "structTransferMarket_1_1DeadlineSummary.html", "structTransferMarket_1_1DeadlineSummary" ],
     [ "Deal", "structTransferMarket_1_1Deal.html", "structTransferMarket_1_1Deal" ],
+    [ "SigningCheck", "classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762", null ],
     [ "TransferMarket", "classTransferMarket.html#a93ee51c679b207837e816e5bf11adb16", null ],
     [ "addContractExtras", "classTransferMarket.html#aeae963f9960866cac339cfe941e1302b", null ],
     [ "addIncomingOffer", "classTransferMarket.html#a6ed6b22e8124b805532d834e6b9ceca0", null ],
@@ -24,6 +25,7 @@ var classTransferMarket =
     [ "bestLoanCandidate", "classTransferMarket.html#a265550f556597fa6f38e826701f6a080", null ],
     [ "borrowerContext", "classTransferMarket.html#a7d18a91b37fb022592528a67a6a5d9e1", null ],
     [ "canBeTraded", "classTransferMarket.html#a34a00bf3bb7be2d10fc6203ea6b85584", null ],
+    [ "canRegister", "classTransferMarket.html#ac95e9d63f88302198c4cc6fa474b3192", null ],
     [ "careerCount", "classTransferMarket.html#ac56687d0956cb22a1c77eff5419aecc7", null ],
     [ "checkAddOns", "classTransferMarket.html#a4f35cc3f1f933b01a8a3967e1c084fbb", null ],
     [ "checkPromises", "classTransferMarket.html#a20b4849be7ef11d193e1036dc141d0a7", null ],
@@ -110,6 +112,7 @@ var classTransferMarket =
     [ "setNegotiation", "classTransferMarket.html#a99ad1ff33a6a1f6c6d32556708a7bd46", null ],
     [ "setNotForSale", "classTransferMarket.html#a3dcf56aeaf384060036acbbd6179c2f7", null ],
     [ "setReleaseClause", "classTransferMarket.html#acdedb26ecf9258060c1b46e10dcf79a5", null ],
+    [ "setSigningCheck", "classTransferMarket.html#a986a7d5db4a18673fe04a91a3af0b9f4", null ],
     [ "settleLoanClause", "classTransferMarket.html#a8aa13d2bdce9fc9e63262f7a890f5f7f", null ],
     [ "spendableBudget", "classTransferMarket.html#a72de1f65297d310651195e3db8120cbc", null ],
     [ "startLoan", "classTransferMarket.html#a0d030c176ebded27935ae768c4b4d041", null ],
@@ -139,5 +142,6 @@ var classTransferMarket =
     [ "player_flags", "classTransferMarket.html#a0463b81409b5fca9fa264ec106331078", null ],
     [ "pre_contracts", "classTransferMarket.html#a0a74cea6f5ad68db701147de83c41a74", null ],
     [ "records", "classTransferMarket.html#a98a060033f3e3a234f87c0260fe98f9c", null ],
+    [ "signing_check", "classTransferMarket.html#ac98c6ca6b4cff5b8060053c14d2bf8ee", null ],
     [ "world", "classTransferMarket.html#a5c65878b921e45e4c2ecc56b6d25c256", null ]
 ];

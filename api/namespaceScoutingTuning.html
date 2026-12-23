@@ -128,6 +128,8 @@ Variables</h2></td></tr>
 <tr class="separator:abe6f018dcac6e0ea711bcad6358d5975"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aadc80680b4c5c35f70bcdd250f21d56c" id="r_aadc80680b4c5c35f70bcdd250f21d56c"><td class="memItemLeft" align="right" valign="top">constexpr float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceScoutingTuning.html#aadc80680b4c5c35f70bcdd250f21d56c">REPORT_KNOWLEDGE</a> = 40.0f</td></tr>
 <tr class="separator:aadc80680b4c5c35f70bcdd250f21d56c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8898efb54cc93935eb8c05f5d1fc5906" id="r_a8898efb54cc93935eb8c05f5d1fc5906"><td class="memItemLeft" align="right" valign="top">constexpr float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceScoutingTuning.html#a8898efb54cc93935eb8c05f5d1fc5906">ASSESSED_KNOWLEDGE</a> = 60.0f</td></tr>
+<tr class="separator:a8898efb54cc93935eb8c05f5d1fc5906"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a040164d864104686b8766cb47f5d72eb" id="r_a040164d864104686b8766cb47f5d72eb"><td class="memItemLeft" align="right" valign="top">constexpr int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceScoutingTuning.html#a040164d864104686b8766cb47f5d72eb">REPORT_COOLDOWN_DAYS</a> = 60</td></tr>
 <tr class="separator:a040164d864104686b8766cb47f5d72eb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa8b739a4e55e890491ef4a15c45a5611" id="r_aa8b739a4e55e890491ef4a15c45a5611"><td class="memItemLeft" align="right" valign="top">constexpr int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceScoutingTuning.html#aa8b739a4e55e890491ef4a15c45a5611">MAX_REPORTS_PER_ASSIGNMENT_DAY</a> = 2</td></tr>
@@ -177,6 +179,29 @@ Variables</h2></td></tr>
 <div class="textblock"><p>Calibration of the scouting model. [P] marks designer priors. </p>
 <p>Potential is judged with the discrimination measured for youth selection (world-realism 1.4 / 7): AUC 0.71 / 0.82 / 0.93 gives d' = sqrt(2) * PhiInv(AUC) = 0.78 (single source), 1.29 (good coach eye) and 2.09 (combined department). The noise of a potential estimate is POTENTIAL_POPULATION_SD / d', with d' growing from 0.78 at no knowledge to 1.29 + 0.80 * judging potential at full knowledge. Attributes are easier to observe than a ceiling, so their noise falls towards a small floor. [P] </p>
 </div><h2 class="groupheader">Variable Documentation</h2>
+<a id="a8898efb54cc93935eb8c05f5d1fc5906" name="a8898efb54cc93935eb8c05f5d1fc5906"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8898efb54cc93935eb8c05f5d1fc5906">&#9670;&#160;</a></span>ASSESSED_KNOWLEDGE</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr float ScoutingTuning::ASSESSED_KNOWLEDGE = 60.0f</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Knowledge at which a shortlisted player counts as assessed. </p>
+
+</div>
+</div>
 <a id="ad8cff3b8e3dd5edb65c5dfde7bde1365" name="ad8cff3b8e3dd5edb65c5dfde7bde1365"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad8cff3b8e3dd5edb65c5dfde7bde1365">&#9670;&#160;</a></span>ATTRIBUTE_POPULATION_SD</h2>
 

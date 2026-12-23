@@ -1,0 +1,25 @@
+var player__habits_8cpp =
+[
+    [ "check", "player__habits_8cpp.html#a38a342ed1f9026586737a2d60bd843c5", null ],
+    [ "coachingFor", "player__habits_8cpp.html#a9154f445c64d40295c02c4946b0f573b", null ],
+    [ "descriptionKey", "player__habits_8cpp.html#a172e2d87cd15479f0dc1301ab003bf64", null ],
+    [ "draw", "player__habits_8cpp.html#ae72ce278afe7b801ba734b32d2a52d85", null ],
+    [ "errorKey", "player__habits_8cpp.html#a02d0aa69deac4fa5c3ab40ad248f418d", null ],
+    [ "forecast", "player__habits_8cpp.html#ae719b50caf3c7c0fc9dfd65e2a78763a", null ],
+    [ "kindKey", "player__habits_8cpp.html#ad674de7a0e00775269619588ff3a57cd", null ],
+    [ "listNames", "player__habits_8cpp.html#aaf0ab21ddd360128ab8228199f3e9d33", null ],
+    [ "load", "player__habits_8cpp.html#a83bd9d2feccb33857f9a72f89c147fe2", null ],
+    [ "nameKey", "player__habits_8cpp.html#ac7be5d964a8b9b374055c427cf277f37", null ],
+    [ "naturalFit", "player__habits_8cpp.html#a7819ec53fb6ed36a43a21a44941bb5dd", null ],
+    [ "onWeek", "player__habits_8cpp.html#a3f1fcf6b83e171522862ec0dd625449e", null ],
+    [ "refusalChance", "player__habits_8cpp.html#ac042603f36b540e29dde411a98513721", null ],
+    [ "reportedHabits", "player__habits_8cpp.html#aeb40981f377503995d4dabb30ac1b9c3", null ],
+    [ "save", "player__habits_8cpp.html#a8e6624569e6f6fb8860b1abf04daf38f", null ],
+    [ "start", "player__habits_8cpp.html#a5b14a29b578b4df2ad21e7cbcc4efd13", null ],
+    [ "stop", "player__habits_8cpp.html#aa367f0d6d3948d6f6cac158868bda6d8", null ],
+    [ "successChance", "player__habits_8cpp.html#a899f92325961a6125deecd00d3ae90c8", null ],
+    [ "suits", "player__habits_8cpp.html#a26cfe8b88b75be797a71b56a8dd1d34b", null ],
+    [ "targetArg", "player__habits_8cpp.html#acb5c8c460fe4f7605db71b4dfbe7094e", null ],
+    [ "targetName", "player__habits_8cpp.html#a1875c322aa91992e292db52ce7b6b8ce", null ],
+    [ "weeklyProgress", "player__habits_8cpp.html#aab98d747c31daaa2eac31860b3ba094b", null ]
+];

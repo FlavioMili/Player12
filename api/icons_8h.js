@@ -15,7 +15,8 @@ var icons_8h =
       [ "SEARCH", "icons_8h.html#a4e3e02023e3c9d99f68862819df6b608a0f544d682c3a664870f025f48c4b04b5", null ],
       [ "EDIT", "icons_8h.html#a4e3e02023e3c9d99f68862819df6b608a93762d802eed04b3e1c59d1d46b35248", null ],
       [ "INBOX", "icons_8h.html#a4e3e02023e3c9d99f68862819df6b608a7e33429f656f1e6e9d79b29c3f82c57e", null ],
-      [ "CLUB", "icons_8h.html#a4e3e02023e3c9d99f68862819df6b608ac54fc2509b0cd290993c32b5cbf26b09", null ]
+      [ "CLUB", "icons_8h.html#a4e3e02023e3c9d99f68862819df6b608ac54fc2509b0cd290993c32b5cbf26b09", null ],
+      [ "MANAGER", "icons_8h.html#a4e3e02023e3c9d99f68862819df6b608a929a43a844650a2ba236b9a50d1bbd20", null ]
     ] ],
     [ "drawIcon", "icons_8h.html#aa426053b21b7463401264a2d02e99f50", null ]
 ];

@@ -95,6 +95,7 @@ $(document).ready(function(){initNavTree('classTransferMarket.html',''); initRes
 <div class="header">
   <div class="summary">
 <a href="#nested-classes">Classes</a> &#124;
+<a href="#pub-types">Public Types</a> &#124;
 <a href="#pub-methods">Public Member Functions</a> &#124;
 <a href="#pub-static-methods">Static Public Member Functions</a> &#124;
 <a href="#pub-static-attribs">Static Public Attributes</a> &#124;
@@ -120,10 +121,17 @@ Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structTransferMarket_1_1Deal.html">Deal</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-types" name="pub-types"></a>
+Public Types</h2></td></tr>
+<tr class="memitem:a3dc97f2d25bd59b5c5f7d8f16cbe6762" id="r_a3dc97f2d25bd59b5c5f7d8f16cbe6762"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762">SigningCheck</a> = std::function&lt; bool(<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>)&gt;</td></tr>
+<tr class="separator:a3dc97f2d25bd59b5c5f7d8f16cbe6762"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a93ee51c679b207837e816e5bf11adb16" id="r_a93ee51c679b207837e816e5bf11adb16"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a93ee51c679b207837e816e5bf11adb16">TransferMarket</a> (std::shared_ptr&lt; <a class="el" href="classGameData.html">GameData</a> &gt; <a class="el" href="classTransferMarket.html#a0329a413ac1fba1502253985b2f5f3d0">gamedata</a>, <a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;<a class="el" href="classTransferMarket.html#a5c65878b921e45e4c2ecc56b6d25c256">world</a>, const <a class="el" href="classCompetitionManager.html">CompetitionManager</a> &amp;<a class="el" href="classTransferMarket.html#a9bbf8d2299a434da15b08fda5426818c">competitions</a>)</td></tr>
 <tr class="separator:a93ee51c679b207837e816e5bf11adb16"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a986a7d5db4a18673fe04a91a3af0b9f4" id="r_a986a7d5db4a18673fe04a91a3af0b9f4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a986a7d5db4a18673fe04a91a3af0b9f4">setSigningCheck</a> (<a class="el" href="classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762">SigningCheck</a> check)</td></tr>
+<tr class="separator:a986a7d5db4a18673fe04a91a3af0b9f4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8917b870a3851af2fb9db72f9f6e097b" id="r_a8917b870a3851af2fb9db72f9f6e097b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a8917b870a3851af2fb9db72f9f6e097b">onDayAdvanced</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
 <tr class="separator:a8917b870a3851af2fb9db72f9f6e097b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad69f29e191c39197a9a1c2eb62237a04" id="r_ad69f29e191c39197a9a1c2eb62237a04"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#ad69f29e191c39197a9a1c2eb62237a04">forgetRemovedPlayers</a> ()</td></tr>
@@ -277,6 +285,8 @@ Static Public Attributes</h2></td></tr>
 Private Member Functions</h2></td></tr>
 <tr class="memitem:a4717aac30ac3ef4581b12d1abee34128" id="r_a4717aac30ac3ef4581b12d1abee34128"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classPlayer.html">Player</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a4717aac30ac3ef4581b12d1abee34128">mutablePlayer</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
 <tr class="separator:a4717aac30ac3ef4581b12d1abee34128"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac95e9d63f88302198c4cc6fa474b3192" id="r_ac95e9d63f88302198c4cc6fa474b3192"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#ac95e9d63f88302198c4cc6fa474b3192">canRegister</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> club_id, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id) const</td></tr>
+<tr class="separator:ac95e9d63f88302198c4cc6fa474b3192"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad15ddd958d1ddced9bbe0cda74b2cb76" id="r_ad15ddd958d1ddced9bbe0cda74b2cb76"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#ad15ddd958d1ddced9bbe0cda74b2cb76">teamName</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id) const</td></tr>
 <tr class="separator:ad15ddd958d1ddced9bbe0cda74b2cb76"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adca751d8f57b2bc25412b79845e1be51" id="r_adca751d8f57b2bc25412b79845e1be51"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#adca751d8f57b2bc25412b79845e1be51">movePlayer</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> from_team, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> to_team, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
@@ -383,6 +393,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a5c65878b921e45e4c2ecc56b6d25c256"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9bbf8d2299a434da15b08fda5426818c" id="r_a9bbf8d2299a434da15b08fda5426818c"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="classCompetitionManager.html">CompetitionManager</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a9bbf8d2299a434da15b08fda5426818c">competitions</a></td></tr>
 <tr class="separator:a9bbf8d2299a434da15b08fda5426818c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac98c6ca6b4cff5b8060053c14d2bf8ee" id="r_ac98c6ca6b4cff5b8060053c14d2bf8ee"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762">SigningCheck</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#ac98c6ca6b4cff5b8060053c14d2bf8ee">signing_check</a></td></tr>
+<tr class="separator:ac98c6ca6b4cff5b8060053c14d2bf8ee"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a98a060033f3e3a234f87c0260fe98f9c" id="r_a98a060033f3e3a234f87c0260fe98f9c"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structTransferRecord.html">TransferRecord</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a98a060033f3e3a234f87c0260fe98f9c">records</a></td></tr>
 <tr class="separator:a98a060033f3e3a234f87c0260fe98f9c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab04d703c0adbdc3793cf79c8dfa6c851" id="r_ab04d703c0adbdc3793cf79c8dfa6c851"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#ab04d703c0adbdc3793cf79c8dfa6c851">persisted_records</a> = 0</td></tr>
@@ -415,7 +427,23 @@ Private Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Deals, loans, pre-contracts, payments and history of the market. </p>
 <p>Owned by <a class="el" href="classGame.html" title="Represents the core game state and logic.">Game</a> next to the world simulation. It executes structured moves (fees with instalments, add-ons and sell-on clauses, agent fees, signing bonuses, loans and releases), runs the scheduled parts of existing deals every day and drives the AI moves that do not go through the transfer list (free agents, loans, releases, pre-contracts and approaches for the managed club's players). All randomness comes from world RNG streams. </p>
-</div><h2 class="groupheader">Constructor &amp; Destructor Documentation</h2>
+</div><h2 class="groupheader">Member Typedef Documentation</h2>
+<a id="a3dc97f2d25bd59b5c5f7d8f16cbe6762" name="a3dc97f2d25bd59b5c5f7d8f16cbe6762"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3dc97f2d25bd59b5c5f7d8f16cbe6762">&#9670;&#160;</a></span>SigningCheck</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762">TransferMarket::SigningCheck</a> =  std::function&lt;bool(<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Whether a computer-run club could register a signing. </p>
+
+</div>
+</div>
+<h2 class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a93ee51c679b207837e816e5bf11adb16" name="a93ee51c679b207837e816e5bf11adb16"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a93ee51c679b207837e816e5bf11adb16">&#9670;&#160;</a></span>TransferMarket()</h2>
 
@@ -1260,6 +1288,42 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Not on loan and not committed to another club. </p>
+
+</div>
+</div>
+<a id="ac95e9d63f88302198c4cc6fa474b3192" name="ac95e9d63f88302198c4cc6fa474b3192"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac95e9d63f88302198c4cc6fa474b3192">&#9670;&#160;</a></span>canRegister()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool TransferMarket::canRegister </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>club_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -3923,6 +3987,33 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a986a7d5db4a18673fe04a91a3af0b9f4" name="a986a7d5db4a18673fe04a91a3af0b9f4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a986a7d5db4a18673fe04a91a3af0b9f4">&#9670;&#160;</a></span>setSigningCheck()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarket::setSigningCheck </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762">SigningCheck</a>&#160;</td>
+          <td class="paramname"><em>check</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Signings of computer-run clubs that <code>check</code> refuses do not happen. </p>
+
+</div>
+</div>
 <a id="a8aa13d2bdce9fc9e63262f7a890f5f7f" name="a8aa13d2bdce9fc9e63262f7a890f5f7f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8aa13d2bdce9fc9e63262f7a890f5f7f">&#9670;&#160;</a></span>settleLoanClause()</h2>
 
@@ -4735,6 +4826,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::vector&lt;<a class="el" href="structTransferRecord.html">TransferRecord</a>&gt; TransferMarket::records</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ac98c6ca6b4cff5b8060053c14d2bf8ee" name="ac98c6ca6b4cff5b8060053c14d2bf8ee"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac98c6ca6b4cff5b8060053c14d2bf8ee">&#9670;&#160;</a></span>signing_check</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classTransferMarket.html#a3dc97f2d25bd59b5c5f7d8f16cbe6762">SigningCheck</a> TransferMarket::signing_check</td>
         </tr>
       </table>
   </td>

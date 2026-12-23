@@ -115,12 +115,18 @@ $(document).ready(function(){initNavTree('classGameController.html',''); initRes
 Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1AcademyOverview.html">AcademyOverview</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1BoardDeskView.html">BoardDeskView</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1BoardOptionView.html">BoardOptionView</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1BoardTargets.html">BoardTargets</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The board's targets this season and how they are going.  <a href="structGameController_1_1BoardTargets.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1CallUpCandidate.html">CallUpCandidate</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1CallUpView.html">CallUpView</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ClubManagerView.html">ClubManagerView</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ContinueProgress.html">ContinueProgress</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -148,7 +154,11 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1SaveStatusInfo.html">SaveStatusInfo</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ShortlistScouting.html">ShortlistScouting</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1SquadNeeds.html">SquadNeeds</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1StaffTalkResult.html">StaffTalkResult</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1TrainingDayPreview.html">TrainingDayPreview</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -199,6 +209,10 @@ Public Types</h2></td></tr>
 &#160;&#160;<a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9acacec57b2f8564482759dc8e62faf75a7e">RoleFull</a>
 , <a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9aca00be7699a1390287de58ab86412fed09">CannotAfford</a>
 , <a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9aca51b1c74d4f0409b8802a0ea0df083604">InvalidTerms</a>
+, <a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9aca5d1556ed06dbd763c217efe68559aedb">NotInterested</a>
+, <br />
+&#160;&#160;<a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9acada2495ff8dfdb1de5beb21fb6730559d">TalksEnded</a>
+, <a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9acae8b722b8394e630c66b0639bd9ac3f1f">OverStaffBudget</a>
 <br />
  }</td></tr>
 <tr class="separator:a08b0e5690f1073a9ca14402fc693d9ac"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -308,6 +322,16 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a31e3379ad9184b678662a18b003ed79c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4e5fda9d04bace6ec76adb09d18d7c62" id="r_a4e5fda9d04bace6ec76adb09d18d7c62"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a4e5fda9d04bace6ec76adb09d18d7c62">canKickOff</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id, <a class="el" href="types_8h.html#a06be3d3918a8700cf086896e9f03e885">MatchType</a> type) const</td></tr>
 <tr class="separator:a4e5fda9d04bace6ec76adb09d18d7c62"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1de7f83ff6cf47c4195fb071a3682358" id="r_a1de7f83ff6cf47c4195fb071a3682358"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structRegistrationOverview.html">RegistrationOverview</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a1de7f83ff6cf47c4195fb071a3682358">getRegistration</a> (<a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a> scope) const</td></tr>
+<tr class="separator:a1de7f83ff6cf47c4195fb071a3682358"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0cab1bb7f3c65781a23c262bdfe7fd01" id="r_a0cab1bb7f3c65781a23c262bdfe7fd01"><td class="memItemLeft" align="right" valign="top"><a class="el" href="squad__registration_8h.html#a0b57a2186fd3ec0638ed0e49d98ced08">RegistrationProblem</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a0cab1bb7f3c65781a23c262bdfe7fd01">setPlayerRegistered</a> (<a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a> scope, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, bool registered)</td></tr>
+<tr class="separator:a0cab1bb7f3c65781a23c262bdfe7fd01"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9a967410eeed13e2755ebbfde0ba3ef5" id="r_a9a967410eeed13e2755ebbfde0ba3ef5"><td class="memItemLeft" align="right" valign="top"><a class="el" href="squad__registration_8h.html#a0b57a2186fd3ec0638ed0e49d98ced08">RegistrationProblem</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a9a967410eeed13e2755ebbfde0ba3ef5">autoPickRegistration</a> (<a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a> scope)</td></tr>
+<tr class="separator:a9a967410eeed13e2755ebbfde0ba3ef5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a5adb7038bf60692f84e2f95f2408f1e4" id="r_a5adb7038bf60692f84e2f95f2408f1e4"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a5adb7038bf60692f84e2f95f2408f1e4">isRegisteredFor</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="types_8h.html#a06be3d3918a8700cf086896e9f03e885">MatchType</a> type) const</td></tr>
+<tr class="separator:a5adb7038bf60692f84e2f95f2408f1e4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8607fe6288eb6a152c7cc5f59e9d88e4" id="r_a8607fe6288eb6a152c7cc5f59e9d88e4"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="classLineup.html">Lineup</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a8607fe6288eb6a152c7cc5f59e9d88e4">getRegisteredLineup</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id, <a class="el" href="types_8h.html#a06be3d3918a8700cf086896e9f03e885">MatchType</a> type) const</td></tr>
+<tr class="separator:a8607fe6288eb6a152c7cc5f59e9d88e4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9ad5f18f23bf6aa420dcc10f4ecddb68" id="r_a9ad5f18f23bf6aa420dcc10f4ecddb68"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a9ad5f18f23bf6aa420dcc10f4ecddb68">setAssistantFixesLineup</a> (bool enabled)</td></tr>
 <tr class="separator:a9ad5f18f23bf6aa420dcc10f4ecddb68"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a997fcd6f38017ddeff1e8e387fcaf3da" id="r_a997fcd6f38017ddeff1e8e387fcaf3da"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a997fcd6f38017ddeff1e8e387fcaf3da">getAssistantFixesLineup</a> () const</td></tr>
@@ -620,8 +644,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a984c0915087040b01ff879aad7a5f7ca"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a293b9133996ec93bc03fe83e93e674cb" id="r_a293b9133996ec93bc03fe83e93e674cb"><td class="memItemLeft" align="right" valign="top">int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a293b9133996ec93bc03fe83e93e674cb">getScoutAssignmentCost</a> (<a class="el" href="scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8">ScoutTargetKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, uint32_t target_id, uint16_t days) const</td></tr>
 <tr class="separator:a293b9133996ec93bc03fe83e93e674cb"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a86984427a074abdb03b3a511c07b0dbd" id="r_a86984427a074abdb03b3a511c07b0dbd"><td class="memItemLeft" align="right" valign="top"><a class="el" href="scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4c">ScoutAssignError</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a86984427a074abdb03b3a511c07b0dbd">startScoutAssignment</a> (uint32_t scout_id, <a class="el" href="scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8">ScoutTargetKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, uint32_t target_id, uint16_t days)</td></tr>
-<tr class="separator:a86984427a074abdb03b3a511c07b0dbd"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa26fb960645b6a88c62b01da62a114f9" id="r_aa26fb960645b6a88c62b01da62a114f9"><td class="memItemLeft" align="right" valign="top"><a class="el" href="scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4c">ScoutAssignError</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aa26fb960645b6a88c62b01da62a114f9">startScoutAssignment</a> (uint32_t scout_id, <a class="el" href="scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8">ScoutTargetKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, uint32_t target_id, uint16_t days, const <a class="el" href="structScoutBrief.html">ScoutBrief</a> &amp;brief={})</td></tr>
+<tr class="separator:aa26fb960645b6a88c62b01da62a114f9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3b5cad07c4afa15fa201664fae674488" id="r_a3b5cad07c4afa15fa201664fae674488"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a3b5cad07c4afa15fa201664fae674488">cancelScoutAssignment</a> (uint32_t assignment_id)</td></tr>
 <tr class="separator:a3b5cad07c4afa15fa201664fae674488"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4be303886a38d605c6281940dd76c0fa" id="r_a4be303886a38d605c6281940dd76c0fa"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structScoutReport.html">ScoutReport</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a4be303886a38d605c6281940dd76c0fa">getScoutReports</a> () const</td></tr>
@@ -650,6 +674,12 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a4429ad309d3219bc45f2da6f595c5272"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afa4bbd91c41b4a896344c73af0978059" id="r_afa4bbd91c41b4a896344c73af0978059"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#afa4bbd91c41b4a896344c73af0978059">removeFromShortlist</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
 <tr class="separator:afa4bbd91c41b4a896344c73af0978059"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2ec57c150aae17fef73fa6f7813b10cb" id="r_a2ec57c150aae17fef73fa6f7813b10cb"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a2ec57c150aae17fef73fa6f7813b10cb">decideShortlisted</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="scouting_8h.html#a84a49269520fdcf24b493913a93d5304">ShortlistStage</a> stage)</td></tr>
+<tr class="separator:a2ec57c150aae17fef73fa6f7813b10cb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aecf37722db5623fdfa3e0b83dc68a817" id="r_aecf37722db5623fdfa3e0b83dc68a817"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1ShortlistScouting.html">ShortlistScouting</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aecf37722db5623fdfa3e0b83dc68a817">scoutShortlist</a> (uint16_t days)</td></tr>
+<tr class="separator:aecf37722db5623fdfa3e0b83dc68a817"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:accbb21a879f034893651299ab58ca3c7" id="r_accbb21a879f034893651299ab58ca3c7"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::pair&lt; <a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a>, std::string &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#accbb21a879f034893651299ab58ca3c7">getScoutableCompetitions</a> () const</td></tr>
+<tr class="separator:accbb21a879f034893651299ab58ca3c7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:abd5d5e396d63c3f1a392d8963f865cb9" id="r_abd5d5e396d63c3f1a392d8963f865cb9"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structSquadComparisonRow.html">SquadComparisonRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#abd5d5e396d63c3f1a392d8963f865cb9">compareShortlistWithSquad</a> () const</td></tr>
 <tr class="separator:abd5d5e396d63c3f1a392d8963f865cb9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae02f339efb0f09c2881c767de8fbdf1c" id="r_ae02f339efb0f09c2881c767de8fbdf1c"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structTeamTrainingPlan.html">TeamTrainingPlan</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ae02f339efb0f09c2881c767de8fbdf1c">getTrainingPlan</a> () const</td></tr>
@@ -664,6 +694,12 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a296aaffd2b51e6ad534ecc4afcc33f7d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aec68484fb21a63dbb1d18f4a1043c028" id="r_aec68484fb21a63dbb1d18f4a1043c028"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aec68484fb21a63dbb1d18f4a1043c028">setPlayerTrainingFocus</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="training_8h.html#a9a4e3a7d02610ffdee695682fff65a61">TrainingFocus</a> focus)</td></tr>
 <tr class="separator:aec68484fb21a63dbb1d18f4a1043c028"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab9459c46bc89050e8a5f4f521e165bdf" id="r_ab9459c46bc89050e8a5f4f521e165bdf"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structSkillTrainingForecast.html">SkillTrainingForecast</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ab9459c46bc89050e8a5f4f521e165bdf">getSkillTrainingForecast</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="player__habits_8h.html#aaf0e3f1ef299565c10d064e1451a3c4d">SkillTrainingKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint8_t <a class="el" href="world__combine_8cpp.html#a8e208d2d0dcf453be10b1ea4c8834625">target</a>) const</td></tr>
+<tr class="separator:ab9459c46bc89050e8a5f4f521e165bdf"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab5fd670dca32141223498f141161eff4" id="r_ab5fd670dca32141223498f141161eff4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="player__habits_8h.html#a849b788eeb9dd2e2ea92807508ee9b06">SkillTrainingError</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ab5fd670dca32141223498f141161eff4">startSkillTraining</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="player__habits_8h.html#aaf0e3f1ef299565c10d064e1451a3c4d">SkillTrainingKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint8_t <a class="el" href="world__combine_8cpp.html#a8e208d2d0dcf453be10b1ea4c8834625">target</a>)</td></tr>
+<tr class="separator:ab5fd670dca32141223498f141161eff4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a378d87a48a9dd9d2bfaea4b0c4bac17c" id="r_a378d87a48a9dd9d2bfaea4b0c4bac17c"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a378d87a48a9dd9d2bfaea4b0c4bac17c">stopSkillTraining</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
+<tr class="separator:a378d87a48a9dd9d2bfaea4b0c4bac17c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac7456d22688ee9579f4017d00e056f0e" id="r_ac7456d22688ee9579f4017d00e056f0e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1PlayerWorkload.html">PlayerWorkload</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ac7456d22688ee9579f4017d00e056f0e">getPlayerWorkload</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id) const</td></tr>
 <tr class="separator:ac7456d22688ee9579f4017d00e056f0e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa2c77e8b11a8a2a01386e8ba68115806" id="r_aa2c77e8b11a8a2a01386e8ba68115806"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structGameController_1_1TrainingDayPreview.html">TrainingDayPreview</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aa2c77e8b11a8a2a01386e8ba68115806">getTrainingWeekPreview</a> () const</td></tr>
@@ -688,6 +724,26 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a366481bcb34d8d50dfcb864e42f075d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aab2abf5f5d92888123a7840a238b7df3" id="r_aab2abf5f5d92888123a7840a238b7df3"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9ac">StaffActionResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aab2abf5f5d92888123a7840a238b7df3">extendStaffContract</a> (<a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a> staff_id, uint8_t years)</td></tr>
 <tr class="separator:aab2abf5f5d92888123a7840a238b7df3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1af030a7d7aa31ba12b1dc889b21b10e" id="r_a1af030a7d7aa31ba12b1dc889b21b10e"><td class="memItemLeft" align="right" valign="top">std::vector&lt; const <a class="el" href="structStaffMember.html">StaffMember</a> * &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a1af030a7d7aa31ba12b1dc889b21b10e">getApproachableStaff</a> (std::optional&lt; <a class="el" href="staff_8h.html#abc021cbda2f5ab03ec42c7ace8d1e02a">StaffRole</a> &gt; role, int min_rating, size_t limit) const</td></tr>
+<tr class="separator:a1af030a7d7aa31ba12b1dc889b21b10e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9f1f9b36984322d68d195575ac6ee600" id="r_a9f1f9b36984322d68d195575ac6ee600"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structStaffCareers_1_1Demand.html">StaffCareers::Demand</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a9f1f9b36984322d68d195575ac6ee600">getStaffDemand</a> (<a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a> staff_id) const</td></tr>
+<tr class="separator:a9f1f9b36984322d68d195575ac6ee600"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1ab128a3dd74829fdadb6c88a24264b5" id="r_a1ab128a3dd74829fdadb6c88a24264b5"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1StaffTalkResult.html">StaffTalkResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a1ab128a3dd74829fdadb6c88a24264b5">proposeStaffContract</a> (<a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a> staff_id, uint32_t wage, uint8_t years)</td></tr>
+<tr class="separator:a1ab128a3dd74829fdadb6c88a24264b5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a291e4a2e67a6ac1b1af7e785e3d8f293" id="r_a291e4a2e67a6ac1b1af7e785e3d8f293"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a291e4a2e67a6ac1b1af7e785e3d8f293">getStaffApproaches</a> () const</td></tr>
+<tr class="separator:a291e4a2e67a6ac1b1af7e785e3d8f293"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ad819127fd7449e6e3ab34fbc4d681869" id="r_ad819127fd7449e6e3ab34fbc4d681869"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9ac">StaffActionResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ad819127fd7449e6e3ab34fbc4d681869">answerStaffApproach</a> (<a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a> staff_id, bool keep)</td></tr>
+<tr class="separator:ad819127fd7449e6e3ab34fbc4d681869"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a4dac54b2aca135716e331781323e6013" id="r_a4dac54b2aca135716e331781323e6013"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structStaffMember.html">StaffMember</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a4dac54b2aca135716e331781323e6013">getCoachingLead</a> (<a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a> area) const</td></tr>
+<tr class="separator:a4dac54b2aca135716e331781323e6013"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1d4e4d906ec968c66f1339f9decae7c1" id="r_a1d4e4d906ec968c66f1339f9decae7c1"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a1d4e4d906ec968c66f1339f9decae7c1">setCoachingLead</a> (<a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a> area, <a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a> staff_id)</td></tr>
+<tr class="separator:a1d4e4d906ec968c66f1339f9decae7c1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a036904c17fcbb95ebaa6eaf122008b76" id="r_a036904c17fcbb95ebaa6eaf122008b76"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structStaffMember.html">StaffMember</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a036904c17fcbb95ebaa6eaf122008b76">getDutyDelegate</a> (<a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a> duty) const</td></tr>
+<tr class="separator:a036904c17fcbb95ebaa6eaf122008b76"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a64dbff8b8b685a36f7cd4b627c050373" id="r_a64dbff8b8b685a36f7cd4b627c050373"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structStaffMember.html">StaffMember</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a64dbff8b8b685a36f7cd4b627c050373">getNamedDutyHolder</a> (<a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a> duty) const</td></tr>
+<tr class="separator:a64dbff8b8b685a36f7cd4b627c050373"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa6dba0ad27da67e4fe97255ff6528a74" id="r_aa6dba0ad27da67e4fe97255ff6528a74"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aa6dba0ad27da67e4fe97255ff6528a74">setDutyHolder</a> (<a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a> duty, <a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a> staff_id)</td></tr>
+<tr class="separator:aa6dba0ad27da67e4fe97255ff6528a74"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad9f395c95c6d4665a6a32e3355f4e5b3" id="r_ad9f395c95c6d4665a6a32e3355f4e5b3"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structGameController_1_1YouthPlayerView.html">YouthPlayerView</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ad9f395c95c6d4665a6a32e3355f4e5b3">getYouthPlayers</a> (<a class="el" href="youth__academy_8h.html#a18c3ca646a43f69621eab471c38ba186">YouthStatus</a> status) const</td></tr>
 <tr class="separator:ad9f395c95c6d4665a6a32e3355f4e5b3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acc448d5afc238347e2c7cfd94aee7188" id="r_acc448d5afc238347e2c7cfd94aee7188"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structGameController_1_1YouthPlayerView.html">YouthPlayerView</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#acc448d5afc238347e2c7cfd94aee7188">getYouthEligibleFirstTeam</a> () const</td></tr>
@@ -754,7 +810,7 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a9798e741ccfed825dc0a5878392f332a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a42dd41045c6ffd01ec88a99fdb33163a" id="r_a42dd41045c6ffd01ec88a99fdb33163a"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structJobOffer.html">JobOffer</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a42dd41045c6ffd01ec88a99fdb33163a">getJobOffers</a> () const</td></tr>
 <tr class="separator:a42dd41045c6ffd01ec88a99fdb33163a"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:aafdf8e8e2b914c157d0d1c10c75bad78" id="r_aafdf8e8e2b914c157d0d1c10c75bad78"><td class="memItemLeft" align="right" valign="top"><a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aafdf8e8e2b914c157d0d1c10c75bad78">negotiateJobOffer</a> (std::uint32_t offer_id, int64_t weekly_wage, std::uint8_t years)</td></tr>
+<tr class="memitem:aafdf8e8e2b914c157d0d1c10c75bad78" id="r_aafdf8e8e2b914c157d0d1c10c75bad78"><td class="memItemLeft" align="right" valign="top"><a class="el" href="manager__contracts_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aafdf8e8e2b914c157d0d1c10c75bad78">negotiateJobOffer</a> (std::uint32_t offer_id, int64_t weekly_wage, std::uint8_t years)</td></tr>
 <tr class="separator:aafdf8e8e2b914c157d0d1c10c75bad78"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2221bc9c124a02bb655aa0857bc2df4b" id="r_a2221bc9c124a02bb655aa0857bc2df4b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a2221bc9c124a02bb655aa0857bc2df4b">acceptJobOffer</a> (std::uint32_t offer_id)</td></tr>
 <tr class="separator:a2221bc9c124a02bb655aa0857bc2df4b"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -762,6 +818,26 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:adca6d4a4782cd2f51a59ad77ac1a72fd"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a73d20ce4926f9e9609fbd1ca44273438" id="r_a73d20ce4926f9e9609fbd1ca44273438"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a73d20ce4926f9e9609fbd1ca44273438">resignFromClub</a> ()</td></tr>
 <tr class="separator:a73d20ce4926f9e9609fbd1ca44273438"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac7c3068bce5ce0f141fb58613d9d32f9" id="r_ac7c3068bce5ce0f141fb58613d9d32f9"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structContractRenewal.html">ContractRenewal</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ac7c3068bce5ce0f141fb58613d9d32f9">getContractRenewal</a> () const</td></tr>
+<tr class="separator:ac7c3068bce5ce0f141fb58613d9d32f9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0aa9d803a86611df2062e1d52ae27ecb" id="r_a0aa9d803a86611df2062e1d52ae27ecb"><td class="memItemLeft" align="right" valign="top"><a class="el" href="manager__contracts_8h.html#a426456c6fb809ebb4cc761127b16d0f9">RenewalAnswer</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a0aa9d803a86611df2062e1d52ae27ecb">requestContractRenewal</a> ()</td></tr>
+<tr class="separator:a0aa9d803a86611df2062e1d52ae27ecb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac260b4241d01ed14d6ad42fc03195707" id="r_ac260b4241d01ed14d6ad42fc03195707"><td class="memItemLeft" align="right" valign="top"><a class="el" href="manager__contracts_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ac260b4241d01ed14d6ad42fc03195707">negotiateContractRenewal</a> (const <a class="el" href="structContractDemand.html">ContractDemand</a> &amp;demand)</td></tr>
+<tr class="separator:ac260b4241d01ed14d6ad42fc03195707"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a4e5c95497b8d66569115c528eb75253b" id="r_a4e5c95497b8d66569115c528eb75253b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a4e5c95497b8d66569115c528eb75253b">acceptContractRenewal</a> ()</td></tr>
+<tr class="separator:a4e5c95497b8d66569115c528eb75253b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae5afcb358f9832bb4223fbb65027eb39" id="r_ae5afcb358f9832bb4223fbb65027eb39"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ae5afcb358f9832bb4223fbb65027eb39">declineContractRenewal</a> ()</td></tr>
+<tr class="separator:ae5afcb358f9832bb4223fbb65027eb39"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af740f716875bae74903c47c8046fa114" id="r_af740f716875bae74903c47c8046fa114"><td class="memItemLeft" align="right" valign="top"><a class="el" href="manager__contracts_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#af740f716875bae74903c47c8046fa114">negotiateJobOffer</a> (std::uint32_t offer_id, const <a class="el" href="structContractDemand.html">ContractDemand</a> &amp;demand)</td></tr>
+<tr class="separator:af740f716875bae74903c47c8046fa114"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8dc93f55c1f2d9a0239b973fa76af08d" id="r_a8dc93f55c1f2d9a0239b973fa76af08d"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a8dc93f55c1f2d9a0239b973fa76af08d">getResignationCost</a> () const</td></tr>
+<tr class="separator:a8dc93f55c1f2d9a0239b973fa76af08d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a3fb5fbe90372e873b2aee758732cbb71" id="r_a3fb5fbe90372e873b2aee758732cbb71"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a3fb5fbe90372e873b2aee758732cbb71">getManagerSeverance</a> () const</td></tr>
+<tr class="separator:a3fb5fbe90372e873b2aee758732cbb71"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ace728a9f56b945b8c703adbde7e10997" id="r_ace728a9f56b945b8c703adbde7e10997"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structManagerOpponentRecord.html">ManagerOpponentRecord</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ace728a9f56b945b8c703adbde7e10997">getManagerOpponents</a> () const</td></tr>
+<tr class="separator:ace728a9f56b945b8c703adbde7e10997"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a382807f94691a6cbaf6f2fabaacfeb65" id="r_a382807f94691a6cbaf6f2fabaacfeb65"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structGameController_1_1ClubManagerView.html">ClubManagerView</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a382807f94691a6cbaf6f2fabaacfeb65">getLeagueManagers</a> (<a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a> league_id) const</td></tr>
+<tr class="separator:a382807f94691a6cbaf6f2fabaacfeb65"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a02d2013930eeaa2cad5da4e31639bb71" id="r_a02d2013930eeaa2cad5da4e31639bb71"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a02d2013930eeaa2cad5da4e31639bb71">advanceWhileUnemployed</a> (int max_days=7)</td></tr>
 <tr class="separator:a02d2013930eeaa2cad5da4e31639bb71"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a64c554d32bb066de8e9867c22489bc55" id="r_a64c554d32bb066de8e9867c22489bc55"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structNationalJob.html">NationalJob</a> *&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a64c554d32bb066de8e9867c22489bc55">getNationalJob</a> () const</td></tr>
@@ -778,6 +854,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a7668ab1f48bf0c207778376ffe01ee5e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a83c3dd7867b8f7ef2959ac9e85f43fb1" id="r_a83c3dd7867b8f7ef2959ac9e85f43fb1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="national__job_8h.html#a85e27015bc99f80cf1847ac30b01c82a">NationalApplyResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a83c3dd7867b8f7ef2959ac9e85f43fb1">acceptNationalJobOffer</a> (std::uint32_t offer_id)</td></tr>
 <tr class="separator:a83c3dd7867b8f7ef2959ac9e85f43fb1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a28eebf7ce5fc4aa9176df7df0889065f" id="r_a28eebf7ce5fc4aa9176df7df0889065f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="national__job_8h.html#a85e27015bc99f80cf1847ac30b01c82a">NationalApplyResult</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a28eebf7ce5fc4aa9176df7df0889065f">acceptNationalJobLeavingClub</a> (std::uint32_t offer_id)</td></tr>
+<tr class="separator:a28eebf7ce5fc4aa9176df7df0889065f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0337e42548488e7860a0ff4b46dd0a0a" id="r_a0337e42548488e7860a0ff4b46dd0a0a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a0337e42548488e7860a0ff4b46dd0a0a">declineNationalJobOffer</a> (std::uint32_t offer_id)</td></tr>
 <tr class="separator:a0337e42548488e7860a0ff4b46dd0a0a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9cbf1c824f648c2c4d8d1323e9add253" id="r_a9cbf1c824f648c2c4d8d1323e9add253"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a9cbf1c824f648c2c4d8d1323e9add253">resignNationalJob</a> ()</td></tr>
@@ -856,6 +934,18 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:af683734f81e340a71fdf453fb4affcd7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a15a47ef0b5fc2b08182d0957ba6339ad" id="r_a15a47ef0b5fc2b08182d0957ba6339ad"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structLegendEntry.html">LegendEntry</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a15a47ef0b5fc2b08182d0957ba6339ad">getHallOfFame</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id) const</td></tr>
 <tr class="separator:a15a47ef0b5fc2b08182d0957ba6339ad"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a94602d2577700d281ff337d155b2b804" id="r_a94602d2577700d281ff337d155b2b804"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1BoardDeskView.html">BoardDeskView</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a94602d2577700d281ff337d155b2b804">getBoardDesk</a> () const</td></tr>
+<tr class="separator:a94602d2577700d281ff337d155b2b804"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8f1793f824ba3f6b6a9efe3efb557c72" id="r_a8f1793f824ba3f6b6a9efe3efb557c72"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structBoardRequestRecord.html">BoardRequestRecord</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a8f1793f824ba3f6b6a9efe3efb557c72">submitBoardRequest</a> (<a class="el" href="board__requests_8h.html#aa1ad4d9663c9ee7d505cdbd9cf0d005a">BoardRequestKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint8_t size)</td></tr>
+<tr class="separator:a8f1793f824ba3f6b6a9efe3efb557c72"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a572f4b984c20033eba9dead183f3f847" id="r_a572f4b984c20033eba9dead183f3f847"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a572f4b984c20033eba9dead183f3f847">acceptBoardOffer</a> (std::uint32_t record_id)</td></tr>
+<tr class="separator:a572f4b984c20033eba9dead183f3f847"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aeb71d8a40492af1d19c0a36762edd4b5" id="r_aeb71d8a40492af1d19c0a36762edd4b5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aeb71d8a40492af1d19c0a36762edd4b5">declineBoardOffer</a> (std::uint32_t record_id)</td></tr>
+<tr class="separator:aeb71d8a40492af1d19c0a36762edd4b5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa5b9e6f6e11944152f6439403465fe10" id="r_aa5b9e6f6e11944152f6439403465fe10"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="board__requests_8h.html#a9467d5389d7eb893c93debf33ed0fc40">BoardReason</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aa5b9e6f6e11944152f6439403465fe10">enrolLicenceCourse</a> ()</td></tr>
+<tr class="separator:aa5b9e6f6e11944152f6439403465fe10"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a142567b3a5f4f427b4d5bdd71c80ae73" id="r_a142567b3a5f4f427b4d5bdd71c80ae73"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a142567b3a5f4f427b4d5bdd71c80ae73">staffBudgetAllows</a> (std::int64_t extra_wages) const</td></tr>
+<tr class="separator:a142567b3a5f4f427b4d5bdd71c80ae73"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9a49f923c4bb0562ef1154692e14cdad" id="r_a9a49f923c4bb0562ef1154692e14cdad"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structProjectQuote.html">ProjectQuote</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a9a49f923c4bb0562ef1154692e14cdad">getProjectQuote</a> (<a class="el" href="board_8h.html#a25d88e997793544bddf03259b0934df1">FacilityProjectType</a> type, uint32_t seats=0) const</td></tr>
 <tr class="separator:a9a49f923c4bb0562ef1154692e14cdad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8bea11b99266b5ddfcef38e58aed995e" id="r_a8bea11b99266b5ddfcef38e58aed995e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="board_8h.html#a285863978db31facce102177e3882b2e">ProjectVerdict</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a8bea11b99266b5ddfcef38e58aed995e">requestFacilityProject</a> (<a class="el" href="board_8h.html#a25d88e997793544bddf03259b0934df1">FacilityProjectType</a> type, uint32_t seats=0)</td></tr>
@@ -1190,6 +1280,12 @@ Private Attributes</h2></td></tr>
 <tr><td class="fieldname"><a id="a08b0e5690f1073a9ca14402fc693d9aca00be7699a1390287de58ab86412fed09" name="a08b0e5690f1073a9ca14402fc693d9aca00be7699a1390287de58ab86412fed09"></a>CannotAfford&#160;</td><td class="fielddoc"><p>Cash below 12 weeks of the wage or the severance. </p>
 </td></tr>
 <tr><td class="fieldname"><a id="a08b0e5690f1073a9ca14402fc693d9aca51b1c74d4f0409b8802a0ea0df083604" name="a08b0e5690f1073a9ca14402fc693d9aca51b1c74d4f0409b8802a0ea0df083604"></a>InvalidTerms&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a08b0e5690f1073a9ca14402fc693d9aca5d1556ed06dbd763c217efe68559aedb" name="a08b0e5690f1073a9ca14402fc693d9aca5d1556ed06dbd763c217efe68559aedb"></a>NotInterested&#160;</td><td class="fielddoc"><p>The club is too small for him. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a08b0e5690f1073a9ca14402fc693d9acada2495ff8dfdb1de5beb21fb6730559d" name="a08b0e5690f1073a9ca14402fc693d9acada2495ff8dfdb1de5beb21fb6730559d"></a>TalksEnded&#160;</td><td class="fielddoc"><p>He ended the talks; try again in a month. </p>
+</td></tr>
+<tr><td class="fieldname"><a id="a08b0e5690f1073a9ca14402fc693d9acae8b722b8394e630c66b0639bd9ac3f1f" name="a08b0e5690f1073a9ca14402fc693d9acae8b722b8394e630c66b0639bd9ac3f1f"></a>OverStaffBudget&#160;</td><td class="fielddoc"><p>Wages beyond <a class="el" href="classBoardRequests.html#a4a73038e27d9fbeba76f7eec9d5d84df">BoardRequests::staffBudget()</a>. </p>
+</td></tr>
 </table>
 
 </div>
@@ -1267,6 +1363,42 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a572f4b984c20033eba9dead183f3f847" name="a572f4b984c20033eba9dead183f3f847"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a572f4b984c20033eba9dead183f3f847">&#9670;&#160;</a></span>acceptBoardOffer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::acceptBoardOffer </td>
+          <td>(</td>
+          <td class="paramtype">std::uint32_t&#160;</td>
+          <td class="paramname"><em>record_id</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Takes or turns down a pending counter-offer or condition. </p>
+
+</div>
+</div>
+<a id="a4e5c95497b8d66569115c528eb75253b" name="a4e5c95497b8d66569115c528eb75253b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4e5c95497b8d66569115c528eb75253b">&#9670;&#160;</a></span>acceptContractRenewal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::acceptContractRenewal </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a3cca96fc565e512056f6aceaae4ccf61" name="a3cca96fc565e512056f6aceaae4ccf61"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a3cca96fc565e512056f6aceaae4ccf61">&#9670;&#160;</a></span>acceptIncomingOffer()</h2>
 
@@ -1302,6 +1434,25 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Takes the job: a manager under contract leaves his club (the new club pays it the release compensation) and every managed-club binding moves. </p>
+
+</div>
+</div>
+<a id="a28eebf7ce5fc4aa9176df7df0889065f" name="a28eebf7ce5fc4aa9176df7df0889065f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a28eebf7ce5fc4aa9176df7df0889065f">&#9670;&#160;</a></span>acceptNationalJobLeavingClub()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="national__job_8h.html#a85e27015bc99f80cf1847ac30b01c82a">NationalApplyResult</a> GameController::acceptNationalJobLeavingClub </td>
+          <td>(</td>
+          <td class="paramtype">std::uint32_t&#160;</td>
+          <td class="paramname"><em>offer_id</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Takes the job even when it cannot be combined with the club: the federation pays the release compensation and he leaves the club. </p>
 
 </div>
 </div>
@@ -1497,6 +1648,35 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Applies the borrower's answer to the loan counter of <code>offer_id</code>. </p>
+
+</div>
+</div>
+<a id="ad819127fd7449e6e3ab34fbc4d681869" name="ad819127fd7449e6e3ab34fbc4d681869"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad819127fd7449e6e3ab34fbc4d681869">&#9670;&#160;</a></span>answerStaffApproach()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classGameController.html#a08b0e5690f1073a9ca14402fc693d9ac">GameController::StaffActionResult</a> GameController::answerStaffApproach </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td>
+          <td class="paramname"><em>staff_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>keep</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Keeps a wanted member on the other club's terms, or lets him go. </p>
 
 </div>
 </div>
@@ -1722,6 +1902,25 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Replaces those players with eligible squad members (same role first); returns how many were replaced. </p>
+
+</div>
+</div>
+<a id="a9a967410eeed13e2755ebbfde0ba3ef5" name="a9a967410eeed13e2755ebbfde0ba3ef5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9a967410eeed13e2755ebbfde0ba3ef5">&#9670;&#160;</a></span>autoPickRegistration()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="squad__registration_8h.html#a0b57a2186fd3ec0638ed0e49d98ced08">RegistrationProblem</a> GameController::autoPickRegistration </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a>&#160;</td>
+          <td class="paramname"><em>scope</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Fills the managed club's list with the best legal selection. </p>
 
 </div>
 </div>
@@ -2447,6 +2646,35 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a2ec57c150aae17fef73fa6f7813b10cb" name="a2ec57c150aae17fef73fa6f7813b10cb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2ec57c150aae17fef73fa6f7813b10cb">&#9670;&#160;</a></span>decideShortlisted()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::decideShortlisted </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="scouting_8h.html#a84a49269520fdcf24b493913a93d5304">ShortlistStage</a>&#160;</td>
+          <td class="paramname"><em>stage</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>See <a class="el" href="classScoutingSystem.html#acc2598a282859f303c677783f7b37ea7">ScoutingSystem::decideShortlisted()</a>. </p>
+
+</div>
+</div>
 <a id="ae6809c6c3c0c3b9e6208f0af81ffba40" name="ae6809c6c3c0c3b9e6208f0af81ffba40"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae6809c6c3c0c3b9e6208f0af81ffba40">&#9670;&#160;</a></span>declareNotForSale()</h2>
 
@@ -2463,6 +2691,41 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Rejects every bid for the offer's player and tells the clubs he is not for sale until the window closes. </p>
+
+</div>
+</div>
+<a id="aeb71d8a40492af1d19c0a36762edd4b5" name="aeb71d8a40492af1d19c0a36762edd4b5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aeb71d8a40492af1d19c0a36762edd4b5">&#9670;&#160;</a></span>declineBoardOffer()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::declineBoardOffer </td>
+          <td>(</td>
+          <td class="paramtype">std::uint32_t&#160;</td>
+          <td class="paramname"><em>record_id</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae5afcb358f9832bb4223fbb65027eb39" name="ae5afcb358f9832bb4223fbb65027eb39"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae5afcb358f9832bb4223fbb65027eb39">&#9670;&#160;</a></span>declineContractRenewal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::declineContractRenewal </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -2579,6 +2842,24 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa5b9e6f6e11944152f6439403465fe10" name="aa5b9e6f6e11944152f6439403465fe10"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa5b9e6f6e11944152f6439403465fe10">&#9670;&#160;</a></span>enrolLicenceCourse()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="board__requests_8h.html#a9467d5389d7eb893c93debf33ed0fc40">BoardReason</a> &gt; GameController::enrolLicenceCourse </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Starts the next coaching course at the manager's own expense; the reason when it cannot start. </p>
 
 </div>
 </div>
@@ -2980,6 +3261,41 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a1af030a7d7aa31ba12b1dc889b21b10e" name="a1af030a7d7aa31ba12b1dc889b21b10e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1af030a7d7aa31ba12b1dc889b21b10e">&#9670;&#160;</a></span>getApproachableStaff()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; const <a class="el" href="structStaffMember.html">StaffMember</a> * &gt; GameController::getApproachableStaff </td>
+          <td>(</td>
+          <td class="paramtype">std::optional&lt; <a class="el" href="staff_8h.html#abc021cbda2f5ab03ec42c7ace8d1e02a">StaffRole</a> &gt;&#160;</td>
+          <td class="paramname"><em>role</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int&#160;</td>
+          <td class="paramname"><em>min_rating</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">size_t&#160;</td>
+          <td class="paramname"><em>limit</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Staff of other clubs in <code>role</code> (nullopt = any) rated at least <code>min_rating</code> who would talk to the managed club, best first. </p>
+
+</div>
+</div>
 <a id="af18533bca708f39919de4df0cfb0cc9f" name="af18533bca708f39919de4df0cfb0cc9f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af18533bca708f39919de4df0cfb0cc9f">&#9670;&#160;</a></span>getArchivedPlacing()</h2>
 
@@ -3141,6 +3457,23 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Current season award race of a league (qualified players first, then by the award score); <code>young</code> keeps players up to 21. </p>
+
+</div>
+</div>
+<a id="a94602d2577700d281ff337d155b2b804" name="a94602d2577700d281ff337d155b2b804"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a94602d2577700d281ff337d155b2b804">&#9670;&#160;</a></span>getBoardDesk()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameController_1_1BoardDeskView.html">GameController::BoardDeskView</a> GameController::getBoardDesk </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -3329,6 +3662,25 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a4dac54b2aca135716e331781323e6013" name="a4dac54b2aca135716e331781323e6013"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4dac54b2aca135716e331781323e6013">&#9670;&#160;</a></span>getCoachingLead()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structStaffMember.html">StaffMember</a> * GameController::getCoachingLead </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a>&#160;</td>
+          <td class="paramname"><em>area</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Coach put in charge of an area (nullptr = automatic choice). </p>
+
+</div>
+</div>
 <a id="a9763208f75ab97d98a7a66bf1fea1851" name="a9763208f75ab97d98a7a66bf1fea1851"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9763208f75ab97d98a7a66bf1fea1851">&#9670;&#160;</a></span>getContinental()</h2>
 
@@ -3419,6 +3771,24 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ac7c3068bce5ce0f141fb58613d9d32f9" name="ac7c3068bce5ce0f141fb58613d9d32f9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac7c3068bce5ce0f141fb58613d9d32f9">&#9670;&#160;</a></span>getContractRenewal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structContractRenewal.html">ContractRenewal</a> * GameController::getContractRenewal </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The board's renewal proposal (nullptr without one). </p>
 
 </div>
 </div>
@@ -3705,6 +4075,25 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Leaders, cliques, cohesion, mood, requests and promises. </p>
+
+</div>
+</div>
+<a id="a036904c17fcbb95ebaa6eaf122008b76" name="a036904c17fcbb95ebaa6eaf122008b76"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a036904c17fcbb95ebaa6eaf122008b76">&#9670;&#160;</a></span>getDutyDelegate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structStaffMember.html">StaffMember</a> * GameController::getDutyDelegate </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a>&#160;</td>
+          <td class="paramname"><em>duty</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Who handles a delegated duty: the member named for it, else <a class="el" href="classGameController.html#a1a71cd2437b2a248da301933b703136d">getDelegate()</a>. </p>
 
 </div>
 </div>
@@ -4478,6 +4867,25 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a382807f94691a6cbaf6f2fabaacfeb65" name="a382807f94691a6cbaf6f2fabaacfeb65"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a382807f94691a6cbaf6f2fabaacfeb65">&#9670;&#160;</a></span>getLeagueManagers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="structGameController_1_1ClubManagerView.html">GameController::ClubManagerView</a> &gt; GameController::getLeagueManagers </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a>&#160;</td>
+          <td class="paramname"><em>league_id</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Managers of a league, best known first, vacancies last. </p>
+
+</div>
+</div>
 <a id="ad5b40a93c894ce06b7623ace6a0580c4" name="ad5b40a93c894ce06b7623ace6a0580c4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad5b40a93c894ce06b7623ace6a0580c4">&#9670;&#160;</a></span>getLeagueRecords()</h2>
 
@@ -4647,6 +5055,23 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ace728a9f56b945b8c703adbde7e10997" name="ace728a9f56b945b8c703adbde7e10997"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ace728a9f56b945b8c703adbde7e10997">&#9670;&#160;</a></span>getManagerOpponents()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const std::vector&lt; <a class="el" href="structManagerOpponentRecord.html">ManagerOpponentRecord</a> &gt; &amp; GameController::getManagerOpponents </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="afa497ca3650e511864b6cf176e77bab1" name="afa497ca3650e511864b6cf176e77bab1"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afa497ca3650e511864b6cf176e77bab1">&#9670;&#160;</a></span>getManagerProfile()</h2>
 
@@ -4679,6 +5104,24 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a3fb5fbe90372e873b2aee758732cbb71" name="a3fb5fbe90372e873b2aee758732cbb71"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3fb5fbe90372e873b2aee758732cbb71">&#9670;&#160;</a></span>getManagerSeverance()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t GameController::getManagerSeverance </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>What the club would pay him if it ended the contract today. </p>
 
 </div>
 </div>
@@ -4856,6 +5299,25 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Development multiplier a player gets from his mentor (1.0 = none). </p>
+
+</div>
+</div>
+<a id="a64dbff8b8b685a36f7cd4b627c050373" name="a64dbff8b8b685a36f7cd4b627c050373"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a64dbff8b8b685a36f7cd4b627c050373">&#9670;&#160;</a></span>getNamedDutyHolder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structStaffMember.html">StaffMember</a> * GameController::getNamedDutyHolder </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a>&#160;</td>
+          <td class="paramname"><em>duty</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The member named for a duty (nullptr = the assistant by default). </p>
 
 </div>
 </div>
@@ -5433,6 +5895,54 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a8607fe6288eb6a152c7cc5f59e9d88e4" name="a8607fe6288eb6a152c7cc5f59e9d88e4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8607fe6288eb6a152c7cc5f59e9d88e4">&#9670;&#160;</a></span>getRegisteredLineup()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt; <a class="el" href="classLineup.html">Lineup</a> &gt; GameController::getRegisteredLineup </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a06be3d3918a8700cf086896e9f03e885">MatchType</a>&#160;</td>
+          <td class="paramname"><em>type</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p><a class="el" href="classGame.html#a1e8c562a938b1ef55ed77ac05662c997">Game::registeredLineup()</a>: the legal line-up of a computer-run club, or nullopt when its selection can play as it is. </p>
+
+</div>
+</div>
+<a id="a1de7f83ff6cf47c4195fb071a3682358" name="a1de7f83ff6cf47c4195fb071a3682358"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1de7f83ff6cf47c4195fb071a3682358">&#9670;&#160;</a></span>getRegistration()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structRegistrationOverview.html">RegistrationOverview</a> GameController::getRegistration </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a>&#160;</td>
+          <td class="paramname"><em>scope</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The managed club's list for <code>scope</code> with its rules, players and deadline; not available when the competition has no rules. </p>
+
+</div>
+</div>
 <a id="af21818cfac935bc21c19ef2147d631cd" name="af21818cfac935bc21c19ef2147d631cd"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af21818cfac935bc21c19ef2147d631cd">&#9670;&#160;</a></span>getReleaseBlock()</h2>
 
@@ -5580,6 +6090,24 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a8dc93f55c1f2d9a0239b973fa76af08d" name="a8dc93f55c1f2d9a0239b973fa76af08d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8dc93f55c1f2d9a0239b973fa76af08d">&#9670;&#160;</a></span>getResignationCost()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t GameController::getResignationCost </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>What resigning today costs the manager. </p>
+
+</div>
+</div>
 <a id="acd7b2770f1e613bcf0043bede4a2fcd9" name="acd7b2770f1e613bcf0043bede4a2fcd9"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acd7b2770f1e613bcf0043bede4a2fcd9">&#9670;&#160;</a></span>getRoleCategory()</h2>
 
@@ -5671,6 +6199,24 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Latest save result; safe to poll from the <a class="el" href="namespaceUI.html" title="Small vector icons drawn with ImDrawList (no icon font needed).">UI</a> thread during Continue. </p>
+
+</div>
+</div>
+<a id="accbb21a879f034893651299ab58ca3c7" name="accbb21a879f034893651299ab58ca3c7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#accbb21a879f034893651299ab58ca3c7">&#9670;&#160;</a></span>getScoutableCompetitions()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; std::pair&lt; <a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a>, std::string &gt; &gt; GameController::getScoutableCompetitions </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p><a class="el" href="namespaceContinental.html" title="Continental club competitions: rules, draws and tables.">Continental</a> competitions scouts can be sent to (id, name key). </p>
 
 </div>
 </div>
@@ -5999,6 +6545,41 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ab9459c46bc89050e8a5f4f521e165bdf" name="ab9459c46bc89050e8a5f4f521e165bdf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab9459c46bc89050e8a5f4f521e165bdf">&#9670;&#160;</a></span>getSkillTrainingForecast()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structSkillTrainingForecast.html">SkillTrainingForecast</a> GameController::getSkillTrainingForecast </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="player__habits_8h.html#aaf0e3f1ef299565c10d064e1451a3c4d">SkillTrainingKind</a>&#160;</td>
+          <td class="paramname"><em>kind</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint8_t&#160;</td>
+          <td class="paramname"><em>target</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>What teaching a managed player this would take, or why it cannot be. </p>
+
+</div>
+</div>
 <a id="a71fbe2dde43ef871277b3e657da0a8eb" name="a71fbe2dde43ef871277b3e657da0a8eb"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a71fbe2dde43ef871277b3e657da0a8eb">&#9670;&#160;</a></span>getSquadPlan()</h2>
 
@@ -6072,6 +6653,43 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Staff of a club by role, best first. </p>
+
+</div>
+</div>
+<a id="a291e4a2e67a6ac1b1af7e785e3d8f293" name="a291e4a2e67a6ac1b1af7e785e3d8f293"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a291e4a2e67a6ac1b1af7e785e3d8f293">&#9670;&#160;</a></span>getStaffApproaches()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt; <a class="el" href="structStaffApproach.html">StaffApproach</a> &gt; GameController::getStaffApproaches </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Other clubs' pending approaches for the managed club's staff. </p>
+
+</div>
+</div>
+<a id="a9f1f9b36984322d68d195575ac6ee600" name="a9f1f9b36984322d68d195575ac6ee600"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9f1f9b36984322d68d195575ac6ee600">&#9670;&#160;</a></span>getStaffDemand()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structStaffCareers_1_1Demand.html">StaffCareers::Demand</a> GameController::getStaffDemand </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td>
+          <td class="paramname"><em>staff_id</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>What a candidate, another club's or an own member asks today. </p>
 
 </div>
 </div>
@@ -7164,6 +7782,35 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a5adb7038bf60692f84e2f95f2408f1e4" name="a5adb7038bf60692f84e2f95f2408f1e4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5adb7038bf60692f84e2f95f2408f1e4">&#9670;&#160;</a></span>isRegisteredFor()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::isRegisteredFor </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a06be3d3918a8700cf086896e9f03e885">MatchType</a>&#160;</td>
+          <td class="paramname"><em>type</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Whether registration lets the player appear in a match of <code>type</code>. </p>
+
+</div>
+</div>
 <a id="a759bfff7ab466b6333e9e4a31aed51a0" name="a759bfff7ab466b6333e9e4a31aed51a0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a759bfff7ab466b6333e9e4a31aed51a0">&#9670;&#160;</a></span>isSeniorPlayer()</h2>
 
@@ -7707,14 +8354,60 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="aafdf8e8e2b914c157d0d1c10c75bad78" name="aafdf8e8e2b914c157d0d1c10c75bad78"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#aafdf8e8e2b914c157d0d1c10c75bad78">&#9670;&#160;</a></span>negotiateJobOffer()</h2>
+<a id="ac260b4241d01ed14d6ad42fc03195707" name="ac260b4241d01ed14d6ad42fc03195707"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac260b4241d01ed14d6ad42fc03195707">&#9670;&#160;</a></span>negotiateContractRenewal()</h2>
 
 <div class="memitem">
 <div class="memproto">
       <table class="memname">
         <tr>
-          <td class="memname"><a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a> GameController::negotiateJobOffer </td>
+          <td class="memname"><a class="el" href="manager__contracts_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a> GameController::negotiateContractRenewal </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structContractDemand.html">ContractDemand</a> &amp;&#160;</td>
+          <td class="paramname"><em>demand</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af740f716875bae74903c47c8046fa114" name="af740f716875bae74903c47c8046fa114"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af740f716875bae74903c47c8046fa114">&#9670;&#160;</a></span>negotiateJobOffer() <span class="overload">[1/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="manager__contracts_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a> GameController::negotiateJobOffer </td>
+          <td>(</td>
+          <td class="paramtype">std::uint32_t&#160;</td>
+          <td class="paramname"><em>offer_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structContractDemand.html">ContractDemand</a> &amp;&#160;</td>
+          <td class="paramname"><em>demand</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aafdf8e8e2b914c157d0d1c10c75bad78" name="aafdf8e8e2b914c157d0d1c10c75bad78"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aafdf8e8e2b914c157d0d1c10c75bad78">&#9670;&#160;</a></span>negotiateJobOffer() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="manager__contracts_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a> GameController::negotiateJobOffer </td>
           <td>(</td>
           <td class="paramtype">std::uint32_t&#160;</td>
           <td class="paramname"><em>offer_id</em>, </td>
@@ -8064,6 +8757,41 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Proposes personal terms; completes the move (or the renewal of a managed player's contract) when the player and his agent agree. A renewal's years count the current season: it must extend the contract. </p>
+
+</div>
+</div>
+<a id="a1ab128a3dd74829fdadb6c88a24264b5" name="a1ab128a3dd74829fdadb6c88a24264b5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ab128a3dd74829fdadb6c88a24264b5">&#9670;&#160;</a></span>proposeStaffContract()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameController_1_1StaffTalkResult.html">GameController::StaffTalkResult</a> GameController::proposeStaffContract </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td>
+          <td class="paramname"><em>staff_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint32_t&#160;</td>
+          <td class="paramname"><em>wage</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint8_t&#160;</td>
+          <td class="paramname"><em>years</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Offers terms to anybody: a candidate, a member of another club (his compensation is paid on signing) or an own member (<code>years</code> are then the total seasons, up to 5). Accepted terms are signed at once. </p>
 
 </div>
 </div>
@@ -8518,6 +9246,23 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a0aa9d803a86611df2062e1d52ae27ecb" name="a0aa9d803a86611df2062e1d52ae27ecb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0aa9d803a86611df2062e1d52ae27ecb">&#9670;&#160;</a></span>requestContractRenewal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="manager__contracts_8h.html#a426456c6fb809ebb4cc761127b16d0f9">RenewalAnswer</a> GameController::requestContractRenewal </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a8bea11b99266b5ddfcef38e58aed995e" name="a8bea11b99266b5ddfcef38e58aed995e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8bea11b99266b5ddfcef38e58aed995e">&#9670;&#160;</a></span>requestFacilityProject()</h2>
 
@@ -8561,7 +9306,7 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Leaves the managed club without compensation. </p>
+<p>Leaves the managed club, compensating it for the broken contract. </p>
 
 </div>
 </div>
@@ -8744,6 +9489,24 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="aecf37722db5623fdfa3e0b83dc68a817" name="aecf37722db5623fdfa3e0b83dc68a817"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aecf37722db5623fdfa3e0b83dc68a817">&#9670;&#160;</a></span>scoutShortlist()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameController_1_1ShortlistScouting.html">GameController::ShortlistScouting</a> GameController::scoutShortlist </td>
+          <td>(</td>
+          <td class="paramtype">uint16_t&#160;</td>
+          <td class="paramname"><em>days</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ae319da6f160740606f464f710927955d" name="ae319da6f160740606f464f710927955d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae319da6f160740606f464f710927955d">&#9670;&#160;</a></span>searchScoutedPlayers()</h2>
 
@@ -8869,6 +9632,34 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a1d4e4d906ec968c66f1339f9decae7c1" name="a1d4e4d906ec968c66f1339f9decae7c1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1d4e4d906ec968c66f1339f9decae7c1">&#9670;&#160;</a></span>setCoachingLead()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::setCoachingLead </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a>&#160;</td>
+          <td class="paramname"><em>area</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td>
+          <td class="paramname"><em>staff_id</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a296aaffd2b51e6ad534ecc4afcc33f7d" name="a296aaffd2b51e6ad534ecc4afcc33f7d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a296aaffd2b51e6ad534ecc4afcc33f7d">&#9670;&#160;</a></span>setCongestionAutoAdjust()</h2>
 
@@ -8885,6 +9676,34 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Collapses weeks with two matches to recovery and activation only. </p>
+
+</div>
+</div>
+<a id="aa6dba0ad27da67e4fe97255ff6528a74" name="aa6dba0ad27da67e4fe97255ff6528a74"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa6dba0ad27da67e4fe97255ff6528a74">&#9670;&#160;</a></span>setDutyHolder()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::setDutyHolder </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a>&#160;</td>
+          <td class="paramname"><em>duty</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="staff_8h.html#a433116d230d9527be6fe87bc0ce3e966">StaffID</a>&#160;</td>
+          <td class="paramname"><em>staff_id</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -9120,6 +9939,41 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Instruction against an opposing player for the next meeting. </p>
+
+</div>
+</div>
+<a id="a0cab1bb7f3c65781a23c262bdfe7fd01" name="a0cab1bb7f3c65781a23c262bdfe7fd01"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0cab1bb7f3c65781a23c262bdfe7fd01">&#9670;&#160;</a></span>setPlayerRegistered()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="squad__registration_8h.html#a0b57a2186fd3ec0638ed0e49d98ced08">RegistrationProblem</a> GameController::setPlayerRegistered </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a>&#160;</td>
+          <td class="paramname"><em>scope</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>registered</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Adds the player to the managed club's list or takes him off it. </p>
 
 </div>
 </div>
@@ -9528,8 +10382,27 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a86984427a074abdb03b3a511c07b0dbd" name="a86984427a074abdb03b3a511c07b0dbd"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a86984427a074abdb03b3a511c07b0dbd">&#9670;&#160;</a></span>startScoutAssignment()</h2>
+<a id="a142567b3a5f4f427b4d5bdd71c80ae73" name="a142567b3a5f4f427b4d5bdd71c80ae73"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a142567b3a5f4f427b4d5bdd71c80ae73">&#9670;&#160;</a></span>staffBudgetAllows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::staffBudgetAllows </td>
+          <td>(</td>
+          <td class="paramtype">std::int64_t&#160;</td>
+          <td class="paramname"><em>extra_wages</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Whether the managed club's staff budget covers <code>extra_wages</code> more. </p>
+
+</div>
+</div>
+<a id="aa26fb960645b6a88c62b01da62a114f9" name="aa26fb960645b6a88c62b01da62a114f9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa26fb960645b6a88c62b01da62a114f9">&#9670;&#160;</a></span>startScoutAssignment()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -9556,7 +10429,13 @@ Private Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">uint16_t&#160;</td>
-          <td class="paramname"><em>days</em>&#160;</td>
+          <td class="paramname"><em>days</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutBrief.html">ScoutBrief</a> &amp;&#160;</td>
+          <td class="paramname"><em>brief</em> = <code>{}</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -9605,6 +10484,60 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ab5fd670dca32141223498f141161eff4" name="ab5fd670dca32141223498f141161eff4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab5fd670dca32141223498f141161eff4">&#9670;&#160;</a></span>startSkillTraining()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="player__habits_8h.html#a849b788eeb9dd2e2ea92807508ee9b06">SkillTrainingError</a> GameController::startSkillTraining </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="player__habits_8h.html#aaf0e3f1ef299565c10d064e1451a3c4d">SkillTrainingKind</a>&#160;</td>
+          <td class="paramname"><em>kind</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint8_t&#160;</td>
+          <td class="paramname"><em>target</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Asks a managed player to train this; he can refuse. </p>
+
+</div>
+</div>
+<a id="a378d87a48a9dd9d2bfaea4b0c4bac17c" name="a378d87a48a9dd9d2bfaea4b0c4bac17c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a378d87a48a9dd9d2bfaea4b0c4bac17c">&#9670;&#160;</a></span>stopSkillTraining()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::stopSkillTraining </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Stops it; what he learnt of a position is kept. </p>
+
+</div>
+</div>
 <a id="a69f3fd6ab54064d2c7d2fb12530a124a" name="a69f3fd6ab54064d2c7d2fb12530a124a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a69f3fd6ab54064d2c7d2fb12530a124a">&#9670;&#160;</a></span>submitBid()</h2>
 
@@ -9636,6 +10569,35 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8f1793f824ba3f6b6a9efe3efb557c72" name="a8f1793f824ba3f6b6a9efe3efb557c72"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8f1793f824ba3f6b6a9efe3efb557c72">&#9670;&#160;</a></span>submitBoardRequest()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structBoardRequestRecord.html">BoardRequestRecord</a> GameController::submitBoardRequest </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="board__requests_8h.html#aa1ad4d9663c9ee7d505cdbd9cf0d005a">BoardRequestKind</a>&#160;</td>
+          <td class="paramname"><em>kind</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint8_t&#160;</td>
+          <td class="paramname"><em>size</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Asks the managed club's board; approved requests take effect now. </p>
 
 </div>
 </div>
@@ -10453,12 +11415,17 @@ Private Attributes</h2></td></tr>
 <hr/>The documentation for this class was generated from the following files:<ul>
 <li>src/controller/<a class="el" href="game__controller_8h_source.html">game_controller.h</a></li>
 <li>src/controller/<a class="el" href="game__controller_8cpp.html">game_controller.cpp</a></li>
+<li>src/controller/<a class="el" href="game__controller__board_8cpp.html">game_controller_board.cpp</a></li>
 <li>src/controller/<a class="el" href="game__controller__career_8cpp.html">game_controller_career.cpp</a></li>
+<li>src/controller/<a class="el" href="game__controller__contracts_8cpp.html">game_controller_contracts.cpp</a></li>
 <li>src/controller/<a class="el" href="game__controller__editor_8cpp.html">game_controller_editor.cpp</a></li>
 <li>src/controller/<a class="el" href="game__controller__guidance_8cpp.html">game_controller_guidance.cpp</a></li>
+<li>src/controller/<a class="el" href="game__controller__habits_8cpp.html">game_controller_habits.cpp</a></li>
 <li>src/controller/<a class="el" href="game__controller__offers_8cpp.html">game_controller_offers.cpp</a></li>
+<li>src/controller/<a class="el" href="game__controller__registration_8cpp.html">game_controller_registration.cpp</a></li>
 <li>src/controller/<a class="el" href="game__controller__season_8cpp.html">game_controller_season.cpp</a></li>
 <li>src/controller/<a class="el" href="game__controller__squad_8cpp.html">game_controller_squad.cpp</a></li>
+<li>src/controller/<a class="el" href="game__controller__staff_8cpp.html">game_controller_staff.cpp</a></li>
 </ul>
 </div><!-- contents -->
 </div><!-- doc-content -->

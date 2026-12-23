@@ -29,7 +29,7 @@ var namespaceMatchChanges =
     [ "formationFor", "namespaceMatchChanges.html#a5fccfef1a551b17e5109a38960208911", null ],
     [ "maxSubstitutions", "namespaceMatchChanges.html#af554dde7fc81bd74e2555334eb384811", null ],
     [ "maxWindows", "namespaceMatchChanges.html#acc98f50368babee72300e634a3eaab00", null ],
-    [ "positionFit", "namespaceMatchChanges.html#a9b55d627ea363b942497bfc8bb35177b", null ],
+    [ "positionFit", "namespaceMatchChanges.html#aa39477d1c8b7969c87ef319ea80ad8b1", null ],
     [ "refusalKey", "namespaceMatchChanges.html#a606140ac0b4534b8cdf9fde996e90415", null ],
     [ "reshapeCost", "namespaceMatchChanges.html#a1cfe3101d61efb92ee22eb959d01f9fa", null ],
     [ "rulesRefusal", "namespaceMatchChanges.html#a567cc314c16ad15223a5bb0503c07681", null ],

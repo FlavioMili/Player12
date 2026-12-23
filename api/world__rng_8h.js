@@ -19,7 +19,9 @@ var world__rng_8h =
       [ "Interactions", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407aee1532a0110d6e08d330eca2f822a8c1", null ],
       [ "Stories", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407acbb37401d648375c9a32619279b03418", null ],
       [ "Managers", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407a6c265a46ddeda4d80d13ca4578bb6959", null ],
-      [ "Faces", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407a4f93ea0836ba76b6f9b81e3eee53a3af", null ]
+      [ "Faces", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407a4f93ea0836ba76b6f9b81e3eee53a3af", null ],
+      [ "Habits", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407aa19b3f298c87d244923986e1ef7f2774", null ],
+      [ "BoardRequests", "world__rng_8h.html#a524e3a7f11d051a2d8ad8b3d22ab4407aceff6c3d8a79e088eab1cf03d602f9c8", null ]
     ] ],
     [ "affine", "world__rng_8h.html#a8125351c402be6ef75a2b585e7fa82d5", null ],
     [ "below", "world__rng_8h.html#aa54f2d3067032085f46314192e938922", null ],

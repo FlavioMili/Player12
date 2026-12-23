@@ -9,6 +9,7 @@ var structJobOffer =
     [ "release_compensation", "structJobOffer.html#a0242674ee94c4840d9296e03607ad939", null ],
     [ "rounds_left", "structJobOffer.html#a89a13644e0cc0fdc9852ee4741b1d3ff", null ],
     [ "team_id", "structJobOffer.html#adc033b6816f4ef6b877c72c647419bc7", null ],
+    [ "terms", "structJobOffer.html#ad9b074eb604ca2b36d2b2bfc435a8813", null ],
     [ "unsolicited", "structJobOffer.html#a17a997194801833fa7c16244b7136655", null ],
     [ "weekly_wage", "structJobOffer.html#a97c61976a5eac7d860923cac2b7ed97a", null ],
     [ "years", "structJobOffer.html#a5d179d201233a4b0675775991c9203ea", null ]

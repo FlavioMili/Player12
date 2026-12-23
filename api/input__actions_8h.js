@@ -59,6 +59,7 @@ var input__actions_8h =
     [ "NAV_FORWARD", "input__actions_8h.html#a49de18ee10795af62b35ccf082177764", null ],
     [ "NAV_HOME", "input__actions_8h.html#ac3653f778da5c1dd68c1faae0211fed1", null ],
     [ "NAV_INBOX", "input__actions_8h.html#ad2720bfff73a0a826fc61359ab9821d1", null ],
+    [ "NAV_MANAGER", "input__actions_8h.html#a7b214309eb965a2f13368a7cfa5c9d69", null ],
     [ "NAV_MATCHES", "input__actions_8h.html#a8a654ed9d4649ea36dbe50b20f9743b2", null ],
     [ "NAV_PALETTE", "input__actions_8h.html#a141821e60de3952981d126c0d83ca9ab", null ],
     [ "NAV_RECRUITMENT", "input__actions_8h.html#a797636cf569056ea270b46743d62fc90", null ],

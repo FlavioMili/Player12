@@ -29,7 +29,7 @@ var match__changes_8h =
     [ "formationFor", "match__changes_8h.html#a5fccfef1a551b17e5109a38960208911", null ],
     [ "maxSubstitutions", "match__changes_8h.html#af554dde7fc81bd74e2555334eb384811", null ],
     [ "maxWindows", "match__changes_8h.html#acc98f50368babee72300e634a3eaab00", null ],
-    [ "positionFit", "match__changes_8h.html#a9b55d627ea363b942497bfc8bb35177b", null ],
+    [ "positionFit", "match__changes_8h.html#aa39477d1c8b7969c87ef319ea80ad8b1", null ],
     [ "refusalKey", "match__changes_8h.html#a606140ac0b4534b8cdf9fde996e90415", null ],
     [ "reshapeCost", "match__changes_8h.html#a1cfe3101d61efb92ee22eb959d01f9fa", null ],
     [ "rulesRefusal", "match__changes_8h.html#a567cc314c16ad15223a5bb0503c07681", null ],

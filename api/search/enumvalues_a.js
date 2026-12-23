@@ -1,7 +1,7 @@
 var searchData=
 [
   ['ke_0',['KE',['../languages_8h.html#a15be38758ec16bd1229f53bd53c7084da518f4a738816e5ef78463929ef311f26',1,'languages.h']]],
-  ['keep_1',['KEEP',['../match__engine_8h.html#ab8e1c5d3a9a6a2005b98c5dca7823662a60cba2874369bd3790e14ea5f8a7bc58',1,'match_engine.h']]],
+  ['keep_1',['keep',['../match__engine_8h.html#ab8e1c5d3a9a6a2005b98c5dca7823662a60cba2874369bd3790e14ea5f8a7bc58',1,'KEEP:&#160;match_engine.h'],['../structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3a60cba2874369bd3790e14ea5f8a7bc58',1,'StaffScene::PendingAction::KEEP']]],
   ['keep_5fand_5fprogress_2',['KEEP_AND_PROGRESS',['../namespaceDecisionFrame.html#a89d3055caa8f7b0b188cbb7ea881c460ace0e438bd99da9a7cbd55a25aaf440cd',1,'DecisionFrame']]],
   ['keep_5fball_3',['KEEP_BALL',['../match__engine_8h.html#ae8b176d0be8e12cfab4b464547ab8891a2f8528d2371d2646f5de276720170930',1,'match_engine.h']]],
   ['keep_5fpossession_4',['KEEP_POSSESSION',['../match__engine_8h.html#acbc756131ab8818aa239f885e87f5a24a9f4428c61342cac54e3174125fa03a03',1,'match_engine.h']]],
@@ -18,9 +18,9 @@ var searchData=
   ['keepgoing_15',['KeepGoing',['../structAnalysisSuggestion.html#aade9d4a62a323d81cf58a26f06d01581af2c2a80c7d1b289e6c5e14446c683861',1,'AnalysisSuggestion']]],
   ['keepincoming_16',['KeepIncoming',['../namespaceWorld.html#a433d78f5444ca5c8d9ab1ad37cbb5d54a672d9c8e5490c7853286c8c7d9127f25',1,'World']]],
   ['keepshape_17',['KeepShape',['../tactics_8h.html#ad1183ccd3091b71fb8c653631ad21023a9ee31a142873782f01162ef7bb849c3b',1,'tactics.h']]],
-  ['kept_18',['Kept',['../interactions_8h.html#a1820199837e5b2c023bfa2d89bc9135eab2286379a1def1d4a2c82bc18a70743e',1,'interactions.h']]],
+  ['kept_18',['kept',['../board__requests_8h.html#a2401cba14305c23698b024fc8645d827ab2286379a1def1d4a2c82bc18a70743e',1,'Kept:&#160;board_requests.h'],['../interactions_8h.html#a1820199837e5b2c023bfa2d89bc9135eab2286379a1def1d4a2c82bc18a70743e',1,'Kept:&#160;interactions.h']]],
   ['key_19',['KEY',['../classMatchAudio.html#ace3d8e07086012607e3f27213690f6faa3b5949e0c26b87767a4752a276de9570',1,'MatchAudio']]],
-  ['keyplayer_20',['keyplayer',['../namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50ab6cb75cc54a5888e685f4ee814b0876f',1,'TransferNegotiation::KeyPlayer'],['../world__simulation_8h.html#aac1ce0b351573c60ceaa4f8f2774c713ab6cb75cc54a5888e685f4ee814b0876f',1,'KeyPlayer:&#160;world_simulation.h']]],
+  ['keyplayer_20',['keyplayer',['../world__simulation_8h.html#aac1ce0b351573c60ceaa4f8f2774c713ab6cb75cc54a5888e685f4ee814b0876f',1,'KeyPlayer:&#160;world_simulation.h'],['../namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50ab6cb75cc54a5888e685f4ee814b0876f',1,'TransferNegotiation::KeyPlayer']]],
   ['keyplayerinjured_21',['KeyPlayerInjured',['../holiday_8h.html#aa783318145e94416e7dc29ed5f8c1889ad61eae649ed6dd1b8f6c0855e9e9ebfb',1,'holiday.h']]],
   ['keyplayernotforsale_22',['KeyPlayerNotForSale',['../namespaceTransferNegotiation.html#ac16348065bc0972cf21588fc7f36cd50a87cba79717bf19f6dd295343b522bac6',1,'TransferNegotiation']]],
   ['kg_23',['KG',['../languages_8h.html#a15be38758ec16bd1229f53bd53c7084da56d721ccadb8bbfd8b47390d82a6ea4b',1,'languages.h']]],

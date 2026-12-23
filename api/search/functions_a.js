@@ -26,7 +26,7 @@ var searchData=
   ['keepoffwall_23',['keepOffWall',['../namespaceMatchEngineInternal.html#aa583c8800e8605df54f6e7583dfc25f9',1,'MatchEngineInternal']]],
   ['keepoffwallend_24',['keepOffWallEnd',['../namespaceMatchEngineInternal.html#a0bd8c484ada6affbe3e47122e06211c8',1,'MatchEngineInternal']]],
   ['keepoutofdummies_25',['keepOutOfDummies',['../classMatchEngine.html#a7162e1fad98522bbb2d54c3522332244',1,'MatchEngine']]],
-  ['keepoutofgoalframes_26',['keepoutofgoalframes',['../namespaceMatchEngineInternal.html#a31e5ab5f62a5e15f6f7b0e173fadaf8a',1,'MatchEngineInternal::keepOutOfGoalFrames()'],['../classMatchEngine.html#a52ad043937ee943019f261afa829667d',1,'MatchEngine::keepOutOfGoalFrames(PitchPoint from, PitchPoint to) const']]],
+  ['keepoutofgoalframes_26',['keepoutofgoalframes',['../classMatchEngine.html#a52ad043937ee943019f261afa829667d',1,'MatchEngine::keepOutOfGoalFrames()'],['../namespaceMatchEngineInternal.html#a31e5ab5f62a5e15f6f7b0e173fadaf8a',1,'MatchEngineInternal::keepOutOfGoalFrames()']]],
   ['keeprestartdistance_27',['keepRestartDistance',['../classMatchEngine.html#afbde0dcc351b522dc18e0f7a2f9f2886',1,'MatchEngine']]],
   ['keeprestartdistancebinturong_28',['keepRestartDistanceBinturong',['../match__out__of__play__binturong__members_8h.html#aa393ca371e1affd093e56096ca10a4be',1,'match_out_of_play_binturong.cpp']]],
   ['keepsaikeepers_29',['keepsAiKeepers',['../classTransferMarket.html#aaa502e26557aa4e49b985e3cdd1d5d09',1,'TransferMarket']]],
@@ -51,9 +51,9 @@ var searchData=
   ['kickpowerbinturong_48',['kickPowerBinturong',['../match__body__binturong__members_8h.html#acece0d1b71d4ca2819ed8ba56f625a52',1,'match_body_binturong.cpp']]],
   ['kickpowerfromskillbinturong_49',['kickPowerFromSkillBinturong',['../match__body__binturong__members_8h.html#a3fda6340e940f4e0dfd2945dd147e9db',1,'match_body_binturong.cpp']]],
   ['kind_50',['kind',['../structWorldEditorScene_1_1State.html#a7d4042a91a8dc4c91a2a246eb28ebfe6',1,'WorldEditorScene::State']]],
-  ['kindkey_51',['kindkey',['../namespaceSeasonAgenda.html#a3dbf54cf34a0509f1570cbd504add01f',1,'SeasonAgenda::kindKey()'],['../namespaceStories.html#aac6801c23c9984cac4794a1683a61d1a',1,'Stories::kindKey()']]],
+  ['kindkey_51',['kindkey',['../namespaceBoardRequestModel.html#af39004f8e64a90d23110b0fa21340785',1,'BoardRequestModel::kindKey()'],['../namespaceHabitModel.html#ad674de7a0e00775269619588ff3a57cd',1,'HabitModel::kindKey()'],['../namespaceSeasonAgenda.html#a3dbf54cf34a0509f1570cbd504add01f',1,'SeasonAgenda::kindKey()'],['../namespaceStories.html#aac6801c23c9984cac4794a1683a61d1a',1,'Stories::kindKey()']]],
   ['kindlabel_52',['kindLabel',['../namespaceWorld.html#ae9f7b11ec77d779da4efc700a3f528e7',1,'World']]],
-  ['kindname_53',['kindname',['../classGameXgLegTable.html#a69bfd4ddb77ad54eb6ef3c56211aa1b9',1,'GameXgLegTable::kindName()'],['../namespaceWorldEditorUi.html#a7ae0f93db902b3bb9ee015b26e1bb061',1,'WorldEditorUi::kindName(Kind kind)'],['../namespaceWorldEditorUi.html#a7484e61bb932b5b93964f8e0988b6de2',1,'WorldEditorUi::kindName(World::Kind kind)']]],
+  ['kindname_53',['kindname',['../namespaceWorldEditorUi.html#a7484e61bb932b5b93964f8e0988b6de2',1,'WorldEditorUi::kindName(World::Kind kind)'],['../namespaceWorldEditorUi.html#a7ae0f93db902b3bb9ee015b26e1bb061',1,'WorldEditorUi::kindName(Kind kind)'],['../classGameXgLegTable.html#a69bfd4ddb77ad54eb6ef3c56211aa1b9',1,'GameXgLegTable::kindName()']]],
   ['kindof_54',['kindOf',['../structWorldEditorScene_1_1State.html#a16fffc1e4e201083f6868751084693b8',1,'WorldEditorScene::State']]],
   ['kitcolordistance_55',['kitcolordistance',['../match__kit__colors_8cpp.html#a134c5144d6c371880c0e32600073b593',1,'kitColorDistance(ImU32 first, ImU32 second):&#160;match_kit_colors.cpp'],['../match__kit__colors_8h.html#a134c5144d6c371880c0e32600073b593',1,'kitColorDistance(ImU32 first, ImU32 second):&#160;match_kit_colors.cpp']]],
   ['kitcolorfromrgb_56',['kitColorFromRgb',['../match__kit__colors_8h.html#abe9fb8e1a849005661f826cd65b58e9d',1,'match_kit_colors.h']]],
@@ -66,5 +66,6 @@ var searchData=
   ['knocksituation_63',['knockSituation',['../classMatchEngine.html#a73b6365a654748167727ca7aed6911f8',1,'MatchEngine']]],
   ['knowledgebar_64',['knowledgebar',['../namespaceScoutingUi.html#abf2ab13b6102a56f84e8a51b1b7c05dc',1,'ScoutingUi::knowledgeBar(uint8_t knowledge)'],['../namespaceScoutingUi.html#a8963ce75b04d7df1607b98f815bfdd76',1,'ScoutingUi::knowledgeBar(std::uint8_t knowledge)']]],
   ['knowledgeof_65',['knowledgeOf',['../classScoutingSystem.html#a4a48f4f0bb3c7a0e4621c9301f606447',1,'ScoutingSystem']]],
-  ['knownplayers_66',['knownPlayers',['../classSandboxRecorder.html#ad42f2bb68ffbac7c28d46cf3aa90ee69',1,'SandboxRecorder']]]
+  ['knownplayers_66',['knownPlayers',['../classSandboxRecorder.html#ad42f2bb68ffbac7c28d46cf3aa90ee69',1,'SandboxRecorder']]],
+  ['knows_67',['knows',['../structPlayerSkillset.html#aaa31bc077b8c68ca29be026f2c3e75d8',1,'PlayerSkillset']]]
 ];

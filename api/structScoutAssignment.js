@@ -1,5 +1,6 @@
 var structScoutAssignment =
 [
+    [ "brief", "structScoutAssignment.html#aa80b2d503ca2b4535964f4e798f2a927", null ],
     [ "cost", "structScoutAssignment.html#a0d484aff964c9b1efd7a6822be5b55a8", null ],
     [ "days_done", "structScoutAssignment.html#a3ad1ddafdeaea16a9ce0415f605f1138", null ],
     [ "duration_days", "structScoutAssignment.html#a2aadd8743e00832302e0e549179da4f9", null ],

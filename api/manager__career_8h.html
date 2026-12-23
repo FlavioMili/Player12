@@ -115,14 +115,12 @@ $(document).ready(function(){initNavTree('manager__career_8h.html',''); initResi
 <code>#include &quot;<a class="el" href="languages_8h_source.html">global/languages.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="types_8h_source.html">global/types.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="gamedate_8h_source.html">model/gamedate.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="manager__contracts_8h_source.html">model/manager_contracts.h</a>&quot;</code><br />
 </div>
 <p><a href="manager__career_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="nested-classes" name="nested-classes"></a>
 Classes</h2></td></tr>
-<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerContract.html">ManagerContract</a></td></tr>
-<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">Terms of a manager's employment.  <a href="structManagerContract.html#details">More...</a><br /></td></tr>
-<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerProfile.html">ManagerProfile</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">The human manager.  <a href="structManagerProfile.html#details">More...</a><br /></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -270,11 +268,6 @@ Enumerations</h2></td></tr>
 <br />
  }</td></tr>
 <tr class="separator:a6e3e6bc4ea1141bb3f3de9cf8a2f95c8"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a0efcfb24f122f6ca117fd0cc9551a4e6" id="r_a0efcfb24f122f6ca117fd0cc9551a4e6"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a> : std::uint8_t { <a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6a382ab522931673c11e398ead1b7b1678">Accepted</a> = 0
-, <a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6ae17310830c72d17857bf7df1ddf80dfe">Improved</a>
-, <a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6af62dedad685b570f499b61e94084dab2">Withdrawn</a>
- }</td></tr>
-<tr class="separator:a0efcfb24f122f6ca117fd0cc9551a4e6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
@@ -579,36 +572,6 @@ Variables</h2></td></tr>
 <tr><td class="fieldname"><a id="a10767e6c420edff4b836150dd043c5c4a64d129224a5377b63e9727479ec987d9" name="a10767e6c420edff4b836150dd043c5c4a64d129224a5377b63e9727479ec987d9"></a>Counter&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="a10767e6c420edff4b836150dd043c5c4afd1dd0c603be8170f9eae0be9f2f6afb" name="a10767e6c420edff4b836150dd043c5c4afd1dd0c603be8170f9eae0be9f2f6afb"></a>Direct&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="a10767e6c420edff4b836150dd043c5c4a4905ac9d6a22bdfc1ae096094ce6248d" name="a10767e6c420edff4b836150dd043c5c4a4905ac9d6a22bdfc1ae096094ce6248d"></a>COUNT&#160;</td><td class="fielddoc"></td></tr>
-</table>
-
-</div>
-</div>
-<a id="a0efcfb24f122f6ca117fd0cc9551a4e6" name="a0efcfb24f122f6ca117fd0cc9551a4e6"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0efcfb24f122f6ca117fd0cc9551a4e6">&#9670;&#160;</a></span>OfferReply</h2>
-
-<div class="memitem">
-<div class="memproto">
-<table class="mlabels">
-  <tr>
-  <td class="mlabels-left">
-      <table class="memname">
-        <tr>
-          <td class="memname">enum class <a class="el" href="manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6">OfferReply</a> : std::uint8_t</td>
-        </tr>
-      </table>
-  </td>
-  <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">strong</span></span>  </td>
-  </tr>
-</table>
-</div><div class="memdoc">
-<table class="fieldtable">
-<tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a0efcfb24f122f6ca117fd0cc9551a4e6a382ab522931673c11e398ead1b7b1678" name="a0efcfb24f122f6ca117fd0cc9551a4e6a382ab522931673c11e398ead1b7b1678"></a>Accepted&#160;</td><td class="fielddoc"><p>Terms agreed, the offer now carries them. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a0efcfb24f122f6ca117fd0cc9551a4e6ae17310830c72d17857bf7df1ddf80dfe" name="a0efcfb24f122f6ca117fd0cc9551a4e6ae17310830c72d17857bf7df1ddf80dfe"></a>Improved&#160;</td><td class="fielddoc"><p>The board moved towards the demand. </p>
-</td></tr>
-<tr><td class="fieldname"><a id="a0efcfb24f122f6ca117fd0cc9551a4e6af62dedad685b570f499b61e94084dab2" name="a0efcfb24f122f6ca117fd0cc9551a4e6af62dedad685b570f499b61e94084dab2"></a>Withdrawn&#160;</td><td class="fielddoc"><p>The board walked away. </p>
-</td></tr>
 </table>
 
 </div>

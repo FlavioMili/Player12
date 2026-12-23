@@ -1,4 +1,6 @@
 var searchData=
 [
-  ['holiday_0',['Holiday',['../namespaceHoliday.html',1,'']]]
+  ['habiteffects_0',['HabitEffects',['../namespaceHabitEffects.html',1,'']]],
+  ['habitmodel_1',['HabitModel',['../namespaceHabitModel.html',1,'']]],
+  ['holiday_2',['Holiday',['../namespaceHoliday.html',1,'']]]
 ];

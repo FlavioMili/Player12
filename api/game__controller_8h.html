@@ -114,6 +114,7 @@ $(document).ready(function(){initNavTree('game__controller_8h.html',''); initRes
 <code>#include &quot;<a class="el" href="save__manager_8h_source.html">database/save_manager.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="world__document_8h_source.html">database/world/world_document.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="stats__config_8h_source.html">global/stats_config.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="board__requests_8h_source.html">model/board_requests.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="competition_8h_source.html">model/competition.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="game_8h_source.html">model/game.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="guidance_8h_source.html">model/guidance.h</a>&quot;</code><br />
@@ -123,11 +124,13 @@ $(document).ready(function(){initNavTree('game__controller_8h.html',''); initRes
 <code>#include &quot;<a class="el" href="next__action_8h_source.html">model/next_action.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="player_8h_source.html">model/player.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="player__agent_8h_source.html">model/player_agent.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="player__habits_8h_source.html">model/player_habits.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="season__agenda_8h_source.html">model/season_agenda.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="squad__numbers_8h_source.html">model/squad_numbers.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="squad__planner_8h_source.html">model/squad_planner.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="squad__status_8h_source.html">model/squad_status.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="staff_8h_source.html">model/staff.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="staff__careers_8h_source.html">model/staff_careers.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="team_8h_source.html">model/team.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="training_8h_source.html">model/training.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="transfer__listing_8h_source.html">model/transfer_listing.h</a>&quot;</code><br />
@@ -160,9 +163,13 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1PotentialEstimate.html">GameController::PotentialEstimate</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ShortlistScouting.html">GameController::ShortlistScouting</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1PlayerWorkload.html">GameController::PlayerWorkload</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1TrainingDayPreview.html">GameController::TrainingDayPreview</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1StaffTalkResult.html">GameController::StaffTalkResult</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1YouthPlayerView.html">GameController::YouthPlayerView</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -171,6 +178,8 @@ Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ReserveOverview.html">GameController::ReserveOverview</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1VacancyView.html">GameController::VacancyView</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ClubManagerView.html">GameController::ClubManagerView</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1NationalVacancyView.html">GameController::NationalVacancyView</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -181,6 +190,10 @@ Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1NextFixture.html">GameController::NextFixture</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1DataHubView.html">GameController::DataHubView</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1BoardOptionView.html">GameController::BoardOptionView</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1BoardDeskView.html">GameController::BoardDeskView</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1EditorSession.html">GameController::EditorSession</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>

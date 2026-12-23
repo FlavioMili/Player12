@@ -1,6 +1,5 @@
 var manager__career_8h =
 [
-    [ "ManagerContract", "structManagerContract.html", "structManagerContract" ],
     [ "ManagerProfile", "structManagerProfile.html", "structManagerProfile" ],
     [ "ManagerSetup", "structManagerSetup.html", "structManagerSetup" ],
     [ "ManagerStint", "structManagerStint.html", "structManagerStint" ],
@@ -73,11 +72,6 @@ var manager__career_8h =
       [ "Counter", "manager__career_8h.html#a10767e6c420edff4b836150dd043c5c4a64d129224a5377b63e9727479ec987d9", null ],
       [ "Direct", "manager__career_8h.html#a10767e6c420edff4b836150dd043c5c4afd1dd0c603be8170f9eae0be9f2f6afb", null ],
       [ "COUNT", "manager__career_8h.html#a10767e6c420edff4b836150dd043c5c4a4905ac9d6a22bdfc1ae096094ce6248d", null ]
-    ] ],
-    [ "OfferReply", "manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6", [
-      [ "Accepted", "manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6a382ab522931673c11e398ead1b7b1678", null ],
-      [ "Improved", "manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6ae17310830c72d17857bf7df1ddf80dfe", null ],
-      [ "Withdrawn", "manager__career_8h.html#a0efcfb24f122f6ca117fd0cc9551a4e6af62dedad685b570f499b61e94084dab2", null ]
     ] ],
     [ "OwnerType", "manager__career_8h.html#a70b131d0ff4a41d5a28325cdbfeec62f", [
       [ "Patient", "manager__career_8h.html#a70b131d0ff4a41d5a28325cdbfeec62fa01122a97dca927210827560cb7d76af8", null ],

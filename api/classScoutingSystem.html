@@ -127,6 +127,8 @@ Public Types</h2></td></tr>
 <tr class="separator:a997d2fdd597c134f293f5c55242a043a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afd5640dfda5dc356bb6ca80d2b066909" id="r_afd5640dfda5dc356bb6ca80d2b066909"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#afd5640dfda5dc356bb6ca80d2b066909">BudgetProvider</a> = std::function&lt; std::int64_t(<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>)&gt;</td></tr>
 <tr class="separator:afd5640dfda5dc356bb6ca80d2b066909"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a96905577998abc224fbf1911c57caa05" id="r_a96905577998abc224fbf1911c57caa05"><td class="memItemLeft" align="right" valign="top">using&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a96905577998abc224fbf1911c57caa05">CompetitionProvider</a> = std::function&lt; std::vector&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> &gt;(<a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a>)&gt;</td></tr>
+<tr class="separator:a96905577998abc224fbf1911c57caa05"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
@@ -136,6 +138,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ae1ff1776fc16eedac9da2216dde98d5d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad0b8bbf2f888ab64af9862ba8f18b309" id="r_ad0b8bbf2f888ab64af9862ba8f18b309"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ad0b8bbf2f888ab64af9862ba8f18b309">setBudgetProvider</a> (<a class="el" href="classScoutingSystem.html#afd5640dfda5dc356bb6ca80d2b066909">BudgetProvider</a> provider)</td></tr>
 <tr class="separator:ad0b8bbf2f888ab64af9862ba8f18b309"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a716b8b604dcbd799501888e41130acb6" id="r_a716b8b604dcbd799501888e41130acb6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a716b8b604dcbd799501888e41130acb6">setCompetitionProvider</a> (<a class="el" href="classScoutingSystem.html#a96905577998abc224fbf1911c57caa05">CompetitionProvider</a> provider)</td></tr>
+<tr class="separator:a716b8b604dcbd799501888e41130acb6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a546935860d8d72649935f2563d2de1c0" id="r_a546935860d8d72649935f2563d2de1c0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a546935860d8d72649935f2563d2de1c0">setManagedTeam</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id)</td></tr>
 <tr class="separator:a546935860d8d72649935f2563d2de1c0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad58e6de40c79d665f6ef8a1e62f6add1" id="r_ad58e6de40c79d665f6ef8a1e62f6add1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ad58e6de40c79d665f6ef8a1e62f6add1">getManagedTeam</a> () const</td></tr>
@@ -176,8 +180,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:aee8a327c494b06c78a1d17377c69a931"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ad23eb44725e8cb4de1bb68ad00a35d34" id="r_ad23eb44725e8cb4de1bb68ad00a35d34"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ad23eb44725e8cb4de1bb68ad00a35d34">assignmentCost</a> (<a class="el" href="scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8">ScoutTargetKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint32_t target_id, std::uint16_t days) const</td></tr>
 <tr class="separator:ad23eb44725e8cb4de1bb68ad00a35d34"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a72a17d6d7ca508253ac01d83cab5c8c0" id="r_a72a17d6d7ca508253ac01d83cab5c8c0"><td class="memItemLeft" align="right" valign="top"><a class="el" href="scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4c">ScoutAssignError</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a72a17d6d7ca508253ac01d83cab5c8c0">startAssignment</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, std::uint32_t scout_id, <a class="el" href="scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8">ScoutTargetKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint32_t target_id, std::uint16_t days)</td></tr>
-<tr class="separator:a72a17d6d7ca508253ac01d83cab5c8c0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9b0a89cfc90701ba1252a904793d60ae" id="r_a9b0a89cfc90701ba1252a904793d60ae"><td class="memItemLeft" align="right" valign="top"><a class="el" href="scouting_8h.html#ae93ef1d50125d740ebb1645da58d9b4c">ScoutAssignError</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a9b0a89cfc90701ba1252a904793d60ae">startAssignment</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, std::uint32_t scout_id, <a class="el" href="scouting_8h.html#a5d57348f6c0bf6958ec14817316aa2d8">ScoutTargetKind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint32_t target_id, std::uint16_t days, const <a class="el" href="structScoutBrief.html">ScoutBrief</a> &amp;brief={})</td></tr>
+<tr class="separator:a9b0a89cfc90701ba1252a904793d60ae"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aeb89486ef14d1fc945200497b7a1756f" id="r_aeb89486ef14d1fc945200497b7a1756f"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#aeb89486ef14d1fc945200497b7a1756f">cancelAssignment</a> (std::uint32_t assignment_id)</td></tr>
 <tr class="separator:aeb89486ef14d1fc945200497b7a1756f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab234be3183e115636555a4e9cd57f2e5" id="r_ab234be3183e115636555a4e9cd57f2e5"><td class="memItemLeft" align="right" valign="top">const std::vector&lt; <a class="el" href="structScoutReport.html">ScoutReport</a> &gt; &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ab234be3183e115636555a4e9cd57f2e5">getReports</a> () const</td></tr>
@@ -202,6 +206,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ad74b92aa7eb8bf88f8b1c81133e48a23"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7326a7193ad3f31b71c5dc08b0d482b5" id="r_a7326a7193ad3f31b71c5dc08b0d482b5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a7326a7193ad3f31b71c5dc08b0d482b5">removeFromShortlist</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id)</td></tr>
 <tr class="separator:a7326a7193ad3f31b71c5dc08b0d482b5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acc2598a282859f303c677783f7b37ea7" id="r_acc2598a282859f303c677783f7b37ea7"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#acc2598a282859f303c677783f7b37ea7">decideShortlisted</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, <a class="el" href="scouting_8h.html#a84a49269520fdcf24b493913a93d5304">ShortlistStage</a> stage)</td></tr>
+<tr class="separator:acc2598a282859f303c677783f7b37ea7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab8dc532ea9bd05988cc6b2139fcfdb66" id="r_ab8dc532ea9bd05988cc6b2139fcfdb66"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structSquadComparisonRow.html">SquadComparisonRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ab8dc532ea9bd05988cc6b2139fcfdb66">compareWithSquad</a> () const</td></tr>
 <tr class="separator:ab8dc532ea9bd05988cc6b2139fcfdb66"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa58d52d70465eddca4baa59e3d470b95" id="r_aa58d52d70465eddca4baa59e3d470b95"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structScoutingState.html">ScoutingState</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#aa58d52d70465eddca4baa59e3d470b95">getState</a> () const</td></tr>
@@ -276,8 +282,12 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a00730fcaf9a320e8e468bb202f631a5a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6c33aabd2c2dfcf402fb52b57abaf4ef" id="r_a6c33aabd2c2dfcf402fb52b57abaf4ef"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a6c33aabd2c2dfcf402fb52b57abaf4ef">coverage</a> (const <a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment) const</td></tr>
 <tr class="separator:a6c33aabd2c2dfcf402fb52b57abaf4ef"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a0ba7210563aab71dd55a8498778eee28" id="r_a0ba7210563aab71dd55a8498778eee28"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structScoutReport.html">ScoutReport</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a0ba7210563aab71dd55a8498778eee28">fileReport</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const <a class="el" href="classPlayer.html">Player</a> &amp;player, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, std::int32_t ordinal, std::uint32_t assignment_id)</td></tr>
-<tr class="separator:a0ba7210563aab71dd55a8498778eee28"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac3013fd0cd753d4f0f9949eb0b1d4880" id="r_ac3013fd0cd753d4f0f9949eb0b1d4880"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ac3013fd0cd753d4f0f9949eb0b1d4880">withinBrief</a> (const <a class="el" href="structScoutBrief.html">ScoutBrief</a> &amp;brief, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id) const</td></tr>
+<tr class="separator:ac3013fd0cd753d4f0f9949eb0b1d4880"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aceebeed5da138b04526981d6fec2aea1" id="r_aceebeed5da138b04526981d6fec2aea1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="scouting_8h.html#a84a49269520fdcf24b493913a93d5304">ShortlistStage</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#aceebeed5da138b04526981d6fec2aea1">automaticStage</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id) const</td></tr>
+<tr class="separator:aceebeed5da138b04526981d6fec2aea1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a33dcb4d5c29e00372afb8ad8b6336729" id="r_a33dcb4d5c29e00372afb8ad8b6336729"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structScoutReport.html">ScoutReport</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a33dcb4d5c29e00372afb8ad8b6336729">fileReport</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, const <a class="el" href="classPlayer.html">Player</a> &amp;player, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, std::int32_t ordinal, std::uint32_t assignment_id, bool briefed=false)</td></tr>
+<tr class="separator:a33dcb4d5c29e00372afb8ad8b6336729"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab6ea2cbcaf13b10efa0393b3f958a337" id="r_ab6ea2cbcaf13b10efa0393b3f958a337"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#ab6ea2cbcaf13b10efa0393b3f958a337">finishAssignment</a> (<a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
 <tr class="separator:ab6ea2cbcaf13b10efa0393b3f958a337"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aba47ec8431d3c07232844e10600818e2" id="r_aba47ec8431d3c07232844e10600818e2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#aba47ec8431d3c07232844e10600818e2">finishPlayerAssignment</a> (<a class="el" href="structScoutAssignment.html">ScoutAssignment</a> &amp;assignment, const <a class="el" href="structScoutProfile.html">ScoutProfile</a> &amp;scout, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="classInbox.html">Inbox</a> &amp;inbox)</td></tr>
@@ -308,6 +318,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a707f70a20aa751afcea441669606248e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2c9b14b0cb876d4361abdcd980a2ca58" id="r_a2c9b14b0cb876d4361abdcd980a2ca58"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classScoutingSystem.html#afd5640dfda5dc356bb6ca80d2b066909">BudgetProvider</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a2c9b14b0cb876d4361abdcd980a2ca58">budget_provider</a></td></tr>
 <tr class="separator:a2c9b14b0cb876d4361abdcd980a2ca58"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aca2e2a74a7b48650b962e8e6bb8c60f8" id="r_aca2e2a74a7b48650b962e8e6bb8c60f8"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classScoutingSystem.html#a96905577998abc224fbf1911c57caa05">CompetitionProvider</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#aca2e2a74a7b48650b962e8e6bb8c60f8">competition_provider</a></td></tr>
+<tr class="separator:aca2e2a74a7b48650b962e8e6bb8c60f8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3d288e3c51681c3c419a875040e898bf" id="r_a3d288e3c51681c3c419a875040e898bf"><td class="memItemLeft" align="right" valign="top">std::recursive_mutex&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a3d288e3c51681c3c419a875040e898bf">cache_mutex</a></td></tr>
 <tr class="separator:a3d288e3c51681c3c419a875040e898bf"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3942ba5fd6f80e84a15e0324e935f540" id="r_a3942ba5fd6f80e84a15e0324e935f540"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structScoutProfile.html">ScoutProfile</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classScoutingSystem.html#a3942ba5fd6f80e84a15e0324e935f540">scouts</a></td></tr>
@@ -336,6 +348,20 @@ Static Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">using <a class="el" href="classScoutingSystem.html#afd5640dfda5dc356bb6ca80d2b066909">ScoutingSystem::BudgetProvider</a> =  std::function&lt;std::int64_t(<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>)&gt;</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a96905577998abc224fbf1911c57caa05" name="a96905577998abc224fbf1911c57caa05"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a96905577998abc224fbf1911c57caa05">&#9670;&#160;</a></span>CompetitionProvider</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">using <a class="el" href="classScoutingSystem.html#a96905577998abc224fbf1911c57caa05">ScoutingSystem::CompetitionProvider</a> =  std::function&lt;std::vector&lt;<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&gt;(<a class="el" href="types_8h.html#af8e30d7404af99e1b80d12e7e4dd85e6">LeagueID</a>)&gt;</td>
         </tr>
       </table>
 </div><div class="memdoc">
@@ -548,6 +574,33 @@ Static Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Price of an assignment (0 if the target is invalid). </p>
+
+</div>
+</div>
+<a id="aceebeed5da138b04526981d6fec2aea1" name="aceebeed5da138b04526981d6fec2aea1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aceebeed5da138b04526981d6fec2aea1">&#9670;&#160;</a></span>automaticStage()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="scouting_8h.html#a84a49269520fdcf24b493913a93d5304">ShortlistStage</a> ScoutingSystem::automaticStage </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Stage a player not decided on yet is in. </p>
 
 </div>
 </div>
@@ -775,6 +828,35 @@ Static Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="acc2598a282859f303c677783f7b37ea7" name="acc2598a282859f303c677783f7b37ea7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acc2598a282859f303c677783f7b37ea7">&#9670;&#160;</a></span>decideShortlisted()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ScoutingSystem::decideShortlisted </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="scouting_8h.html#a84a49269520fdcf24b493913a93d5304">ShortlistStage</a>&#160;</td>
+          <td class="paramname"><em>stage</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The manager's decision on a shortlisted player (Target, Passed, or New to put him back into the queue); false for the automatic stages. </p>
 
 </div>
 </div>
@@ -1192,8 +1274,8 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a0ba7210563aab71dd55a8498778eee28" name="a0ba7210563aab71dd55a8498778eee28"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a0ba7210563aab71dd55a8498778eee28">&#9670;&#160;</a></span>fileReport()</h2>
+<a id="a33dcb4d5c29e00372afb8ad8b6336729" name="a33dcb4d5c29e00372afb8ad8b6336729"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a33dcb4d5c29e00372afb8ad8b6336729">&#9670;&#160;</a></span>fileReport()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -1229,7 +1311,13 @@ Static Private Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">std::uint32_t&#160;</td>
-          <td class="paramname"><em>assignment_id</em>&#160;</td>
+          <td class="paramname"><em>assignment_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>briefed</em> = <code>false</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -2298,6 +2386,25 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a716b8b604dcbd799501888e41130acb6" name="a716b8b604dcbd799501888e41130acb6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a716b8b604dcbd799501888e41130acb6">&#9670;&#160;</a></span>setCompetitionProvider()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ScoutingSystem::setCompetitionProvider </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classScoutingSystem.html#a96905577998abc224fbf1911c57caa05">CompetitionProvider</a>&#160;</td>
+          <td class="paramname"><em>provider</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Sets the source of the clubs entered in a continental competition. Without it scouts cannot be sent to competitions. </p>
+
+</div>
+</div>
 <a id="a546935860d8d72649935f2563d2de1c0" name="a546935860d8d72649935f2563d2de1c0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a546935860d8d72649935f2563d2de1c0">&#9670;&#160;</a></span>setManagedTeam()</h2>
 
@@ -2398,8 +2505,8 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a72a17d6d7ca508253ac01d83cab5c8c0" name="a72a17d6d7ca508253ac01d83cab5c8c0"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a72a17d6d7ca508253ac01d83cab5c8c0">&#9670;&#160;</a></span>startAssignment()</h2>
+<a id="a9b0a89cfc90701ba1252a904793d60ae" name="a9b0a89cfc90701ba1252a904793d60ae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9b0a89cfc90701ba1252a904793d60ae">&#9670;&#160;</a></span>startAssignment()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -2432,7 +2539,13 @@ Static Private Attributes</h2></td></tr>
           <td class="paramkey"></td>
           <td></td>
           <td class="paramtype">std::uint16_t&#160;</td>
-          <td class="paramname"><em>days</em>&#160;</td>
+          <td class="paramname"><em>days</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structScoutBrief.html">ScoutBrief</a> &amp;&#160;</td>
+          <td class="paramname"><em>brief</em> = <code>{}</code>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -2441,7 +2554,7 @@ Static Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Starts an assignment and books its cost on <code>date</code>. </p>
+<p>Starts an assignment and books its cost on <code>date</code>. The brief is ignored when a single player is watched. </p>
 
 </div>
 </div>
@@ -2568,6 +2681,42 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ac3013fd0cd753d4f0f9949eb0b1d4880" name="ac3013fd0cd753d4f0f9949eb0b1d4880"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac3013fd0cd753d4f0f9949eb0b1d4880">&#9670;&#160;</a></span>withinBrief()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ScoutingSystem::withinBrief </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structScoutBrief.html">ScoutBrief</a> &amp;&#160;</td>
+          <td class="paramname"><em>brief</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a7ca1c1fe2895ee19ee1b32753e4f8ae0" name="a7ca1c1fe2895ee19ee1b32753e4f8ae0"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7ca1c1fe2895ee19ee1b32753e4f8ae0">&#9670;&#160;</a></span>worldCountries()</h2>
 
@@ -2636,6 +2785,28 @@ Static Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Cache lookups call one another while building summaries and estimates. </p>
+
+</div>
+</div>
+<a id="aca2e2a74a7b48650b962e8e6bb8c60f8" name="aca2e2a74a7b48650b962e8e6bb8c60f8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aca2e2a74a7b48650b962e8e6bb8c60f8">&#9670;&#160;</a></span>competition_provider</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classScoutingSystem.html#a96905577998abc224fbf1911c57caa05">CompetitionProvider</a> ScoutingSystem::competition_provider</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>

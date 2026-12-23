@@ -107,7 +107,7 @@ $(document).ready(function(){initNavTree('classManagerScene.html',''); initResiz
 </div><!--header-->
 <div class="contents">
 
-<p>The manager's own screen: profile card with reputation, licence and contract, career history, season finishes and honours, and the Job Centre (vacancies with the chance of an interview, applications, interviews, offers with negotiation, resignation).  
+<p>The manager's own screen: profile card with reputation and licence, the contract with its renewal talks, career history, season finishes, record against clubs and honours, and the Job Centre (vacancies with the chance of an interview, applications, interviews, offers with negotiation, resignation).  
  <a href="classManagerScene.html#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="manager__scene_8h_source.html">manager_scene.h</a>&gt;</code></p>
@@ -126,11 +126,15 @@ Inheritance diagram for ManagerScene:</div>
 Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1AwardRow.html">AwardRow</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1LeagueManagerRow.html">LeagueManagerRow</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1NationalOfferRow.html">NationalOfferRow</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1NationalVacancyRow.html">NationalVacancyRow</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1OfferRow.html">OfferRow</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1OpponentRow.html">OpponentRow</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structManagerScene_1_1PendingAction.html">PendingAction</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A button press, executed once the page is drawn.  <a href="structManagerScene_1_1PendingAction.html#details">More...</a><br /></td></tr>
@@ -244,6 +248,20 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a26024b377d6f50586bf5f7111f0290c1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3ad846b0eeb6e038aaac65af8305fd4b" id="r_a3ad846b0eeb6e038aaac65af8305fd4b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a3ad846b0eeb6e038aaac65af8305fd4b">renderSeasons</a> () const</td></tr>
 <tr class="separator:a3ad846b0eeb6e038aaac65af8305fd4b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a84223af5cb191d442aba595b9c1fc8d0" id="r_a84223af5cb191d442aba595b9c1fc8d0"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a84223af5cb191d442aba595b9c1fc8d0">renderOpponents</a> () const</td></tr>
+<tr class="separator:a84223af5cb191d442aba595b9c1fc8d0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7e8aa073355fd01ee1224e34252dd4ba" id="r_a7e8aa073355fd01ee1224e34252dd4ba"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a7e8aa073355fd01ee1224e34252dd4ba">refreshContract</a> ()</td></tr>
+<tr class="separator:a7e8aa073355fd01ee1224e34252dd4ba"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6e9b80825ab5422e407e9b51a12c0f84" id="r_a6e9b80825ab5422e407e9b51a12c0f84"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a6e9b80825ab5422e407e9b51a12c0f84">renderContractCard</a> (float width)</td></tr>
+<tr class="separator:a6e9b80825ab5422e407e9b51a12c0f84"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0e5a025bc51cce9da35fea731b042b26" id="r_a0e5a025bc51cce9da35fea731b042b26"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a0e5a025bc51cce9da35fea731b042b26">renderRenewal</a> ()</td></tr>
+<tr class="separator:a0e5a025bc51cce9da35fea731b042b26"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae19bca30c3afdea74a0465bdb0c53dd7" id="r_ae19bca30c3afdea74a0465bdb0c53dd7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#ae19bca30c3afdea74a0465bdb0c53dd7">renderCounterProposal</a> (float width, <a class="el" href="structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535aff">PendingAction::Kind</a> <a class="el" href="world__validate_8cpp.html#ad4f6a38e725118afcde5fbb91ccbbb12">kind</a>, std::uint32_t <a class="el" href="world__combine_8cpp.html#adc55dd69222e8df5ce95f8ee48a09716">id</a>, std::int64_t current_wage, std::int64_t current_bonus)</td></tr>
+<tr class="separator:ae19bca30c3afdea74a0465bdb0c53dd7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af630096427b331a7a4ecd92228d7f4b9" id="r_af630096427b331a7a4ecd92228d7f4b9"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structContractDemand.html">ContractDemand</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#af630096427b331a7a4ecd92228d7f4b9">counterDemand</a> () const</td></tr>
+<tr class="separator:af630096427b331a7a4ecd92228d7f4b9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6c1fadfb9154ce5269d9ee6ef347c5e9" id="r_a6c1fadfb9154ce5269d9ee6ef347c5e9"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a6c1fadfb9154ce5269d9ee6ef347c5e9">renderLeagueManagers</a> () const</td></tr>
+<tr class="separator:a6c1fadfb9154ce5269d9ee6ef347c5e9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a32f3b7bb40d04c742dc1af84cc810fc4" id="r_a32f3b7bb40d04c742dc1af84cc810fc4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a32f3b7bb40d04c742dc1af84cc810fc4">renderJobCentre</a> ()</td></tr>
 <tr class="separator:a32f3b7bb40d04c742dc1af84cc810fc4"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a58f8467f388bc9631a10c9c48a3310c3" id="r_a58f8467f388bc9631a10c9c48a3310c3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a58f8467f388bc9631a10c9c48a3310c3">renderOffers</a> ()</td></tr>
@@ -291,6 +309,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a350c3ef5b33bbf12444f47c4ef4f513f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af2a7bf6641c6b235e57c46d34caa19d5" id="r_af2a7bf6641c6b235e57c46d34caa19d5"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#af2a7bf6641c6b235e57c46d34caa19d5">licence_note</a></td></tr>
 <tr class="separator:af2a7bf6641c6b235e57c46d34caa19d5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab5e30736a51203a57f5e057a7d60a804" id="r_ab5e30736a51203a57f5e057a7d60a804"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classLicenceCourseCard.html">LicenceCourseCard</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#ab5e30736a51203a57f5e057a7d60a804">licence_card</a></td></tr>
+<tr class="separator:ab5e30736a51203a57f5e057a7d60a804"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6f7e5dc774edb6a626bdbae16455f674" id="r_a6f7e5dc774edb6a626bdbae16455f674"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a6f7e5dc774edb6a626bdbae16455f674">club_value</a></td></tr>
 <tr class="separator:a6f7e5dc774edb6a626bdbae16455f674"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aee8b2872e97a60fec1189e51d0142b05" id="r_aee8b2872e97a60fec1189e51d0142b05"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#aee8b2872e97a60fec1189e51d0142b05">club_note</a></td></tr>
@@ -307,6 +327,32 @@ Private Attributes</h2></td></tr>
 <tr class="separator:ae9015a3ebfb45832b72e20f8b324598c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af9ae18acb9524840d16edf50e793f2e8" id="r_af9ae18acb9524840d16edf50e793f2e8"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structManagerScene_1_1AwardRow.html">AwardRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#af9ae18acb9524840d16edf50e793f2e8">awards</a></td></tr>
 <tr class="separator:af9ae18acb9524840d16edf50e793f2e8"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9cf74d6418093ed13d79eeae4d8957d2" id="r_a9cf74d6418093ed13d79eeae4d8957d2"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structManagerScene_1_1OpponentRow.html">OpponentRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a9cf74d6418093ed13d79eeae4d8957d2">opponents</a></td></tr>
+<tr class="separator:a9cf74d6418093ed13d79eeae4d8957d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa099a82d17ab06a5b4c70b4c77a9d883" id="r_aa099a82d17ab06a5b4c70b4c77a9d883"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::pair&lt; const char *, std::string &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#aa099a82d17ab06a5b4c70b4c77a9d883">contract_facts</a></td></tr>
+<tr class="separator:aa099a82d17ab06a5b4c70b4c77a9d883"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a27d52dd79ab51e1cad6039dc95c10ae4" id="r_a27d52dd79ab51e1cad6039dc95c10ae4"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a27d52dd79ab51e1cad6039dc95c10ae4">resign_hint</a></td></tr>
+<tr class="separator:a27d52dd79ab51e1cad6039dc95c10ae4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9ec9e8e7b883543dd5609e6b5075b2e8" id="r_a9ec9e8e7b883543dd5609e6b5075b2e8"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a9ec9e8e7b883543dd5609e6b5075b2e8">resign_body</a></td></tr>
+<tr class="separator:a9ec9e8e7b883543dd5609e6b5075b2e8"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7a6cf8358b77c8f431d158c6fe3ceaa9" id="r_a7a6cf8358b77c8f431d158c6fe3ceaa9"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a7a6cf8358b77c8f431d158c6fe3ceaa9">renewal_open</a> = false</td></tr>
+<tr class="separator:a7a6cf8358b77c8f431d158c6fe3ceaa9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a60c968962622b3ec916ad747f9b6bc67" id="r_a60c968962622b3ec916ad747f9b6bc67"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a60c968962622b3ec916ad747f9b6bc67">renewal_title</a></td></tr>
+<tr class="separator:a60c968962622b3ec916ad747f9b6bc67"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aafe933071c478eef544ad91dd62b667a" id="r_aafe933071c478eef544ad91dd62b667a"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#aafe933071c478eef544ad91dd62b667a">renewal_wage</a></td></tr>
+<tr class="separator:aafe933071c478eef544ad91dd62b667a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2ed29fa0d4dc23698d1759685a0b7032" id="r_a2ed29fa0d4dc23698d1759685a0b7032"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a2ed29fa0d4dc23698d1759685a0b7032">renewal_terms</a></td></tr>
+<tr class="separator:a2ed29fa0d4dc23698d1759685a0b7032"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af768d0155a0dabcc63d25f5275858140" id="r_af768d0155a0dabcc63d25f5275858140"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#af768d0155a0dabcc63d25f5275858140">renewal_bonuses</a></td></tr>
+<tr class="separator:af768d0155a0dabcc63d25f5275858140"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae71b8ab0d264110de0510d24e9a150af" id="r_ae71b8ab0d264110de0510d24e9a150af"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#ae71b8ab0d264110de0510d24e9a150af">renewal_weekly_wage</a> = 0</td></tr>
+<tr class="separator:ae71b8ab0d264110de0510d24e9a150af"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af67cd16d05548b2bc8c3425d99a910a4" id="r_af67cd16d05548b2bc8c3425d99a910a4"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#af67cd16d05548b2bc8c3425d99a910a4">renewal_objective_bonus</a> = 0</td></tr>
+<tr class="separator:af67cd16d05548b2bc8c3425d99a910a4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8d527c2fde57848e400b6e3bd3cb0743" id="r_a8d527c2fde57848e400b6e3bd3cb0743"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a8d527c2fde57848e400b6e3bd3cb0743">renewal_years</a> = 2</td></tr>
+<tr class="separator:a8d527c2fde57848e400b6e3bd3cb0743"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ae5aed0f9810334d8f8b4024052b916d9" id="r_ae5aed0f9810334d8f8b4024052b916d9"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#ae5aed0f9810334d8f8b4024052b916d9">negotiating_renewal</a> = false</td></tr>
+<tr class="separator:ae5aed0f9810334d8f8b4024052b916d9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8b15a323105ef5db7ba335bd772bae91" id="r_a8b15a323105ef5db7ba335bd772bae91"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structManagerScene_1_1VacancyRow.html">VacancyRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a8b15a323105ef5db7ba335bd772bae91">vacancies</a></td></tr>
 <tr class="separator:a8b15a323105ef5db7ba335bd772bae91"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0bdb811d59a2333f060f435471436c8e" id="r_a0bdb811d59a2333f060f435471436c8e"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structManagerScene_1_1OfferRow.html">OfferRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a0bdb811d59a2333f060f435471436c8e">offers</a></td></tr>
@@ -321,6 +367,14 @@ Private Attributes</h2></td></tr>
 <tr class="separator:af72ecac2a92c5a48efff0c35c8ac8a7f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac007e0d6df69131c631e0b76d0cf2173" id="r_ac007e0d6df69131c631e0b76d0cf2173"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#ac007e0d6df69131c631e0b76d0cf2173">counter_years</a> = 1</td></tr>
 <tr class="separator:ac007e0d6df69131c631e0b76d0cf2173"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a47d5d4912bcfed29da045db87960d813" id="r_a47d5d4912bcfed29da045db87960d813"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a47d5d4912bcfed29da045db87960d813">counter_bonus</a> = 0</td></tr>
+<tr class="separator:a47d5d4912bcfed29da045db87960d813"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a86cfa2c6fd638780948a84b09f4a6c5a" id="r_a86cfa2c6fd638780948a84b09f4a6c5a"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a86cfa2c6fd638780948a84b09f4a6c5a">counter_release</a> = 0</td></tr>
+<tr class="separator:a86cfa2c6fd638780948a84b09f4a6c5a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa6cbb8834c710723ab8655a96d523224" id="r_aa6cbb8834c710723ab8655a96d523224"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#aa6cbb8834c710723ab8655a96d523224">league_managers_title</a></td></tr>
+<tr class="separator:aa6cbb8834c710723ab8655a96d523224"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9f38e30c92e8c8c5030cf3b5ee85d67c" id="r_a9f38e30c92e8c8c5030cf3b5ee85d67c"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structManagerScene_1_1LeagueManagerRow.html">LeagueManagerRow</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a9f38e30c92e8c8c5030cf3b5ee85d67c">league_managers</a></td></tr>
+<tr class="separator:a9f38e30c92e8c8c5030cf3b5ee85d67c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adcc3458b6277ff7aa4f0ede445d31507" id="r_adcc3458b6277ff7aa4f0ede445d31507"><td class="memItemLeft" align="right" valign="top"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#adcc3458b6277ff7aa4f0ede445d31507">interview_club</a> = 0</td></tr>
 <tr class="separator:adcc3458b6277ff7aa4f0ede445d31507"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a684da7505a518fcd8f115df23a6dd3e8" id="r_a684da7505a518fcd8f115df23a6dd3e8"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a684da7505a518fcd8f115df23a6dd3e8">interview_club_name</a></td></tr>
@@ -365,6 +419,12 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a6fd37c2174ec3242ddc9acfacd06bc81"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a34c4282f76a7295cf6385efab3e94e9a" id="r_a34c4282f76a7295cf6385efab3e94e9a"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a34c4282f76a7295cf6385efab3e94e9a">resign_national_requested</a> = false</td></tr>
 <tr class="separator:a34c4282f76a7295cf6385efab3e94e9a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a50d49fb5398949e1924cc411739582e9" id="r_a50d49fb5398949e1924cc411739582e9"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a50d49fb5398949e1924cc411739582e9">national_candidate</a> = 0</td></tr>
+<tr class="separator:a50d49fb5398949e1924cc411739582e9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a9b45088888c6277935214856b821fa43" id="r_a9b45088888c6277935214856b821fa43"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#a9b45088888c6277935214856b821fa43">national_accept_text</a></td></tr>
+<tr class="separator:a9b45088888c6277935214856b821fa43"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aab54e6b47f5fd45e2265af6ae942ff91" id="r_aab54e6b47f5fd45e2265af6ae942ff91"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagerScene.html#aab54e6b47f5fd45e2265af6ae942ff91">national_accept_requested</a> = false</td></tr>
+<tr class="separator:aab54e6b47f5fd45e2265af6ae942ff91"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="friends" name="friends"></a>
 Friends</h2></td></tr>
@@ -378,7 +438,7 @@ Additional Inherited Members</h2></td></tr>
 <tr class="separator:af5bdff54b79d3b097e7bdf4df2d5e4c9 inherit pro_attribs_classGUIScene"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>The manager's own screen: profile card with reputation, licence and contract, career history, season finishes and honours, and the Job Centre (vacancies with the chance of an interview, applications, interviews, offers with negotiation, resignation). </p>
+<div class="textblock"><p>The manager's own screen: profile card with reputation and licence, the contract with its renewal talks, career history, season finishes, record against clubs and honours, and the Job Centre (vacancies with the chance of an interview, applications, interviews, offers with negotiation, resignation). </p>
 </div><h2 class="groupheader">Member Enumeration Documentation</h2>
 <a id="a9a2fd9fab81d57fb2314df375bd8433a" name="a9a2fd9fab81d57fb2314df375bd8433a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9a2fd9fab81d57fb2314df375bd8433a">&#9670;&#160;</a></span>Tab</h2>
@@ -445,6 +505,31 @@ Additional Inherited Members</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Function Documentation</h2>
+<a id="af630096427b331a7a4ecd92228d7f4b9" name="af630096427b331a7a4ecd92228d7f4b9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af630096427b331a7a4ecd92228d7f4b9">&#9670;&#160;</a></span>counterDemand()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structContractDemand.html">ContractDemand</a> ManagerScene::counterDemand </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a5bd612a3af310225eb9a5657f2bb5260" name="a5bd612a3af310225eb9a5657f2bb5260"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5bd612a3af310225eb9a5657f2bb5260">&#9670;&#160;</a></span>getID()</h2>
 
@@ -534,6 +619,31 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a7e8aa073355fd01ee1224e34252dd4ba" name="a7e8aa073355fd01ee1224e34252dd4ba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7e8aa073355fd01ee1224e34252dd4ba">&#9670;&#160;</a></span>refreshContract()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ManagerScene::refreshContract </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a256055780c4f4a7332876fdbb2d6da90" name="a256055780c4f4a7332876fdbb2d6da90"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a256055780c4f4a7332876fdbb2d6da90">&#9670;&#160;</a></span>refreshNational()</h2>
 
@@ -610,6 +720,87 @@ Additional Inherited Members</h2></td></tr>
 <p>Draws the page body inside the content region. </p>
 
 <p>Implements <a class="el" href="classManagementScene.html#a3218678facfd72cbd4a6213f7101e515">ManagementScene</a>.</p>
+
+</div>
+</div>
+<a id="a6e9b80825ab5422e407e9b51a12c0f84" name="a6e9b80825ab5422e407e9b51a12c0f84"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6e9b80825ab5422e407e9b51a12c0f84">&#9670;&#160;</a></span>renderContractCard()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ManagerScene::renderContractCard </td>
+          <td>(</td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>width</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae19bca30c3afdea74a0465bdb0c53dd7" name="ae19bca30c3afdea74a0465bdb0c53dd7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae19bca30c3afdea74a0465bdb0c53dd7">&#9670;&#160;</a></span>renderCounterProposal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ManagerScene::renderCounterProposal </td>
+          <td>(</td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>width</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structManagerScene_1_1PendingAction.html#ad655c14912c96664a7069a9536535aff">PendingAction::Kind</a>&#160;</td>
+          <td class="paramname"><em>kind</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::uint32_t&#160;</td>
+          <td class="paramname"><em>id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::int64_t&#160;</td>
+          <td class="paramname"><em>current_wage</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::int64_t&#160;</td>
+          <td class="paramname"><em>current_bonus</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Counter-proposal fields; the proposal runs as <code>kind</code> on <code>id</code>. </p>
 
 </div>
 </div>
@@ -728,6 +919,31 @@ Additional Inherited Members</h2></td></tr>
           <td>(</td>
           <td class="paramname"></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a6c1fadfb9154ce5269d9ee6ef347c5e9" name="a6c1fadfb9154ce5269d9ee6ef347c5e9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6c1fadfb9154ce5269d9ee6ef347c5e9">&#9670;&#160;</a></span>renderLeagueManagers()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ManagerScene::renderLeagueManagers </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
         </tr>
       </table>
   </td>
@@ -865,6 +1081,31 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a84223af5cb191d442aba595b9c1fc8d0" name="a84223af5cb191d442aba595b9c1fc8d0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84223af5cb191d442aba595b9c1fc8d0">&#9670;&#160;</a></span>renderOpponents()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ManagerScene::renderOpponents </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a34865f6a56ab445affcab648911dcf39" name="a34865f6a56ab445affcab648911dcf39"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a34865f6a56ab445affcab648911dcf39">&#9670;&#160;</a></span>renderProfile()</h2>
 
@@ -904,6 +1145,31 @@ Additional Inherited Members</h2></td></tr>
           <td>(</td>
           <td class="paramtype">float&#160;</td>
           <td class="paramname"><em>width</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a0e5a025bc51cce9da35fea731b042b26" name="a0e5a025bc51cce9da35fea731b042b26"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0e5a025bc51cce9da35fea731b042b26">&#9670;&#160;</a></span>renderRenewal()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ManagerScene::renderRenewal </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -1264,6 +1530,73 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="aa099a82d17ab06a5b4c70b4c77a9d883" name="aa099a82d17ab06a5b4c70b4c77a9d883"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa099a82d17ab06a5b4c70b4c77a9d883">&#9670;&#160;</a></span>contract_facts</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;std::pair&lt;const char*, std::string&gt; &gt; ManagerScene::contract_facts</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a47d5d4912bcfed29da045db87960d813" name="a47d5d4912bcfed29da045db87960d813"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a47d5d4912bcfed29da045db87960d813">&#9670;&#160;</a></span>counter_bonus</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t ManagerScene::counter_bonus = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a86cfa2c6fd638780948a84b09f4a6c5a" name="a86cfa2c6fd638780948a84b09f4a6c5a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a86cfa2c6fd638780948a84b09f4a6c5a">&#9670;&#160;</a></span>counter_release</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ManagerScene::counter_release = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>0 = the usual clause, 1 = half of it. </p>
+
+</div>
+</div>
 <a id="af72ecac2a92c5a48efff0c35c8ac8a7f" name="af72ecac2a92c5a48efff0c35c8ac8a7f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af72ecac2a92c5a48efff0c35c8ac8a7f">&#9670;&#160;</a></span>counter_wage</h2>
 
@@ -1485,6 +1818,72 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="a9f38e30c92e8c8c5030cf3b5ee85d67c" name="a9f38e30c92e8c8c5030cf3b5ee85d67c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9f38e30c92e8c8c5030cf3b5ee85d67c">&#9670;&#160;</a></span>league_managers</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="structManagerScene_1_1LeagueManagerRow.html">LeagueManagerRow</a>&gt; ManagerScene::league_managers</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa6cbb8834c710723ab8655a96d523224" name="aa6cbb8834c710723ab8655a96d523224"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa6cbb8834c710723ab8655a96d523224">&#9670;&#160;</a></span>league_managers_title</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::league_managers_title</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab5e30736a51203a57f5e057a7d60a804" name="ab5e30736a51203a57f5e057a7d60a804"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab5e30736a51203a57f5e057a7d60a804">&#9670;&#160;</a></span>licence_card</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classLicenceCourseCard.html">LicenceCourseCard</a> ManagerScene::licence_card</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="af2a7bf6641c6b235e57c46d34caa19d5" name="af2a7bf6641c6b235e57c46d34caa19d5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af2a7bf6641c6b235e57c46d34caa19d5">&#9670;&#160;</a></span>licence_note</h2>
 
@@ -1529,6 +1928,50 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="aab54e6b47f5fd45e2265af6ae942ff91" name="aab54e6b47f5fd45e2265af6ae942ff91"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aab54e6b47f5fd45e2265af6ae942ff91">&#9670;&#160;</a></span>national_accept_requested</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ManagerScene::national_accept_requested = false</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9b45088888c6277935214856b821fa43" name="a9b45088888c6277935214856b821fa43"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9b45088888c6277935214856b821fa43">&#9670;&#160;</a></span>national_accept_text</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::national_accept_text</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a5ff2c68b3b8cd85c7ac8bca2200e78b4" name="a5ff2c68b3b8cd85c7ac8bca2200e78b4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5ff2c68b3b8cd85c7ac8bca2200e78b4">&#9670;&#160;</a></span>national_blocked</h2>
 
@@ -1549,6 +1992,28 @@ Additional Inherited Members</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>He has a club and is not famous enough to add a national team. </p>
+
+</div>
+</div>
+<a id="a50d49fb5398949e1924cc411739582e9" name="a50d49fb5398949e1924cc411739582e9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a50d49fb5398949e1924cc411739582e9">&#9670;&#160;</a></span>national_candidate</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint32_t ManagerScene::national_candidate = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>
@@ -1728,6 +2193,28 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="ae5aed0f9810334d8f8b4024052b916d9" name="ae5aed0f9810334d8f8b4024052b916d9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae5aed0f9810334d8f8b4024052b916d9">&#9670;&#160;</a></span>negotiating_renewal</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ManagerScene::negotiating_renewal = false</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a0bdb811d59a2333f060f435471436c8e" name="a0bdb811d59a2333f060f435471436c8e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0bdb811d59a2333f060f435471436c8e">&#9670;&#160;</a></span>offers</h2>
 
@@ -1739,6 +2226,28 @@ Additional Inherited Members</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::vector&lt;<a class="el" href="structManagerScene_1_1OfferRow.html">OfferRow</a>&gt; ManagerScene::offers</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9cf74d6418093ed13d79eeae4d8957d2" name="a9cf74d6418093ed13d79eeae4d8957d2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9cf74d6418093ed13d79eeae4d8957d2">&#9670;&#160;</a></span>opponents</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="structManagerScene_1_1OpponentRow.html">OpponentRow</a>&gt; ManagerScene::opponents</td>
         </tr>
       </table>
   </td>
@@ -1838,6 +2347,182 @@ Additional Inherited Members</h2></td></tr>
 
 </div>
 </div>
+<a id="af768d0155a0dabcc63d25f5275858140" name="af768d0155a0dabcc63d25f5275858140"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af768d0155a0dabcc63d25f5275858140">&#9670;&#160;</a></span>renewal_bonuses</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::renewal_bonuses</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af67cd16d05548b2bc8c3425d99a910a4" name="af67cd16d05548b2bc8c3425d99a910a4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af67cd16d05548b2bc8c3425d99a910a4">&#9670;&#160;</a></span>renewal_objective_bonus</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t ManagerScene::renewal_objective_bonus = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a7a6cf8358b77c8f431d158c6fe3ceaa9" name="a7a6cf8358b77c8f431d158c6fe3ceaa9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7a6cf8358b77c8f431d158c6fe3ceaa9">&#9670;&#160;</a></span>renewal_open</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ManagerScene::renewal_open = false</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a2ed29fa0d4dc23698d1759685a0b7032" name="a2ed29fa0d4dc23698d1759685a0b7032"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2ed29fa0d4dc23698d1759685a0b7032">&#9670;&#160;</a></span>renewal_terms</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::renewal_terms</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a60c968962622b3ec916ad747f9b6bc67" name="a60c968962622b3ec916ad747f9b6bc67"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a60c968962622b3ec916ad747f9b6bc67">&#9670;&#160;</a></span>renewal_title</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::renewal_title</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aafe933071c478eef544ad91dd62b667a" name="aafe933071c478eef544ad91dd62b667a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aafe933071c478eef544ad91dd62b667a">&#9670;&#160;</a></span>renewal_wage</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::renewal_wage</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ae71b8ab0d264110de0510d24e9a150af" name="ae71b8ab0d264110de0510d24e9a150af"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae71b8ab0d264110de0510d24e9a150af">&#9670;&#160;</a></span>renewal_weekly_wage</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t ManagerScene::renewal_weekly_wage = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a8d527c2fde57848e400b6e3bd3cb0743" name="a8d527c2fde57848e400b6e3bd3cb0743"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8d527c2fde57848e400b6e3bd3cb0743">&#9670;&#160;</a></span>renewal_years</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int ManagerScene::renewal_years = 2</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="ae0a58df134eb215b5d9aa814b69c10f6" name="ae0a58df134eb215b5d9aa814b69c10f6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae0a58df134eb215b5d9aa814b69c10f6">&#9670;&#160;</a></span>reputation</h2>
 
@@ -1893,6 +2578,50 @@ Additional Inherited Members</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::string ManagerScene::reputation_value</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a9ec9e8e7b883543dd5609e6b5075b2e8" name="a9ec9e8e7b883543dd5609e6b5075b2e8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ec9e8e7b883543dd5609e6b5075b2e8">&#9670;&#160;</a></span>resign_body</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::resign_body</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a27d52dd79ab51e1cad6039dc95c10ae4" name="a27d52dd79ab51e1cad6039dc95c10ae4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a27d52dd79ab51e1cad6039dc95c10ae4">&#9670;&#160;</a></span>resign_hint</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string ManagerScene::resign_hint</td>
         </tr>
       </table>
   </td>

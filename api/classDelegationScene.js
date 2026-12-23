@@ -6,6 +6,7 @@ var classDelegationScene =
     [ "refresh", "classDelegationScene.html#af6e5a5cd935f9e4fc6eb86a9e34c27e8", null ],
     [ "renderContent", "classDelegationScene.html#a5fa1d5fd31be592e8b894b97cff9f51f", null ],
     [ "renderDuty", "classDelegationScene.html#a26e0d1171c6368fe37ac13a1dfb5a4c6", null ],
+    [ "renderHolder", "classDelegationScene.html#afe6246a3e5103febb7008805bb44f072", null ],
     [ "update", "classDelegationScene.html#a997de99cd3b0ab4eb73d76b31e568454", null ],
     [ "GameFlowTest_GUIFlowLifecycle_Test", "classDelegationScene.html#af70851c82f5c5d3e1b6b40e55b6d8532", null ],
     [ "delegate_line", "classDelegationScene.html#a52a775ea937912cc175220ccfccf3863", null ],

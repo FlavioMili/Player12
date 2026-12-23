@@ -1,9 +1,20 @@
 var staff_8h =
 [
     [ "StaffMember", "structStaffMember.html", "structStaffMember" ],
+    [ "StaffApproach", "structStaffApproach.html", "structStaffApproach" ],
     [ "StaffEffects", "structStaffEffects.html", "structStaffEffects" ],
     [ "StaffRoster", "classStaffRoster.html", "classStaffRoster" ],
     [ "StaffID", "staff_8h.html#a433116d230d9527be6fe87bc0ce3e966", null ],
+    [ "CoachingArea", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96", [
+      [ "Tactics", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e", null ],
+      [ "Fitness", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a5fdc392497df040d7becce28583ce58f", null ],
+      [ "Attacking", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a8abd002ea36128383f3269de7e74039b", null ],
+      [ "Defending", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96afb08a52d95d398c12b24d6c075d43051", null ],
+      [ "Goalkeeping", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a74c643bacfd4bda946ab07380bb088ce", null ],
+      [ "SetPieces", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96aea6ae742110e9f5b90f8c9e13e894a36", null ],
+      [ "Youth", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a508d0751b4cf128f2e89e842e89c2d30", null ],
+      [ "COUNT", "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d", null ]
+    ] ],
     [ "StaffAttribute", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fd", [
       [ "Attacking", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda8abd002ea36128383f3269de7e74039b", null ],
       [ "Defending", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fdafb08a52d95d398c12b24d6c075d43051", null ],
@@ -15,6 +26,7 @@ var staff_8h =
       [ "SportsScience", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda0ee2dbb397eeab9f9e728a92e5e2c10e", null ],
       [ "JudgingAbility", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda8d3df9cdae154164f8126d8cad2f9f19", null ],
       [ "JudgingPotential", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda08bce29da78951dfb41bf7d78918bd40", null ],
+      [ "SetPieces", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fdaea6ae742110e9f5b90f8c9e13e894a36", null ],
       [ "COUNT", "staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda4905ac9d6a22bdfc1ae096094ce6248d", null ]
     ] ],
     [ "StaffRole", "staff_8h.html#abc021cbda2f5ab03ec42c7ace8d1e02a", [
@@ -31,6 +43,7 @@ var staff_8h =
       [ "COUNT", "staff_8h.html#abc021cbda2f5ab03ec42c7ace8d1e02aa4905ac9d6a22bdfc1ae096094ce6248d", null ]
     ] ],
     [ "attributeKey", "staff_8h.html#a5b5a3b1bdb4d2cb1a7fd8a54849b7ce1", null ],
+    [ "completeProfiles", "staff_8h.html#a557da4b6fe456ba4813e10906f6153b1", null ],
     [ "computeEffects", "staff_8h.html#ad1086524d6a93064422673451005d63c", null ],
     [ "generateClubStaff", "staff_8h.html#af4a90be22bf771508ea9d35f17b9a491", null ],
     [ "generateWorld", "staff_8h.html#a7c99b3dfafa6bd745e82c49ffcf36842", null ],
@@ -45,6 +58,8 @@ var staff_8h =
     [ "roleKey", "staff_8h.html#a166c536d51d9e30aff063547c22f97a7", null ],
     [ "seasonEnd", "staff_8h.html#aa64585ea56177491d04cbf63b3316dbc", null ],
     [ "severance", "staff_8h.html#a1b06f4c27dac0f6c6aef1c5cc279ff7e", null ],
+    [ "typicalLevel", "staff_8h.html#ae1fdb538a885a380f3c4e12bd5f54f92", null ],
+    [ "COACHING_AREA_COUNT", "staff_8h.html#ae4f0285afb97414dbba4ec7b6e7a8108", null ],
     [ "FOOTBALL_STAFF_SHARE", "staff_8h.html#ae1ed750170c413164a23a7762a53175b", null ],
     [ "MARKET_SIZE", "staff_8h.html#af405a3e843ac666d3ba64a7153d4ec53", null ],
     [ "ROLE_LIMITS", "staff_8h.html#ac41c47ffe6fc1ad92a6f1f097d0b7c17", null ],

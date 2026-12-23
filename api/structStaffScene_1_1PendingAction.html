@@ -106,10 +106,15 @@ $(document).ready(function(){initNavTree('structStaffScene_1_1PendingAction.html
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-types" name="pub-types"></a>
 Public Types</h2></td></tr>
-<tr class="memitem:a343b6bab4606e0f7bc8143f665289ab3" id="r_a343b6bab4606e0f7bc8143f665289ab3"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3">Kind</a> : uint8_t { <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3ab50339a10e1de285ac99d4c3990b8693">NONE</a>
-, <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3abce0c9f95661dd41c7453d175528f635">HIRE</a>
-, <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3afb3e95efc27c9a8cac26dc3a59286c9a">EXTEND</a>
+<tr class="memitem:a343b6bab4606e0f7bc8143f665289ab3" id="r_a343b6bab4606e0f7bc8143f665289ab3"><td class="memItemLeft" align="right" valign="top">enum class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3">Kind</a> : uint8_t { <br />
+&#160;&#160;<a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3ab50339a10e1de285ac99d4c3990b8693">NONE</a>
+, <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3a10a5fc93fb200eb05fc816628f0b1d32">OFFER</a>
 , <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3a7d649ef069df9885e382417c79f3d5cd">RELEASE</a>
+, <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3a60cba2874369bd3790e14ea5f8a7bc58">KEEP</a>
+, <br />
+&#160;&#160;<a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3a6aba095250e875b6767e661195aff3f6">LET_GO</a>
+, <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3adaa3b1e8f6a0603a00b4de70420b2844">LEAD</a>
+<br />
  }</td></tr>
 <tr class="separator:a343b6bab4606e0f7bc8143f665289ab3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
@@ -121,6 +126,10 @@ Public Attributes</h2></td></tr>
 <tr class="separator:a874bfe1de5c68a5fe925208f2b0e43df"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae3e6dc09faf89e1b576b412349672cbb" id="r_ae3e6dc09faf89e1b576b412349672cbb"><td class="memItemLeft" align="right" valign="top">uint8_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html#ae3e6dc09faf89e1b576b412349672cbb">years</a> = 0</td></tr>
 <tr class="separator:ae3e6dc09faf89e1b576b412349672cbb"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a136ff3be857f62e57934fc08c2841ba4" id="r_a136ff3be857f62e57934fc08c2841ba4"><td class="memItemLeft" align="right" valign="top">int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html#a136ff3be857f62e57934fc08c2841ba4">wage</a> = 0</td></tr>
+<tr class="separator:a136ff3be857f62e57934fc08c2841ba4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a326127d184c3183e9aabc0e6b9b8df93" id="r_a326127d184c3183e9aabc0e6b9b8df93"><td class="memItemLeft" align="right" valign="top"><a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStaffScene_1_1PendingAction.html#a326127d184c3183e9aabc0e6b9b8df93">area</a> = <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e">CoachingArea::Tactics</a></td></tr>
+<tr class="separator:a326127d184c3183e9aabc0e6b9b8df93"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A button press, executed once the tables are drawn. </p>
@@ -146,14 +155,30 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 <table class="fieldtable">
 <tr><th colspan="2">Enumerator</th></tr><tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3ab50339a10e1de285ac99d4c3990b8693" name="a343b6bab4606e0f7bc8143f665289ab3ab50339a10e1de285ac99d4c3990b8693"></a>NONE&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3abce0c9f95661dd41c7453d175528f635" name="a343b6bab4606e0f7bc8143f665289ab3abce0c9f95661dd41c7453d175528f635"></a>HIRE&#160;</td><td class="fielddoc"></td></tr>
-<tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3afb3e95efc27c9a8cac26dc3a59286c9a" name="a343b6bab4606e0f7bc8143f665289ab3afb3e95efc27c9a8cac26dc3a59286c9a"></a>EXTEND&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3a10a5fc93fb200eb05fc816628f0b1d32" name="a343b6bab4606e0f7bc8143f665289ab3a10a5fc93fb200eb05fc816628f0b1d32"></a>OFFER&#160;</td><td class="fielddoc"></td></tr>
 <tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3a7d649ef069df9885e382417c79f3d5cd" name="a343b6bab4606e0f7bc8143f665289ab3a7d649ef069df9885e382417c79f3d5cd"></a>RELEASE&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3a60cba2874369bd3790e14ea5f8a7bc58" name="a343b6bab4606e0f7bc8143f665289ab3a60cba2874369bd3790e14ea5f8a7bc58"></a>KEEP&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3a6aba095250e875b6767e661195aff3f6" name="a343b6bab4606e0f7bc8143f665289ab3a6aba095250e875b6767e661195aff3f6"></a>LET_GO&#160;</td><td class="fielddoc"></td></tr>
+<tr><td class="fieldname"><a id="a343b6bab4606e0f7bc8143f665289ab3adaa3b1e8f6a0603a00b4de70420b2844" name="a343b6bab4606e0f7bc8143f665289ab3adaa3b1e8f6a0603a00b4de70420b2844"></a>LEAD&#160;</td><td class="fielddoc"></td></tr>
 </table>
 
 </div>
 </div>
 <h2 class="groupheader">Member Data Documentation</h2>
+<a id="a326127d184c3183e9aabc0e6b9b8df93" name="a326127d184c3183e9aabc0e6b9b8df93"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a326127d184c3183e9aabc0e6b9b8df93">&#9670;&#160;</a></span>area</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96">CoachingArea</a> StaffScene::PendingAction::area = <a class="el" href="staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e">CoachingArea::Tactics</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a874bfe1de5c68a5fe925208f2b0e43df" name="a874bfe1de5c68a5fe925208f2b0e43df"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a874bfe1de5c68a5fe925208f2b0e43df">&#9670;&#160;</a></span>id</h2>
 
@@ -176,6 +201,20 @@ Public Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3">Kind</a> StaffScene::PendingAction::kind = <a class="el" href="structStaffScene_1_1PendingAction.html#a343b6bab4606e0f7bc8143f665289ab3ab50339a10e1de285ac99d4c3990b8693">Kind::NONE</a></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a136ff3be857f62e57934fc08c2841ba4" name="a136ff3be857f62e57934fc08c2841ba4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a136ff3be857f62e57934fc08c2841ba4">&#9670;&#160;</a></span>wage</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">int64_t StaffScene::PendingAction::wage = 0</td>
         </tr>
       </table>
 </div><div class="memdoc">

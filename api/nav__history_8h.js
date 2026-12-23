@@ -33,6 +33,8 @@ var nav__history_8h =
       [ "CALL_UPS", "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da9218e68ce5bf055b2cde858ffad51282", null ],
       [ "NEWS", "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875daff4e2dc4962dc25a1512353299992c8d", null ],
       [ "TIMELINE", "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da7970cd1c3f3d736ce0164035d30be1e8", null ],
+      [ "BOARD_REQUESTS", "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da8c91425b978288461267553e2dea4a13", null ],
+      [ "REGISTRATION", "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da6e276bad0eec495e271a9b1bfdb7e46e", null ],
       [ "NONE", "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875dab50339a10e1de285ac99d4c3990b8693", null ]
     ] ]
 ];

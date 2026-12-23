@@ -1,0 +1,36 @@
+var staff__careers_8h =
+[
+    [ "StaffCareers::Demand", "structStaffCareers_1_1Demand.html", "structStaffCareers_1_1Demand" ],
+    [ "TalkReply", "staff__careers_8h.html#a280fa9956676b384c9d550472f62e3b4", [
+      [ "Accepted", "staff__careers_8h.html#a280fa9956676b384c9d550472f62e3b4a382ab522931673c11e398ead1b7b1678", null ],
+      [ "Countered", "staff__careers_8h.html#a280fa9956676b384c9d550472f62e3b4aa7759c353efda5cc2ce6baa4f3ab848f", null ],
+      [ "EndedTalks", "staff__careers_8h.html#a280fa9956676b384c9d550472f62e3b4af09bff292bc2183535a5daa5b30bdd61", null ]
+    ] ],
+    [ "acceptApproach", "staff__careers_8h.html#a60fc797754067a423f190d2074bfa1e5", null ],
+    [ "areaKey", "staff__careers_8h.html#a34e4ca44e4c93c3326605013fbf7c475", null ],
+    [ "areaQuality", "staff__careers_8h.html#aa8a55a301cca274ee2b0e789fc6a2798", null ],
+    [ "attributeOf", "staff__careers_8h.html#a72e7f65d67b023eb4955fbeaf81f1325", null ],
+    [ "canLead", "staff__careers_8h.html#a22d991372577d05ed8389118242449fb", null ],
+    [ "demandFor", "staff__careers_8h.html#aa03a811490be4fecc7d035a7b9ea13f7", null ],
+    [ "dismiss", "staff__careers_8h.html#a7e4b62da5f347f55159411585c873df7", null ],
+    [ "dutyHolder", "staff__careers_8h.html#afea5ba5e3ada70c10ecf74f4d56a781a", null ],
+    [ "dutySkill", "staff__careers_8h.html#aaad66242491da4fef30213c4bb30ea1a", null ],
+    [ "isCoach", "staff__careers_8h.html#a130e0b002e6e01c2c9122e6275ed4c59", null ],
+    [ "leadOf", "staff__careers_8h.html#a49a40eb8c335d4d4a1800a7b0cab93fa", null ],
+    [ "leadQuality", "staff__careers_8h.html#a0307f4c91086e51b6266298fd96fd401", null ],
+    [ "matchApproach", "staff__careers_8h.html#a2f17dc7173ffcdbbebe7ad0a30ab4fbf", null ],
+    [ "moveTo", "staff__careers_8h.html#ad32a0072f5f3a12d76e2b7dd86baff67", null ],
+    [ "naturalRole", "staff__careers_8h.html#a7b853fcaf12078e8df889d641332ba85", null ],
+    [ "onDayAdvanced", "staff__careers_8h.html#a5383e2941af0374aada56261c5fdd930", null ],
+    [ "propose", "staff__careers_8h.html#a346bafd7f02bbf111ea38037c10cbc79", null ],
+    [ "setDutyHolder", "staff__careers_8h.html#abfa4cfd23cd18fe6d249e233ec191b6b", null ],
+    [ "setLead", "staff__careers_8h.html#a03ca5dcefd6999941ca053dd845584e4", null ],
+    [ "speciality", "staff__careers_8h.html#af0be8adb24aedc5930906c4165a68085", null ],
+    [ "APPROACH_DAYS", "staff__careers_8h.html#a3951cd58ba63bcf015aca19b18bfb5a5", null ],
+    [ "COMFORTABLE_AREAS", "staff__careers_8h.html#a93f1089164b0e9970e645c9e8e3d319f", null ],
+    [ "MAX_CONTRACT_YEARS", "staff__careers_8h.html#a19007c78f66808d1ede03946418d699a", null ],
+    [ "MAX_TALK_ROUNDS", "staff__careers_8h.html#a5a4f333bb068b6b8eb9d38abed859dbb", null ],
+    [ "OVERLOAD_PENALTY", "staff__careers_8h.html#a001133f849b4a9dbadd855cf497bd856", null ],
+    [ "SPECIALITY_BONUS", "staff__careers_8h.html#a6156789db8e11af85ede0be988d9c3b2", null ],
+    [ "TALKS_COOLDOWN_DAYS", "staff__careers_8h.html#a52fa320a848dcb409d9e3ad04ea636af", null ]
+];

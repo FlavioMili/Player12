@@ -37,6 +37,7 @@ var structMatchPlayer =
     [ "goalkeeping", "structMatchPlayer.html#adc10c84c2f944169ef271ebd7d8948d3", null ],
     [ "goingIn", "structMatchPlayer.html#a9e1658a3ceed81cf76b195f91acb3ae7", null ],
     [ "goInStep", "structMatchPlayer.html#a93a6b3aa08176e4d4b1302cece65ad48", null ],
+    [ "habits", "structMatchPlayer.html#a94bcd2af323d75c48498f071ee12d428", null ],
     [ "heightMetres", "structMatchPlayer.html#a858a1fdb67eb75548ea3373b1241e63d", null ],
     [ "heldLegStart", "structMatchPlayer.html#ae23868ffee0cde05ae4a468c71f6b802", null ],
     [ "heldNext", "structMatchPlayer.html#a0a2301c93b88c6940afa9a476188fe6e", null ],

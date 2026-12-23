@@ -200,6 +200,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ad30d475699bb24cbed54d5c54226a8a3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acc5b045a438b629a12a11dbde45c0da6" id="r_acc5b045a438b629a12a11dbde45c0da6"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classFacilityProjects.html">FacilityProjects</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#acc5b045a438b629a12a11dbde45c0da6">getFacilityProjects</a> ()</td></tr>
 <tr class="separator:acc5b045a438b629a12a11dbde45c0da6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a80bc0fd3a64f76c9f24100b27effa2d2" id="r_a80bc0fd3a64f76c9f24100b27effa2d2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a80bc0fd3a64f76c9f24100b27effa2d2">setHeadCoachQuality</a> (float multiplier)</td></tr>
+<tr class="separator:a80bc0fd3a64f76c9f24100b27effa2d2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a61d84c0af2f389c263a10649e17c684e" id="r_a61d84c0af2f389c263a10649e17c684e"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="classFacilityProjects.html">FacilityProjects</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a61d84c0af2f389c263a10649e17c684e">getFacilityProjects</a> () const</td></tr>
 <tr class="separator:a61d84c0af2f389c263a10649e17c684e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae123704561a747ab5576c546f37e5212" id="r_ae123704561a747ab5576c546f37e5212"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classPreseasonPlanner.html">PreseasonPlanner</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#ae123704561a747ab5576c546f37e5212">getPreseason</a> ()</td></tr>
@@ -351,6 +353,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a13dc4e913b2f5eeadc2849d668af057f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7d31936866818992e95a4f3df5cf4a77" id="r_a7d31936866818992e95a4f3df5cf4a77"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a7d31936866818992e95a4f3df5cf4a77">week_minor_injuries</a></td></tr>
 <tr class="separator:a7d31936866818992e95a4f3df5cf4a77"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a926baf9229fcc614c87cbe54afe580b6" id="r_a926baf9229fcc614c87cbe54afe580b6"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a926baf9229fcc614c87cbe54afe580b6">head_coach_quality</a> = 1.0f</td></tr>
+<tr class="separator:a926baf9229fcc614c87cbe54afe580b6"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aabc22c6b00b46571cda53bcdb673f2fa" id="r_aabc22c6b00b46571cda53bcdb673f2fa"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#aabc22c6b00b46571cda53bcdb673f2fa">cash_warning_sent</a> = false</td></tr>
 <tr class="separator:aabc22c6b00b46571cda53bcdb673f2fa"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7e50fff63cc929c645b3c3e0221025f1" id="r_a7e50fff63cc929c645b3c3e0221025f1"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classWorldSimulation.html#a7e50fff63cc929c645b3c3e0221025f1">transfer_embargo</a> = false</td></tr>
@@ -2552,6 +2556,33 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a80bc0fd3a64f76c9f24100b27effa2d2" name="a80bc0fd3a64f76c9f24100b27effa2d2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a80bc0fd3a64f76c9f24100b27effa2d2">&#9670;&#160;</a></span>setHeadCoachQuality()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void WorldSimulation::setHeadCoachQuality </td>
+          <td>(</td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>multiplier</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Development multiplier the head coach's licence gives his own squad. </p>
+
+</div>
+</div>
 <a id="a64e404887a392dffde8415669d465777" name="a64e404887a392dffde8415669d465777"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a64e404887a392dffde8415669d465777">&#9670;&#160;</a></span>setInjuryRiskProvider()</h2>
 
@@ -2834,7 +2865,6 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
-<p>Cash review of the managed club (rebuilt from the ledger on load). </p>
 
 </div>
 </div>
@@ -2989,6 +3019,29 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a926baf9229fcc614c87cbe54afe580b6" name="a926baf9229fcc614c87cbe54afe580b6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a926baf9229fcc614c87cbe54afe580b6">&#9670;&#160;</a></span>head_coach_quality</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float WorldSimulation::head_coach_quality = 1.0f</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Cash review of the managed club (rebuilt from the ledger on load). </p>
 
 </div>
 </div>

@@ -242,6 +242,12 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a549a0e5ea232bb9fc23b46f989632a43" id="r_a549a0e5ea232bb9fc23b46f989632a43"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a549a0e5ea232bb9fc23b46f989632a43">setSquadNumber</a> (std::uint8_t number)</td></tr>
 <tr class="memdesc:a549a0e5ea232bb9fc23b46f989632a43"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the squad number; uniqueness is kept by <a class="el" href="classGameData.html" title="Singleton class that acts as an in-memory cache for the database state.">GameData</a>.  <br /></td></tr>
 <tr class="separator:a549a0e5ea232bb9fc23b46f989632a43"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a45191580ae2232dda9b772cdce21513b" id="r_a45191580ae2232dda9b772cdce21513b"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structPlayerSkillset.html">PlayerSkillset</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a45191580ae2232dda9b772cdce21513b">getSkillset</a> () const</td></tr>
+<tr class="memdesc:a45191580ae2232dda9b772cdce21513b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Learnt positions, habits and skill training (<a class="el" href="player__habits_8h.html" title="What a player can be taught beyond his attributes: new positions and playing habits,...">player_habits.h</a>).  <br /></td></tr>
+<tr class="separator:a45191580ae2232dda9b772cdce21513b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a79058dc2d93693e1d6eab134b10e4105" id="r_a79058dc2d93693e1d6eab134b10e4105"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structPlayerSkillset.html">PlayerSkillset</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a79058dc2d93693e1d6eab134b10e4105">mutableSkillset</a> ()</td></tr>
+<tr class="memdesc:a79058dc2d93693e1d6eab134b10e4105"><td class="mdescLeft">&#160;</td><td class="mdescRight">Mutable skillset for skill training and restoring saves.  <br /></td></tr>
+<tr class="separator:a79058dc2d93693e1d6eab134b10e4105"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-static-methods" name="pub-static-methods"></a>
 Static Public Member Functions</h2></td></tr>
@@ -298,6 +304,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a3768bb3c96f87b3ae8cfaf1c1dc161f9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8ce21ee2a123447ccaafc359d771284e" id="r_a8ce21ee2a123447ccaafc359d771284e"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structPlayerDynamics.html">PlayerDynamics</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a8ce21ee2a123447ccaafc359d771284e">_dynamics</a></td></tr>
 <tr class="separator:a8ce21ee2a123447ccaafc359d771284e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a259bbf4f776fd79dfbcf4988128d5f44" id="r_a259bbf4f776fd79dfbcf4988128d5f44"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structPlayerSkillset.html">PlayerSkillset</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a259bbf4f776fd79dfbcf4988128d5f44">_skillset</a></td></tr>
+<tr class="separator:a259bbf4f776fd79dfbcf4988128d5f44"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac330e12ffd6ae63e89dc8ca5e7167e05" id="r_ac330e12ffd6ae63e89dc8ca5e7167e05"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, float &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#ac330e12ffd6ae63e89dc8ca5e7167e05">_stats</a></td></tr>
 <tr class="separator:ac330e12ffd6ae63e89dc8ca5e7167e05"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
@@ -770,6 +778,33 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a45191580ae2232dda9b772cdce21513b" name="a45191580ae2232dda9b772cdce21513b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a45191580ae2232dda9b772cdce21513b">&#9670;&#160;</a></span>getSkillset()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structPlayerSkillset.html">PlayerSkillset</a> &amp; Player::getSkillset </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Learnt positions, habits and skill training (<a class="el" href="player__habits_8h.html" title="What a player can be taught beyond his attributes: new positions and playing habits,...">player_habits.h</a>). </p>
+
+</div>
+</div>
 <a id="ac9bae9316384512fbfb69f8d86eb5b60" name="ac9bae9316384512fbfb69f8d86eb5b60"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac9bae9316384512fbfb69f8d86eb5b60">&#9670;&#160;</a></span>getSquadNumber()</h2>
 
@@ -965,6 +1000,33 @@ Private Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Mutable dynamic state for the world simulation. </p>
+
+</div>
+</div>
+<a id="a79058dc2d93693e1d6eab134b10e4105" name="a79058dc2d93693e1d6eab134b10e4105"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a79058dc2d93693e1d6eab134b10e4105">&#9670;&#160;</a></span>mutableSkillset()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structPlayerSkillset.html">PlayerSkillset</a> &amp; Player::mutableSkillset </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Mutable skillset for skill training and restoring saves. </p>
 
 </div>
 </div>
@@ -1598,6 +1660,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> Player::_role</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a259bbf4f776fd79dfbcf4988128d5f44" name="a259bbf4f776fd79dfbcf4988128d5f44"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a259bbf4f776fd79dfbcf4988128d5f44">&#9670;&#160;</a></span>_skillset</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structPlayerSkillset.html">PlayerSkillset</a> Player::_skillset</td>
         </tr>
       </table>
   </td>

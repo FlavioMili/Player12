@@ -53,6 +53,42 @@ var namespaces_dup =
       [ "PROJECT_COOLDOWN_DAYS", "namespaceBoardModel.html#acec33dfbe97da63bf2b884e8ea91608c", null ],
       [ "PROJECT_MIN_CONFIDENCE", "namespaceBoardModel.html#abecf0bddb6494ee0be430d6dfe0b1f97", null ]
     ] ],
+    [ "BoardRequestModel", "namespaceBoardRequestModel.html", [
+      [ "answer", "namespaceBoardRequestModel.html#a84b04be5f719ccb5a798a889f9de9bc3", null ],
+      [ "coachingMultiplier", "namespaceBoardRequestModel.html#a9c9f132050d5f593215f633b7010f87f", null ],
+      [ "courseCost", "namespaceBoardRequestModel.html#a83bfdcf2a833b4c2a81e4e0ae1b4733f", null ],
+      [ "courseDays", "namespaceBoardRequestModel.html#a472f977824a896658e29f7edd61b9ea5", null ],
+      [ "financeTrust", "namespaceBoardRequestModel.html#a964ed6447c1e3fa65474a7847aea6a33", null ],
+      [ "kindKey", "namespaceBoardRequestModel.html#af39004f8e64a90d23110b0fa21340785", null ],
+      [ "licenceTrust", "namespaceBoardRequestModel.html#a8af8c08d91009babb70dd9d08420b932", null ],
+      [ "passChance", "namespaceBoardRequestModel.html#aeee0f8f732180610e99ab8d919e04e59", null ],
+      [ "promiseKey", "namespaceBoardRequestModel.html#a23bed338e287fbb8618a97ce30e0cc50", null ],
+      [ "promiseSeason", "namespaceBoardRequestModel.html#a47ce5668eb6bcf44bcc62fcabfd005f1", null ],
+      [ "promiseStateKey", "namespaceBoardRequestModel.html#a42bdd342de5fb93c1606bd3d8b54a562", null ],
+      [ "promiseTrust", "namespaceBoardRequestModel.html#a5fef0dc04416079f3a8f69a888219890", null ],
+      [ "reasonKey", "namespaceBoardRequestModel.html#ad697f2dd1befc2c428da8c4486cecfef", null ],
+      [ "requiredTrust", "namespaceBoardRequestModel.html#a1ec595e17c9c60dfcbc3154935ebe3b4", null ],
+      [ "sizeCount", "namespaceBoardRequestModel.html#a5ca9f1c0698afa06d66d0be844e0f643", null ],
+      [ "stateKey", "namespaceBoardRequestModel.html#ae2402ab0fde63e30d6c778b56ab5c947", null ],
+      [ "supporterTrust", "namespaceBoardRequestModel.html#a739d836f67b2abdf19e2ce3ce42ed615", null ],
+      [ "BREACH_COOLDOWN_DAYS", "namespaceBoardRequestModel.html#a1105d5c43055abb01e48fe7808859fd7", null ],
+      [ "BROKEN_CONFIDENCE", "namespaceBoardRequestModel.html#a30c51937d637ed5fd8375b34e2a293e5", null ],
+      [ "BROKEN_SCORE", "namespaceBoardRequestModel.html#a6dc9781cd5f8def7c198ac3db7feec4b", null ],
+      [ "DECLINED_COOLDOWN_DAYS", "namespaceBoardRequestModel.html#a506a3b9c1b544522d77354abd2d418aa", null ],
+      [ "FAILED_COURSE_CONFIDENCE", "namespaceBoardRequestModel.html#a8b557a628f317b292118f7d4b8fea2ca", null ],
+      [ "GRANTED_COOLDOWN_DAYS", "namespaceBoardRequestModel.html#a30969f2178ca00c68ba497e682e07e4c", null ],
+      [ "KEPT_CONFIDENCE", "namespaceBoardRequestModel.html#a963ba8f2c2eead33e257626f81ac9c82", null ],
+      [ "KEPT_SCORE", "namespaceBoardRequestModel.html#af630de4d227af4380ef517983707dbb8", null ],
+      [ "MAX_EXPERIENCE_DAYS", "namespaceBoardRequestModel.html#ac98b5d1ed9abdf952d409293101de047", null ],
+      [ "MAX_OPEN_PROMISES", "namespaceBoardRequestModel.html#afeb486101dd5c2a36ad79a78ac8a16b3", null ],
+      [ "NEUTRAL_PROMISE_SCORE", "namespaceBoardRequestModel.html#a31bf26e36309f9bf7fb45ee1a68513ae", null ],
+      [ "OFFER_DAYS", "namespaceBoardRequestModel.html#a25ac6a31752f722a4fbcd72e696debeb", null ],
+      [ "REFUSED_CONFIDENCE", "namespaceBoardRequestModel.html#a438e8aefee884252f1ad4e0f14a32dba", null ],
+      [ "REFUSED_COOLDOWN_DAYS", "namespaceBoardRequestModel.html#aa21b87ce360a3598ad55f1fdfe0b9f3b", null ],
+      [ "RETAKE_DAYS", "namespaceBoardRequestModel.html#a9219143cbd1eb1270da927281c911e7c", null ],
+      [ "STARTING_SAVINGS", "namespaceBoardRequestModel.html#a666826bc1c867c1da3220624437d47d3", null ]
+    ] ],
+    [ "BoardText", "namespaceBoardText.html", "namespaceBoardText" ],
     [ "BrainFlow", "namespaceBrainFlow.html", "namespaceBrainFlow" ],
     [ "BuildInfo", "namespaceBuildInfo.html", [
       [ "commit", "namespaceBuildInfo.html#ada88549620adb5b514efdf2563ab2045", null ],
@@ -181,6 +217,33 @@ var namespaces_dup =
       [ "text", "namespaceGuidanceUI.html#a382b8372f72fb3b312bb1da7d213b237", null ],
       [ "tipKey", "namespaceGuidanceUI.html#ab84d4870da9ec474fc44e47aeb200f8d", null ]
     ] ],
+    [ "HabitEffects", "namespaceHabitEffects.html", "namespaceHabitEffects" ],
+    [ "HabitModel", "namespaceHabitModel.html", [
+      [ "check", "namespaceHabitModel.html#a38a342ed1f9026586737a2d60bd843c5", null ],
+      [ "coachingFor", "namespaceHabitModel.html#a9154f445c64d40295c02c4946b0f573b", null ],
+      [ "descriptionKey", "namespaceHabitModel.html#a172e2d87cd15479f0dc1301ab003bf64", null ],
+      [ "draw", "namespaceHabitModel.html#ae72ce278afe7b801ba734b32d2a52d85", null ],
+      [ "errorKey", "namespaceHabitModel.html#a02d0aa69deac4fa5c3ab40ad248f418d", null ],
+      [ "kindKey", "namespaceHabitModel.html#ad674de7a0e00775269619588ff3a57cd", null ],
+      [ "listNames", "namespaceHabitModel.html#aaf0ab21ddd360128ab8228199f3e9d33", null ],
+      [ "nameKey", "namespaceHabitModel.html#ac7be5d964a8b9b374055c427cf277f37", null ],
+      [ "naturalFit", "namespaceHabitModel.html#a7819ec53fb6ed36a43a21a44941bb5dd", null ],
+      [ "refusalChance", "namespaceHabitModel.html#ac042603f36b540e29dde411a98513721", null ],
+      [ "reportedHabits", "namespaceHabitModel.html#aeb40981f377503995d4dabb30ac1b9c3", null ],
+      [ "successChance", "namespaceHabitModel.html#a899f92325961a6125deecd00d3ae90c8", null ],
+      [ "suits", "namespaceHabitModel.html#a26cfe8b88b75be797a71b56a8dd1d34b", null ],
+      [ "targetArg", "namespaceHabitModel.html#acb5c8c460fe4f7605db71b4dfbe7094e", null ],
+      [ "targetName", "namespaceHabitModel.html#a1875c322aa91992e292db52ce7b6b8ce", null ],
+      [ "weeklyProgress", "namespaceHabitModel.html#aab98d747c31daaa2eac31860b3ba094b", null ],
+      [ "ALL_HABITS_KNOWLEDGE", "namespaceHabitModel.html#a59e7228a23bb7a8d77ae3d4653db224f", null ],
+      [ "COOLDOWN_DAYS", "namespaceHabitModel.html#ae189eaa217224bd22001474ceae23590", null ],
+      [ "FAR_POSITION_WEEKS", "namespaceHabitModel.html#a9fd8fbff0ca064a313485dc2f85b1451", null ],
+      [ "LEARN_HABIT_WEEKS", "namespaceHabitModel.html#a0ae1529878bd1232f2bc4c6395dc8821", null ],
+      [ "MAX_HABITS", "namespaceHabitModel.html#a0a826b176510c1839582e94457cb0696", null ],
+      [ "NEAR_POSITION_WEEKS", "namespaceHabitModel.html#a9a6f8bc500ed51daec8a9971184cb3fa", null ],
+      [ "SOME_HABITS_KNOWLEDGE", "namespaceHabitModel.html#a4ec344f80af12602365dbf93e2439ac9", null ],
+      [ "UNLEARN_HABIT_WEEKS", "namespaceHabitModel.html#a7d62dec2dffc56ab5e8c17d8bae63495", null ]
+    ] ],
     [ "Holiday", "namespaceHoliday.html", [
       [ "checkStop", "namespaceHoliday.html#a77ed5ced6895e12b03e7399d9f6009b9", null ],
       [ "loadPreferences", "namespaceHoliday.html#af6f510e9a8aef86313056d29e3288db9", null ],
@@ -234,6 +297,27 @@ var namespaces_dup =
     [ "International", "namespaceInternational.html", "namespaceInternational" ],
     [ "Lab", "namespaceLab.html", "namespaceLab" ],
     [ "LoanNegotiation", "namespaceLoanNegotiation.html", "namespaceLoanNegotiation" ],
+    [ "ManagerContractModel", "namespaceManagerContractModel.html", [
+      [ "answerDemand", "namespaceManagerContractModel.html#a8b8a9ed319a5cedc5238d1294341e3eb", null ],
+      [ "objectiveMet", "namespaceManagerContractModel.html#aa41a111545462e5102aeb868ca4f9a63", null ],
+      [ "objectivePayout", "namespaceManagerContractModel.html#aa4eb8887dd09fd6918b0569da6650367", null ],
+      [ "renewalAnswerKey", "namespaceManagerContractModel.html#a3e50ceec4e7bdb53740534f5fc4f1bb0", null ],
+      [ "renewalProposal", "namespaceManagerContractModel.html#aeca9c499672f27bd03fe314a7020e1a8", null ],
+      [ "resignationCompensation", "namespaceManagerContractModel.html#a41723d01675a91fcd1f799682ac01cbd", null ],
+      [ "setObjective", "namespaceManagerContractModel.html#a87e749ed736648395a4c0f6e645ca771", null ],
+      [ "severance", "namespaceManagerContractModel.html#a27791c98fde1594b4daab05121aaf523", null ],
+      [ "severanceWeeks", "namespaceManagerContractModel.html#acc740ca70109dca5899705d5fbbd83f3", null ],
+      [ "standardRelease", "namespaceManagerContractModel.html#a61395928c1c4da42be7868149623763c", null ],
+      [ "standardTerms", "namespaceManagerContractModel.html#a43f2f8bbb88268fa3f8f2d4cb835d7f1", null ],
+      [ "weeksLeft", "namespaceManagerContractModel.html#a7c23695494ea01c7f7af661ca40869b9", null ],
+      [ "MAX_SEVERANCE_WEEKS", "namespaceManagerContractModel.html#ab7945a5f055aeecdb9bb00423a3400e3", null ],
+      [ "MAX_YEARS", "namespaceManagerContractModel.html#a7e3b2e082663b696c3fca30eb8ac7094", null ],
+      [ "RENEWAL_COOLDOWN_DAYS", "namespaceManagerContractModel.html#aa0dd3facdfd84a1649f71a65a29e5f59", null ],
+      [ "RENEWAL_MIN_CONFIDENCE", "namespaceManagerContractModel.html#a6bd02393045bd841bebc1cc20dda576a", null ],
+      [ "RENEWAL_MIN_CONTRACT_DAYS", "namespaceManagerContractModel.html#a6de5e6a758426ae3a5dd17bd3897dc5f", null ],
+      [ "RENEWAL_OFFER_CONFIDENCE", "namespaceManagerContractModel.html#ad0b10edc3f5bf61fe4970fe26c107175", null ],
+      [ "RENEWAL_VALID_DAYS", "namespaceManagerContractModel.html#a5ec309c15940741e9af0a324d13d1c66", null ]
+    ] ],
     [ "ManagerMarketModel", "namespaceManagerMarketModel.html", [
       [ "applicationChance", "namespaceManagerMarketModel.html#a00ae7ccdad31bfa73e7bb87cc0eb90bc", null ],
       [ "awardKey", "namespaceManagerMarketModel.html#a4a308ba54d2dc69cc7476c8694daf210", null ],
@@ -543,6 +627,7 @@ var namespaces_dup =
       [ "SPEAKS_LANGUAGE", "namespaceScoutExpertiseModel.html#ac02bbb7e84b100b080d95c6e4af5e4ad", null ]
     ] ],
     [ "ScoutingTuning", "namespaceScoutingTuning.html", [
+      [ "ASSESSED_KNOWLEDGE", "namespaceScoutingTuning.html#a8898efb54cc93935eb8c05f5d1fc5906", null ],
       [ "ATTRIBUTE_POPULATION_SD", "namespaceScoutingTuning.html#ad8cff3b8e3dd5edb65c5dfde7bde1365", null ],
       [ "ATTRIBUTE_SD_FLOOR", "namespaceScoutingTuning.html#abba2159a07dc1593a5b7a1b53377616f", null ],
       [ "ATTRIBUTE_SD_UNSEEN", "namespaceScoutingTuning.html#a0ad1833e2bd095db88fd7fc046f7b4e4", null ],
@@ -585,7 +670,8 @@ var namespaces_dup =
       [ "knowledgeBar", "namespaceScoutingUi.html#a8963ce75b04d7df1607b98f815bfdd76", null ],
       [ "knowledgeBar", "namespaceScoutingUi.html#abf2ab13b6102a56f84e8a51b1b7c05dc", null ],
       [ "lower", "namespaceScoutingUi.html#a4ee3b204436f608ca6b393492408bed2", null ],
-      [ "rangeText", "namespaceScoutingUi.html#a91fa729f1ba4ceafb760c8fd1151946f", null ]
+      [ "rangeText", "namespaceScoutingUi.html#a91fa729f1ba4ceafb760c8fd1151946f", null ],
+      [ "rolePicker", "namespaceScoutingUi.html#ac611108e5182f235a24a132294fc4258", null ]
     ] ],
     [ "SeasonAgenda", "namespaceSeasonAgenda.html", [
       [ "build", "namespaceSeasonAgenda.html#a7385f98de3c493ff34d038a179f3d32c", null ],
@@ -603,6 +689,14 @@ var namespaces_dup =
       [ "dutyKey", "namespaceSetPieces.html#ad7fb6b860603db9eed9a3f661eda28fc", null ],
       [ "isLeadership", "namespaceSetPieces.html#a6f9854d9d2b080c500aa361b5ed71b12", null ],
       [ "score", "namespaceSetPieces.html#a4b2d5a3ef7a4a1b4c33f8a9c8db40e93", null ]
+    ] ],
+    [ "SkillTrainingSystem", "namespaceSkillTrainingSystem.html", [
+      [ "forecast", "namespaceSkillTrainingSystem.html#ae719b50caf3c7c0fc9dfd65e2a78763a", null ],
+      [ "load", "namespaceSkillTrainingSystem.html#a83bd9d2feccb33857f9a72f89c147fe2", null ],
+      [ "onWeek", "namespaceSkillTrainingSystem.html#a3f1fcf6b83e171522862ec0dd625449e", null ],
+      [ "save", "namespaceSkillTrainingSystem.html#a8e6624569e6f6fb8860b1abf04daf38f", null ],
+      [ "start", "namespaceSkillTrainingSystem.html#a5b14a29b578b4df2ad21e7cbcc4efd13", null ],
+      [ "stop", "namespaceSkillTrainingSystem.html#aa367f0d6d3948d6f6cac158868bda6d8", null ]
     ] ],
     [ "SqliteRows", "namespaceSqliteRows.html", [
       [ "bindText", "namespaceSqliteRows.html#a035050642a7ea3894d0d62f606a8b415", null ],
@@ -622,6 +716,13 @@ var namespaces_dup =
       [ "project", "namespaceSquadPlanner.html#a356c57ba5df2e9d6043336b7fd9c2833", null ],
       [ "targetDepth", "namespaceSquadPlanner.html#a3666a3a2f6bc63f8dcb636e3d37126d3", null ]
     ] ],
+    [ "SquadRules", "namespaceSquadRules.html", [
+      [ "canAdd", "namespaceSquadRules.html#aee49d625c68776e64e91f8232bea2176", null ],
+      [ "pickList", "namespaceSquadRules.html#a4f6c6b26c6d58f2769a1eaf8b061311e", null ],
+      [ "TRAINED_SEASONS", "namespaceSquadRules.html#a8341805b15a074f49e9ed7f118196891", null ],
+      [ "TRAINING_FIRST_AGE", "namespaceSquadRules.html#a35510f559e5a34bbab9ce355c4df87ea", null ],
+      [ "TRAINING_LAST_AGE", "namespaceSquadRules.html#aa8bad0f29b8f34f8d6c5c5a001a0259f", null ]
+    ] ],
     [ "SquadStatusModel", "namespaceSquadStatusModel.html", [
       [ "deserved", "namespaceSquadStatusModel.html#a51bc670d956753dafa53cc99c372b3bd", null ],
       [ "expectation", "namespaceSquadStatusModel.html#a01b47c13fa00d20db60780484adf4572", null ],
@@ -632,8 +733,10 @@ var namespaces_dup =
       [ "PROSPECT_MAX_AGE", "namespaceSquadStatusModel.html#aaf3d8d7da822e034244329a799f02565", null ]
     ] ],
     [ "Stadium3D", "namespaceStadium3D.html", "namespaceStadium3D" ],
+    [ "StaffCareers", "namespaceStaffCareers.html", "namespaceStaffCareers" ],
     [ "StaffModel", "namespaceStaffModel.html", [
       [ "attributeKey", "namespaceStaffModel.html#a5b5a3b1bdb4d2cb1a7fd8a54849b7ce1", null ],
+      [ "completeProfiles", "namespaceStaffModel.html#a557da4b6fe456ba4813e10906f6153b1", null ],
       [ "computeEffects", "namespaceStaffModel.html#ad1086524d6a93064422673451005d63c", null ],
       [ "generateClubStaff", "namespaceStaffModel.html#af4a90be22bf771508ea9d35f17b9a491", null ],
       [ "generateWorld", "namespaceStaffModel.html#a7c99b3dfafa6bd745e82c49ffcf36842", null ],
@@ -648,6 +751,7 @@ var namespaces_dup =
       [ "roleKey", "namespaceStaffModel.html#a166c536d51d9e30aff063547c22f97a7", null ],
       [ "seasonEnd", "namespaceStaffModel.html#aa64585ea56177491d04cbf63b3316dbc", null ],
       [ "severance", "namespaceStaffModel.html#a1b06f4c27dac0f6c6aef1c5cc279ff7e", null ],
+      [ "typicalLevel", "namespaceStaffModel.html#ae1fdb538a885a380f3c4e12bd5f54f92", null ],
       [ "FOOTBALL_STAFF_SHARE", "namespaceStaffModel.html#ae1ed750170c413164a23a7762a53175b", null ],
       [ "MARKET_SIZE", "namespaceStaffModel.html#af405a3e843ac666d3ba64a7153d4ec53", null ],
       [ "ROLE_LIMITS", "namespaceStaffModel.html#ac41c47ffe6fc1ad92a6f1f097d0b7c17", null ]
