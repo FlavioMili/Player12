@@ -445,6 +445,9 @@ void Game::advanceDay()
   runCareerDay();
   // National-team matches run through the same batch scheduler; windows
   // never overlap competitive club fixtures.
+  international.setManagedNation(
+      national_job.hasJob() ? std::optional(national_job.getJob().nation)
+                            : std::nullopt);
   international.onDay(currentDate, scheduler, world, managed_team_id);
   last_national_events = national_job.onDay(
       currentDate, international, career,
@@ -582,6 +585,8 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
     if (managed)
       prepareManagedInput(*input, match, managed_team_id,
                           world.getInteractions(), medical);
+    // The manager's own matches always get the full engine.
+    if (!managed) input->model = MatchModel::FAST;
     batch.push_back(&match);
     inputs.push_back(std::move(*input));
     batch_teams.push_back(match.getHomeTeamId());

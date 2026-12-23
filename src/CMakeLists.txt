@@ -285,6 +285,8 @@ set(FM_CORE_SOURCES
     model/match_rules.cpp
     model/match_scenario.h
     model/match_state.h
+    model/match_fast.h
+    model/match_fast.cpp
     model/match_scheduler.h
     model/match_scheduler.cpp
     model/match_tuning.h

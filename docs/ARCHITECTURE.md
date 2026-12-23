@@ -126,6 +126,11 @@ lower priority than the caller, the calling thread takes part in its own
 batch, and `FM_SIM_THREADS` caps the thread count (default: hardware threads
 minus one, at most 8).
 
+Fixtures between clubs nobody manages are played by a statistical model
+(`match_fast.h`) instead of the full engine: `MatchSimulationInput::model` says
+which, and `Game::setFullMatchEngineOnly()` forces the full engine everywhere.
+The managed club's and managed nation's matches always use the full engine.
+
 The managed match is not scheduled. `MatchScene` owns its own `MatchEngine`
 with the same inputs, advances it every frame and hands the finished engine
 to `GameController::setMatchResult()`, which applies it exactly like a

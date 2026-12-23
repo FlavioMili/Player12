@@ -272,6 +272,11 @@ class NationalTeams
   explicit NationalTeams(std::shared_ptr<GameData> gamedata);
 
   void setResultSink(ResultSink sink) { result_sink = std::move(sink); }
+  /** The nation the human coaches: its matches get the full engine. */
+  void setManagedNation(std::optional<Language> nation)
+  {
+    managed_nation = nation;
+  }
   void setFinalsSink(FinalsSink sink) { finals_sink = std::move(sink); }
 
   /**
@@ -404,5 +409,6 @@ class NationalTeams
   uint16_t planned_season = 0;
   uint32_t next_fixture_id = 1;
   ResultSink result_sink;
+  std::optional<Language> managed_nation;
   FinalsSink finals_sink;
 };

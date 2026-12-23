@@ -99,6 +99,9 @@ struct SeasonOptions
   std::ostream* progress = nullptr;
   /** Save and reload the career after every season (soak runs). */
   bool reload = false;
+  /** Every fixture with the full match engine instead of the fast model the
+   * career uses for unwatched matches. */
+  bool full_engine = false;
   /** Receives one SeasonVitals per season when set. */
   std::vector<SeasonVitals>* vitals = nullptr;
 };

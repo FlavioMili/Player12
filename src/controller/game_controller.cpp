@@ -917,6 +917,11 @@ void GameController::setSimulationThreads(unsigned threads)
   if (game) game->setSimulationThreads(threads);
 }
 
+void GameController::setFullMatchEngineOnly(bool only)
+{
+  if (game) game->setFullMatchEngineOnly(only);
+}
+
 void GameController::clearBidsBy(TeamID team_id)
 {
   for (auto& [player_id, listing] : transfer_listings)

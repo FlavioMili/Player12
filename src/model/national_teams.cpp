@@ -1312,6 +1312,8 @@ void NationalTeams::playMatches(const GameDateValue& today,
     }
     // Knockout matches are played on through extra time and penalties.
     input.knockout.required = fixture.stage != Stage::Group;
+    if (managed_nation != fixture.home && managed_nation != fixture.away)
+      input.model = MatchModel::FAST;
     simulated.push_back(index);
     inputs.push_back(std::move(input));
   }
