@@ -114,8 +114,8 @@ std::array<double, N> parseNumbers(std::string_view text, std::size_t& count)
         std::errc{})
       break;
     values[count++] = value;
-    if (comma == std::string_view::npos) break;
-    text.remove_prefix(comma + 1);
+    text.remove_prefix(comma == std::string_view::npos ? text.size()
+                                                       : comma + 1);
   }
   return values;
 }
@@ -209,6 +209,12 @@ void appendStats(std::string& out, const std::map<std::string, float>& stats)
   out.push_back('}');
 }
 
+std::string_view footName(Foot foot)
+{
+  if (foot == Foot::Left) return "Left";
+  return foot == Foot::Both ? "Both" : "Right";
+}
+
 /**
  * Encodes and binds the columns of a player row (team_id ... squad_number).
  * Buffers are reused across rows and must outlive the statement step.
@@ -232,9 +238,7 @@ class PlayerRowBinder
       nationality = "English";
     }
     const Foot foot_value = player.getFoot();
-    const std::string_view foot = foot_value == Foot::Left   ? "Left"
-                                  : foot_value == Foot::Both ? "Both"
-                                                             : "Right";
+    const std::string_view foot = footName(foot_value);
 
     sqlite3_bind_int(stmt, index++, static_cast<int>(player.getTeamId()));
     bindText(stmt, index++, player.getFirstName());
@@ -372,11 +376,12 @@ std::vector<Player> PlayerRepository::loadAllPlayers() const
 
     std::string nat_str(nationality_str);
     Language nationality = nationalityFromName(nat_str).value_or(Language::EN);
-    const std::string foot_text =
-        foot_str ? reinterpret_cast<const char*>(foot_str) : "";
-    Foot foot = foot_text == "Left"   ? Foot::Left
-                : foot_text == "Both" ? Foot::Both
-                                      : Foot::Right;
+    const std::string foot_text = foot_str ? foot_str : "";
+    Foot foot = Foot::Right;
+    if (foot_text == "Left")
+      foot = Foot::Left;
+    else if (foot_text == "Both")
+      foot = Foot::Both;
 
     std::map<std::string, float> stats = parsePlayerStats(stats_str);
 
@@ -390,8 +395,8 @@ std::vector<Player> PlayerRepository::loadAllPlayers() const
       player.setPotential(static_cast<float>(potential));
     player.setTraits(decodeTraits(columnText(stmt, 14)));
     player.mutableDynamics() = decodeDynamics(columnText(stmt, 15));
-    const int squad_number = sqlite3_column_int(stmt, 16);
-    if (SquadNumbers::isValid(squad_number))
+    if (const int squad_number = sqlite3_column_int(stmt, 16);
+        SquadNumbers::isValid(squad_number))
       player.setSquadNumber(static_cast<std::uint8_t>(squad_number));
     // Column 17 ("nickname") exists on schema >= 15; rows without it keep an
     // empty nickname.

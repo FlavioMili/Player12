@@ -188,7 +188,7 @@ std::optional<Options> parseOptions(const std::vector<std::string>& arguments)
       for (const std::string& part : splitList(value, ','))
       {
         const auto rating = toFloat(part);
-        if (!rating)
+        if (!rating.has_value())
         {
           return std::nullopt;
         }
@@ -206,7 +206,7 @@ std::optional<Options> parseOptions(const std::vector<std::string>& arguments)
       const auto high = colon != std::string::npos
                             ? toFloat(std::string_view(value).substr(colon + 1))
                             : std::nullopt;
-      if (!low || !high)
+      if (!low.has_value() || !high.has_value())
       {
         std::cerr << std::format(
             "touch-sensitivity: --range \"{}\": expected Name=low:high\n",
@@ -246,8 +246,7 @@ std::vector<Variable> makeVariables(const Options& options)
   {
     Variable variable{.name = std::string(info.name),
                       .group = std::string(info.group)};
-    const float value = info.defaultValue;
-    if (value != 0.0F)
+    if (const float value = info.defaultValue; value != 0.0F)
     {
       variable.low =
           std::clamp(value * (1.0F - options.step), info.min, info.max);
@@ -276,7 +275,7 @@ std::vector<Variable> makeVariables(const Options& options)
   if (!options.only.empty())
   {
     std::erase_if(list,
-                  [&](const Variable& variable)
+                  [&options](const Variable& variable)
                   {
                     return std::ranges::find(options.only, variable.name) ==
                            options.only.end();
@@ -340,7 +339,7 @@ int runTouchSensitivity(const StatsConfig& config,
   if (!options.situations.empty())
   {
     std::erase_if(situations,
-                  [&](const DrillPreset& preset)
+                  [&options](const DrillPreset& preset)
                   {
                     return std::ranges::find(options.situations, preset.name) ==
                            options.situations.end();
@@ -406,6 +405,7 @@ int runTouchSensitivity(const StatsConfig& config,
         DrillRun run(*drill, config, false);
         while (run.step())
         {
+          // Each step advances the drill; nothing else to do per step.
         }
       }
       ++cell.runs;
@@ -548,9 +548,9 @@ int runTouchSensitivity(const StatsConfig& config,
       {
         const double first = std::max(std::abs(a.effects[0].delta),
                                       std::abs(a.effects[1].delta));
-        const double second = std::max(std::abs(b.effects[0].delta),
-                                       std::abs(b.effects[1].delta));
-        if (first != second)
+        if (const double second = std::max(std::abs(b.effects[0].delta),
+                                           std::abs(b.effects[1].delta));
+            first != second)
         {
           return first > second;
         }

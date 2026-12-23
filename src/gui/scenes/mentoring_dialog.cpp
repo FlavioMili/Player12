@@ -29,6 +29,16 @@ constexpr float VIEWPORT_WIDTH_SHARE = 0.94f;
 constexpr float VIEWPORT_HEIGHT_SHARE = 0.9f;
 
 float scaled(float value) { return value * Theme::scale(); }
+
+/** One selectable per option; @p onPick receives the chosen id. */
+template <typename Options, typename OnPick>
+void selectEach(const Options& options, OnPick&& onPick)
+{
+  for (const auto& [id, label] : options)
+  {
+    if (ImGui::Selectable(label.c_str(), false)) onPick(id);
+  }
+}
 }  // namespace
 
 void MentoringDialog::open(GameController& controller)
@@ -232,15 +242,16 @@ bool MentoringDialog::renderGroup(GameController& controller,
     if (ImGui::BeginCombo("##add_mentee", LOC("MENTORING_ADD_MENTEE"),
                           ImGuiComboFlags_HeightLarge))
     {
-      for (const auto& [id, label] : mentee_options)
-        if (ImGui::Selectable(label.c_str(), false))
-        {
-          const MentoringError error = controller.addMentee(group.id, id);
-          report(error == MentoringError::None ? "MENTORING_ADDED"
-                                               : mentoringErrorKey(error),
-                 error != MentoringError::None);
-          changed = true;
-        }
+      selectEach(
+          mentee_options,
+          [&](PlayerID id)
+          {
+            const MentoringError error = controller.addMentee(group.id, id);
+            report(error == MentoringError::None ? "MENTORING_ADDED"
+                                                 : mentoringErrorKey(error),
+                   error != MentoringError::None);
+            changed = true;
+          });
       ImGui::EndCombo();
     }
     UI::sameLineIfFits(

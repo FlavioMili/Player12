@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
 #include <iterator>
+#include <utility>
 
 #include "database/world/world_schema.h"
 #include "global/language_manager.h"
@@ -88,8 +90,9 @@ std::string issueText(const World::Issue& issue)
       "NO_COUNTRY",
       "UNASSIGNED",
   };
-  std::string key = std::string("WORLD_ISSUE_") +
-                    CODES.at(static_cast<std::size_t>(issue.code));
+  std::string key =
+      std::string("WORLD_ISSUE_") +
+      CODES.at(static_cast<std::size_t>(std::to_underlying(issue.code)));
   if (issue.code == World::IssueCode::OutOfRange &&
       issue.kind == Kind::Travel && issue.detail.empty())
   {
@@ -107,6 +110,27 @@ std::string issueText(const World::Issue& issue)
   const std::string text =
       format(key.c_str(), {fieldLabel(issue.kind, issue.field), issue.detail});
   return where.empty() ? text : where + " - " + text;
+}
+
+/** The visible rows of a group starting at @p begin; true once one was
+ * clicked and shown. */
+bool issueRows(State& state, const ImGuiListClipper& clipper, std::size_t begin)
+{
+  for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+  {
+    const World::Issue& issue =
+        state.issues[begin + static_cast<std::size_t>(i)];
+    ImGui::PushID(static_cast<int>(begin) + i);
+    if (ImGui::Selectable(issueText(issue).c_str(), false) && issue.kind)
+    {
+      const World::Issue target = issue;
+      state.showIssue(target);
+      ImGui::PopID();
+      return true;
+    }
+    ImGui::PopID();
+  }
+  return false;
 }
 }  // namespace
 
@@ -156,8 +180,8 @@ void State::renderProblems(float width, float height)
       continue;
     }
     const std::string header =
-        format(keys[group], {std::to_string(range.size())}) + "###group" +
-        std::to_string(group);
+        std::format("{}###group{}",
+                    format(keys[group], {std::to_string(range.size())}), group);
     ImGui::PushStyleColor(ImGuiCol_Text, colours[group]);
     const bool open =
         ImGui::CollapsingHeader(header.c_str(), ImGuiTreeNodeFlags_DefaultOpen);
@@ -171,19 +195,10 @@ void State::renderProblems(float width, float height)
     clipper.Begin(static_cast<int>(range.size()));
     while (clipper.Step())
     {
-      for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
+      if (issueRows(*this, clipper, begin))
       {
-        const World::Issue& issue = issues[begin + static_cast<std::size_t>(i)];
-        ImGui::PushID(static_cast<int>(begin) + i);
-        if (ImGui::Selectable(issueText(issue).c_str(), false) && issue.kind)
-        {
-          const World::Issue target = issue;
-          showIssue(target);
-          ImGui::PopID();
-          UI::endCard();
-          return;
-        }
-        ImGui::PopID();
+        UI::endCard();
+        return;
       }
     }
   }

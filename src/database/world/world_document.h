@@ -17,6 +17,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 
 /**
  * World databases: one shareable JSON document ("*.fmdb") holding any subset
@@ -154,7 +155,7 @@ class Document
   /** Guards the lazily built indexes when a shared document is read. */
   mutable std::mutex indexMutex;
   mutable std::array<std::optional<Index>,
-                     static_cast<std::size_t>(Kind::COUNT)>
+                     static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
       indexes;
 };
 }  // namespace World

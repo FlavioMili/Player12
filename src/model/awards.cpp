@@ -269,39 +269,49 @@ std::optional<std::size_t> goldenGlove(
   return best;
 }
 
+namespace
+{
+/** Best unused candidate of the roles for a slot of the Team of the Season. */
+void fillSlot(std::span<const AwardCandidate> candidates,
+              std::uint16_t min_minutes, std::uint8_t slot,
+              std::initializer_list<PlayerRole> roles, std::vector<bool>& used,
+              std::array<std::optional<std::size_t>, TEAM_OF_SEASON_SIZE>& team)
+{
+  std::optional<std::size_t> best;
+  float best_score = 0.0f;
+  for (std::size_t index = 0; index < candidates.size(); ++index)
+  {
+    const AwardCandidate& candidate = candidates[index];
+    if (used[index] || candidate.tally.minutes < min_minutes ||
+        candidate.tally.rated == 0 ||
+        std::ranges::find(roles, candidate.role) == roles.end())
+      continue;
+    const float score = playerScore(candidate.tally, slot == 0);
+    if (!best || better(score, candidate.tally.player_id, best_score,
+                        candidates[*best].tally.player_id))
+    {
+      best = index;
+      best_score = score;
+    }
+  }
+  if (!best.has_value()) return;
+  team[slot] = best;
+  used[*best] = true;
+}
+}  // namespace
+
 std::array<std::optional<std::size_t>, TEAM_OF_SEASON_SIZE> teamOfSeason(
     std::span<const AwardCandidate> candidates, std::uint16_t min_minutes)
 {
   std::array<std::optional<std::size_t>, TEAM_OF_SEASON_SIZE> team{};
   std::vector<bool> used(candidates.size(), false);
-  const auto fill =
-      [&](std::uint8_t slot, std::initializer_list<PlayerRole> roles)
-  {
-    std::optional<std::size_t> best;
-    float best_score = 0.0f;
-    for (std::size_t index = 0; index < candidates.size(); ++index)
-    {
-      const AwardCandidate& candidate = candidates[index];
-      if (used[index] || candidate.tally.minutes < min_minutes ||
-          candidate.tally.rated == 0 ||
-          std::ranges::find(roles, candidate.role) == roles.end())
-        continue;
-      const float score = playerScore(candidate.tally, slot == 0);
-      if (!best || better(score, candidate.tally.player_id, best_score,
-                          candidates[*best].tally.player_id))
-      {
-        best = index;
-        best_score = score;
-      }
-    }
-    if (!best.has_value()) return;
-    team[slot] = best;
-    used[*best] = true;
-  };
   for (const std::uint8_t slot : FILL_ORDER)
-    fill(slot, slotRules()[slot].primary);
+    fillSlot(candidates, min_minutes, slot, slotRules()[slot].primary, used,
+             team);
   for (const std::uint8_t slot : FILL_ORDER)
-    if (!team[slot].has_value()) fill(slot, slotRules()[slot].fallback);
+    if (!team[slot].has_value())
+      fillSlot(candidates, min_minutes, slot, slotRules()[slot].fallback, used,
+               team);
   return team;
 }
 
@@ -391,11 +401,148 @@ float valueMultiplier(std::span<const AwardRecord> honours,
 // AwardSystem
 // ---------------------------------------------------------------------------
 
+namespace
+{
+/** Minutes of the goals each side conceded, in event order. */
+struct ConcededMinutes
+{
+  std::vector<std::uint8_t> home;
+  std::vector<std::uint8_t> away;
+};
+
+ConcededMinutes concededMinutes(const MatchReport& report)
+{
+  using enum MatchEventKind;
+  ConcededMinutes conceded;
+  for (const MatchReportEvent& event : report.events)
+  {
+    const bool counts_for_home = (event.kind == GOAL && event.home) ||
+                                 (event.kind == OWN_GOAL && !event.home);
+    if (event.kind != GOAL && event.kind != OWN_GOAL) continue;
+    (counts_for_home ? conceded.away : conceded.home).push_back(event.minute);
+  }
+  return conceded;
+}
+
+/** Goals and assists of a player, read from the goal events. */
+std::pair<std::uint16_t, std::uint16_t> eventContribution(
+    const MatchReport& report, PlayerID player_id)
+{
+  std::uint16_t goals = 0;
+  std::uint16_t assists = 0;
+  for (const MatchReportEvent& event : report.events)
+  {
+    if (event.kind != MatchEventKind::GOAL) continue;
+    if (event.player == player_id) ++goals;
+    if (event.assist == player_id) ++assists;
+  }
+  return {goals, assists};
+}
+
+bool keptCleanSheet(const MatchReport& report, const PlayerMatchLine& line,
+                    const ConcededMinutes& conceded_minutes)
+{
+  if (!line.started || line.minutes < Awards::CLEAN_SHEET_MINUTES) return false;
+  const bool home = line.team_id == report.home_team_id;
+  const int conceded = home ? report.away_goals : report.home_goals;
+  const auto& minutes = home ? conceded_minutes.home : conceded_minutes.away;
+  return conceded == 0 ||
+         (static_cast<int>(minutes.size()) == conceded &&
+          std::ranges::all_of(minutes, [&](std::uint8_t minute)
+                              { return minute > line.minutes; }));
+}
+
+void addLine(AwardPlayerTally& tally, LeagueID league_id,
+             const PlayerMatchLine& line, std::uint16_t goals,
+             std::uint16_t assists, bool clean_sheet)
+{
+  tally.league_id = league_id;
+  tally.player_id = line.player_id;
+  tally.team_id = line.team_id;
+  ++tally.appearances;
+  tally.minutes = static_cast<std::uint16_t>(tally.minutes + line.minutes);
+  tally.goals = static_cast<std::uint16_t>(tally.goals + goals);
+  tally.assists = static_cast<std::uint16_t>(tally.assists + assists);
+  if (clean_sheet) ++tally.clean_sheets;
+  if (line.rating > 0.0f)
+  {
+    tally.rating_total += line.rating;
+    ++tally.rated;
+  }
+}
+
+/** Keeps the best goal of the month of a league. */
+void offerGoal(std::map<LeagueID, GoalCandidate>& month_goals,
+               LeagueID league_id, const GoalCandidate& candidate)
+{
+  const auto found = month_goals.find(league_id);
+  if (found == month_goals.end())
+  {
+    month_goals.try_emplace(league_id, candidate);
+    return;
+  }
+  const GoalCandidate& holder = found->second;
+  const bool wins =
+      candidate.score > holder.score ||
+      (candidate.score == holder.score &&
+       (candidate.date < holder.date ||
+        (candidate.date == holder.date && candidate.scorer < holder.scorer)));
+  if (wins) found->second = candidate;
+}
+
+/** Goal of the Month candidates, replaying the score in minute order. */
+void considerGoals(const GameData& gamedata, const MatchReport& report,
+                   LeagueID league_id,
+                   std::map<LeagueID, GoalCandidate>& month_goals)
+{
+  using enum MatchEventKind;
+  const int home_goals = report.home_goals;
+  const int away_goals = report.away_goals;
+  std::vector<const MatchReportEvent*> goals;
+  for (const MatchReportEvent& event : report.events)
+    if (event.kind == GOAL || event.kind == OWN_GOAL) goals.push_back(&event);
+  std::ranges::stable_sort(
+      goals, {}, [](const MatchReportEvent* event) { return event->minute; });
+  const auto reputation = [&](TeamID team_id)
+  {
+    const auto team = gamedata.getTeam(team_id);
+    return team ? static_cast<int>(team->get().getReputation()) : 50;
+  };
+  int home_score = 0;
+  int away_score = 0;
+  for (const MatchReportEvent* event : goals)
+  {
+    const bool for_home = (event->kind == GOAL) == event->home;
+    const int own_before = for_home ? home_score : away_score;
+    const int other_before = for_home ? away_score : home_score;
+    (for_home ? home_score : away_score)++;
+    if (event->kind != GOAL || event->player == 0) continue;
+    const int own_final = for_home ? home_goals : away_goals;
+    const int other_final = for_home ? away_goals : home_goals;
+    const TeamID team_id = for_home ? report.home_team_id : report.away_team_id;
+    const TeamID opponent_id =
+        for_home ? report.away_team_id : report.home_team_id;
+    // The game-winning goal: the (conceded + 1)-th goal of the winner.
+    const bool decisive = own_final > other_final && own_before == other_final;
+    const GoalCandidate candidate{
+        league_id,
+        report.date,
+        event->player,
+        team_id,
+        opponent_id,
+        event->minute,
+        Awards::goalScore(event->minute, own_before, other_before, decisive,
+                          reputation(opponent_id) - reputation(team_id),
+                          event->assist != 0)};
+    offerGoal(month_goals, league_id, candidate);
+  }
+}
+}  // namespace
+
 void AwardSystem::onMatchPlayed(const GameData& gamedata,
                                 const MatchReport& report, float home_expected,
                                 float away_expected)
 {
-  using enum MatchEventKind;
   if (report.match_type != MatchType::LEAGUE) return;
   LeagueID league_id = report.competition_id;
   if (league_id == 0)
@@ -411,61 +558,19 @@ void AwardSystem::onMatchPlayed(const GameData& gamedata,
   const bool from_events = line_goals == 0;
 
   // Opponent goals by minute, for clean sheets of starters who came off.
-  std::vector<std::uint8_t> conceded_home;
-  std::vector<std::uint8_t> conceded_away;
-  for (const MatchReportEvent& event : report.events)
-  {
-    const bool counts_for_home = (event.kind == GOAL && event.home) ||
-                                 (event.kind == OWN_GOAL && !event.home);
-    if (event.kind != GOAL && event.kind != OWN_GOAL) continue;
-    (counts_for_home ? conceded_away : conceded_home).push_back(event.minute);
-  }
+  const ConcededMinutes conceded = concededMinutes(report);
 
   for (const PlayerMatchLine& line : report.players)
   {
     if (line.minutes == 0) continue;
-    const bool home = line.team_id == report.home_team_id;
     const auto key = std::pair(league_id, line.player_id);
     std::uint16_t goals = line.goals;
     std::uint16_t assists = line.assists;
     if (from_events)
-    {
-      goals = 0;
-      assists = 0;
-      for (const MatchReportEvent& event : report.events)
-      {
-        if (event.kind != GOAL) continue;
-        if (event.player == line.player_id) ++goals;
-        if (event.assist == line.player_id) ++assists;
-      }
-    }
-    bool clean_sheet = false;
-    if (line.started && line.minutes >= Awards::CLEAN_SHEET_MINUTES)
-    {
-      const int conceded = home ? away_goals : home_goals;
-      const auto& minutes = home ? conceded_home : conceded_away;
-      clean_sheet = conceded == 0 ||
-                    (static_cast<int>(minutes.size()) == conceded &&
-                     std::ranges::all_of(minutes, [&](std::uint8_t minute)
-                                         { return minute > line.minutes; }));
-    }
+      std::tie(goals, assists) = eventContribution(report, line.player_id);
+    const bool clean_sheet = keptCleanSheet(report, line, conceded);
     for (auto* tallies : {&month_players, &season_players})
-    {
-      AwardPlayerTally& tally = (*tallies)[key];
-      tally.league_id = league_id;
-      tally.player_id = line.player_id;
-      tally.team_id = line.team_id;
-      ++tally.appearances;
-      tally.minutes = static_cast<std::uint16_t>(tally.minutes + line.minutes);
-      tally.goals = static_cast<std::uint16_t>(tally.goals + goals);
-      tally.assists = static_cast<std::uint16_t>(tally.assists + assists);
-      if (clean_sheet) ++tally.clean_sheets;
-      if (line.rating > 0.0f)
-      {
-        tally.rating_total += line.rating;
-        ++tally.rated;
-      }
-    }
+      addLine((*tallies)[key], league_id, line, goals, assists, clean_sheet);
   }
 
   const auto addClub = [&](TeamID team_id, int own, int other, float expected)
@@ -486,57 +591,7 @@ void AwardSystem::onMatchPlayed(const GameData& gamedata,
   addClub(report.home_team_id, home_goals, away_goals, home_expected);
   addClub(report.away_team_id, away_goals, home_goals, away_expected);
 
-  // Goal of the Month candidates, replaying the score in minute order.
-  std::vector<const MatchReportEvent*> goals;
-  for (const MatchReportEvent& event : report.events)
-    if (event.kind == GOAL || event.kind == OWN_GOAL) goals.push_back(&event);
-  std::ranges::stable_sort(
-      goals, {}, [](const MatchReportEvent* event) { return event->minute; });
-  const auto reputation = [&](TeamID team_id)
-  {
-    const auto team = gamedata.getTeam(team_id);
-    return team ? static_cast<int>(team->get().getReputation()) : 50;
-  };
-  int home_score = 0;
-  int away_score = 0;
-  for (const MatchReportEvent* event : goals)
-  {
-    const bool for_home = (event->kind == MatchEventKind::GOAL) == event->home;
-    const int own_before = for_home ? home_score : away_score;
-    const int other_before = for_home ? away_score : home_score;
-    (for_home ? home_score : away_score)++;
-    if (event->kind != MatchEventKind::GOAL || event->player == 0) continue;
-    const int own_final = for_home ? home_goals : away_goals;
-    const int other_final = for_home ? away_goals : home_goals;
-    const TeamID team_id = for_home ? report.home_team_id : report.away_team_id;
-    const TeamID opponent_id =
-        for_home ? report.away_team_id : report.home_team_id;
-    // The game-winning goal: the (conceded + 1)-th goal of the winner.
-    const bool decisive = own_final > other_final && own_before == other_final;
-    GoalCandidate candidate{
-        league_id,
-        report.date,
-        event->player,
-        team_id,
-        opponent_id,
-        event->minute,
-        Awards::goalScore(event->minute, own_before, other_before, decisive,
-                          reputation(opponent_id) - reputation(team_id),
-                          event->assist != 0)};
-    const auto found = month_goals.find(league_id);
-    if (found == month_goals.end())
-    {
-      month_goals.try_emplace(league_id, candidate);
-      continue;
-    }
-    const GoalCandidate& holder = found->second;
-    const bool wins =
-        candidate.score > holder.score ||
-        (candidate.score == holder.score &&
-         (candidate.date < holder.date ||
-          (candidate.date == holder.date && candidate.scorer < holder.scorer)));
-    if (wins) found->second = candidate;
-  }
+  considerGoals(gamedata, report, league_id, month_goals);
 }
 
 std::vector<AwardCandidate> AwardSystem::candidates(
@@ -727,6 +782,134 @@ std::vector<AwardRecord> AwardSystem::awardSeason(const GameData& gamedata,
   return given;
 }
 
+namespace
+{
+/** Winners' morale, the board and the best manager's club. */
+void applyAwardEffects(GameData& gamedata,
+                       const std::vector<AwardRecord>& given,
+                       TeamID managed_team_id, BoardState& board)
+{
+  auto& players = gamedata.getPlayers();
+  for (const AwardRecord& record : given)
+  {
+    if (record.player_id != 0)
+    {
+      const auto found = players.find(record.player_id);
+      if (found == players.end()) continue;
+      float lift = SEASON_MORALE;
+      if (record.month != 0) lift = MONTH_MORALE;
+      if (record.type == AwardType::TeamOfSeason) lift = TEAM_OF_SEASON_MORALE;
+      PlayerDynamics& dynamics = found->second.mutableDynamics();
+      dynamics.morale = std::min(100.0f, dynamics.morale + lift);
+      continue;
+    }
+    if (record.team_id == managed_team_id && board.team_id == managed_team_id)
+      board.confidence = std::min(
+          100.0f, board.confidence + (record.month != 0 ? MONTH_CONFIDENCE
+                                                        : SEASON_CONFIDENCE));
+    if (record.type != AwardType::ManagerOfSeason) continue;
+    if (auto team = gamedata.getTeam(record.team_id))
+    {
+      ClubProfile profile = team->get().getProfile();
+      profile.reputation =
+          static_cast<std::uint8_t>(std::min(100, profile.reputation + 1));
+      team->get().setProfile(profile);
+    }
+  }
+}
+
+/** What the inbox news of the managed club's league needs. */
+struct AwardNews
+{
+  const GameData& gamedata;
+  const std::vector<AwardRecord>& given;
+  GameDateValue date;
+  GameDateValue previous;
+  std::uint16_t season_year;
+  TeamID managed_team_id;
+  LeagueID league_id;
+  std::string league_name;
+};
+
+template <typename Format>
+std::string awardLine(const std::vector<const AwardRecord*>& mine,
+                      AwardType type, Format format)
+{
+  const AwardRecord* record = findType(mine, type);
+  return record ? format(*record) : std::string(NOT_AWARDED);
+}
+
+void fillMonthNews(InboxMessage& message, const AwardNews& news,
+                   const std::vector<const AwardRecord*>& mine)
+{
+  const auto player = [&](const AwardRecord& r)
+  { return playerLine(r, news.gamedata); };
+  message.title_key = "INBOX_AWARDS_MONTH_TITLE";
+  message.body_key = "INBOX_AWARDS_MONTH_BODY";
+  message.args = {
+      news.league_name,
+      std::string("@") + MONTH_KEYS[news.previous.month - 1U],
+      std::to_string(news.previous.year),
+      awardLine(mine, AwardType::PlayerOfMonth, player),
+      awardLine(mine, AwardType::YoungPlayerOfMonth, player),
+      awardLine(mine, AwardType::ManagerOfMonth, managerLine),
+      awardLine(mine, AwardType::GoalOfMonth, [&news](const AwardRecord& r)
+                { return goalLine(r, news.gamedata); })};
+}
+
+void fillSeasonNews(InboxMessage& message, const AwardNews& news,
+                    const std::vector<const AwardRecord*>& mine)
+{
+  const auto player = [&](const AwardRecord& r)
+  { return playerLine(r, news.gamedata); };
+  const auto count = [&](const AwardRecord& r)
+  { return countLine(r, news.gamedata); };
+  std::string team;
+  for (const AwardRecord* record : mine)
+  {
+    if (record->type != AwardType::TeamOfSeason) continue;
+    if (!team.empty()) team += ", ";
+    team += record->name;
+  }
+  message.title_key = "INBOX_AWARDS_SEASON_TITLE";
+  message.body_key = "INBOX_AWARDS_SEASON_BODY";
+  message.args = {
+      news.league_name,
+      std::format("{}/{:02}", news.season_year, (news.season_year + 1) % 100),
+      awardLine(mine, AwardType::PlayerOfSeason, player),
+      awardLine(mine, AwardType::YoungPlayerOfSeason, player),
+      awardLine(mine, AwardType::GoldenBoot, count),
+      awardLine(mine, AwardType::GoldenGlove, count),
+      awardLine(mine, AwardType::ManagerOfSeason, managerLine),
+      team.empty() ? std::string(NOT_AWARDED) : team};
+}
+
+/** News of the honours [from, to), unread when the managed club won one. */
+void postAwardNews(const AwardNews& news, std::size_t from, std::size_t to,
+                   bool season, Inbox& inbox)
+{
+  std::vector<const AwardRecord*> mine;
+  bool won = false;
+  for (std::size_t index = from; index < to; ++index)
+  {
+    if (news.given[index].league_id != news.league_id) continue;
+    mine.push_back(&news.given[index]);
+    won = won || news.given[index].team_id == news.managed_team_id;
+  }
+  if (mine.empty()) return;
+  InboxMessage message;
+  message.date = news.date;
+  message.category = InboxCategory::General;
+  message.read = !won;
+  message.team_id = news.managed_team_id;
+  if (season)
+    fillSeasonNews(message, news, mine);
+  else
+    fillMonthNews(message, news, mine);
+  inbox.add(std::move(message));
+}
+}  // namespace
+
 std::vector<AwardRecord> AwardSystem::onMonthStart(GameData& gamedata,
                                                    const GameDateValue& date,
                                                    TeamID managed_team_id,
@@ -746,34 +929,7 @@ std::vector<AwardRecord> AwardSystem::onMonthStart(GameData& gamedata,
   }
   if (given.empty()) return given;
 
-  // Effects: winners' morale, the board, the best manager's club.
-  auto& players = gamedata.getPlayers();
-  for (const AwardRecord& record : given)
-  {
-    if (record.player_id != 0)
-    {
-      const auto found = players.find(record.player_id);
-      if (found == players.end()) continue;
-      float lift = SEASON_MORALE;
-      if (record.month != 0) lift = MONTH_MORALE;
-      if (record.type == AwardType::TeamOfSeason) lift = TEAM_OF_SEASON_MORALE;
-      PlayerDynamics& dynamics = found->second.mutableDynamics();
-      dynamics.morale = std::min(100.0f, dynamics.morale + lift);
-      continue;
-    }
-    if (record.team_id == managed_team_id && board.team_id == managed_team_id)
-      board.confidence = std::min(
-          100.0f, board.confidence + (record.month != 0 ? MONTH_CONFIDENCE
-                                                        : SEASON_CONFIDENCE));
-    if (record.type == AwardType::ManagerOfSeason)
-      if (auto team = gamedata.getTeam(record.team_id))
-      {
-        ClubProfile profile = team->get().getProfile();
-        profile.reputation =
-            static_cast<std::uint8_t>(std::min(100, profile.reputation + 1));
-        team->get().setProfile(profile);
-      }
-  }
+  applyAwardEffects(gamedata, given, managed_team_id, board);
 
   // News for the managed club's league only; unread when the club won.
   const auto managed = gamedata.getTeam(managed_team_id);
@@ -782,69 +938,11 @@ std::vector<AwardRecord> AwardSystem::onMonthStart(GameData& gamedata,
   const auto league = gamedata.getLeague(managed_league);
   const std::string league_name =
       league ? Competitions::leagueNameArg(league->get()) : std::string();
-  const auto post = [&](std::size_t from, std::size_t to, bool season)
-  {
-    std::vector<const AwardRecord*> mine;
-    bool won = false;
-    for (std::size_t index = from; index < to; ++index)
-    {
-      if (given[index].league_id != managed_league) continue;
-      mine.push_back(&given[index]);
-      won = won || given[index].team_id == managed_team_id;
-    }
-    if (mine.empty()) return;
-    const auto line = [&](AwardType type, auto format) -> std::string
-    {
-      const AwardRecord* record = findType(mine, type);
-      return record ? format(*record) : std::string(NOT_AWARDED);
-    };
-    const auto player = [&](const AwardRecord& r)
-    { return playerLine(r, gamedata); };
-    const auto count = [&](const AwardRecord& r)
-    { return countLine(r, gamedata); };
-    InboxMessage message;
-    message.date = date;
-    message.category = InboxCategory::General;
-    message.read = !won;
-    message.team_id = managed_team_id;
-    if (!season)
-    {
-      message.title_key = "INBOX_AWARDS_MONTH_TITLE";
-      message.body_key = "INBOX_AWARDS_MONTH_BODY";
-      message.args = {league_name,
-                      std::string("@") + MONTH_KEYS[previous.month - 1U],
-                      std::to_string(previous.year),
-                      line(AwardType::PlayerOfMonth, player),
-                      line(AwardType::YoungPlayerOfMonth, player),
-                      line(AwardType::ManagerOfMonth, managerLine),
-                      line(AwardType::GoalOfMonth, [&](const AwardRecord& r)
-                           { return goalLine(r, gamedata); })};
-    }
-    else
-    {
-      std::string team;
-      for (const AwardRecord* record : mine)
-      {
-        if (record->type != AwardType::TeamOfSeason) continue;
-        if (!team.empty()) team += ", ";
-        team += record->name;
-      }
-      message.title_key = "INBOX_AWARDS_SEASON_TITLE";
-      message.body_key = "INBOX_AWARDS_SEASON_BODY";
-      message.args = {
-          league_name,
-          std::format("{}/{:02}", season_year, (season_year + 1) % 100),
-          line(AwardType::PlayerOfSeason, player),
-          line(AwardType::YoungPlayerOfSeason, player),
-          line(AwardType::GoldenBoot, count),
-          line(AwardType::GoldenGlove, count),
-          line(AwardType::ManagerOfSeason, managerLine),
-          team.empty() ? std::string(NOT_AWARDED) : team};
-    }
-    inbox.add(std::move(message));
-  };
-  post(0, monthly_count, false);
-  post(monthly_count, given.size(), true);
+  const AwardNews news{gamedata,       given,       date,
+                       previous,       season_year, managed_team_id,
+                       managed_league, league_name};
+  postAwardNews(news, 0, monthly_count, false, inbox);
+  postAwardNews(news, monthly_count, given.size(), true, inbox);
   return given;
 }
 
@@ -985,6 +1083,37 @@ void AwardSystem::load(const std::shared_ptr<DatabaseConnection>& db_conn)
           });
 }
 
+namespace
+{
+void bindPlayerTally(sqlite3_stmt* row, int scope,
+                     const AwardPlayerTally& tally)
+{
+  sqlite3_bind_int(row, 1, scope);
+  sqlite3_bind_int(row, 2, static_cast<int>(tally.league_id));
+  sqlite3_bind_int64(row, 3, tally.player_id);
+  sqlite3_bind_int(row, 4, tally.team_id);
+  sqlite3_bind_int(row, 5, tally.appearances);
+  sqlite3_bind_int(row, 6, tally.minutes);
+  sqlite3_bind_int(row, 7, tally.goals);
+  sqlite3_bind_int(row, 8, tally.assists);
+  sqlite3_bind_int(row, 9, tally.clean_sheets);
+  sqlite3_bind_double(row, 10, static_cast<double>(tally.rating_total));
+  sqlite3_bind_int(row, 11, tally.rated);
+}
+
+void bindClubTally(sqlite3_stmt* row, int scope, const AwardClubTally& club)
+{
+  sqlite3_bind_int(row, 1, scope);
+  sqlite3_bind_int(row, 2, club.team_id);
+  sqlite3_bind_int(row, 3, static_cast<int>(club.league_id));
+  sqlite3_bind_int(row, 4, club.matches);
+  sqlite3_bind_double(row, 5, static_cast<double>(club.points));
+  sqlite3_bind_double(row, 6, static_cast<double>(club.expected_points));
+  sqlite3_bind_int(row, 7, club.goals_for);
+  sqlite3_bind_int(row, 8, club.goals_against);
+}
+}  // namespace
+
 void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
 {
   using namespace SqliteRows;
@@ -1022,23 +1151,8 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               "INSERT INTO AwardTallies (scope, league_id, player_id, team_id, "
               "appearances, minutes, goals, assists, clean_sheets, "
               "rating_total, rated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-              tallies,
-              [scope](sqlite3_stmt* row, const auto& entry)
-              {
-                const AwardPlayerTally& tally = entry.second;
-                sqlite3_bind_int(row, 1, scope);
-                sqlite3_bind_int(row, 2, static_cast<int>(tally.league_id));
-                sqlite3_bind_int64(row, 3, tally.player_id);
-                sqlite3_bind_int(row, 4, tally.team_id);
-                sqlite3_bind_int(row, 5, tally.appearances);
-                sqlite3_bind_int(row, 6, tally.minutes);
-                sqlite3_bind_int(row, 7, tally.goals);
-                sqlite3_bind_int(row, 8, tally.assists);
-                sqlite3_bind_int(row, 9, tally.clean_sheets);
-                sqlite3_bind_double(row, 10,
-                                    static_cast<double>(tally.rating_total));
-                sqlite3_bind_int(row, 11, tally.rated);
-              });
+              tallies, [scope](sqlite3_stmt* row, const auto& entry)
+              { bindPlayerTally(row, scope, entry.second); });
   };
   savePlayers(month_players, 0);
   savePlayers(season_players, 1);
@@ -1048,20 +1162,8 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               "INSERT INTO AwardClubTallies (scope, team_id, league_id, "
               "matches, points, expected_points, goals_for, goals_against) "
               "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
-              tallies,
-              [scope](sqlite3_stmt* row, const auto& entry)
-              {
-                const AwardClubTally& club = entry.second;
-                sqlite3_bind_int(row, 1, scope);
-                sqlite3_bind_int(row, 2, club.team_id);
-                sqlite3_bind_int(row, 3, static_cast<int>(club.league_id));
-                sqlite3_bind_int(row, 4, club.matches);
-                sqlite3_bind_double(row, 5, static_cast<double>(club.points));
-                sqlite3_bind_double(row, 6,
-                                    static_cast<double>(club.expected_points));
-                sqlite3_bind_int(row, 7, club.goals_for);
-                sqlite3_bind_int(row, 8, club.goals_against);
-              });
+              tallies, [scope](sqlite3_stmt* row, const auto& entry)
+              { bindClubTally(row, scope, entry.second); });
   };
   saveClubs(month_clubs, 0);
   saveClubs(season_clubs, 1);

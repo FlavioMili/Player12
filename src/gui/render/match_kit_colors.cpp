@@ -186,6 +186,19 @@ KitColors homeStrip(TeamID team, const ClubIdentity* identity,
   if (colours) return clubKit(*colours);
   return HOME_KITS[cosmeticHash(team) % HOME_KITS.size()];
 }
+
+/** Puts the first generic change strip that reads against home on away. */
+void useChangeKit(KitColors& away, const KitColors& home)
+{
+  for (const KitColors& change : CHANGE_KITS)
+  {
+    if (contrastsWithAll(change.shirt, {home.shirt}))
+    {
+      away = change;
+      return;
+    }
+  }
+}
 }  // namespace
 
 const ClubIdentity* findClubIdentity(TeamID team)
@@ -285,9 +298,9 @@ MatchKits chooseMatchKits(TeamID homeTeam, TeamID awayTeam)
   kits.home = homeStrip(homeTeam, homeIdentity, homeColours);
   kits.away = homeStrip(awayTeam, awayIdentity, awayColours);
 
-  const bool clash = homeTeam == awayTeam ||
-                     !contrastsWithAll(kits.away.shirt, {kits.home.shirt});
-  if (clash)
+  if (const bool clash = homeTeam == awayTeam ||
+                         !contrastsWithAll(kits.away.shirt, {kits.home.shirt});
+      clash)
   {
     const auto useIfContrasts = [&](const KitPalette& palette)
     {
@@ -313,14 +326,7 @@ MatchKits chooseMatchKits(TeamID homeTeam, TeamID awayTeam)
     }
     if (!usedAway && !usedThird && !usedReverse)
     {
-      for (const KitColors& change : CHANGE_KITS)
-      {
-        if (contrastsWithAll(change.shirt, {kits.home.shirt}))
-        {
-          kits.away = change;
-          break;
-        }
-      }
+      useChangeKit(kits.away, kits.home);
     }
   }
 

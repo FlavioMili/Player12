@@ -126,7 +126,8 @@ void Team::generateStartingXI(const class GameData& gamedata,
   std::vector<PlayerID> available;
   available.reserve(player_ids.size() + academy_ids.size());
   const auto& players = gamedata.getPlayers();
-  const auto addAvailable = [&](const std::vector<PlayerID>& ids)
+  const auto addAvailable =
+      [&players, &available](const std::vector<PlayerID>& ids)
   {
     for (const PlayerID player_id : ids)
     {
@@ -161,7 +162,7 @@ void Team::generateStartingXI(const class GameData& gamedata,
     if (experienced_option) benched.push_back(starter->getId());
   }
   if (benched.empty()) return;
-  std::erase_if(available, [&](PlayerID player_id)
+  std::erase_if(available, [&benched](PlayerID player_id)
                 { return std::ranges::contains(benched, player_id); });
   lineup.generateStartingXI(gamedata, available, stats_config);
   std::vector<const Player*> reserves = lineup.getReserves();

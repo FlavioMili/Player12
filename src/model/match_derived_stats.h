@@ -47,7 +47,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <numbers>
 #include <string_view>
+#include <utility>
 
 #include "model/match_tuning.h"
 
@@ -651,10 +653,17 @@ inline constexpr std::array<DerivedStatInfo, DERIVED_STAT_COUNT> DERIVED_STATS{{
 
 namespace DerivedStats
 {
+/** An attribute's or a stat's place in the arrays they index. */
+template <typename Enum>
+constexpr std::size_t slotOf(Enum value)
+{
+  return static_cast<std::size_t>(std::to_underlying(value));
+}
+
 constexpr DerivedRecipe only(BaseAttribute attribute)
 {
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(attribute)] = 1.0F;
+  recipe.weights[slotOf(attribute)] = 1.0F;
   return recipe;
 }
 
@@ -664,9 +673,8 @@ constexpr DerivedRecipe accelerationRecipe()
   using P = MatchTuning::Player;
   constexpr float total = P::ACCELERATION_PACE + P::ACCELERATION_PHYSICALITY;
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PACE)] =
-      P::ACCELERATION_PACE / total;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PHYSICALITY)] =
+  recipe.weights[slotOf(BaseAttribute::PACE)] = P::ACCELERATION_PACE / total;
+  recipe.weights[slotOf(BaseAttribute::PHYSICALITY)] =
       P::ACCELERATION_PHYSICALITY / total;
   return recipe;
 }
@@ -682,19 +690,20 @@ constexpr DerivedRecipe firstTouchRecipe()
   // Dribbling for close control, Passing standing in for clean technique
   // (there is no Technique stat).
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::DRIBBLING)] = 0.6F;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PASSING)] = 0.4F;
+  recipe.weights[slotOf(BaseAttribute::DRIBBLING)] = 0.6F;
+  recipe.weights[slotOf(BaseAttribute::PASSING)] = 0.4F;
   return recipe;
 }
 
 constexpr DerivedRecipe techniqueRecipe()
 {
+  using enum BaseAttribute;
   // A placeholder until the game carries Technique: the three stats that
   // strike or touch the ball.
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PASSING)] = 0.4F;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::DRIBBLING)] = 0.3F;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::SHOOTING)] = 0.3F;
+  recipe.weights[slotOf(PASSING)] = 0.4F;
+  recipe.weights[slotOf(DRIBBLING)] = 0.3F;
+  recipe.weights[slotOf(SHOOTING)] = 0.3F;
   return recipe;
 }
 
@@ -703,8 +712,8 @@ constexpr DerivedRecipe headingRecipe()
   // A stand-in until the game carries Heading: strikers and centre-backs
   // both head the ball well.
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::SHOOTING)] = 0.5F;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::DEFENDING)] = 0.5F;
+  recipe.weights[slotOf(BaseAttribute::SHOOTING)] = 0.5F;
+  recipe.weights[slotOf(BaseAttribute::DEFENDING)] = 0.5F;
   return recipe;
 }
 
@@ -713,8 +722,8 @@ constexpr DerivedRecipe jumpingReachRecipe()
   // His height plus his jump. The jump is a stand-in blend of Pace (spring)
   // and Physicality until the game carries a jumping stat.
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PACE)] = 0.5F;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PHYSICALITY)] = 0.5F;
+  recipe.weights[slotOf(BaseAttribute::PACE)] = 0.5F;
+  recipe.weights[slotOf(BaseAttribute::PHYSICALITY)] = 0.5F;
   recipe.heightPartLow = MatchTuning::Aerial::JUMP_LOW_METRES;
   recipe.heightPartHigh = MatchTuning::Aerial::JUMP_HIGH_METRES;
   return recipe;
@@ -741,7 +750,7 @@ constexpr DerivedRecipe balanceRecipe()
   {
     recipe.weights[index] = 0.5F * agility.weights[index];
   }
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::PHYSICALITY)] += 0.5F;
+  recipe.weights[slotOf(BaseAttribute::PHYSICALITY)] += 0.5F;
   return recipe;
 }
 
@@ -757,7 +766,7 @@ constexpr DerivedRecipe blend(std::initializer_list<Part> parts, float spread)
   DerivedRecipe recipe;
   for (const Part& part : parts)
   {
-    recipe.weights[static_cast<std::size_t>(part.attribute)] = part.weight;
+    recipe.weights[slotOf(part.attribute)] = part.weight;
   }
   recipe.spread = spread;
   return recipe;
@@ -787,9 +796,8 @@ constexpr DerivedRecipe burstRecipe()
   // D' grows with the speed reserve above critical speed, so half Stamina,
   // half Acceleration (fatigue plan 4.1).
   DerivedRecipe recipe;
-  recipe.weights[static_cast<std::size_t>(BaseAttribute::STAMINA)] = 0.5F;
-  recipe.futureWeights[static_cast<std::size_t>(DerivedStat::ACCELERATION)] =
-      0.5F;
+  recipe.weights[slotOf(BaseAttribute::STAMINA)] = 0.5F;
+  recipe.futureWeights[slotOf(DerivedStat::ACCELERATION)] = 0.5F;
   return recipe;
 }
 }  // namespace DerivedStats
@@ -903,7 +911,7 @@ inline constexpr DerivedRecipes DEFAULT_DERIVED_RECIPES{{
 
 inline const DerivedStatInfo& derivedStatInfo(DerivedStat stat)
 {
-  return DERIVED_STATS[static_cast<std::size_t>(stat)];
+  return DERIVED_STATS[DerivedStats::slotOf(stat)];
 }
 
 /** One player's own deviation in a stat, in standard deviations: keyed on
@@ -934,7 +942,7 @@ inline float playerStatDeviation(std::uint32_t playerId,
     sum += static_cast<float>(mixed >> 40) / 16777216.0F;  // [0, 1)
   }
   // Four uniforms: mean 2, variance 1/3.
-  return (sum - 2.0F) * 1.7320508F;
+  return (sum - 2.0F) * std::numbers::sqrt3_v<float>;
 }
 
 inline std::string_view derivedLayerName(DerivedLayer layer)

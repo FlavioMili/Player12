@@ -1096,7 +1096,7 @@ void YouthAcademy::onSeasonStart(const GameDateValue& date,
     youth.goals = 0;
     youth.rating_total = 0.0f;
     if (youth.status != YouthStatus::Squad) continue;
-    Player& player = gamedata->getPlayers().at(player_id);
+    const Player& player = gamedata->getPlayers().at(player_id);
     if (player.getAge() > YouthModel::U18_MAX_AGE &&
         youth.team_id == managed_team_id)
     {
@@ -1559,14 +1559,15 @@ void YouthAcademy::processComputerAcademyPlayer(TeamID team_id,
                                                 std::size_t& reserve_size,
                                                 std::vector<PlayerID>& leaving)
 {
+  using enum YouthContract;
   Player& player = gamedata->getPlayers().at(player_id);
   const bool over_age = player.getAge() > YouthModel::U18_MAX_AGE;
   const float margin = over_age ? READY_MARGIN : EARLY_READY_MARGIN;
   YouthRecord& youth = records.at(player_id);
   if (overall >= level - margin && seniors < FIRST_TEAM_LIMIT)
   {
-    if (youth.contract != YouthContract::Professional)
-      applyContract(player, youth, YouthContract::Professional);
+    if (youth.contract != Professional)
+      applyContract(player, youth, Professional);
     records.erase(player_id);
     gamedata->setAcademyMember(player.getId(), false);
     ++seniors;
@@ -1575,13 +1576,13 @@ void YouthAcademy::processComputerAcademyPlayer(TeamID team_id,
   if (over_age)
   {
     const YouthEstimate judged = estimate(team_id, player_id);
-    const float expected =
-        0.5f * (judged.potential_low + judged.potential_high);
-    if (reserve_size < YouthModel::U21_SQUAD_LIMIT &&
+    if (const float expected =
+            0.5f * (judged.potential_low + judged.potential_high);
+        reserve_size < YouthModel::U21_SQUAD_LIMIT &&
         expected >= level - KEEP_MARGIN)
     {
-      if (youth.contract != YouthContract::Professional)
-        applyContract(player, youth, YouthContract::Professional);
+      if (youth.contract != Professional)
+        applyContract(player, youth, Professional);
       enterReserves(player, youth);
       ++reserve_size;
     }
@@ -1589,9 +1590,8 @@ void YouthAcademy::processComputerAcademyPlayer(TeamID team_id,
       leaving.push_back(player_id);
     return;
   }
-  if (youth.contract == YouthContract::Scholarship &&
-      deservesProfessional(team_id, player))
-    applyContract(player, youth, YouthContract::Professional);
+  if (youth.contract == Scholarship && deservesProfessional(team_id, player))
+    applyContract(player, youth, Professional);
 }
 
 YouthActionResult YouthAcademy::offerProfessional(TeamID team_id,
@@ -1845,7 +1845,7 @@ void YouthAcademy::fillComputerReserves(TeamID team_id)
   }
   for (const PlayerID player_id : moving)
   {
-    Player& player = gamedata->getPlayers().at(player_id);
+    const Player& player = gamedata->getPlayers().at(player_id);
     YouthRecord& youth = records[player_id];
     if (youth.team_id != team_id || youth.player_id != player_id)
     {
@@ -2102,7 +2102,7 @@ void YouthAcademy::processIntakeTeam(const GameDateValue& date, TeamID team_id,
                                      NameRegistry& names, Inbox& inbox,
                                      std::unordered_map<TeamID, int>& u18_sizes)
 {
-  Team& team = gamedata->getTeam(team_id)->get();
+  const Team& team = gamedata->getTeam(team_id)->get();
   clubState(team_id);
   const IntakeInputs inputs = intakeInputs(team_id);
   const IntakeClass intake =

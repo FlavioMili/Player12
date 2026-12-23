@@ -30,19 +30,19 @@ struct PitchPoint final
 
   float x = 0.0F;
   float y = 0.0F;
+
+  /** The step from `from` to `to`, in metres. */
+  friend constexpr Vector2F operator-(PitchPoint to, PitchPoint from)
+  {
+    return Vector2F{.x = to.x - from.x, .y = to.y - from.y};
+  }
+
+  /** `from` moved by `step` (metres). */
+  friend constexpr PitchPoint operator+(PitchPoint from, Vector2F step)
+  {
+    return PitchPoint{from.x + step.x, from.y + step.y};
+  }
 };
-
-/** The step from `from` to `to`, in metres. */
-constexpr Vector2F operator-(PitchPoint to, PitchPoint from)
-{
-  return Vector2F{.x = to.x - from.x, .y = to.y - from.y};
-}
-
-/** `from` moved by `step` (metres). */
-constexpr PitchPoint operator+(PitchPoint from, Vector2F step)
-{
-  return PitchPoint{from.x + step.x, from.y + step.y};
-}
 
 /** The point as a metric vector from the top left corner, for geometry
  * worked in Vector2F (the same numbers: both are metres). */

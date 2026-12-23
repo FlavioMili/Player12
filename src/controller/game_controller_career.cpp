@@ -23,6 +23,28 @@ namespace
 constexpr int U18_CANDIDATE_AGE = 17;
 constexpr size_t CALL_UP_FIXTURES = 5;
 constexpr int ANNOUNCE_DAYS = 7;
+
+/** The first international window whose announcement is still to come. */
+template <typename View>
+void fillNextWindow(View& view, const GameDateValue& today)
+{
+  const std::uint16_t season = SeasonCalendar::seasonStartYear(today);
+  for (const std::uint16_t year :
+       {season, static_cast<std::uint16_t>(season + 1)})
+  {
+    for (const SeasonCalendar::InternationalWindow& window :
+         SeasonCalendar::internationalWindows(year))
+    {
+      const GameDateValue announce =
+          SeasonCalendar::addDays(window.start, -ANNOUNCE_DAYS);
+      if (announce < today) continue;
+      view.next_announcement = announce;
+      view.start = window.start;
+      view.until = window.end;
+      return;
+    }
+  }
+}
 }  // namespace
 
 // ========== U21 squad ==========
@@ -258,24 +280,7 @@ GameController::CallUpView GameController::getCallUpView() const
   }
   else
   {
-    // The next window's squad is announced a week before it starts.
-    const std::uint16_t season = SeasonCalendar::seasonStartYear(today);
-    for (const std::uint16_t year :
-         {season, static_cast<std::uint16_t>(season + 1)})
-    {
-      for (const SeasonCalendar::InternationalWindow& window :
-           SeasonCalendar::internationalWindows(year))
-      {
-        const GameDateValue announce =
-            SeasonCalendar::addDays(window.start, -ANNOUNCE_DAYS);
-        if (announce < today) continue;
-        view.next_announcement = announce;
-        view.start = window.start;
-        view.until = window.end;
-        break;
-      }
-      if (!(view.next_announcement == GameDateValue())) break;
-    }
+    fillNextWindow(view, today);
   }
   const StatsConfig& config = gamedata->getStatsConfig();
   std::vector<std::pair<double, CallUpCandidate>> ranked;

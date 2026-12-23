@@ -545,12 +545,12 @@ CoachingLicence startingLicence(ManagerBackground background)
 
 CoachingLicence requiredLicence(std::uint8_t club_reputation, std::uint8_t tier)
 {
+  using enum CoachingLicence;
   // Elite top-flight clubs need the highest licence, the rest of the top
   // flight the one below; lower divisions ask less. [S] (research 1.1)
-  if (tier <= 1)
-    return club_reputation >= 75 ? CoachingLicence::Pro : CoachingLicence::A;
-  if (tier == 2) return CoachingLicence::B;
-  return CoachingLicence::C;
+  if (tier <= 1) return club_reputation >= 75 ? Pro : A;
+  if (tier == 2) return B;
+  return C;
 }
 
 float applicationChance(float manager_reputation, CoachingLicence licence,
@@ -1666,6 +1666,30 @@ void ManagerCareer::weeklyAiReviews(const GameDateValue& date,
   }
 }
 
+namespace
+{
+/**
+ * The computer manager with the least confidence among the other clubs no
+ * bigger than @p ceiling; null when there is none.
+ */
+AiManager* leastTrusted(std::vector<AiManager>& managers,
+                        TeamID managed_team_id, float ceiling,
+                        const auto& clubReputation)
+{
+  AiManager* weakest = nullptr;
+  for (AiManager& manager : managers)
+  {
+    if (manager.team_id == FREE_AGENTS_TEAM_ID ||
+        manager.team_id == managed_team_id ||
+        static_cast<float>(clubReputation(manager.team_id)) > ceiling)
+      continue;
+    if (!weakest || manager.confidence < weakest->confidence)
+      weakest = &manager;
+  }
+  return weakest;
+}
+}  // namespace
+
 void ManagerCareer::weeklyManagerReview(const GameDateValue& date,
                                         TeamID managed_team_id, Inbox& inbox,
                                         CareerDayEvents& events)
@@ -1711,17 +1735,9 @@ void ManagerCareer::weeklyManagerReview(const GameDateValue& date,
       uniform(*gamedata, today, 0x4445'5350ULL) < chance)
   {
     // Long out of work: a struggling club further down makes a change.
-    AiManager* weakest = nullptr;
-    for (AiManager& manager : managers)
-    {
-      if (manager.team_id == FREE_AGENTS_TEAM_ID ||
-          manager.team_id == managed_team_id ||
-          static_cast<float>(clubReputation(manager.team_id)) >
-              std::max(profile.reputation + 5.0f, 50.0f))
-        continue;
-      if (!weakest || manager.confidence < weakest->confidence)
-        weakest = &manager;
-    }
+    AiManager* weakest = leastTrusted(
+        managers, managed_team_id, std::max(profile.reputation + 5.0f, 50.0f),
+        [this](TeamID team_id) { return clubReputation(team_id); });
     if (weakest && weakest->confidence < INITIAL_CONFIDENCE)
     {
       pick = weakest->team_id;
@@ -1777,6 +1793,22 @@ void ManagerCareer::monthlyAiReviews(
   }
 }
 
+namespace
+{
+/** The most reputable club with a vacancy that would fit, if any. */
+TeamID bestFit(const auto& vacancies, const auto& fits,
+               const auto& reputation_of)
+{
+  TeamID pick = FREE_AGENTS_TEAM_ID;
+  for (const auto& vacancy : vacancies)
+    if (fits(vacancy.team_id) &&
+        (pick == FREE_AGENTS_TEAM_ID ||
+         reputation_of(vacancy.team_id) > reputation_of(pick)))
+      pick = vacancy.team_id;
+  return pick;
+}
+}  // namespace
+
 void ManagerCareer::monthlyManagerReview(
     const GameDateValue& date, TeamID managed_team_id, float board_confidence,
     int board_expected_position, const PositionProvider& positions,
@@ -1804,15 +1836,15 @@ void ManagerCareer::monthlyManagerReview(
   // more so once his contract runs down.
   const bool overachieving =
       board_confidence >= 70.0f && position <= target - 2;
-  const bool valued =
-      board_confidence >= VALUED_CONFIDENCE && position <= target;
-  if (!overachieving && !valued) return;
+  if (const bool valued =
+          board_confidence >= VALUED_CONFIDENCE && position <= target;
+      !overachieving && !valued)
+    return;
   double chance = overachieving ? APPROACH_OVERACHIEVING : APPROACH_VALUED;
   if (daysBetween(date, profile.contract.expires) < 365)
     chance += APPROACH_FINAL_YEAR;
   if (uniform(*gamedata, dayOrdinal(date), 0x504F'4143ULL) >= chance) return;
   const std::uint8_t own = clubReputation(managed_team_id);
-  TeamID pick = FREE_AGENTS_TEAM_ID;
   const float reach = overachieving ? 20.0f : 10.0f;
   const auto fits = [this, own, reach](TeamID team_id)
   {
@@ -1820,11 +1852,8 @@ void ManagerCareer::monthlyManagerReview(
     return reputation > own + 3 && !findOfferFrom(team_id) &&
            static_cast<float>(reputation) <= profile.reputation + reach;
   };
-  for (const Vacancy& vacancy : vacancies)
-    if (fits(vacancy.team_id) &&
-        (pick == FREE_AGENTS_TEAM_ID ||
-         clubReputation(vacancy.team_id) > clubReputation(pick)))
-      pick = vacancy.team_id;
+  TeamID pick = bestFit(vacancies, fits, [this](TeamID team_id)
+                        { return clubReputation(team_id); });
   if (pick == FREE_AGENTS_TEAM_ID && overachieving)
   {
     // A club whose board has lost faith in its manager makes the change.
@@ -1843,13 +1872,28 @@ void ManagerCareer::monthlyManagerReview(
   if (pick != FREE_AGENTS_TEAM_ID) makeOffer(pick, date, true, 1.1f, inbox);
 }
 
+namespace
+{
+void addResult(ManagerStint& stint, int own, int other)
+{
+  ++stint.played;
+  if (own > other)
+    ++stint.won;
+  else if (own == other)
+    ++stint.drawn;
+  else
+    ++stint.lost;
+}
+
+float matchPoints(int own, int other)
+{
+  if (own > other) return 3.0f;
+  return own == other ? 1.0f : 0.0f;
+}
+}  // namespace
+
 void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
 {
-  const auto points = [](int own, int other)
-  {
-    if (own > other) return 3.0f;
-    return own == other ? 1.0f : 0.0f;
-  };
   const auto updateManagedResult = [this, &match](TeamID team_id, int own,
                                                   int other, float earned,
                                                   float expected)
@@ -1859,16 +1903,7 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
     if (team_id != match.managed_team || !isEmployed() ||
         profile.club != team_id)
       return false;
-    if (ManagerStint* stint = currentStint())
-    {
-      ++stint->played;
-      if (own > other)
-        ++stint->won;
-      else if (own == other)
-        ++stint->drawn;
-      else
-        ++stint->lost;
-    }
+    if (ManagerStint* stint = currentStint()) addResult(*stint, own, other);
     recordOpponent(opponent, own, other);
     if (own > other)
     {
@@ -1883,23 +1918,22 @@ void ManagerCareer::onMatchPlayed(const ManagerMatchEvent& match)
   const auto updateAiResult =
       [this, &match](TeamID team_id, float earned, float expected)
   {
-    for (AiManager& manager : managers)
-    {
-      if (manager.team_id != team_id) continue;
-      if (earned > 1.0f) ++manager.contract.terms.unpaid_wins;
-      if (!match.league_match) break;
-      manager.confidence =
-          updateConfidence(manager.confidence, manager.form, earned, expected);
-      manager.reputation = std::clamp(
-          manager.reputation + 0.03f * (earned - expected), 1.0f, 99.0f);
-      ++manager.matches;
-      break;
-    }
+    const auto found =
+        std::ranges::find(managers, team_id, &AiManager::team_id);
+    if (found == managers.end()) return;
+    AiManager& manager = *found;
+    if (earned > 1.0f) ++manager.contract.terms.unpaid_wins;
+    if (!match.league_match) return;
+    manager.confidence =
+        updateConfidence(manager.confidence, manager.form, earned, expected);
+    manager.reputation = std::clamp(
+        manager.reputation + 0.03f * (earned - expected), 1.0f, 99.0f);
+    ++manager.matches;
   };
-  const auto apply = [&points, &updateManagedResult, &updateAiResult](
+  const auto apply = [&updateManagedResult, &updateAiResult](
                          TeamID team_id, int own, int other, float expected)
   {
-    const float earned = points(own, other);
+    const float earned = matchPoints(own, other);
     if (updateManagedResult(team_id, own, other, earned, expected)) return;
     updateAiResult(team_id, earned, expected);
   };
@@ -1960,10 +1994,28 @@ void ManagerCareer::ageManagersAtSeasonEnd(const GameDateValue& date)
   topUpFreePool(date);
 }
 
+namespace
+{
+/** Reputation for winning a competition; lower-league titles count less. */
+float trophyBonus(bool cup, std::uint8_t tier)
+{
+  if (cup) return 3.0f;
+  return tier <= 1 ? 6.0f : 3.0f;
+}
+
+/** A season in a lower division moves the reputation less. */
+float honoursDivisor(std::uint8_t tier)
+{
+  if (tier <= 1) return 1.0f;
+  return tier == 2 ? 1.6f : 2.5f;
+}
+}  // namespace
+
 float ManagerCareer::applySeasonHonours(
     const ManagerSeasonLine& line, std::span<const SeasonHistoryEntry> finished,
     std::uint16_t start_year)
 {
+  using enum ManagerAwardKind;
   const TeamID club = line.team_id;
   const std::uint8_t tier = leagueTier(club);
   float delta = std::clamp(
@@ -1976,28 +2028,21 @@ float ManagerCareer::applySeasonHonours(
     if (!cup && entry.competition_id != line.league_id) continue;
     if (entry.champion_id == club)
     {
-      recordAward(
-          cup ? ManagerAwardKind::CupWin : ManagerAwardKind::LeagueTitle,
-          start_year, club);
-      delta += cup ? 3.0f : (tier <= 1 ? 6.0f : 3.0f);
+      recordAward(cup ? CupWin : LeagueTitle, start_year, club);
+      delta += trophyBonus(cup, tier);
       title = title || !cup;
     }
     if (!cup && std::ranges::contains(entry.promoted, club))
     {
-      recordAward(ManagerAwardKind::Promotion, start_year, club);
+      recordAward(Promotion, start_year, club);
       delta += 3.0f;
     }
     if (!cup && std::ranges::contains(entry.relegated, club)) delta -= 4.0f;
   }
   if (line.position > 0 && (line.position + 4 <= line.expected_position ||
                             (title && line.expected_position > 2)))
-    recordAward(ManagerAwardKind::ManagerOfTheSeason, start_year, club);
-  float tier_divisor = 2.5f;
-  if (tier <= 1)
-    tier_divisor = 1.0f;
-  else if (tier == 2)
-    tier_divisor = 1.6f;
-  delta /= tier_divisor;
+    recordAward(ManagerOfTheSeason, start_year, club);
+  delta /= honoursDivisor(tier);
   if (delta > 0.0f &&
       profile.reputation > static_cast<float>(clubReputation(club)) + 10.0f)
     delta *= 0.5f;
@@ -2317,8 +2362,9 @@ void ManagerCareer::reviewRenewal(const GameDateValue& date,
       dayOrdinal(date) < renewal.next_talks_day ||
       board_confidence < ManagerContractModel::RENEWAL_OFFER_CONFIDENCE)
     return;
-  const int weeks = ManagerContractModel::weeksLeft(profile.contract, date);
-  if (weeks == 0 || weeks > RENEWAL_REVIEW_WEEKS) return;
+  if (const int weeks = ManagerContractModel::weeksLeft(profile.contract, date);
+      weeks == 0 || weeks > RENEWAL_REVIEW_WEEKS)
+    return;
   openRenewal(date, board_confidence, false);
   post(inbox, date,
        {InboxCategory::Board,
@@ -2590,6 +2636,31 @@ void ManagerCareer::saveContracts(const DatabaseConnection& db) const
             });
 }
 
+namespace
+{
+/** One row of the AiManagers query of ManagerCareer::load(). */
+AiManager readAiManager(sqlite3_stmt* stmt)
+{
+  AiManager manager;
+  manager.id = columnAs<std::uint32_t>(stmt, 0);
+  manager.first_name = columnText(stmt, 1);
+  manager.last_name = columnText(stmt, 2);
+  manager.nationality = static_cast<Language>(std::clamp<std::int64_t>(
+      sqlite3_column_int64(stmt, 3), 0, LAST_CUSTOM_NATIONALITY));
+  manager.age = columnAs<std::uint8_t>(stmt, 4);
+  manager.reputation = columnFloat(stmt, 5);
+  manager.ability = columnFloat(stmt, 6);
+  manager.style = enumFrom(sqlite3_column_int64(stmt, 7), ManagerStyle::COUNT,
+                           ManagerStyle::Balanced);
+  manager.team_id = columnAs<TeamID>(stmt, 8);
+  manager.appointed = columnDate(stmt, 9);
+  manager.matches = columnAs<std::uint16_t>(stmt, 10);
+  manager.confidence = columnFloat(stmt, 11);
+  manager.form = columnFloat(stmt, 12);
+  return manager;
+}
+}  // namespace
+
 void ManagerCareer::load(const std::shared_ptr<DatabaseConnection>& db_conn)
 {
   const DatabaseConnection& db = *db_conn;
@@ -2669,32 +2740,16 @@ void ManagerCareer::load(const std::shared_ptr<DatabaseConnection>& db_conn)
                             ManagerAwardKind::ManagerOfTheSeason),
                    columnAs<TeamID>(stmt, 2), columnText(stmt, 3));
              });
-  forEachRow(
-      db,
-      "SELECT id, first_name, last_name, nationality, age, reputation, "
-      "ability, style, team_id, appointed, matches, confidence, form "
-      "FROM AiManagers ORDER BY id;",
-      [this](sqlite3_stmt* stmt)
-      {
-        AiManager manager;
-        manager.id = columnAs<std::uint32_t>(stmt, 0);
-        manager.first_name = columnText(stmt, 1);
-        manager.last_name = columnText(stmt, 2);
-        manager.nationality = static_cast<Language>(std::clamp<std::int64_t>(
-            sqlite3_column_int64(stmt, 3), 0, LAST_CUSTOM_NATIONALITY));
-        manager.age = columnAs<std::uint8_t>(stmt, 4);
-        manager.reputation = columnFloat(stmt, 5);
-        manager.ability = columnFloat(stmt, 6);
-        manager.style = enumFrom(sqlite3_column_int64(stmt, 7),
-                                 ManagerStyle::COUNT, ManagerStyle::Balanced);
-        manager.team_id = columnAs<TeamID>(stmt, 8);
-        manager.appointed = columnDate(stmt, 9);
-        manager.matches = columnAs<std::uint16_t>(stmt, 10);
-        manager.confidence = columnFloat(stmt, 11);
-        manager.form = columnFloat(stmt, 12);
-        next_manager_id = std::max(next_manager_id, manager.id + 1);
-        managers.emplace_back(std::move(manager));
-      });
+  forEachRow(db,
+             "SELECT id, first_name, last_name, nationality, age, reputation, "
+             "ability, style, team_id, appointed, matches, confidence, form "
+             "FROM AiManagers ORDER BY id;",
+             [this](sqlite3_stmt* stmt)
+             {
+               AiManager manager = readAiManager(stmt);
+               next_manager_id = std::max(next_manager_id, manager.id + 1);
+               managers.emplace_back(std::move(manager));
+             });
   forEachRow(db,
              "SELECT team_id, opened, fill_date FROM ManagerVacancies "
              "ORDER BY opened, team_id;",

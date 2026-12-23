@@ -76,7 +76,7 @@ const Player* MatchEngine::getPendingPasser() const
 
 PossessionSnapshot MatchEngine::getPossessionSnapshot() const
 {
-  const auto id = [](const Player* player) -> PlayerID
+  const auto id = [](const Player* player)
   { return player ? player->getId() : 0; };
   PossessionSnapshot view;
   view.implementation = possessionId;

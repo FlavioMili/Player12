@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <exception>
 #include <fstream>
 #include <map>
 #include <sstream>
@@ -59,8 +60,8 @@ std::int64_t rootLeague(const std::map<std::int64_t, std::int64_t>& parents,
 
 void writeSection(std::string& out, std::string_view key, json array, Kind kind)
 {
-  std::stable_sort(
-      array.begin(), array.end(),
+  std::ranges::stable_sort(
+      array.get_ref<json::array_t&>(),
       [kind](const json& left, const json& right)
       {
         if (kind == Kind::Travel)
@@ -73,12 +74,70 @@ void writeSection(std::string& out, std::string_view key, json array, Kind kind)
   out += ",\n  \"";
   out += key;
   out += "\": [";
-  for (std::size_t i = 0; i < array.size(); ++i)
+  const char* separator = "\n    ";
+  for (const json& item : array)
   {
-    out += i == 0 ? "\n    " : ",\n    ";
-    out += array[i].dump();
+    out += separator;
+    out += item.dump();
+    separator = ",\n    ";
   }
   out += array.empty() ? "]" : "\n  ]";
+}
+
+using Parents = std::map<std::int64_t, std::int64_t>;
+using Votes = std::map<std::int64_t, std::map<std::string, int>>;
+
+/** Root league of every club. */
+std::map<std::int64_t, std::int64_t> clubRoots(const json& root,
+                                               const Parents& parents)
+{
+  std::map<std::int64_t, std::int64_t> club_root;
+  if (const auto clubs = root.find("clubs");
+      clubs != root.end() && clubs->is_array())
+  {
+    for (const json& club : *clubs)
+    {
+      club_root[entityId(club)] =
+          rootLeague(parents, integer(club, "league_id"));
+    }
+  }
+  return club_root;
+}
+
+/** Player nationalities counted per root league. */
+Votes nationalityVotes(const json& root,
+                       const std::map<std::int64_t, std::int64_t>& club_root)
+{
+  Votes nationality_votes;
+  if (const auto players = root.find("players");
+      players != root.end() && players->is_array())
+  {
+    for (const json& player : *players)
+    {
+      const auto club = club_root.find(integer(player, "team_id"));
+      if (club != club_root.end())
+      {
+        ++nationality_votes[club->second][Json::text(player, "nationality")];
+      }
+    }
+  }
+  return nationality_votes;
+}
+
+/** The nationality with the most votes, the first one on a tie. */
+std::string mostVoted(const std::map<std::string, int>& votes_by_name)
+{
+  std::string nationality = "English";
+  int best = 0;
+  for (const auto& [name, votes] : votes_by_name)
+  {
+    if (!name.empty() && votes > best)
+    {
+      best = votes;
+      nationality = name;
+    }
+  }
+  return nationality;
 }
 }  // namespace
 
@@ -93,9 +152,9 @@ void upgrade(json& root)
   {
     return;
   }
-  const int schema =
-      static_cast<int>(Json::integer(manifest, "schema", SCHEMA));
-  if (schema >= SCHEMA)
+  if (const auto schema =
+          static_cast<int>(Json::integer(manifest, "schema", SCHEMA));
+      schema >= SCHEMA)
   {
     return;
   }
@@ -107,34 +166,12 @@ void upgrade(json& root)
   {
     leagues = json::array();
   }
-  std::map<std::int64_t, std::int64_t> parents;
+  Parents parents;
   for (const json& league : leagues)
   {
     parents[entityId(league)] = integer(league, "parent_league");
   }
-  std::map<std::int64_t, std::int64_t> club_root;
-  if (const auto clubs = root.find("clubs");
-      clubs != root.end() && clubs->is_array())
-  {
-    for (const json& club : *clubs)
-    {
-      club_root[entityId(club)] =
-          rootLeague(parents, integer(club, "league_id"));
-    }
-  }
-  std::map<std::int64_t, std::map<std::string, int>> nationality_votes;
-  if (const auto players = root.find("players");
-      players != root.end() && players->is_array())
-  {
-    for (const json& player : *players)
-    {
-      const auto club = club_root.find(integer(player, "team_id"));
-      if (club != club_root.end())
-      {
-        ++nationality_votes[club->second][Json::text(player, "nationality")];
-      }
-    }
-  }
+  Votes nationality_votes = nationalityVotes(root, clubRoots(root, parents));
   json countries = json::array();
   std::map<std::int64_t, std::int64_t> country_of_root;
   for (const json& league : leagues)
@@ -143,27 +180,18 @@ void upgrade(json& root)
     {
       continue;
     }
-    const std::int64_t id = static_cast<std::int64_t>(countries.size()) + 1;
-    std::string nationality = "English";
-    int best = 0;
-    for (const auto& [name, votes] : nationality_votes[entityId(league)])
-    {
-      if (!name.empty() && votes > best)
-      {
-        best = votes;
-        nationality = name;
-      }
-    }
-    countries.push_back({{"id", id},
-                         {"name", Json::text(league, "name")},
-                         {"nationality", nationality}});
+    const auto id = static_cast<std::int64_t>(countries.size()) + 1;
+    countries.push_back(
+        {{"id", id},
+         {"name", Json::text(league, "name")},
+         {"nationality", mostVoted(nationality_votes[entityId(league)])}});
     country_of_root[entityId(league)] = id;
   }
   for (json& league : leagues)
   {
-    const auto country =
-        country_of_root.find(rootLeague(parents, entityId(league)));
-    if (country != country_of_root.end() && !league.contains("country_id"))
+    if (const auto country =
+            country_of_root.find(rootLeague(parents, entityId(league)));
+        country != country_of_root.end() && !league.contains("country_id"))
     {
       league["country_id"] = country->second;
     }
@@ -281,10 +309,11 @@ std::string write(const Document& document)
   // Name pools and any extra top-level data of mods, in key order.
   for (const auto& [key, value] : root.items())
   {
-    const bool known = key == "manifest" ||
-                       std::ranges::any_of(KINDS, [&key](Kind kind)
-                                           { return sectionKey(kind) == key; });
-    if (known)
+    if (const bool known =
+            key == "manifest" ||
+            std::ranges::any_of(
+                KINDS, [&key](Kind kind) { return sectionKey(kind) == key; });
+        known)
     {
       continue;
     }

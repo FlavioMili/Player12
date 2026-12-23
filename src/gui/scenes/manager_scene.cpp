@@ -240,6 +240,217 @@ class Strip
   float width = ImGui::GetContentRegionAvail().x;
   float pad = Theme::Space::M * Theme::scale();
 };
+
+template <typename Row>
+void drawStintRow(const Row& row, const UI::ColumnMask& mask)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
+  if (UI::cell(mask, 1))
+    UI::textFitted(row.period, ImGui::GetContentRegionAvail().x, palette.muted);
+  if (UI::cell(mask, 2))
+    UI::textFitted(row.league, ImGui::GetContentRegionAvail().x, palette.muted);
+  if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.record.c_str());
+  if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.win_rate.c_str());
+  if (UI::cell(mask, 5)) ImGui::TextUnformatted(row.trophies.c_str());
+  if (UI::cell(mask, 6))
+    ImGui::TextColored(row.current ? palette.positive : palette.muted, "%s",
+                       LOC(row.departure_key));
+}
+
+/** Finishing above expectations reads green, below them red. */
+ImVec4 marginColor(int margin)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (margin > 0) return palette.positive;
+  if (margin < 0) return palette.negative;
+  return palette.text;
+}
+
+template <typename Row>
+void drawOfferSummary(const Row& offer, float width)
+{
+  const Theme::Palette& palette = Theme::palette();
+  {
+    Theme::ScopedText title(Theme::Text::TITLE);
+    UI::textFitted(offer.club, width, palette.text);
+  }
+  ImGui::TextColored(palette.muted, "%s  ·  %s", offer.league.c_str(),
+                     LOC(offer.unsolicited ? "JOB_OFFER_APPROACH"
+                                           : "JOB_OFFER_AFTER_INTERVIEW"));
+  ImGui::TextUnformatted(offer.wage.c_str());
+  ImGui::TextColored(palette.muted, "%s", offer.terms.c_str());
+  ImGui::TextColored(palette.muted, "%s", offer.bonuses.c_str());
+  if (!offer.compensation.empty())
+    ImGui::TextColored(palette.muted, "%s", offer.compensation.c_str());
+}
+
+/** What accepting a club job costs: the current club, the national job. */
+std::string acceptJobText(const GameController& controller, bool unemployed,
+                          bool endsNational, const std::string& newClub,
+                          const std::string& nationalName)
+{
+  const auto club = controller.getManagedTeam();
+  std::string text;
+  if (unemployed)
+  {
+    text = formatLocalized("JOB_ACCEPT_NATIONAL_BODY", {newClub});
+  }
+  else
+  {
+    std::string current;
+    if (club) current = club->get().getName();
+    text = formatLocalized("JOB_ACCEPT_BODY", {std::move(current), newClub});
+  }
+  if (endsNational)
+    text +=
+        "\n\n" + formatLocalized("JOB_ACCEPT_ENDS_NATIONAL", {nationalName});
+  return text;
+}
+
+template <typename Row>
+void drawVacancyRow(const Row& row, const UI::ColumnMask& mask,
+                    TeamID& selected)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(static_cast<int>(row.team_id));
+  ImGui::TableNextRow(ImGuiTableRowFlags_None,
+                      UI::buttonHeight(UI::ButtonSize::COMPACT));
+  ImGui::TableNextColumn();
+  if (const bool is_selected = selected == row.team_id; ImGui::Selectable(
+          row.club.c_str(), is_selected, ImGuiSelectableFlags_SpanAllColumns))
+    selected = is_selected ? 0 : row.team_id;
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", LOC("JOB_ROW_HINT"));
+  if (UI::cell(mask, 1))
+    UI::textFitted(row.league, ImGui::GetContentRegionAvail().x, palette.muted);
+  if (UI::cell(mask, 2)) ImGui::TextUnformatted(row.reputation.c_str());
+  if (UI::cell(mask, 3))
+    UI::textFitted(row.expectation, ImGui::GetContentRegionAvail().x,
+                   palette.text);
+  if (UI::cell(mask, 4))
+    ImGui::TextColored(row.licence_missing ? palette.warning : palette.muted,
+                       "%s", LOC(row.licence_key));
+  if (UI::cell(mask, 5))
+    ImGui::TextColored(chanceColor(row.chance), "%s", row.chance_text.c_str());
+  if (UI::cell(mask, 6))
+    ImGui::TextColored(palette.muted, "%s",
+                       row.stage ? LOC(stageKey(*row.stage)) : "");
+  ImGui::PopID();
+}
+
+/** The board's answer and how well each reply landed. */
+template <typename Result>
+void drawInterviewOutcome(const Result& result)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  ImGui::TextColored(
+      result.offered ? palette.positive : palette.muted, "%s",
+      LOC(result.offered ? "JOB_INTERVIEW_OFFERED" : "JOB_INTERVIEW_REFUSED"));
+  ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
+  for (std::size_t topic = 0; topic < INTERVIEW_TOPICS; ++topic)
+  {
+    const int fit = result.answer_fit[topic];
+    ImVec4 fitColor = palette.negative;
+    const char* fitKey = "JOB_FIT_POOR";
+    if (fit >= 2)
+    {
+      fitColor = palette.positive;
+      fitKey = "JOB_FIT_GREAT";
+    }
+    else if (fit >= 1)
+    {
+      fitColor = palette.text;
+      fitKey = "JOB_FIT_GOOD";
+    }
+    else if (fit == 0)
+    {
+      fitColor = palette.muted;
+      fitKey = "JOB_FIT_NEUTRAL";
+    }
+    ImGui::TextColored(fitColor, "%s  ·  %s",
+                       LOC(ManagerMarketModel::interviewQuestionKey(
+                           static_cast<InterviewTopic>(topic))),
+                       LOC(fitKey));
+  }
+}
+
+template <typename Row>
+void drawNationalRow(const Row& row, int id, const UI::ColumnMask& mask,
+                     int& selected)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (const bool is_selected = selected == id; ImGui::Selectable(
+          row.name.c_str(), is_selected, ImGuiSelectableFlags_SpanAllColumns))
+    selected = is_selected ? -1 : id;
+  if (UI::cell(mask, 1))
+    ImGui::TextColored(palette.muted, "%s", row.rank.c_str());
+  if (UI::cell(mask, 2)) ImGui::TextUnformatted(row.wage.c_str());
+  if (UI::cell(mask, 3))
+    ImGui::TextColored(row.licence_missing ? palette.warning : palette.muted,
+                       "%s", LOC(row.licence_key));
+  if (UI::cell(mask, 4))
+    ImGui::TextColored(chanceColor(row.chance), "%s", row.chance_text.c_str());
+}
+
+const char* nationalStageKey(NationalApplicationStage stage)
+{
+  if (stage == NationalApplicationStage::Pending) return "JOB_STAGE_PENDING";
+  if (stage == NationalApplicationStage::Offered) return "JOB_STAGE_OFFERED";
+  return "JOB_STAGE_REJECTED";
+}
+
+/** Strip under the selected nation; returns whether Apply was pressed. */
+template <typename Row>
+bool drawNationalDetail(const Row& row, bool applyDisabled)
+{
+  const Theme::Palette& palette = Theme::palette();
+  bool apply = false;
+  ImGui::PushID(static_cast<int>(std::to_underlying(row.nation)));
+  Strip strip;
+  if (row.licence_missing)
+    ImGui::TextColored(
+        palette.warning, "%s",
+        formatLocalized("JOB_DETAIL_LICENCE", {LOC(row.licence_key)}).c_str());
+  if (row.stage)
+  {
+    ImGui::TextUnformatted(LOC(nationalStageKey(*row.stage)));
+  }
+  else
+  {
+    ImGui::BeginDisabled(applyDisabled);
+    apply = UI::primaryButton(LOC("JOB_APPLY"));
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(palette.faint, "%s", LOC("NT_APPLY_HINT"));
+  }
+  ImGui::PopID();
+  return apply;
+}
+ImVec4 balanceColor(int balance)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (balance > 0) return palette.positive;
+  return balance < 0 ? palette.negative : palette.text;
+}
+
+ImVec4 managerColor(bool vacant, bool human)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (vacant) return palette.warning;
+  return human ? palette.positive : palette.text;
+}
+
+ImVec4 securityColor(float confidence)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (confidence >= SECURE_CONFIDENCE) return palette.positive;
+  return confidence < STABLE_CONFIDENCE ? palette.warning : palette.text;
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -334,7 +545,7 @@ ManagerSetupPanel::Action ManagerSetupPanel::render(
                       { return std::to_underlying(entry.first); });
     for (const auto& [people, name] : peoples)
     {
-      const int index = static_cast<int>(std::to_underlying(people));
+      const auto index = static_cast<int>(std::to_underlying(people));
       if (ImGui::Selectable(nationalityLabel(people).c_str(),
                             index == nationality))
         nationality = index;
@@ -897,14 +1108,7 @@ void ManagerScene::renderOpponents() const
       UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
       if (UI::cell(mask, 1)) ImGui::TextUnformatted(row.played.c_str());
       if (UI::cell(mask, 2))
-      {
-        ImVec4 color = palette.text;
-        if (row.balance > 0)
-          color = palette.positive;
-        else if (row.balance < 0)
-          color = palette.negative;
-        ImGui::TextColored(color, "%s", row.record.c_str());
-      }
+        ImGui::TextColored(balanceColor(row.balance), "%s", row.record.c_str());
       if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.goals.c_str());
       if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.win_rate.c_str());
     }
@@ -931,28 +1135,16 @@ void ManagerScene::renderLeagueManagers() const
       ImGui::TableNextColumn();
       UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
       if (UI::cell(mask, 1))
-      {
-        ImVec4 color = palette.text;
-        if (row.vacant)
-          color = palette.warning;
-        else if (row.human)
-          color = palette.positive;
-        UI::textFitted(row.name, ImGui::GetContentRegionAvail().x, color);
-      }
+        UI::textFitted(row.name, ImGui::GetContentRegionAvail().x,
+                       managerColor(row.vacant, row.human));
       if (UI::cell(mask, 2))
         UI::textFitted(row.vacant ? "" : LOC(row.style_key),
                        ImGui::GetContentRegionAvail().x, palette.muted);
       if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.reputation.c_str());
       if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.expires.c_str());
       if (UI::cell(mask, 5) && !row.vacant)
-      {
-        ImVec4 color = palette.text;
-        if (row.confidence >= SECURE_CONFIDENCE)
-          color = palette.positive;
-        else if (row.confidence < STABLE_CONFIDENCE)
-          color = palette.warning;
-        ImGui::TextColored(color, "%s", LOC(row.security_key));
-      }
+        ImGui::TextColored(securityColor(row.confidence), "%s",
+                           LOC(row.security_key));
     }
     ImGui::EndTable();
   }
@@ -1003,7 +1195,6 @@ void ManagerScene::renderHonours(float width) const
 
 void ManagerScene::renderHistory() const
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("manager_history", LOC("MANAGER_HISTORY"));
   if (stints.empty())
   {
@@ -1019,24 +1210,7 @@ void ManagerScene::renderHistory() const
           "history", columns, mask,
           ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
   {
-    for (const StintRow& row : stints)
-    {
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.text);
-      if (UI::cell(mask, 1))
-        UI::textFitted(row.period, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, 2))
-        UI::textFitted(row.league, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, 3)) ImGui::TextUnformatted(row.record.c_str());
-      if (UI::cell(mask, 4)) ImGui::TextUnformatted(row.win_rate.c_str());
-      if (UI::cell(mask, 5)) ImGui::TextUnformatted(row.trophies.c_str());
-      if (UI::cell(mask, 6))
-        ImGui::TextColored(row.current ? palette.positive : palette.muted, "%s",
-                           LOC(row.departure_key));
-    }
+    for (const StintRow& row : stints) drawStintRow(row, mask);
     ImGui::EndTable();
   }
   UI::endCard();
@@ -1064,12 +1238,7 @@ void ManagerScene::renderSeasons() const
                        palette.text);
       if (UI::cell(mask, 2))
       {
-        ImVec4 finishColor = palette.text;
-        if (row.margin > 0)
-          finishColor = palette.positive;
-        else if (row.margin < 0)
-          finishColor = palette.negative;
-        ImGui::TextColored(finishColor, "%s", row.finish.c_str());
+        ImGui::TextColored(marginColor(row.margin), "%s", row.finish.c_str());
       }
       if (UI::cell(mask, 3))
         ImGui::TextColored(palette.muted, "%s", row.expected.c_str());
@@ -1110,25 +1279,13 @@ void ManagerScene::renderJobCentre()
 void ManagerScene::renderOffers()
 {
   if (offers.empty()) return;
-  const Theme::Palette& palette = Theme::palette();
   const float scale = Theme::scale();
   UI::beginAutoHeightCard("job_offers", LOC("JOB_OFFERS"));
   for (const OfferRow& offer : offers)
   {
     ImGui::PushID(static_cast<int>(offer.id));
     Strip strip;
-    {
-      Theme::ScopedText title(Theme::Text::TITLE);
-      UI::textFitted(offer.club, strip.innerWidth(), palette.text);
-    }
-    ImGui::TextColored(palette.muted, "%s  ·  %s", offer.league.c_str(),
-                       LOC(offer.unsolicited ? "JOB_OFFER_APPROACH"
-                                             : "JOB_OFFER_AFTER_INTERVIEW"));
-    ImGui::TextUnformatted(offer.wage.c_str());
-    ImGui::TextColored(palette.muted, "%s", offer.terms.c_str());
-    ImGui::TextColored(palette.muted, "%s", offer.bonuses.c_str());
-    if (!offer.compensation.empty())
-      ImGui::TextColored(palette.muted, "%s", offer.compensation.c_str());
+    drawOfferSummary(offer, strip.innerWidth());
     ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
     if (negotiating == offer.id)
     {
@@ -1149,20 +1306,9 @@ void ManagerScene::renderOffers()
         else
         {
           accept_candidate = offer.id;
-          const auto club = guiView->getController().getManagedTeam();
-          if (unemployed)
-            accept_text =
-                formatLocalized("JOB_ACCEPT_NATIONAL_BODY", {offer.club});
-          else
-          {
-            std::string clubName;
-            if (club) clubName = club->get().getName();
-            accept_text = formatLocalized("JOB_ACCEPT_BODY",
-                                          {std::move(clubName), offer.club});
-          }
-          if (ends_national)
-            accept_text += "\n\n" + formatLocalized("JOB_ACCEPT_ENDS_NATIONAL",
-                                                    {national_value});
+          accept_text =
+              acceptJobText(guiView->getController(), unemployed, ends_national,
+                            offer.club, national_value);
           accept_requested = true;
         }
       }
@@ -1217,7 +1363,6 @@ void ManagerScene::renderInterviews()
 
 void ManagerScene::renderVacancies()
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("job_vacancies", LOC("JOB_VACANCIES"));
   if (vacancies.empty())
   {
@@ -1244,34 +1389,7 @@ void ManagerScene::renderVacancies()
     while (index < vacancies.size() && opened == nullptr)
     {
       const VacancyRow& row = vacancies[index++];
-      ImGui::PushID(static_cast<int>(row.team_id));
-      ImGui::TableNextRow(ImGuiTableRowFlags_None,
-                          UI::buttonHeight(UI::ButtonSize::COMPACT));
-      ImGui::TableNextColumn();
-      if (const bool is_selected = selected_vacancy == row.team_id;
-          ImGui::Selectable(row.club.c_str(), is_selected,
-                            ImGuiSelectableFlags_SpanAllColumns))
-        selected_vacancy = is_selected ? 0 : row.team_id;
-      if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-        ImGui::SetTooltip("%s", LOC("JOB_ROW_HINT"));
-      if (UI::cell(mask, 1))
-        UI::textFitted(row.league, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, 2)) ImGui::TextUnformatted(row.reputation.c_str());
-      if (UI::cell(mask, 3))
-        UI::textFitted(row.expectation, ImGui::GetContentRegionAvail().x,
-                       palette.text);
-      if (UI::cell(mask, 4))
-        ImGui::TextColored(
-            row.licence_missing ? palette.warning : palette.muted, "%s",
-            LOC(row.licence_key));
-      if (UI::cell(mask, 5))
-        ImGui::TextColored(chanceColor(row.chance), "%s",
-                           row.chance_text.c_str());
-      if (UI::cell(mask, 6))
-        ImGui::TextColored(palette.muted, "%s",
-                           row.stage ? LOC(stageKey(*row.stage)) : "");
-      ImGui::PopID();
+      drawVacancyRow(row, mask, selected_vacancy);
       if (selected_vacancy == row.team_id) opened = &row;
     }
     ImGui::EndTable();
@@ -1350,36 +1468,7 @@ void ManagerScene::renderInterviewDialog()
                          ImGui::GetContentRegionAvail().x);
   if (interview_result)
   {
-    ImGui::TextColored(
-        interview_result->offered ? palette.positive : palette.muted, "%s",
-        LOC(interview_result->offered ? "JOB_INTERVIEW_OFFERED"
-                                      : "JOB_INTERVIEW_REFUSED"));
-    ImGui::Dummy(ImVec2(0.0f, Theme::Space::XS * scale));
-    for (std::size_t topic = 0; topic < INTERVIEW_TOPICS; ++topic)
-    {
-      const int fit = interview_result->answer_fit[topic];
-      ImVec4 fitColor = palette.negative;
-      const char* fitKey = "JOB_FIT_POOR";
-      if (fit >= 2)
-      {
-        fitColor = palette.positive;
-        fitKey = "JOB_FIT_GREAT";
-      }
-      else if (fit >= 1)
-      {
-        fitColor = palette.text;
-        fitKey = "JOB_FIT_GOOD";
-      }
-      else if (fit == 0)
-      {
-        fitColor = palette.muted;
-        fitKey = "JOB_FIT_NEUTRAL";
-      }
-      ImGui::TextColored(fitColor, "%s  ·  %s",
-                         LOC(ManagerMarketModel::interviewQuestionKey(
-                             static_cast<InterviewTopic>(topic))),
-                         LOC(fitKey));
-    }
+    drawInterviewOutcome(*interview_result);
     ImGui::PopTextWrapPos();
     ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * scale));
     if (UI::primaryButton(LOC("JOB_INTERVIEW_CLOSE"), ImVec2(-FLT_MIN, 0.0f)))
@@ -1475,7 +1564,8 @@ void ManagerScene::renderConfirmations()
 
 void ManagerScene::runPendingAction()
 {
-  if (pending.kind == PendingAction::Kind::NONE) return;
+  using enum PendingAction::Kind;
+  if (pending.kind == NONE) return;
   GameController& controller = guiView->getController();
   const PendingAction action = pending;
   pending = {};
@@ -1486,7 +1576,7 @@ void ManagerScene::runPendingAction()
   }
   switch (action.kind)
   {
-    case PendingAction::Kind::APPLY:
+    case APPLY:
     {
       const ApplyResult result =
           controller.applyForJob(static_cast<TeamID>(action.id));
@@ -1497,7 +1587,7 @@ void ManagerScene::runPendingAction()
           result != ApplyResult::Ok);
       break;
     }
-    case PendingAction::Kind::ACCEPT:
+    case ACCEPT:
       if (controller.acceptJobOffer(action.id))
       {
         showToast(LOC("JOB_ACCEPTED_TOAST"));
@@ -1508,11 +1598,11 @@ void ManagerScene::runPendingAction()
         showToast(LOC("JOB_OFFER_GONE_TOAST"), true);
       }
       break;
-    case PendingAction::Kind::DECLINE:
+    case DECLINE:
       controller.declineJobOffer(action.id);
       showToast(LOC("JOB_DECLINED_TOAST"));
       break;
-    case PendingAction::Kind::NEGOTIATE:
+    case NEGOTIATE:
     {
       const OfferReply reply =
           controller.negotiateJobOffer(action.id, counterDemand());
@@ -1520,7 +1610,7 @@ void ManagerScene::runPendingAction()
       showToast(LOC(replyKey(reply)), reply == OfferReply::Withdrawn);
       break;
     }
-    case PendingAction::Kind::RENEWAL_NEGOTIATE:
+    case RENEWAL_NEGOTIATE:
     {
       const OfferReply reply =
           controller.negotiateContractRenewal(counterDemand());
@@ -1528,32 +1618,32 @@ void ManagerScene::runPendingAction()
       showToast(LOC(replyKey(reply)), reply == OfferReply::Withdrawn);
       break;
     }
-    case PendingAction::Kind::RENEWAL_REQUEST:
+    case RENEWAL_REQUEST:
     {
       const RenewalAnswer answer = controller.requestContractRenewal();
       showToast(LOC(ManagerContractModel::renewalAnswerKey(answer)),
                 answer != RenewalAnswer::Opened);
       break;
     }
-    case PendingAction::Kind::RENEWAL_ACCEPT:
+    case RENEWAL_ACCEPT:
     {
       const bool agreed = controller.acceptContractRenewal();
       showToast(LOC(agreed ? "CONTRACT_SIGNED_TOAST" : "JOB_OFFER_GONE_TOAST"),
                 !agreed);
       break;
     }
-    case PendingAction::Kind::RENEWAL_DECLINE:
+    case RENEWAL_DECLINE:
       controller.declineContractRenewal();
       showToast(LOC("CONTRACT_DECLINED_TOAST"));
       break;
-    case PendingAction::Kind::RESIGN:
+    case RESIGN:
       if (controller.resignFromClub())
       {
         showToast(LOC("MANAGER_RESIGNED_TOAST"));
         tab = Tab::JOB_CENTRE;
       }
       break;
-    case PendingAction::Kind::INTERVIEW:
+    case INTERVIEW:
     {
       std::array<std::uint8_t, INTERVIEW_TOPICS> answers{};
       for (std::size_t topic = 0; topic < INTERVIEW_TOPICS; ++topic)
@@ -1568,12 +1658,12 @@ void ManagerScene::runPendingAction()
       }
       break;
     }
-    case PendingAction::Kind::NATIONAL_APPLY:
-    case PendingAction::Kind::NATIONAL_ACCEPT:
-    case PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB:
-    case PendingAction::Kind::NATIONAL_DECLINE:
-    case PendingAction::Kind::NATIONAL_RESIGN:
-    case PendingAction::Kind::NONE:
+    case NATIONAL_APPLY:
+    case NATIONAL_ACCEPT:
+    case NATIONAL_ACCEPT_LEAVING_CLUB:
+    case NATIONAL_DECLINE:
+    case NATIONAL_RESIGN:
+    case NONE:
       break;
   }
   refresh();
@@ -1859,56 +1949,16 @@ void ManagerScene::renderNationalVacancies()
       ImGui::TableNextRow(ImGuiTableRowFlags_None,
                           UI::buttonHeight(UI::ButtonSize::COMPACT));
       ImGui::TableNextColumn();
-      if (const bool is_selected = selected_nation == id;
-          ImGui::Selectable(row.name.c_str(), is_selected,
-                            ImGuiSelectableFlags_SpanAllColumns))
-        selected_nation = is_selected ? -1 : id;
-      if (UI::cell(mask, 1))
-        ImGui::TextColored(palette.muted, "%s", row.rank.c_str());
-      if (UI::cell(mask, 2)) ImGui::TextUnformatted(row.wage.c_str());
-      if (UI::cell(mask, 3))
-        ImGui::TextColored(
-            row.licence_missing ? palette.warning : palette.muted, "%s",
-            LOC(row.licence_key));
-      if (UI::cell(mask, 4))
-        ImGui::TextColored(chanceColor(row.chance), "%s",
-                           row.chance_text.c_str());
+      drawNationalRow(row, id, mask, selected_nation);
       ImGui::PopID();
       if (selected_nation == id) opened = &row;
     }
     ImGui::EndTable();
-    if (opened != nullptr)
-    {
-      ImGui::PushID(static_cast<int>(std::to_underlying(opened->nation)));
-      Strip strip;
-      if (opened->licence_missing)
-        ImGui::TextColored(
-            palette.warning, "%s",
-            formatLocalized("JOB_DETAIL_LICENCE", {LOC(opened->licence_key)})
-                .c_str());
-      if (opened->stage)
-      {
-        ImGui::TextUnformatted(
-            LOC(*opened->stage == NationalApplicationStage::Pending
-                    ? "JOB_STAGE_PENDING"
-                    : (*opened->stage == NationalApplicationStage::Offered
-                           ? "JOB_STAGE_OFFERED"
-                           : "JOB_STAGE_REJECTED")));
-      }
-      else
-      {
-        ImGui::BeginDisabled(national_blocked || national_job);
-        if (UI::primaryButton(LOC("JOB_APPLY")))
-          pending = {
-              PendingAction::Kind::NATIONAL_APPLY,
-              static_cast<std::uint32_t>(std::to_underlying(opened->nation))};
-        ImGui::EndDisabled();
-        ImGui::SameLine();
-        ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(palette.faint, "%s", LOC("NT_APPLY_HINT"));
-      }
-      ImGui::PopID();
-    }
+    if (opened != nullptr &&
+        drawNationalDetail(*opened, national_blocked || national_job))
+      pending = {
+          PendingAction::Kind::NATIONAL_APPLY,
+          static_cast<std::uint32_t>(std::to_underlying(opened->nation))};
     first = index;
   }
   UI::endCard();
@@ -1922,8 +1972,9 @@ void ManagerScene::renderNationalConfirmation()
     resign_national_requested = false;
     ImGui::OpenPopup(POPUP_ID);
   }
-  const std::string body = formatLocalized("NT_RESIGN_BODY", {national_value});
-  if (UI::confirmDialog(POPUP_ID, LOC("NT_RESIGN"), body.c_str(),
+  if (const std::string body =
+          formatLocalized("NT_RESIGN_BODY", {national_value});
+      UI::confirmDialog(POPUP_ID, LOC("NT_RESIGN"), body.c_str(),
                         LOC("NT_RESIGN"),
                         LOC("SETTINGS_CANCEL")) == UI::DialogResult::CONFIRM)
     pending = {PendingAction::Kind::NATIONAL_RESIGN, 0};
@@ -1946,10 +1997,11 @@ void ManagerScene::renderNationalConfirmation()
 
 bool ManagerScene::runNationalAction(const PendingAction& action)
 {
+  using enum PendingAction::Kind;
   GameController& controller = guiView->getController();
   switch (action.kind)
   {
-    case PendingAction::Kind::NATIONAL_APPLY:
+    case NATIONAL_APPLY:
     {
       const NationalApplyResult result =
           controller.applyForNationalJob(static_cast<Language>(action.id));
@@ -1957,11 +2009,11 @@ bool ManagerScene::runNationalAction(const PendingAction& action)
                 result != NationalApplyResult::Ok);
       return true;
     }
-    case PendingAction::Kind::NATIONAL_ACCEPT:
-    case PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB:
+    case NATIONAL_ACCEPT:
+    case NATIONAL_ACCEPT_LEAVING_CLUB:
     {
       const NationalApplyResult result =
-          action.kind == PendingAction::Kind::NATIONAL_ACCEPT_LEAVING_CLUB
+          action.kind == NATIONAL_ACCEPT_LEAVING_CLUB
               ? controller.acceptNationalJobLeavingClub(action.id)
               : controller.acceptNationalJobOffer(action.id);
       showToast(LOC(result == NationalApplyResult::Ok
@@ -1971,11 +2023,11 @@ bool ManagerScene::runNationalAction(const PendingAction& action)
       if (result == NationalApplyResult::Ok) tab = Tab::PROFILE;
       return true;
     }
-    case PendingAction::Kind::NATIONAL_DECLINE:
+    case NATIONAL_DECLINE:
       controller.declineNationalJobOffer(action.id);
       showToast(LOC("JOB_DECLINED_TOAST"));
       return true;
-    case PendingAction::Kind::NATIONAL_RESIGN:
+    case NATIONAL_RESIGN:
       if (controller.resignNationalJob()) showToast(LOC("NT_RESIGNED_TOAST"));
       return true;
     default:

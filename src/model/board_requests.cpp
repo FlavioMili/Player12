@@ -879,9 +879,10 @@ BoardRequestRecord BoardRequests::submit(const Access& access,
   record.offered = reply.offered;
   record.promise = reply.promise;
   record.promise_value = reply.promise_value;
+  using enum BoardVerdict;
   switch (reply.verdict)
   {
-    case BoardVerdict::Approved:
+    case Approved:
       if (carryOut(access, team_id, kind, record.offered_size, record.offered))
       {
         record.state = BoardRequestState::Granted;
@@ -890,16 +891,16 @@ BoardRequestRecord BoardRequests::submit(const Access& access,
       }
       else
       {
-        record.verdict = BoardVerdict::Refused;
+        record.verdict = Refused;
         record.reason = BoardReason::CannotAfford;
         record.offered = 0;
       }
       break;
-    case BoardVerdict::CounterOffer:
-    case BoardVerdict::Conditional:
+    case CounterOffer:
+    case Conditional:
       record.state = BoardRequestState::Pending;
       break;
-    case BoardVerdict::Refused:
+    case Refused:
       coolDown(team_id, kind, access.today,
                BoardRequestModel::REFUSED_COOLDOWN_DAYS);
       if (reply.reason == BoardReason::LowTrust)
@@ -1096,10 +1097,10 @@ void BoardRequests::sitExam(const Access& access)
   Inbox& inbox = access.world.getInbox();
   const std::string licence =
       std::string("@") + ManagerMarketModel::licenceKey(course.target);
-  const float chance = BoardRequestModel::passChance(
-      course.target, access.career.getProfile().licence_days, course.funded,
-      course_failures);
-  if (WorldRng::hashUniform(
+  if (const float chance = BoardRequestModel::passChance(
+          course.target, access.career.getProfile().licence_days, course.funded,
+          course_failures);
+      WorldRng::hashUniform(
           access.gamedata.getWorldSeed(), RngDomain::BoardRequests,
           mixHash(static_cast<std::uint64_t>(dayOrdinal(course.end)),
                   EXAM_SALT),
@@ -1243,6 +1244,64 @@ void BoardRequests::computerRequest(const Access& access, TeamID team_id)
   coolDown(team_id, kind, access.today, days);
 }
 
+namespace
+{
+/** Whether a promise that fell due was kept; @p reached gets the figure it
+ * is measured against. */
+bool judgePromise(const BoardRequests::Access& access,
+                  const BoardPromise& entry, const Team& team,
+                  const auto& positions, const auto& young_regulars,
+                  std::int64_t& reached)
+{
+  using enum BoardPromiseKind;
+  bool kept = false;
+  switch (entry.kind)
+  {
+    case CashBalance:
+      reached = team.getFinances().getBalance();
+      kept = reached >= entry.value;
+      break;
+    case YoungRegulars:
+      reached = young_regulars(entry.team_id);
+      kept = reached >= entry.value;
+      break;
+    case None:
+    case LeaguePosition:
+    case COUNT:
+    {
+      reached = positions(entry.team_id);
+      kept = reached > 0 && reached <= entry.value;
+      // The division changed since: going up more than keeps the promise,
+      // going down breaks it.
+      const int made_in =
+          Competitions::leagueTier(access.gamedata, entry.league_id);
+      if (const int now =
+              Competitions::leagueTier(access.gamedata, team.getLeagueId());
+          now != made_in)
+        kept = now < made_in;
+      break;
+    }
+  }
+  return kept;
+}
+
+/** Tells the manager how a promise of his ended. */
+void announcePromise(const BoardRequests::Access& access,
+                     const BoardPromise& entry, bool kept, std::int64_t reached)
+{
+  post(access.world.getInbox(), access.today, InboxCategory::Board,
+       kept ? "INBOX_BOARD_PROMISE_KEPT_TITLE"
+            : "INBOX_BOARD_PROMISE_BROKEN_TITLE",
+       kept ? "INBOX_BOARD_PROMISE_KEPT_BODY"
+            : "INBOX_BOARD_PROMISE_BROKEN_BODY",
+       {std::string("@") + BoardRequestModel::kindKey(entry.request),
+        std::string("@") + BoardRequestModel::promiseKey(entry.kind) + "_SHORT",
+        promiseValueText(entry.kind, entry.value),
+        promiseValueText(entry.kind, reached)},
+       entry.team_id);
+}
+}  // namespace
+
 void BoardRequests::onSeasonEnd(
     const Access& access, std::uint16_t start_year,
     const std::function<int(TeamID)>& positions,
@@ -1262,33 +1321,8 @@ void BoardRequests::onSeasonEnd(
       continue;
     }
     std::int64_t reached = 0;
-    bool kept = false;
-    switch (entry.kind)
-    {
-      case BoardPromiseKind::CashBalance:
-        reached = team->get().getFinances().getBalance();
-        kept = reached >= entry.value;
-        break;
-      case BoardPromiseKind::YoungRegulars:
-        reached = young_regulars(entry.team_id);
-        kept = reached >= entry.value;
-        break;
-      case BoardPromiseKind::None:
-      case BoardPromiseKind::LeaguePosition:
-      case BoardPromiseKind::COUNT:
-      {
-        reached = positions(entry.team_id);
-        kept = reached > 0 && reached <= entry.value;
-        // The division changed since: going up more than keeps the promise,
-        // going down breaks it.
-        const int made_in =
-            Competitions::leagueTier(access.gamedata, entry.league_id);
-        const int now = Competitions::leagueTier(access.gamedata,
-                                                 team->get().getLeagueId());
-        if (now != made_in) kept = now < made_in;
-        break;
-      }
-    }
+    const bool kept = judgePromise(access, entry, team->get(), positions,
+                                   young_regulars, reached);
     entry.state = kept ? BoardPromiseState::Kept : BoardPromiseState::Broken;
     float& score = scores
                        .try_emplace(entry.team_id,
@@ -1304,21 +1338,11 @@ void BoardRequests::onSeasonEnd(
       coolDown(entry.team_id, BoardRequestKind::COUNT, access.today,
                BoardRequestModel::BREACH_COOLDOWN_DAYS);
     if (entry.team_id != access.managed_team_id) continue;
-    post(access.world.getInbox(), access.today, InboxCategory::Board,
-         kept ? "INBOX_BOARD_PROMISE_KEPT_TITLE"
-              : "INBOX_BOARD_PROMISE_BROKEN_TITLE",
-         kept ? "INBOX_BOARD_PROMISE_KEPT_BODY"
-              : "INBOX_BOARD_PROMISE_BROKEN_BODY",
-         {std::string("@") + BoardRequestModel::kindKey(entry.request),
-          std::string("@") + BoardRequestModel::promiseKey(entry.kind) +
-              "_SHORT",
-          promiseValueText(entry.kind, entry.value),
-          promiseValueText(entry.kind, reached)},
-         entry.team_id);
+    announcePromise(access, entry, kept, reached);
   }
   // Extra staff money, like the other budgets, is granted for one season.
   staff_allowances.clear();
-  std::erase_if(cooldowns, [&](const auto& entry)
+  std::erase_if(cooldowns, [&access](const auto& entry)
                 { return !(access.today < entry.second); });
   while (promises.size() > PROMISE_HISTORY)
   {
@@ -1419,6 +1443,55 @@ std::size_t BoardRequests::openPromises(TeamID team_id) const
 
 void BoardRequests::clear() { *this = BoardRequests(); }
 
+namespace
+{
+BoardRequestRecord readRecord(sqlite3_stmt* stmt)
+{
+  using namespace SqliteRows;
+  BoardRequestRecord record;
+  record.id = column<std::uint32_t>(stmt, 0);
+  record.team_id = column<TeamID>(stmt, 1);
+  record.kind = enumOr(column<std::int64_t>(stmt, 2), BoardRequestKind::COUNT,
+                       BoardRequestKind::TransferBudget);
+  record.size = column<std::uint8_t>(stmt, 3);
+  record.date = dateFromInt(column<std::int32_t>(stmt, 4));
+  record.asked = column<std::int64_t>(stmt, 5);
+  record.offered = column<std::int64_t>(stmt, 6);
+  record.offered_size = column<std::uint8_t>(stmt, 7);
+  record.verdict = static_cast<BoardVerdict>(
+      std::clamp(column<int>(stmt, 8), 0,
+                 static_cast<int>(std::to_underlying(BoardVerdict::Refused))));
+  record.reason = enumOr(column<std::int64_t>(stmt, 9), BoardReason::COUNT,
+                         BoardReason::LowTrust);
+  record.promise = enumOr(column<std::int64_t>(stmt, 10),
+                          BoardPromiseKind::COUNT, BoardPromiseKind::None);
+  record.promise_value = column<std::int64_t>(stmt, 11);
+  record.state = enumOr(column<std::int64_t>(stmt, 12),
+                        BoardRequestState::COUNT, BoardRequestState::Refused);
+  return record;
+}
+
+BoardPromise readPromise(sqlite3_stmt* stmt)
+{
+  using namespace SqliteRows;
+  BoardPromise entry;
+  entry.id = column<std::uint32_t>(stmt, 0);
+  entry.team_id = column<TeamID>(stmt, 1);
+  entry.manager_id = column<std::uint32_t>(stmt, 2);
+  entry.league_id = column<LeagueID>(stmt, 3);
+  entry.request = enumOr(column<std::int64_t>(stmt, 4), BoardRequestKind::COUNT,
+                         BoardRequestKind::TransferBudget);
+  entry.kind = enumOr(column<std::int64_t>(stmt, 5), BoardPromiseKind::COUNT,
+                      BoardPromiseKind::LeaguePosition);
+  entry.value = column<std::int64_t>(stmt, 6);
+  entry.made = dateFromInt(column<std::int32_t>(stmt, 7));
+  entry.due_year = column<std::uint16_t>(stmt, 8);
+  entry.state = enumOr(column<std::int64_t>(stmt, 9), BoardPromiseState::COUNT,
+                       BoardPromiseState::Void);
+  return entry;
+}
+}  // namespace
+
 void BoardRequests::load(const std::shared_ptr<DatabaseConnection>& db_conn)
 {
   using namespace SqliteRows;
@@ -1430,29 +1503,7 @@ void BoardRequests::load(const std::shared_ptr<DatabaseConnection>& db_conn)
           "BoardRequests ORDER BY id;",
           [this](sqlite3_stmt* stmt)
           {
-            BoardRequestRecord record;
-            record.id = column<std::uint32_t>(stmt, 0);
-            record.team_id = column<TeamID>(stmt, 1);
-            record.kind =
-                enumOr(column<std::int64_t>(stmt, 2), BoardRequestKind::COUNT,
-                       BoardRequestKind::TransferBudget);
-            record.size = column<std::uint8_t>(stmt, 3);
-            record.date = dateFromInt(column<std::int32_t>(stmt, 4));
-            record.asked = column<std::int64_t>(stmt, 5);
-            record.offered = column<std::int64_t>(stmt, 6);
-            record.offered_size = column<std::uint8_t>(stmt, 7);
-            record.verdict = static_cast<BoardVerdict>(std::clamp(
-                column<int>(stmt, 8), 0,
-                static_cast<int>(std::to_underlying(BoardVerdict::Refused))));
-            record.reason = enumOr(column<std::int64_t>(stmt, 9),
-                                   BoardReason::COUNT, BoardReason::LowTrust);
-            record.promise =
-                enumOr(column<std::int64_t>(stmt, 10), BoardPromiseKind::COUNT,
-                       BoardPromiseKind::None);
-            record.promise_value = column<std::int64_t>(stmt, 11);
-            record.state =
-                enumOr(column<std::int64_t>(stmt, 12), BoardRequestState::COUNT,
-                       BoardRequestState::Refused);
+            const BoardRequestRecord record = readRecord(stmt);
             next_id = std::max(next_id, record.id + 1);
             records.push_back(record);
           });
@@ -1461,23 +1512,7 @@ void BoardRequests::load(const std::shared_ptr<DatabaseConnection>& db_conn)
           "made, due_year, state FROM BoardPromises ORDER BY id;",
           [this](sqlite3_stmt* stmt)
           {
-            BoardPromise entry;
-            entry.id = column<std::uint32_t>(stmt, 0);
-            entry.team_id = column<TeamID>(stmt, 1);
-            entry.manager_id = column<std::uint32_t>(stmt, 2);
-            entry.league_id = column<LeagueID>(stmt, 3);
-            entry.request =
-                enumOr(column<std::int64_t>(stmt, 4), BoardRequestKind::COUNT,
-                       BoardRequestKind::TransferBudget);
-            entry.kind =
-                enumOr(column<std::int64_t>(stmt, 5), BoardPromiseKind::COUNT,
-                       BoardPromiseKind::LeaguePosition);
-            entry.value = column<std::int64_t>(stmt, 6);
-            entry.made = dateFromInt(column<std::int32_t>(stmt, 7));
-            entry.due_year = column<std::uint16_t>(stmt, 8);
-            entry.state =
-                enumOr(column<std::int64_t>(stmt, 9), BoardPromiseState::COUNT,
-                       BoardPromiseState::Void);
+            const BoardPromise entry = readPromise(stmt);
             next_id = std::max(next_id, entry.id + 1);
             promises.push_back(entry);
           });
@@ -1502,15 +1537,14 @@ void BoardRequests::load(const std::shared_ptr<DatabaseConnection>& db_conn)
       "end_date, funded FROM LicenceCourses WHERE id = 1;",
       [this](sqlite3_stmt* stmt)
       {
+        using enum CoachingLicence;
         human_team = column<TeamID>(stmt, 0);
         course_failures = std::max(0, column<int>(stmt, 1));
         course_spending = column<std::int64_t>(stmt, 2);
         if (const auto day = column<std::int32_t>(stmt, 3); day > 0)
           retake_from = dateFromInt(day);
-        const auto target =
-            enumOr(column<std::int64_t>(stmt, 4), CoachingLicence::COUNT,
-                   CoachingLicence::None);
-        if (target == CoachingLicence::None) return;
+        const auto target = enumOr(column<std::int64_t>(stmt, 4), COUNT, None);
+        if (target == None) return;
         LicenceCourse course;
         course.target = target;
         course.start = dateFromInt(column<std::int32_t>(stmt, 5));

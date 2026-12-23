@@ -12,6 +12,7 @@
 #include <array>
 #include <cctype>
 #include <deque>
+#include <memory>
 #include <utility>
 
 #include "global/languages.h"
@@ -124,7 +125,7 @@ void addRegistrationFields(std::vector<FieldSpec>& specs)
 
 std::vector<FieldSpec> confederationFields()
 {
-  std::vector<FieldSpec> specs = {
+  std::vector specs = {
       required(field("name", Text, "WORLD_FIELD_NAME", GENERAL, 1, 64)),
       field("nationalities", List, "WORLD_FIELD_NATIONALITIES", GENERAL),
       field("national_finals", Boolean, "WORLD_FIELD_NATIONAL_FINALS", GENERAL),
@@ -138,7 +139,7 @@ std::vector<FieldSpec> cupSpecs()
   constexpr std::string_view DATES = "WORLD_SECTION_CUP_DATES";
   constexpr std::string_view BONUS = "WORLD_SECTION_CUP_BONUS";
   constexpr std::string_view PRIZES = "WORLD_SECTION_CUP_PRIZES";
-  std::vector<FieldSpec> specs = {
+  std::vector specs = {
       field("name", Text, "WORLD_CUP_NAME", GENERAL, 1, 64),
       field("tier", Integer, "WORLD_CUP_TIER", GENERAL, 1, 9),
       field("clubs", Integer, "WORLD_CUP_CLUBS", GENERAL, 4, 64),
@@ -222,7 +223,7 @@ std::vector<FieldSpec> travelFields()
 
 std::vector<FieldSpec> leagueFields()
 {
-  std::vector<FieldSpec> specs = {
+  std::vector specs = {
       required(field("name", Text, "WORLD_FIELD_NAME", GENERAL, 1, 64)),
       reference("country_id", Kind::Country, "WORLD_FIELD_COUNTRY", GENERAL),
       reference("parent_league", Kind::League, "WORLD_FIELD_PARENT_LEAGUE",
@@ -274,7 +275,7 @@ std::vector<FieldSpec> leagueFields()
 
 std::vector<FieldSpec> clubFields()
 {
-  std::vector<FieldSpec> specs = {
+  std::vector specs = {
       required(field("name", Text, "EDITOR_CLUB_NAME", GENERAL, 1, 64)),
       reference("league_id", Kind::League, "WORLD_FIELD_LEAGUE", GENERAL),
       reference("city_id", Kind::City, "WORLD_FIELD_CITY", GENERAL),
@@ -311,6 +312,7 @@ std::vector<FieldSpec> clubFields()
 
 std::vector<FieldSpec> playerFields()
 {
+  using enum ChoiceSet;
   return {
       required(field("stats", Stats, ATTRIBUTES, ATTRIBUTES)),
       required(field("first_name", Text, "EDITOR_FIRST_NAME", PERSONAL, 1, 64)),
@@ -318,10 +320,9 @@ std::vector<FieldSpec> playerFields()
       field("nickname", Text, "WORLD_FIELD_NICKNAME", PERSONAL, 0, 64),
       reference("team_id", Kind::Club, "WORLD_FIELD_CLUB", PERSONAL),
       required(field("age", Integer, "EDITOR_AGE_YEARS", PERSONAL, 15, 60)),
-      choice("nationality", ChoiceSet::Nationality, "PROFILE_NATIONALITY",
-             PERSONAL),
-      required(choice("role", ChoiceSet::Role, "EDITOR_POSITION", PERSONAL)),
-      choice("preferred_foot", ChoiceSet::Foot, "PROFILE_FOOT", PERSONAL),
+      choice("nationality", Nationality, "PROFILE_NATIONALITY", PERSONAL),
+      required(choice("role", Role, "EDITOR_POSITION", PERSONAL)),
+      choice("preferred_foot", Foot, "PROFILE_FOOT", PERSONAL),
       field("height", Integer, "EDITOR_HEIGHT_CM", PERSONAL, 100, 250),
       field("skin", Integer, "WORLD_FIELD_SKIN", PERSONAL, 0, 7),
       field("wage", Integer, "EDITOR_WAGE_WEEK", CONTRACT, 0, 100'000'000),
@@ -366,40 +367,55 @@ std::string_view tail(std::string_view path)
 }
 
 void collectDiffs(const json& left, const json& right, const std::string& path,
+                  std::vector<std::string>& out);
+
+/** Keys of either object, sorted. */
+std::vector<std::string> mergedKeys(const json& left, const json& right)
+{
+  std::vector<std::string> keys;
+  for (const auto& [key, value] : left.items())
+  {
+    (void)value;
+    keys.push_back(key);
+  }
+  for (const auto& [key, value] : right.items())
+  {
+    (void)value;
+    if (!left.contains(key))
+    {
+      keys.push_back(key);
+    }
+  }
+  std::ranges::sort(keys);
+  return keys;
+}
+
+void collectObjectDiffs(const json& left, const json& right,
+                        const std::string& path, std::vector<std::string>& out)
+{
+  const json empty = json::object();
+  const json& a_side = left.is_object() ? left : empty;
+  const json& b_side = right.is_object() ? right : empty;
+  for (const auto& key : mergedKeys(a_side, b_side))
+  {
+    if (path.empty() && key == "id")
+    {
+      continue;
+    }
+    const json a = a_side.contains(key) ? a_side.at(key) : json();
+    const json b = b_side.contains(key) ? b_side.at(key) : json();
+    collectDiffs(a, b, path.empty() ? key : path + "." + key, out);
+  }
+}
+
+void collectDiffs(const json& left, const json& right, const std::string& path,
                   std::vector<std::string>& out)
 {
   if ((left.is_object() || left.is_null()) &&
       (right.is_object() || right.is_null()) &&
       (left.is_object() || right.is_object()))
   {
-    std::vector<std::string> keys;
-    const json empty = json::object();
-    const json& a_side = left.is_object() ? left : empty;
-    const json& b_side = right.is_object() ? right : empty;
-    for (const auto& [key, value] : a_side.items())
-    {
-      (void)value;
-      keys.push_back(key);
-    }
-    for (const auto& [key, value] : b_side.items())
-    {
-      (void)value;
-      if (!a_side.contains(key))
-      {
-        keys.push_back(key);
-      }
-    }
-    std::ranges::sort(keys);
-    for (const auto& key : keys)
-    {
-      if (path.empty() && key == "id")
-      {
-        continue;
-      }
-      const json a = a_side.contains(key) ? a_side.at(key) : json();
-      const json b = b_side.contains(key) ? b_side.at(key) : json();
-      collectDiffs(a, b, path.empty() ? key : path + "." + key, out);
-    }
+    collectObjectDiffs(left, right, path, out);
     return;
   }
   if (left.is_number() && right.is_number())
@@ -424,7 +440,7 @@ const std::vector<FieldSpec>& fields(Kind kind)
       countryFields(),  cityFields(),          travelFields(),
       leagueFields(),   clubFields(),          playerFields(),
   };
-  return TABLES.at(static_cast<std::size_t>(kind));
+  return TABLES.at(static_cast<std::size_t>(std::to_underlying(kind)));
 }
 
 const std::vector<FieldSpec>& cupFields()
@@ -449,19 +465,20 @@ const std::vector<std::string>& choiceValues(ChoiceSet set)
       "Europe", "EasternEurope", "NorthAmerica", "SouthAmerica"};
   static const std::vector<std::string> TIEBREAKS = {"goal_difference",
                                                      "head_to_head"};
+  using enum ChoiceSet;
   switch (set)
   {
-    case ChoiceSet::Nationality:
+    case Nationality:
       return NATIONALITIES;
-    case ChoiceSet::Role:
+    case Role:
       return ROLES;
-    case ChoiceSet::Foot:
+    case Foot:
       return FEET;
-    case ChoiceSet::Region:
+    case Region:
       return REGIONS;
-    case ChoiceSet::Tiebreak:
+    case Tiebreak:
       return TIEBREAKS;
-    case ChoiceSet::None:
+    case None:
       break;
   }
   return NONE;
@@ -517,7 +534,7 @@ const json* get(const json& entity, std::string_view path)
     return nullptr;
   }
   const std::string_view rest = tail(path);
-  return rest.empty() ? &*found : get(*found, rest);
+  return rest.empty() ? std::to_address(found) : get(*found, rest);
 }
 
 void set(json& entity, std::string_view path, json value)

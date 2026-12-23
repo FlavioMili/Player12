@@ -12,11 +12,102 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
 
 using namespace MatchEngineInternal;
+
+namespace
+{
+// A move under half a metre is noise-level; a flip back within a second
+// (five refreshes) counts as undoing the switch.
+constexpr float MOVE_METRES = 0.5F;
+constexpr std::uint32_t FLIP_BACK_REFRESHES = 5;
+
+/** A scheduled refresh of a player's plan, counted under his job. */
+template <typename Track>
+void countScheduledPlan(MovementJitterStats& side, const Track& track,
+                        const MatchPlayer& player, Vector2F move, float moved,
+                        bool switched)
+{
+  MovementJitterStats::ByIntent& bucket =
+      side.byIntent[static_cast<std::size_t>(
+          std::to_underlying(player.intent))];
+  ++bucket.refreshes;
+  bucket.targetMoveMetres += static_cast<double>(moved);
+  if (moved > MOVE_METRES)
+  {
+    ++bucket.moves;
+    if (length(track.lastMove) > MOVE_METRES &&
+        move.x * track.lastMove.x + move.y * track.lastMove.y < 0.0F)
+    {
+      ++bucket.reversals;
+    }
+  }
+  if (switched)
+  {
+    ++bucket.switchesIn;
+    if (player.intent == track.intentBefore &&
+        track.refreshesSinceSwitch <= FLIP_BACK_REFRESHES)
+    {
+      ++bucket.flipBacks;
+    }
+  }
+}
+
+/** Speed surging: rising then falling (or back) while running. */
+template <typename Track>
+void countSurge(MovementJitterStats& side, Track& track,
+                const MatchPlayer& player, float dt)
+{
+  constexpr float SURGE_SPEED = 2.0F;
+  constexpr float SURGE_ACCELERATION = 0.5F;
+  const float speedNow = length(player.velocity);
+  const float speedChange = speedNow - track.lastSpeed;
+  track.lastSpeed = speedNow;
+  if (speedNow <= SURGE_SPEED)
+  {
+    track.speedTrend = 0;
+    return;
+  }
+  auto& job = side.byIntent[static_cast<std::size_t>(
+      std::to_underlying(player.intent))];
+  side.runningSeconds += static_cast<double>(dt);
+  job.runningSeconds += static_cast<double>(dt);
+  if (std::abs(speedChange) > SURGE_ACCELERATION * dt)
+  {
+    const std::int8_t trend = speedChange > 0.0F ? 1 : -1;
+    if (track.speedTrend != 0 && trend != track.speedTrend)
+    {
+      ++side.speedReversals;
+      ++job.speedReversals;
+    }
+    track.speedTrend = trend;
+  }
+}
+
+/** A turn sample: sharp when he now runs against the way he did. */
+template <typename Track>
+void countTurn(MovementJitterStats& side, Track& track,
+               const MatchPlayer& player)
+{
+  // Turns are judged above 1 m/s.
+  constexpr float RUNNING_SPEED = 1.0F;
+  const Vector2F before = track.lastVelocity;
+  const Vector2F now = player.velocity;
+  if (length(before) > RUNNING_SPEED && length(now) > RUNNING_SPEED)
+  {
+    ++side.turnSamples;
+    if (before.x * now.x + before.y * now.y < 0.0F)
+    {
+      ++side.sharpTurns;
+    }
+  }
+  track.lastVelocity = now;
+}
+}  // namespace
 
 void MatchEngine::observePlanJitter(bool scheduled)
 {
@@ -25,10 +116,6 @@ void MatchEngine::observePlanJitter(bool scheduled)
   {
     return;
   }
-  // A move under half a metre is noise-level; a flip back within a second
-  // (five refreshes) counts as undoing the switch.
-  constexpr float MOVE_METRES = 0.5F;
-  constexpr std::uint32_t FLIP_BACK_REFRESHES = 5;
   for (std::size_t slot = 0;
        slot < players.size() && slot < jitterTracks.size(); ++slot)
   {
@@ -57,28 +144,7 @@ void MatchEngine::observePlanJitter(bool scheduled)
     ++track.refreshesSinceSwitch;
     if (scheduled)
     {
-      MovementJitterStats::ByIntent& bucket =
-          side.byIntent[static_cast<std::size_t>(player.intent)];
-      ++bucket.refreshes;
-      bucket.targetMoveMetres += static_cast<double>(moved);
-      if (moved > MOVE_METRES)
-      {
-        ++bucket.moves;
-        if (length(track.lastMove) > MOVE_METRES &&
-            move.x * track.lastMove.x + move.y * track.lastMove.y < 0.0F)
-        {
-          ++bucket.reversals;
-        }
-      }
-      if (switched)
-      {
-        ++bucket.switchesIn;
-        if (player.intent == track.intentBefore &&
-            track.refreshesSinceSwitch <= FLIP_BACK_REFRESHES)
-        {
-          ++bucket.flipBacks;
-        }
-      }
+      countScheduledPlan(side, track, player, move, moved, switched);
     }
     else
     {
@@ -103,9 +169,8 @@ void MatchEngine::observeRunJitter(float dt)
   {
     return;
   }
-  // Runs are judged over 2 s windows; turns every 0.2 s above 1 m/s.
+  // Runs are judged over 2 s windows; turns every 0.2 s.
   constexpr std::uint64_t WINDOW_TICKS = 20;
-  constexpr float RUNNING_SPEED = 1.0F;
   const bool sample =
       periodElapsed(MatchTuning::Timing::TACTICAL_REFRESH_STEPS);
   const bool windowEnds = periodElapsed(WINDOW_TICKS);
@@ -133,32 +198,7 @@ void MatchEngine::observeRunJitter(float dt)
     }
     MovementJitterStats& side = movementJitter[player.isHomeTeam ? 0 : 1];
     side.playerSeconds += static_cast<double>(dt);
-    // Speed surging: rising then falling (or back) while running.
-    constexpr float SURGE_SPEED = 2.0F;
-    constexpr float SURGE_ACCELERATION = 0.5F;
-    const float speedNow = length(player.velocity);
-    const float speedChange = speedNow - track.lastSpeed;
-    track.lastSpeed = speedNow;
-    if (speedNow > SURGE_SPEED)
-    {
-      auto& job = side.byIntent[static_cast<std::size_t>(player.intent)];
-      side.runningSeconds += static_cast<double>(dt);
-      job.runningSeconds += static_cast<double>(dt);
-      if (std::abs(speedChange) > SURGE_ACCELERATION * dt)
-      {
-        const std::int8_t trend = speedChange > 0.0F ? 1 : -1;
-        if (track.speedTrend != 0 && trend != track.speedTrend)
-        {
-          ++side.speedReversals;
-          ++job.speedReversals;
-        }
-        track.speedTrend = trend;
-      }
-    }
-    else
-    {
-      track.speedTrend = 0;
-    }
+    countSurge(side, track, player, dt);
     track.windowPath +=
         static_cast<double>(length(player.position - track.lastPosition));
     track.lastPosition = player.position;
@@ -172,17 +212,7 @@ void MatchEngine::observeRunJitter(float dt)
     }
     if (sample)
     {
-      const Vector2F before = track.lastVelocity;
-      const Vector2F now = player.velocity;
-      if (length(before) > RUNNING_SPEED && length(now) > RUNNING_SPEED)
-      {
-        ++side.turnSamples;
-        if (before.x * now.x + before.y * now.y < 0.0F)
-        {
-          ++side.sharpTurns;
-        }
-      }
-      track.lastVelocity = now;
+      countTurn(side, track, player);
     }
   }
 }

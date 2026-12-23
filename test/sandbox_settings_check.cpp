@@ -91,10 +91,11 @@ int main()
             "cannot set the test runtime directory");
 #endif
     // Close the log before removing the scratch directory on Windows.
-    const struct LogCleanup
+    struct LogCleanup
     {
       ~LogCleanup() { Logger::shutdown(); }
-    } logCleanup;
+    };
+    const LogCleanup logCleanup;
     Logger::init();
     GameController controller;
     controller.newGame(1, 1);
@@ -107,10 +108,11 @@ int main()
     {
       // Cancel during the first flush, while the replacement is still in
       // memory and before it can replace the active game or its save.
-      const struct FaultHookCleanup
+      struct FaultHookCleanup
       {
         ~FaultHookCleanup() { SaveManager::setFaultHook(nullptr); }
-      } cleanup;
+      };
+      const FaultHookCleanup cleanup;
       SaveManager::setFaultHook(
           [&stop](SaveManager::FaultPoint point, sqlite3*)
           {

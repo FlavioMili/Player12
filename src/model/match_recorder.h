@@ -344,36 +344,45 @@ class MatchRecorder
   virtual void onDecisionDetail(const MatchEngine& /*engine*/,
                                 const MatchDecisionDetail& /*detail*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
   virtual void onRankingDetail(const MatchEngine& /*engine*/,
                                const MatchRankingDetail& /*detail*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
   virtual void onDuelDetail(const MatchEngine& /*engine*/,
                             const MatchDuelDetail& /*detail*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
 
   /** Both sides' jobs, each time the off-ball plan is refreshed. */
   virtual void onTeamPlan(const MatchEngine& /*engine*/,
                           const MatchTeamPlan& /*plan*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
 
   /** An on-ball decision, before its action is executed. */
   virtual void onDecision(const MatchEngine& /*engine*/,
                           const MatchDecisionRecord& /*decision*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
 
   /** An action as executed. */
   virtual void onAction(const MatchEngine& /*engine*/,
                         const MatchActionRecord& /*action*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
 
   /** The end of a fixed step: read the engine's state through its getters. */
-  virtual void onStepEnd(const MatchEngine& /*engine*/) {}
+  virtual void onStepEnd(const MatchEngine& /*engine*/)
+  {
+    // Optional hook: recorders that ignore this event do nothing.
+  }
 
   /** Stage 1 possession diagnostics are opt-in and observational. Helper
    * snapshots may be intermediate; validate invariants only at step end. */
@@ -383,6 +392,7 @@ class MatchRecorder
                                        const PossessionSnapshot& /*snapshot*/,
                                        PossessionId /*executedVersion*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
   /** An actual gate taken in the contact sweep. Some gates precede reach
    * testing: a gate observation does not prove the ball was playable. */
@@ -390,5 +400,6 @@ class MatchRecorder
                                        const MatchPlayer& /*player*/,
                                        PossessionContactGate /*gate*/)
   {
+    // Optional hook: recorders that ignore this event do nothing.
   }
 };

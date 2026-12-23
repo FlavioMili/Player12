@@ -182,6 +182,31 @@ std::string joinNames(const std::vector<std::string>& names, std::size_t limit)
   if (names.size() > limit) joined += ", ...";
   return joined;
 }
+
+/** Individual focus: any attribute; outside the role it stops at the
+ * player's potential + 5 and does not raise the role rating. */
+template <class Stats, class Eligible, class Add>
+void applyFocusShare(const Stats& stats, const StatMix& role,
+                     const StatMix& wanted, float ceiling, float growth,
+                     const Eligible& eligible, const Add& add, float& remainder)
+{
+  StatMix weights{};
+  float total = 0.0f;
+  for (std::size_t stat = 0; stat < STAT_COUNT; ++stat)
+  {
+    if (wanted[stat] <= 0.0f || !eligible(stat)) continue;
+    if (role[stat] <= 0.0f && stats.at(STAT_NAMES[stat]) >= ceiling) continue;
+    weights[stat] = wanted[stat];
+    total += wanted[stat];
+  }
+  if (total <= 0.0f) return;
+  const float share = growth * FOCUS_SHARE;
+  for (std::size_t stat = 0; stat < STAT_COUNT; ++stat)
+  {
+    if (weights[stat] > 0.0f) add(stat, share * weights[stat] / total);
+  }
+  remainder -= share;
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -537,30 +562,11 @@ float applyDirectedGrowth(Player& player, float growth,
     remainder -= share;
   }
 
-  // Individual focus: any attribute; outside the role it stops at the
-  // player's potential + 5 and does not raise the role rating.
   if (focus != TrainingFocus::None)
   {
-    const StatMix wanted = focusAttributeMix(focus, config);
-    const float ceiling = player.getPotential() + NON_ROLE_CEILING;
-    StatMix weights{};
-    float total = 0.0f;
-    for (std::size_t stat = 0; stat < STAT_COUNT; ++stat)
-    {
-      if (wanted[stat] <= 0.0f || !eligible(stat)) continue;
-      if (role[stat] <= 0.0f && stats[STAT_NAMES[stat]] >= ceiling) continue;
-      weights[stat] = wanted[stat];
-      total += wanted[stat];
-    }
-    if (total > 0.0f)
-    {
-      const float share = growth * FOCUS_SHARE;
-      for (std::size_t stat = 0; stat < STAT_COUNT; ++stat)
-      {
-        if (weights[stat] > 0.0f) add(stat, share * weights[stat] / total);
-      }
-      remainder -= share;
-    }
+    applyFocusShare(stats, role, focusAttributeMix(focus, config),
+                    player.getPotential() + NON_ROLE_CEILING, growth, eligible,
+                    add, remainder);
   }
   player.setStats(stats);
   return remainder;

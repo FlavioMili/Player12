@@ -340,7 +340,7 @@ TEST(ManagerContractFlow, ComputerManagersSignContractsAndMoveClubs)
 
   // Vacancies at the big clubs: some of them go for another club's coach.
   int moves = 0;
-  for (int week = 0; week < 60 && moves == 0; ++week)
+  for (int week = 0; week < 60; ++week)
   {
     std::vector<std::pair<std::uint32_t, TeamID>> before;
     for (const AiManager& manager : career.getAiManagers())
@@ -362,6 +362,7 @@ TEST(ManagerContractFlow, ComputerManagersSignContractsAndMoveClubs)
           !career.clubManager(club))
         ++moves;
     }
+    if (moves != 0) break;
   }
   EXPECT_GT(moves, 0) << "bigger clubs lure coaches away";
 }

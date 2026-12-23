@@ -12,6 +12,8 @@
 
 #include <cctype>
 #include <cfloat>
+#include <format>
+#include <memory>
 #include <set>
 #include <utility>
 
@@ -56,7 +58,7 @@ const World::FieldSpec* specOf(Kind kind, std::string_view path)
 {
   const auto& all = World::fields(kind);
   const auto found = std::ranges::find(all, path, &World::FieldSpec::path);
-  return found == all.end() ? nullptr : &*found;
+  return found == all.end() ? nullptr : std::to_address(found);
 }
 std::string fieldLabel(std::optional<Kind> kind, const std::string& path)
 {
@@ -119,18 +121,19 @@ State::State(GUIView* owner, Options start)
 
 std::optional<Kind> State::kindOf(Page page)
 {
-  if (page < Page::Language || page > Page::Player)
+  using enum Page;
+  if (page < Language || page > Player)
   {
     return std::nullopt;
   }
-  return static_cast<Kind>(static_cast<int>(page) -
-                           static_cast<int>(Page::Language));
+  return static_cast<Kind>(std::to_underlying(page) -
+                           std::to_underlying(Language));
 }
 
 State::Page State::pageOf(Kind kind)
 {
-  return static_cast<Page>(static_cast<int>(kind) +
-                           static_cast<int>(Page::Language));
+  return static_cast<Page>(std::to_underlying(kind) +
+                           std::to_underlying(Page::Language));
 }
 
 json* State::entity(Kind kind, std::int64_t key)
@@ -149,6 +152,22 @@ json* State::entity(Kind kind, std::int64_t key)
              : nullptr;
 }
 
+namespace
+{
+/** Read-only counterpart of State::entity for a key of 0 or more. */
+const json* findEntity(const World::Document& doc, Kind kind, std::int64_t key)
+{
+  if (kind != Kind::Travel)
+  {
+    return doc.find(kind, key);
+  }
+  const json& travel = doc.section(kind);
+  return static_cast<std::size_t>(key) < travel.size()
+             ? &travel.at(static_cast<std::size_t>(key))
+             : nullptr;
+}
+}  // namespace
+
 std::string State::selectedName() const
 {
   const auto k = kind();
@@ -156,7 +175,7 @@ std::string State::selectedName() const
   {
     return {};
   }
-  const json* found = const_cast<State*>(this)->entity(*k, selected);
+  const json* found = findEntity(doc, *k, selected);
   return found != nullptr ? World::entityName(*k, *found) : std::string();
 }
 
@@ -267,15 +286,16 @@ void State::request(Action action, std::filesystem::path path)
 
 void State::perform(Action action, const std::filesystem::path& path)
 {
+  using enum Action;
   switch (action)
   {
-    case Action::NewTemplate:
+    case NewTemplate:
       load(World::templateDocument(), {}, false);
       break;
-    case Action::NewEmpty:
+    case NewEmpty:
       load(World::Document::empty(LOC("WORLD_NEW_NAME")), {}, false);
       break;
-    case Action::Open:
+    case Open:
       if (path.empty())
       {
         load(*World::defaultWorld(), {}, false);
@@ -285,10 +305,10 @@ void State::perform(Action action, const std::filesystem::path& path)
         openFile(path);
       }
       break;
-    case Action::Close:
+    case Close:
       next_scene = CareerStart::mainMenu(view);
       break;
-    case Action::None:
+    case None:
       break;
   }
 }
@@ -299,16 +319,17 @@ bool State::startCareer()
   {
     return false;
   }
-  const bool blocked = World::hasErrors(problems(true)) ||
-                       World::countOf(issues, World::Severity::Blocking) != 0;
-  if (blocked)
+  if (const bool blocked =
+          World::hasErrors(problems(true)) ||
+          World::countOf(issues, World::Severity::Blocking) != 0;
+      blocked)
   {
     setPage(Page::Problems);
     notify(LOC("WORLD_ERR_CANT_START"), true);
     return false;
   }
   auto world = std::make_shared<const World::Document>(doc);
-  next_scene = options.career_slot
+  next_scene = options.career_slot.has_value()
                    ? CareerStart::startCareer(view, *options.career_slot, world)
                    : CareerStart::chooseSlot(view, world);
   return true;
@@ -459,24 +480,23 @@ std::vector<std::pair<Page, std::string>> navigation(const State& state)
   {
     items.emplace_back(
         State::pageOf(kind),
-        kindName(kind) + " (" + std::to_string(state.doc.count(kind)) + ")");
+        std::format("{} ({})", kindName(kind), state.doc.count(kind)));
   }
-  items.emplace_back(Page::Problems,
-                     std::string(LOC("WORLD_NAV_PROBLEMS")) + " (" +
-                         std::to_string(state.issues.size()) + ")");
+  items.emplace_back(
+      Page::Problems,
+      std::format("{} ({})", LOC("WORLD_NAV_PROBLEMS"), state.issues.size()));
   if (state.openConflicts() != 0)
   {
     items.emplace_back(Page::Conflicts,
-                       std::string(LOC("WORLD_NAV_CONFLICTS")) + " (" +
-                           std::to_string(state.openConflicts()) + ")");
+                       std::format("{} ({})", LOC("WORLD_NAV_CONFLICTS"),
+                                   state.openConflicts()));
   }
   if (!state.additions.empty() || !state.auto_merges.empty())
   {
     items.emplace_back(
         Page::Review,
-        std::string(LOC("WORLD_NAV_REVIEW")) + " (" +
-            std::to_string(state.additions.size() + state.auto_merges.size()) +
-            ")");
+        std::format("{} ({})", LOC("WORLD_NAV_REVIEW"),
+                    state.additions.size() + state.auto_merges.size()));
   }
   return items;
 }
@@ -513,8 +533,8 @@ void State::renderHeader()
       continue;
     }
     any = true;
-    const std::string label = format(keys[i], {std::to_string(totals[i])}) +
-                              "##counter" + std::to_string(i);
+    const std::string label = std::format(
+        "{}##counter{}", format(keys[i], {std::to_string(totals[i])}), i);
     UI::sameLineIfFits(UI::buttonWidth(label.c_str(), UI::ButtonSize::COMPACT));
     ImGui::PushStyleColor(ImGuiCol_Text, colours[i]);
     if (UI::secondaryButton(label.c_str(), ImVec2(0, 0),
@@ -592,7 +612,7 @@ void State::renderNavigation(float width)
   int index = 0;
   for (const auto& [target, label] : navigation(*this))
   {
-    const std::string id = label + "###nav" + std::to_string(index++);
+    const std::string id = std::format("{}###nav{}", label, index++);
     if (ImGui::Selectable(id.c_str(), page == target, 0,
                           ImVec2(0, ImGui::GetFrameHeight())) &&
         page != target)
@@ -635,7 +655,7 @@ const char* popupId(State::Popup popup)
                                                      "##world_delete",
                                                      "##world_summary",
                                                      "##world_dropped"};
-  return IDS.at(static_cast<std::size_t>(popup));
+  return IDS.at(static_cast<std::size_t>(std::to_underlying(popup)));
 }
 }  // namespace
 
@@ -683,14 +703,14 @@ void State::renderChooser()
   for (const World::Library::Entry& entry : library)
   {
     const auto count = [&](Kind kind)
-    { return std::to_string(entry.counts[static_cast<std::size_t>(kind)]); };
+    { return std::to_string(entry.counts[std::to_underlying(kind)]); };
     entries.emplace_back(entry.manifest.name + "  -  " +
                              format("WORLD_ENTRY_COUNTS",
                                     {count(Kind::Club), count(Kind::Player)}),
                          entry.path);
   }
   bool close = false;
-  for (std::size_t i = 0; i < entries.size() && !close; ++i)
+  for (std::size_t i = 0; i < entries.size(); ++i)
   {
     ImGui::PushID(static_cast<int>(i));
     const auto& [label, path] = entries[i];
@@ -709,6 +729,7 @@ void State::renderChooser()
     {
       request(Action::Open, path);
     }
+    break;
   }
   if (library.empty())
   {
@@ -725,6 +746,89 @@ void State::renderChooser()
   endModal(cancelPressed() || close);
 }
 
+namespace
+{
+void newWorldPopup(State& state)
+{
+  if (!state.modal(LOC("WORLD_NEW_TITLE")))
+  {
+    return;
+  }
+  const ImVec2 wide(-FLT_MIN, 0);
+  bool close = false;
+  for (const auto& [action, label] :
+       {std::pair{State::Action::NewTemplate, "WORLD_NEW_TEMPLATE"},
+        std::pair{State::Action::NewEmpty, "WORLD_NEW_EMPTY"}})
+  {
+    const bool templated = action == State::Action::NewTemplate;
+    if (templated ? UI::primaryButton(LOC(label), wide)
+                  : UI::secondaryButton(LOC(label), wide))
+    {
+      state.request(action);
+      close = true;
+    }
+    muted(LOC(templated ? "WORLD_NEW_TEMPLATE_HINT" : "WORLD_NEW_EMPTY_HINT"));
+  }
+  State::endModal(close || cancelPressed(wide));
+}
+
+/** The "discard changes" and "delete entity" confirmations. */
+void confirmPopup(State& state)
+{
+  const bool discard = state.popup == State::Popup::Discard;
+  const auto result =
+      discard
+          ? UI::confirmDialog(popupId(state.popup), LOC("WORLD_DISCARD_TITLE"),
+                              LOC("WORLD_DISCARD_BODY"), LOC("WORLD_DISCARD"),
+                              LOC("WORLD_KEEP_EDITING"))
+          : UI::confirmDialog(
+                popupId(state.popup),
+                format("WORLD_DELETE_TITLE", {state.selectedName()}).c_str(),
+                state.popup_text.c_str(), LOC("WORLD_BTN_DELETE"),
+                LOC("WORLD_BTN_CANCEL"));
+  if (result == UI::DialogResult::CONFIRM && !discard)
+  {
+    state.removeSelected();
+  }
+  else if (result == UI::DialogResult::CONFIRM)
+  {
+    state.dirty = false;
+    state.perform(std::exchange(state.pending, State::Action::None),
+                  state.pending_path);
+  }
+  else if (result == UI::DialogResult::CANCEL)
+  {
+    state.pending = State::Action::None;
+  }
+  if (result != UI::DialogResult::NONE)
+  {
+    state.popup = State::Popup::None;
+  }
+}
+
+void droppedPopup(State& state)
+{
+  if (!state.modal(LOC("WORLD_DROP_TITLE")))
+  {
+    return;
+  }
+  muted(format("WORLD_DROP_BODY", {stem(state.pending_path)}));
+  const bool combine = UI::primaryButton(LOC("WORLD_DROP_COMBINE"));
+  ImGui::SameLine();
+  const bool open = UI::secondaryButton(LOC("WORLD_DROP_OPEN"));
+  ImGui::SameLine();
+  if (combine)
+  {
+    state.combineFile(state.pending_path);
+  }
+  else if (open)
+  {
+    state.openFile(state.pending_path);
+  }
+  State::endModal(combine || open || cancelPressed());
+}
+}  // namespace
+
 void State::renderPopups()
 {
   if (open_popup != Popup::None)
@@ -738,84 +842,20 @@ void State::renderPopups()
     case Popup::None:
       break;
     case Popup::New:
-      if (modal(LOC("WORLD_NEW_TITLE")))
-      {
-        const ImVec2 wide(-FLT_MIN, 0);
-        bool close = false;
-        for (const auto& [action, label] :
-             {std::pair{Action::NewTemplate, "WORLD_NEW_TEMPLATE"},
-              std::pair{Action::NewEmpty, "WORLD_NEW_EMPTY"}})
-        {
-          const bool templated = action == Action::NewTemplate;
-          if (templated ? UI::primaryButton(LOC(label), wide)
-                        : UI::secondaryButton(LOC(label), wide))
-          {
-            request(action);
-            close = true;
-          }
-          muted(LOC(templated ? "WORLD_NEW_TEMPLATE_HINT"
-                              : "WORLD_NEW_EMPTY_HINT"));
-        }
-        endModal(close || cancelPressed(wide));
-      }
+      newWorldPopup(*this);
       break;
     case Popup::Chooser:
       renderChooser();
       break;
     case Popup::Discard:
     case Popup::Delete:
-    {
-      const bool discard = popup == Popup::Discard;
-      const auto result =
-          discard ? UI::confirmDialog(
-                        popupId(popup), LOC("WORLD_DISCARD_TITLE"),
-                        LOC("WORLD_DISCARD_BODY"), LOC("WORLD_DISCARD"),
-                        LOC("WORLD_KEEP_EDITING"))
-                  : UI::confirmDialog(
-                        popupId(popup),
-                        format("WORLD_DELETE_TITLE", {selectedName()}).c_str(),
-                        popup_text.c_str(), LOC("WORLD_BTN_DELETE"),
-                        LOC("WORLD_BTN_CANCEL"));
-      if (result == UI::DialogResult::CONFIRM && !discard)
-      {
-        removeSelected();
-      }
-      else if (result == UI::DialogResult::CONFIRM)
-      {
-        dirty = false;
-        perform(std::exchange(pending, Action::None), pending_path);
-      }
-      else if (result == UI::DialogResult::CANCEL)
-      {
-        pending = Action::None;
-      }
-      if (result != UI::DialogResult::NONE)
-      {
-        popup = Popup::None;
-      }
+      confirmPopup(*this);
       break;
-    }
     case Popup::Summary:
       renderSummary();
       break;
     case Popup::Dropped:
-      if (modal(LOC("WORLD_DROP_TITLE")))
-      {
-        muted(format("WORLD_DROP_BODY", {stem(pending_path)}));
-        const bool combine = UI::primaryButton(LOC("WORLD_DROP_COMBINE"));
-        ImGui::SameLine();
-        const bool open = UI::secondaryButton(LOC("WORLD_DROP_OPEN"));
-        ImGui::SameLine();
-        if (combine)
-        {
-          combineFile(pending_path);
-        }
-        else if (open)
-        {
-          openFile(pending_path);
-        }
-        endModal(combine || open || cancelPressed());
-      }
+      droppedPopup(*this);
       break;
   }
 }

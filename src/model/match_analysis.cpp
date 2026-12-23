@@ -204,22 +204,12 @@ float SideSummary::passesAllowedPerAction(int opponent_passes) const
          static_cast<float>(std::max(actions, 1));
 }
 
-MatchAnalysis analyseMatch(const AnalysisInput& input)
+namespace
 {
-  MatchAnalysis analysis;
-  analysis.full_time = input.full_time;
-  if (input.stats == nullptr)
-  {
-    return analysis;
-  }
+/** Shots by flank, goals and the players' defensive totals. */
+void tallyMatch(const AnalysisInput& input, SideSummary& own, SideSummary& opp)
+{
   const bool home = input.managed_home;
-  const auto name = [&input](PlayerID id)
-  { return input.name_of ? input.name_of(id) : std::string(); };
-
-  SideSummary& own = analysis.own;
-  SideSummary& opp = analysis.opponent;
-  fillFromStats(*input.stats, home, own);
-  fillFromStats(*input.stats, !home, opp);
   for (const ShotRecord& shot : extractShots(input.events))
   {
     SideSummary& side = shot.home == home ? own : opp;
@@ -245,10 +235,11 @@ MatchAnalysis analyseMatch(const AnalysisInput& input)
     side.aerials_won += line.aerialDuelsWon;
     side.aerials_lost += line.aerialDuelsLost;
   }
+}
 
-  const int totalShots = own.shots + opp.shots;
-  analysis.enough_data = totalShots >= R::MIN_SHOTS;
-  analysis.tentative = totalShots < R::CONFIDENT_SHOTS;
+void describeSample(MatchAnalysis& analysis, const AnalysisInput& input,
+                    int totalShots)
+{
   const char* sample = "ANALYSIS_SAMPLE_OK";
   if (!analysis.enough_data)
   {
@@ -261,8 +252,12 @@ MatchAnalysis analyseMatch(const AnalysisInput& input)
   analysis.sample = {.key = sample,
                      .args = {std::to_string(totalShots),
                               std::to_string(static_cast<int>(input.minute))}};
+}
 
-  // Players: ratings far from the baseline and low condition.
+/** Players: ratings far from the baseline and low condition. */
+void addPlayerNotes(MatchAnalysis& analysis, const AnalysisInput& input)
+{
+  const bool home = input.managed_home;
   for (const PlayerMatchStats& line : input.players)
   {
     if (line.isHomeTeam != home || line.minutesPlayed < R::RATING_MIN_MINUTES)
@@ -295,8 +290,13 @@ MatchAnalysis analyseMatch(const AnalysisInput& input)
   std::ranges::stable_sort(analysis.notes,
                            [](const PlayerNote& a, const PlayerNote& b)
                            { return a.kind < b.kind; });
+}
 
-  // Observations: what happened, with the numbers behind it.
+/** What happened, with the numbers behind it. */
+void addObservations(MatchAnalysis& analysis, float allowed, int aerials)
+{
+  const SideSummary& own = analysis.own;
+  const SideSummary& opp = analysis.opponent;
   analysis.observations.push_back(
       {.key = "ANALYSIS_OBS_CHANCES",
        .args = {std::to_string(own.shots), decimal(own.xg),
@@ -318,13 +318,11 @@ MatchAnalysis analyseMatch(const AnalysisInput& input)
                   std::to_string(
                       opp.flank_shots[std::to_underlying(flank->first)])}});
   }
-  const float allowed = own.passesAllowedPerAction(opp.passes_attempted);
   analysis.observations.push_back(
       {.key = "ANALYSIS_OBS_PRESS",
        .args = {oneDecimal(allowed), std::to_string(opp.passes_attempted),
                 std::to_string(own.tackles_attempted + own.interceptions),
                 percent(opp.passCompletion())}});
-  const int aerials = own.aerials_won + own.aerials_lost;
   if (const int tackles = own.tackles_attempted; aerials > 0 || tackles > 0)
   {
     analysis.observations.push_back(
@@ -332,93 +330,111 @@ MatchAnalysis analyseMatch(const AnalysisInput& input)
          .args = {std::to_string(own.aerials_won), std::to_string(aerials),
                   std::to_string(own.tackles_won), std::to_string(tackles)}});
   }
+}
 
-  // Suggestions, each with the evidence that triggered it.
-  const bool canSubstitute = !input.full_time && input.substitutions_left > 0;
+std::string nameOf(const AnalysisInput& input, PlayerID id)
+{
+  return input.name_of ? input.name_of(id) : std::string();
+}
+
+void addTiredSubstitution(MatchAnalysis& analysis, const AnalysisInput& input,
+                          bool canSubstitute)
+{
   for (const PlayerNote& note : analysis.notes)
   {
     if (note.kind != PlayerNote::Kind::Tired || !canSubstitute)
     {
       continue;
     }
-    addSuggestion(
-        analysis, AnalysisSuggestion::Kind::SubstituteTired, 90,
-        {.key = "ANALYSIS_SUGGEST_SUB_TIRED", .args = {name(note.player)}},
-        {.key = "ANALYSIS_REASON_SUB_TIRED",
-         .args = {name(note.player), percent(note.value)}},
-        note.player);
+    addSuggestion(analysis, AnalysisSuggestion::Kind::SubstituteTired, 90,
+                  {.key = "ANALYSIS_SUGGEST_SUB_TIRED",
+                   .args = {nameOf(input, note.player)}},
+                  {.key = "ANALYSIS_REASON_SUB_TIRED",
+                   .args = {nameOf(input, note.player), percent(note.value)}},
+                  note.player);
     break;  // One fatigue change at a time.
   }
-  if (analysis.enough_data)
+}
+
+/** Suggestions that need enough shots to be worth making. */
+void addTacticalSuggestions(MatchAnalysis& analysis, const AnalysisInput& input,
+                            float allowed, int aerials, bool canSubstitute)
+{
+  const SideSummary& own = analysis.own;
+  const SideSummary& opp = analysis.opponent;
+  if (const auto flank = dominantFlank(opp))
   {
-    if (const auto flank = dominantFlank(opp))
-    {
-      addSuggestion(analysis, AnalysisSuggestion::Kind::ProtectFlank, 80,
-                    {.key = "ANALYSIS_SUGGEST_PROTECT_FLANK",
-                     .args = {flankKey(mirrored(flank->first))}},
-                    {.key = "ANALYSIS_REASON_PROTECT_FLANK",
-                     .args = {percent(flank->second), decimal(opp.xg)}});
-    }
-    if (const auto flank = dominantFlank(own))
-    {
-      addSuggestion(analysis, AnalysisSuggestion::Kind::AttackFlank, 50,
-                    {.key = "ANALYSIS_SUGGEST_ATTACK_FLANK",
-                     .args = {flankKey(flank->first)}},
-                    {.key = "ANALYSIS_REASON_ATTACK_FLANK",
-                     .args = {percent(flank->second), decimal(own.xg)}});
-    }
-    if (own.possession >= 55.0F && own.xg < opp.xg && own.shots <= opp.shots &&
-        own.passes_attempted >= R::CREATE_MIN_PASSES)
-    {
-      addSuggestion(analysis, AnalysisSuggestion::Kind::CreateMore, 70,
-                    {.key = "ANALYSIS_SUGGEST_CREATE", .args = {}},
-                    {.key = "ANALYSIS_REASON_CREATE",
-                     .args = {percent(own.possession / 100.0F), decimal(own.xg),
-                              std::to_string(own.shots)}});
-    }
-    if (allowed > R::LOOSE_PRESS && opp.passCompletion() >= 0.8F &&
-        opp.passes_attempted >= R::PRESS_MIN_PASSES &&
-        own.tackles_attempted + own.interceptions >= R::PRESS_MIN_ACTIONS)
-    {
-      addSuggestion(
-          analysis, AnalysisSuggestion::Kind::PressHigher, 60,
-          {.key = "ANALYSIS_SUGGEST_PRESS", .args = {}},
-          {.key = "ANALYSIS_REASON_PRESS",
-           .args = {oneDecimal(allowed), percent(opp.passCompletion())}});
-    }
-    if (aerials >= R::MIN_AERIALS &&
-        static_cast<float>(own.aerials_lost) / static_cast<float>(aerials) >=
-            R::AERIAL_LOSS_SHARE)
-    {
-      addSuggestion(analysis, AnalysisSuggestion::Kind::KeepBallOnGround, 55,
-                    {.key = "ANALYSIS_SUGGEST_GROUND", .args = {}},
-                    {.key = "ANALYSIS_REASON_GROUND",
-                     .args = {std::to_string(own.aerials_lost),
-                              std::to_string(aerials)}});
-    }
-    if (own.goals > opp.goals && opp.xg > own.xg + 0.4F &&
-        opp.shots >= R::TIGHTEN_MIN_SHOTS)
-    {
-      addSuggestion(analysis, AnalysisSuggestion::Kind::TightenUp, 75,
-                    {.key = "ANALYSIS_SUGGEST_TIGHTEN", .args = {}},
-                    {.key = "ANALYSIS_REASON_TIGHTEN",
-                     .args = {decimal(opp.xg), decimal(own.xg)}});
-    }
-    for (const PlayerNote& note : analysis.notes)
-    {
-      if (note.kind != PlayerNote::Kind::Struggling || !canSubstitute)
-      {
-        continue;
-      }
-      addSuggestion(
-          analysis, AnalysisSuggestion::Kind::SubstituteStruggling, 45,
-          {.key = "ANALYSIS_SUGGEST_SUB_POOR", .args = {name(note.player)}},
-          {.key = "ANALYSIS_REASON_SUB_POOR",
-           .args = {name(note.player), oneDecimal(note.value)}},
-          note.player);
-      break;
-    }
+    addSuggestion(analysis, AnalysisSuggestion::Kind::ProtectFlank, 80,
+                  {.key = "ANALYSIS_SUGGEST_PROTECT_FLANK",
+                   .args = {flankKey(mirrored(flank->first))}},
+                  {.key = "ANALYSIS_REASON_PROTECT_FLANK",
+                   .args = {percent(flank->second), decimal(opp.xg)}});
   }
+  if (const auto flank = dominantFlank(own))
+  {
+    addSuggestion(analysis, AnalysisSuggestion::Kind::AttackFlank, 50,
+                  {.key = "ANALYSIS_SUGGEST_ATTACK_FLANK",
+                   .args = {flankKey(flank->first)}},
+                  {.key = "ANALYSIS_REASON_ATTACK_FLANK",
+                   .args = {percent(flank->second), decimal(own.xg)}});
+  }
+  if (own.possession >= 55.0F && own.xg < opp.xg && own.shots <= opp.shots &&
+      own.passes_attempted >= R::CREATE_MIN_PASSES)
+  {
+    addSuggestion(analysis, AnalysisSuggestion::Kind::CreateMore, 70,
+                  {.key = "ANALYSIS_SUGGEST_CREATE", .args = {}},
+                  {.key = "ANALYSIS_REASON_CREATE",
+                   .args = {percent(own.possession / 100.0F), decimal(own.xg),
+                            std::to_string(own.shots)}});
+  }
+  if (allowed > R::LOOSE_PRESS && opp.passCompletion() >= 0.8F &&
+      opp.passes_attempted >= R::PRESS_MIN_PASSES &&
+      own.tackles_attempted + own.interceptions >= R::PRESS_MIN_ACTIONS)
+  {
+    addSuggestion(
+        analysis, AnalysisSuggestion::Kind::PressHigher, 60,
+        {.key = "ANALYSIS_SUGGEST_PRESS", .args = {}},
+        {.key = "ANALYSIS_REASON_PRESS",
+         .args = {oneDecimal(allowed), percent(opp.passCompletion())}});
+  }
+  if (aerials >= R::MIN_AERIALS &&
+      static_cast<float>(own.aerials_lost) / static_cast<float>(aerials) >=
+          R::AERIAL_LOSS_SHARE)
+  {
+    addSuggestion(
+        analysis, AnalysisSuggestion::Kind::KeepBallOnGround, 55,
+        {.key = "ANALYSIS_SUGGEST_GROUND", .args = {}},
+        {.key = "ANALYSIS_REASON_GROUND",
+         .args = {std::to_string(own.aerials_lost), std::to_string(aerials)}});
+  }
+  if (own.goals > opp.goals && opp.xg > own.xg + 0.4F &&
+      opp.shots >= R::TIGHTEN_MIN_SHOTS)
+  {
+    addSuggestion(analysis, AnalysisSuggestion::Kind::TightenUp, 75,
+                  {.key = "ANALYSIS_SUGGEST_TIGHTEN", .args = {}},
+                  {.key = "ANALYSIS_REASON_TIGHTEN",
+                   .args = {decimal(opp.xg), decimal(own.xg)}});
+  }
+  for (const PlayerNote& note : analysis.notes)
+  {
+    if (note.kind != PlayerNote::Kind::Struggling || !canSubstitute)
+    {
+      continue;
+    }
+    addSuggestion(
+        analysis, AnalysisSuggestion::Kind::SubstituteStruggling, 45,
+        {.key = "ANALYSIS_SUGGEST_SUB_POOR",
+         .args = {nameOf(input, note.player)}},
+        {.key = "ANALYSIS_REASON_SUB_POOR",
+         .args = {nameOf(input, note.player), oneDecimal(note.value)}},
+        note.player);
+    break;
+  }
+}
+
+/** Orders the suggestions by priority, keeping the best ones. */
+void rankSuggestions(MatchAnalysis& analysis, int totalShots)
+{
   std::ranges::stable_sort(analysis.suggestions, std::greater{},
                            &AnalysisSuggestion::priority);
   if (analysis.suggestions.size() >
@@ -436,6 +452,43 @@ MatchAnalysis analyseMatch(const AnalysisInput& input)
                                                : "ANALYSIS_REASON_TOO_EARLY",
                    .args = {std::to_string(totalShots)}});
   }
+}
+}  // namespace
+
+MatchAnalysis analyseMatch(const AnalysisInput& input)
+{
+  MatchAnalysis analysis;
+  analysis.full_time = input.full_time;
+  if (input.stats == nullptr)
+  {
+    return analysis;
+  }
+  const bool home = input.managed_home;
+
+  SideSummary& own = analysis.own;
+  SideSummary& opp = analysis.opponent;
+  fillFromStats(*input.stats, home, own);
+  fillFromStats(*input.stats, !home, opp);
+  tallyMatch(input, own, opp);
+
+  const int totalShots = own.shots + opp.shots;
+  analysis.enough_data = totalShots >= R::MIN_SHOTS;
+  analysis.tentative = totalShots < R::CONFIDENT_SHOTS;
+  describeSample(analysis, input, totalShots);
+  addPlayerNotes(analysis, input);
+
+  const float allowed = own.passesAllowedPerAction(opp.passes_attempted);
+  const int aerials = own.aerials_won + own.aerials_lost;
+  addObservations(analysis, allowed, aerials);
+
+  // Suggestions, each with the evidence that triggered it.
+  const bool canSubstitute = !input.full_time && input.substitutions_left > 0;
+  addTiredSubstitution(analysis, input, canSubstitute);
+  if (analysis.enough_data)
+  {
+    addTacticalSuggestions(analysis, input, allowed, aerials, canSubstitute);
+  }
+  rankSuggestions(analysis, totalShots);
   return analysis;
 }
 

@@ -86,6 +86,59 @@ std::string nationName(Language nation)
 {
   return LOC(International::teamNameKey(nation).c_str());
 }
+
+template <typename Row, typename Id>
+void drawCell(GUIView* gui, Cell cell, const Row& row, bool isSelected,
+              const ImVec4& text, Id& selected)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const auto& candidate = row.candidate;
+  using enum Cell;
+  switch (cell)
+  {
+    case NAME:
+    {
+      const float x = ImGui::GetCursorPosX();
+      if (ImGui::Selectable("##row", isSelected,
+                            ImGuiSelectableFlags_SpanAllColumns |
+                                ImGuiSelectableFlags_AllowOverlap))
+        selected = isSelected ? 0 : candidate.id;
+      ImGui::SameLine();
+      ImGui::SetCursorPosX(x);
+      if (UI::link(candidate.name.c_str(), "name"))
+        Navigation::openPlayer(gui, candidate.id);
+      if (!candidate.available)
+      {
+        ImGui::SameLine();
+        UI::badge(LOC("CALLUP_INJURED"), palette.negative);
+      }
+      break;
+    }
+    case POS:
+      ImGui::TextColored(palette.muted, "%s", row.role.c_str());
+      break;
+    case AGE:
+      ImGui::TextColored(text, "%d", candidate.age);
+      break;
+    case CLUB:
+      UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.muted);
+      break;
+    case ABILITY:
+      ImGui::TextColored(Theme::ratingColor(candidate.overall), "%d",
+                         candidate.overall);
+      break;
+    case FORM:
+      ImGui::TextColored(text, "%s", row.form.c_str());
+      break;
+    case CONDITION:
+      ImGui::TextColored(candidate.condition < 75 ? palette.warning : text,
+                         "%d%%", candidate.condition);
+      break;
+    case CAPS:
+      ImGui::TextColored(text, "%s", row.caps.c_str());
+      break;
+  }
+}
 }  // namespace
 
 CallUpScene::CallUpScene(GUIView* parent) : ManagementScene(parent) {}
@@ -381,53 +434,8 @@ void CallUpScene::renderTable(const char* id,
       for (std::size_t column = 0; column < COLUMNS.size(); ++column)
       {
         if (!UI::cell(mask, static_cast<int>(column))) continue;
-        using enum Cell;
-        switch (COLUMNS[column].cell)
-        {
-          case NAME:
-          {
-            const float x = ImGui::GetCursorPosX();
-            if (ImGui::Selectable("##row", isSelected,
-                                  ImGuiSelectableFlags_SpanAllColumns |
-                                      ImGuiSelectableFlags_AllowOverlap))
-              selected = isSelected ? 0 : candidate.id;
-            ImGui::SameLine();
-            ImGui::SetCursorPosX(x);
-            if (UI::link(candidate.name.c_str(), "name"))
-              Navigation::openPlayer(guiView, candidate.id);
-            if (!candidate.available)
-            {
-              ImGui::SameLine();
-              UI::badge(LOC("CALLUP_INJURED"), palette.negative);
-            }
-            break;
-          }
-          case POS:
-            ImGui::TextColored(palette.muted, "%s", row.role.c_str());
-            break;
-          case AGE:
-            ImGui::TextColored(text, "%d", candidate.age);
-            break;
-          case CLUB:
-            UI::textFitted(row.club, ImGui::GetContentRegionAvail().x,
-                           palette.muted);
-            break;
-          case ABILITY:
-            ImGui::TextColored(Theme::ratingColor(candidate.overall), "%d",
-                               candidate.overall);
-            break;
-          case FORM:
-            ImGui::TextColored(text, "%s", row.form.c_str());
-            break;
-          case CONDITION:
-            ImGui::TextColored(
-                candidate.condition < 75 ? palette.warning : text, "%d%%",
-                candidate.condition);
-            break;
-          case CAPS:
-            ImGui::TextColored(text, "%s", row.caps.c_str());
-            break;
-        }
+        drawCell(guiView, COLUMNS[column].cell, row, isSelected, text,
+                 selected);
       }
       ImGui::PopID();
       if (isSelected) opened = &row;

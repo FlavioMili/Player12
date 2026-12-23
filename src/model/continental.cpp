@@ -280,6 +280,33 @@ std::optional<size_t> pickMatchdayTeam(
   return best;
 }
 
+/** Takes the next untried edge, backtracking over exhausted teams.
+ * @return False when nothing is left to try. */
+bool takeNextOption(std::vector<std::vector<size_t>>& stack,
+                    std::vector<size_t>& chosen, std::vector<uint8_t>& busy,
+                    const std::vector<std::pair<size_t, size_t>>& edges)
+{
+  while (!stack.empty())
+  {
+    if (auto& list = stack.back(); !list.empty())
+    {
+      const size_t edge = list.back();
+      list.pop_back();
+      busy[edges[edge].first] = 1;
+      busy[edges[edge].second] = 1;
+      chosen.push_back(edge);
+      return true;
+    }
+    stack.pop_back();
+    if (chosen.empty()) return false;
+    const size_t undo = chosen.back();
+    chosen.pop_back();
+    busy[edges[undo].first] = 0;
+    busy[edges[undo].second] = 0;
+  }
+  return false;
+}
+
 bool tryAssignMatchdayRound(size_t teams, size_t round,
                             const std::vector<std::vector<size_t>>& incident,
                             const std::vector<std::pair<size_t, size_t>>& edges,
@@ -289,55 +316,23 @@ bool tryAssignMatchdayRound(size_t teams, size_t round,
   std::vector<size_t> chosen;
   std::vector<std::vector<size_t>> stack;
   size_t steps = 0;
-  bool matched = false;
   while (++steps < DRAW_STEP_BUDGET)
   {
     const std::optional<size_t> team =
         pickMatchdayTeam(teams, incident, matchday, busy, edges);
     if (!team.has_value())
     {
-      matched = true;
-      break;
+      for (const size_t edge : chosen)
+      {
+        matchday[edge] = static_cast<uint8_t>(round);
+      }
+      return true;
     }
     stack.push_back(
         matchdayOptions(*team, incident, matchday, busy, edges, rng));
-    bool advanced = false;
-    while (!stack.empty())
-    {
-      if (auto& list = stack.back(); !list.empty())
-      {
-        const size_t edge = list.back();
-        list.pop_back();
-        busy[edges[edge].first] = 1;
-        busy[edges[edge].second] = 1;
-        chosen.push_back(edge);
-        advanced = true;
-        break;
-      }
-      stack.pop_back();
-      if (chosen.empty())
-      {
-        break;
-      }
-      const size_t undo = chosen.back();
-      chosen.pop_back();
-      busy[edges[undo].first] = 0;
-      busy[edges[undo].second] = 0;
-    }
-    if (!advanced)
-    {
-      break;
-    }
+    if (!takeNextOption(stack, chosen, busy, edges)) return false;
   }
-  if (!matched)
-  {
-    return false;
-  }
-  for (const size_t edge : chosen)
-  {
-    matchday[edge] = static_cast<uint8_t>(round);
-  }
-  return true;
+  return false;
 }
 
 /** Splits the pairings into rounds where every team plays once. */
@@ -356,7 +351,7 @@ std::vector<uint8_t> assignMatchdays(
   {
     std::ranges::fill(matchday, 0);
     bool ok = true;
-    for (size_t round = 1; round <= rounds && ok; ++round)
+    for (size_t round = 1; round <= rounds; ++round)
     {
       // Perfect matching on the unassigned edges: always extend the team
       // with the fewest options first, random among its options.
@@ -507,7 +502,7 @@ void placeOverflowEntrants(const std::vector<PotEntrant>& waiting,
       }
     }
     bool swapped = false;
-    for (size_t index = 0; index < placed.size() && !swapped; ++index)
+    for (size_t index = 0; index < placed.size(); ++index)
     {
       const PotEntrant other = placed[index];
       const size_t pot = other.pot;
@@ -523,6 +518,7 @@ void placeOverflowEntrants(const std::vector<PotEntrant>& waiting,
       placed[index].pot = static_cast<uint8_t>(pot);
       recordPotPlacement(other, room, counts, filled, placed);
       swapped = true;
+      break;
     }
     if (!swapped)
     {
@@ -542,7 +538,7 @@ namespace
 const char* intern(const std::string& text)
 {
   static std::mutex mutex;
-  static std::set<std::string> known;
+  static std::set<std::string, std::less<>> known;
   const std::scoped_lock lock(mutex);
   return known.insert(text).first->c_str();
 }
@@ -664,34 +660,41 @@ nlohmann::json Continental::presetCupJson(int tier)
             {"winner_bonus", p.winner_bonus}}}};
 }
 
+namespace
+{
+/** The cups of the installed world. */
+std::vector<CompetitionRules> worldCups()
+{
+  using Continental::FIRST_CUP_ID;
+  std::vector<CompetitionRules> result;
+  for (const World::ConfederationData& confederation :
+       World::geography().confederations)
+  {
+    // A confederation that lists no cups gets one of its own; an empty
+    // list means it plays none.
+    const nlohmann::json single =
+        nlohmann::json::array({nlohmann::json::object()});
+    const nlohmann::json& list =
+        confederation.cups.is_array() ? confederation.cups : single;
+    for (const nlohmann::json& item : list)
+    {
+      if (constexpr std::size_t MAX_CUPS =
+              std::numeric_limits<LeagueID>::max() - FIRST_CUP_ID + 1;
+          result.size() >= MAX_CUPS || !item.is_object())
+        break;
+      result.push_back(
+          cupFrom(item, confederation.id, confederation.name,
+                  static_cast<LeagueID>(FIRST_CUP_ID + result.size())));
+    }
+  }
+  return result;
+}
+}  // namespace
+
 const std::vector<CompetitionRules>& Continental::competitions()
 {
   static World::PerWorld<std::vector<CompetitionRules>> cups;
-  return cups.get(
-      []
-      {
-        std::vector<CompetitionRules> result;
-        for (const World::ConfederationData& confederation :
-             World::geography().confederations)
-        {
-          // A confederation that lists no cups gets one of its own; an empty
-          // list means it plays none.
-          const nlohmann::json single =
-              nlohmann::json::array({nlohmann::json::object()});
-          const nlohmann::json& list =
-              confederation.cups.is_array() ? confederation.cups : single;
-          for (const nlohmann::json& item : list)
-          {
-            constexpr std::size_t MAX_CUPS =
-                std::numeric_limits<LeagueID>::max() - FIRST_CUP_ID + 1;
-            if (result.size() >= MAX_CUPS || !item.is_object()) break;
-            result.push_back(
-                cupFrom(item, confederation.id, confederation.name,
-                        static_cast<LeagueID>(FIRST_CUP_ID + result.size())));
-          }
-        }
-        return result;
-      });
+  return cups.get([] { return worldCups(); });
 }
 
 const CompetitionRules* Continental::rules(LeagueID competition_id)
@@ -795,6 +798,48 @@ std::vector<uint8_t> Continental::allocatePlaces(
   return places;
 }
 
+namespace
+{
+/** Searches the pairings, relaxing the association rule when it cannot be
+ * met. */
+std::optional<DrawState> solveDraw(
+    const std::vector<Continental::DrawTeam>& ordered,
+    const std::vector<DrawSlot>& slots, uint8_t pots, size_t pot_size,
+    DrawRng& rng)
+{
+  struct Level
+  {
+    uint8_t limit;
+    bool allow_own;
+  };
+  constexpr std::array<Level, 4> LEVELS = {{{2, false},
+                                            {RELAXED_ASSOCIATION_LIMIT, false},
+                                            {NO_ASSOCIATION_LIMIT, false},
+                                            {NO_ASSOCIATION_LIMIT, true}}};
+  for (const Level& level : LEVELS)
+  {
+    for (size_t attempt = 0; attempt < DRAW_ATTEMPTS; ++attempt)
+    {
+      DrawState state;
+      state.pots = pots;
+      state.pot_size = pot_size;
+      state.limit = level.limit;
+      state.allow_own = level.allow_own;
+      for (const Continental::DrawTeam& team : ordered)
+        state.association.push_back(team.association);
+      state.met.assign(ordered.size(), std::vector<uint8_t>(ordered.size(), 0));
+      state.faced.assign(ordered.size(), {});
+      state.host.assign(pots, std::vector<std::vector<int>>(
+                                  pots, std::vector<int>(pot_size, -1)));
+      state.taken.assign(pots, std::vector<std::vector<uint8_t>>(
+                                   pots, std::vector<uint8_t>(pot_size, 0)));
+      if (searchPairings(state, slots, rng)) return state;
+    }
+  }
+  return std::nullopt;
+}
+}  // namespace
+
 std::vector<Continental::LeagueFixture> Continental::drawLeaguePhase(
     const std::vector<DrawTeam>& teams, uint8_t pots, uint32_t seed)
 {
@@ -820,37 +865,8 @@ std::vector<Continental::LeagueFixture> Continental::drawLeaguePhase(
       for (size_t i = 0; i < pot_size; ++i) slots.emplace_back(p, q, i);
 
   DrawRng rng(seed);
-  struct Level
-  {
-    uint8_t limit;
-    bool allow_own;
-  };
-  constexpr std::array<Level, 4> LEVELS = {{{2, false},
-                                            {RELAXED_ASSOCIATION_LIMIT, false},
-                                            {NO_ASSOCIATION_LIMIT, false},
-                                            {NO_ASSOCIATION_LIMIT, true}}};
-  std::optional<DrawState> solved;
-  for (const Level& level : LEVELS)
-  {
-    for (size_t attempt = 0; attempt < DRAW_ATTEMPTS && !solved; ++attempt)
-    {
-      DrawState state;
-      state.pots = pots;
-      state.pot_size = pot_size;
-      state.limit = level.limit;
-      state.allow_own = level.allow_own;
-      for (const DrawTeam& team : ordered)
-        state.association.push_back(team.association);
-      state.met.assign(ordered.size(), std::vector<uint8_t>(ordered.size(), 0));
-      state.faced.assign(ordered.size(), {});
-      state.host.assign(pots, std::vector<std::vector<int>>(
-                                  pots, std::vector<int>(pot_size, -1)));
-      state.taken.assign(pots, std::vector<std::vector<uint8_t>>(
-                                   pots, std::vector<uint8_t>(pot_size, 0)));
-      if (searchPairings(state, slots, rng)) solved = std::move(state);
-    }
-    if (solved) break;
-  }
+  const std::optional<DrawState> solved =
+      solveDraw(ordered, slots, pots, pot_size, rng);
   if (!solved) return fixtures;
 
   std::vector<std::pair<size_t, size_t>> edges;
@@ -876,22 +892,74 @@ std::vector<Continental::LeagueFixture> Continental::drawLeaguePhase(
   return fixtures;
 }
 
+namespace
+{
+/** A league-phase table row with its extra tie-breakers. */
+struct PhaseRow
+{
+  StandingRow row;
+  uint16_t away_goals = 0;
+  uint16_t away_wins = 0;
+  double coefficient = 0.0;
+};
+
+void recordResult(PhaseRow& row, uint8_t scored, uint8_t conceded, bool at_home)
+{
+  StandingRow& r = row.row;
+  ++r.played;
+  r.goals_for = static_cast<uint16_t>(r.goals_for + scored);
+  r.goals_against = static_cast<uint16_t>(r.goals_against + conceded);
+  if (!at_home) row.away_goals = static_cast<uint16_t>(row.away_goals + scored);
+  char outcome = 'D';
+  if (scored > conceded)
+  {
+    ++r.won;
+    r.points = static_cast<uint16_t>(r.points + Standings::POINTS_FOR_WIN);
+    if (!at_home) ++row.away_wins;
+    outcome = 'W';
+  }
+  else if (scored == conceded)
+  {
+    ++r.drawn;
+    r.points = static_cast<uint16_t>(r.points + Standings::POINTS_FOR_DRAW);
+  }
+  else
+  {
+    ++r.lost;
+    outcome = 'L';
+  }
+  r.form.push_back(outcome);
+  if (r.form.size() > Standings::FORM_LENGTH) r.form.erase(r.form.begin());
+}
+
+bool ranksAbove(const PhaseRow& left, const PhaseRow& right)
+{
+  const StandingRow& l = left.row;
+  const StandingRow& r = right.row;
+  if (l.points != r.points) return l.points > r.points;
+  if (l.goal_difference != r.goal_difference)
+    return l.goal_difference > r.goal_difference;
+  if (l.goals_for != r.goals_for) return l.goals_for > r.goals_for;
+  if (left.away_goals != right.away_goals)
+    return left.away_goals > right.away_goals;
+  if (l.won != r.won) return l.won > r.won;
+  if (left.away_wins != right.away_wins)
+    return left.away_wins > right.away_wins;
+  if (left.coefficient != right.coefficient)
+    return left.coefficient > right.coefficient;
+  return l.team_id < r.team_id;
+}
+}  // namespace
+
 std::vector<StandingRow> Continental::leaguePhaseTable(
     const std::vector<TeamID>& entrants,
     const std::vector<const Match*>& matches,
     const std::function<double(TeamID)>& coefficient)
 {
-  struct Row
-  {
-    StandingRow row;
-    uint16_t away_goals = 0;
-    uint16_t away_wins = 0;
-    double coefficient = 0.0;
-  };
-  std::map<TeamID, Row> rows;
+  std::map<TeamID, PhaseRow> rows;
   for (const TeamID team_id : entrants)
   {
-    Row& row = rows[team_id];
+    PhaseRow& row = rows[team_id];
     row.row.team_id = team_id;
     row.coefficient = coefficient ? coefficient(team_id) : 0.0;
   }
@@ -904,40 +972,10 @@ std::vector<StandingRow> Continental::leaguePhaseTable(
     if (home == rows.end() || away == rows.end()) continue;
     const uint8_t hg = match->getHomeScore();
     const uint8_t ag = match->getAwayScore();
-    const auto record =
-        [](Row& row, uint8_t scored, uint8_t conceded, bool at_home)
-    {
-      StandingRow& r = row.row;
-      ++r.played;
-      r.goals_for = static_cast<uint16_t>(r.goals_for + scored);
-      r.goals_against = static_cast<uint16_t>(r.goals_against + conceded);
-      if (!at_home)
-        row.away_goals = static_cast<uint16_t>(row.away_goals + scored);
-      char outcome = 'D';
-      if (scored > conceded)
-      {
-        ++r.won;
-        r.points = static_cast<uint16_t>(r.points + Standings::POINTS_FOR_WIN);
-        if (!at_home) ++row.away_wins;
-        outcome = 'W';
-      }
-      else if (scored == conceded)
-      {
-        ++r.drawn;
-        r.points = static_cast<uint16_t>(r.points + Standings::POINTS_FOR_DRAW);
-      }
-      else
-      {
-        ++r.lost;
-        outcome = 'L';
-      }
-      r.form.push_back(outcome);
-      if (r.form.size() > Standings::FORM_LENGTH) r.form.erase(r.form.begin());
-    };
-    record(home->second, hg, ag, true);
-    record(away->second, ag, hg, false);
+    recordResult(home->second, hg, ag, true);
+    recordResult(away->second, ag, hg, false);
   }
-  std::vector<Row> ordered;
+  std::vector<PhaseRow> ordered;
   ordered.reserve(rows.size());
   for (auto& [team_id, row] : rows)
   {
@@ -945,25 +983,7 @@ std::vector<StandingRow> Continental::leaguePhaseTable(
                               static_cast<int32_t>(row.row.goals_against);
     ordered.push_back(row);
   }
-  std::ranges::sort(ordered,
-                    [](const Row& left, const Row& right)
-                    {
-                      const StandingRow& l = left.row;
-                      const StandingRow& r = right.row;
-                      if (l.points != r.points) return l.points > r.points;
-                      if (l.goal_difference != r.goal_difference)
-                        return l.goal_difference > r.goal_difference;
-                      if (l.goals_for != r.goals_for)
-                        return l.goals_for > r.goals_for;
-                      if (left.away_goals != right.away_goals)
-                        return left.away_goals > right.away_goals;
-                      if (l.won != r.won) return l.won > r.won;
-                      if (left.away_wins != right.away_wins)
-                        return left.away_wins > right.away_wins;
-                      if (left.coefficient != right.coefficient)
-                        return left.coefficient > right.coefficient;
-                      return l.team_id < r.team_id;
-                    });
+  std::ranges::sort(ordered, ranksAbove);
   std::vector<StandingRow> table;
   table.reserve(ordered.size());
   for (size_t index = 0; index < ordered.size(); ++index)
@@ -1152,6 +1172,21 @@ ContinentalCompetitions::qualifyByReputation(const CompetitionRules& rules,
   return entrants;
 }
 
+namespace
+{
+/** Clubs of a final table that have no continental place yet. */
+uint8_t freeClubs(
+    const std::unordered_map<LeagueID, std::vector<StandingRow>>& final_tables,
+    LeagueID root, const std::vector<TeamID>& taken)
+{
+  size_t free = 0;
+  if (const auto table = final_tables.find(root); table != final_tables.end())
+    for (const StandingRow& row : table->second)
+      if (!std::ranges::contains(taken, row.team_id)) ++free;
+  return static_cast<uint8_t>(std::min<size_t>(free, 0xFF));
+}
+}  // namespace
+
 std::vector<ContinentalCompetitions::Entrant> ContinentalCompetitions::qualify(
     const CompetitionRules& rules,
     const std::unordered_map<LeagueID, std::vector<StandingRow>>& final_tables,
@@ -1161,13 +1196,7 @@ std::vector<ContinentalCompetitions::Entrant> ContinentalCompetitions::qualify(
   const std::vector<LeagueID> ranked = rankedAssociations(rules.continent);
   std::vector<uint8_t> capacity;
   for (const LeagueID root : ranked)
-  {
-    size_t free = 0;
-    if (const auto table = final_tables.find(root); table != final_tables.end())
-      for (const StandingRow& row : table->second)
-        if (!std::ranges::contains(taken, row.team_id)) ++free;
-    capacity.push_back(static_cast<uint8_t>(std::min<size_t>(free, 0xFF)));
-  }
+    capacity.push_back(freeClubs(final_tables, root, taken));
   const std::vector<uint8_t> places =
       Continental::allocatePlaces(rules, ranked.size(), capacity);
   const bool cup_route = isLowestTier(rules);
@@ -1252,6 +1281,18 @@ void ContinentalCompetitions::assignPots(Season& season) const
   season.entrants = std::move(placed);
 }
 
+namespace
+{
+/** League-phase draw day: a late-August Thursday, or tomorrow. */
+GameDateValue drawDate(uint16_t season_year, const GameDateValue& today)
+{
+  GameDateValue date(season_year, 8, DRAW_EARLIEST_DAY);
+  while (SeasonCalendar::dayOfWeek(date) != 4) date = plusDays(date, 1);
+  if (!(today < date)) date = plusDays(today, 1);
+  return date;
+}
+}  // namespace
+
 void ContinentalCompetitions::startSeason(uint16_t season_year,
                                           const GameDateValue& today)
 {
@@ -1266,11 +1307,7 @@ void ContinentalCompetitions::startSeason(uint16_t season_year,
 
   const bool computed = qualified_season == season_year;
   std::vector<TeamID> taken;
-  const GameDateValue earliest(season_year, 8, DRAW_EARLIEST_DAY);
-  GameDateValue draw_date = earliest;
-  while (SeasonCalendar::dayOfWeek(draw_date) != 4)
-    draw_date = plusDays(draw_date, 1);
-  if (!(today < draw_date)) draw_date = plusDays(today, 1);
+  const GameDateValue draw_date = drawDate(season_year, today);
 
   for (const CompetitionRules& rules : Continental::competitions())
   {
@@ -1371,6 +1408,51 @@ void ContinentalCompetitions::postNews(const GameDateValue& date,
   news(std::move(message), involved, headline);
 }
 
+namespace
+{
+/** Days (ordinals) on which clubs already play. */
+using BusyDays = std::set<std::pair<TeamID, int32_t>>;
+
+BusyDays busyDays(const Calendar& calendar)
+{
+  BusyDays busy;
+  for (const auto& [date, matches] : calendar.getFullCalendar())
+    for (const Match& match : matches)
+      if (match.getMatchType() != MatchType::CONTINENTAL)
+      {
+        busy.emplace(match.getHomeTeamId(), dayOrdinal(date));
+        busy.emplace(match.getAwayTeamId(), dayOrdinal(date));
+      }
+  return busy;
+}
+
+/** Whether neither club plays on @p date or the days around it. */
+bool bothRested(const BusyDays& busy, TeamID home, TeamID away,
+                const GameDateValue& date)
+{
+  const int32_t day = dayOrdinal(date);
+  for (int32_t near = day - 1; near <= day + 1; ++near)
+    if (busy.contains({home, near}) || busy.contains({away, near}))
+      return false;
+  return true;
+}
+
+/** Fills pots of equal size in the entrants' order. */
+void potsByCoefficient(std::vector<ContinentalCompetitions::Entrant>& entrants,
+                       uint8_t pots, std::vector<Continental::DrawTeam>& teams)
+{
+  const size_t pot_size = std::max<size_t>(1, entrants.size() / pots);
+  teams.clear();
+  for (size_t index = 0; index < entrants.size(); ++index)
+  {
+    ContinentalCompetitions::Entrant& entrant = entrants[index];
+    entrant.pot =
+        static_cast<uint8_t>(std::min<size_t>(index / pot_size, pots - 1u));
+    teams.push_back({entrant.team_id, entrant.association, entrant.pot});
+  }
+}
+}  // namespace
+
 void ContinentalCompetitions::drawLeaguePhase(Calendar& calendar,
                                               Season& season,
                                               const GameDateValue& today)
@@ -1394,15 +1476,7 @@ void ContinentalCompetitions::drawLeaguePhase(Calendar& calendar,
   {
     // Pots the association rule could not fill evenly: draw from pots by
     // coefficient alone (the entrants are kept in coefficient order).
-    const size_t pot_size = std::max<size_t>(1, season.entrants.size() / pots);
-    teams.clear();
-    for (size_t index = 0; index < season.entrants.size(); ++index)
-    {
-      Entrant& entrant = season.entrants[index];
-      entrant.pot =
-          static_cast<uint8_t>(std::min<size_t>(index / pot_size, pots - 1u));
-      teams.push_back({entrant.team_id, entrant.association, entrant.pot});
-    }
+    potsByCoefficient(season.entrants, pots, teams);
     fixtures = draw();
   }
   // Without fixtures the season is not drawn (and no fee is paid), so the
@@ -1414,23 +1488,7 @@ void ContinentalCompetitions::drawLeaguePhase(Calendar& calendar,
   std::map<uint8_t, size_t> per_matchday;
   // Domestic fixtures already in the calendar (normally none in these
   // weeks; older saves generated their calendar before them).
-  std::set<std::pair<TeamID, int32_t>> busy;
-  for (const auto& [date, matches] : calendar.getFullCalendar())
-    for (const Match& match : matches)
-      if (match.getMatchType() != MatchType::CONTINENTAL)
-      {
-        busy.emplace(match.getHomeTeamId(), dayOrdinal(date));
-        busy.emplace(match.getAwayTeamId(), dayOrdinal(date));
-      }
-  const auto clear =
-      [&busy](TeamID home, TeamID away, const GameDateValue& date)
-  {
-    const int32_t day = dayOrdinal(date);
-    for (int32_t near = day - 1; near <= day + 1; ++near)
-      if (busy.contains({home, near}) || busy.contains({away, near}))
-        return false;
-    return true;
-  };
+  const BusyDays busy = busyDays(calendar);
   for (const Continental::LeagueFixture& fixture : fixtures)
   {
     // Matchdays spread over the eight league-phase weeks.
@@ -1449,8 +1507,8 @@ void ContinentalCompetitions::drawLeaguePhase(Calendar& calendar,
     if (extra_round) offset = 3;
     for (const int candidate : {offset, 0, 1, 2})
     {
-      if (clear(fixture.home_id, fixture.away_id,
-                plusDays(weeks[week], candidate)))
+      if (bothRested(busy, fixture.home_id, fixture.away_id,
+                     plusDays(weeks[week], candidate)))
       {
         offset = candidate;
         break;
@@ -1636,6 +1694,68 @@ void ContinentalCompetitions::refresh(const Calendar& calendar)
   }
 }
 
+namespace
+{
+const char* leagueOutcome(int position, uint8_t direct, uint8_t playoff)
+{
+  if (position <= direct) return "CONT_OUTCOME_DIRECT";
+  if (position <= direct + playoff) return "CONT_OUTCOME_PLAYOFF";
+  return "CONT_OUTCOME_OUT";
+}
+
+/** Seeded and unseeded clubs of the play-off round, from the table. */
+std::pair<std::vector<TeamID>, std::vector<TeamID>> playoffSides(
+    const std::vector<StandingRow>& table, uint8_t direct, uint8_t playoff)
+{
+  std::vector<TeamID> seeded;
+  std::vector<TeamID> unseeded;
+  for (size_t index = direct; index < size_t{direct} + playoff; ++index)
+    (index < size_t{direct} + playoff / 2 ? seeded : unseeded)
+        .push_back(table[index].team_id);
+  return {std::move(seeded), std::move(unseeded)};
+}
+
+/** Sets the winner of a tie once its matches settle it. */
+void decideTie(ContinentalCompetitions::Tie& tie,
+               const ContinentalCompetitions::TieScore& score)
+{
+  if (!score.second_leg || !score.second_leg->isPlayed()) return;
+  if (tie.round != Round::Final &&
+      (!score.first_leg || !score.first_leg->isPlayed()))
+    return;
+  if (score.seeded_goals != score.unseeded_goals)
+  {
+    tie.winner_id = score.seeded_goals > score.unseeded_goals ? tie.seeded_id
+                                                              : tie.unseeded_id;
+  }
+  else if (score.second_leg->wentToPenalties() &&
+           score.second_leg->getHomePenalties() !=
+               score.second_leg->getAwayPenalties())
+  {
+    // The deciding match is hosted by the seeded club (also the final's
+    // nominal home side); the leg score itself may differ.
+    tie.winner_id = score.second_leg->getHomePenalties() >
+                            score.second_leg->getAwayPenalties()
+                        ? tie.seeded_id
+                        : tie.unseeded_id;
+  }
+}
+
+/** Winners of a round, once all of its ties are decided. */
+std::optional<std::vector<TeamID>> roundWinners(
+    const std::vector<ContinentalCompetitions::Tie>& ties, Round round)
+{
+  std::vector<TeamID> winners;
+  for (const ContinentalCompetitions::Tie& tie : ties)
+  {
+    if (tie.round != round) continue;
+    if (tie.winner_id == 0) return std::nullopt;
+    winners.push_back(tie.winner_id);
+  }
+  return winners;
+}
+}  // namespace
+
 void ContinentalCompetitions::advanceKnockouts(Calendar& calendar,
                                                Season& season,
                                                const GameDateValue& today)
@@ -1667,22 +1787,14 @@ void ContinentalCompetitions::advanceKnockouts(Calendar& calendar,
     {
       payPrize(row.team_id, today,
                rules->prizes.ranking_step * (season.clubs - row.position + 1));
-      const char* outcome = "CONT_OUTCOME_OUT";
-      if (row.position <= direct)
-        outcome = "CONT_OUTCOME_DIRECT";
-      else if (row.position <= direct + playoff)
-        outcome = "CONT_OUTCOME_PLAYOFF";
+      const char* outcome = leagueOutcome(row.position, direct, playoff);
       postNews(today, "INBOX_CONT_LEAGUE_END_TITLE",
                "INBOX_CONT_LEAGUE_END_BODY",
                {competition, teamName(row.team_id),
                 std::to_string(row.position), std::string("@") + outcome},
                {row.team_id}, false);
     }
-    std::vector<TeamID> seeded;
-    std::vector<TeamID> unseeded;
-    for (size_t index = direct; index < size_t{direct} + playoff; ++index)
-      (index < size_t{direct} + playoff / 2 ? seeded : unseeded)
-          .push_back(table[index].team_id);
+    auto [seeded, unseeded] = playoffSides(table, direct, playoff);
     drawKnockoutRound(calendar, season, Round::Playoff, std::move(seeded),
                       std::move(unseeded), today);
     return;
@@ -1691,38 +1803,14 @@ void ContinentalCompetitions::advanceKnockouts(Calendar& calendar,
   for (Tie& tie : season.ties)
   {
     if (tie.winner_id != 0) continue;
-    const TieScore score = tieScore(calendar, season, tie);
-    if (!score.second_leg || !score.second_leg->isPlayed()) continue;
-    if (tie.round != Round::Final &&
-        (!score.first_leg || !score.first_leg->isPlayed()))
-      continue;
-    if (score.seeded_goals != score.unseeded_goals)
-    {
-      tie.winner_id = score.seeded_goals > score.unseeded_goals
-                          ? tie.seeded_id
-                          : tie.unseeded_id;
-    }
-    else if (score.second_leg->wentToPenalties() &&
-             score.second_leg->getHomePenalties() !=
-                 score.second_leg->getAwayPenalties())
-    {
-      // The deciding match is hosted by the seeded club (also the final's
-      // nominal home side); the leg score itself may differ.
-      tie.winner_id = score.second_leg->getHomePenalties() >
-                              score.second_leg->getAwayPenalties()
-                          ? tie.seeded_id
-                          : tie.unseeded_id;
-    }
+    decideTie(tie, tieScore(calendar, season, tie));
   }
   if (season.ties.empty()) return;
   const Round latest = season.ties.back().round;
-  std::vector<TeamID> winners;
-  for (const Tie& tie : season.ties)
-  {
-    if (tie.round != latest) continue;
-    if (tie.winner_id == 0) return;
-    winners.push_back(tie.winner_id);
-  }
+  std::optional<std::vector<TeamID>> decided =
+      roundWinners(season.ties, latest);
+  if (!decided.has_value()) return;
+  std::vector<TeamID>& winners = *decided;
 
   if (latest == Round::Final)
   {
@@ -1762,6 +1850,99 @@ void ContinentalCompetitions::advanceKnockouts(Calendar& calendar,
   drawKnockoutRound(calendar, season, next, std::move(winners), {}, today);
 }
 
+namespace
+{
+using TiePairs = std::vector<std::pair<TeamID, TeamID>>;
+
+/** Seeded against unseeded, avoiding clubs of the same association when a
+ * draw allows it. */
+template <typename Association>
+TiePairs seededPairs(const std::vector<TeamID>& seeded,
+                     std::vector<TeamID>& unseeded, DrawRng& rng,
+                     const Association& association)
+{
+  constexpr int ASSOCIATION_TRIES = 64;
+  std::vector<TeamID> best = unseeded;
+  size_t best_clashes = SIZE_MAX;
+  for (int attempt = 0; attempt < ASSOCIATION_TRIES; ++attempt)
+  {
+    if (best_clashes == 0) break;
+    PortableRandom::shuffle(rng, std::span(unseeded));  // NOSONAR: seeded
+    size_t clashes = 0;
+    for (size_t i = 0; i < seeded.size() && i < unseeded.size(); ++i)
+      if (association(seeded[i]) == association(unseeded[i])) ++clashes;
+    if (clashes < best_clashes)
+    {
+      best_clashes = clashes;
+      best = unseeded;
+    }
+  }
+  TiePairs pairs;
+  for (size_t i = 0; i < seeded.size() && i < best.size(); ++i)
+    pairs.emplace_back(seeded[i], best[i]);
+  return pairs;
+}
+
+/** Open draw; the club that finished higher plays the second leg at home. */
+template <typename Position>
+TiePairs openPairs(std::vector<TeamID>& seeded, DrawRng& rng,
+                   const Position& position)
+{
+  PortableRandom::shuffle(rng, std::span(seeded));  // NOSONAR: seeded
+  TiePairs pairs;
+  for (size_t i = 0; i + 1 < seeded.size(); i += 2)
+  {
+    TeamID first = seeded[i];
+    TeamID second = seeded[i + 1];
+    if (position(second) < position(first)) std::swap(first, second);
+    pairs.emplace_back(first, second);
+  }
+  return pairs;
+}
+
+/** Adds the fixtures of a tie (@p index within its round).
+ * @return Dates of the first and second leg (equal for the final). */
+std::pair<GameDateValue, GameDateValue> scheduleTie(
+    Calendar& calendar, const ContinentalCompetitions::Season& season,
+    const CompetitionRules& rules, Round round, size_t index, TeamID seeded_id,
+    TeamID unseeded_id, const std::vector<GameDateValue>& weeks,
+    Round first_knockout, const GameDateValue& today)
+{
+  GameDateValue first_date;
+  GameDateValue second_date;
+  if (round == Round::Final)
+  {
+    first_date = plusDays(SeasonCalendar::leagueEnd(season.season_year),
+                          rules.final_offset);
+    if (!(today < first_date)) first_date = plusDays(today, 3);
+    second_date = first_date;
+    calendar.addMatch(Match(seeded_id, unseeded_id, first_date,
+                            MatchType::CONTINENTAL, season.competition_id,
+                            Continental::stageCode(Round::Final, 1)));
+  }
+  else
+  {
+    const size_t week = knockoutWeek(round, first_knockout);
+    const int offset = rules.weekday_offsets[index % 2];
+    first_date = plusDays(weeks[week], offset);
+    second_date = plusDays(weeks[week + 1], offset);
+    // A late draw (older saves) keeps the one-week gap after today.
+    while (!(today < first_date))
+    {
+      first_date = plusDays(first_date, 7);
+      second_date = plusDays(second_date, 7);
+    }
+    calendar.addMatch(Match(unseeded_id, seeded_id, first_date,
+                            MatchType::CONTINENTAL, season.competition_id,
+                            Continental::stageCode(round, 1)));
+    calendar.addMatch(Match(seeded_id, unseeded_id, second_date,
+                            MatchType::CONTINENTAL, season.competition_id,
+                            Continental::stageCode(round, 2)));
+  }
+  return {first_date, second_date};
+}
+}  // namespace
+
 void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
                                                 Season& season, Round round,
                                                 std::vector<TeamID> seeded,
@@ -1786,48 +1967,15 @@ void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
     return it == table.end() ? uint16_t{0xFFFF} : it->position;
   };
 
-  std::vector<std::pair<TeamID, TeamID>> pairs;  // (seeded, unseeded)
+  TiePairs pairs;  // (seeded, unseeded)
   if (!unseeded.empty())
-  {
-    // Seeded against unseeded, avoiding clubs of the same association
-    // when a draw allows it.
-    constexpr int ASSOCIATION_TRIES = 64;
-    std::vector<TeamID> best = unseeded;
-    size_t best_clashes = SIZE_MAX;
-    for (int attempt = 0; attempt < ASSOCIATION_TRIES && best_clashes > 0;
-         ++attempt)
-    {
-      PortableRandom::shuffle(rng, std::span(unseeded));  // NOSONAR: seeded
-      size_t clashes = 0;
-      for (size_t i = 0; i < seeded.size() && i < unseeded.size(); ++i)
-        if (association(seeded[i]) == association(unseeded[i])) ++clashes;
-      if (clashes < best_clashes)
-      {
-        best_clashes = clashes;
-        best = unseeded;
-      }
-    }
-    for (size_t i = 0; i < seeded.size() && i < best.size(); ++i)
-      pairs.emplace_back(seeded[i], best[i]);
-  }
+    pairs = seededPairs(seeded, unseeded, rng, association);
   else
-  {
-    // Open draw; the club that finished higher plays the second leg at home.
-    PortableRandom::shuffle(rng, std::span(seeded));  // NOSONAR: seeded
-    for (size_t i = 0; i + 1 < seeded.size(); i += 2)
-    {
-      TeamID first = seeded[i];
-      TeamID second = seeded[i + 1];
-      if (position(second) < position(first)) std::swap(first, second);
-      pairs.emplace_back(first, second);
-    }
-  }
+    pairs = openPairs(seeded, rng, position);
 
   const std::vector<GameDateValue> weeks =
       SeasonCalendar::continentalWeeks(season.season_year);
   const Round first_knockout = Continental::firstKnockoutRound(season.clubs);
-  GameDateValue first_date;
-  GameDateValue second_date;
   const std::string competition = std::string("@") + rules->name_key;
   for (size_t index = 0; index < pairs.size(); ++index)
   {
@@ -1837,35 +1985,9 @@ void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
     tie.seeded_id = seeded_id;
     tie.unseeded_id = unseeded_id;
     season.ties.push_back(tie);
-    if (round == Round::Final)
-    {
-      first_date = plusDays(SeasonCalendar::leagueEnd(season.season_year),
-                            rules->final_offset);
-      if (!(today < first_date)) first_date = plusDays(today, 3);
-      second_date = first_date;
-      calendar.addMatch(Match(seeded_id, unseeded_id, first_date,
-                              MatchType::CONTINENTAL, season.competition_id,
-                              Continental::stageCode(Round::Final, 1)));
-    }
-    else
-    {
-      const size_t week = knockoutWeek(round, first_knockout);
-      const int offset = rules->weekday_offsets[index % 2];
-      first_date = plusDays(weeks[week], offset);
-      second_date = plusDays(weeks[week + 1], offset);
-      // A late draw (older saves) keeps the one-week gap after today.
-      while (!(today < first_date))
-      {
-        first_date = plusDays(first_date, 7);
-        second_date = plusDays(second_date, 7);
-      }
-      calendar.addMatch(Match(unseeded_id, seeded_id, first_date,
-                              MatchType::CONTINENTAL, season.competition_id,
-                              Continental::stageCode(round, 1)));
-      calendar.addMatch(Match(seeded_id, unseeded_id, second_date,
-                              MatchType::CONTINENTAL, season.competition_id,
-                              Continental::stageCode(round, 2)));
-    }
+    const auto [first_date, second_date] =
+        scheduleTie(calendar, season, *rules, round, index, seeded_id,
+                    unseeded_id, weeks, first_knockout, today);
     payPrize(seeded_id, today, roundFee(rules->prizes, round));
     payPrize(unseeded_id, today, roundFee(rules->prizes, round));
     for (const auto& [team_id, opponent_id] :
@@ -1886,6 +2008,100 @@ void ContinentalCompetitions::drawKnockoutRound(Calendar& calendar,
   results_dirty = true;
 }
 
+namespace
+{
+/** Coefficient points of the results: 2 per win, 1 per draw. */
+void addResultPoints(const std::vector<const Match*>& matches,
+                     std::map<TeamID, double>& points)
+{
+  for (const Match* match : matches)
+  {
+    if (!match->isPlayed()) continue;
+    const int home = match->getHomeScore();
+    const int away = match->getAwayScore();
+    if (home == away)
+    {
+      points[match->getHomeTeamId()] += 1.0;
+      points[match->getAwayTeamId()] += 1.0;
+    }
+    else
+    {
+      points[home > away ? match->getHomeTeamId() : match->getAwayTeamId()] +=
+          2.0;
+    }
+  }
+}
+
+/** Participation, ranking, knockout and winner bonuses of a cup season. */
+void addBonusPoints(const CompetitionRules& rules,
+                    const ContinentalCompetitions::Season& season,
+                    const std::vector<StandingRow>& table,
+                    std::map<TeamID, double>& points)
+{
+  for (const StandingRow& row : table)
+  {
+    points[row.team_id] +=
+        rules.participation_bonus +
+        (season.clubs > 1
+             ? rules.ranking_bonus * (season.clubs - row.position) /
+                   (season.clubs - 1.0)
+             : 0.0);
+  }
+  const Round first_knockout = Continental::firstKnockoutRound(season.clubs);
+  std::map<TeamID, Round> furthest;
+  for (const ContinentalCompetitions::Tie& tie : season.ties)
+  {
+    if (tie.round == Round::Playoff) continue;
+    for (const TeamID team_id : {tie.seeded_id, tie.unseeded_id})
+      furthest[team_id] = std::max(furthest[team_id], tie.round);
+  }
+  for (const auto& [team_id, round] : furthest)
+  {
+    points[team_id] += rules.knockout_bonus +
+                       ROUND_BONUS * (std::to_underlying(round) -
+                                      std::to_underlying(first_knockout));
+  }
+  if (season.winner_id != 0) points[season.winner_id] += ROUND_BONUS;
+}
+
+using CoefficientHistory =
+    std::array<double, ContinentalCompetitions::COEFFICIENT_SEASONS>;
+
+/** Puts the newest season in front, dropping the oldest. */
+void shiftSeason(CoefficientHistory& history, double value)
+{
+  std::shift_right(history.begin(), history.end(), 1);
+  history.front() = value;
+}
+
+/** Records the season of every club that has or earned a coefficient. */
+void addClubSeason(const GameData& gamedata,
+                   const std::map<TeamID, double>& points,
+                   std::map<TeamID, CoefficientHistory>& clubs)
+{
+  std::vector<TeamID> recorded;
+  for (const auto& [team_id, history] : clubs) recorded.push_back(team_id);
+  for (const auto& [team_id, value] : points)
+    if (!std::ranges::contains(recorded, team_id)) recorded.push_back(team_id);
+  for (const TeamID team_id : recorded)
+  {
+    auto it = clubs.find(team_id);
+    if (it == clubs.end())
+    {
+      const auto team = gamedata.getTeam(team_id);
+      if (!team) continue;
+      CoefficientHistory prior{};
+      prior.fill(
+          std::max(0.0, (team->get().getReputation() - PRIOR_REPUTATION_BASE) *
+                            CLUB_PRIOR_SLOPE));
+      it = clubs.try_emplace(team_id, prior).first;
+    }
+    const auto value = points.find(team_id);
+    shiftSeason(it->second, value == points.end() ? 0.0 : value->second);
+  }
+}
+}  // namespace
+
 void ContinentalCompetitions::closeSeason(
     const Calendar& calendar, uint16_t season_year,
     const std::unordered_map<LeagueID, std::vector<StandingRow>>& final_tables,
@@ -1905,48 +2121,9 @@ void ContinentalCompetitions::closeSeason(
     if (season.season_year != season_year || !season.drawn) continue;
     const CompetitionRules* rules = Continental::rules(season.competition_id);
     if (!rules) continue;
-    for (const Match* match :
-         competitionMatches(calendar, season.competition_id))
-    {
-      if (!match->isPlayed()) continue;
-      const int home = match->getHomeScore();
-      const int away = match->getAwayScore();
-      if (home == away)
-      {
-        points[match->getHomeTeamId()] += 1.0;
-        points[match->getAwayTeamId()] += 1.0;
-      }
-      else
-      {
-        points[home > away ? match->getHomeTeamId() : match->getAwayTeamId()] +=
-            2.0;
-      }
-    }
-    const auto& table = getTable(season.competition_id);
-    for (const StandingRow& row : table)
-    {
-      points[row.team_id] +=
-          rules->participation_bonus +
-          (season.clubs > 1
-               ? rules->ranking_bonus * (season.clubs - row.position) /
-                     (season.clubs - 1.0)
-               : 0.0);
-    }
-    const Round first_knockout = Continental::firstKnockoutRound(season.clubs);
-    std::map<TeamID, Round> furthest;
-    for (const Tie& tie : season.ties)
-    {
-      if (tie.round == Round::Playoff) continue;
-      for (const TeamID team_id : {tie.seeded_id, tie.unseeded_id})
-        furthest[team_id] = std::max(furthest[team_id], tie.round);
-    }
-    for (const auto& [team_id, round] : furthest)
-    {
-      points[team_id] += rules->knockout_bonus +
-                         ROUND_BONUS * (std::to_underlying(round) -
-                                        std::to_underlying(first_knockout));
-    }
-    if (season.winner_id != 0) points[season.winner_id] += ROUND_BONUS;
+    addResultPoints(competitionMatches(calendar, season.competition_id),
+                    points);
+    addBonusPoints(*rules, season, getTable(season.competition_id), points);
     for (const Entrant& entrant : season.entrants)
     {
       association_points[entrant.association] += points[entrant.team_id];
@@ -1954,41 +2131,16 @@ void ContinentalCompetitions::closeSeason(
     }
   }
 
-  const auto shift =
-      [](std::array<double, COEFFICIENT_SEASONS>& history, double value)
-  {
-    std::shift_right(history.begin(), history.end(), 1);
-    history.front() = value;
-  };
   for (const LeagueID root : Competitions::countryRoots(*gamedata))
   {
-    if (!Continental::continentOf(root)) continue;
+    if (!Continental::continentOf(root).has_value()) continue;
     AssociationCoefficient coefficient = associationCoefficient(root);
     const int entered = association_clubs[root];
-    shift(coefficient.seasons,
-          entered > 0 ? association_points[root] / entered : 0.0);
+    shiftSeason(coefficient.seasons,
+                entered > 0 ? association_points[root] / entered : 0.0);
     associations[root] = coefficient;
   }
-  std::vector<TeamID> recorded;
-  for (const auto& [team_id, history] : clubs) recorded.push_back(team_id);
-  for (const auto& [team_id, value] : points)
-    if (!std::ranges::contains(recorded, team_id)) recorded.push_back(team_id);
-  for (const TeamID team_id : recorded)
-  {
-    auto it = clubs.find(team_id);
-    if (it == clubs.end())
-    {
-      const auto team = gamedata->getTeam(team_id);
-      if (!team) continue;
-      std::array<double, COEFFICIENT_SEASONS> prior{};
-      prior.fill(
-          std::max(0.0, (team->get().getReputation() - PRIOR_REPUTATION_BASE) *
-                            CLUB_PRIOR_SLOPE));
-      it = clubs.try_emplace(team_id, prior).first;
-    }
-    const auto value = points.find(team_id);
-    shift(it->second, value == points.end() ? 0.0 : value->second);
-  }
+  addClubSeason(*gamedata, points, clubs);
 
   // Next season's clubs from the final tables, with the updated ranking.
   qualified.clear();

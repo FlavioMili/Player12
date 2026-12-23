@@ -12,6 +12,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "database/world/world_io.h"
@@ -27,7 +28,9 @@ struct Entry
 {
   std::filesystem::path path;
   Manifest manifest;
-  std::array<std::size_t, static_cast<std::size_t>(Kind::COUNT)> counts{};
+  std::array<std::size_t,
+             static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>
+      counts{};
   std::size_t errors = 0;
   std::size_t warnings = 0;
   std::size_t blocking = 0;  ///< Problems that stop a career from starting.

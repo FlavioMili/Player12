@@ -13,6 +13,7 @@
 // members call these, so the two can't drift apart.
 
 #include <algorithm>
+#include <array>
 
 #include "model/match_engine.h"
 #include "model/match_tuning.h"
@@ -81,6 +82,139 @@ inline float standingTackleReachOf(float defending)
          (defending * D::TACKLE_DEFENDING_REACH_METRES);
 }
 
+namespace BinturongShapeDetail
+{
+enum class StrideKind : std::uint8_t
+{
+  STANDING,
+  FORWARD,
+  SIDESTEP,
+  BACKPEDAL
+};
+
+struct Stride
+{
+  StrideKind kind = StrideKind::FORWARD;
+  std::size_t gait = 0;  // walk, jog, run, sprint (a backpedal as a walk)
+  float step = 0.0F;
+};
+
+/** His movement type from his speed and how far off his facing he travels. */
+inline Stride strideOf(float speed, float offFacing)
+{
+  using S = MatchTuning::Stride;
+  if (speed < S::STANDING_SPEED)
+  {
+    return {.kind = StrideKind::STANDING, .step = S::STANDING_FEET_APART};
+  }
+  if (speed <= S::SHUFFLE_TOP_SPEED && offFacing > S::BACKPEDAL_DEGREES)
+  {
+    return {.kind = StrideKind::BACKPEDAL, .step = S::STEP_BACKPEDAL};
+  }
+  if (speed <= S::SHUFFLE_TOP_SPEED && offFacing > S::SIDESTEP_DEGREES)
+  {
+    return {.kind = StrideKind::SIDESTEP, .step = S::STEP_SIDESTEP};
+  }
+  // Forward, or on a diagonal: his legs spread along his travel.
+  constexpr std::array<float, 4> STEPS = {S::STEP_WALK, S::STEP_JOG,
+                                          S::STEP_RUN, S::STEP_SPRINT};
+  std::size_t gait = 3;
+  if (speed <= S::WALK_TOP_SPEED)
+  {
+    gait = 0;
+  }
+  else if (speed <= S::JOG_TOP_SPEED)
+  {
+    gait = 1;
+  }
+  else if (speed <= S::RUN_TOP_SPEED)
+  {
+    gait = 2;
+  }
+  return {.kind = StrideKind::FORWARD, .gait = gait, .step = STEPS[gait]};
+}
+
+/** Where a foot is along the legs' axis and how far it is lifted; a passing
+ * swing leg folds (knee ahead, heel up behind). */
+struct FootPose
+{
+  float along = 0.0F;
+  float rise = 0.0F;
+  bool folded = false;
+};
+
+inline std::array<FootPose, 2> sidestepFeet(float spread, float scale,
+                                            float point)
+{
+  using S = MatchTuning::Stride;
+  float apart = S::SIDESTEP_TOGETHER * scale;
+  if (point < S::SIDESTEP_SHARE_WIDE)
+  {
+    apart = spread;
+  }
+  else if (point < S::SIDESTEP_SHARE_WIDE + S::SIDESTEP_SHARE_HALF)
+  {
+    apart = 0.5F * spread;
+  }
+  std::array<FootPose, 2> feet{};
+  feet[0].along = 0.5F * apart;
+  feet[1].along = -0.5F * apart;
+  return feet;
+}
+
+/** Both feet running or walking, `point` of the way through a stride. */
+inline std::array<FootPose, 2> gaitFeet(std::size_t gait, float spread,
+                                        float scale, std::size_t lead,
+                                        float point)
+{
+  using S = MatchTuning::Stride;
+  std::array<FootPose, 2> feet{};
+  const std::size_t other = 1 - lead;
+  const float full = S::SHARE_FULL[gait];
+  const float part = S::SHARE_PART[gait];
+  if (point < full)
+  {
+    feet[lead].along = 0.5F * spread;
+    feet[other].along = -0.5F * spread;
+  }
+  else if (point < full + part)
+  {
+    // Opening (the swing foot reaching ahead) or closing (just off the
+    // ground behind): the planted foot opposite.
+    const bool opening = point < full + 0.5F * part;
+    const float half = 0.5F * S::PART_SPREAD_SHARE * spread;
+    feet[lead].along = opening ? half : -half;
+    feet[lead].rise = S::SWING_RISE_PART[gait];
+    feet[other].along = opening ? -half : half;
+  }
+  else
+  {
+    feet[lead].along = -S::PASSING_ANKLE_BEHIND * scale;
+    feet[lead].rise = S::SWING_RISE_PASSING[gait];
+    feet[lead].folded = true;
+  }
+  return feet;
+}
+
+inline std::array<FootPose, 2> feetOf(const Stride& stride, float spread,
+                                      float scale, std::size_t lead,
+                                      float point)
+{
+  if (stride.kind == StrideKind::STANDING)
+  {
+    std::array<FootPose, 2> feet{};
+    feet[0].along = 0.5F * spread;
+    feet[1].along = -0.5F * spread;
+    return feet;
+  }
+  if (stride.kind == StrideKind::SIDESTEP)
+  {
+    return sidestepFeet(spread, scale, point);
+  }
+  return gaitFeet(stride.gait, spread, scale, lead, point);
+}
+}  // namespace BinturongShapeDetail
+
 /** Where his legs naturally are when a ball needs them (shot block plan
  * §3c): his movement type from his speed and his travel against his
  * facing (metric, unit), then a point of his stride rolled by the time
@@ -108,113 +242,33 @@ inline LegPose legPoseOf(float heightMetres, Vector2F velocity, Vector2F facing,
                            1.0F)) *
       57.2957795F;
 
-  enum class Kind : std::uint8_t
-  {
-    STANDING,
-    FORWARD,
-    SIDESTEP,
-    BACKPEDAL
-  };
-  Kind kind = Kind::FORWARD;
-  int gait = 0;  // walk, jog, run, sprint (a backpedal as a walk)
-  float step = S::STEP_WALK;
-  if (speed < S::STANDING_SPEED)
-  {
-    kind = Kind::STANDING;
-    step = S::STANDING_FEET_APART;
-  }
-  else if (speed <= S::SHUFFLE_TOP_SPEED && offFacing > S::BACKPEDAL_DEGREES)
-  {
-    kind = Kind::BACKPEDAL;
-    step = S::STEP_BACKPEDAL;
-  }
-  else if (speed <= S::SHUFFLE_TOP_SPEED && offFacing > S::SIDESTEP_DEGREES)
-  {
-    kind = Kind::SIDESTEP;
-    step = S::STEP_SIDESTEP;
-  }
-  else
-  {
-    // Forward, or on a diagonal: his legs spread along his travel.
-    constexpr float STEPS[4] = {S::STEP_WALK, S::STEP_JOG, S::STEP_RUN,
-                                S::STEP_SPRINT};
-    gait = speed <= S::WALK_TOP_SPEED  ? 0
-           : speed <= S::JOG_TOP_SPEED ? 1
-           : speed <= S::RUN_TOP_SPEED ? 2
-                                       : 3;
-    step = STEPS[gait];
-  }
+  using BinturongShapeDetail::FootPose;
+  using BinturongShapeDetail::StrideKind;
+  const BinturongShapeDetail::Stride stride =
+      BinturongShapeDetail::strideOf(speed, offFacing);
+  const StrideKind kind = stride.kind;
 
   // Hips side by side across his body; the legs spread along an axis
   // (standing: across him too), turned a little by the noise.
   const Vector2F across{.x = -facing.y, .y = facing.x};
-  Vector2F axis = kind == Kind::STANDING ? across : travel;
+  Vector2F axis = kind == StrideKind::STANDING ? across : travel;
   const float turn = symmetric(rolls[0]) * S::NOISE_DEGREES * 0.0174532925F;
   axis = {.x = (axis.x * std::cos(turn)) - (axis.y * std::sin(turn)),
           .y = (axis.x * std::sin(turn)) + (axis.y * std::cos(turn))};
   const Vector2F sideways{.x = -axis.y, .y = axis.x};
   const float spread =
-      step * scale * (1.0F + symmetric(rolls[3]) * S::NOISE_SPREAD);
+      stride.step * scale * (1.0F + symmetric(rolls[3]) * S::NOISE_SPREAD);
 
-  // Each leg: where its foot is along the axis and how far it is lifted;
-  // a passing swing leg folds (knee ahead, heel up behind).
-  struct FootPose
-  {
-    float along = 0.0F;
-    float rise = 0.0F;
-    bool folded = false;
-  };
-  std::array<FootPose, 2> feet{};
   const std::size_t lead = rolls[1] < 0.5F ? 0 : 1;
-  const std::size_t other = 1 - lead;
-  const float point = rolls[2];
-  if (kind == Kind::STANDING)
-  {
-    feet[0].along = 0.5F * spread;
-    feet[1].along = -0.5F * spread;
-  }
-  else if (kind == Kind::SIDESTEP)
-  {
-    const float apart =
-        point < S::SIDESTEP_SHARE_WIDE ? spread
-        : point < S::SIDESTEP_SHARE_WIDE + S::SIDESTEP_SHARE_HALF
-            ? 0.5F * spread
-            : S::SIDESTEP_TOGETHER * scale;
-    feet[0].along = 0.5F * apart;
-    feet[1].along = -0.5F * apart;
-  }
-  else
-  {
-    const float full = S::SHARE_FULL[gait];
-    const float part = S::SHARE_PART[gait];
-    if (point < full)
-    {
-      feet[lead].along = 0.5F * spread;
-      feet[other].along = -0.5F * spread;
-    }
-    else if (point < full + part)
-    {
-      // Opening (the swing foot reaching ahead) or closing (just off the
-      // ground behind): the planted foot opposite.
-      const bool opening = point < full + 0.5F * part;
-      const float half = 0.5F * S::PART_SPREAD_SHARE * spread;
-      feet[lead].along = opening ? half : -half;
-      feet[lead].rise = S::SWING_RISE_PART[gait];
-      feet[other].along = opening ? -half : half;
-    }
-    else
-    {
-      feet[lead].along = -S::PASSING_ANKLE_BEHIND * scale;
-      feet[lead].rise = S::SWING_RISE_PASSING[gait];
-      feet[lead].folded = true;
-    }
-  }
+  const std::array<FootPose, 2> feet =
+      BinturongShapeDetail::feetOf(stride, spread, scale, lead, rolls[2]);
 
   LegPose pose;
-  const Vector2F footFacing = kind == Kind::FORWARD ? axis : facing;
-  const float runningApart = kind == Kind::FORWARD || kind == Kind::BACKPEDAL
-                                 ? 0.5F * S::RUNNING_FEET_APART * scale
-                                 : 0.0F;
+  const Vector2F footFacing = kind == StrideKind::FORWARD ? axis : facing;
+  const float runningApart =
+      kind == StrideKind::FORWARD || kind == StrideKind::BACKPEDAL
+          ? 0.5F * S::RUNNING_FEET_APART * scale
+          : 0.0F;
   for (std::size_t index = 0; index < 2; ++index)
   {
     const float hipSide = (index == 0 ? 0.5F : -0.5F) * S::HIPS_APART * scale;

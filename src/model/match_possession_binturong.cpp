@@ -9,12 +9,37 @@
 // Football Management Project — Copyright (c) 2025 - 2026 Flavio Milinanni.
 // See LICENSE in the project root.
 // Developing possession implementation; initially identical to a95680a.
+#include <utility>
+
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
 #include "model/match_possession_claim.h"
 #include "model/match_possession_control.h"
 
 using namespace MatchEngineInternal;
+
+namespace
+{
+/** The way a ball is travelling; along the pitch when it is all but still. */
+Vector2F flightHeading(Vector2F velocity)
+{
+  if (length(velocity) > EPSILON)
+  {
+    return normalized(velocity);
+  }
+  return {.x = 1.0F, .y = 0.0F};
+}
+
+/** The part of `velocity` along `delta`, which is `metres` long. */
+float speedToward(Vector2F velocity, Vector2F delta, float metres)
+{
+  if (metres > EPSILON)
+  {
+    return (velocity.x * delta.x + velocity.y * delta.y) / metres;
+  }
+  return 0.0F;
+}
+}  // namespace
 
 void MatchEngine::setPossessionBinturong(MatchPlayer& player)
 {
@@ -43,7 +68,7 @@ void MatchEngine::takePossessionBinturong(MatchPlayer& player)
     setPiecePhaseRemaining = 0.0F;
   }
   if (state == MatchState::PLAYING &&
-      ball.possession.history.lastControlledTeamHome &&
+      ball.possession.history.lastControlledTeamHome.has_value() &&
       *ball.possession.history.lastControlledTeamHome != player.isHomeTeam)
   {
     transitionSecondsRemaining =
@@ -201,9 +226,7 @@ void MatchEngine::updateTouchBinturong(MatchPlayer& carrier, float dt)
                        .bounced = false,
                        .spin = ball.spin};
     Vector2F at = asVector(ball.position);
-    Vector2F heading = length(ball.velocity) > EPSILON
-                           ? normalized(ball.velocity)
-                           : Vector2F{.x = 1.0F, .y = 0.0F};
+    Vector2F heading = flightHeading(ball.velocity);
     const Vector2F from = asVector(carrier.position);
     constexpr int SUBSTEPS = MatchTuning::Timing::BALL_SUBSTEPS;
     constexpr float SUBSTEP = PossessionClaim::SAMPLE_SECONDS / SUBSTEPS;
@@ -223,11 +246,7 @@ void MatchEngine::updateTouchBinturong(MatchPlayer& carrier, float dt)
       }
       const Vector2F delta{.x = at.x - from.x, .y = at.y - from.y};
       const float metres = length(delta);
-      const float toward =
-          metres > EPSILON
-              ? (carrier.velocity.x * delta.x + carrier.velocity.y * delta.y) /
-                    metres
-              : 0.0F;
+      const float toward = speedToward(carrier.velocity, delta, metres);
       // The centre can be slightly outside while part of the ball is still
       // in play. Use the same whole-ball geometry as Binturong's line rules.
       const bool onPitch = ballInPlayAtBinturong(asPoint(at));
@@ -367,8 +386,7 @@ void MatchEngine::noteDribbleTouchBinturong(const MatchPlayer& player,
   {
     ++dribbleFailedTouches;
   }
-  const float speed = length(touch.velocity);
-  if (speed > EPSILON)
+  if (const float speed = length(touch.velocity); speed > EPSILON)
   {
     ball.dribbleDirection = {.x = touch.velocity.x / speed,
                              .y = touch.velocity.y / speed};
@@ -404,8 +422,8 @@ void MatchEngine::creditPassCompletionBinturong(MatchPlayer& receiver,
   {
     ++stats.awayPassesCompleted;
   }
-  MatchPlayer* passer = findMatchPlayer(passerPlayer);
-  if ((passer != nullptr) && passer->isHomeTeam == receiver.isHomeTeam &&
+  if (const MatchPlayer* passer = findMatchPlayer(passerPlayer);
+      (passer != nullptr) && passer->isHomeTeam == receiver.isHomeTeam &&
       passer != &receiver)
   {
     ++statsOf(*passer).passesCompleted;
@@ -427,7 +445,7 @@ void MatchEngine::releasePossessionBinturong(const MatchPlayer& kicker)
 void MatchEngine::beginPassFlightBinturong(const MatchPlayer& passer,
                                            const PassOption& option)
 {
-  MatchPlayer* const receiver = option.receiver;
+  const MatchPlayer* const receiver = option.receiver;
   clearFlightState();
   ball.possession.intendedReceiver =
       (receiver != nullptr) ? receiver->player : nullptr;
@@ -563,7 +581,7 @@ void MatchEngine::settleTackleBinturong(bool homeTeam)
   {
     ++(homeTeam ? stats.homeFreeBallTacklesWon : stats.awayFreeBallTacklesWon);
   }
-  if (MatchPlayer* tackler = findMatchPlayer(tackle.tackler))
+  if (const MatchPlayer* tackler = findMatchPlayer(tackle.tackler))
   {
     ++statsOf(*tackler).tacklesWon;
   }
@@ -780,7 +798,8 @@ void MatchEngine::noteBodyDeflectionHitBinturong(MatchPlayer& player,
                                                  ShotBodyPart part,
                                                  bool legPutOut, bool opponents)
 {
-  ++stats.ballBodyHitsByPart[static_cast<std::size_t>(part)];
+  ++stats
+        .ballBodyHitsByPart[static_cast<std::size_t>(std::to_underlying(part))];
   if (legPutOut)
   {
     ++stats.ballReactionBlocks;
@@ -908,12 +927,31 @@ void MatchEngine::endKeeperHoldBinturong()
 
 void MatchEngine::noteKeeperDistributionBinturong(bool lofted, bool overarm)
 {
-  ball.possession.heldRelease = lofted    ? HeldRelease::PUNT
-                                : overarm ? HeldRelease::OVERARM
-                                          : HeldRelease::ROLL;
-  ++(lofted    ? stats.keeperPunts
-     : overarm ? stats.keeperThrows
-               : stats.keeperRolls);
+  using enum HeldRelease;
+  if (lofted)
+  {
+    ball.possession.heldRelease = PUNT;
+  }
+  else if (overarm)
+  {
+    ball.possession.heldRelease = OVERARM;
+  }
+  else
+  {
+    ball.possession.heldRelease = ROLL;
+  }
+  if (lofted)
+  {
+    ++stats.keeperPunts;
+  }
+  else if (overarm)
+  {
+    ++stats.keeperThrows;
+  }
+  else
+  {
+    ++stats.keeperRolls;
+  }
   observePossession(PossessionObservation::NOTE_KEEPER_DISTRIBUTION,
                     PossessionId::BINTURONG);
 }
@@ -952,7 +990,8 @@ void MatchEngine::finishKeeperParryBinturong(const MatchPlayer& keeper)
 
 void MatchEngine::creditKeeperSaveBinturong(MatchPlayer& keeper)
 {
-  MatchPlayer* shooter = findMatchPlayer(ball.possession.history.lastShooter);
+  const MatchPlayer* shooter =
+      findMatchPlayer(ball.possession.history.lastShooter);
   if (keeper.isHomeTeam)
   {
     ++stats.homeSaves;
@@ -1110,17 +1149,18 @@ void MatchEngine::resetLifecycleBallBinturong()
 
 void MatchEngine::assignScenarioOwnerBinturong(const MatchPlayer& carrier)
 {
+  using enum TeamPhase;
   handBallTo(carrier.player);
   ball.possession.lastPossessor = carrier.player;
   if (carrier.isHomeTeam)
   {
-    homePhase = TeamPhase::POSSESSION;
-    awayPhase = TeamPhase::DEFENSIVE_BLOCK;
+    homePhase = POSSESSION;
+    awayPhase = DEFENSIVE_BLOCK;
   }
   else
   {
-    awayPhase = TeamPhase::POSSESSION;
-    homePhase = TeamPhase::DEFENSIVE_BLOCK;
+    awayPhase = POSSESSION;
+    homePhase = DEFENSIVE_BLOCK;
   }
   observePossession(PossessionObservation::ASSIGN_SCENARIO_OWNER,
                     PossessionId::BINTURONG);

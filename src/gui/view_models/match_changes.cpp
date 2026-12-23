@@ -79,6 +79,161 @@ float metresBetween(Vector2F first, Vector2F second)
       (first.y - second.y) * MatchTuning::Pitch::MATCH_WIDTH_METRES);
 }
 
+/** A player on the pitch the assistant would take off, and why. */
+struct Need
+{
+  const MatchPlayer* player;
+  std::byte reasons;
+  float urgency;
+};
+
+// Players worth replacing, most urgent first.
+std::vector<Need> substitutionNeeds(const MatchEngine& engine, bool home,
+                                    const SubstitutionPlan& plan)
+{
+  using Tuning = MatchTuning::Substitution;
+  const float minute = engine.getMatchTimeMinutes();
+  std::vector<Need> needs;
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if ((player.player == nullptr) || !player.onPitch ||
+        player.isHomeTeam != home || plan.involves(player.player->getId()))
+    {
+      continue;
+    }
+    std::byte reasons{};
+    float urgency = 0.0F;
+    if (player.isInjured)
+    {
+      reasons |= static_cast<std::byte>(SUGGEST_INJURED);
+      urgency += 2.0F;
+    }
+    if (player.stamina < Tuning::FATIGUE_THRESHOLD)
+    {
+      reasons |= static_cast<std::byte>(SUGGEST_TIRED);
+      urgency += Tuning::FATIGUE_THRESHOLD - player.stamina + 0.1F;
+    }
+    if (player.yellowCards > 0 && minute >= Tuning::CARD_RISK_MINUTE &&
+        !player.isGoalkeeper && isDefensive(player.player->getRole()))
+    {
+      reasons |= static_cast<std::byte>(SUGGEST_BOOKED);
+      urgency += Tuning::CARD_RISK_NEED;
+    }
+    if (reasons != std::byte{})
+    {
+      needs.push_back(
+          {.player = &player, .reasons = reasons, .urgency = urgency});
+    }
+  }
+  std::ranges::sort(needs, [](const Need& left, const Need& right)
+                    { return left.urgency > right.urgency; });
+  return needs;
+}
+
+// The best free substitute for the outgoing player, or nullptr.
+const Player* bestSubstitute(const MatchEngine& engine,
+                             std::span<const Player* const> bench,
+                             const SubstitutionPlan& plan,
+                             const std::vector<PlayerID>& taken,
+                             const MatchPlayer& outgoing,
+                             const StatsConfig& config)
+{
+  const bool keeper = outgoing.isGoalkeeper;
+  const PlayerRole role = outgoing.player->getRole();
+  const Player* best = nullptr;
+  double bestScore = -std::numeric_limits<double>::infinity();
+  for (const Player* candidate : bench)
+  {
+    if ((candidate == nullptr) || plan.involves(candidate->getId()) ||
+        engine.findPlayerStats(candidate->getId()) != nullptr ||
+        std::ranges::find(taken, candidate->getId()) != taken.end())
+    {
+      continue;
+    }
+    if ((candidate->getRole() == PlayerRole::GK) != keeper)
+    {
+      continue;
+    }
+    const double fit =
+        keeper ? 1.0 : static_cast<double>(positionFit(*candidate, role));
+    const float condition = candidate->getDynamics().condition / 100.0F;
+    const double score = candidate->getOverall(config) *
+                         (BASE_WEIGHT + FIT_WEIGHT * fit) *
+                         (condition < TIRED_SUBSTITUTE ? 0.85 : 1.0);
+    if (score > bestScore)
+    {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return best;
+}
+
+// Occupant of each formation slot (nullptr for a slot left empty).
+std::array<const Player*, 10> slotOccupants(const MatchEngine& engine,
+                                            bool home)
+{
+  std::array<const Player*, 10> occupants{};
+  for (const MatchPlayer& player : engine.getPlayers())
+  {
+    if ((player.player == nullptr) || !player.onPitch ||
+        player.isHomeTeam != home || player.isGoalkeeper ||
+        player.formationSlot < 0 ||
+        static_cast<std::size_t>(static_cast<int>(player.formationSlot)) >=
+            occupants.size())
+    {
+      continue;
+    }
+    occupants[static_cast<std::size_t>(
+        static_cast<int>(player.formationSlot))] = player.player;
+  }
+  return occupants;
+}
+
+struct SlotSpot
+{
+  std::size_t slot = 0;
+  std::size_t spot = 0;
+};
+
+// The best remaining (current slot, preset spot) pair.
+SlotSpot bestPairing(const std::vector<Vector2F>& shape,
+                     const Formation::Preset& preset,
+                     const std::array<const Player*, 10>& occupants,
+                     const std::array<bool, 10>& slotDone,
+                     const std::array<bool, 10>& spotDone)
+{
+  float bestScore = -std::numeric_limits<float>::infinity();
+  SlotSpot best;
+  for (std::size_t slot = 0; slot < shape.size(); ++slot)
+  {
+    if (slotDone[slot])
+    {
+      continue;
+    }
+    // Occupied slots are matched before empty ones.
+    const bool occupied = occupants[slot] != nullptr;
+    for (std::size_t spot = 0; spot < preset.slots.size(); ++spot)
+    {
+      if (spotDone[spot])
+      {
+        continue;
+      }
+      const float fit =
+          occupied ? positionFit(*occupants[slot], preset.slots[spot].role)
+                   : 0.0F;
+      const float score =
+          (occupied ? 10.0F : 0.0F) + (fit * 4.0F) -
+          (metresBetween(shape[slot], preset.slots[spot].position) / 100.0F);
+      if (score > bestScore)
+      {
+        bestScore = score;
+        best = {.slot = slot, .spot = spot};
+      }
+    }
+  }
+  return best;
+}
 }  // namespace
 
 const char* refusalKey(Refusal refusal)
@@ -310,48 +465,7 @@ std::vector<Suggestion> suggestSubstitutions(
   }
   maximum = std::min(maximum, static_cast<std::size_t>(changesLeft));
 
-  using Tuning = MatchTuning::Substitution;
-  const float minute = engine.getMatchTimeMinutes();
-  struct Need
-  {
-    const MatchPlayer* player;
-    std::byte reasons;
-    float urgency;
-  };
-  std::vector<Need> needs;
-  for (const MatchPlayer& player : engine.getPlayers())
-  {
-    if ((player.player == nullptr) || !player.onPitch ||
-        player.isHomeTeam != home || plan.involves(player.player->getId()))
-    {
-      continue;
-    }
-    std::byte reasons{};
-    float urgency = 0.0F;
-    if (player.isInjured)
-    {
-      reasons |= static_cast<std::byte>(SUGGEST_INJURED);
-      urgency += 2.0F;
-    }
-    if (player.stamina < Tuning::FATIGUE_THRESHOLD)
-    {
-      reasons |= static_cast<std::byte>(SUGGEST_TIRED);
-      urgency += Tuning::FATIGUE_THRESHOLD - player.stamina + 0.1F;
-    }
-    if (player.yellowCards > 0 && minute >= Tuning::CARD_RISK_MINUTE &&
-        !player.isGoalkeeper && isDefensive(player.player->getRole()))
-    {
-      reasons |= static_cast<std::byte>(SUGGEST_BOOKED);
-      urgency += Tuning::CARD_RISK_NEED;
-    }
-    if (reasons != std::byte{})
-    {
-      needs.push_back(
-          {.player = &player, .reasons = reasons, .urgency = urgency});
-    }
-  }
-  std::ranges::sort(needs, [](const Need& left, const Need& right)
-                    { return left.urgency > right.urgency; });
+  const std::vector<Need> needs = substitutionNeeds(engine, home, plan);
 
   std::vector<PlayerID> taken;
   for (const Need& need : needs)
@@ -360,34 +474,8 @@ std::vector<Suggestion> suggestSubstitutions(
     {
       break;
     }
-    const bool keeper = need.player->isGoalkeeper;
-    const PlayerRole role = need.player->player->getRole();
-    const Player* best = nullptr;
-    double bestScore = -std::numeric_limits<double>::infinity();
-    for (const Player* candidate : bench)
-    {
-      if ((candidate == nullptr) || plan.involves(candidate->getId()) ||
-          engine.findPlayerStats(candidate->getId()) != nullptr ||
-          std::ranges::find(taken, candidate->getId()) != taken.end())
-      {
-        continue;
-      }
-      if ((candidate->getRole() == PlayerRole::GK) != keeper)
-      {
-        continue;
-      }
-      const double fit =
-          keeper ? 1.0 : static_cast<double>(positionFit(*candidate, role));
-      const float condition = candidate->getDynamics().condition / 100.0F;
-      const double score = candidate->getOverall(config) *
-                           (BASE_WEIGHT + FIT_WEIGHT * fit) *
-                           (condition < TIRED_SUBSTITUTE ? 0.85 : 1.0);
-      if (score > bestScore)
-      {
-        bestScore = score;
-        best = candidate;
-      }
-    }
+    const Player* best =
+        bestSubstitute(engine, bench, plan, taken, *need.player, config);
     if (best == nullptr)
     {
       continue;
@@ -469,21 +557,7 @@ std::vector<Vector2F> formationFor(const MatchEngine& engine, bool home,
     return shape;
   }
 
-  // Occupant of each slot (nullptr for a slot left empty).
-  std::array<const Player*, 10> occupants{};
-  for (const MatchPlayer& player : engine.getPlayers())
-  {
-    if ((player.player == nullptr) || !player.onPitch ||
-        player.isHomeTeam != home || player.isGoalkeeper ||
-        player.formationSlot < 0 ||
-        static_cast<std::size_t>(static_cast<int>(player.formationSlot)) >=
-            occupants.size())
-    {
-      continue;
-    }
-    occupants[static_cast<std::size_t>(
-        static_cast<int>(player.formationSlot))] = player.player;
-  }
+  const std::array<const Player*, 10> occupants = slotOccupants(engine, home);
 
   // Greedy global matching: the best remaining (slot, spot) pair first, so
   // natural roles win and ties go to the nearest spot.
@@ -492,37 +566,8 @@ std::vector<Vector2F> formationFor(const MatchEngine& engine, bool home,
   std::vector<Vector2F> result(shape.size());
   for ([[maybe_unused]] const Vector2F& position : shape)
   {
-    float bestScore = -std::numeric_limits<float>::infinity();
-    std::size_t bestSlot = 0;
-    std::size_t bestSpot = 0;
-    for (std::size_t slot = 0; slot < shape.size(); ++slot)
-    {
-      if (slotDone[slot])
-      {
-        continue;
-      }
-      // Occupied slots are matched before empty ones.
-      const bool occupied = occupants[slot] != nullptr;
-      for (std::size_t spot = 0; spot < preset.slots.size(); ++spot)
-      {
-        if (spotDone[spot])
-        {
-          continue;
-        }
-        const float fit =
-            occupied ? positionFit(*occupants[slot], preset.slots[spot].role)
-                     : 0.0F;
-        const float score =
-            (occupied ? 10.0F : 0.0F) + (fit * 4.0F) -
-            (metresBetween(shape[slot], preset.slots[spot].position) / 100.0F);
-        if (score > bestScore)
-        {
-          bestScore = score;
-          bestSlot = slot;
-          bestSpot = spot;
-        }
-      }
-    }
+    const auto [bestSlot, bestSpot] =
+        bestPairing(shape, preset, occupants, slotDone, spotDone);
     slotDone[bestSlot] = true;
     spotDone[bestSpot] = true;
     result[bestSlot] = preset.slots[bestSpot].position;

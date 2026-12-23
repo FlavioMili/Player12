@@ -58,6 +58,80 @@ std::string statLabel(const std::string& name)
 {
   return LOC(("STAT_" + name).c_str());
 }
+/** Recessive grid (rings at 25/50/75/100, spokes) and the axis names. */
+template <typename Point>
+void drawRadarGrid(ImDrawList* drawList, ImVec2 centre, std::size_t count,
+                   const std::vector<std::string>& labels, const Point& point)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  for (const float ring : {25.0f, 50.0f, 75.0f, 100.0f})
+  {
+    for (std::size_t axis = 0; axis < count; ++axis)
+      drawList->PathLineTo(point(axis, ring));
+    drawList->PathStroke(Theme::toU32(palette.border), ImDrawFlags_Closed,
+                         1.0f);
+  }
+  for (std::size_t axis = 0; axis < count; ++axis)
+  {
+    drawList->AddLine(centre, point(axis, 100.0f), Theme::toU32(palette.border),
+                      1.0f);
+    const std::string& label = labels[axis];
+    const ImVec2 textSize = ImGui::CalcTextSize(label.c_str());
+    const ImVec2 edge = point(axis, 100.0f);
+    const float dx = edge.x - centre.x;
+    const float dy = edge.y - centre.y;
+    float x = edge.x - textSize.x * 0.5f;
+    if (dx > 1.0f)
+      x = edge.x + 4.0f * scale;
+    else if (dx < -1.0f)
+      x = edge.x - textSize.x - 4.0f * scale;
+    float y = edge.y - textSize.y * 0.5f;
+    if (dy > 1.0f)
+      y = edge.y + 2.0f * scale;
+    else if (dy < -1.0f)
+      y = edge.y - textSize.y - 2.0f * scale;
+    drawList->AddText(ImVec2(x, y), Theme::toU32(palette.muted), label.c_str());
+  }
+}
+
+/** One player's polygon over the radar. */
+template <typename Axes, typename Point>
+void drawRadarShape(ImDrawList* drawList,
+                    const std::vector<ScoutedAttribute>& attributes,
+                    const Axes& axes, const ImVec4& color, const Point& point)
+{
+  const float scale = Theme::scale();
+  std::array<ImVec2, 16> points{};
+  const std::size_t used = std::min(axes.size(), points.size());
+  for (std::size_t axis = 0; axis < used; ++axis)
+  {
+    const auto found =
+        std::ranges::find(attributes, axes[axis], &ScoutedAttribute::name);
+    points[axis] =
+        point(axis, found != attributes.end() ? found->estimate : 0.0f);
+  }
+  drawList->AddConcavePolyFilled(points.data(), static_cast<int>(used),
+                                 Theme::toU32(color, 0.12f));
+  drawList->AddPolyline(points.data(), static_cast<int>(used),
+                        Theme::toU32(color), ImDrawFlags_Closed, 2.0f * scale);
+  for (std::size_t axis = 0; axis < used; ++axis)
+    drawList->AddCircleFilled(points[axis], 2.5f * scale, Theme::toU32(color));
+}
+
+/** One fact of every filled slot, a column each. */
+template <typename Slots>
+void factCells(const Slots& slots, std::size_t fact)
+{
+  for (const auto& slot : slots)
+  {
+    if (slot.id == 0) continue;
+    ImGui::TableNextColumn();
+    if (fact < slot.facts.size())
+      UI::textFitted(slot.facts[fact], ImGui::GetContentRegionAvail().x,
+                     Theme::palette().text);
+  }
+}
 }  // namespace
 
 PlayerCompareScene::PlayerCompareScene(GUIView* parent, PlayerID first,
@@ -343,7 +417,6 @@ void PlayerCompareScene::renderPicker(std::size_t index, float width)
 
 void PlayerCompareScene::renderRadar(float width)
 {
-  const Theme::Palette& palette = Theme::palette();
   const float scale = Theme::scale();
   UI::beginAutoHeightCard("compare_radar", LOC("COMPARE_RADAR"), width);
   const float inner = ImGui::GetContentRegionAvail().x;
@@ -373,59 +446,14 @@ void PlayerCompareScene::renderRadar(float width)
   };
   if (count >= 3)
   {
-    // Recessive grid: rings at 25/50/75/100 and the spokes.
-    for (const float ring : {25.0f, 50.0f, 75.0f, 100.0f})
-    {
-      for (std::size_t axis = 0; axis < count; ++axis)
-        drawList->PathLineTo(point(axis, ring));
-      drawList->PathStroke(Theme::toU32(palette.border), ImDrawFlags_Closed,
-                           1.0f);
-    }
-    for (std::size_t axis = 0; axis < count; ++axis)
-    {
-      drawList->AddLine(centre, point(axis, 100.0f),
-                        Theme::toU32(palette.border), 1.0f);
-      const std::string& label = axis_labels[axis];
-      const ImVec2 textSize = ImGui::CalcTextSize(label.c_str());
-      const ImVec2 edge = point(axis, 100.0f);
-      const float dx = edge.x - centre.x;
-      const float dy = edge.y - centre.y;
-      float x = edge.x - textSize.x * 0.5f;
-      if (dx > 1.0f)
-        x = edge.x + 4.0f * scale;
-      else if (dx < -1.0f)
-        x = edge.x - textSize.x - 4.0f * scale;
-      float y = edge.y - textSize.y * 0.5f;
-      if (dy > 1.0f)
-        y = edge.y + 2.0f * scale;
-      else if (dy < -1.0f)
-        y = edge.y - textSize.y - 2.0f * scale;
-      drawList->AddText(ImVec2(x, y), Theme::toU32(palette.muted),
-                        label.c_str());
-    }
+    drawRadarGrid(drawList, centre, count, axis_labels, point);
     // One polygon per player at the (estimated) values.
     for (std::size_t index = 0; index < MAX_PLAYERS; ++index)
     {
       const Slot& slot = slots[index];
       if (slot.id == 0) continue;
-      std::array<ImVec2, 16> points{};
-      const std::size_t used = std::min(count, points.size());
-      for (std::size_t axis = 0; axis < used; ++axis)
-      {
-        const auto found = std::ranges::find(slot.attributes, axes[axis],
-                                             &ScoutedAttribute::name);
-        points[axis] = point(
-            axis, found != slot.attributes.end() ? found->estimate : 0.0f);
-      }
-      const ImVec4 color = seriesColor(index);
-      drawList->AddConcavePolyFilled(points.data(), static_cast<int>(used),
-                                     Theme::toU32(color, 0.12f));
-      drawList->AddPolyline(points.data(), static_cast<int>(used),
-                            Theme::toU32(color), ImDrawFlags_Closed,
-                            2.0f * scale);
-      for (std::size_t axis = 0; axis < used; ++axis)
-        drawList->AddCircleFilled(points[axis], 2.5f * scale,
-                                  Theme::toU32(color));
+      drawRadarShape(drawList, slot.attributes, axes, seriesColor(index),
+                     point);
     }
   }
   ImGui::Dummy(ImVec2(
@@ -539,14 +567,7 @@ void PlayerCompareScene::renderFacts()
       ImGui::TableNextRow();
       ImGui::TableNextColumn();
       ImGui::TextColored(palette.muted, "%s", LOC(FACT_KEYS[fact]));
-      for (const Slot& slot : slots)
-      {
-        if (slot.id == 0) continue;
-        ImGui::TableNextColumn();
-        if (fact < slot.facts.size())
-          UI::textFitted(slot.facts[fact], ImGui::GetContentRegionAvail().x,
-                         palette.text);
-      }
+      factCells(slots, fact);
     }
     ImGui::EndTable();
   }

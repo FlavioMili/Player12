@@ -26,7 +26,11 @@
 namespace
 {
 /** Section whose tip is on screen during the current visit. */
-NavSection shown_tip = NavSection::NONE;
+NavSection& shownTip()
+{
+  static NavSection section = NavSection::NONE;
+  return section;
+}
 
 std::uint64_t tipBit(NavSection section)
 {
@@ -164,31 +168,32 @@ void noteVisit(GameController& controller, NavSection section)
 void openAction(GUIView* view, const NextAction& action)
 {
   using enum ActionTarget;
+  using enum NavSection;
   switch (action.target)
   {
     case Lineup:
-      Navigation::open(view, NavSection::LINEUP);
+      Navigation::open(view, LINEUP);
       return;
     case Inbox:
-      Navigation::open(view, NavSection::INBOX);
+      Navigation::open(view, INBOX);
       return;
     case Transfers:
-      Navigation::open(view, NavSection::TRANSFERS);
+      Navigation::open(view, TRANSFERS);
       return;
     case Scouting:
-      Navigation::open(view, NavSection::SCOUTING);
+      Navigation::open(view, SCOUTING);
       return;
     case Training:
-      Navigation::open(view, NavSection::TRAINING);
+      Navigation::open(view, TRAINING);
       return;
     case Club:
-      Navigation::open(view, NavSection::CLUB);
+      Navigation::open(view, CLUB);
       return;
     case Player:
       if (action.ref != 0) Navigation::openPlayer(view, action.ref);
       return;
     case Opposition:
-      Navigation::open(view, NavSection::OPPOSITION);
+      Navigation::open(view, OPPOSITION);
       return;
   }
 }
@@ -268,20 +273,20 @@ void renderScreenTip(NavSection section)
   if (key == nullptr || !settings.screen_tips)
   {
     // A visit elsewhere ends the tip's visit: it does not come back.
-    shown_tip = NavSection::NONE;
+    shownTip() = NavSection::NONE;
     return;
   }
-  if (shown_tip != section)
+  if (shownTip() != section)
   {
     if ((settings.screen_tips_seen & tipBit(section)) != 0)
     {
-      shown_tip = NavSection::NONE;
+      shownTip() = NavSection::NONE;
       return;
     }
     // Seen from now on; it stays visible for the rest of this visit.
     settings.screen_tips_seen |= tipBit(section);
     SettingsManager::instance()->save();
-    shown_tip = section;
+    shownTip() = section;
   }
 
   const Theme::Palette& palette = Theme::palette();
@@ -320,13 +325,13 @@ void renderScreenTip(NavSection section)
   ImGui::SetCursorScreenPos(
       ImVec2(start.x + width - buttons - padding, buttonY));
   if (UI::secondaryButton(gotIt, ImVec2(0.0f, 0.0f), UI::ButtonSize::COMPACT))
-    shown_tip = NavSection::NONE;
+    shownTip() = NavSection::NONE;
   ImGui::SameLine();
   if (UI::secondaryButton(turnOff, ImVec2(0.0f, 0.0f), UI::ButtonSize::COMPACT))
   {
     settings.screen_tips = false;
     SettingsManager::instance()->save();
-    shown_tip = NavSection::NONE;
+    shownTip() = NavSection::NONE;
   }
   ImGui::PopID();
   ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + rowHeight));

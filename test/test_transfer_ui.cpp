@@ -165,7 +165,7 @@ struct SlotCleanup
   ~SlotCleanup() { RuntimePaths::removeSave(slot); }
 };
 
-void capture(GUIView& view, const char* name)
+void capture(const GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);
@@ -173,7 +173,7 @@ void capture(GUIView& view, const char* name)
   EXPECT_TRUE(std::filesystem::exists(path)) << name;
 }
 
-void resize(GUIView& view, int width, int height)
+void resize(const GUIView& view, int width, int height)
 {
   SDL_SetWindowSize(view.getWindow(), width, height);
   SDL_Event event{.window = {}};
@@ -299,8 +299,7 @@ bool clickNegotiate(GUIView& view, std::uint32_t offer_id)
   ImGuiIO& io = ImGui::GetIO();
   std::vector<ImGuiWindow*> cards;
   for (ImGuiWindow* window : GImGui->Windows)
-    if (window->Active && std::string_view(window->Name).find("/decision_") !=
-                              std::string_view::npos)
+    if (window->Active && std::string_view(window->Name).contains("/decision_"))
       cards.push_back(window);
   for (const ImGuiWindow* card : cards)
   {

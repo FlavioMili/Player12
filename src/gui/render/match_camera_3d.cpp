@@ -112,6 +112,17 @@ Vec3 clampFreeTarget(Vec3 target)
                           PITCH_WIDTH + Tuning::Free::TARGET_MARGIN),
           .z = std::clamp(target.z, 0.0F, Tuning::Free::MAX_TARGET_HEIGHT)};
 }
+
+/** Goal line the ball is flying at, else the one being attacked. */
+float shotGoalLineX(const MatchCameraFocus& focus)
+{
+  const float heading = focus.ballVelocity.x;
+  if (std::abs(heading) > 1.0F)
+  {
+    return heading > 0.0F ? PITCH_LENGTH : 0.0F;
+  }
+  return focus.attackDirection >= 0.0F ? PITCH_LENGTH : 0.0F;
+}
 }  // namespace
 
 MatchCamera3D::Rig MatchCamera3D::desiredRig(const MatchCameraFocus& focus,
@@ -315,19 +326,7 @@ bool MatchCamera3D::direct(const MatchCameraFocus& focus, float deltaSeconds)
            sinceGoalLine >= D::GOAL_LINE_COOLDOWN)
   {
     // The goal the ball is flying at, when it is close enough to matter.
-    const float heading = focus.ballVelocity.x;
-    float goal = 0.0F;
-    if (std::abs(heading) > 1.0F)
-    {
-      if (heading > 0.0F)
-      {
-        goal = PITCH_LENGTH;
-      }
-    }
-    else if (focus.attackDirection >= 0.0F)
-    {
-      goal = PITCH_LENGTH;
-    }
+    const float goal = shotGoalLineX(focus);
     if (std::abs(goal - focus.ball.x) < D::SHOT_RANGE_METRES)
     {
       next = MatchDirectorShot::GOAL_LINE;

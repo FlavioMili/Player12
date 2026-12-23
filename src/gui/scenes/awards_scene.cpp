@@ -95,6 +95,123 @@ void nameLink(GUIView* view, PlayerID player_id, const std::string& name,
     Navigation::openPlayer(view, player_id);
   ImGui::PopID();
 }
+
+template <typename Row>
+void raceTableRow(GUIView* view, const Theme::Palette& palette,
+                  const UI::ColumnMask& mask, const Row& row)
+{
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  // Links draw in the link colour: both are muted for the unqualified.
+  if (!row.qualified)
+  {
+    ImGui::PushStyleColor(ImGuiCol_Text, palette.muted);
+    ImGui::PushStyleColor(ImGuiCol_TextLink, palette.muted);
+  }
+  nameLink(view, row.player_id, row.name, ImGui::GetContentRegionAvail().x);
+  if (!row.qualified)
+  {
+    ImGui::PopStyleColor(2);
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("%s", LOC("AWARDS_RACE_UNQUALIFIED"));
+  }
+  if (UI::cell(mask, 1))
+    UI::textFitted(row.club, ImGui::GetContentRegionAvail().x, palette.muted);
+  if (UI::cell(mask, 2))
+    UI::textFitted(row.contribution, ImGui::GetContentRegionAvail().x,
+                   palette.faint);
+  ImGui::TableNextColumn();
+  UI::textRight(row.rating.c_str());
+}
+
+template <typename Row>
+void raceTable(GUIView* view, const Theme::Palette& palette,
+               const std::vector<Row>& lines, const char* id)
+{
+  static const std::array<UI::Column, 4> COLUMNS = {{
+      {"AWARDS_COL_PLAYER", 0.0f, 0},
+      {"AWARDS_COL_CLUB", 150.0f, 2},
+      {"AWARDS_COL_OUTPUT", 150.0f, 3},
+      {"AWARDS_COL_RATING", 60.0f, 0},
+  }};
+  std::array<UI::Column, 4> columns = COLUMNS;
+  for (UI::Column& column : columns) column.label = LOC(column.label);
+  const UI::ColumnMask mask =
+      UI::fitColumns(columns, ImGui::GetContentRegionAvail().x, 140.0f);
+  if (!UI::beginResponsiveTable(
+          id, columns, mask,
+          ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
+    return;
+  for (const Row& row : lines) raceTableRow(view, palette, mask, row);
+  ImGui::EndTable();
+}
+
+template <typename Winner, typename Data>
+Winner winnerOf(GameController& controller, const Data& gamedata,
+                const AwardRecord& record)
+{
+  Winner winner;
+  winner.award =
+      LOC(record.type == AwardType::TeamOfSeason ? Awards::slotKey(record.slot)
+                                                 : awardTypeKey(record.type));
+  winner.player_id =
+      record.player_id != 0 && gamedata && gamedata->getPlayer(record.player_id)
+          ? record.player_id
+          : 0;
+  winner.name = record.name;
+  winner.club = record.player_id != 0 ? teamName(controller, record.team_id)
+                                      : std::string();
+  winner.figure = figureFor(controller, record);
+  return winner;
+}
+
+template <typename Row, typename Winner>
+void placeMonthWinner(Row& row, AwardType type, Winner winner)
+{
+  switch (type)
+  {
+    case AwardType::PlayerOfMonth:
+      row.player = std::move(winner);
+      break;
+    case AwardType::YoungPlayerOfMonth:
+      row.young = std::move(winner);
+      break;
+    case AwardType::ManagerOfMonth:
+      row.manager = std::move(winner);
+      break;
+    default:
+      row.goal = std::move(winner);
+      break;
+  }
+}
+
+template <typename Row, typename Data>
+std::vector<Row> raceRows(GameController& controller, const Data& gamedata,
+                          LeagueID league_id, bool young, size_t limit)
+{
+  std::vector<Row> rows;
+  const std::vector<AwardPlayerTally> tallies =
+      controller.getAwardRace(league_id, young, limit);
+  uint16_t most = 0;
+  for (const auto& [key, tally] :
+       controller.getGame()->getWorld().getAwards().seasonTallies())
+    if (key.first == league_id) most = std::max(most, tally.minutes);
+  const auto needed = static_cast<uint16_t>(most * Awards::SEASON_MIN_SHARE);
+  for (const AwardPlayerTally& tally : tallies)
+  {
+    Row row;
+    row.player_id = tally.player_id;
+    const auto player = gamedata->getPlayer(tally.player_id);
+    row.name = player ? player->get().getName() : std::string("–");
+    row.club = teamName(controller, tally.team_id);
+    row.rating = std::format("{:.2f}", tally.averageRating());
+    row.contribution = fmt::sprintf(LOC("AWARDS_RACE_LINE"), tally.goals,
+                                    tally.assists, tally.minutes);
+    row.qualified = tally.minutes >= needed;
+    rows.push_back(std::move(row));
+  }
+  return rows;
+}
 }  // namespace
 
 AwardsScene::AwardsScene(GUIView* parent) : ManagementScene(parent) {}
@@ -115,23 +232,6 @@ void AwardsScene::refresh()
   current_season = season_year == now;
 
   const auto gamedata = controller.getGameData();
-  const auto winnerOf = [&](const AwardRecord& record)
-  {
-    Winner winner;
-    winner.award = LOC(record.type == AwardType::TeamOfSeason
-                           ? Awards::slotKey(record.slot)
-                           : awardTypeKey(record.type));
-    winner.player_id = record.player_id != 0 && gamedata &&
-                               gamedata->getPlayer(record.player_id)
-                           ? record.player_id
-                           : 0;
-    winner.name = record.name;
-    winner.club = record.player_id != 0 ? teamName(controller, record.team_id)
-                                        : std::string();
-    winner.figure = figureFor(controller, record);
-    return winner;
-  };
-
   season_winners.clear();
   team_of_season.clear();
   months.clear();
@@ -141,7 +241,7 @@ void AwardsScene::refresh()
     if (record.month == 0)
     {
       (record.type == AwardType::TeamOfSeason ? team_of_season : season_winners)
-          .push_back(winnerOf(record));
+          .push_back(winnerOf<Winner>(controller, gamedata, record));
       continue;
     }
     if (const auto label = std::string(LOC(MONTH_KEYS[record.month - 1U]));
@@ -151,54 +251,17 @@ void AwardsScene::refresh()
       months.back().month = label;
     }
     MonthRow& row = months.back();
-    switch (record.type)
-    {
-      case AwardType::PlayerOfMonth:
-        row.player = winnerOf(record);
-        break;
-      case AwardType::YoungPlayerOfMonth:
-        row.young = winnerOf(record);
-        break;
-      case AwardType::ManagerOfMonth:
-        row.manager = winnerOf(record);
-        break;
-      default:
-        row.goal = winnerOf(record);
-        break;
-    }
+    placeMonthWinner(row, record.type,
+                     winnerOf<Winner>(controller, gamedata, record));
   }
   std::ranges::reverse(months);
 
   race.clear();
   young_race.clear();
   if (!current_season) return;
-  const auto raceRows = [&](bool young, size_t limit)
-  {
-    std::vector<RaceRow> rows;
-    const std::vector<AwardPlayerTally> tallies =
-        controller.getAwardRace(league_id, young, limit);
-    uint16_t most = 0;
-    for (const auto& [key, tally] :
-         controller.getGame()->getWorld().getAwards().seasonTallies())
-      if (key.first == league_id) most = std::max(most, tally.minutes);
-    const auto needed = static_cast<uint16_t>(most * Awards::SEASON_MIN_SHARE);
-    for (const AwardPlayerTally& tally : tallies)
-    {
-      RaceRow row;
-      row.player_id = tally.player_id;
-      const auto player = gamedata->getPlayer(tally.player_id);
-      row.name = player ? player->get().getName() : std::string("–");
-      row.club = teamName(controller, tally.team_id);
-      row.rating = std::format("{:.2f}", tally.averageRating());
-      row.contribution = fmt::sprintf(LOC("AWARDS_RACE_LINE"), tally.goals,
-                                      tally.assists, tally.minutes);
-      row.qualified = tally.minutes >= needed;
-      rows.push_back(std::move(row));
-    }
-    return rows;
-  };
-  race = raceRows(false, RACE_SIZE);
-  young_race = raceRows(true, YOUNG_RACE_SIZE);
+  race = raceRows<RaceRow>(controller, gamedata, league_id, false, RACE_SIZE);
+  young_race =
+      raceRows<RaceRow>(controller, gamedata, league_id, true, YOUNG_RACE_SIZE);
 }
 
 void AwardsScene::renderContent()
@@ -304,58 +367,13 @@ void AwardsScene::renderRace(float width)
     UI::endCard();
     return;
   }
-  const auto rows = [&](const std::vector<RaceRow>& lines, const char* id)
-  {
-    static const std::array<UI::Column, 4> COLUMNS = {{
-        {"AWARDS_COL_PLAYER", 0.0f, 0},
-        {"AWARDS_COL_CLUB", 150.0f, 2},
-        {"AWARDS_COL_OUTPUT", 150.0f, 3},
-        {"AWARDS_COL_RATING", 60.0f, 0},
-    }};
-    std::array<UI::Column, 4> columns = COLUMNS;
-    for (UI::Column& column : columns) column.label = LOC(column.label);
-    const UI::ColumnMask mask =
-        UI::fitColumns(columns, ImGui::GetContentRegionAvail().x, 140.0f);
-    if (!UI::beginResponsiveTable(
-            id, columns, mask,
-            ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
-      return;
-    for (const RaceRow& row : lines)
-    {
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      // Links draw in the link colour: both are muted for the unqualified.
-      if (!row.qualified)
-      {
-        ImGui::PushStyleColor(ImGuiCol_Text, palette.muted);
-        ImGui::PushStyleColor(ImGuiCol_TextLink, palette.muted);
-      }
-      nameLink(guiView, row.player_id, row.name,
-               ImGui::GetContentRegionAvail().x);
-      if (!row.qualified)
-      {
-        ImGui::PopStyleColor(2);
-        if (ImGui::IsItemHovered())
-          ImGui::SetTooltip("%s", LOC("AWARDS_RACE_UNQUALIFIED"));
-      }
-      if (UI::cell(mask, 1))
-        UI::textFitted(row.club, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, 2))
-        UI::textFitted(row.contribution, ImGui::GetContentRegionAvail().x,
-                       palette.faint);
-      ImGui::TableNextColumn();
-      UI::textRight(row.rating.c_str());
-    }
-    ImGui::EndTable();
-  };
   UI::sectionLabel(LOC("AWARDS_RACE_PLAYER"));
-  rows(race, "race_all");
+  raceTable(guiView, palette, race, "race_all");
   if (!young_race.empty())
   {
     ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * Theme::scale()));
     UI::sectionLabel(LOC("AWARDS_RACE_YOUNG"));
-    rows(young_race, "race_young");
+    raceTable(guiView, palette, young_race, "race_young");
   }
   ImGui::PushTextWrapPos(0.0f);
   ImGui::TextColored(palette.faint, "%s", LOC("AWARDS_RACE_NOTE"));

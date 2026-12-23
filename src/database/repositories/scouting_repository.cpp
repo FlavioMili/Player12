@@ -62,6 +62,113 @@ void insertAll(const DatabaseConnection& db, const char* sql,
   }
   sqlite3_finalize(stmt);
 }
+
+ScoutReport readReport(sqlite3_stmt* stmt)
+{
+  ScoutReport report;
+  report.id = columnAs<std::uint32_t>(stmt, 0);
+  report.date = dateFromInt(columnAs<std::int32_t>(stmt, 1));
+  report.player_id = columnAs<PlayerID>(stmt, 2);
+  report.assignment_id = columnAs<std::uint32_t>(stmt, 3);
+  report.scout_id = columnAs<std::uint32_t>(stmt, 4);
+  report.scout_name = columnText(stmt, 5);
+  report.knowledge = columnAs<std::uint8_t>(stmt, 6);
+  report.confidence = columnAs<std::uint8_t>(stmt, 7);
+  report.overall = columnFloat(stmt, 8);
+  report.potential_low = columnFloat(stmt, 9);
+  report.potential_high = columnFloat(stmt, 10);
+  report.estimated_fee = columnAs<std::int64_t>(stmt, 11);
+  report.grade = columnAs<ScoutGrade>(stmt, 12);
+  const int reasons = sqlite3_column_int(stmt, 13);
+  report.fits_need = (reasons & REASON_FITS) != 0;
+  report.affordable = (reasons & REASON_AFFORDABLE) != 0;
+  report.available = (reasons & REASON_AVAILABLE) != 0;
+  report.overall_low = columnFloat(stmt, 14);
+  report.overall_high = columnFloat(stmt, 15);
+  if (report.overall_high <= 0.0f)
+  {
+    // Reports from before ranges were recorded.
+    report.overall_low = report.overall;
+    report.overall_high = report.overall;
+  }
+  report.seen = sqlite3_column_int(stmt, 16) != 0;
+  return report;
+}
+
+ScoutAssignment readAssignment(sqlite3_stmt* stmt)
+{
+  ScoutAssignment assignment;
+  assignment.id = columnAs<std::uint32_t>(stmt, 0);
+  assignment.scout_id = columnAs<std::uint32_t>(stmt, 1);
+  assignment.kind = columnAs<ScoutTargetKind>(stmt, 2);
+  assignment.target_id = columnAs<std::uint32_t>(stmt, 3);
+  assignment.start_date = dateFromInt(columnAs<std::int32_t>(stmt, 4));
+  assignment.duration_days = columnAs<std::uint16_t>(stmt, 5);
+  assignment.days_done = columnAs<std::uint16_t>(stmt, 6);
+  assignment.cost = columnAs<std::int64_t>(stmt, 7);
+  assignment.players_observed = columnAs<std::uint16_t>(stmt, 8);
+  assignment.reports_filed = columnAs<std::uint16_t>(stmt, 9);
+  assignment.finished = sqlite3_column_int(stmt, 10) != 0;
+  const int role = sqlite3_column_int(stmt, 11);
+  assignment.brief.role =
+      role < 0 ||
+              role >= static_cast<int>(std::to_underlying(PlayerRole::UNKNOWN))
+          ? PlayerRole::UNKNOWN
+          : static_cast<PlayerRole>(role);
+  assignment.brief.min_age = columnAs<std::uint8_t>(stmt, 12);
+  assignment.brief.max_age = columnAs<std::uint8_t>(stmt, 13);
+  assignment.brief.max_fee = columnAs<std::int64_t>(stmt, 14);
+  return assignment;
+}
+
+void bindAssignment(sqlite3_stmt* insert, const ScoutAssignment& assignment)
+{
+  sqlite3_bind_int64(insert, 1, assignment.id);
+  sqlite3_bind_int64(insert, 2, assignment.scout_id);
+  sqlite3_bind_int(insert, 3,
+                   static_cast<int>(std::to_underlying(assignment.kind)));
+  sqlite3_bind_int64(insert, 4, assignment.target_id);
+  sqlite3_bind_int(insert, 5, dateToInt(assignment.start_date));
+  sqlite3_bind_int(insert, 6, assignment.duration_days);
+  sqlite3_bind_int(insert, 7, assignment.days_done);
+  sqlite3_bind_int64(insert, 8, assignment.cost);
+  sqlite3_bind_int(insert, 9, assignment.players_observed);
+  sqlite3_bind_int(insert, 10, assignment.reports_filed);
+  sqlite3_bind_int(insert, 11, assignment.finished ? 1 : 0);
+  const ScoutBrief& brief = assignment.brief;
+  sqlite3_bind_int(insert, 12,
+                   brief.role == PlayerRole::UNKNOWN
+                       ? -1
+                       : static_cast<int>(std::to_underlying(brief.role)));
+  sqlite3_bind_int(insert, 13, brief.min_age);
+  sqlite3_bind_int(insert, 14, brief.max_age);
+  sqlite3_bind_int64(insert, 15, brief.max_fee);
+}
+
+void bindReport(sqlite3_stmt* insert, const ScoutReport& report)
+{
+  const int reasons = (report.fits_need ? REASON_FITS : 0) |
+                      (report.affordable ? REASON_AFFORDABLE : 0) |
+                      (report.available ? REASON_AVAILABLE : 0);
+  sqlite3_bind_int64(insert, 1, report.id);
+  sqlite3_bind_int(insert, 2, dateToInt(report.date));
+  sqlite3_bind_int64(insert, 3, report.player_id);
+  sqlite3_bind_int64(insert, 4, report.assignment_id);
+  sqlite3_bind_int64(insert, 5, report.scout_id);
+  sqlite3_bind_text(insert, 6, report.scout_name.c_str(), -1, SQLITE_TRANSIENT);
+  sqlite3_bind_int(insert, 7, report.knowledge);
+  sqlite3_bind_int(insert, 8, report.confidence);
+  sqlite3_bind_double(insert, 9, static_cast<double>(report.overall));
+  sqlite3_bind_double(insert, 10, static_cast<double>(report.potential_low));
+  sqlite3_bind_double(insert, 11, static_cast<double>(report.potential_high));
+  sqlite3_bind_int64(insert, 12, report.estimated_fee);
+  sqlite3_bind_int(insert, 13,
+                   static_cast<int>(std::to_underlying(report.grade)));
+  sqlite3_bind_int(insert, 14, reasons);
+  sqlite3_bind_double(insert, 15, static_cast<double>(report.overall_low));
+  sqlite3_bind_double(insert, 16, static_cast<double>(report.overall_high));
+  sqlite3_bind_int(insert, 17, report.seen ? 1 : 0);
+}
 }  // namespace
 
 ScoutingRepository::ScoutingRepository(std::shared_ptr<DatabaseConnection> conn)
@@ -99,37 +206,13 @@ bool ScoutingRepository::load(ScoutingState& state) const
                state.knowledge.emplace(columnAs<PlayerID>(stmt, 0), entry);
              });
 
-  forEachRow(
-      *db_conn,
-      "SELECT id, scout_id, kind, target_id, start_date, duration_days, "
-      "days_done, cost, players_observed, reports_filed, finished, "
-      "brief_role, brief_min_age, brief_max_age, brief_max_fee "
-      "FROM ScoutAssignments ORDER BY id;",
-      [&state](sqlite3_stmt* stmt)
-      {
-        ScoutAssignment assignment;
-        assignment.id = columnAs<std::uint32_t>(stmt, 0);
-        assignment.scout_id = columnAs<std::uint32_t>(stmt, 1);
-        assignment.kind = columnAs<ScoutTargetKind>(stmt, 2);
-        assignment.target_id = columnAs<std::uint32_t>(stmt, 3);
-        assignment.start_date = dateFromInt(columnAs<std::int32_t>(stmt, 4));
-        assignment.duration_days = columnAs<std::uint16_t>(stmt, 5);
-        assignment.days_done = columnAs<std::uint16_t>(stmt, 6);
-        assignment.cost = columnAs<std::int64_t>(stmt, 7);
-        assignment.players_observed = columnAs<std::uint16_t>(stmt, 8);
-        assignment.reports_filed = columnAs<std::uint16_t>(stmt, 9);
-        assignment.finished = sqlite3_column_int(stmt, 10) != 0;
-        const int role = sqlite3_column_int(stmt, 11);
-        assignment.brief.role =
-            role < 0 || role >= static_cast<int>(
-                                    std::to_underlying(PlayerRole::UNKNOWN))
-                ? PlayerRole::UNKNOWN
-                : static_cast<PlayerRole>(role);
-        assignment.brief.min_age = columnAs<std::uint8_t>(stmt, 12);
-        assignment.brief.max_age = columnAs<std::uint8_t>(stmt, 13);
-        assignment.brief.max_fee = columnAs<std::int64_t>(stmt, 14);
-        state.assignments.push_back(assignment);
-      });
+  forEachRow(*db_conn,
+             "SELECT id, scout_id, kind, target_id, start_date, duration_days, "
+             "days_done, cost, players_observed, reports_filed, finished, "
+             "brief_role, brief_min_age, brief_max_age, brief_max_fee "
+             "FROM ScoutAssignments ORDER BY id;",
+             [&state](sqlite3_stmt* stmt)
+             { state.assignments.push_back(readAssignment(stmt)); });
 
   forEachRow(*db_conn,
              "SELECT id, game_date, player_id, assignment_id, scout_id, "
@@ -137,36 +220,7 @@ bool ScoutingRepository::load(ScoutingState& state) const
              "potential_high, estimated_fee, grade, reasons, overall_low, "
              "overall_high, seen FROM ScoutReports ORDER BY id;",
              [&state](sqlite3_stmt* stmt)
-             {
-               ScoutReport report;
-               report.id = columnAs<std::uint32_t>(stmt, 0);
-               report.date = dateFromInt(columnAs<std::int32_t>(stmt, 1));
-               report.player_id = columnAs<PlayerID>(stmt, 2);
-               report.assignment_id = columnAs<std::uint32_t>(stmt, 3);
-               report.scout_id = columnAs<std::uint32_t>(stmt, 4);
-               report.scout_name = columnText(stmt, 5);
-               report.knowledge = columnAs<std::uint8_t>(stmt, 6);
-               report.confidence = columnAs<std::uint8_t>(stmt, 7);
-               report.overall = columnFloat(stmt, 8);
-               report.potential_low = columnFloat(stmt, 9);
-               report.potential_high = columnFloat(stmt, 10);
-               report.estimated_fee = columnAs<std::int64_t>(stmt, 11);
-               report.grade = columnAs<ScoutGrade>(stmt, 12);
-               const int reasons = sqlite3_column_int(stmt, 13);
-               report.fits_need = (reasons & REASON_FITS) != 0;
-               report.affordable = (reasons & REASON_AFFORDABLE) != 0;
-               report.available = (reasons & REASON_AVAILABLE) != 0;
-               report.overall_low = columnFloat(stmt, 14);
-               report.overall_high = columnFloat(stmt, 15);
-               if (report.overall_high <= 0.0f)
-               {
-                 // Reports from before ranges were recorded.
-                 report.overall_low = report.overall;
-                 report.overall_high = report.overall;
-               }
-               report.seen = sqlite3_column_int(stmt, 16) != 0;
-               state.reports.push_back(std::move(report));
-             });
+             { state.reports.push_back(readReport(stmt)); });
 
   forEachRow(*db_conn,
              "SELECT id, role, min_age, max_age, max_fee, max_wage, "
@@ -268,70 +322,15 @@ void ScoutingRepository::save(const ScoutingState& state) const
             "reports_filed, finished, brief_role, brief_min_age, "
             "brief_max_age, brief_max_fee) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, "
             "?, ?, ?, ?, ?, ?);",
-            state.assignments,
-            [](sqlite3_stmt* insert, const ScoutAssignment& assignment)
-            {
-              sqlite3_bind_int64(insert, 1, assignment.id);
-              sqlite3_bind_int64(insert, 2, assignment.scout_id);
-              sqlite3_bind_int(
-                  insert, 3,
-                  static_cast<int>(std::to_underlying(assignment.kind)));
-              sqlite3_bind_int64(insert, 4, assignment.target_id);
-              sqlite3_bind_int(insert, 5, dateToInt(assignment.start_date));
-              sqlite3_bind_int(insert, 6, assignment.duration_days);
-              sqlite3_bind_int(insert, 7, assignment.days_done);
-              sqlite3_bind_int64(insert, 8, assignment.cost);
-              sqlite3_bind_int(insert, 9, assignment.players_observed);
-              sqlite3_bind_int(insert, 10, assignment.reports_filed);
-              sqlite3_bind_int(insert, 11, assignment.finished ? 1 : 0);
-              const ScoutBrief& brief = assignment.brief;
-              sqlite3_bind_int(
-                  insert, 12,
-                  brief.role == PlayerRole::UNKNOWN
-                      ? -1
-                      : static_cast<int>(std::to_underlying(brief.role)));
-              sqlite3_bind_int(insert, 13, brief.min_age);
-              sqlite3_bind_int(insert, 14, brief.max_age);
-              sqlite3_bind_int64(insert, 15, brief.max_fee);
-            });
+            state.assignments, bindAssignment);
 
-  insertAll(
-      *db_conn,
-      "INSERT INTO ScoutReports (id, game_date, player_id, "
-      "assignment_id, scout_id, scout_name, knowledge, confidence, "
-      "overall, potential_low, potential_high, estimated_fee, grade, "
-      "reasons, overall_low, overall_high, seen) VALUES (?, ?, ?, ?, ?, "
-      "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-      state.reports,
-      [](sqlite3_stmt* insert, const ScoutReport& report)
-      {
-        const int reasons = (report.fits_need ? REASON_FITS : 0) |
-                            (report.affordable ? REASON_AFFORDABLE : 0) |
-                            (report.available ? REASON_AVAILABLE : 0);
-        sqlite3_bind_int64(insert, 1, report.id);
-        sqlite3_bind_int(insert, 2, dateToInt(report.date));
-        sqlite3_bind_int64(insert, 3, report.player_id);
-        sqlite3_bind_int64(insert, 4, report.assignment_id);
-        sqlite3_bind_int64(insert, 5, report.scout_id);
-        sqlite3_bind_text(insert, 6, report.scout_name.c_str(), -1,
-                          SQLITE_TRANSIENT);
-        sqlite3_bind_int(insert, 7, report.knowledge);
-        sqlite3_bind_int(insert, 8, report.confidence);
-        sqlite3_bind_double(insert, 9, static_cast<double>(report.overall));
-        sqlite3_bind_double(insert, 10,
-                            static_cast<double>(report.potential_low));
-        sqlite3_bind_double(insert, 11,
-                            static_cast<double>(report.potential_high));
-        sqlite3_bind_int64(insert, 12, report.estimated_fee);
-        sqlite3_bind_int(insert, 13,
-                         static_cast<int>(std::to_underlying(report.grade)));
-        sqlite3_bind_int(insert, 14, reasons);
-        sqlite3_bind_double(insert, 15,
-                            static_cast<double>(report.overall_low));
-        sqlite3_bind_double(insert, 16,
-                            static_cast<double>(report.overall_high));
-        sqlite3_bind_int(insert, 17, report.seen ? 1 : 0);
-      });
+  insertAll(*db_conn,
+            "INSERT INTO ScoutReports (id, game_date, player_id, "
+            "assignment_id, scout_id, scout_name, knowledge, confidence, "
+            "overall, potential_low, potential_high, estimated_fee, grade, "
+            "reasons, overall_low, overall_high, seen) VALUES (?, ?, ?, ?, ?, "
+            "?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
+            state.reports, bindReport);
 
   insertAll(*db_conn,
             "INSERT INTO RecruitmentFocus (id, role, min_age, max_age, "

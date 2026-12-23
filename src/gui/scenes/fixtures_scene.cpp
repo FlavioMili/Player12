@@ -56,6 +56,147 @@ ImVec4 matchTypeColor(MatchType type)
   return palette.info;
 }
 
+void highlightNextRow(bool isNext, bool& scroll_to_next)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (isNext)
+  {
+    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
+                           Theme::toU32(palette.accent, 0.16f));
+    if (scroll_to_next)
+    {
+      ImGui::SetScrollHereY(0.3f);
+      scroll_to_next = false;
+    }
+  }
+}
+
+void drawFixtureDetails(const UI::ColumnMask& mask,
+                        const CompetitionView::FixtureRow& fixture, bool home)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (UI::cell(mask, 0))
+    ImGui::TextColored(fixture.played ? palette.muted : palette.text, "%s",
+                       Format::matchDay(fixture.date, fixture.kickoff).c_str());
+  if (UI::cell(mask, 1))
+  {
+    UI::badge(LOC(CompetitionView::matchTypeKey(fixture.type)),
+              matchTypeColor(fixture.type));
+    if (fixture.round > 0)
+    {
+      ImGui::SameLine();
+      ImGui::TextColored(
+          palette.faint, "%s",
+          fmt::sprintf(LOC("FIXTURES_MATCHDAY_SHORT"), fixture.round).c_str());
+    }
+  }
+  if (UI::cell(mask, 2))
+    ImGui::TextColored(palette.muted, "%s",
+                       LOC(home ? "FIXTURE_HOME" : "FIXTURE_AWAY"));
+}
+
+void drawOpponent(GUIView* view, const CompetitionView::FixtureRow& fixture,
+                  bool home, int line)
+{
+  const TeamID opponent = home ? fixture.away_id : fixture.home_id;
+  ImGui::TableNextColumn();
+  ImGui::PushID(line);
+  const std::string& opponentName =
+      home ? fixture.away_name : fixture.home_name;
+  if (const ClubIdentity* identity =
+          view->getController().getClubIdentity(opponent))
+  {
+    UI::clubBadge(nullptr, identity->primary_colour, identity->secondary_colour,
+                  BADGE_HEIGHT);
+    ImGui::SameLine(0.0f, Theme::Space::S * Theme::scale());
+  }
+  if (ImGui::Selectable(opponentName.c_str(), false,
+                        ImGuiSelectableFlags_SpanAllColumns))
+  {
+    if (fixture.played)
+      Navigation::openMatchReport(view, fixture.date, fixture.home_id,
+                                  fixture.away_id);
+    else
+      Navigation::openClub(view, opponent);
+  }
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", LOC(fixture.played ? "FIXTURES_OPEN_REPORT_HINT"
+                                               : "STANDINGS_OPEN_CLUB_HINT"));
+  ImGui::PopID();
+}
+
+void drawFixtureResult(const UI::ColumnMask& mask,
+                       const CompetitionView::FixtureRow& fixture,
+                       TeamID club_id, bool isNext)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::TableNextColumn();
+  if (fixture.played)
+    ImGui::Text("%u – %u", fixture.home_score, fixture.away_score);
+  else
+    ImGui::TextColored(palette.faint, "%s",
+                       isNext ? LOC("FIXTURES_NEXT") : "–");
+  if (UI::cell(mask, 5) && fixture.played)
+  {
+    const UI::Outcome outcome = CompetitionView::outcomeFor(fixture, club_id);
+    UI::formStrip(std::span(&outcome, 1));
+  }
+}
+
+void drawRoundScore(GUIView* view, const CompetitionView::FixtureRow& fixture)
+{
+  const Theme::Palette& palette = Theme::palette();
+  // Upcoming matches show when they kick off.
+  const std::string score =
+      fixture.played
+          ? fmt::sprintf("%u – %u", fixture.home_score, fixture.away_score)
+          : std::string(Format::weekday(fixture.date)) + " " +
+                Format::kickoff(fixture.kickoff);
+  const float scoreWidth = ImGui::CalcTextSize(score.c_str()).x;
+  ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
+                       (ImGui::GetContentRegionAvail().x - scoreWidth) * 0.5f);
+  if (fixture.played)
+  {
+    ImGui::PushID(static_cast<int>(fixture.home_id) + 0x20000);
+    if (UI::link(score.c_str(), "score"))
+      Navigation::openMatchReport(view, fixture.date, fixture.home_id,
+                                  fixture.away_id);
+    ImGui::PopID();
+  }
+  else
+  {
+    ImGui::TextColored(palette.faint, "%s", score.c_str());
+  }
+}
+
+void drawRoundMatch(GUIView* view, const CompetitionView::FixtureRow& fixture,
+                    TeamID club_id)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const bool involvesClub =
+      fixture.home_id == club_id || fixture.away_id == club_id;
+  ImGui::TableNextRow(ImGuiTableRowFlags_None,
+                      ImGui::GetTextLineHeight() + 10.0f * Theme::scale());
+  if (involvesClub)
+    ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
+                           Theme::toU32(palette.accent, 0.16f));
+  ImGui::TableNextColumn();
+  ImGui::PushID(static_cast<int>(fixture.home_id));
+  const float homeWidth = ImGui::CalcTextSize(fixture.home_name.c_str()).x;
+  ImGui::SetCursorPosX(
+      ImGui::GetCursorPosX() +
+      std::max(0.0f, ImGui::GetContentRegionAvail().x - homeWidth));
+  if (UI::link(fixture.home_name.c_str(), "home"))
+    Navigation::openClub(view, fixture.home_id);
+  ImGui::PopID();
+  ImGui::TableNextColumn();
+  drawRoundScore(view, fixture);
+  ImGui::TableNextColumn();
+  ImGui::PushID(static_cast<int>(fixture.away_id) + 0x10000);
+  if (UI::link(fixture.away_name.c_str(), "away"))
+    Navigation::openClub(view, fixture.away_id);
+  ImGui::PopID();
+}
 }  // namespace
 
 FixturesScene::FixturesScene(GUIView* parent) : ManagementScene(parent) {}
@@ -179,7 +320,6 @@ void FixturesScene::renderClubSummary()
 
 void FixturesScene::renderClubFixtures(float height)
 {
-  const Theme::Palette& palette = Theme::palette();
   if (club_fixtures.empty())
   {
     UI::emptyState(LOC("FIXTURES_EMPTY_TITLE"), LOC("FIXTURES_EMPTY_BODY"));
@@ -206,77 +346,13 @@ void FixturesScene::renderClubFixtures(float height)
         const CompetitionView::FixtureRow& fixture =
             club_fixtures[static_cast<size_t>(line)];
         const bool home = fixture.home_id == club_id;
-        const TeamID opponent = home ? fixture.away_id : fixture.home_id;
         ImGui::TableNextRow(ImGuiTableRowFlags_None,
                             ImGui::GetTextLineHeight() + 6.0f * Theme::scale());
         const bool isNext = line == next_fixture_index;
-        if (isNext)
-        {
-          ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
-                                 Theme::toU32(palette.accent, 0.16f));
-          if (scroll_to_next)
-          {
-            ImGui::SetScrollHereY(0.3f);
-            scroll_to_next = false;
-          }
-        }
-        if (UI::cell(mask, 0))
-          ImGui::TextColored(
-              fixture.played ? palette.muted : palette.text, "%s",
-              Format::matchDay(fixture.date, fixture.kickoff).c_str());
-        if (UI::cell(mask, 1))
-        {
-          UI::badge(LOC(CompetitionView::matchTypeKey(fixture.type)),
-                    matchTypeColor(fixture.type));
-          if (fixture.round > 0)
-          {
-            ImGui::SameLine();
-            ImGui::TextColored(
-                palette.faint, "%s",
-                fmt::sprintf(LOC("FIXTURES_MATCHDAY_SHORT"), fixture.round)
-                    .c_str());
-          }
-        }
-        if (UI::cell(mask, 2))
-          ImGui::TextColored(palette.muted, "%s",
-                             LOC(home ? "FIXTURE_HOME" : "FIXTURE_AWAY"));
-        ImGui::TableNextColumn();
-        ImGui::PushID(line);
-        const std::string& opponentName =
-            home ? fixture.away_name : fixture.home_name;
-        if (const ClubIdentity* identity =
-                guiView->getController().getClubIdentity(opponent))
-        {
-          UI::clubBadge(nullptr, identity->primary_colour,
-                        identity->secondary_colour, BADGE_HEIGHT);
-          ImGui::SameLine(0.0f, Theme::Space::S * Theme::scale());
-        }
-        if (ImGui::Selectable(opponentName.c_str(), false,
-                              ImGuiSelectableFlags_SpanAllColumns))
-        {
-          if (fixture.played)
-            Navigation::openMatchReport(guiView, fixture.date, fixture.home_id,
-                                        fixture.away_id);
-          else
-            Navigation::openClub(guiView, opponent);
-        }
-        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-          ImGui::SetTooltip("%s",
-                            LOC(fixture.played ? "FIXTURES_OPEN_REPORT_HINT"
-                                               : "STANDINGS_OPEN_CLUB_HINT"));
-        ImGui::PopID();
-        ImGui::TableNextColumn();
-        if (fixture.played)
-          ImGui::Text("%u – %u", fixture.home_score, fixture.away_score);
-        else
-          ImGui::TextColored(palette.faint, "%s",
-                             isNext ? LOC("FIXTURES_NEXT") : "–");
-        if (UI::cell(mask, 5) && fixture.played)
-        {
-          const UI::Outcome outcome =
-              CompetitionView::outcomeFor(fixture, club_id);
-          UI::formStrip(std::span(&outcome, 1));
-        }
+        highlightNextRow(isNext, scroll_to_next);
+        drawFixtureDetails(mask, fixture, home);
+        drawOpponent(guiView, fixture, home, line);
+        drawFixtureResult(mask, fixture, club_id, isNext);
       }
     }
     ImGui::EndTable();
@@ -339,50 +415,7 @@ void FixturesScene::renderLeagueRound()
          fixture != league_fixtures.end() && fixture->round == selected_round;
          ++fixture)
     {
-      const bool involvesClub =
-          fixture->home_id == club_id || fixture->away_id == club_id;
-      ImGui::TableNextRow(ImGuiTableRowFlags_None,
-                          ImGui::GetTextLineHeight() + 10.0f * Theme::scale());
-      if (involvesClub)
-        ImGui::TableSetBgColor(ImGuiTableBgTarget_RowBg1,
-                               Theme::toU32(palette.accent, 0.16f));
-      ImGui::TableNextColumn();
-      ImGui::PushID(static_cast<int>(fixture->home_id));
-      const float homeWidth = ImGui::CalcTextSize(fixture->home_name.c_str()).x;
-      ImGui::SetCursorPosX(
-          ImGui::GetCursorPosX() +
-          std::max(0.0f, ImGui::GetContentRegionAvail().x - homeWidth));
-      if (UI::link(fixture->home_name.c_str(), "home"))
-        Navigation::openClub(guiView, fixture->home_id);
-      ImGui::PopID();
-      ImGui::TableNextColumn();
-      // Upcoming matches show when they kick off.
-      const std::string score =
-          fixture->played ? fmt::sprintf("%u – %u", fixture->home_score,
-                                         fixture->away_score)
-                          : std::string(Format::weekday(fixture->date)) + " " +
-                                Format::kickoff(fixture->kickoff);
-      const float scoreWidth = ImGui::CalcTextSize(score.c_str()).x;
-      ImGui::SetCursorPosX(ImGui::GetCursorPosX() +
-                           (ImGui::GetContentRegionAvail().x - scoreWidth) *
-                               0.5f);
-      if (fixture->played)
-      {
-        ImGui::PushID(static_cast<int>(fixture->home_id) + 0x20000);
-        if (UI::link(score.c_str(), "score"))
-          Navigation::openMatchReport(guiView, fixture->date, fixture->home_id,
-                                      fixture->away_id);
-        ImGui::PopID();
-      }
-      else
-      {
-        ImGui::TextColored(palette.faint, "%s", score.c_str());
-      }
-      ImGui::TableNextColumn();
-      ImGui::PushID(static_cast<int>(fixture->away_id) + 0x10000);
-      if (UI::link(fixture->away_name.c_str(), "away"))
-        Navigation::openClub(guiView, fixture->away_id);
-      ImGui::PopID();
+      drawRoundMatch(guiView, *fixture, club_id);
     }
     ImGui::EndTable();
   }

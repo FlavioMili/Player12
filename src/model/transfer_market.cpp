@@ -2318,10 +2318,11 @@ bool TransferMarket::renewContract(PlayerID player_id,
   std::erase_if(pending_obligations,
                 [player_id](const TransferObligation& obligation)
                 {
+                  using enum ObligationKind;
                   return obligation.player_id == player_id &&
-                         (obligation.kind == ObligationKind::WageRise ||
-                          obligation.kind == ObligationKind::AppearanceFee ||
-                          obligation.kind == ObligationKind::GoalFee);
+                         (obligation.kind == WageRise ||
+                          obligation.kind == AppearanceFee ||
+                          obligation.kind == GoalFee);
                 });
   player->setWage(offer.weekly_wage);
   player->setContractYears(offer.years);
@@ -2489,24 +2490,22 @@ void TransferMarket::addContractExtras(PlayerID player_id, TeamID club_id,
   // Extras belong to one contract: a new club's deal ends the old ones.
   const auto extra = [](ObligationKind kind)
   {
-    return kind == ObligationKind::WageRise ||
-           kind == ObligationKind::AppearanceFee ||
-           kind == ObligationKind::GoalFee;
+    using enum ObligationKind;
+    return kind == WageRise || kind == AppearanceFee || kind == GoalFee;
   };
-  std::erase_if(pending_obligations,
-                [player_id, club_id, &extra,
-                 &contract](const TransferObligation& obligation)
-                {
-                  return obligation.player_id == player_id &&
-                         extra(obligation.kind) &&
-                         (obligation.payer != club_id ||
-                          (obligation.kind == ObligationKind::WageRise &&
-                           contract.yearly_rise > 0) ||
-                          (obligation.kind == ObligationKind::AppearanceFee &&
-                           contract.appearance_bonus > 0) ||
-                          (obligation.kind == ObligationKind::GoalFee &&
-                           contract.goal_bonus > 0));
-                });
+  std::erase_if(
+      pending_obligations,
+      [player_id, club_id, &extra,
+       &contract](const TransferObligation& obligation)
+      {
+        using enum ObligationKind;
+        return obligation.player_id == player_id && extra(obligation.kind) &&
+               (obligation.payer != club_id ||
+                (obligation.kind == WageRise && contract.yearly_rise > 0) ||
+                (obligation.kind == AppearanceFee &&
+                 contract.appearance_bonus > 0) ||
+                (obligation.kind == GoalFee && contract.goal_bonus > 0));
+      });
   if (contract.yearly_rise > 0 && contract.years > 1)
   {
     TransferObligation rise;

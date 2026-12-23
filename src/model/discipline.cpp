@@ -29,6 +29,32 @@ struct CardCount
   unsigned yellows = 0;
   unsigned reds = 0;
 };
+
+/** The cards each player was shown in the match. */
+std::unordered_map<PlayerID, CardCount> cardsShown(const MatchReport& report)
+{
+  std::unordered_map<PlayerID, CardCount> cards;
+  for (const PlayerMatchLine& line : report.players)
+  {
+    if (line.yellow_cards == 0 && line.red_cards == 0) continue;
+    cards[line.player_id] = {line.yellow_cards, line.red_cards};
+  }
+  if (!cards.empty()) return cards;
+  using enum MatchEventKind;
+  // Engines without per-player lines: fall back to the card events.
+  for (const MatchReportEvent& event : report.events)
+  {
+    if (event.player == 0) continue;
+    if (event.kind == YELLOW_CARD) ++cards[event.player].yellows;
+    if (event.kind == SECOND_YELLOW)
+    {
+      ++cards[event.player].yellows;
+      ++cards[event.player].reds;
+    }
+    if (event.kind == RED_CARD) ++cards[event.player].reds;
+  }
+  return cards;
+}
 }  // namespace
 
 void Discipline::processMatch(const MatchReport& report,
@@ -48,28 +74,7 @@ void Discipline::processMatch(const MatchReport& report,
     key = record.ban_matches == 0 ? active_bans.erase(key) : std::next(key);
   }
 
-  std::unordered_map<PlayerID, CardCount> cards;
-  for (const PlayerMatchLine& line : report.players)
-  {
-    if (line.yellow_cards == 0 && line.red_cards == 0) continue;
-    cards[line.player_id] = {line.yellow_cards, line.red_cards};
-  }
-  if (cards.empty())
-  {
-    using enum MatchEventKind;
-    // Engines without per-player lines: fall back to the card events.
-    for (const MatchReportEvent& event : report.events)
-    {
-      if (event.player == 0) continue;
-      if (event.kind == YELLOW_CARD) ++cards[event.player].yellows;
-      if (event.kind == SECOND_YELLOW)
-      {
-        ++cards[event.player].yellows;
-        ++cards[event.player].reds;
-      }
-      if (event.kind == RED_CARD) ++cards[event.player].reds;
-    }
-  }
+  const auto cards = cardsShown(report);
 
   for (const auto& [player_id, count] : cards)
   {

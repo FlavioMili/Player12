@@ -14,6 +14,7 @@
 #include <array>
 #include <format>
 #include <span>
+#include <utility>
 
 #include "database/gamedata.h"
 #include "global/language_manager.h"
@@ -28,7 +29,7 @@ namespace
 {
 constexpr float SCOPE_WIDTH = 360.0f;
 
-enum Column : int
+enum class Column : int
 {
   NAME = 0,
   POS,
@@ -37,8 +38,9 @@ enum Column : int
   TRAINING,
   STATE,
   ACTION,
-  COLUMN_COUNT
+  COUNT
 };
+constexpr auto COLUMN_COUNT = static_cast<std::size_t>(Column::COUNT);
 
 // Columns hide from the highest priority number down as the card narrows.
 constexpr std::array<UI::Column, COLUMN_COUNT> COLUMNS = {{
@@ -80,6 +82,104 @@ std::string trainingText(const RegistrationCandidate& player)
   if (player.foreign) add("REG_FOREIGN");
   return text.empty() ? std::string("–") : text;
 }
+
+const char* stateKey(const RegistrationMember& member)
+{
+  if (member.registered) return "REG_STATE_REGISTERED";
+  return member.player.needs_place ? "REG_STATE_OUT" : "REG_STATE_EXEMPT";
+}
+
+ImVec4 stateColor(const RegistrationMember& member)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (member.registered) return palette.positive;
+  return member.player.needs_place ? palette.warning : palette.muted;
+}
+
+/** When the list binds and until when it can change. */
+std::string deadlineNote(const RegistrationOverview& overview)
+{
+  if (overview.phase == RegistrationPhase::Open)
+    return formatLocalized("REG_NOTE_OPEN", {overview.deadline->toString()});
+  if (overview.winter)
+    return formatLocalized("REG_NOTE_WINTER", {overview.deadline->toString()});
+  return LOC(overview.phase == RegistrationPhase::Season ? "REG_NOTE_CLOSED"
+                                                         : "REG_NOTE_FINAL");
+}
+
+std::string exemptNote(const RegistrationRules& rules)
+{
+  if (rules.exempt_club_seasons > 0)
+    return formatLocalized("REG_NOTE_EXEMPT_CLUB",
+                           {std::to_string(rules.exempt_age),
+                            std::to_string(rules.exempt_club_seasons)});
+  return formatLocalized("REG_NOTE_EXEMPT", {std::to_string(rules.exempt_age)});
+}
+
+void appendNotes(std::vector<std::string>& notes,
+                 const RegistrationOverview& overview)
+{
+  notes.emplace_back(deadlineNote(overview));
+  if (overview.phase == RegistrationPhase::Open && !overview.touched)
+    notes.emplace_back(LOC("REG_NOTE_UNTOUCHED"));
+  if (const auto without_place = std::ranges::count_if(
+          overview.members, [](const RegistrationMember& member)
+          { return !member.registered && member.player.needs_place; });
+      without_place > 0)
+    notes.emplace_back(formatLocalized("REG_NOTE_WITHOUT_PLACE",
+                                       {std::to_string(without_place)}));
+  if (overview.blocked_places > 0)
+    notes.emplace_back(formatLocalized(
+        "REG_NOTE_BLOCKED", {std::to_string(overview.blocked_places)}));
+  if (overview.winter && overview.rules.winter_changes > 0)
+    notes.emplace_back(formatLocalized(
+        "REG_NOTE_CHANGES", {std::to_string(overview.used.new_names),
+                             std::to_string(overview.rules.winter_changes)}));
+  if (overview.rules.exempt_age > 0)
+    notes.emplace_back(exemptNote(overview.rules));
+}
+
+/** The register or remove button of a row; true when pressed. */
+bool placeButton(bool registered, const std::string& reason)
+{
+  const char* label = LOC(registered ? "REG_REMOVE" : "REG_REGISTER");
+  const bool pressed =
+      UI::secondaryButton(label, ImVec2(ImGui::GetContentRegionAvail().x, 0.0f),
+                          UI::ButtonSize::COMPACT);
+  if (!reason.empty() && ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", reason.c_str());
+  return pressed;
+}
+
+/** One table line; true when its button was pressed. */
+template <class Row>
+bool playerRow(const Row& row, UI::ColumnMask mask, GUIView* view)
+{
+  using enum Column;
+  const auto cell = [mask](Column column)
+  { return UI::cell(mask, std::to_underlying(column)); };
+  const Theme::Palette& palette = Theme::palette();
+  const RegistrationMember& member = row.member;
+  bool pressed = false;
+  ImGui::PushID(static_cast<int>(member.player.id));
+  ImGui::TableNextRow(ImGuiTableRowFlags_None,
+                      UI::buttonHeight(UI::ButtonSize::COMPACT));
+  if (cell(NAME) && UI::link(row.name.c_str(), "name"))
+    Navigation::openPlayer(view, member.player.id);
+  if (cell(POS)) ImGui::TextColored(palette.muted, "%s", row.role.c_str());
+  if (cell(AGE)) ImGui::Text("%d", member.player.age);
+  if (cell(RATING)) UI::ratingChip(member.player.strength);
+  if (cell(TRAINING))
+    UI::textFitted(row.training, ImGui::GetContentRegionAvail().x,
+                   palette.muted);
+  if (cell(STATE))
+    UI::textFitted(row.state, ImGui::GetContentRegionAvail().x,
+                   stateColor(member));
+  if (cell(ACTION) && member.player.needs_place)
+    pressed = placeButton(member.registered, row.reason);
+  ImGui::PopID();
+  return pressed;
+}
 }  // namespace
 
 RegistrationScene::RegistrationScene(GUIView* parent) : ManagementScene(parent)
@@ -118,12 +218,7 @@ void RegistrationScene::refresh()
     row.name = player->get().getName();
     row.role = RoleUtils::shortName(member.player.role);
     row.training = trainingText(member.player);
-    if (member.registered)
-      row.state = LOC("REG_STATE_REGISTERED");
-    else if (!member.player.needs_place)
-      row.state = LOC("REG_STATE_EXEMPT");
-    else
-      row.state = LOC("REG_STATE_OUT");
+    row.state = LOC(stateKey(member));
     if (member.problem != RegistrationProblem::None)
       row.reason = problemText(member.problem, overview.rules);
     rows.push_back(std::move(row));
@@ -131,41 +226,7 @@ void RegistrationScene::refresh()
   table_title =
       formatLocalized("REG_CARD_PLAYERS", {std::to_string(rows.size())});
 
-  // When the list binds and until when it can change.
-  if (overview.phase == RegistrationPhase::Open)
-    notes.push_back(
-        formatLocalized("REG_NOTE_OPEN", {overview.deadline->toString()}));
-  else if (overview.winter)
-    notes.push_back(
-        formatLocalized("REG_NOTE_WINTER", {overview.deadline->toString()}));
-  else
-    notes.push_back(LOC(overview.phase == RegistrationPhase::Season
-                            ? "REG_NOTE_CLOSED"
-                            : "REG_NOTE_FINAL"));
-  if (overview.phase == RegistrationPhase::Open && !overview.touched)
-    notes.push_back(LOC("REG_NOTE_UNTOUCHED"));
-  const auto without_place = std::ranges::count_if(
-      overview.members, [](const RegistrationMember& member)
-      { return !member.registered && member.player.needs_place; });
-  if (without_place > 0)
-    notes.push_back(formatLocalized("REG_NOTE_WITHOUT_PLACE",
-                                    {std::to_string(without_place)}));
-  if (overview.blocked_places > 0)
-    notes.push_back(formatLocalized("REG_NOTE_BLOCKED",
-                                    {std::to_string(overview.blocked_places)}));
-  if (overview.winter && overview.rules.winter_changes > 0)
-    notes.push_back(formatLocalized(
-        "REG_NOTE_CHANGES", {std::to_string(overview.used.new_names),
-                             std::to_string(overview.rules.winter_changes)}));
-  if (overview.rules.exempt_age > 0)
-    notes.push_back(
-        overview.rules.exempt_club_seasons > 0
-            ? formatLocalized(
-                  "REG_NOTE_EXEMPT_CLUB",
-                  {std::to_string(overview.rules.exempt_age),
-                   std::to_string(overview.rules.exempt_club_seasons)})
-            : formatLocalized("REG_NOTE_EXEMPT",
-                              {std::to_string(overview.rules.exempt_age)}));
+  appendNotes(notes, overview);
 }
 
 void RegistrationScene::renderContent()
@@ -184,9 +245,9 @@ void RegistrationScene::renderContent()
     const std::array<const char*, 2> labels = {LOC(scopeKey(scopes[0])),
                                                LOC(scopeKey(scopes[1]))};
     int selected = scope == scopes[0] ? 0 : 1;
-    const float width = std::min(SCOPE_WIDTH * Theme::scale(),
-                                 ImGui::GetContentRegionAvail().x);
-    if (UI::segmented("registration_scope", selected, labels, width))
+    if (const float width = std::min(SCOPE_WIDTH * Theme::scale(),
+                                     ImGui::GetContentRegionAvail().x);
+        UI::segmented("registration_scope", selected, labels, width))
     {
       scope = scopes[static_cast<std::size_t>(selected)];
       refresh();
@@ -198,7 +259,7 @@ void RegistrationScene::renderContent()
   renderStatusCard();
   renderTable();
   // Applied after drawing: it rebuilds the rows.
-  if (pending)
+  if (pending.has_value())
   {
     const PlayerID player_id = *pending;
     pending.reset();
@@ -226,35 +287,36 @@ void RegistrationScene::renderTiles() const
   std::vector<Tile> tiles;
   if (rules.squad_size > 0)
   {
-    tiles.push_back({"reg_places", LOC("REG_TILE_PLACES"),
-                     std::format("{}/{}", used.total, rules.squad_size),
-                     LOC("REG_TILE_PLACES_NOTE"),
-                     used.total >= rules.squad_size});
+    tiles.emplace_back(Tile{"reg_places", LOC("REG_TILE_PLACES"),
+                            std::format("{}/{}", used.total, rules.squad_size),
+                            LOC("REG_TILE_PLACES_NOTE"),
+                            used.total >= rules.squad_size});
     if (rules.homegrown_min > 0)
-      tiles.push_back({"reg_homegrown", LOC("REG_TILE_HOMEGROWN"),
-                       std::to_string(used.homegrown),
-                       formatLocalized("REG_TILE_KEPT_NOTE",
-                                       {std::to_string(rules.homegrown_min)}),
-                       false});
+      tiles.emplace_back(
+          Tile{"reg_homegrown", LOC("REG_TILE_HOMEGROWN"),
+               std::to_string(used.homegrown),
+               formatLocalized("REG_TILE_KEPT_NOTE",
+                               {std::to_string(rules.homegrown_min)}),
+               false});
     if (rules.club_trained_min > 0)
-      tiles.push_back(
-          {"reg_club", LOC("REG_TILE_CLUB_TRAINED"),
-           std::to_string(used.club_trained),
-           formatLocalized("REG_TILE_KEPT_NOTE",
-                           {std::to_string(rules.club_trained_min)}),
-           false});
+      tiles.emplace_back(
+          Tile{"reg_club", LOC("REG_TILE_CLUB_TRAINED"),
+               std::to_string(used.club_trained),
+               formatLocalized("REG_TILE_KEPT_NOTE",
+                               {std::to_string(rules.club_trained_min)}),
+               false});
   }
-  if (rules.foreign_limit)
-    tiles.push_back({"reg_foreign", LOC("REG_TILE_FOREIGN"),
-                     std::format("{}/{}", used.foreign, *rules.foreign_limit),
-                     LOC("REG_TILE_FOREIGN_NOTE"),
-                     used.foreign >= *rules.foreign_limit});
-  tiles.push_back({"reg_deadline", LOC("REG_TILE_DEADLINE"),
-                   overview.deadline ? Format::dayMonth(*overview.deadline)
-                                     : std::string("–"),
-                   LOC(overview.window_open ? "REG_TILE_LIST_OPEN"
-                                            : "REG_TILE_LIST_CLOSED"),
-                   false});
+  if (rules.foreign_limit.has_value())
+    tiles.emplace_back(Tile{
+        "reg_foreign", LOC("REG_TILE_FOREIGN"),
+        std::format("{}/{}", used.foreign, *rules.foreign_limit),
+        LOC("REG_TILE_FOREIGN_NOTE"), used.foreign >= *rules.foreign_limit});
+  tiles.emplace_back(Tile{
+      "reg_deadline", LOC("REG_TILE_DEADLINE"),
+      overview.deadline ? Format::dayMonth(*overview.deadline)
+                        : std::string("–"),
+      LOC(overview.window_open ? "REG_TILE_LIST_OPEN" : "REG_TILE_LIST_CLOSED"),
+      false});
   UI::TileRow row(static_cast<int>(tiles.size()));
   for (const Tile& tile : tiles)
   {
@@ -282,7 +344,6 @@ void RegistrationScene::renderStatusCard()
 
 void RegistrationScene::renderTable()
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::beginAutoHeightCard("reg_players_card", table_title.c_str());
   if (rows.empty())
   {
@@ -293,49 +354,14 @@ void RegistrationScene::renderTable()
   std::array<UI::Column, COLUMN_COUNT> localized = COLUMNS;
   for (UI::Column& column : localized) column.label = LOC(column.label);
   const std::span<const UI::Column> columns(localized);
-  const UI::ColumnMask mask =
-      UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
-  if (UI::beginResponsiveTable(
+  if (const UI::ColumnMask mask =
+          UI::fitColumns(columns, ImGui::GetContentRegionAvail().x);
+      UI::beginResponsiveTable(
           "registration", columns, mask,
           ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH))
   {
     for (const Row& row : rows)
-    {
-      const RegistrationMember& member = row.member;
-      ImGui::PushID(static_cast<int>(member.player.id));
-      ImGui::TableNextRow(ImGuiTableRowFlags_None,
-                          UI::buttonHeight(UI::ButtonSize::COMPACT));
-      if (UI::cell(mask, NAME) && UI::link(row.name.c_str(), "name"))
-        Navigation::openPlayer(guiView, member.player.id);
-      if (UI::cell(mask, POS))
-        ImGui::TextColored(palette.muted, "%s", row.role.c_str());
-      if (UI::cell(mask, AGE)) ImGui::Text("%d", member.player.age);
-      if (UI::cell(mask, RATING)) UI::ratingChip(member.player.strength);
-      if (UI::cell(mask, TRAINING))
-        UI::textFitted(row.training, ImGui::GetContentRegionAvail().x,
-                       palette.muted);
-      if (UI::cell(mask, STATE))
-      {
-        ImVec4 color = palette.muted;
-        if (member.registered)
-          color = palette.positive;
-        else if (member.player.needs_place)
-          color = palette.warning;
-        UI::textFitted(row.state, ImGui::GetContentRegionAvail().x, color);
-      }
-      if (UI::cell(mask, ACTION) && member.player.needs_place)
-      {
-        const char* label =
-            LOC(member.registered ? "REG_REMOVE" : "REG_REGISTER");
-        if (UI::secondaryButton(label,
-                                ImVec2(ImGui::GetContentRegionAvail().x, 0.0f),
-                                UI::ButtonSize::COMPACT))
-          pending = member.player.id;
-        if (!row.reason.empty() && ImGui::IsItemHovered())
-          ImGui::SetTooltip("%s", row.reason.c_str());
-      }
-      ImGui::PopID();
-    }
+      if (playerRow(row, mask, guiView)) pending = row.member.player.id;
     ImGui::EndTable();
   }
   UI::endCard();

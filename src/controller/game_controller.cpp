@@ -52,6 +52,421 @@ std::uint32_t transferSeed(const GameData& gamedata, const GameDateValue& date)
                       std::to_underlying(RngDomain::Transfers)),
               static_cast<std::uint64_t>(dayOrdinal(date))));
 }
+
+void saveWithDelegation(Game& game, const DelegationPolicy& holder)
+{
+  // Autosaves on holiday keep the manager's own delegation.
+  DelegationPolicy& delegation = game.getGuidance().delegation;
+  const DelegationPolicy on_holiday = delegation;
+  delegation = holder;
+  try
+  {
+    game.saveGame();
+  }
+  catch (...)
+  {
+    delegation = on_holiday;
+    throw;
+  }
+  delegation = on_holiday;
+}
+
+struct RoleCounts
+{
+  int gk = 0;
+  int cb = 0;
+  int lb = 0;
+  int rb = 0;
+  int mid = 0;
+  int wing = 0;
+  int st = 0;
+};
+
+void countRole(PlayerRole role, RoleCounts& counts)
+{
+  using enum PlayerRole;
+  switch (role)
+  {
+    case GK:
+      counts.gk++;
+      break;
+    case CB:
+      counts.cb++;
+      break;
+    case LB:
+      counts.lb++;
+      break;
+    case RB:
+      counts.rb++;
+      break;
+    case CDM:
+    case CM:
+    case CAM:
+      counts.mid++;
+      break;
+    case LM:
+    case RM:
+    case LW:
+    case RW:
+      counts.wing++;
+      break;
+    case ST:
+      counts.st++;
+      break;
+    default:
+      break;
+  }
+}
+
+void splitDepth(int current, int target, int& missing, int& surplus)
+{
+  if (current < target)
+  {
+    missing = target - current;
+    surplus = 0;
+  }
+  else
+  {
+    missing = 0;
+    surplus = current - target;
+  }
+}
+
+/** Mean overall of the players that pass @p counts; none if nobody does. */
+template <typename Players, typename Counts>
+std::optional<float> averageOverall(const Players& players,
+                                    const StatsConfig& config, Counts counts)
+{
+  float total = 0.0f;
+  int count = 0;
+  for (const auto& reference : players)
+  {
+    const Player& player = reference.get();
+    if (counts(player))
+    {
+      total += static_cast<float>(player.getOverall(config));
+      ++count;
+    }
+  }
+  if (count == 0) return std::nullopt;
+  return total / static_cast<float>(count);
+}
+
+float depthMultiplier(int missing, float two_or_more, float one, float none)
+{
+  if (missing >= 2) return two_or_more;
+  if (missing == 1) return one;
+  return none;
+}
+
+template <typename Needs>
+float needMultiplier(PlayerRole category, const Needs& needs)
+{
+  using enum PlayerRole;
+  switch (category)
+  {
+    case GK:
+      return depthMultiplier(needs.missing_gk, 2.2f, 1.6f, 0.7f);
+    case CB:
+      return depthMultiplier(needs.missing_cb, 2.0f, 1.5f, 0.8f);
+    case LB:
+      return needs.missing_lb >= 1 ? 1.8f : 0.7f;
+    case RB:
+      return needs.missing_rb >= 1 ? 1.8f : 0.7f;
+    case CM:
+      return depthMultiplier(needs.missing_mid, 2.0f, 1.5f, 0.8f);
+    case LW:
+      return depthMultiplier(needs.missing_wing, 2.0f, 1.5f, 0.8f);
+    case ST:
+      return depthMultiplier(needs.missing_st, 2.2f, 1.6f, 0.8f);
+    default:
+      return 1.0f;
+  }
+}
+
+float scarcityMultiplier(std::size_t listed)
+{
+  if (listed < 3) return 1.5f;
+  if (listed < 8) return 1.1f;
+  return 0.8f;
+}
+
+float prestigeMultiplier(float diff)
+{
+  if (diff > 15.0f) return 1.5f;
+  if (diff > 5.0f) return 1.2f;
+  if (diff > -5.0f) return 1.0f;
+  if (diff > -15.0f) return 0.8f;
+  return 0.6f;
+}
+
+/** The first of the best few targets who would join: players who would
+ * refuse the club (stature, playing time) are skipped. */
+std::optional<PlayerID> firstWillingTarget(const std::vector<PlayerID>& targets,
+                                           const GameData& gamedata,
+                                           const TransferMarket& market,
+                                           TeamID team_id)
+{
+  constexpr size_t SOUNDED_TARGETS = 5;
+  const auto chosen = std::ranges::find_if(
+      targets.begin(),
+      targets.begin() + static_cast<std::ptrdiff_t>(
+                            std::min(targets.size(), SOUNDED_TARGETS)),
+      [&](PlayerID candidate)
+      {
+        const auto player = gamedata.getPlayer(candidate);
+        return player && market.wouldJoin(
+                             candidate, team_id,
+                             player->get().getTeamId() == FREE_AGENTS_TEAM_ID
+                                 ? TransferNegotiation::ContractKind::FreeAgent
+                                 : TransferNegotiation::ContractKind::Transfer);
+      });
+  if (chosen == targets.end() ||
+      chosen - targets.begin() >= static_cast<std::ptrdiff_t>(SOUNDED_TARGETS))
+    return std::nullopt;
+  return *chosen;
+}
+
+/** The lowest rated of @p candidates, if there is any. */
+std::optional<PlayerID> weakestPlayer(std::vector<PlayerID> candidates,
+                                      const GameData& gamedata)
+{
+  if (candidates.empty()) return std::nullopt;
+
+  std::ranges::sort(candidates,
+                    [&](PlayerID a, PlayerID b)
+                    {
+                      auto pa = gamedata.getPlayer(a);
+                      auto pb = gamedata.getPlayer(b);
+                      if (!pa.has_value() || !pb.has_value()) return false;
+                      return pa->get().getOverall(gamedata.getStatsConfig()) <
+                             pb->get().getOverall(gamedata.getStatsConfig());
+                    });
+
+  return candidates.front();
+}
+
+// Marks a club whose transfer window is shut.
+constexpr std::size_t SHUT_CLUB = std::numeric_limits<std::size_t>::max();
+
+struct CountryBudget
+{
+  const TransferWindows::CountryRules* rules = nullptr;
+  float weight = 1.0f;
+  std::size_t clubs = 0;
+  int visits = 0;
+  int moves = 0;
+};
+
+/** What clubs outside an open window may still do today. */
+struct SigningAllowance
+{
+  int visits = 0;
+  int signings = 0;
+};
+
+SigningAllowance dailyAllowance(std::size_t clubs, float signing_share,
+                                float weight)
+{
+  using Market = TransferTuning::Market;
+  if (clubs == 0) return {};
+  return {Market::perDay(clubs, Market::DAILY_EVALUATION_SHARE, weight),
+          Market::perDay(clubs, signing_share, weight)};
+}
+
+/** Uses one visit, and one signing when @p sign succeeds. */
+template <typename Sign>
+void spendAllowance(SigningAllowance& allowance, Sign sign)
+{
+  if (allowance.visits <= 0 || allowance.signings <= 0) return;
+  --allowance.visits;
+  if (sign()) --allowance.signings;
+}
+
+/** Every computer-managed club, shuffled from id order. */
+std::vector<TeamID> shuffledAiClubs(const GameData& gamedata, TeamID managed,
+                                    WorldRng& rng)
+{
+  std::vector<TeamID> clubs;
+  clubs.reserve(gamedata.getTeamsVector().size());
+  for (const auto& team : gamedata.getTeamsVector())
+  {
+    const TeamID id = team.get().getId();
+    if (id != FREE_AGENTS_TEAM_ID && id != managed) clubs.push_back(id);
+  }
+  std::ranges::sort(clubs);
+  rng.shuffle(std::span<TeamID>(clubs));
+  return clubs;
+}
+
+/** The day's budget of every country with an open window; fills each club's
+ * league and budget index, and counts the clubs that are shut. */
+std::vector<CountryBudget> countryBudgets(const GameData& gamedata,
+                                          const std::vector<TeamID>& clubs,
+                                          const GameDateValue& today,
+                                          std::vector<LeagueID>& leagues,
+                                          std::vector<std::size_t>& budget_of,
+                                          std::size_t& shut)
+{
+  using Market = TransferTuning::Market;
+  std::vector<CountryBudget> budgets;
+  for (std::size_t index = 0; index < clubs.size(); ++index)
+  {
+    if (const auto team = gamedata.getTeam(clubs[index]))
+      leagues[index] = team->get().getLeagueId();
+    const TransferNegotiation::WindowInfo window =
+        TransferNegotiation::windowInfo(leagues[index], today);
+    if (!window.open)
+    {
+      ++shut;
+      continue;
+    }
+    const TransferWindows::CountryRules* rules =
+        &TransferWindows::rulesFor(leagues[index]);
+    const auto found = std::ranges::find(budgets, rules, &CountryBudget::rules);
+    budget_of[index] = static_cast<std::size_t>(found - budgets.begin());
+    if (found == budgets.end())
+      budgets.emplace_back(rules, TransferNegotiation::activityWeight(window),
+                           0, 0, 0);
+    ++budgets[budget_of[index]].clubs;
+  }
+  for (CountryBudget& budget : budgets)
+  {
+    budget.visits = Market::perDay(budget.clubs, Market::DAILY_EVALUATION_SHARE,
+                                   budget.weight);
+    budget.moves =
+        Market::perDay(budget.clubs, Market::DAILY_DEAL_SHARE, budget.weight);
+  }
+  return budgets;
+}
+
+/** Why a renewal of @p years cannot even be proposed. */
+template <typename Block>
+std::optional<Block> renewalBlock(int years, int current_years, int age)
+{
+  // A renewal must run longer than the contract he has, within the rules.
+  if (years <= current_years) return Block::NotLonger;
+  if (years > TransferNegotiation::maxContractYears(age)) return Block::TooLong;
+  return std::nullopt;
+}
+
+/** Days from @p offset to the first match within a week of it, else -1. */
+template <std::size_t Days>
+int daysToNextMatch(const std::array<const Match*, Days>& matches, int offset)
+{
+  constexpr int LOOK_AHEAD = static_cast<int>(Days);
+  for (int ahead = offset; ahead < LOOK_AHEAD && ahead <= offset + 7; ++ahead)
+  {
+    if (matches[static_cast<size_t>(ahead)]) return ahead - offset;
+  }
+  return -1;
+}
+
+/** The managed club's place in @p standings; @p played may be null. */
+template <typename Standings>
+void readTableSpot(const Standings& standings, TeamID managed, int& position,
+                   int& points, int* played)
+{
+  for (const auto& row : standings)
+    if (row.team_id == managed)
+    {
+      position = row.position;
+      points = row.points;
+      if (played) *played = row.played;
+    }
+}
+
+void handOverDuties(DelegationPolicy& delegation,
+                    const HolidayPreferences& rules)
+{
+  if (rules.assistant_lineup)
+    delegation.set(Duty::LineupFixes, DutyOwner::Assistant);
+  if (rules.assistant_training)
+    delegation.set(Duty::TrainingSchedule, DutyOwner::Assistant);
+}
+
+/** Notes the warnings and decisions among the messages from @p next on. */
+template <typename Messages>
+void readNewMessages(const Messages& messages, uint32_t& next, HolidayDay& day)
+{
+  for (const InboxMessage& message : messages)
+  {
+    if (message.id < next) continue;
+    day.board_warning =
+        day.board_warning || message.title_key == "INBOX_BOARD_WARNING_TITLE";
+    day.new_decision =
+        day.new_decision ||
+        (!message.read && (message.category == InboxCategory::Board ||
+                           message.category == InboxCategory::Contract));
+  }
+  if (!messages.empty()) next = messages.back().id + 1;
+}
+
+/** What made @p stop end the holiday, for the report. */
+void describeStop(HolidayStop stop, const HolidayDay& day,
+                  const GameData& gamedata, HolidaySummary& summary)
+{
+  if (stop == HolidayStop::BigBid)
+  {
+    const auto bid = std::ranges::find_if(
+        day.new_offers, [](const HolidayOffer& offer) { return !offer.loan; });
+    if (bid != day.new_offers.end())
+    {
+      if (const auto player = gamedata.getPlayer(bid->player_id))
+        summary.stop_detail = player->get().getName();
+      summary.stop_amount = bid->fee;
+    }
+  }
+  if (stop == HolidayStop::KeyPlayerInjured)
+    for (const HolidayInjury& injury : day.new_injuries)
+      if (injury.key_player) summary.stop_detail = injury.name;
+}
+
+/** Marks the holiday's routine messages as read and counts them. */
+template <typename Inbox>
+void fileRoutineMessages(Inbox& inbox, uint32_t first_new, int& filed)
+{
+  for (const InboxMessage& message : inbox.getMessages())
+    if (message.id >= first_new && !message.read &&
+        message.category != InboxCategory::Board &&
+        message.category != InboxCategory::Contract &&
+        inbox.markRead(message.id))
+      ++filed;
+}
+
+template <typename Fixtures>
+void addHolidayResults(const Fixtures& fixtures, TeamID managed,
+                       HolidaySummary& summary)
+{
+  for (const Match& match : fixtures)
+  {
+    if (!match.isPlayed() || match.getDate() < summary.start ||
+        summary.end < match.getDate())
+      continue;
+    const bool home = match.getHomeTeamId() == managed;
+    summary.results.push_back(
+        {match.getDate(), home ? match.getAwayTeamId() : match.getHomeTeamId(),
+         home, match.getMatchType(),
+         home ? match.getHomeScore() : match.getAwayScore(),
+         home ? match.getAwayScore() : match.getHomeScore()});
+  }
+}
+
+template <typename History>
+void addHolidayMoves(const History& history, size_t first, TeamID managed,
+                     const GameData& gamedata, HolidaySummary& summary)
+{
+  for (size_t index = first; index < history.size(); ++index)
+  {
+    const TransferRecord& record = history[index];
+    if (record.to_team != managed && record.from_team != managed) continue;
+    const bool incoming = record.to_team == managed;
+    const auto player = gamedata.getPlayer(record.player_id);
+    summary.moves.emplace_back(
+        record.player_id, player ? player->get().getName() : std::string(),
+        incoming ? record.from_team : record.to_team, record.fee, incoming);
+  }
+}
 }  // namespace
 
 GameController::GameController() = default;
@@ -64,7 +479,6 @@ class WorldGuard
 {
  public:
   explicit WorldGuard(std::shared_ptr<const World::Document> world)
-      : previous(World::current())
   {
     World::install(std::move(world));
   }
@@ -79,7 +493,7 @@ class WorldGuard
   void commit() { committed = true; }
 
  private:
-  std::shared_ptr<const World::Document> previous;
+  std::shared_ptr<const World::Document> previous = World::current();
   bool committed = false;
 };
 }  // namespace
@@ -447,31 +861,26 @@ int GameController::advanceToNextManagedFixture(int max_days)
                                          0, max_days)
                             : 0;
   ContinueStop stop = ContinueStop::Fixture;
-  while (targetDate && game->getCurrentDate() < *targetDate)
+  // Lives one day; the reason when the run has to end there.
+  const auto liveDay = [&]() -> std::optional<ContinueStop>
   {
-    if (advancedDays >= max_days)
-    {
-      stop = ContinueStop::DayLimit;
-      break;
-    }
-    if (continue_stop_requested)
-    {
-      stop = ContinueStop::Requested;
-      break;
-    }
+    if (advancedDays >= max_days) return ContinueStop::DayLimit;
+    if (continue_stop_requested) return ContinueStop::Requested;
     simulateDay();
     ++advancedDays;
     // A sacking (or a contract running out) ends the run for a club the
     // manager no longer has.
-    if (game->getManagedTeamId() != managedTeamId)
-    {
-      stop = ContinueStop::LostJob;
-      break;
-    }
+    if (game->getManagedTeamId() != managedTeamId) return ContinueStop::LostJob;
     // The national team's call-up is the head coach's to pick.
     if (game->getLastNationalEvents().squad_to_pick)
+      return ContinueStop::Decision;
+    return std::nullopt;
+  };
+  while (targetDate && game->getCurrentDate() < *targetDate)
+  {
+    if (const auto ended = liveDay())
     {
-      stop = ContinueStop::Decision;
+      stop = *ended;
       break;
     }
   }
@@ -744,20 +1153,7 @@ bool GameController::persistLocked(bool autosave)
   {
     if (delegation_after_holiday)
     {
-      // Autosaves on holiday keep the manager's own delegation.
-      DelegationPolicy& delegation = game->getGuidance().delegation;
-      const DelegationPolicy on_holiday = delegation;
-      delegation = *delegation_after_holiday;
-      try
-      {
-        game->saveGame();
-      }
-      catch (...)
-      {
-        delegation = on_holiday;
-        throw;
-      }
-      delegation = on_holiday;
+      saveWithDelegation(*game, *delegation_after_holiday);
     }
     else
     {
@@ -944,17 +1340,18 @@ GameController::SaveSlotMetadata GameController::getSaveSlotMetadata(
 
   switch (inspection.status)
   {
-    case SaveStatus::Incomplete:
+    using enum SaveStatus;
+    case Incomplete:
       metadata.status_key = "SAVE_ERROR_INCOMPLETE";
       break;
-    case SaveStatus::Corrupt:
+    case Corrupt:
       metadata.status_key = "SAVE_ERROR_CORRUPT";
       break;
-    case SaveStatus::FutureVersion:
+    case FutureVersion:
       metadata.status_key = "SAVE_ERROR_FUTURE_VERSION";
       break;
-    case SaveStatus::Ok:
-    case SaveStatus::Missing:
+    case Ok:
+    case Missing:
       break;
   }
   metadata.team_name = inspection.club_name;
@@ -1461,13 +1858,7 @@ GameController::SquadNeeds GameController::evaluateSquadNeeds(
   const auto& team_players = gamedata->getPlayersForTeam(team_id);
   if (team_players.empty()) return needs;
 
-  int gk = 0;
-  int cb = 0;
-  int lb = 0;
-  int rb = 0;
-  int mid = 0;
-  int wing = 0;
-  int st = 0;
+  RoleCounts counts;
 
   for (const auto& pref : team_players)
   {
@@ -1476,37 +1867,7 @@ GameController::SquadNeeds GameController::evaluateSquadNeeds(
     // replacements
     if (isPlayerListed(p.getId())) continue;
 
-    switch (p.getRole())
-    {
-      case GK:
-        gk++;
-        break;
-      case CB:
-        cb++;
-        break;
-      case LB:
-        lb++;
-        break;
-      case RB:
-        rb++;
-        break;
-      case CDM:
-      case CM:
-      case CAM:
-        mid++;
-        break;
-      case LM:
-      case RM:
-      case LW:
-      case RW:
-        wing++;
-        break;
-      case ST:
-        st++;
-        break;
-      default:
-        break;
-    }
+    countRole(p.getRole(), counts);
   }
 
   // Target squad sizes per role group (shared with the squad planner)
@@ -1519,27 +1880,13 @@ GameController::SquadNeeds GameController::evaluateSquadNeeds(
   const int TARGET_WING = targetDepth(PlannerGroup::Wide);
   const int TARGET_ST = targetDepth(PlannerGroup::Striker);
 
-  auto calc = [](int current, int target, int& missing, int& surplus)
-  {
-    if (current < target)
-    {
-      missing = target - current;
-      surplus = 0;
-    }
-    else
-    {
-      missing = 0;
-      surplus = current - target;
-    }
-  };
-
-  calc(gk, TARGET_GK, needs.missing_gk, needs.surplus_gk);
-  calc(cb, TARGET_CB, needs.missing_cb, needs.surplus_cb);
-  calc(lb, TARGET_LB, needs.missing_lb, needs.surplus_lb);
-  calc(rb, TARGET_RB, needs.missing_rb, needs.surplus_rb);
-  calc(mid, TARGET_MID, needs.missing_mid, needs.surplus_mid);
-  calc(wing, TARGET_WING, needs.missing_wing, needs.surplus_wing);
-  calc(st, TARGET_ST, needs.missing_st, needs.surplus_st);
+  splitDepth(counts.gk, TARGET_GK, needs.missing_gk, needs.surplus_gk);
+  splitDepth(counts.cb, TARGET_CB, needs.missing_cb, needs.surplus_cb);
+  splitDepth(counts.lb, TARGET_LB, needs.missing_lb, needs.surplus_lb);
+  splitDepth(counts.rb, TARGET_RB, needs.missing_rb, needs.surplus_rb);
+  splitDepth(counts.mid, TARGET_MID, needs.missing_mid, needs.surplus_mid);
+  splitDepth(counts.wing, TARGET_WING, needs.missing_wing, needs.surplus_wing);
+  splitDepth(counts.st, TARGET_ST, needs.missing_st, needs.surplus_st);
 
   if (const auto team_opt = gamedata->getTeam(team_id);
       team_opt.has_value() &&
@@ -1550,27 +1897,17 @@ GameController::SquadNeeds GameController::evaluateSquadNeeds(
     float weakestAverage = std::numeric_limits<float>::max();
     for (const PlayerRole category : CATEGORIES)
     {
-      float total = 0.0f;
-      int count = 0;
-      for (const auto& reference : team_players)
+      const std::optional<float> average =
+          averageOverall(team_players, gamedata->getStatsConfig(),
+                         [&](const Player& player)
+                         {
+                           return !isPlayerListed(player.getId()) &&
+                                  getRoleCategory(player.getRole()) == category;
+                         });
+      if (average && *average < weakestAverage)
       {
-        const Player& player = reference.get();
-        if (!isPlayerListed(player.getId()) &&
-            getRoleCategory(player.getRole()) == category)
-        {
-          total +=
-              static_cast<float>(player.getOverall(gamedata->getStatsConfig()));
-          ++count;
-        }
-      }
-      if (count > 0)
-      {
-        const float average = total / static_cast<float>(count);
-        if (average < weakestAverage)
-        {
-          weakestAverage = average;
-          needs.upgrade_target = category;
-        }
+        weakestAverage = *average;
+        needs.upgrade_target = category;
       }
     }
   }
@@ -1646,7 +1983,6 @@ float GameController::getLeagueAttentionMultiplier(LeagueID league_id) const
 uint32_t GameController::calculateMaxPrice(PlayerID pid, TeamID buyer_id,
                                            const SquadNeeds& needs) const
 {
-  using enum PlayerRole;
   auto player_opt = gamedata->getPlayer(pid);
   if (const auto buyer_opt = gamedata->getTeam(buyer_id);
       !player_opt.has_value() || !buyer_opt.has_value())
@@ -1656,48 +1992,10 @@ uint32_t GameController::calculateMaxPrice(PlayerID pid, TeamID buyer_id,
   uint32_t market_value = getPlayerMarketValue(pid);
   if (market_value == 0) return 0;
 
-  auto getNeedMult = [&](PlayerRole role)
-  {
-    switch (getRoleCategory(role))
-    {
-      case GK:
-        if (needs.missing_gk >= 2) return 2.2f;
-        if (needs.missing_gk == 1) return 1.6f;
-        return 0.7f;
-      case CB:
-        if (needs.missing_cb >= 2) return 2.0f;
-        if (needs.missing_cb == 1) return 1.5f;
-        return 0.8f;
-      case LB:
-        return needs.missing_lb >= 1 ? 1.8f : 0.7f;
-      case RB:
-        return needs.missing_rb >= 1 ? 1.8f : 0.7f;
-      case CM:
-        if (needs.missing_mid >= 2) return 2.0f;
-        if (needs.missing_mid == 1) return 1.5f;
-        return 0.8f;
-      case LW:
-        if (needs.missing_wing >= 2) return 2.0f;
-        if (needs.missing_wing == 1) return 1.5f;
-        return 0.8f;
-      case ST:
-        if (needs.missing_st >= 2) return 2.2f;
-        if (needs.missing_st == 1) return 1.6f;
-        return 0.8f;
-      default:
-        return 1.0f;
-    }
-  };
-  float need_mult = getNeedMult(p.getRole());
+  float need_mult = needMultiplier(getRoleCategory(p.getRole()), needs);
 
   auto role_listings = getListingsByRole(getRoleCategory(p.getRole()));
-  float scarcity_mult;
-  if (role_listings.size() < 3)
-    scarcity_mult = 1.5f;
-  else if (role_listings.size() < 8)
-    scarcity_mult = 1.1f;
-  else
-    scarcity_mult = 0.8f;
+  float scarcity_mult = scarcityMultiplier(role_listings.size());
 
   const auto& team_players = gamedata->getPlayersForTeam(buyer_id);
   float team_avg = 0.0f;
@@ -1714,17 +2012,7 @@ uint32_t GameController::calculateMaxPrice(PlayerID pid, TeamID buyer_id,
       static_cast<float>(p.getOverall(gamedata->getStatsConfig()));
   float diff = player_ovr - team_avg;
 
-  float prestige_mult;
-  if (diff > 15.0f)
-    prestige_mult = 1.5f;
-  else if (diff > 5.0f)
-    prestige_mult = 1.2f;
-  else if (diff > -5.0f)
-    prestige_mult = 1.0f;
-  else if (diff > -15.0f)
-    prestige_mult = 0.8f;
-  else
-    prestige_mult = 0.6f;
+  float prestige_mult = prestigeMultiplier(diff);
 
   uint32_t budget = transferBudgetForTeam(buyer_id);
   const double valuation =
@@ -1804,53 +2092,33 @@ void GameController::evaluateAndActForTeam(TeamID team_id)
   SquadNeeds needs = evaluateSquadNeeds(team_id);
   const uint32_t budget = transferBudgetForTeam(team_id);
 
-  auto tryBuy = [&](PlayerRole role, int priority)
+  const auto bidFor = [&](PlayerID target)
   {
-    if (priority <= 0 || budget == 0) return false;
-    const auto targets = findTargetsForRole(role, team_id, needs);
-    // The best few targets are sounded out; players who would refuse the
-    // club (stature, playing time) are skipped.
-    constexpr size_t SOUNDED_TARGETS = 5;
-    const TransferMarket& market = game->getTransfers();
-    const auto chosen = std::ranges::find_if(
-        targets.begin(),
-        targets.begin() + static_cast<std::ptrdiff_t>(
-                              std::min(targets.size(), SOUNDED_TARGETS)),
-        [&](PlayerID candidate)
-        {
-          const auto player = gamedata->getPlayer(candidate);
-          return player &&
-                 market.wouldJoin(
-                     candidate, team_id,
-                     player->get().getTeamId() == FREE_AGENTS_TEAM_ID
-                         ? TransferNegotiation::ContractKind::FreeAgent
-                         : TransferNegotiation::ContractKind::Transfer);
-        });
-    if (chosen == targets.end() ||
-        chosen - targets.begin() >=
-            static_cast<std::ptrdiff_t>(SOUNDED_TARGETS))
-      return false;
-
-    const PlayerID target = *chosen;
-    auto player_opt = gamedata->getPlayer(target);
-    if (!player_opt.has_value()) return false;
-
-    if (player_opt->get().getTeamId() == FREE_AGENTS_TEAM_ID)
-    {
-      return signFreeAgent(target, team_id);
-    }
-
     const uint32_t max_price = calculateMaxPrice(target, team_id, needs);
 
     const uint32_t marketValue = getPlayerMarketValue(target);
     const auto initialBid = static_cast<uint32_t>(
         static_cast<float>(marketValue) * randomFloat(0.75f, 1.15f));
-    if (const uint32_t bid = std::min(initialBid, max_price);
-        bid > 0 && bid <= budget)
+    const uint32_t bid = std::min(initialBid, max_price);
+    return bid > 0 && bid <= budget && submitBid(target, team_id, bid);
+  };
+
+  auto tryBuy = [&](PlayerRole role, int priority)
+  {
+    if (priority <= 0 || budget == 0) return false;
+    const auto targets = findTargetsForRole(role, team_id, needs);
+    const auto target =
+        firstWillingTarget(targets, *gamedata, game->getTransfers(), team_id);
+    if (!target) return false;
+
+    auto player_opt = gamedata->getPlayer(*target);
+    if (!player_opt.has_value()) return false;
+
+    if (player_opt->get().getTeamId() == FREE_AGENTS_TEAM_ID)
     {
-      return submitBid(target, team_id, bid);
+      return signFreeAgent(*target, team_id);
     }
-    return false;
+    return bidFor(*target);
   };
 
   const std::array<std::pair<PlayerRole, int>, 7> shortages = {{
@@ -1862,10 +2130,9 @@ void GameController::evaluateAndActForTeam(TeamID team_id)
       {PlayerRole::LW, needs.missing_wing},
       {PlayerRole::ST, needs.missing_st},
   }};
-  for (const auto& [role, missing] : shortages)
-  {
-    if (tryBuy(role, missing)) return;
-  }
+  if (std::ranges::any_of(shortages, [&](const auto& shortage)
+                          { return tryBuy(shortage.first, shortage.second); }))
+    return;
 
   if (needs.upgrade_target && !transfer_listings.empty() &&
       randomFloat(0.0f, 1.0f) < 0.45f && tryBuy(*needs.upgrade_target, 1))
@@ -1888,20 +2155,11 @@ void GameController::evaluateAndActForTeam(TeamID team_id)
       }
     }
 
-    if (candidates.empty()) return false;
+    const std::optional<PlayerID> weakest =
+        weakestPlayer(std::move(candidates), *gamedata);
+    if (!weakest) return false;
 
-    std::ranges::sort(
-        candidates,
-        [&](PlayerID a, PlayerID b)
-        {
-          auto pa = gamedata->getPlayer(a);
-          auto pb = gamedata->getPlayer(b);
-          if (!pa.has_value() || !pb.has_value()) return false;
-          return pa->get().getOverall(gamedata->getStatsConfig()) <
-                 pb->get().getOverall(gamedata->getStatsConfig());
-        });
-
-    const PlayerID toSell = candidates.front();
+    const PlayerID toSell = *weakest;
     if (const auto asking = static_cast<uint32_t>(
             static_cast<float>(getPlayerMarketValue(toSell)) *
             randomFloat(0.8f, 1.3f));
@@ -1922,10 +2180,9 @@ void GameController::evaluateAndActForTeam(TeamID team_id)
       {PlayerRole::LW, needs.surplus_wing},
       {PlayerRole::ST, needs.surplus_st},
   }};
-  for (const auto& [role, surplus] : surpluses)
-  {
-    if (trySell(role, surplus)) return;
-  }
+  if (std::ranges::any_of(surpluses, [&](const auto& extra)
+                          { return trySell(extra.first, extra.second); }))
+    return;
 
   if (needs.upgrade_target) tryBuy(*needs.upgrade_target, 1);
 }
@@ -2013,14 +2270,8 @@ void GameController::evaluateIncomingAIBids()
                static_cast<uint32_t>(static_cast<float>(listing.asking_price) *
                                      0.85f))
       {
-        if (randomFloat(0.0f, 1.0f) < 0.30f)
-        {
-          to_accept.push_back(pid);
-        }
-        else
-        {
-          to_reject.push_back(pid);
-        }
+        (randomFloat(0.0f, 1.0f) < 0.30f ? to_accept : to_reject)
+            .push_back(pid);
       }
       else
       {
@@ -2045,8 +2296,9 @@ bool GameController::completeAiSale(PlayerID pid)
 {
   const auto it = transfer_listings.find(pid);
   if (const auto player = gamedata->getPlayer(pid);
-      it == transfer_listings.end() || !it->second.highest_bidder_id ||
-      !player || player->get().getTeamId() != it->second.seller_team_id ||
+      it == transfer_listings.end() ||
+      !it->second.highest_bidder_id.has_value() || !player ||
+      player->get().getTeamId() != it->second.seller_team_id ||
       !isTransferWindowOpenFor(*it->second.highest_bidder_id))
     return false;
   TransferMarket& market = game->getTransfers();
@@ -2111,15 +2363,7 @@ void GameController::processAITransferActivity()
       gamedata->getWorldSeed(), RngDomain::Transfers,
       static_cast<std::uint64_t>(dayOrdinal(today)), AI_MARKET_STREAM);
 
-  std::vector<TeamID> clubs;
-  clubs.reserve(gamedata->getTeamsVector().size());
-  for (const auto& team : gamedata->getTeamsVector())
-  {
-    const TeamID id = team.get().getId();
-    if (id != FREE_AGENTS_TEAM_ID && id != managed) clubs.push_back(id);
-  }
-  std::ranges::sort(clubs);
-  rng.shuffle(std::span<TeamID>(clubs));
+  const std::vector<TeamID> clubs = shuffledAiClubs(*gamedata, managed, rng);
 
   processOfferReplies();
   market.runAiPreContracts(
@@ -2130,46 +2374,11 @@ void GameController::processAITransferActivity()
   // share one, so the day's budget is set per country and rises towards
   // that country's deadline; clubs whose window is shut can only sign free
   // agents, from one shared budget.
-  struct CountryBudget
-  {
-    const TransferWindows::CountryRules* rules = nullptr;
-    float weight = 1.0f;
-    std::size_t clubs = 0;
-    int visits = 0;
-    int moves = 0;
-  };
-  std::vector<CountryBudget> budgets;
   std::vector leagues(clubs.size(), LeagueID{0});
-  constexpr std::size_t SHUT = std::numeric_limits<std::size_t>::max();
-  std::vector budget_of(clubs.size(), SHUT);
+  std::vector budget_of(clubs.size(), SHUT_CLUB);
   std::size_t shut = 0;
-  for (std::size_t index = 0; index < clubs.size(); ++index)
-  {
-    if (const auto team = std::as_const(*gamedata).getTeam(clubs[index]))
-      leagues[index] = team->get().getLeagueId();
-    const TransferNegotiation::WindowInfo window =
-        TransferNegotiation::windowInfo(leagues[index], today);
-    if (!window.open)
-    {
-      ++shut;
-      continue;
-    }
-    const TransferWindows::CountryRules* rules =
-        &TransferWindows::rulesFor(leagues[index]);
-    const auto found = std::ranges::find(budgets, rules, &CountryBudget::rules);
-    budget_of[index] = static_cast<std::size_t>(found - budgets.begin());
-    if (found == budgets.end())
-      budgets.emplace_back(rules, TransferNegotiation::activityWeight(window),
-                           0, 0, 0);
-    ++budgets[budget_of[index]].clubs;
-  }
-  for (CountryBudget& budget : budgets)
-  {
-    budget.visits = Market::perDay(budget.clubs, Market::DAILY_EVALUATION_SHARE,
-                                   budget.weight);
-    budget.moves =
-        Market::perDay(budget.clubs, Market::DAILY_DEAL_SHARE, budget.weight);
-  }
+  std::vector<CountryBudget> budgets =
+      countryBudgets(*gamedata, clubs, today, leagues, budget_of, shut);
   // While some country trades, clubs whose window is shut but whose country
   // lets them register free agents any day (the Americas in July, right
   // after the 30 June expiries) sign them at the open-window rate; the
@@ -2182,46 +2391,42 @@ void GameController::processAITransferActivity()
   };
   std::size_t free_clubs = 0;
   for (std::size_t index = 0; index < clubs.size(); ++index)
-    if (budget_of[index] == SHUT && free_any_day(index)) ++free_clubs;
+    if (budget_of[index] == SHUT_CLUB && free_any_day(index)) ++free_clubs;
   shut -= free_clubs;
   constexpr int JULY = 7;
   const float free_weight =
       today.month == JULY ? Market::JULY_FREE_AGENT_WEIGHT : 1.0f;
-  int free_visits =
-      free_clubs > 0
-          ? Market::perDay(free_clubs, Market::DAILY_EVALUATION_SHARE,
-                           free_weight)
-          : 0;
-  int free_signings =
-      free_clubs > 0
-          ? Market::perDay(free_clubs, Market::DAILY_DEAL_SHARE, free_weight)
-          : 0;
-  int shut_visits =
-      shut > 0 ? Market::perDay(shut, Market::DAILY_EVALUATION_SHARE) : 0;
-  int shut_signings =
-      shut > 0 ? Market::perDay(shut, Market::CLOSED_WINDOW_SIGNING_SHARE) : 0;
+  SigningAllowance free_today =
+      dailyAllowance(free_clubs, Market::DAILY_DEAL_SHARE, free_weight);
+  SigningAllowance shut_today =
+      dailyAllowance(shut, Market::CLOSED_WINDOW_SIGNING_SHARE, 1.0f);
 
   if (!budgets.empty()) evaluateIncomingAIBids();
   for (std::size_t index = 0; index < clubs.size(); ++index)
   {
     const TeamID club = clubs[index];
-    if (budget_of[index] == SHUT && free_any_day(index))
+    if (budget_of[index] == SHUT_CLUB && free_any_day(index))
     {
-      if (free_visits <= 0 || free_signings <= 0) continue;
-      --free_visits;
-      if (market.runAiClub(club, transfer_listings, today, managed, rng, true))
-        --free_signings;
+      spendAllowance(free_today,
+                     [&]
+                     {
+                       return market.runAiClub(club, transfer_listings, today,
+                                               managed, rng, true);
+                     });
       continue;
     }
-    if (budget_of[index] == SHUT)
+    if (budget_of[index] == SHUT_CLUB)
     {
       // Out of its window a club can only register players without a club,
       // where its country allows that.
-      if (shut_visits <= 0 || shut_signings <= 0) continue;
-      --shut_visits;
-      if (TransferWindows::canSignFreeAgent(leagues[index], today) &&
-          market.runAiClub(club, transfer_listings, today, managed, rng, true))
-        --shut_signings;
+      spendAllowance(shut_today,
+                     [&]
+                     {
+                       return TransferWindows::canSignFreeAgent(leagues[index],
+                                                                today) &&
+                              market.runAiClub(club, transfer_listings, today,
+                                               managed, rng, true);
+                     });
       continue;
     }
     CountryBudget& budget = budgets[budget_of[index]];
@@ -2438,17 +2643,13 @@ GameController::ContractTalkResult GameController::proposeContract(
     result.rounds_left = getContractRoundsLeft(player_id);
     return result;
   }
-  // A renewal must run longer than the contract he has, within the rules.
-  if (renewal && offer.years <= player->get().getContractYears())
+  if (const auto block =
+          renewal ? renewalBlock<PlayerActionBlock>(
+                        offer.years, player->get().getContractYears(),
+                        player->get().getAge())
+                  : std::nullopt)
   {
-    result.block = PlayerActionBlock::NotLonger;
-    result.rounds_left = getContractRoundsLeft(player_id);
-    return result;
-  }
-  if (renewal && offer.years > TransferNegotiation::maxContractYears(
-                                   player->get().getAge()))
-  {
-    result.block = PlayerActionBlock::TooLong;
+    result.block = *block;
     result.rounds_left = getContractRoundsLeft(player_id);
     return result;
   }
@@ -3489,21 +3690,24 @@ int GameController::advanceWhileUnemployed(int max_days)
   continue_days_total = max_days;
   int days = 0;
   ContinueStop stop = ContinueStop::DayLimit;
-  while (days < max_days && isUnemployed())
+  // Lives one day; the reason when the wait has to end there.
+  const auto liveDay = [&]() -> std::optional<ContinueStop>
   {
-    if (continue_stop_requested)
-    {
-      stop = ContinueStop::Requested;
-      break;
-    }
+    if (continue_stop_requested) return ContinueStop::Requested;
     simulateDay();
     ++days;
     const CareerDayEvents& events = game->getLastCareerEvents();
     const NationalDayEvents& national = game->getLastNationalEvents();
     if (events.new_offer || events.interview_invitation || national.new_offer ||
         national.squad_to_pick)
+      return ContinueStop::Decision;
+    return std::nullopt;
+  };
+  while (days < max_days && isUnemployed())
+  {
+    if (const auto ended = liveDay())
     {
-      stop = ContinueStop::Decision;
+      stop = *ended;
       break;
     }
   }
@@ -3650,15 +3854,7 @@ GameController::getTrainingWeekPreview() const
   {
     const GameDateValue date = SeasonCalendar::addDays(today, offset);
     const std::int32_t ordinal = dayOrdinal(date);
-    int next = -1;
-    for (int ahead = offset; ahead < LOOK_AHEAD && ahead <= offset + 7; ++ahead)
-    {
-      if (matches[static_cast<size_t>(ahead)])
-      {
-        next = ahead - offset;
-        break;
-      }
-    }
+    const int next = daysToNextMatch(matches, offset);
     const int since = last_match_day > 0 ? ordinal - last_match_day : -1;
     TrainingDayPreview day;
     day.date = date;
@@ -4344,15 +4540,20 @@ std::optional<GameDateValue> GameController::getHolidayTarget(
   // assistant once the manager leaves.
   std::optional<GameDateValue> next_match;
   const auto& schedule = game->getCalendar().getFullCalendar();
+  const auto involvesClub = [managed](const Match& match)
+  {
+    return !match.isPlayed() && (match.getHomeTeamId() == managed ||
+                                 match.getAwayTeamId() == managed);
+  };
   for (auto day = schedule.upper_bound(game->getCurrentDate());
-       day != schedule.end() && !next_match; ++day)
-    for (const Match& match : day->second)
-      if (!match.isPlayed() && (match.getHomeTeamId() == managed ||
-                                match.getAwayTeamId() == managed))
-      {
-        next_match = day->first;
-        break;
-      }
+       day != schedule.end(); ++day)
+  {
+    if (std::ranges::any_of(day->second, involvesClub))
+    {
+      next_match = day->first;
+      break;
+    }
+  }
   const auto club = managedClub();
   return Holiday::targetDate(plan, game->getCurrentDate(), next_match,
                              club ? club->get().getLeagueId() : LeagueID{0});
@@ -4383,18 +4584,8 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
   summary.start = game->getCurrentDate();
   const Team& club = gamedata->getTeam(managed)->get();
   const LeagueID league_id = club.getLeagueId();
-  const auto tableSpot = [&](int& position, int& points, int* played)
-  {
-    for (const StandingRow& row : getStandings(league_id))
-      if (row.team_id == managed)
-      {
-        position = row.position;
-        points = row.points;
-        if (played) *played = row.played;
-      }
-  };
-  tableSpot(summary.position_before, summary.points_before,
-            &summary.played_before);
+  readTableSpot(getStandings(league_id), managed, summary.position_before,
+                summary.points_before, &summary.played_before);
   summary.balance_before = club.getFinances().getBalance();
   const size_t history_before = game->getTransfers().history().size();
   const auto& messages = world.getInbox().getMessages();
@@ -4422,10 +4613,7 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
   DelegationPolicy& delegation = game->getGuidance().delegation;
   const DelegationPolicy delegation_before = delegation;
   delegation_after_holiday = delegation_before;
-  if (rules.assistant_lineup)
-    delegation.set(Duty::LineupFixes, DutyOwner::Assistant);
-  if (rules.assistant_training)
-    delegation.set(Duty::TrainingSchedule, DutyOwner::Assistant);
+  handOverDuties(delegation, rules);
 
   game->resetSimulationProgress();
   continue_days_started = 0;
@@ -4435,38 +4623,8 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
                        0, limit)
           : 0;
   int advanced = 0;
-  while (!target || game->getCurrentDate() < *target)
+  const auto collectOffers = [&](HolidayDay& day)
   {
-    if (advanced >= limit)
-    {
-      summary.reason = HolidayStop::DayLimit;
-      break;
-    }
-    // The manager (or closing the game) calls him back after this day.
-    if (continue_stop_requested)
-    {
-      summary.reason = HolidayStop::Interrupted;
-      break;
-    }
-    simulateDay();
-    ++advanced;
-
-    HolidayDay day;
-    // A sacking (or a contract running out) is applied within the same day
-    // and resets the board, so the lost job itself is the signal.
-    day.dismissed = game->getManagedTeamId() != managed;
-    for (const InboxMessage& message : world.getInbox().getMessages())
-    {
-      if (message.id < next_message) continue;
-      day.board_warning =
-          day.board_warning || message.title_key == "INBOX_BOARD_WARNING_TITLE";
-      day.new_decision =
-          day.new_decision ||
-          (!message.read && (message.category == InboxCategory::Board ||
-                             message.category == InboxCategory::Contract));
-    }
-    if (!world.getInbox().getMessages().empty())
-      next_message = world.getInbox().getMessages().back().id + 1;
     for (const IncomingOffer& offer : getIncomingOffers())
     {
       if (!known_offers.insert(offer.id).second) continue;
@@ -4476,6 +4634,9 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
            getSquadRole(offer.player_id) == SquadRole::KeyPlayer});
       day.new_decision = true;
     }
+  };
+  const auto collectSquadNews = [&](HolidayDay& day)
+  {
     std::unordered_map<PlayerID, uint16_t> injured_now;
     for (const auto& player : gamedata->getPlayersForTeam(managed))
     {
@@ -4497,24 +4658,35 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
         day.new_decision = true;
     }
     injured = std::move(injured_now);
+  };
+  // Lives one day; the reason when the holiday has to end there.
+  const auto liveDay = [&]() -> std::optional<HolidayStop>
+  {
+    if (advanced >= limit) return HolidayStop::DayLimit;
+    // The manager (or closing the game) calls him back after this day.
+    if (continue_stop_requested) return HolidayStop::Interrupted;
+    simulateDay();
+    ++advanced;
+
+    HolidayDay day;
+    // A sacking (or a contract running out) is applied within the same day
+    // and resets the board, so the lost job itself is the signal.
+    day.dismissed = game->getManagedTeamId() != managed;
+    readNewMessages(world.getInbox().getMessages(), next_message, day);
+    collectOffers(day);
+    collectSquadNews(day);
     day.injured = static_cast<int>(injured.size());
     day.injured_at_start = injured_at_start;
 
-    if (const auto stop = Holiday::checkStop(plan, day))
+    const auto stop = Holiday::checkStop(plan, day);
+    if (stop) describeStop(*stop, day, *gamedata, summary);
+    return stop;
+  };
+  while (!target || game->getCurrentDate() < *target)
+  {
+    if (const auto stop = liveDay())
     {
       summary.reason = *stop;
-      if (*stop == HolidayStop::BigBid)
-        for (const HolidayOffer& offer : day.new_offers)
-          if (!offer.loan)
-          {
-            if (const auto player = gamedata->getPlayer(offer.player_id))
-              summary.stop_detail = player->get().getName();
-            summary.stop_amount = offer.fee;
-            break;
-          }
-      if (*stop == HolidayStop::KeyPlayerInjured)
-        for (const HolidayInjury& injury : day.new_injuries)
-          if (injury.key_player) summary.stop_detail = injury.name;
       break;
     }
   }
@@ -4524,37 +4696,14 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
   summary.end = game->getCurrentDate();
   summary.days = advanced;
   if (rules.assistant_inbox)
-    for (const InboxMessage& message : world.getInbox().getMessages())
-      if (message.id >= first_new_message && !message.read &&
-          message.category != InboxCategory::Board &&
-          message.category != InboxCategory::Contract &&
-          world.getInbox().markRead(message.id))
-        ++summary.messages_filed;
+    fileRoutineMessages(world.getInbox(), first_new_message,
+                        summary.messages_filed);
 
-  for (const Match& match : getTeamFixtures(managed))
-  {
-    if (!match.isPlayed() || match.getDate() < summary.start ||
-        summary.end < match.getDate())
-      continue;
-    const bool home = match.getHomeTeamId() == managed;
-    summary.results.push_back(
-        {match.getDate(), home ? match.getAwayTeamId() : match.getHomeTeamId(),
-         home, match.getMatchType(),
-         home ? match.getHomeScore() : match.getAwayScore(),
-         home ? match.getAwayScore() : match.getHomeScore()});
-  }
-  const auto& history = game->getTransfers().history();
-  for (size_t index = history_before; index < history.size(); ++index)
-  {
-    const TransferRecord& record = history[index];
-    if (record.to_team != managed && record.from_team != managed) continue;
-    const bool incoming = record.to_team == managed;
-    const auto player = gamedata->getPlayer(record.player_id);
-    summary.moves.emplace_back(
-        record.player_id, player ? player->get().getName() : std::string(),
-        incoming ? record.from_team : record.to_team, record.fee, incoming);
-  }
-  tableSpot(summary.position_after, summary.points_after, nullptr);
+  addHolidayResults(getTeamFixtures(managed), managed, summary);
+  addHolidayMoves(game->getTransfers().history(), history_before, managed,
+                  *gamedata, summary);
+  readTableSpot(getStandings(league_id), managed, summary.position_after,
+                summary.points_after, nullptr);
   summary.balance_after = club.getFinances().getBalance();
   if (summary.start < summary.end)
   {

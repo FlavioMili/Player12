@@ -54,6 +54,62 @@ ImVec4 hintColor(TalkHint hint)
   }
   return palette.warning;
 }
+
+/** Opens the window of the modal dialog; false once it is gone. */
+bool beginTalkPopup()
+{
+  const ImGuiViewport* viewport = ImGui::GetMainViewport();
+  const float width = std::min(scaled(DIALOG_WIDTH),
+                               viewport->WorkSize.x * VIEWPORT_WIDTH_SHARE);
+  ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always,
+                          ImVec2(0.5F, 0.5F));
+  ImGui::SetNextWindowSizeConstraints(
+      ImVec2(width, 0.0F),
+      ImVec2(width, viewport->WorkSize.y * VIEWPORT_HEIGHT_SHARE));
+  return ImGui::BeginPopupModal(POPUP_ID, nullptr,
+                                ImGuiWindowFlags_AlwaysAutoResize |
+                                    ImGuiWindowFlags_NoTitleBar |
+                                    ImGuiWindowFlags_NoSavedSettings);
+}
+
+/** The talk due now, if any; marks it as offered. */
+std::optional<TeamTalkMoment> momentToOffer(bool& pre_offered,
+                                            bool& half_offered,
+                                            MatchState state, int period,
+                                            float minute)
+{
+  if (!pre_offered && period == 1 && minute < PRE_MATCH_OFFER_MINUTES)
+  {
+    pre_offered = true;
+    return TeamTalkMoment::PreMatch;
+  }
+  if (!half_offered && (state == MatchState::HALF_TIME || period >= 2))
+  {
+    pre_offered = true;
+    half_offered = true;
+    return TeamTalkMoment::HalfTime;
+  }
+  return std::nullopt;
+}
+
+bool talkLapsed(TeamTalkMoment moment, MatchState state, int period,
+                float minute)
+{
+  using enum TeamTalkMoment;
+  return state == MatchState::FULL_TIME ||
+         (moment == PreMatch &&
+          (period > 1 || minute >= PRE_MATCH_LAPSE_MINUTES)) ||
+         (moment == HalfTime && period >= 2 &&
+          minute >= HALF_TIME_LAPSE_MINUTES);
+}
+
+/** Effect in a half of the talks given to an isolated match. */
+float isolatedModifier(const std::array<float, 2>& modifiers, int half)
+{
+  const float total =
+      half == 1 ? modifiers[0] : (.5f * modifiers[0]) + modifiers[1];
+  return std::clamp(total, -Interactions::TALK_CAP, Interactions::TALK_CAP);
+}
 }  // namespace
 
 void TeamTalkDialog::open(const GameController& controller, TeamTalkMoment when,
@@ -172,24 +228,10 @@ bool TeamTalkDialog::render(GameController& controller, bool embedded)
     return false;
   }
 
-  if (!embedded)
+  if (!embedded && !beginTalkPopup())
   {
-    const ImGuiViewport* viewport = ImGui::GetMainViewport();
-    const float width = std::min(scaled(DIALOG_WIDTH),
-                                 viewport->WorkSize.x * VIEWPORT_WIDTH_SHARE);
-    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always,
-                            ImVec2(0.5F, 0.5F));
-    ImGui::SetNextWindowSizeConstraints(
-        ImVec2(width, 0.0F),
-        ImVec2(width, viewport->WorkSize.y * VIEWPORT_HEIGHT_SHARE));
-    if (!ImGui::BeginPopupModal(POPUP_ID, nullptr,
-                                ImGuiWindowFlags_AlwaysAutoResize |
-                                    ImGuiWindowFlags_NoTitleBar |
-                                    ImGuiWindowFlags_NoSavedSettings))
-    {
-      visible = false;
-      return false;
-    }
+    visible = false;
+    return false;
   }
   if (dismiss_requested)
   {
@@ -379,30 +421,22 @@ void TeamTalkDialog::prepareForMatch(GameController& controller,
     const bool home = managed == home_id;
     const int own = home ? engine.getHomeScore() : engine.getAwayScore();
     const int other = home ? engine.getAwayScore() : engine.getHomeScore();
-    if (!pre_offered && period == 1 && minute < PRE_MATCH_OFFER_MINUTES)
+    const std::optional<TeamTalkMoment> offered =
+        momentToOffer(pre_offered, half_offered, state, period, minute);
+    if (offered && (isolated || controller.canGiveTeamTalk(*offered)))
     {
-      pre_offered = true;
-      if (isolated || controller.canGiveTeamTalk(TeamTalkMoment::PreMatch))
+      if (*offered == PreMatch)
       {
-        open(controller, TeamTalkMoment::PreMatch);
+        open(controller, *offered);
       }
-    }
-    else if (!half_offered && (state == MatchState::HALF_TIME || period >= 2))
-    {
-      pre_offered = true;
-      half_offered = true;
-      if (isolated || controller.canGiveTeamTalk(TeamTalkMoment::HalfTime))
+      else
       {
-        open(controller, TeamTalkMoment::HalfTime, own, other);
+        open(controller, *offered, own, other);
       }
     }
   }
   // An unanswered talk lapses once play has moved on.
-  if (const bool lapsed = state == MatchState::FULL_TIME ||
-                          (moment == PreMatch &&
-                           (period > 1 || minute >= PRE_MATCH_LAPSE_MINUTES)) ||
-                          (moment == HalfTime && period >= 2 &&
-                           minute >= HALF_TIME_LAPSE_MINUTES);
+  if (const bool lapsed = talkLapsed(moment, state, period, minute);
       lapsed && (visible || open_requested))
   {
     open_requested = false;
@@ -415,10 +449,7 @@ void TeamTalkDialog::prepareForMatch(GameController& controller,
     for (int half = 1; half <= 2; ++half)
     {
       const float modifier =
-          isolated ? std::clamp(half == 1 ? local_modifiers[0]
-                                          : (.5f * local_modifiers[0]) +
-                                                local_modifiers[1],
-                                -Interactions::TALK_CAP, Interactions::TALK_CAP)
+          isolated ? isolatedModifier(local_modifiers, half)
                    : controller.getTeamTalkModifier(managed, half);
       float& applied = applied_talk[static_cast<std::size_t>(half - 1)];
       if (modifier == applied)

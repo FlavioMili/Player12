@@ -12,6 +12,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <cstddef>
 #include <fstream>
 #include <functional>
 #include <limits>
@@ -393,6 +394,99 @@ std::uint32_t roundWage(double wage, double minimum)
   return static_cast<std::uint32_t>(
       std::lround(std::max(minimum, wage) / 50.0) * 50);
 }
+
+std::uint8_t statedStature(
+    const std::unordered_map<TeamID, std::uint8_t>* stature, TeamID team_id)
+{
+  if (stature == nullptr) return 0;
+  const auto found = stature->find(team_id);
+  return found != stature->end() ? found->second : 0;
+}
+
+/** Reputation of the rank @p slot of the league's shape. */
+float slotReputation(float centre, const std::vector<float>& offsets,
+                     std::size_t slot)
+{
+  return centre + WorldTuning::Generation::REPUTATION_PER_LEVEL * offsets[slot];
+}
+
+/** Free rank whose reputation is nearest to @p target. */
+std::size_t nearestFreeSlot(const std::vector<bool>& taken, float centre,
+                            const std::vector<float>& offsets, float target)
+{
+  std::size_t best = 0;
+  float best_gap = std::numeric_limits<float>::max();
+  for (std::size_t slot = 0; slot < taken.size(); ++slot)
+  {
+    const float gap = std::abs(slotReputation(centre, offsets, slot) - target);
+    if (!taken[slot] && gap < best_gap)
+    {
+      best = slot;
+      best_gap = gap;
+    }
+  }
+  return best;
+}
+
+/** Clubs with a stated stature, strongest first, take the free rank nearest
+ * to it; the others fill the remaining ranks in club-id order. The seed
+ * never decides the pecking order. */
+std::vector<TeamID> rankByStature(
+    const std::vector<TeamID>& team_ids,
+    const std::unordered_map<TeamID, std::uint8_t>* stature, float centre,
+    const std::vector<float>& offsets)
+{
+  const auto stated = [stature](TeamID team_id)
+  { return statedStature(stature, team_id); };
+  std::vector<TeamID> by_stature;
+  std::vector<TeamID> open;
+  for (const TeamID team_id : team_ids)
+    (stated(team_id) > 0 ? by_stature : open).push_back(team_id);
+  std::ranges::stable_sort(by_stature, std::greater{}, stated);
+  std::vector<TeamID> ranked(team_ids.size(), FREE_AGENTS_TEAM_ID);
+  std::vector<bool> taken(team_ids.size(), false);
+  for (const TeamID team_id : by_stature)
+  {
+    const std::size_t best = nearestFreeSlot(
+        taken, centre, offsets, static_cast<float>(stated(team_id)));
+    taken[best] = true;
+    ranked[best] = team_id;
+  }
+  auto next_open = open.begin();
+  for (std::size_t slot = 0; slot < ranked.size(); ++slot)
+    if (!taken[slot]) ranked[slot] = *next_open++;
+  return ranked;
+}
+
+/** Stadium, ticket price and, for new worlds, the opening cash. */
+void buildGrounds(Team& team, const LeagueEconomy& economy,
+                  const LeagueProfile& league, WorldRng& rng,
+                  bool assign_opening_balance)
+{
+  using Generation = WorldTuning::Generation;
+  ClubProfile profile = team.getProfile();
+  const double demand =
+      std::min(1.0, ClubEconomy::baseDemand(economy, profile.reputation));
+  const double capacity =
+      static_cast<double>(league.average_attendance) *
+      std::exp(0.045 * (static_cast<double>(profile.reputation) -
+                        static_cast<double>(economy.mean_reputation))) /
+      demand * static_cast<double>(rng.uniform(0.9f, 1.15f));
+  profile.stadium_capacity = static_cast<std::uint32_t>(
+      std::lround(std::clamp(capacity, 2'500.0, 99'000.0) / 100.0) * 100);
+  profile.ticket_price = static_cast<std::uint32_t>(
+      std::lround(ClubEconomy::fairTicketPrice(economy, profile)));
+  team.setProfile(profile);
+  if (!assign_opening_balance) return;
+
+  const double income =
+      ClubEconomy::expectedIncome(economy, profile.reputation);
+  const double opening = income * static_cast<double>(rng.uniform(
+                                      Generation::OPENING_BALANCE_MIN,
+                                      Generation::OPENING_BALANCE_MAX));
+  team.getFinances() = Finances(
+      static_cast<std::int64_t>(std::llround(opening / 1000.0)) * 1000);
+}
 }  // namespace
 
 const std::vector<std::string>& NamePool::firstNames(Language nationality) const
@@ -418,8 +512,40 @@ void fillByNationality(
   {
     const auto language = nationalityFromName(name);
     auto names = list.get<std::vector<std::string>>();
-    if (language && !names.empty()) out.emplace(*language, std::move(names));
+    if (language && !names.empty())
+      out.try_emplace(*language, std::move(names));
   }
+}
+
+std::vector<std::string> stringList(const nlohmann::json& entity,
+                                    const char* key)
+{
+  std::vector<std::string> names;
+  if (const auto list = entity.find(key);
+      list != entity.end() && list->is_array())
+    for (const nlohmann::json& name : *list)
+      if (name.is_string()) names.push_back(name.get<std::string>());
+  return names;
+}
+
+/** Gives @p people the pools of the built-in language they speak. */
+void shareBuiltinPool(NamePool& pool, Language people, Language builtin)
+{
+  if (const auto first = pool.first_by_nationality.find(builtin);
+      first != pool.first_by_nationality.end())
+    pool.first_by_nationality[people] = first->second;
+  if (const auto last = pool.last_by_nationality.find(builtin);
+      last != pool.last_by_nationality.end())
+    pool.last_by_nationality[people] = last->second;
+}
+
+/** Gives @p people the name lists of a world language. */
+void takeOwnPool(NamePool& pool, Language people, const nlohmann::json& own)
+{
+  if (auto first = stringList(own, "first_names"); !first.empty())
+    pool.first_by_nationality[people] = std::move(first);
+  if (auto last = stringList(own, "last_names"); !last.empty())
+    pool.last_by_nationality[people] = std::move(last);
 }
 
 /** Names of the languages the world's countries speak, for their peoples
@@ -428,15 +554,6 @@ void fillByNationality(
 void fillFromLanguages(NamePool& pool, const World::Document& world)
 {
   using json = nlohmann::json;
-  const auto words = [](const json& entity, const char* key)
-  {
-    std::vector<std::string> names;
-    if (const auto list = entity.find(key);
-        list != entity.end() && list->is_array())
-      for (const json& name : *list)
-        if (name.is_string()) names.push_back(name.get<std::string>());
-    return names;
-  };
   for (const json& country : world.section(World::Kind::Country))
   {
     const auto people = nationalityFromName(World::demonym(country));
@@ -446,27 +563,25 @@ void fillFromLanguages(NamePool& pool, const World::Document& world)
       continue;
     if (spoken->is_string())
     {
-      const auto builtin = nationalityFromName(spoken->get<std::string>());
-      if (!builtin) continue;
-      if (const auto first = pool.first_by_nationality.find(*builtin);
-          first != pool.first_by_nationality.end())
-        pool.first_by_nationality[*people] = first->second;
-      if (const auto last = pool.last_by_nationality.find(*builtin);
-          last != pool.last_by_nationality.end())
-        pool.last_by_nationality[*people] = last->second;
+      if (const auto builtin = nationalityFromName(spoken->get<std::string>()))
+        shareBuiltinPool(pool, *people, *builtin);
     }
     else if (const json* own = spoken->is_number_integer()
                                    ? world.find(World::Kind::Language,
                                                 spoken->get<std::int64_t>())
                                    : nullptr)
     {
-      if (auto first = words(*own, "first_names"); !first.empty())
-        pool.first_by_nationality[*people] = std::move(first);
-      if (auto last = words(*own, "last_names"); !last.empty())
-        pool.last_by_nationality[*people] = std::move(last);
+      takeOwnPool(pool, *people, *own);
     }
   }
 }
+
+/** A name pool that cannot be used. */
+class NamePoolError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
 
 NamePool loadPool(const nlohmann::json& first, const nlohmann::json& last)
 {
@@ -474,7 +589,7 @@ NamePool loadPool(const nlohmann::json& first, const nlohmann::json& last)
   loaded.first_names = first.at("names").get<std::vector<std::string>>();
   loaded.last_names = last.at("names").get<std::vector<std::string>>();
   if (loaded.first_names.empty() || loaded.last_names.empty())
-    throw std::runtime_error("Name files must not be empty");
+    throw NamePoolError("Name files must not be empty");
   fillByNationality(first, loaded.first_by_nationality);
   fillByNationality(last, loaded.last_by_nationality);
   if (first.contains("excluded_name_hashes"))
@@ -484,6 +599,42 @@ NamePool loadPool(const nlohmann::json& first, const nlohmann::json& last)
           std::stoull(hash.get<std::string>(), nullptr, 16));
   }
   return loaded;
+}
+
+/** Bytes of the UTF-8 sequence led by a byte outside ASCII. */
+std::size_t sequenceLength(unsigned char lead)
+{
+  if (lead >= 0xF0) return 4;
+  if (lead >= 0xE0) return 3;
+  return 2;
+}
+
+/** ASCII spelling of a Latin letter; null or empty when it is kept. */
+const char* latinFold(char32_t code)
+{
+  // Lower-case ASCII spelling of U+00C0..U+017F.
+  static constexpr std::array<const char*, 192> LATIN_FOLD = {
+      "a", "a", "a", "a",  "a",  "a",  "ae", "c", "e",  "e",  "e",  "e",  "i",
+      "i", "i", "i", "d",  "n",  "o",  "o",  "o", "o",  "o",  "",   "o",  "u",
+      "u", "u", "u", "y",  "th", "ss", "a",  "a", "a",  "a",  "a",  "a",  "ae",
+      "c", "e", "e", "e",  "e",  "i",  "i",  "i", "i",  "d",  "n",  "o",  "o",
+      "o", "o", "o", "",   "o",  "u",  "u",  "u", "u",  "y",  "th", "y",  "a",
+      "a", "a", "a", "a",  "a",  "c",  "c",  "c", "c",  "c",  "c",  "c",  "c",
+      "d", "d", "d", "d",  "e",  "e",  "e",  "e", "e",  "e",  "e",  "e",  "e",
+      "e", "g", "g", "g",  "g",  "g",  "g",  "g", "g",  "h",  "h",  "h",  "h",
+      "i", "i", "i", "i",  "i",  "i",  "i",  "i", "i",  "i",  "ij", "ij", "j",
+      "j", "k", "k", "k",  "l",  "l",  "l",  "l", "l",  "l",  "l",  "l",  "l",
+      "l", "n", "n", "n",  "n",  "n",  "n",  "n", "ng", "ng", "o",  "o",  "o",
+      "o", "o", "o", "oe", "oe", "r",  "r",  "r", "r",  "r",  "r",  "s",  "s",
+      "s", "s", "s", "s",  "s",  "s",  "t",  "t", "t",  "t",  "t",  "t",  "u",
+      "u", "u", "u", "u",  "u",  "u",  "u",  "u", "u",  "u",  "u",  "w",  "w",
+      "y", "y", "y", "z",  "z",  "z",  "z",  "z", "z",  "s",
+  };
+  if (code >= 0xC0 && code < 0xC0 + LATIN_FOLD.size())
+    return LATIN_FOLD[code - 0xC0];
+  if (code == 0x218 || code == 0x219) return "s";
+  if (code == 0x21A || code == 0x21B) return "t";
+  return nullptr;
 }
 }  // namespace
 
@@ -510,24 +661,6 @@ const NamePool& NamePool::instance()
 
 std::string NamePool::normalizeName(std::string_view name)
 {
-  // Lower-case ASCII spelling of U+00C0..U+017F.
-  static constexpr std::array<const char*, 192> LATIN_FOLD = {
-      "a", "a", "a", "a",  "a",  "a",  "ae", "c", "e",  "e",  "e",  "e",  "i",
-      "i", "i", "i", "d",  "n",  "o",  "o",  "o", "o",  "o",  "",   "o",  "u",
-      "u", "u", "u", "y",  "th", "ss", "a",  "a", "a",  "a",  "a",  "a",  "ae",
-      "c", "e", "e", "e",  "e",  "i",  "i",  "i", "i",  "d",  "n",  "o",  "o",
-      "o", "o", "o", "",   "o",  "u",  "u",  "u", "u",  "y",  "th", "y",  "a",
-      "a", "a", "a", "a",  "a",  "c",  "c",  "c", "c",  "c",  "c",  "c",  "c",
-      "d", "d", "d", "d",  "e",  "e",  "e",  "e", "e",  "e",  "e",  "e",  "e",
-      "e", "g", "g", "g",  "g",  "g",  "g",  "g", "g",  "h",  "h",  "h",  "h",
-      "i", "i", "i", "i",  "i",  "i",  "i",  "i", "i",  "i",  "ij", "ij", "j",
-      "j", "k", "k", "k",  "l",  "l",  "l",  "l", "l",  "l",  "l",  "l",  "l",
-      "l", "n", "n", "n",  "n",  "n",  "n",  "n", "ng", "ng", "o",  "o",  "o",
-      "o", "o", "o", "oe", "oe", "r",  "r",  "r", "r",  "r",  "r",  "s",  "s",
-      "s", "s", "s", "s",  "s",  "s",  "t",  "t", "t",  "t",  "t",  "t",  "u",
-      "u", "u", "u", "u",  "u",  "u",  "u",  "u", "u",  "u",  "u",  "w",  "w",
-      "y", "y", "y", "z",  "z",  "z",  "z",  "z", "z",  "s",
-  };
   std::string out;
   out.reserve(name.size());
   bool pending_space = false;
@@ -546,7 +679,7 @@ std::string NamePool::normalizeName(std::string_view name)
         pending_space = true;
       else
       {
-        const char lower = static_cast<char>(std::tolower(byte));
+        const auto lower = static_cast<char>(std::tolower(byte));
         append(std::string_view(&lower, 1));
       }
       ++i;
@@ -554,29 +687,21 @@ std::string NamePool::normalizeName(std::string_view name)
     }
     // Two-byte sequences cover the Latin supplements; anything else is
     // kept as it is.
-    std::size_t length = 2;
-    if (byte >= 0xF0)
-      length = 4;
-    else if (byte >= 0xE0)
-      length = 3;
-    if ((byte & 0xE0) == 0xC0 && i + 1 < name.size())
+    const std::size_t length = sequenceLength(byte);
+    const auto lead = static_cast<std::byte>(name[i]);
+    if ((lead & std::byte{0xE0}) == std::byte{0xC0} && i + 1 < name.size())
     {
+      const auto trail = static_cast<std::byte>(name[i + 1]);
       const char32_t code =
-          (static_cast<char32_t>(byte & 0x1F) << 6) |
-          static_cast<char32_t>(static_cast<unsigned char>(name[i + 1]) & 0x3F);
+          (std::to_integer<char32_t>(lead & std::byte{0x1F}) << 6) |
+          std::to_integer<char32_t>(trail & std::byte{0x3F});
       if (code == 0xA0)
       {
         pending_space = true;
         i += 2;
         continue;
       }
-      const char* folded = nullptr;
-      if (code >= 0xC0 && code < 0xC0 + LATIN_FOLD.size())
-        folded = LATIN_FOLD[code - 0xC0];
-      else if (code == 0x218 || code == 0x219)
-        folded = "s";
-      else if (code == 0x21A || code == 0x21B)
-        folded = "t";
+      const char* folded = latinFold(code);
       if (folded && *folded)
       {
         append(folded);
@@ -787,52 +912,12 @@ void generateClubProfiles(
     // and with it revenue, follows the first-team level of the slot.
     const std::vector<float> offsets =
         levelOffsets(league.shape, team_ids.size());
-    const auto slotValue = [&](std::size_t slot)
-    { return centre + Generation::REPUTATION_PER_LEVEL * offsets[slot]; };
-    const auto stated = [&](TeamID team_id) -> std::uint8_t
-    {
-      if (stature == nullptr) return 0;
-      const auto found = stature->find(team_id);
-      return found != stature->end() ? found->second : 0;
-    };
+    const auto stated = [stature](TeamID team_id)
+    { return statedStature(stature, team_id); };
     if (stature == nullptr)
-    {
       rng.shuffle(std::span<TeamID>(team_ids));
-    }
     else
-    {
-      // Clubs with a stated stature, strongest first, take the free slot
-      // nearest to it; the others fill the remaining slots in club-id
-      // order. The seed never decides the pecking order.
-      std::vector<TeamID> by_stature;
-      std::vector<TeamID> open;
-      for (const TeamID team_id : team_ids)
-        (stated(team_id) > 0 ? by_stature : open).push_back(team_id);
-      std::ranges::stable_sort(by_stature, std::greater{}, stated);
-      std::vector<TeamID> ranked(team_ids.size(), FREE_AGENTS_TEAM_ID);
-      std::vector<bool> taken(team_ids.size(), false);
-      for (const TeamID team_id : by_stature)
-      {
-        std::size_t best = 0;
-        float best_gap = std::numeric_limits<float>::max();
-        for (std::size_t slot = 0; slot < ranked.size(); ++slot)
-        {
-          const float gap =
-              std::abs(slotValue(slot) - static_cast<float>(stated(team_id)));
-          if (!taken[slot] && gap < best_gap)
-          {
-            best = slot;
-            best_gap = gap;
-          }
-        }
-        taken[best] = true;
-        ranked[best] = team_id;
-      }
-      auto next_open = open.begin();
-      for (std::size_t slot = 0; slot < ranked.size(); ++slot)
-        if (!taken[slot]) ranked[slot] = *next_open++;
-      team_ids = std::move(ranked);
-    }
+      team_ids = rankByStature(team_ids, stature, centre, offsets);
 
     std::vector<std::uint8_t> reputations;
     reputations.reserve(team_ids.size());
@@ -845,7 +930,7 @@ void generateClubProfiles(
           given > 0
               ? given
               : clampRating(
-                    slotValue(i) +
+                    slotReputation(centre, offsets, i) +
                         rng.normal(0.0f, Generation::CLUB_REPUTATION_NOISE),
                     15.0f);
       profile.training_facilities = clampRating(
@@ -861,29 +946,8 @@ void generateClubProfiles(
     const LeagueEconomy economy = makeLeagueEconomy(league_id, reputations);
     for (const TeamID team_id : team_ids)
     {
-      Team& team = teams.at(team_id);
-      ClubProfile profile = team.getProfile();
-      const double demand =
-          std::min(1.0, ClubEconomy::baseDemand(economy, profile.reputation));
-      const double capacity =
-          static_cast<double>(league.average_attendance) *
-          std::exp(0.045 * (static_cast<double>(profile.reputation) -
-                            static_cast<double>(economy.mean_reputation))) /
-          demand * static_cast<double>(rng.uniform(0.9f, 1.15f));
-      profile.stadium_capacity = static_cast<std::uint32_t>(
-          std::lround(std::clamp(capacity, 2'500.0, 99'000.0) / 100.0) * 100);
-      profile.ticket_price = static_cast<std::uint32_t>(
-          std::lround(ClubEconomy::fairTicketPrice(economy, profile)));
-      team.setProfile(profile);
-      if (!assign_opening_balance) continue;
-
-      const double income =
-          ClubEconomy::expectedIncome(economy, profile.reputation);
-      const double opening = income * static_cast<double>(rng.uniform(
-                                          Generation::OPENING_BALANCE_MIN,
-                                          Generation::OPENING_BALANCE_MAX));
-      team.getFinances() = Finances(
-          static_cast<std::int64_t>(std::llround(opening / 1000.0)) * 1000);
+      buildGrounds(teams.at(team_id), economy, league, rng,
+                   assign_opening_balance);
     }
   }
 }

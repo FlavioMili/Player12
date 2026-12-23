@@ -342,9 +342,9 @@ Continent homeContinent(Language nationality)
   {
     const World::Region* own = World::geography().region(people->region);
     const WorldRegion region = own ? own->flavour : WorldRegion::Europe;
-    return region == WorldRegion::NorthAmerica   ? Continent::NorthAmerica
-           : region == WorldRegion::SouthAmerica ? Continent::SouthAmerica
-                                                 : Continent::Europe;
+    if (region == WorldRegion::NorthAmerica) return Continent::NorthAmerica;
+    if (region == WorldRegion::SouthAmerica) return Continent::SouthAmerica;
+    return Continent::Europe;
   }
   switch (nationality)
   {
@@ -512,8 +512,9 @@ ScoutExpertise ScoutExpertiseModel::generate(
   // Up to two spells abroad, where he speaks the language or close to home.
   const int spells = rng.uniformInt(0, 2);
   const Continent continent = homeContinent(nationality);
-  for (int spell = 0; spell < spells && !abroad.empty(); ++spell)
+  for (int spell = 0; spell < spells; ++spell)
   {
+    if (abroad.empty()) break;
     std::vector<float> weights;
     weights.reserve(abroad.size());
     for (const LeagueID country : abroad)

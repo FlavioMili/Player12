@@ -249,6 +249,58 @@ float statValue(const Player& player, std::string_view name)
   const auto found = stats.find(std::string(name));
   return found == stats.end() ? 0.0f : found->second;
 }
+
+/** The goalkeeper's token on the shape editor; clicking selects it. */
+void keeperToken(ImDrawList* drawList, ImVec2 keeper, const std::string& name,
+                 int keeper_slot, int& selected_slot)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const float scale = Theme::scale();
+  const float radius = TOKEN_RADIUS * scale;
+  ImGui::SetCursorScreenPos(ImVec2(keeper.x - radius, keeper.y - radius));
+  if (ImGui::InvisibleButton("##keeper", ImVec2(radius * 2.0f, radius * 2.0f)))
+    selected_slot = keeper_slot;
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+    ImGui::SetTooltip("%s", name.c_str());
+  drawList->AddCircleFilled(keeper, radius, Theme::toU32(palette.raised));
+  drawList->AddCircle(keeper, radius,
+                      selected_slot == keeper_slot
+                          ? Theme::toU32(palette.warning)
+                          : IM_COL32(255, 255, 255, 220),
+                      0, (selected_slot == keeper_slot ? 2.5f : 1.2f) * scale);
+}
+
+/** One role line of the eleven; clicking it selects the slot. */
+void slotListRow(const std::string& label, int slot, int& selected_slot,
+                 TacticalRole role, const char* duty, float width)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::PushID(slot + 1);
+  if (ImGui::Selectable(label.c_str(), selected_slot == slot, 0,
+                        ImVec2(width, 0.0f)))
+    selected_slot = slot;
+  // Role and duty right-aligned on the row when they fit, else on hover.
+  const std::string detail =
+      duty ? std::format("{} · {}", LOC(Tactics::roleKey(role)), duty)
+           : std::string(LOC(Tactics::roleKey(role)));
+  const float detailWidth = ImGui::CalcTextSize(detail.c_str()).x;
+  const float labelWidth = ImGui::CalcTextSize(label.c_str()).x;
+  const ImVec2 rowMin = ImGui::GetItemRectMin();
+  const ImVec2 rowMax = ImGui::GetItemRectMax();
+  if (labelWidth + detailWidth + 3.0f * ImGui::GetStyle().ItemSpacing.x < width)
+  {
+    ImGui::GetWindowDrawList()->AddText(
+        ImVec2(rowMax.x - detailWidth,
+               rowMin.y +
+                   (rowMax.y - rowMin.y - ImGui::GetTextLineHeight()) * 0.5f),
+        Theme::toU32(palette.muted), detail.c_str());
+  }
+  else if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", detail.c_str());
+  }
+  ImGui::PopID();
+}
 }  // namespace
 
 StrategyScene::StrategyScene(GUIView* parent) : ManagementScene(parent) {}
@@ -520,17 +572,8 @@ void StrategyScene::renderShapeEditor(const Lineup& lineup, float width)
   if (lineup.getGoalkeeper())
   {
     const ImVec2 keeper = toScreen({LINEUP_GOALKEEPER_X, 0.5f});
-    ImGui::SetCursorScreenPos(ImVec2(keeper.x - radius, keeper.y - radius));
-    if (ImGui::InvisibleButton("##keeper",
-                               ImVec2(radius * 2.0f, radius * 2.0f)))
-      selected_slot = KEEPER_SLOT;
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
-      ImGui::SetTooltip("%s", lineup.getGoalkeeper()->getName().c_str());
-    drawList->AddCircleFilled(keeper, radius, Theme::toU32(palette.raised));
-    drawList->AddCircle(
-        keeper, radius,
-        selected_slot == KEEPER_SLOT ? selection : IM_COL32(255, 255, 255, 220),
-        0, (selected_slot == KEEPER_SLOT ? 2.5f : 1.2f) * scale);
+    keeperToken(drawList, keeper, lineup.getGoalkeeper()->getName(),
+                KEEPER_SLOT, selected_slot);
   }
   ImGui::SetCursorScreenPos(min);
   ImGui::Dummy(size);
@@ -670,43 +713,17 @@ void StrategyScene::renderSlotDetails(const Lineup& lineup)
 
 void StrategyScene::renderSlotList(const Lineup& lineup)
 {
-  const Theme::Palette& palette = Theme::palette();
   UI::sectionLabel(LOC("TACTIC_XI_ROLES"));
   const Strategy* strategy = clubStrategy();
   const float width = ImGui::CalcItemWidth();
   const auto row = [&](int slot, const Player& player, const char* position,
                        TacticalRole role, const char* duty)
   {
-    ImGui::PushID(slot + 1);
     const std::string label =
         slot == KEEPER_SLOT
             ? std::format("{}  {}", position, player.getName())
             : std::format("{}. {}  {}", slot + 1, position, player.getName());
-    if (ImGui::Selectable(label.c_str(), selected_slot == slot, 0,
-                          ImVec2(width, 0.0f)))
-      selected_slot = slot;
-    // Role and duty right-aligned on the row when they fit, else on hover.
-    const std::string detail =
-        duty ? std::format("{} · {}", LOC(Tactics::roleKey(role)), duty)
-             : std::string(LOC(Tactics::roleKey(role)));
-    const float detailWidth = ImGui::CalcTextSize(detail.c_str()).x;
-    const float labelWidth = ImGui::CalcTextSize(label.c_str()).x;
-    const ImVec2 rowMin = ImGui::GetItemRectMin();
-    const ImVec2 rowMax = ImGui::GetItemRectMax();
-    if (labelWidth + detailWidth + 3.0f * ImGui::GetStyle().ItemSpacing.x <
-        width)
-    {
-      ImGui::GetWindowDrawList()->AddText(
-          ImVec2(rowMax.x - detailWidth,
-                 rowMin.y +
-                     (rowMax.y - rowMin.y - ImGui::GetTextLineHeight()) * 0.5f),
-          Theme::toU32(palette.muted), detail.c_str());
-    }
-    else if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%s", detail.c_str());
-    }
-    ImGui::PopID();
+    slotListRow(label, slot, selected_slot, role, duty, width);
   };
   if (const Player* goalkeeper = lineup.getGoalkeeper(); goalkeeper && strategy)
     row(KEEPER_SLOT, *goalkeeper, RoleUtils::shortName(PlayerRole::GK),

@@ -24,9 +24,55 @@ std::string playerName(const MatchCommentaryNames& names, PlayerID id)
 
 std::string teamName(const MatchCommentaryNames& names, bool home)
 {
-  const std::string& name = home ? names.homeTeam : names.awayTeam;
-  if (!name.empty()) return name;
+  if (const std::string& name = home ? names.homeTeam : names.awayTeam;
+      !name.empty())
+    return name;
   return LOC(home ? "MATCH_TEAM_HOME" : "MATCH_TEAM_AWAY");
+}
+
+const char* saveKey(MatchEventDetail detail)
+{
+  if (detail == MatchEventDetail::PARRIED) return "MATCH_COMMENT_SAVE_PARRY";
+  if (detail == MatchEventDetail::TIPPED_BEHIND)
+    return "MATCH_COMMENT_SAVE_TIP";
+  return "MATCH_COMMENT_SAVE";
+}
+
+const char* halfTimeKey(const MatchEvent& event)
+{
+  if (event.period == 2) return "MATCH_COMMENT_END_OF_NORMAL_TIME";
+  if (event.period >= 3) return "MATCH_COMMENT_EXTRA_TIME_HALF_TIME";
+  return "MATCH_COMMENT_HALF_TIME";
+}
+
+const char* secondHalfKey(const MatchEvent& event)
+{
+  if (event.period == 3) return "MATCH_COMMENT_EXTRA_TIME";
+  if (event.period >= 4) return "MATCH_COMMENT_EXTRA_TIME_SECOND_HALF";
+  return "MATCH_COMMENT_SECOND_HALF";
+}
+
+const char* shootoutKey(MatchEventDetail detail)
+{
+  if (detail == MatchEventDetail::SCORED)
+    return "MATCH_COMMENT_SHOOTOUT_SCORED";
+  if (detail == MatchEventDetail::SAVED) return "MATCH_COMMENT_SHOOTOUT_SAVED";
+  if (detail == MatchEventDetail::MISSED)
+    return "MATCH_COMMENT_SHOOTOUT_MISSED";
+  return "MATCH_COMMENT_SHOOTOUT";
+}
+
+/** A sentence's placeholders and what each stands for. */
+using Fields = std::array<std::pair<std::string_view, std::string>, 10>;
+
+/** The field whose placeholder starts `text`, or null. */
+const Fields::value_type* fieldAt(const Fields& fields, std::string_view text)
+{
+  for (const auto& field : fields)
+  {
+    if (text.substr(0, field.first.size()) == field.first) return &field;
+  }
+  return nullptr;
 }
 }  // namespace
 
@@ -45,11 +91,7 @@ const char* MatchCommentary::key(const MatchEvent& event)
       return event.detail == MatchEventDetail::HEADER ? "MATCH_COMMENT_HEADER"
                                                       : "MATCH_COMMENT_SHOT";
     case SAVE:
-      if (event.detail == MatchEventDetail::PARRIED)
-        return "MATCH_COMMENT_SAVE_PARRY";
-      if (event.detail == MatchEventDetail::TIPPED_BEHIND)
-        return "MATCH_COMMENT_SAVE_TIP";
-      return "MATCH_COMMENT_SAVE";
+      return saveKey(event.detail);
     case SHOT_BLOCKED:
       return event.detail == MatchEventDetail::WALL ? "MATCH_COMMENT_WALL"
                                                     : "MATCH_COMMENT_BLOCK";
@@ -92,25 +134,15 @@ const char* MatchCommentary::key(const MatchEvent& event)
     case ADDED_TIME:
       return "MATCH_COMMENT_ADDED_TIME";
     case HALF_TIME:
-      if (event.period == 2) return "MATCH_COMMENT_END_OF_NORMAL_TIME";
-      if (event.period >= 3) return "MATCH_COMMENT_EXTRA_TIME_HALF_TIME";
-      return "MATCH_COMMENT_HALF_TIME";
+      return halfTimeKey(event);
     case SECOND_HALF:
-      if (event.period == 3) return "MATCH_COMMENT_EXTRA_TIME";
-      if (event.period >= 4) return "MATCH_COMMENT_EXTRA_TIME_SECOND_HALF";
-      return "MATCH_COMMENT_SECOND_HALF";
+      return secondHalfKey(event);
     case FULL_TIME:
       return event.homeShootout + event.awayShootout > 0
                  ? "MATCH_COMMENT_FULL_TIME_PENALTIES"
                  : "MATCH_COMMENT_FULL_TIME";
     case PENALTY_SHOOTOUT:
-      if (event.detail == MatchEventDetail::SCORED)
-        return "MATCH_COMMENT_SHOOTOUT_SCORED";
-      if (event.detail == MatchEventDetail::SAVED)
-        return "MATCH_COMMENT_SHOOTOUT_SAVED";
-      if (event.detail == MatchEventDetail::MISSED)
-        return "MATCH_COMMENT_SHOOTOUT_MISSED";
-      return "MATCH_COMMENT_SHOOTOUT";
+      return shootoutKey(event.detail);
     case INFO:
       return event.detail == MatchEventDetail::ABANDONED
                  ? "MATCH_COMMENT_ABANDONED"
@@ -129,7 +161,7 @@ std::string MatchCommentary::fill(std::string_view pattern,
                                   const MatchEvent& event,
                                   const MatchCommentaryNames& names)
 {
-  const std::array<std::pair<std::string_view, std::string>, 10> fields{{
+  const Fields fields{{
       {"{player}", playerName(names, event.primaryPlayerId)},
       {"{other}", playerName(names, event.secondaryPlayerId)},
       {"{team}", teamName(names, event.isHomeTeam)},
@@ -145,19 +177,16 @@ std::string MatchCommentary::fill(std::string_view pattern,
   line.reserve(pattern.size() + 32);
   for (std::size_t index = 0; index < pattern.size();)
   {
-    bool replaced = false;
-    if (pattern[index] == '{')
+    const Fields::value_type* field =
+        pattern[index] == '{' ? fieldAt(fields, pattern.substr(index))
+                              : nullptr;
+    if (field == nullptr)
     {
-      for (const auto& [placeholder, value] : fields)
-      {
-        if (pattern.substr(index, placeholder.size()) != placeholder) continue;
-        line += value;
-        index += placeholder.size();
-        replaced = true;
-        break;
-      }
+      line += pattern[index++];
+      continue;
     }
-    if (!replaced) line += pattern[index++];
+    line += field->second;
+    index += field->first.size();
   }
   return line;
 }

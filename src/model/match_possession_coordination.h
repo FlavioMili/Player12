@@ -24,7 +24,7 @@ inline bool offsideCollector(bool legacyOffside, bool intended,
                              const std::vector<PlayerID>& others, PlayerID id)
 {
   return intended ? legacyOffside
-                  : std::find(others.begin(), others.end(), id) != others.end();
+                  : std::ranges::find(others, id) != others.end();
 }
 // At most this much arrival time can be traded for a better collection.
 inline constexpr float COLLECTION_ADVANTAGE_SECONDS = 0.10F;
@@ -66,7 +66,8 @@ inline float cost(const Candidate& candidate)
 }
 inline bool better(const Candidate& a, const Candidate& b)
 {
-  const float ac = cost(a), bc = cost(b);
+  const float ac = cost(a);
+  const float bc = cost(b);
   if (ac != bc)
   {
     return ac < bc;

@@ -219,19 +219,27 @@ static_assert(everyScreenHasOneHub(),
  * keyboard: set by a sidebar click or a hub's F-key, cleared by a click
  * anywhere else. Kept across screens (each screen is a new scene).
  */
-bool sidebarHasKeyboard = false;
+bool& sidebarHasKeyboard()
+{
+  static bool value = false;
+  return value;
+}
 
 /**
  * The manager coaches a national team: the call-up screen is open (with or
  * without a club). Refreshed by every frame of the shell.
  */
-bool nationalCoach = false;
+bool& nationalCoach()
+{
+  static bool value = false;
+  return value;
+}
 
 /** Out of work only the manager's own screens and the world stay open. */
 bool sectionOpen(NavSection section, bool unemployed)
 {
   using enum NavSection;
-  if (section == CALL_UPS) return nationalCoach;
+  if (section == CALL_UPS) return nationalCoach();
   if (!unemployed) return section != NONE;
   return section == HOME || section == INBOX || section == STANDINGS ||
          section == MANAGER || section == INTERNATIONAL || section == AWARDS ||
@@ -346,6 +354,28 @@ float countPillWidth(size_t count)
   return width;
 }
 
+/** One hub tab's hit area and hover fill; returns whether it is hovered. */
+bool hubTabButton(GUIView* view, NavSection section, bool selected,
+                  const ImVec2& min, const ImVec2& size)
+{
+  const ImVec2 max(min.x + size.x, min.y + size.y);
+  ImGui::SetCursorScreenPos(min);
+  if (selected)
+  {
+    ImGui::Dummy(size);
+    return false;
+  }
+  ImGui::PushID(static_cast<int>(std::to_underlying(section)));
+  if (ImGui::InvisibleButton("##tab", size)) Navigation::open(view, section);
+  const bool hovered = ImGui::IsItemHovered();
+  ImGui::PopID();
+  if (hovered)
+    ImGui::GetWindowDrawList()->AddRectFilled(
+        min, ImVec2(max.x, max.y - 1.0f), Theme::toU32(Theme::palette().raised),
+        4.0f * Theme::scale(), ImDrawFlags_RoundCornersTop);
+  return hovered;
+}
+
 /**
  * Tabs of the current screen's hub above the page, shown only while the
  * sidebar is collapsed to icons (the full sidebar lists the hub's screens
@@ -398,25 +428,9 @@ void renderHubTabs(GUIView* view, NavSection current)
     const float width = total > available ? shared : widths[index];
     const ImVec2 min(x, origin.y);
     const ImVec2 max(x + width, origin.y + height);
-    ImGui::SetCursorScreenPos(min);
     const bool selected = section == current;
-    bool hovered = false;
-    if (selected)
-    {
-      ImGui::Dummy(ImVec2(width, height));
-    }
-    else
-    {
-      ImGui::PushID(static_cast<int>(std::to_underlying(section)));
-      if (ImGui::InvisibleButton("##tab", ImVec2(width, height)))
-        Navigation::open(view, section);
-      hovered = ImGui::IsItemHovered();
-      ImGui::PopID();
-    }
-    if (hovered)
-      drawList->AddRectFilled(min, ImVec2(max.x, max.y - 1.0f),
-                              Theme::toU32(palette.raised), 4.0f * scale,
-                              ImDrawFlags_RoundCornersTop);
+    const bool hovered =
+        hubTabButton(view, section, selected, min, ImVec2(width, height));
     if (selected)
       drawList->AddRectFilled(
           ImVec2(min.x + 2.0f * scale, max.y - 3.0f * scale),
@@ -835,7 +849,7 @@ auto opensIn(const GUIView* view)
  * Continue is under way: a screen opened while the hub is closing the ones
  * above it would hold the simulation back.
  */
-bool onCareerScreen(GUIView* view)
+bool onCareerScreen(const GUIView* view)
 {
   if (const MainGameScene* hub = careerHub(view);
       hub != nullptr && hub->isContinuing())
@@ -1073,7 +1087,7 @@ void ManagementScene::render()
   ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
   MainGameScene* hub = careerHub(guiView);
   const bool advancing = hub != nullptr && hub->isAdvancing();
-  if (!advancing) nationalCoach = guiView->getController().hasNationalJob();
+  if (!advancing) nationalCoach() = guiView->getController().hasNationalJob();
   // While advancing, the frozen frame drawn by GUIView shows through.
   ImGui::Begin("##management_shell", nullptr,
                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
@@ -1145,6 +1159,234 @@ void ManagementScene::render()
   ImGui::End();
 }
 
+namespace
+{
+/** The managed club's badge, name and league atop the sidebar. */
+void renderClubBlock(const GameController& controller, bool collapsed)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (const auto managed = controller.getManagedTeam())
+  {
+    const Team& club = managed->get();
+    const float badgeSize = CLUB_BADGE_SIZE * Theme::scale();
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const ImVec2 badgeMin(
+        collapsed
+            ? start.x + (ImGui::GetContentRegionAvail().x - badgeSize) * 0.5f
+            : start.x + Theme::Space::XS * Theme::scale(),
+        start.y);
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    if (const ClubIdentity* identity = controller.getClubIdentity(club.getId()))
+    {
+      // Kit-coloured shield with the club's short code.
+      UI::drawClubBadge(drawList,
+                        ImVec2(badgeMin.x + badgeSize * 0.08f, badgeMin.y),
+                        badgeSize, identity->short_name.c_str(),
+                        identity->primary_colour, identity->secondary_colour);
+    }
+    else
+    {
+      drawList->AddRectFilled(
+          badgeMin, ImVec2(badgeMin.x + badgeSize, badgeMin.y + badgeSize),
+          Theme::toU32(palette.accent), 8.0f * Theme::scale());
+      const std::string initials = clubInitials(club.getName());
+      Theme::ScopedText heading(Theme::Text::TITLE);
+      const ImVec2 initialsSize = ImGui::CalcTextSize(initials.c_str());
+      drawList->AddText(
+          ImVec2(badgeMin.x + (badgeSize - initialsSize.x) * 0.5f,
+                 badgeMin.y + (badgeSize - initialsSize.y) * 0.5f),
+          Theme::toU32(palette.on_accent), initials.c_str());
+    }
+    const float textX =
+        badgeMin.x + badgeSize + Theme::Space::S * Theme::scale();
+    const float textWidth = collapsed
+                                ? 0.0f
+                                : start.x + ImGui::GetContentRegionAvail().x -
+                                      textX - 2.0f * Theme::scale();
+    bool cut = false;
+    if (textWidth > 0.0f)
+    {
+      cut |= UI::drawTextFitted(
+          drawList, ImVec2(textX, start.y + 1.0f * Theme::scale()),
+          Theme::toU32(palette.text), club.getName(), textWidth);
+      if (const auto league = controller.getLeagueById(club.getLeagueId()))
+      {
+        ImGui::PushFont(nullptr, Theme::textSize(Theme::Text::SMALL));
+        cut |= UI::drawTextFitted(
+            drawList,
+            ImVec2(textX, start.y + badgeSize - ImGui::GetTextLineHeight()),
+            Theme::toU32(palette.muted),
+            Competitions::leagueName(league->get()), textWidth);
+        ImGui::PopFont();
+      }
+    }
+    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, badgeSize));
+    if ((cut || collapsed) && ImGui::IsItemHovered())
+      ImGui::SetTooltip("%s", club.getName().c_str());
+    ImGui::Dummy(ImVec2(0.0f, Theme::Space::M * Theme::scale() -
+                                  ImGui::GetStyle().ItemSpacing.y));
+  }
+}
+
+/** The shell's Back and Forward buttons. */
+void renderHistoryButtons(GUIView* view, const std::string& backLabel,
+                          bool canGoBack, bool canGoForward, float forwardWidth,
+                          float height, float centeredY)
+{
+  const ImGuiHoveredFlags hint =
+      ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayNormal;
+  ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
+  ImGui::BeginDisabled(!canGoBack);
+  const bool backPressed = UI::secondaryButton(backLabel.c_str());
+  ImGui::EndDisabled();
+  if (ImGui::IsItemHovered(hint)) ImGui::SetTooltip("%s", LOC("NAV_BACK_HINT"));
+  ImGui::SameLine();
+  ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
+  ImGui::BeginDisabled(!canGoForward);
+  const bool forwardPressed = UI::secondaryButton(
+      "›###shell_forward", ImVec2(forwardWidth, UI::buttonHeight()));
+  ImGui::EndDisabled();
+  if (ImGui::IsItemHovered(hint))
+    ImGui::SetTooltip("%s", LOC("NAV_FORWARD_HINT"));
+  if (backPressed)
+    Navigation::back(view);
+  else if (forwardPressed)
+    Navigation::forward(view);
+  ImGui::SameLine();
+  ImGui::SetCursorPosY(centeredY);
+}
+
+/** Opens the editor for the page on screen, when it has one. */
+void renderEditButton(const ManagementScene& scene, GUIView* view,
+                      const std::optional<EditorContext>& pageEditor,
+                      ImDrawList* drawList)
+{
+  const bool canEdit = pageEditor ? (!pageEditor->editable_fields.empty() ||
+                                     !editorFields(pageEditor->table).empty())
+                                  : hasBuiltinEditor(scene.historyEntry());
+  const Theme::Palette& palette = Theme::palette();
+  const auto editPos = ImGui::GetCursorScreenPos();
+  ImGui::BeginDisabled(!canEdit);
+  if (UI::secondaryButton("###shell_edit",
+                          ImVec2(UI::buttonHeight(), UI::buttonHeight())))
+  {
+    if (pageEditor)
+    {
+      view->openEditor(*pageEditor);
+    }
+    else
+    {
+      view->openEditor(scene.historyEntry());
+    }
+  }
+  ImGui::EndDisabled();
+  UI::drawIcon(drawList, UI::Icon::EDIT,
+               ImVec2(editPos.x + UI::buttonHeight() * .5f,
+                      editPos.y + UI::buttonHeight() * .5f),
+               16 * Theme::scale(),
+               ImGui::GetColorU32(canEdit ? palette.text : palette.faint));
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+  {
+    constexpr float TOOLTIP_WIDTH_EM = 20.0F;
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * TOOLTIP_WIDTH_EM);
+    ImGui::TextUnformatted(LOC(canEdit ? "EDITOR_OPEN" : "EDITOR_UNAVAILABLE"));
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+  }
+}
+
+template <typename OnOpen>
+void renderSearchLauncher(ImDrawList* drawList, bool fullSearch,
+                          float searchWidth, float frameHeight,
+                          const OnOpen& onOpen)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const std::string searchLabel =
+      fullSearch
+          ? std::format("      {}###shell_search", LOC("PALETTE_LAUNCHER"))
+          : std::string("###shell_search");
+  ImGui::PushStyleColor(ImGuiCol_Button, palette.surface);
+  ImGui::PushStyleColor(ImGuiCol_Text, palette.faint);
+  ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+  const ImVec2 searchPos = ImGui::GetCursorScreenPos();
+  if (ImGui::Button(searchLabel.c_str(), ImVec2(searchWidth, 0.0f))) onOpen();
+  if (!fullSearch && ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", LOC("PALETTE_LAUNCHER"));
+  ImGui::PopStyleVar(2);
+  ImGui::PopStyleColor(2);
+  const float iconSize = 14.0f * Theme::scale();
+  UI::drawIcon(
+      drawList, UI::Icon::SEARCH,
+      ImVec2(fullSearch ? searchPos.x + style.FramePadding.x + iconSize * 0.5f
+                        : searchPos.x + searchWidth * 0.5f,
+             searchPos.y + frameHeight * 0.5f),
+      iconSize, Theme::toU32(palette.faint));
+}
+
+/** Continue and, beside it, the holiday planner. */
+void renderContinueButtons(MainGameScene& hub, const std::string& continueText,
+                           float continueWidth, float holidayWidth,
+                           float height, HolidayDialog& holidayDialog,
+                           GameController& controller, ImDrawList* drawList)
+{
+  const Theme::Palette& palette = Theme::palette();
+  ImGui::SameLine(0.0f, Theme::Space::L * Theme::scale());
+  ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
+  if (const std::string label = continueText + "###shell_continue";
+      UI::primaryButton(label.c_str(), ImVec2(continueWidth, 0.0f)))
+    hub.requestContinue();
+  if (ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", LOC("SHELL_CONTINUE_TOOLTIP"));
+  if (holidayWidth > 0.0f)
+  {
+    ImGui::SameLine();
+    ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
+    if (UI::secondaryButton("###shell_holiday",
+                            ImVec2(holidayWidth, UI::buttonHeight())))
+      holidayDialog.open(controller);
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    UI::drawIcon(drawList, UI::Icon::FIXTURES,
+                 ImVec2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f),
+                 ICON_SIZE * Theme::scale(), Theme::toU32(palette.text));
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("%s", LOC("SHELL_HOLIDAY_TOOLTIP"));
+  }
+}
+
+/**
+ * Up/Down walk the current hub's screens while the sidebar has the keyboard
+ * (claimed so keyboard navigation does not move as well). True when another
+ * screen was opened.
+ */
+bool stepThroughHub(GUIView* view, NavSection shownSection, bool unemployed)
+{
+  if (!sidebarHasKeyboard()) return false;
+  const NavHub* hub = hubOf(shownSection);
+  if (hub == nullptr) return false;
+  const ImGuiInputFlags route =
+      ImGuiInputFlags_RouteGlobal | ImGuiInputFlags_Repeat;
+  int step = 0;
+  if (ImGui::Shortcut(ImGuiKey_DownArrow, route))
+    step = 1;
+  else if (ImGui::Shortcut(ImGuiKey_UpArrow, route))
+    step = -1;
+  std::array<NavSection, MAX_HUB_SECTIONS> sections{};
+  const auto count = static_cast<int>(openSections(*hub, unemployed, sections));
+  const auto current = static_cast<int>(
+      std::ranges::find(sections.begin(), sections.begin() + count,
+                        shownSection) -
+      sections.begin());
+  const int next = current + step;
+  if (step == 0 || current >= count || next < 0 || next >= count) return false;
+  Navigation::open(view, sections[static_cast<size_t>(next)]);
+  return true;
+}
+}  // namespace
+
 void ManagementScene::renderSidebar(bool collapsed)
 {
   const float width =
@@ -1210,68 +1452,7 @@ void ManagementScene::renderSidebar(bool collapsed)
       ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar);
   ImGui::PopStyleVar();
 
-  // Club identity block.
-  if (const auto managed = controller.getManagedTeam())
-  {
-    const Team& club = managed->get();
-    const float badgeSize = CLUB_BADGE_SIZE * Theme::scale();
-    const ImVec2 start = ImGui::GetCursorScreenPos();
-    const ImVec2 badgeMin(
-        collapsed
-            ? start.x + (ImGui::GetContentRegionAvail().x - badgeSize) * 0.5f
-            : start.x + Theme::Space::XS * Theme::scale(),
-        start.y);
-    ImDrawList* drawList = ImGui::GetWindowDrawList();
-    if (const ClubIdentity* identity = controller.getClubIdentity(club.getId()))
-    {
-      // Kit-coloured shield with the club's short code.
-      UI::drawClubBadge(drawList,
-                        ImVec2(badgeMin.x + badgeSize * 0.08f, badgeMin.y),
-                        badgeSize, identity->short_name.c_str(),
-                        identity->primary_colour, identity->secondary_colour);
-    }
-    else
-    {
-      drawList->AddRectFilled(
-          badgeMin, ImVec2(badgeMin.x + badgeSize, badgeMin.y + badgeSize),
-          Theme::toU32(palette.accent), 8.0f * Theme::scale());
-      const std::string initials = clubInitials(club.getName());
-      Theme::ScopedText heading(Theme::Text::TITLE);
-      const ImVec2 initialsSize = ImGui::CalcTextSize(initials.c_str());
-      drawList->AddText(
-          ImVec2(badgeMin.x + (badgeSize - initialsSize.x) * 0.5f,
-                 badgeMin.y + (badgeSize - initialsSize.y) * 0.5f),
-          Theme::toU32(palette.on_accent), initials.c_str());
-    }
-    const float textX =
-        badgeMin.x + badgeSize + Theme::Space::S * Theme::scale();
-    const float textWidth = collapsed
-                                ? 0.0f
-                                : start.x + ImGui::GetContentRegionAvail().x -
-                                      textX - 2.0f * Theme::scale();
-    bool cut = false;
-    if (textWidth > 0.0f)
-    {
-      cut |= UI::drawTextFitted(
-          drawList, ImVec2(textX, start.y + 1.0f * Theme::scale()),
-          Theme::toU32(palette.text), club.getName(), textWidth);
-      if (const auto league = controller.getLeagueById(club.getLeagueId()))
-      {
-        ImGui::PushFont(nullptr, Theme::textSize(Theme::Text::SMALL));
-        cut |= UI::drawTextFitted(
-            drawList,
-            ImVec2(textX, start.y + badgeSize - ImGui::GetTextLineHeight()),
-            Theme::toU32(palette.muted),
-            Competitions::leagueName(league->get()), textWidth);
-        ImGui::PopFont();
-      }
-    }
-    ImGui::Dummy(ImVec2(ImGui::GetContentRegionAvail().x, badgeSize));
-    if ((cut || collapsed) && ImGui::IsItemHovered())
-      ImGui::SetTooltip("%s", club.getName().c_str());
-    ImGui::Dummy(ImVec2(0.0f, Theme::Space::M * Theme::scale() -
-                                  ImGui::GetStyle().ItemSpacing.y));
-  }
+  renderClubBlock(controller, collapsed);
 
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * Theme::scale()));
   const float subHeight = itemHeight * SUB_ITEM_RATIO;
@@ -1294,7 +1475,7 @@ void ManagementScene::renderSidebar(bool collapsed)
                 current && !expanded, hub.icon, collapsed, itemHeight, badge,
                 expanded, !flyout))
     {
-      sidebarHasKeyboard = true;
+      sidebarHasKeyboard() = true;
       Navigation::open(guiView, first);
     }
     if (flyout && ImGui::IsItemHovered())
@@ -1311,7 +1492,7 @@ void ManagementScene::renderSidebar(bool collapsed)
                      subHeight, sectionBadge(controller, section)) &&
           section != navSection())
       {
-        sidebarHasKeyboard = true;
+        sidebarHasKeyboard() = true;
         Navigation::open(guiView, section);
       }
     }
@@ -1355,7 +1536,7 @@ void ManagementScene::renderSidebar(bool collapsed)
   // A click anywhere else hands the keyboard back to the page.
   if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
       !ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows))
-    sidebarHasKeyboard = false;
+    sidebarHasKeyboard() = false;
   ImGui::EndChild();
   ImGui::PopStyleVar(2);
   ImGui::PopStyleColor();
@@ -1406,7 +1587,7 @@ void ManagementScene::renderSidebarFlyout()
                           ImVec2(width, NAV_ITEM_MIN_HEIGHT * scale)) &&
         section != navSection())
     {
-      sidebarHasKeyboard = true;
+      sidebarHasKeyboard() = true;
       chosen = true;
       Navigation::open(guiView, section);
     }
@@ -1519,92 +1700,17 @@ void ManagementScene::renderTopBar(float height)
   const bool fullSearch = searchRoom >= fullSearchWidth;
   const float searchWidth = fullSearch ? fullSearchWidth : compactSearchWidth;
 
-  {
-    const ImGuiHoveredFlags hint =
-        ImGuiHoveredFlags_AllowWhenDisabled | ImGuiHoveredFlags_DelayNormal;
-    ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
-    ImGui::BeginDisabled(!canGoBack);
-    const bool backPressed = UI::secondaryButton(backLabel.c_str());
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(hint))
-      ImGui::SetTooltip("%s", LOC("NAV_BACK_HINT"));
-    ImGui::SameLine();
-    ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
-    ImGui::BeginDisabled(!canGoForward);
-    const bool forwardPressed = UI::secondaryButton(
-        "›###shell_forward", ImVec2(forwardWidth, UI::buttonHeight()));
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(hint))
-      ImGui::SetTooltip("%s", LOC("NAV_FORWARD_HINT"));
-    if (backPressed)
-      Navigation::back(guiView);
-    else if (forwardPressed)
-      Navigation::forward(guiView);
-    ImGui::SameLine();
-    ImGui::SetCursorPosY(centeredY);
-  }
+  renderHistoryButtons(guiView, backLabel, canGoBack, canGoForward,
+                       forwardWidth, height, centeredY);
 
   const auto pageEditor = editorContext();
-  const bool canEdit = pageEditor ? (!pageEditor->editable_fields.empty() ||
-                                     !editorFields(pageEditor->table).empty())
-                                  : hasBuiltinEditor(historyEntry());
-  const auto editPos = ImGui::GetCursorScreenPos();
-  ImGui::BeginDisabled(!canEdit);
-  if (UI::secondaryButton("###shell_edit",
-                          ImVec2(UI::buttonHeight(), UI::buttonHeight())))
-  {
-    if (pageEditor)
-    {
-      guiView->openEditor(*pageEditor);
-    }
-    else
-    {
-      guiView->openEditor(historyEntry());
-    }
-  }
-  ImGui::EndDisabled();
-  UI::drawIcon(drawList, UI::Icon::EDIT,
-               ImVec2(editPos.x + UI::buttonHeight() * .5f,
-                      editPos.y + UI::buttonHeight() * .5f),
-               16 * Theme::scale(),
-               ImGui::GetColorU32(canEdit ? palette.text : palette.faint));
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-  {
-    constexpr float TOOLTIP_WIDTH_EM = 20.0F;
-    ImGui::BeginTooltip();
-    ImGui::PushTextWrapPos(ImGui::GetFontSize() * TOOLTIP_WIDTH_EM);
-    ImGui::TextUnformatted(LOC(canEdit ? "EDITOR_OPEN" : "EDITOR_UNAVAILABLE"));
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
-  }
+  renderEditButton(*this, guiView, pageEditor, drawList);
   ImGui::SameLine();
   ImGui::SetCursorPosY(centeredY);
 
   // Search launcher styled as an input field with a drawn magnifier.
-  {
-    const std::string searchLabel =
-        fullSearch
-            ? std::format("      {}###shell_search", LOC("PALETTE_LAUNCHER"))
-            : std::string("###shell_search");
-    ImGui::PushStyleColor(ImGuiCol_Button, palette.surface);
-    ImGui::PushStyleColor(ImGuiCol_Text, palette.faint);
-    ImGui::PushStyleVar(ImGuiStyleVar_ButtonTextAlign, ImVec2(0.0f, 0.5f));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
-    const ImVec2 searchPos = ImGui::GetCursorScreenPos();
-    if (ImGui::Button(searchLabel.c_str(), ImVec2(searchWidth, 0.0f)))
-      openPalette();
-    if (!fullSearch && ImGui::IsItemHovered())
-      ImGui::SetTooltip("%s", LOC("PALETTE_LAUNCHER"));
-    ImGui::PopStyleVar(2);
-    ImGui::PopStyleColor(2);
-    const float iconSize = 14.0f * Theme::scale();
-    UI::drawIcon(
-        drawList, UI::Icon::SEARCH,
-        ImVec2(fullSearch ? searchPos.x + style.FramePadding.x + iconSize * 0.5f
-                          : searchPos.x + searchWidth * 0.5f,
-               searchPos.y + frameHeight * 0.5f),
-        iconSize, Theme::toU32(palette.faint));
-  }
+  renderSearchLauncher(drawList, fullSearch, searchWidth, frameHeight,
+                       [this] { openPalette(); });
   // The right-hand cluster is right-aligned but never placed left of the
   // search field. Anchoring it here (not to the transient toast on the same
   // line) keeps the Play Match button inside the window when a toast shows.
@@ -1650,30 +1756,8 @@ void ManagementScene::renderTopBar(float height)
                      balanceText.c_str());
   if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", LOC("FINANCE_CASH"));
   if (hub != nullptr && continueWidth > 0.0f)
-  {
-    ImGui::SameLine(0.0f, gap);
-    ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
-    if (const std::string label = continueText + "###shell_continue";
-        UI::primaryButton(label.c_str(), ImVec2(continueWidth, 0.0f)))
-      hub->requestContinue();
-    if (ImGui::IsItemHovered())
-      ImGui::SetTooltip("%s", LOC("SHELL_CONTINUE_TOOLTIP"));
-    if (holidayWidth > 0.0f)
-    {
-      ImGui::SameLine();
-      ImGui::SetCursorPosY((height - UI::buttonHeight()) * 0.5f);
-      if (UI::secondaryButton("###shell_holiday",
-                              ImVec2(holidayWidth, UI::buttonHeight())))
-        holiday_dialog.open(controller);
-      const ImVec2 min = ImGui::GetItemRectMin();
-      const ImVec2 max = ImGui::GetItemRectMax();
-      UI::drawIcon(drawList, UI::Icon::FIXTURES,
-                   ImVec2((min.x + max.x) * 0.5f, (min.y + max.y) * 0.5f),
-                   ICON_SIZE * Theme::scale(), Theme::toU32(palette.text));
-      if (ImGui::IsItemHovered())
-        ImGui::SetTooltip("%s", LOC("SHELL_HOLIDAY_TOOLTIP"));
-    }
-  }
+    renderContinueButtons(*hub, continueText, continueWidth, holidayWidth,
+                          height, holiday_dialog, controller, drawList);
   ImGui::EndChild();
   const ImVec2 barMin = ImGui::GetItemRectMin();
   const ImVec2 barMax = ImGui::GetItemRectMax();
@@ -1740,37 +1824,12 @@ void ManagementScene::handleShortcuts()
     const NavSection first = firstOpenSection(hub, unemployed);
     if (first != NavSection::NONE && keys.pressed(hub.action))
     {
-      sidebarHasKeyboard = true;
+      sidebarHasKeyboard() = true;
       Navigation::open(guiView, first);
       return;
     }
   }
-  // Up/Down walk the current hub's screens while the sidebar has the
-  // keyboard (claimed so keyboard navigation does not move as well).
-  if (sidebarHasKeyboard)
-    if (const NavHub* hub = hubOf(navSection()))
-    {
-      const ImGuiInputFlags route =
-          ImGuiInputFlags_RouteGlobal | ImGuiInputFlags_Repeat;
-      int step = 0;
-      if (ImGui::Shortcut(ImGuiKey_DownArrow, route))
-        step = 1;
-      else if (ImGui::Shortcut(ImGuiKey_UpArrow, route))
-        step = -1;
-      std::array<NavSection, MAX_HUB_SECTIONS> sections{};
-      const auto count =
-          static_cast<int>(openSections(*hub, unemployed, sections));
-      const auto current = static_cast<int>(
-          std::ranges::find(sections.begin(), sections.begin() + count,
-                            navSection()) -
-          sections.begin());
-      const int next = current + step;
-      if (step != 0 && current < count && next >= 0 && next < count)
-      {
-        Navigation::open(guiView, sections[static_cast<size_t>(next)]);
-        return;
-      }
-    }
+  if (stepThroughHub(guiView, navSection(), unemployed)) return;
   // Space / Enter continue only while keyboard navigation is not driving a
   // focused widget, so they never double as widget activation.
   if (keys.pressed(Input::Ids::CAREER_HELP))

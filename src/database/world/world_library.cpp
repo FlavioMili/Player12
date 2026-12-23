@@ -10,7 +10,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <exception>
+#include <format>
 #include <system_error>
+#include <utility>
 
 #include "global/runtime_paths.h"
 
@@ -28,10 +31,12 @@ fs::path uniquePath(const std::string& stem)
   const std::string extension(FILE_EXTENSION);
   fs::path candidate = dir / pathFromUtf8(stem + extension);
   std::error_code error;
-  for (int suffix = 2; fs::exists(candidate, error); ++suffix)
+  int suffix = 2;
+  while (fs::exists(candidate, error))
   {
     candidate =
-        dir / pathFromUtf8(stem + "-" + std::to_string(suffix) + extension);
+        dir / pathFromUtf8(std::format("{}-{}{}", stem, suffix, extension));
+    ++suffix;
   }
   return candidate;
 }
@@ -43,6 +48,35 @@ bool insideLibrary(const fs::path& path)
   const fs::path file = fs::weakly_canonical(path, error);
   return !error && file.parent_path() == dir;
 }
+
+/** Appends the world file at @p file to @p entries; other files are left. */
+void addEntry(const fs::directory_entry& file, std::error_code& error,
+              std::vector<Entry>& entries)
+{
+  const fs::path path = file.path();
+  if (!file.is_regular_file(error) ||
+      pathToUtf8(path.extension()) != FILE_EXTENSION)
+  {
+    error.clear();
+    return;
+  }
+  const LoadResult loaded = readFile(path);
+  Entry entry;
+  if (loaded.document)
+  {
+    entry = summarise(*loaded.document, loaded.issues);
+  }
+  else
+  {
+    entry.errors = loaded.issues.size();
+  }
+  if (entry.manifest.name.empty())
+  {
+    entry.manifest.name = pathToUtf8(path.stem());
+  }
+  entry.path = path;
+  entries.push_back(std::move(entry));
+}
 }  // namespace
 
 fs::path directory() { return RuntimePaths::root() / "databases"; }
@@ -52,8 +86,8 @@ std::string fileStem(std::string_view name)
   std::string stem;
   for (const char c : name)
   {
-    const auto byte = static_cast<unsigned char>(c);
-    if (std::isalnum(byte) != 0 || c == '-' || c == '_' || c == '.')
+    if (const auto byte = static_cast<unsigned char>(c);
+        std::isalnum(byte) != 0 || c == '-' || c == '_' || c == '.')
     {
       stem += c;
     }
@@ -83,11 +117,13 @@ Entry summarise(const Document& document, const std::vector<Issue>& issues)
   entry.manifest = document.manifest();
   for (const Kind kind : KINDS)
   {
-    entry.counts.at(static_cast<std::size_t>(kind)) = document.count(kind);
+    entry.counts.at(static_cast<std::size_t>(std::to_underlying(kind))) =
+        document.count(kind);
   }
-  entry.errors = countOf(issues, Severity::Error);
-  entry.warnings = countOf(issues, Severity::Warning);
-  entry.blocking = countOf(playability(document), Severity::Blocking);
+  using enum Severity;
+  entry.errors = countOf(issues, Error);
+  entry.warnings = countOf(issues, Warning);
+  entry.blocking = countOf(playability(document), Blocking);
   return entry;
 }
 
@@ -99,38 +135,17 @@ std::vector<Entry> list()
   const fs::directory_iterator end;
   // Increment with an error code too: a file that vanishes mid-scan must not
   // throw. Each file is isolated, so one bad entry never hides the others.
-  for (; !error && it != end; it.increment(error))
+  while (!error && it != end)
   {
     try
     {
-      const fs::path path = it->path();
-      if (!it->is_regular_file(error) ||
-          pathToUtf8(path.extension()) != FILE_EXTENSION)
-      {
-        error.clear();
-        continue;
-      }
-      const LoadResult loaded = readFile(path);
-      Entry entry;
-      if (loaded.document)
-      {
-        entry = summarise(*loaded.document, loaded.issues);
-      }
-      else
-      {
-        entry.errors = loaded.issues.size();
-      }
-      if (entry.manifest.name.empty())
-      {
-        entry.manifest.name = pathToUtf8(path.stem());
-      }
-      entry.path = path;
-      entries.push_back(std::move(entry));
+      addEntry(*it, error, entries);
     }
     catch (...)
     {
       error.clear();
     }
+    it.increment(error);
   }
   std::ranges::sort(entries, {}, [](const Entry& entry)
                     { return normalise(entry.manifest.name); });
@@ -166,8 +181,7 @@ fs::path save(const Document& document, const fs::path& existing)
   const fs::path target = !existing.empty() && insideLibrary(existing)
                               ? existing
                               : uniquePath(fileStem(document.manifest().name));
-  std::string message;
-  if (!writeFile(document, target, &message))
+  if (std::string message; !writeFile(document, target, &message))
   {
     return {};
   }

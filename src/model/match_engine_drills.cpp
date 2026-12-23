@@ -14,7 +14,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <optional>
+#include <utility>
 #include <vector>
 
 #include "model/match_engine.h"
@@ -68,7 +70,7 @@ std::optional<MatchPlayer*> MatchEngine::placeScenario(
     MatchPlayer& matchPlayer = *found;
     matchPlayer.position = placement.position;
     matchPlayer.velocity = {.x = 0.0F, .y = 0.0F};
-    if (placement.facing)
+    if (placement.facing.has_value())
     {
       matchPlayer.facingAngle = *placement.facing;
       matchPlayer.targetAngle = *placement.facing;
@@ -127,7 +129,7 @@ std::optional<MatchPlayer*> MatchEngine::placeScenario(
   }
 
   assignScenarioOwner(*carrier);
-  return &*carrier;
+  return std::to_address(carrier);
 }
 
 bool MatchEngine::applyScenario(const MatchScenario& scenario,
@@ -142,7 +144,7 @@ bool MatchEngine::applyScenario(const MatchScenario& scenario,
   const std::optional<MatchPlayer*> placed =
       placeScenario(scenario, scenarioState, scenarioMatchTime,
                     scenarioHomeScore, scenarioAwayScore, true);
-  if (!placed || (*placed == nullptr))
+  if (!placed.has_value() || (*placed == nullptr))
   {
     return false;
   }
@@ -168,13 +170,14 @@ bool MatchEngine::startDrill(const MatchScenario& scenario)
   }
   // The ball is live at once; nobody decides until the engine steps.
   if (!placeScenario(scenario, MatchState::PLAYING, 0.0F, homeScore, awayScore,
-                     false))
+                     false)
+           .has_value())
   {
     return false;
   }
   if (scenario.carrierInHands)
   {
-    if (MatchPlayer* carrier = drillPlayer(scenario.carrierId);
+    if (const MatchPlayer* carrier = drillPlayer(scenario.carrierId);
         (carrier != nullptr) && getPossessionAttachment() == carrier->player)
     {
       takeInHandsBinturong(*carrier, ball.position, ball.z);
@@ -391,7 +394,7 @@ void MatchEngine::setDerivedStat(PlayerID playerId, DerivedStat stat,
 {
   if (MatchPlayer* player = drillPlayer(playerId))
   {
-    const auto index = static_cast<std::size_t>(stat);
+    const std::size_t index = std::to_underlying(stat);
     player->derived[index] = std::clamp(rating, 0.0F, 1.0F);
     player->derivedOverrides |= std::uint64_t{1} << index;
     // What is derived from it follows (a set future stat moves the
@@ -400,7 +403,8 @@ void MatchEngine::setDerivedStat(PlayerID playerId, DerivedStat stat,
   }
 }
 
-void MatchEngine::holdDrillTarget(MatchPlayer& player, const DrillTarget& held)
+void MatchEngine::holdDrillTarget(MatchPlayer& player,
+                                  const DrillTarget& held) const
 {
   player.tacticalTarget = held.target;
   player.targetVelocity = {.x = 0.0F, .y = 0.0F};

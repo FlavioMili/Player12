@@ -11,7 +11,11 @@
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
+#include <format>
+#include <functional>
 #include <set>
+#include <string_view>
+#include <utility>
 
 #include "database/world/world_schema.h"
 #include "global/language_manager.h"
@@ -154,12 +158,12 @@ void State::mergeSelected(bool keep_base)
   snapshot();
   World::mergeInto(doc, pair.kind, keep, drop);
   std::erase_if(duplicates,
-                [&](const World::PossibleDuplicate& other)
+                [&pair, &drop](const World::PossibleDuplicate& other)
                 {
                   return other.kind == pair.kind &&
                          (other.base_id == drop || other.incoming_id == drop);
                 });
-  std::erase_if(conflicts, [&](const World::Conflict& other)
+  std::erase_if(conflicts, [&pair, &drop](const World::Conflict& other)
                 { return other.kind == pair.kind && other.base_id == drop; });
   settleConflicts();
 }
@@ -197,8 +201,7 @@ void State::separateMerged(std::size_t index)
     return;
   }
   snapshot();
-  const auto id = World::separate(doc, auto_merges[index]);
-  if (!id)
+  if (const auto id = World::separate(doc, auto_merges[index]); !id.has_value())
   {
     undo.pop_back();
     notify(LOC("WORLD_ERR_NO_FREE_ID"), true);
@@ -225,7 +228,7 @@ bool State::decisionsPending()
 
 std::vector<std::string> State::sources() const
 {
-  std::set<std::string> names;
+  std::set<std::string, std::less<>> names;
   for (const World::Conflict& conflict : conflicts)
   {
     names.insert(conflict.base_source);
@@ -237,7 +240,7 @@ std::vector<std::string> State::sources() const
 namespace
 {
 std::string valueText(const World::Document& doc, Kind kind,
-                      const std::string& path, const json* value)
+                      std::string_view path, const json* value)
 {
   if (value == nullptr || value->is_null())
   {
@@ -253,15 +256,26 @@ std::string valueText(const World::Document& doc, Kind kind,
   }
   return value->is_string() ? value->get<std::string>() : value->dump();
 }
+/** The radio button that takes @p side of field @p i. */
+void sideRadio(std::vector<char>& choose, std::size_t i, int side)
+{
+  if (bool picked = (choose.at(i) != 0) == (side == 1);
+      ImGui::RadioButton("##pick", picked))
+  {
+    choose.at(i) = side == 1;
+  }
+  ImGui::SameLine();
+}
 /** Field | current | incoming rows; with @p choose a radio per side. */
 void comparison(const State& state, Kind kind, const json* current,
                 const json* incoming, const std::vector<std::string>& paths,
                 std::vector<char>* choose, const std::string& current_title,
                 const std::string& incoming_title)
 {
-  constexpr auto FLAGS = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH |
-                         ImGuiTableFlags_SizingStretchProp;
-  if (!ImGui::BeginTable("##comparison", 3, FLAGS))
+  if (constexpr auto FLAGS = ImGuiTableFlags_RowBg |
+                             ImGuiTableFlags_BordersInnerH |
+                             ImGuiTableFlags_SizingStretchProp;
+      !ImGui::BeginTable("##comparison", 3, FLAGS))
   {
     return;
   }
@@ -288,15 +302,7 @@ void comparison(const State& state, Kind kind, const json* current,
           valueText(state.doc, kind, paths[i],
                     value != nullptr ? World::get(*value, paths[i]) : nullptr);
       ImGui::PushID(side);
-      if (choose != nullptr)
-      {
-        bool picked = (choose->at(i) != 0) == (side == 1);
-        if (ImGui::RadioButton("##pick", picked))
-        {
-          choose->at(i) = side == 1;
-        }
-        ImGui::SameLine();
-      }
+      if (choose != nullptr) sideRadio(*choose, i, side);
       ImGui::AlignTextToFramePadding();
       UI::textFitted(text, ImGui::GetContentRegionAvail().x,
                      Theme::palette().text);
@@ -324,6 +330,58 @@ std::string conflictName(State& state, const World::Conflict& conflict)
   return kindName(conflict.kind) + ": " +
          World::entityName(conflict.kind,
                            base != nullptr ? *base : conflict.incoming);
+}
+/** The source picker of the bulk resolution. */
+void sourceCombo(const std::vector<std::string>& names, int& chosen)
+{
+  if (!ImGui::BeginCombo("##world_bulk_source",
+                         names.at(static_cast<std::size_t>(chosen)).c_str()))
+  {
+    return;
+  }
+  for (std::size_t i = 0; i < names.size(); ++i)
+  {
+    if (ImGui::Selectable(names[i].c_str(), static_cast<int>(i) == chosen))
+    {
+      chosen = static_cast<int>(i);
+    }
+  }
+  ImGui::EndCombo();
+}
+/** Row @p i of the list: conflicts first, then possible duplicates. */
+std::string conflictRowLabel(State& state, int i)
+{
+  if (i < static_cast<int>(state.conflicts.size()))
+  {
+    return conflictName(state, state.conflicts[static_cast<std::size_t>(i)]);
+  }
+  const auto& pair =
+      state.duplicates[static_cast<std::size_t>(i) - state.conflicts.size()];
+  const json* base = state.entity(pair.kind, pair.base_id);
+  return std::string(LOC("WORLD_DUP_TAG")) + ": " +
+         (base != nullptr ? World::entityName(pair.kind, *base)
+                          : std::string());
+}
+std::string mergedLabel(State& state, const World::AutoMerge& merge)
+{
+  const json* target = state.entity(merge.kind, merge.base_id);
+  return kindName(merge.kind) + ": " +
+         World::entityName(merge.kind,
+                           target != nullptr ? *target : *merge.entity) +
+         "  (" + basisText(merge.basis) + ")";
+}
+std::string additionLabel(State& state, const World::Addition& added)
+{
+  const json* target = state.entity(added.kind, added.new_id);
+  std::string label =
+      kindName(added.kind) + ": " +
+      (target != nullptr ? World::entityName(added.kind, *target)
+                         : std::string("-"));
+  if (added.old_id >= 0)
+  {
+    label += std::format("  (#{} -> #{})", added.old_id, added.new_id);
+  }
+  return label;
 }
 }  // namespace
 
@@ -421,20 +479,7 @@ void State::renderConflicts(float width, float height)
     bulk_source =
         std::clamp(bulk_source, 0, static_cast<int>(names.size()) - 1);
     ImGui::SetNextItemWidth(-FLT_MIN);
-    if (ImGui::BeginCombo(
-            "##world_bulk_source",
-            names.at(static_cast<std::size_t>(bulk_source)).c_str()))
-    {
-      for (std::size_t i = 0; i < names.size(); ++i)
-      {
-        if (ImGui::Selectable(names[i].c_str(),
-                              static_cast<int>(i) == bulk_source))
-        {
-          bulk_source = static_cast<int>(i);
-        }
-      }
-      ImGui::EndCombo();
-    }
+    sourceCombo(names, bulk_source);
     if (UI::secondaryButton(LOC("WORLD_CONFLICTS_BULK"), ImVec2(-FLT_MIN, 0)))
     {
       resolveAllFrom(names.at(static_cast<std::size_t>(bulk_source)));
@@ -450,7 +495,7 @@ void State::renderConflicts(float width, float height)
     return;
   }
   ImGui::Separator();
-  const int total = static_cast<int>(openConflicts());
+  const auto total = static_cast<int>(openConflicts());
   ImGui::BeginChild("##world_conflict_rows", ImVec2(0, 0));
   ImGuiListClipper clipper;
   clipper.Begin(total);
@@ -458,20 +503,7 @@ void State::renderConflicts(float width, float height)
   {
     for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
     {
-      std::string label;
-      if (i < static_cast<int>(conflicts.size()))
-      {
-        label = conflictName(*this, conflicts[static_cast<std::size_t>(i)]);
-      }
-      else
-      {
-        const auto& pair =
-            duplicates[static_cast<std::size_t>(i) - conflicts.size()];
-        const json* base = entity(pair.kind, pair.base_id);
-        label = std::string(LOC("WORLD_DUP_TAG")) + ": " +
-                (base != nullptr ? World::entityName(pair.kind, *base)
-                                 : std::string());
-      }
+      const std::string label = conflictRowLabel(*this, i);
       ImGui::PushID(i);
       if (ImGui::Selectable(label.c_str(), i == conflict_selected))
       {
@@ -511,7 +543,7 @@ void State::renderSummary()
   }
   for (const Kind kind : World::KINDS)
   {
-    const auto slot = static_cast<std::size_t>(kind);
+    const auto slot = static_cast<std::size_t>(std::to_underlying(kind));
     if (combined->added[slot] + combined->merged[slot] != 0)
     {
       ImGui::TextUnformatted((kindName(kind) + ": " +
@@ -593,7 +625,7 @@ void State::renderReview(float width, float height)
     }
   }
   ImGui::Separator();
-  const int total =
+  const auto total =
       static_cast<int>(merged ? auto_merges.size() : additions.size());
   ImGui::BeginChild("##world_review_rows", ImVec2(0, 0));
   ImGuiListClipper clipper;
@@ -603,29 +635,8 @@ void State::renderReview(float width, float height)
     for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i)
     {
       const auto row = static_cast<std::size_t>(i);
-      std::string label;
-      if (merged)
-      {
-        const World::AutoMerge& merge = auto_merges[row];
-        const json* target = entity(merge.kind, merge.base_id);
-        label = kindName(merge.kind) + ": " +
-                World::entityName(merge.kind,
-                                  target != nullptr ? *target : *merge.entity) +
-                "  (" + basisText(merge.basis) + ")";
-      }
-      else
-      {
-        const World::Addition& added = additions[row];
-        const json* target = entity(added.kind, added.new_id);
-        label = kindName(added.kind) + ": " +
-                (target != nullptr ? World::entityName(added.kind, *target)
-                                   : std::string("-"));
-        if (added.old_id >= 0)
-        {
-          label += "  (#" + std::to_string(added.old_id) + " -> #" +
-                   std::to_string(added.new_id) + ")";
-        }
-      }
+      const std::string label = merged ? mergedLabel(*this, auto_merges[row])
+                                       : additionLabel(*this, additions[row]);
       ImGui::PushID(i);
       if (ImGui::Selectable(label.c_str(), i == review_selected))
       {

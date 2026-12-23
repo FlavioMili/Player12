@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 #include "model/lineup.h"
 #include "model/match_engine.h"
@@ -44,6 +45,284 @@ Vector2F waitSpot(const MatchPitch& pitch, float file)
 float metresBetween(Vector2F a, Vector2F b)
 {
   return std::hypot(a.x - b.x, a.y - b.y);
+}
+
+/** Which file of the tunnel a touchline body takes. */
+float tunnelFile(TouchlineRole role, bool home)
+{
+  if (isOfficial(role))
+  {
+    return 0.0F;
+  }
+  return home ? -1.0F : 1.0F;
+}
+
+/** A side's slots in teamsheet order, its captain first (the vice-captain
+ * when he is not on; else the teamsheet's order). */
+template <typename Players>
+std::vector<std::size_t> teamsheetOrder(const Players& players,
+                                        const SetPieceDesignations& duties,
+                                        bool home)
+{
+  std::vector<std::size_t> slots;
+  for (std::size_t slot = 0; slot < players.size(); ++slot)
+  {
+    if (active(players[slot]) && players[slot].isHomeTeam == home)
+    {
+      slots.push_back(slot);
+    }
+  }
+  for (const SetPieceDuty duty :
+       {SetPieceDuty::Captain, SetPieceDuty::ViceCaptain})
+  {
+    const PlayerID id =
+        duties[static_cast<std::size_t>(std::to_underlying(duty))];
+    const auto found = std::ranges::find_if(
+        slots, [&](std::size_t slot)
+        { return id != 0 && players[slot].player->getId() == id; });
+    if (found == slots.end())
+    {
+      continue;
+    }
+    std::rotate(slots.begin(), found, found + 1);
+    break;
+  }
+  return slots;
+}
+
+/** An official's place in the line-up, from the left: top assistant,
+ * referee, bottom assistant, fourth official. */
+float officialPlace(const TouchlinePerson& person)
+{
+  if (person.role == TouchlineRole::REFEREE)
+  {
+    return 1.0F;
+  }
+  if (person.role == TouchlineRole::FOURTH_OFFICIAL)
+  {
+    return 3.0F;
+  }
+  return person.topLine ? 0.0F : 2.0F;
+}
+
+/** A body knocked about moves as a player's does; false when it is not. */
+template <typename Fall, typename Stumble, typename Coast>
+bool stepKnockedAbout(const MatchPlayer& body, const Fall& fall,
+                      const Stumble& stumble, const Coast& coast)
+{
+  if (body.fallen)
+  {
+    fall();
+  }
+  else if (body.stumbleSeconds > 0.0F)
+  {
+    stumble();
+  }
+  else if (body.collisionPause > 0.0F)
+  {
+    coast();
+  }
+  else
+  {
+    return false;
+  }
+  return true;
+}
+
+/** Where a player is heading in a walk-out or walk-off. */
+struct WalkerAim
+{
+  Vector2F target{};
+  bool waits = false;
+  bool facesStand = false;
+};
+
+/** An away player in the handshake: along the lane in front of the line, a
+ * hand at a time, then to his kick-off position. */
+template <typename KickOffSpot>
+WalkerAim handshakeAim(WalkState& walk, std::size_t slot, Vector2F at, float dt,
+                       const KickOffSpot& kickOffSpot)
+{
+  WalkerAim aim{.target = walk.playerSpot[slot], .facesStand = true};
+  const auto walker = std::ranges::find(walk.walkers, slot);
+  if (walker == walk.walkers.end())
+  {
+    return aim;
+  }
+  if (const auto rank = static_cast<float>(walker - walk.walkers.begin());
+      walk.seconds < rank * W::HANDSHAKE_START_SECONDS)
+  {
+    return aim;
+  }
+  aim.facesStand = false;
+  if (walk.through[slot])
+  {
+    aim.target = kickOffSpot();
+    return aim;
+  }
+  const float laneY = walk.playerSpot[slot].y + W::HANDSHAKE_LANE_METRES;
+  std::size_t& hand = walk.nextHand[slot];
+  aim.target = {.x = walk.hands[hand], .y = laneY};
+  if (!(metresBetween(at, aim.target) <= W::ARRIVED_METRES))
+  {
+    return aim;
+  }
+  walk.handPause[slot] += dt;
+  if (walk.handPause[slot] >= W::HANDSHAKE_PAUSE_SECONDS)
+  {
+    walk.handPause[slot] = 0.0F;
+    if (++hand >= walk.hands.size())
+    {
+      walk.through[slot] = true;
+    }
+  }
+  return aim;
+}
+
+/** Whether everyone is on his line-up spot (the officials too). */
+template <typename Players, typename Bodies, typename People>
+bool everyoneLinedUp(const WalkState& walk, const Players& players,
+                     const Bodies& bodies, const People& people)
+{
+  bool lined = true;
+  for (std::size_t slot = 0; slot < players.size(); ++slot)
+  {
+    if (active(players[slot]) &&
+        metresBetween(asVector(players[slot].position), walk.playerSpot[slot]) >
+            W::ARRIVED_METRES)
+    {
+      lined = false;
+    }
+  }
+  for (std::size_t index = 0; index < bodies.size(); ++index)
+  {
+    if (isOfficial(people[index].role) &&
+        metresBetween(asVector(bodies[index].position),
+                      walk.touchlineSpot[index]) > W::ARRIVED_METRES)
+    {
+      lined = false;
+    }
+  }
+  return lined;
+}
+
+/** The nearest team-mate who can take over a restart from `leaver`. */
+template <typename Players, typename Leaving>
+MatchPlayer* nearestTeammate(Players& players, const MatchPlayer& leaver,
+                             bool home, PitchPoint ball, const Leaving& leaving)
+{
+  MatchPlayer* nearest = nullptr;
+  float best = std::numeric_limits<float>::max();
+  for (MatchPlayer& other : players)
+  {
+    if (!active(other) || other.isHomeTeam != home || &other == &leaver ||
+        leaving(other))
+    {
+      continue;
+    }
+    const float gap = distance(other.position, ball);
+    if (gap < best)
+    {
+      best = gap;
+      nearest = &other;
+    }
+  }
+  return nearest;
+}
+
+/** Out of the hands of a taker leaving: the ball drops where he held it;
+ * false when nobody was holding it. */
+bool dropCarriedBall(DeadBallReturn& deadBall)
+{
+  if (!deadBall.active || (deadBall.phase != DeadBallReturn::Phase::CARRIED &&
+                           deadBall.phase != DeadBallReturn::Phase::LIFTED))
+  {
+    return false;
+  }
+  deadBall.phase = DeadBallReturn::Phase::LOOSE;
+  deadBall.seconds = 0.0F;
+  return true;
+}
+
+/** The player coming on takes over the waiting body's place and movement. */
+template <typename Stand>
+void takeOverBody(MatchPlayer& player, const MatchPlayer& sub,
+                  const Stand& stand)
+{
+  player.position = sub.position;
+  player.velocity = sub.velocity;
+  player.facingAngle = sub.facingAngle;
+  player.targetAngle = sub.targetAngle;
+  player.movementTarget = sub.position;
+  player.tacticalTarget = sub.position;
+  if (player.fallen)
+  {
+    stand(player);
+  }
+  player.stumbleSeconds = 0.0F;
+  player.collisionPause = 0.0F;
+}
+
+/** On to the next phase of a walk-out or walk-off once its own is done. */
+template <typename AllIn, typename LinedUp, typename AllOut,
+          typename AllThrough, typename Finish>
+void advanceWalk(WalkState& walk, bool timedOut, const AllIn& allIn,
+                 const LinedUp& linedUp, const AllOut& allOut,
+                 const AllThrough& allThrough, const Finish& finish)
+{
+  const auto enter = [&walk](WalkPhase phase)
+  {
+    walk.phase = phase;
+    walk.seconds = 0.0F;
+  };
+  using enum WalkPhase;
+  switch (walk.phase)
+  {
+    case OFF:
+      if (const bool in = allIn(); in || timedOut)
+      {
+        enter(IN);
+      }
+      break;
+    case OUT:
+      if (walk.lineUp)
+      {
+        if (const bool lined = linedUp(); lined || timedOut)
+        {
+          enter(LINED_UP);
+        }
+      }
+      // Second half: on once every player is out through the boards.
+      else if (const bool out = allOut(); out || timedOut)
+      {
+        finish();
+      }
+      break;
+    case LINED_UP:
+      if (walk.seconds >= W::LINED_UP_SECONDS)
+      {
+        enter(HANDSHAKE);
+      }
+      break;
+    case HANDSHAKE:
+      if (const bool done = allThrough(); done || timedOut)
+      {
+        finish();
+      }
+      break;
+    case IN:
+    case NONE:
+      break;
+  }
+}
+
+template <typename Positions>
+void recordPosition(Positions& positions, std::size_t slot, PitchPoint at)
+{
+  if (slot < positions.size())
+  {
+    positions[slot] = at;
+  }
 }
 }  // namespace
 
@@ -73,37 +352,10 @@ void MatchEngine::beginWalkOut(bool homeKickingOff, bool lineUp)
   walk.lineUp = lineUp;
   walk.homeKicksOff = homeKickingOff;
 
-  // Each side in teamsheet order, its captain first (the vice-captain when
-  // he is not on; else the teamsheet's order).
-  const auto order = [this](bool home)
-  {
-    std::vector<std::size_t> slots;
-    for (std::size_t slot = 0; slot < players.size(); ++slot)
-    {
-      if (active(players[slot]) && players[slot].isHomeTeam == home)
-      {
-        slots.push_back(slot);
-      }
-    }
-    const SetPieceDesignations& duties = designations[home ? 0 : 1];
-    for (const SetPieceDuty duty :
-         {SetPieceDuty::Captain, SetPieceDuty::ViceCaptain})
-    {
-      const PlayerID id = duties[static_cast<std::size_t>(duty)];
-      const auto found = std::ranges::find_if(
-          slots, [&](std::size_t slot)
-          { return id != 0 && players[slot].player->getId() == id; });
-      if (found == slots.end())
-      {
-        continue;
-      }
-      std::rotate(slots.begin(), found, found + 1);
-      break;
-    }
-    return slots;
-  };
-  const std::vector<std::size_t> home = order(true);
-  const std::vector<std::size_t> away = order(false);
+  const std::vector<std::size_t> home =
+      teamsheetOrder(players, designations[0], true);
+  const std::vector<std::size_t> away =
+      teamsheetOrder(players, designations[1], false);
 
   // Out one after another: the officials, the teams side by side, the staff.
   walk.playerRelease.assign(players.size(), 0.0F);
@@ -154,15 +406,10 @@ void MatchEngine::beginWalkOut(bool homeKickingOff, bool lineUp)
   // assistant, fourth official from the left), each team out from them,
   // its captain nearest.
   const float lineY = pitch.width - W::LINE_IN_METRES;
-  for (std::size_t rank = 0; rank < officials.size(); ++rank)
+  for (const std::size_t index : officials)
   {
-    // From the left: top assistant, referee, bottom assistant, fourth.
-    const TouchlinePerson& person = touchlinePeople[officials[rank]];
-    const float place = person.role == TouchlineRole::REFEREE           ? 1.0F
-                        : person.role == TouchlineRole::FOURTH_OFFICIAL ? 3.0F
-                        : person.topLine                                ? 0.0F
-                                                                        : 2.0F;
-    walk.touchlineSpot[officials[rank]] = {
+    const float place = officialPlace(touchlinePeople[index]);
+    walk.touchlineSpot[index] = {
         .x = pitch.ground.halfway +
              ((place - 1.5F) * W::OFFICIAL_SPACING_METRES),
         .y = lineY};
@@ -241,9 +488,8 @@ void MatchEngine::startInTunnel()
   }
   for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
   {
-    wait(touchlineBodies[index], isOfficial(touchlinePeople[index].role) ? 0.0F
-                                 : touchlineBodies[index].isHomeTeam ? -1.0F
-                                                                     : 1.0F);
+    wait(touchlineBodies[index], tunnelFile(touchlinePeople[index].role,
+                                            touchlineBodies[index].isHomeTeam));
     if (index < touchlineStepStart.size())
     {
       touchlineStepStart[index] = touchlineBodies[index].position;
@@ -281,9 +527,7 @@ std::pair<bool, std::optional<Vector2F>> MatchEngine::touchlineWalk(
 {
   const MatchPlayer& body = touchlineBodies[index];
   const TouchlinePerson& person = touchlinePeople[index];
-  const float file = isOfficial(person.role) ? 0.0F
-                     : body.isHomeTeam       ? -1.0F
-                                             : 1.0F;
+  const float file = tunnelFile(person.role, body.isHomeTeam);
   // Sent off: into the tunnel, and he stays in.
   if (person.role == TouchlineRole::SENT_OFF)
   {
@@ -293,25 +537,26 @@ std::pair<bool, std::optional<Vector2F>> MatchEngine::touchlineWalk(
     }
     return {false, waitSpot(pitch, file)};
   }
+  using enum WalkPhase;
   switch (walk.phase)
   {
-    case WalkPhase::OFF:
+    case OFF:
       // In: once deep in the tunnel he stays there.
       if (deepInTunnel(body.position))
       {
         return {true, std::nullopt};
       }
       return {false, waitSpot(pitch, file)};
-    case WalkPhase::IN:
+    case IN:
       return {true, std::nullopt};
-    case WalkPhase::OUT:
-    case WalkPhase::LINED_UP:
-    case WalkPhase::HANDSHAKE:
+    case OUT:
+    case LINED_UP:
+    case HANDSHAKE:
     {
-      const float release = index < walk.touchlineRelease.size()
-                                ? walk.touchlineRelease[index]
-                                : 0.0F;
-      if (walk.phase == WalkPhase::OUT && walk.seconds < release)
+      if (const float release = index < walk.touchlineRelease.size()
+                                    ? walk.touchlineRelease[index]
+                                    : 0.0F;
+          walk.phase == OUT && walk.seconds < release)
       {
         return {true, std::nullopt};
       }
@@ -323,7 +568,7 @@ std::pair<bool, std::optional<Vector2F>> MatchEngine::touchlineWalk(
       }
       return {false, std::nullopt};
     }
-    case WalkPhase::NONE:
+    case NONE:
       break;
   }
   return {false, std::nullopt};
@@ -346,95 +591,52 @@ void MatchEngine::updateWalk(float dt)
     }
     const Vector2F at = asVector(player.position);
     const float file = player.isHomeTeam ? -1.0F : 1.0F;
-    Vector2F target = at;
-    bool waits = false;
-    bool facesStand = false;
+    const auto kickOffSpot = [this, &player]
+    { return asVector(kickOffPosition(player)); };
+    WalkerAim aim{.target = at};
+    using enum WalkPhase;
     switch (walk.phase)
     {
-      case WalkPhase::OFF:
-        waits = deepInTunnel(player.position);
-        target = waitSpot(pitch, file);
+      case OFF:
+        aim.waits = deepInTunnel(player.position);
+        aim.target = waitSpot(pitch, file);
         break;
-      case WalkPhase::IN:
-        waits = true;
+      case IN:
+        aim.waits = true;
         break;
-      case WalkPhase::OUT:
-        waits = walk.seconds < walk.playerRelease[slot];
-        target =
-            lineUp ? walk.playerSpot[slot] : asVector(kickOffPosition(player));
-        facesStand = lineUp && metresBetween(at, target) <= W::ARRIVED_METRES;
+      case OUT:
+        aim.waits = walk.seconds < walk.playerRelease[slot];
+        aim.target = lineUp ? walk.playerSpot[slot] : kickOffSpot();
+        aim.facesStand =
+            lineUp && metresBetween(at, aim.target) <= W::ARRIVED_METRES;
         break;
-      case WalkPhase::LINED_UP:
-        target = walk.playerSpot[slot];
-        facesStand = true;
+      case LINED_UP:
+        aim.target = walk.playerSpot[slot];
+        aim.facesStand = true;
         break;
-      case WalkPhase::HANDSHAKE:
-      {
-        target = walk.playerSpot[slot];
-        facesStand = true;
-        const auto walker = std::ranges::find(walk.walkers, slot);
-        if (walker == walk.walkers.end())
-        {
-          break;
-        }
-        const auto rank = static_cast<float>(walker - walk.walkers.begin());
-        if (walk.seconds < rank * W::HANDSHAKE_START_SECONDS)
-        {
-          break;
-        }
-        facesStand = false;
-        if (walk.through[slot])
-        {
-          target = asVector(kickOffPosition(player));
-          break;
-        }
-        // Along the lane in front of the line, a hand at a time.
-        const float laneY = walk.playerSpot[slot].y + W::HANDSHAKE_LANE_METRES;
-        std::size_t& hand = walk.nextHand[slot];
-        target = {.x = walk.hands[hand], .y = laneY};
-        if (metresBetween(at, target) <= W::ARRIVED_METRES)
-        {
-          walk.handPause[slot] += dt;
-          if (walk.handPause[slot] >= W::HANDSHAKE_PAUSE_SECONDS)
-          {
-            walk.handPause[slot] = 0.0F;
-            if (++hand >= walk.hands.size())
-            {
-              walk.through[slot] = true;
-            }
-          }
-        }
+      case HANDSHAKE:
+        aim = handshakeAim(walk, slot, at, dt, kickOffSpot);
         break;
-      }
-      case WalkPhase::NONE:
+      case NONE:
         break;
     }
-    if (waits)
+    if (aim.waits)
     {
       player.velocity = {.x = 0.0F, .y = 0.0F};
       continue;
     }
-    player.movementTarget = asPoint(routeViaTunnel(at, target));
+    player.movementTarget = asPoint(routeViaTunnel(at, aim.target));
     player.tacticalTarget = player.movementTarget;
     player.targetVelocity = {.x = 0.0F, .y = 0.0F};
     player.routeWaypoints = 0;
     player.arriveAtSpeed = false;
     player.urgentMovement = false;
-    player.facingRequested = facesStand;
+    player.facingRequested = aim.facesStand;
     player.facingRequest = FACING_STAND;
-    if (player.fallen)
-    {
-      fallenBinturong(player, dt);
-    }
-    else if (player.stumbleSeconds > 0.0F)
-    {
-      stumbleBinturong(player, dt);
-    }
-    else if (player.collisionPause > 0.0F)
-    {
-      coastBinturong(player, dt);
-    }
-    else
+    if (!stepKnockedAbout(
+            player, [&] { fallenBinturong(player, dt); },
+            [&] { stumbleBinturong(player, dt); },
+            [&] { coastBinturong(player, dt); }))
     {
       batch[batched++] = static_cast<std::uint8_t>(slot);
     }
@@ -442,89 +644,36 @@ void MatchEngine::updateWalk(float dt)
   movePlayers(batch.data(), batched, dt, true);
   updateTouchline(dt);
   collidePlayers(dt);
-
   // On to the next phase.
   const bool timedOut = walk.seconds >= W::PHASE_LIMIT_SECONDS;
-  switch (walk.phase)
-  {
-    case WalkPhase::OFF:
-    {
-      bool allIn = std::ranges::all_of(
-          players, [this](const MatchPlayer& player)
-          { return !active(player) || deepInTunnel(player.position); });
-      allIn = allIn && std::ranges::all_of(
-                           touchlineBodies, [this](const MatchPlayer& body)
-                           { return deepInTunnel(body.position); });
-      if (allIn || timedOut)
+  advanceWalk(
+      walk, timedOut,
+      [this]
       {
-        walk.phase = WalkPhase::IN;
-        walk.seconds = 0.0F;
-      }
-      break;
-    }
-    case WalkPhase::OUT:
-    {
-      if (walk.lineUp)
+        const bool playersIn = std::ranges::all_of(
+            players, [this](const MatchPlayer& player)
+            { return !active(player) || deepInTunnel(player.position); });
+        return playersIn && std::ranges::all_of(
+                                touchlineBodies, [this](const MatchPlayer& body)
+                                { return deepInTunnel(body.position); });
+      },
+      [this]
       {
-        // Everyone on his line-up spot (the officials too).
-        bool lined = true;
-        for (std::size_t slot = 0; slot < players.size(); ++slot)
-        {
-          if (active(players[slot]) &&
-              metresBetween(asVector(players[slot].position),
-                            walk.playerSpot[slot]) > W::ARRIVED_METRES)
-          {
-            lined = false;
-          }
-        }
-        for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
-        {
-          if (isOfficial(touchlinePeople[index].role) &&
-              metresBetween(asVector(touchlineBodies[index].position),
-                            walk.touchlineSpot[index]) > W::ARRIVED_METRES)
-          {
-            lined = false;
-          }
-        }
-        if (lined || timedOut)
-        {
-          walk.phase = WalkPhase::LINED_UP;
-          walk.seconds = 0.0F;
-        }
-        break;
-      }
-      // Second half: on once every player is out through the boards.
-      const bool out = std::ranges::all_of(
-          players, [this](const MatchPlayer& player)
-          { return player.position.y < pitch.ground.boardsY - 0.5F; });
-      if (out || timedOut)
+        return everyoneLinedUp(walk, players, touchlineBodies, touchlinePeople);
+      },
+      [this]
       {
-        finishWalkOut();
-      }
-      break;
-    }
-    case WalkPhase::LINED_UP:
-      if (walk.seconds >= W::LINED_UP_SECONDS)
+        return std::ranges::all_of(
+            players, [this](const MatchPlayer& player)
+            { return player.position.y < pitch.ground.boardsY - 0.5F; });
+      },
+      [this]
       {
-        walk.phase = WalkPhase::HANDSHAKE;
-        walk.seconds = 0.0F;
-      }
-      break;
-    case WalkPhase::HANDSHAKE:
-    {
-      const bool done = std::ranges::all_of(
-          walk.walkers, [this](std::size_t slot)
-          { return !active(players[slot]) || walk.through[slot]; });
-      if (done || timedOut)
-      {
-        finishWalkOut();
-      }
-      break;
-    }
-    case WalkPhase::IN:
-    case WalkPhase::NONE:
-      break;
-  }
+        return std::ranges::all_of(
+            walk.walkers, [this](std::size_t slot)
+            { return !active(players[slot]) || walk.through[slot]; });
+      },
+      [this] { finishWalkOut(); });
 }
 
 // --- Substitutions on foot (stage 5) ----------------------------------------
@@ -534,9 +683,9 @@ bool MatchEngine::performSubstitution(MatchPlayer& outgoing,
                                       SubstitutionReason reason)
 {
   // Without walk-outs, or in the tunnel at half-time: at once.
-  const bool inTunnel =
-      state == MatchState::HALF_TIME && walk.phase == WalkPhase::IN;
-  if (!walksOut() || inTunnel)
+  if (const bool inTunnel =
+          state == MatchState::HALF_TIME && walk.phase == WalkPhase::IN;
+      !walksOut() || inTunnel)
   {
     MatchPlayer before = outgoing;
     const bool done = applySubstitution(outgoing, inPlayer, reason);
@@ -655,6 +804,24 @@ void MatchEngine::updateSubstitutions(float dt)
     return at.x > edge && at.x < pitch.length - edge && at.y > edge &&
            at.y < pitch.width - edge;
   };
+  const auto stand = [this](MatchPlayer& body) { standUp(body); };
+  // The player going off takes no restart: another does.
+  const auto handOverRestart = [this](const MatchPlayer& leaver)
+  {
+    if (restartTaker() != &leaver)
+    {
+      return;
+    }
+    setRestartTaker(
+        nearestTeammate(players, leaver, leaver.isHomeTeam, ball.position,
+                        [this](const MatchPlayer& other)
+                        { return leavingFrom(slotOf(other)) != nullptr; }));
+    if (!dropCarriedBall(deadBall) &&
+        getPossessionAttachment() == leaver.player)
+    {
+      clearPossession();
+    }
+  };
   for (std::size_t index = 0; index < pendingSubstitutions.size();)
   {
     PendingSubstitution& pending = pendingSubstitutions[index];
@@ -668,18 +835,16 @@ void MatchEngine::updateSubstitutions(float dt)
       pendingSubstitutions.erase(pendingSubstitutions.begin() +
                                  static_cast<std::ptrdiff_t>(index));
       const MatchPlayer before = player;
-      if (active(player) &&
-          applySubstitution(player, made.incoming, made.reason))
-      {
-        benchSubstitutedPlayer(before);
-        if (made.moveToSlot)
-        {
-          executeCommand(*made.moveToSlot);
-        }
-      }
-      else
+      if (!active(player) ||
+          !applySubstitution(player, made.incoming, made.reason))
       {
         (home ? homeBench : awayBench).push_back(made.incoming);
+        continue;
+      }
+      benchSubstitutedPlayer(before);
+      if (made.moveToSlot)
+      {
+        executeCommand(*made.moveToSlot);
       }
       continue;
     }
@@ -703,39 +868,7 @@ void MatchEngine::updateSubstitutions(float dt)
       {
         deadBall.fetcherIndex.reset();
       }
-      // He takes no restart: another does.
-      if (restartTaker() == &player)
-      {
-        MatchPlayer* taker = nullptr;
-        float best = std::numeric_limits<float>::max();
-        for (MatchPlayer& other : players)
-        {
-          if (!active(other) || other.isHomeTeam != home || &other == &player ||
-              (leavingFrom(slotOf(other)) != nullptr))
-          {
-            continue;
-          }
-          const float gap = distance(other.position, ball.position);
-          if (gap < best)
-          {
-            best = gap;
-            taker = &other;
-          }
-        }
-        setRestartTaker(taker);
-        if (deadBall.active &&
-            (deadBall.phase == DeadBallReturn::Phase::CARRIED ||
-             deadBall.phase == DeadBallReturn::Phase::LIFTED))
-        {
-          // Out of his hands: it drops where he held it.
-          deadBall.phase = DeadBallReturn::Phase::LOOSE;
-          deadBall.seconds = 0.0F;
-        }
-        else if (getPossessionAttachment() == player.player)
-        {
-          clearPossession();
-        }
-      }
+      handOverRestart(player);
     }
     // Sent off on his way: the change lapses; the sub sits down again.
     if (pending.stage != PendingSubstitution::Stage::WAITING && !active(player))
@@ -785,37 +918,19 @@ void MatchEngine::updateSubstitutions(float dt)
         put(*sub, asPoint(waitSpot));
       }
     }
-    const bool subReady =
-        (sub == nullptr) || std::hypot(sub->position.x - waitSpot.x,
-                                       sub->position.y - waitSpot.y) <= 1.0F;
-    if (pending.stage == PendingSubstitution::Stage::LEAVING && subReady &&
+    if (const bool subReady = (sub == nullptr) ||
+                              std::hypot(sub->position.x - waitSpot.x,
+                                         sub->position.y - waitSpot.y) <= 1.0F;
+        pending.stage == PendingSubstitution::Stage::LEAVING && subReady &&
         outside(asVector(player.position)))
     {
       const MatchPlayer leaving = player;
       pending.stage = PendingSubstitution::Stage::ENTERING;
       if (sub != nullptr)
       {
-        player.position = sub->position;
-        player.velocity = sub->velocity;
-        player.facingAngle = sub->facingAngle;
-        player.targetAngle = sub->targetAngle;
-        player.movementTarget = sub->position;
-        player.tacticalTarget = sub->position;
-        if (player.fallen)
-        {
-          standUp(player);
-        }
-        player.stumbleSeconds = 0.0F;
-        player.collisionPause = 0.0F;
-        const std::size_t slot = pending.slot;
-        if (slot < previousPlayerPositions.size())
-        {
-          previousPlayerPositions[slot] = player.position;
-        }
-        if (slot < stepStartPositions.size())
-        {
-          stepStartPositions[slot] = player.position;
-        }
+        takeOverBody(player, *sub, stand);
+        recordPosition(previousPlayerPositions, pending.slot, player.position);
+        recordPosition(stepStartPositions, pending.slot, player.position);
       }
       if (!applySubstitution(player, pending.incoming, pending.reason))
       {

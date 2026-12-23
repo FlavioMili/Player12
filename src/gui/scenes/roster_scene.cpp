@@ -118,6 +118,132 @@ ImVec4 groupColor(PlayerView::PositionGroup group)
   }
   return palette.muted;
 }
+
+template <class Starters>
+int compareRows(RosterColumn column, const PlayerView::PlayerRow& a,
+                const PlayerView::PlayerRow& b, const Starters& starters)
+{
+  using enum RosterColumn;
+  switch (column)
+  {
+    case NAME:
+      return a.name.compare(b.name);
+    case NUMBER:
+      // Players without a number go last.
+      return UI::compare(a.squad_number == 0 ? 100 : a.squad_number,
+                         b.squad_number == 0 ? 100 : b.squad_number);
+    case ROLE:
+      return UI::compare(a.role_id, b.role_id);
+    case AGE:
+      return UI::compare(a.age, b.age);
+    case OVERALL:
+      return UI::compare(a.overall, b.overall);
+    case CONDITION:
+      return UI::compare(a.condition, b.condition);
+    case FORM:
+      return UI::compare(a.form, b.form);
+    case VALUE:
+      return UI::compare(a.market_value, b.market_value);
+    case WAGE:
+      return UI::compare(a.wage, b.wage);
+    case CONTRACT:
+      return UI::compare(a.contract_years, b.contract_years);
+    case STATUS:
+      return UI::compare(std::tuple(a.injury_days > 0, a.suspension > 0,
+                                    starters.contains(a.id)),
+                         std::tuple(b.injury_days > 0, b.suspension > 0,
+                                    starters.contains(b.id)));
+  }
+  return 0;
+}
+
+// The table remembers its sort across screen visits while this scene is
+// new, so follow the header state every frame, not only when it changes.
+template <class Apply>
+void followHeaderSort(ImGuiID& sort_column, bool& sort_ascending,
+                      const Apply& apply)
+{
+  ImGuiTableSortSpecs* sortSpecs = ImGui::TableGetSortSpecs();
+  if (sortSpecs == nullptr || sortSpecs->SpecsCount <= 0) return;
+  const ImGuiTableColumnSortSpecs& spec = sortSpecs->Specs[0];
+  if (const bool ascending = spec.SortDirection == ImGuiSortDirection_Ascending;
+      sortSpecs->SpecsDirty || spec.ColumnUserID != sort_column ||
+      ascending != sort_ascending)
+  {
+    sort_column = spec.ColumnUserID;
+    sort_ascending = ascending;
+    apply();
+  }
+  sortSpecs->SpecsDirty = false;
+}
+
+/** The selectable of the first column, which spans the whole row. */
+bool rowSelectable(const PlayerView::PlayerRow& row, bool selected)
+{
+  const std::string number =
+      row.squad_number > 0 ? std::to_string(row.squad_number) : "–";
+  return ImGui::Selectable(number.c_str(), selected,
+                           ImGuiSelectableFlags_SpanAllColumns |
+                               ImGuiSelectableFlags_AllowDoubleClick |
+                               ImGuiSelectableFlags_AllowOverlap);
+}
+
+/** The columns between the number and the status badges. */
+void rowFigures(const PlayerView::PlayerRow& row, UI::ColumnMask mask)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (UI::cell(mask, 1)) ImGui::TextUnformatted(row.name.c_str());
+  if (UI::cell(mask, 2))
+    ImGui::TextColored(groupColor(row.group), "%s", row.role.c_str());
+  if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
+  if (UI::cell(mask, 4)) UI::ratingChip(static_cast<double>(row.overall));
+  if (UI::cell(mask, 5))
+    ImGui::TextColored(conditionColor(row.condition), "%.0f%%",
+                       static_cast<double>(row.condition));
+  if (UI::cell(mask, 6))
+  {
+    if (row.form > 0.0f)
+      ImGui::Text("%.1f", static_cast<double>(row.form));
+    else
+      ImGui::TextColored(palette.faint, "–");
+  }
+  if (UI::cell(mask, 7)) UI::textRight(row.value_text.c_str());
+  if (UI::cell(mask, 8)) UI::textRight(row.wage_text.c_str());
+  if (UI::cell(mask, 9))
+    ImGui::TextColored(
+        row.contract_years <= 1 ? palette.negative : palette.text, "%d",
+        row.contract_years);
+}
+
+template <class Starters>
+void statusBadges(const PlayerView::PlayerRow& row, const Starters& starters)
+{
+  const Theme::Palette& palette = Theme::palette();
+  if (row.injury_days > 0)
+  {
+    UI::badge(LOC("ROSTER_BADGE_INJURED"), palette.negative);
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip(
+          "%s",
+          fmt::sprintf(LOC("ROSTER_INJURY_TOOLTIP"), row.injury_days).c_str());
+    ImGui::SameLine();
+  }
+  if (row.suspension > 0)
+  {
+    UI::badge(LOC("ROSTER_BADGE_SUSPENDED"), palette.warning);
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip(
+          "%s", fmt::sprintf(LOC("PLAYER_SUSPENDED_MATCHES"), row.suspension)
+                    .c_str());
+    ImGui::SameLine();
+  }
+  if (starters.contains(row.id))
+  {
+    UI::badge(LOC("ROSTER_BADGE_STARTER"), palette.accent);
+    ImGui::SameLine();
+  }
+  if (row.listed) UI::badge(LOC("ROSTER_BADGE_LISTED"), palette.info);
+}
 }  // namespace
 
 RosterScene::RosterScene(GUIView* parent) : ManagementScene(parent) {}
@@ -280,64 +406,19 @@ void RosterScene::applySort()
 {
   using enum RosterColumn;
   const auto column = static_cast<RosterColumn>(sort_column);
-  std::ranges::sort(
-      visible_rows,
-      [this, column](size_t leftIndex, size_t rightIndex)
-      {
-        const PlayerView::PlayerRow& a = rows[leftIndex];
-        const PlayerView::PlayerRow& b = rows[rightIndex];
-        int comparison = 0;
-        switch (column)
-        {
-          case NAME:
-            comparison = a.name.compare(b.name);
-            break;
-          case NUMBER:
-            // Players without a number go last.
-            comparison =
-                UI::compare(a.squad_number == 0 ? 100 : a.squad_number,
-                            b.squad_number == 0 ? 100 : b.squad_number);
-            break;
-          case ROLE:
-            comparison = UI::compare(a.role_id, b.role_id);
-            break;
-          case AGE:
-            comparison = UI::compare(a.age, b.age);
-            break;
-          case OVERALL:
-            comparison = UI::compare(a.overall, b.overall);
-            break;
-          case CONDITION:
-            comparison = UI::compare(a.condition, b.condition);
-            break;
-          case FORM:
-            comparison = UI::compare(a.form, b.form);
-            break;
-          case VALUE:
-            comparison = UI::compare(a.market_value, b.market_value);
-            break;
-          case WAGE:
-            comparison = UI::compare(a.wage, b.wage);
-            break;
-          case CONTRACT:
-            comparison = UI::compare(a.contract_years, b.contract_years);
-            break;
-          case STATUS:
-            comparison =
-                UI::compare(std::tuple(a.injury_days > 0, a.suspension > 0,
-                                       starters.contains(a.id)),
-                            std::tuple(b.injury_days > 0, b.suspension > 0,
-                                       starters.contains(b.id)));
-            break;
-        }
-        if (comparison == 0) comparison = UI::compare(a.id, b.id);
-        return sort_ascending ? comparison < 0 : comparison > 0;
-      });
+  std::ranges::sort(visible_rows,
+                    [this, column](size_t leftIndex, size_t rightIndex)
+                    {
+                      const PlayerView::PlayerRow& a = rows[leftIndex];
+                      const PlayerView::PlayerRow& b = rows[rightIndex];
+                      int comparison = compareRows(column, a, b, starters);
+                      if (comparison == 0) comparison = UI::compare(a.id, b.id);
+                      return sort_ascending ? comparison < 0 : comparison > 0;
+                    });
 }
 
 void RosterScene::renderTable()
 {
-  const Theme::Palette& palette = Theme::palette();
   if (visible_rows.empty())
   {
     UI::emptyState(LOC("ROSTER_EMPTY_TITLE"), LOC("ROSTER_EMPTY_BODY"));
@@ -359,23 +440,7 @@ void RosterScene::renderTable()
                                 UI::TableHeader::SORTABLE))
     return;
 
-  // The table remembers its sort across screen visits while this scene is
-  // new, so follow the header state every frame, not only when it changes.
-  if (ImGuiTableSortSpecs* sortSpecs = ImGui::TableGetSortSpecs();
-      sortSpecs != nullptr && sortSpecs->SpecsCount > 0)
-  {
-    const ImGuiTableColumnSortSpecs& spec = sortSpecs->Specs[0];
-    if (const bool ascending =
-            spec.SortDirection == ImGuiSortDirection_Ascending;
-        sortSpecs->SpecsDirty || spec.ColumnUserID != sort_column ||
-        ascending != sort_ascending)
-    {
-      sort_column = spec.ColumnUserID;
-      sort_ascending = ascending;
-      applySort();
-    }
-    sortSpecs->SpecsDirty = false;
-  }
+  followHeaderSort(sort_column, sort_ascending, [this] { applySort(); });
 
   ImGuiListClipper clipper;
   clipper.Begin(static_cast<int>(visible_rows.size()));
@@ -390,12 +455,7 @@ void RosterScene::renderTable()
       ImGui::PushID(static_cast<int>(row.id));
       const bool selected = selected_player_id == row.id;
       // The row's selectable lives in the first column so it spans them all.
-      if (const std::string number =
-              row.squad_number > 0 ? std::to_string(row.squad_number) : "–";
-          ImGui::Selectable(number.c_str(), selected,
-                            ImGuiSelectableFlags_SpanAllColumns |
-                                ImGuiSelectableFlags_AllowDoubleClick |
-                                ImGuiSelectableFlags_AllowOverlap))
+      if (rowSelectable(row, selected))
       {
         selected_player_id = row.id;
         // Without the side panel a single click goes straight to the profile.
@@ -405,52 +465,8 @@ void RosterScene::renderTable()
       if (show_details && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
         ImGui::SetTooltip("%s", LOC("ROSTER_OPEN_PROFILE_HINT"));
       ImGui::PopID();
-      if (UI::cell(mask, 1)) ImGui::TextUnformatted(row.name.c_str());
-      if (UI::cell(mask, 2))
-        ImGui::TextColored(groupColor(row.group), "%s", row.role.c_str());
-      if (UI::cell(mask, 3)) ImGui::Text("%d", row.age);
-      if (UI::cell(mask, 4)) UI::ratingChip(static_cast<double>(row.overall));
-      if (UI::cell(mask, 5))
-        ImGui::TextColored(conditionColor(row.condition), "%.0f%%",
-                           static_cast<double>(row.condition));
-      if (UI::cell(mask, 6))
-      {
-        if (row.form > 0.0f)
-          ImGui::Text("%.1f", static_cast<double>(row.form));
-        else
-          ImGui::TextColored(palette.faint, "–");
-      }
-      if (UI::cell(mask, 7)) UI::textRight(row.value_text.c_str());
-      if (UI::cell(mask, 8)) UI::textRight(row.wage_text.c_str());
-      if (UI::cell(mask, 9))
-        ImGui::TextColored(
-            row.contract_years <= 1 ? palette.negative : palette.text, "%d",
-            row.contract_years);
-      if (!UI::cell(mask, 10)) continue;
-      if (row.injury_days > 0)
-      {
-        UI::badge(LOC("ROSTER_BADGE_INJURED"), palette.negative);
-        if (ImGui::IsItemHovered())
-          ImGui::SetTooltip(
-              "%s", fmt::sprintf(LOC("ROSTER_INJURY_TOOLTIP"), row.injury_days)
-                        .c_str());
-        ImGui::SameLine();
-      }
-      if (row.suspension > 0)
-      {
-        UI::badge(LOC("ROSTER_BADGE_SUSPENDED"), palette.warning);
-        if (ImGui::IsItemHovered())
-          ImGui::SetTooltip("%s", fmt::sprintf(LOC("PLAYER_SUSPENDED_MATCHES"),
-                                               row.suspension)
-                                      .c_str());
-        ImGui::SameLine();
-      }
-      if (starters.contains(row.id))
-      {
-        UI::badge(LOC("ROSTER_BADGE_STARTER"), palette.accent);
-        ImGui::SameLine();
-      }
-      if (row.listed) UI::badge(LOC("ROSTER_BADGE_LISTED"), palette.info);
+      rowFigures(row, mask);
+      if (UI::cell(mask, 10)) statusBadges(row, starters);
     }
   }
   ImGui::EndTable();
@@ -494,14 +510,15 @@ bool RosterScene::renderSquadMoves(const Player& player)
   const bool to_reserves =
       player.getAge() <= YouthModel::OVERAGE_CANDIDATE_AGE &&
       UI::secondaryButton(LOC("YOUTH_TO_U21"), ImVec2(-FLT_MIN, 0.0f));
-  const bool to_youth =
-      player.getAge() <= YouthModel::U18_MAX_AGE &&
-      UI::secondaryButton(LOC("YOUTH_DEMOTE"), ImVec2(-FLT_MIN, 0.0f));
-  if (!to_reserves && !to_youth) return false;
-  const YouthActionResult result = to_reserves
-                                       ? controller.moveToReserves(player_id)
-                                       : controller.moveToYouthSquad(player_id);
-  if (result != YouthActionResult::Ok)
+  if (const bool to_youth =
+          player.getAge() <= YouthModel::U18_MAX_AGE &&
+          UI::secondaryButton(LOC("YOUTH_DEMOTE"), ImVec2(-FLT_MIN, 0.0f));
+      !to_reserves && !to_youth)
+    return false;
+  if (const YouthActionResult result =
+          to_reserves ? controller.moveToReserves(player_id)
+                      : controller.moveToYouthSquad(player_id);
+      result != YouthActionResult::Ok)
   {
     showToast(LOC(YouthModel::actionResultKey(result)), true);
     return false;

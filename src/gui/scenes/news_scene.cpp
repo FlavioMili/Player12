@@ -61,6 +61,25 @@ std::string competitionName(const GameController& controller,
   const auto league = controller.getLeagueById(competition.id);
   return league ? Competitions::leagueName(league->get()) : std::string();
 }
+
+/** One selectable per competition; the current one is read for each. */
+template <typename Options, typename OnPick>
+void competitionOptions(const Options& options,
+                        const std::optional<NewsCompetition>& current,
+                        OnPick&& onPick)
+{
+  for (std::size_t index = 0; index < options.size(); ++index)
+  {
+    const auto& option = options[index];
+    ImGui::PushID(static_cast<int>(index));
+    if (ImGui::Selectable(option.name.c_str(),
+                          current && *current == option.competition))
+    {
+      onPick(option.competition);
+    }
+    ImGui::PopID();
+  }
+}
 }  // namespace
 
 NewsScene::NewsScene(GUIView* parent) : ManagementScene(parent) {}
@@ -235,19 +254,12 @@ void NewsScene::renderFilters()
       filter.competition.reset();
       applyFilter();
     }
-    for (std::size_t index = 0; index < competitions.size(); ++index)
-    {
-      const CompetitionOption& option = competitions[index];
-      ImGui::PushID(static_cast<int>(index));
-      if (ImGui::Selectable(
-              option.name.c_str(),
-              filter.competition && *filter.competition == option.competition))
-      {
-        filter.competition = option.competition;
-        applyFilter();
-      }
-      ImGui::PopID();
-    }
+    competitionOptions(competitions, filter.competition,
+                       [this](const NewsCompetition& competition)
+                       {
+                         filter.competition = competition;
+                         applyFilter();
+                       });
     ImGui::EndCombo();
   }
 

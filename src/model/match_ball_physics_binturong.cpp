@@ -91,8 +91,8 @@ float MatchEngine::stepFlightBinturong(FlightState& flight, float dt)
   flight.bounced = false;
   flight.turnRate = 0.0F;
   BallSpin& spin = flight.spin;
-  const bool airborne = flight.height > 0.0F || flight.verticalSpeed > 0.0F;
-  if (airborne)
+  if (const bool airborne = flight.height > 0.0F || flight.verticalSpeed > 0.0F;
+      airborne)
   {
     const float speed =
         std::sqrt((flight.horizontalSpeed * flight.horizontalSpeed) +
@@ -208,24 +208,27 @@ float MatchEngine::groundLaunchSpeedBinturong(float distanceMetres,
   // A ball launched at v0 arrives at va after D(v0) - D(va) metres.
   constexpr float SPEED_STEP = 0.25F;
   constexpr std::size_t ENTRIES = 161;
-  static const std::array<float, ENTRIES> stoppingDistance = []
+  static constexpr auto rolledMetres = [](float launchSpeed)
   {
     constexpr float DT = MatchTuning::Timing::FIXED_STEP_SECONDS /
                          static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
+    FlightState flight{.horizontalSpeed = launchSpeed,
+                       .verticalSpeed = 0.0F,
+                       .height = 0.0F,
+                       .bounced = false};
+    float travelled = 0.0F;
+    while (flight.horizontalSpeed > 0.0F)
+    {
+      travelled += stepFlightBinturong(flight, DT);
+    }
+    return travelled;
+  };
+  static const std::array<float, ENTRIES> stoppingDistance = []
+  {
     std::array<float, ENTRIES> table{};
     for (std::size_t index = 1; index < ENTRIES; ++index)
     {
-      FlightState flight{
-          .horizontalSpeed = static_cast<float>(index) * SPEED_STEP,
-          .verticalSpeed = 0.0F,
-          .height = 0.0F,
-          .bounced = false};
-      float travelled = 0.0F;
-      while (flight.horizontalSpeed > 0.0F)
-      {
-        travelled += stepFlightBinturong(flight, DT);
-      }
-      table[index] = travelled;
+      table[index] = rolledMetres(static_cast<float>(index) * SPEED_STEP);
     }
     return table;
   }();
@@ -281,6 +284,143 @@ struct CurlPath
     y += std::sin(heading) * moved;
   }
 };
+
+/** The height at which a launched flight is `distanceMetres` out, flown in
+ * steps of `dt` by `advance` (which returns the metres covered). */
+template <typename Flight, typename Advance>
+float heightReached(Flight flight, float distanceMetres, float dt,
+                    const Advance& advance)
+{
+  CurlPath path;
+  for (float time = 0.0F;
+       time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
+       flight.horizontalSpeed > 0.0F;
+       time += dt)
+  {
+    const float previousHeight = flight.height;
+    const float before = path.out();
+    path.advance(flight, advance(flight, dt), dt);
+    const float now = path.out();
+    // Landing short reads as a height deficit that shrinks to zero as the
+    // landing point reaches the target, so the root is continuous.
+    if (flight.bounced)
+    {
+      return -0.25F * std::max(0.0F, distanceMetres - now);
+    }
+    if (now >= distanceMetres)
+    {
+      const float share =
+          (distanceMetres - before) / std::max(now - before, EPSILON);
+      return previousHeight + ((flight.height - previousHeight) * share);
+    }
+  }
+  return -1.0e6F;
+}
+
+constexpr float LOFT_TOLERANCE_METRES = 0.03F;
+constexpr int LOFT_MAX_FLIGHTS = 14;
+
+/** Closes in on the arrival height between two launch speeds that bracket
+ * it, with the Illinois false-position method. */
+template <typename HeightAt>
+float closeOnHeight(const HeightAt& heightAt, float arrivalHeight, float below,
+                    float belowMiss, float above, float aboveMiss, int flights)
+{
+  int lastSide = 0;
+  float estimate = above;
+  for (; flights < LOFT_MAX_FLIGHTS; ++flights)
+  {
+    estimate = below + (above - below) * belowMiss / (belowMiss - aboveMiss);
+    const float miss = heightAt(estimate) - arrivalHeight;
+    if (std::abs(miss) < LOFT_TOLERANCE_METRES)
+    {
+      return estimate;
+    }
+    if (miss < 0.0F)
+    {
+      below = estimate;
+      belowMiss = miss;
+      if (lastSide < 0)
+      {
+        aboveMiss *= 0.5F;
+      }
+      lastSide = -1;
+    }
+    else
+    {
+      above = estimate;
+      aboveMiss = miss;
+      if (lastSide > 0)
+      {
+        belowMiss *= 0.5F;
+      }
+      lastSide = 1;
+    }
+  }
+  return estimate;
+}
+
+/** The vertical launch speed whose flight, read by `heightAt`, reaches the
+ * arrival height. */
+template <typename HeightAt>
+float solveVerticalSpeed(const HeightAt& heightAt, float distanceMetres,
+                         float horizontalSpeed, float startHeight,
+                         float arrivalHeight)
+{
+  // Probe from the drag-free estimate and its correction, step on (in
+  // growing steps) until two probes bracket the arrival height, then close
+  // in with the Illinois false-position method: a handful of flights, and
+  // the lowest trajectory that gets there when two exist.
+  constexpr float MAX_VERTICAL = 28.0F;
+  constexpr float MAX_STEP = 4.0F;
+  // Flight time under quadratic air drag at the launch speed's drag
+  // coefficient: x(t) = ln(1 + k v t) / k.
+  const float launchSpeed = std::max(horizontalSpeed, 1.0F);
+  const float drag = FLIGHT_DRAG_SCALE * dragCoefficient(launchSpeed);
+  const float flightTime =
+      std::expm1(drag * distanceMetres) / (drag * launchSpeed);
+  float first = std::clamp(((arrivalHeight - startHeight) / flightTime) +
+                               (0.5F * MatchTuning::Ball::GRAVITY * flightTime),
+                           0.0F, MAX_VERTICAL);
+  float firstMiss = heightAt(first) - arrivalHeight;
+  if (std::abs(firstMiss) < LOFT_TOLERANCE_METRES)
+  {
+    return first;
+  }
+  float second =
+      std::clamp(first - (firstMiss / flightTime), 0.0F, MAX_VERTICAL);
+  float secondMiss = heightAt(second) - arrivalHeight;
+  int flights = 2;
+  while ((firstMiss < 0.0F) == (secondMiss < 0.0F))
+  {
+    if (std::abs(secondMiss) < LOFT_TOLERANCE_METRES)
+    {
+      return second;
+    }
+    const float step = std::clamp((second - first) * 1.5F, -MAX_STEP, MAX_STEP);
+    const float next = std::clamp(second + step, 0.0F, MAX_VERTICAL);
+    // Pinned at a bound (or not moving): nothing closer is reachable.
+    if (next == second || flights >= LOFT_MAX_FLIGHTS)
+    {
+      return second;
+    }
+    first = second;
+    firstMiss = secondMiss;
+    second = next;
+    secondMiss = heightAt(second) - arrivalHeight;
+    ++flights;
+  }
+  float below = firstMiss < 0.0F ? first : second;
+  float belowMiss = firstMiss < 0.0F ? firstMiss : secondMiss;
+  float above = firstMiss < 0.0F ? second : first;
+  float aboveMiss = firstMiss < 0.0F ? secondMiss : firstMiss;
+  if (std::abs(aboveMiss) < LOFT_TOLERANCE_METRES)
+  {
+    return above;
+  }
+  return closeOnHeight(heightAt, arrivalHeight, below, belowMiss, above,
+                       aboveMiss, flights);
+}
 }  // namespace
 
 float MatchEngine::curlAngleBinturong(float distanceMetres, float along,
@@ -325,119 +465,15 @@ float MatchEngine::loftVerticalSpeedBinturong(float distanceMetres,
                        static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
   const auto heightAt = [&](float vertical)
   {
-    FlightState flight{.horizontalSpeed = horizontalSpeed,
-                       .verticalSpeed = vertical,
-                       .height = startHeight,
-                       .bounced = false,
-                       .spin = spin};
-    CurlPath path;
-    for (float time = 0.0F;
-         time < MatchTuning::Ball::MAX_FLIGHT_SECONDS &&  // NOSONAR
-         flight.horizontalSpeed > 0.0F;
-         time += DT)
-    {
-      const float previousHeight = flight.height;
-      const float before = path.out();
-      path.advance(flight, stepFlightBinturong(flight, DT), DT);
-      const float now = path.out();
-      // Landing short reads as a height deficit that shrinks to zero as the
-      // landing point reaches the target, so the root is continuous.
-      if (flight.bounced)
-      {
-        return -0.25F * std::max(0.0F, distanceMetres - now);
-      }
-      if (now >= distanceMetres)
-      {
-        const float share =
-            (distanceMetres - before) / std::max(now - before, EPSILON);
-        return previousHeight + ((flight.height - previousHeight) * share);
-      }
-    }
-    return -1.0e6F;
+    const FlightState flight{.horizontalSpeed = horizontalSpeed,
+                             .verticalSpeed = vertical,
+                             .height = startHeight,
+                             .bounced = false,
+                             .spin = spin};
+    return heightReached(flight, distanceMetres, DT,
+                         [](FlightState& state, float step)
+                         { return stepFlightBinturong(state, step); });
   };
-  // Probe from the drag-free estimate and its correction, step on (in
-  // growing steps) until two probes bracket the arrival height, then close
-  // in with the Illinois false-position method: a handful of flights, and
-  // the lowest trajectory that gets there when two exist.
-  constexpr float MAX_VERTICAL = 28.0F;
-  constexpr float TOLERANCE_METRES = 0.03F;
-  constexpr float MAX_STEP = 4.0F;
-  constexpr int MAX_FLIGHTS = 14;
-  // Flight time under quadratic air drag at the launch speed's drag
-  // coefficient: x(t) = ln(1 + k v t) / k.
-  const float launchSpeed = std::max(horizontalSpeed, 1.0F);
-  const float drag = FLIGHT_DRAG_SCALE * dragCoefficient(launchSpeed);
-  const float flightTime =
-      std::expm1(drag * distanceMetres) / (drag * launchSpeed);
-  float first = std::clamp(((arrivalHeight - startHeight) / flightTime) +
-                               (0.5F * MatchTuning::Ball::GRAVITY * flightTime),
-                           0.0F, MAX_VERTICAL);
-  float firstMiss = heightAt(first) - arrivalHeight;
-  if (std::abs(firstMiss) < TOLERANCE_METRES)
-  {
-    return first;
-  }
-  float second =
-      std::clamp(first - (firstMiss / flightTime), 0.0F, MAX_VERTICAL);
-  float secondMiss = heightAt(second) - arrivalHeight;
-  int flights = 2;
-  while ((firstMiss < 0.0F) == (secondMiss < 0.0F))
-  {
-    if (std::abs(secondMiss) < TOLERANCE_METRES)
-    {
-      return second;
-    }
-    const float step = std::clamp((second - first) * 1.5F, -MAX_STEP, MAX_STEP);
-    const float next = std::clamp(second + step, 0.0F, MAX_VERTICAL);
-    // Pinned at a bound (or not moving): nothing closer is reachable.
-    if (next == second || flights >= MAX_FLIGHTS)
-    {
-      return second;
-    }
-    first = second;
-    firstMiss = secondMiss;
-    second = next;
-    secondMiss = heightAt(second) - arrivalHeight;
-    ++flights;
-  }
-  float below = firstMiss < 0.0F ? first : second;
-  float belowMiss = firstMiss < 0.0F ? firstMiss : secondMiss;
-  float above = firstMiss < 0.0F ? second : first;
-  float aboveMiss = firstMiss < 0.0F ? secondMiss : firstMiss;
-  if (std::abs(aboveMiss) < TOLERANCE_METRES)
-  {
-    return above;
-  }
-  int lastSide = 0;
-  float estimate = above;
-  for (; flights < MAX_FLIGHTS; ++flights)
-  {
-    estimate = below + (above - below) * belowMiss / (belowMiss - aboveMiss);
-    const float miss = heightAt(estimate) - arrivalHeight;
-    if (std::abs(miss) < TOLERANCE_METRES)
-    {
-      return estimate;
-    }
-    if (miss < 0.0F)
-    {
-      below = estimate;
-      belowMiss = miss;
-      if (lastSide < 0)
-      {
-        aboveMiss *= 0.5F;
-      }
-      lastSide = -1;
-    }
-    else
-    {
-      above = estimate;
-      aboveMiss = miss;
-      if (lastSide > 0)
-      {
-        belowMiss *= 0.5F;
-      }
-      lastSide = 1;
-    }
-  }
-  return estimate;
+  return solveVerticalSpeed(heightAt, distanceMetres, horizontalSpeed,
+                            startHeight, arrivalHeight);
 }

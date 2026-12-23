@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <array>
+#include <format>
+#include <functional>
 #include <iterator>
 #include <optional>
 #include <set>
@@ -24,7 +26,10 @@ namespace World
 {
 namespace
 {
-constexpr std::size_t slot(Kind kind) { return static_cast<std::size_t>(kind); }
+constexpr std::size_t slot(Kind kind)
+{
+  return static_cast<std::size_t>(std::to_underlying(kind));
+}
 
 std::optional<std::int64_t> intField(const json& entity, std::string_view key)
 {
@@ -53,7 +58,7 @@ std::string textField(const json& entity, std::string_view key)
 
 std::string countryKey(const Document& document, std::optional<std::int64_t> id)
 {
-  if (!id)
+  if (!id.has_value())
   {
     return {};
   }
@@ -65,16 +70,17 @@ std::string countryKey(const Document& document, std::optional<std::int64_t> id)
 /** Country id an entity belongs to (0 when it has none or is a country). */
 std::int64_t countryOf(Kind kind, const json& entity, const Document& document)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return intField(entity, "country_id").value_or(0);
-    case Kind::Club:
+    case Club:
     {
       const auto league = intField(entity, "league_id");
       const json* found =
-          league ? document.find(Kind::League, *league) : nullptr;
+          league.has_value() ? document.find(League, *league) : nullptr;
       return found != nullptr ? intField(*found, "country_id").value_or(0) : 0;
     }
     default:
@@ -87,10 +93,11 @@ std::int64_t countryOf(Kind kind, const json& entity, const Document& document)
 std::string playerWeakKey(const json& entity, std::optional<int> season)
 {
   const std::int64_t age = intField(entity, "age").value_or(0);
-  const std::int64_t birth = season ? *season - age : age;
-  return normalise(textField(entity, "first_name") + " " +
-                   textField(entity, "last_name")) +
-         "|" + textField(entity, "nationality") + "|" + std::to_string(birth);
+  const std::int64_t birth = season.has_value() ? *season - age : age;
+  const std::string name =
+      normalise(std::format("{} {}", textField(entity, "first_name"),
+                            textField(entity, "last_name")));
+  return std::format("{}|{}|{}", name, textField(entity, "nationality"), birth);
 }
 
 /** Country and name: the weak identity of a club. Names are only unique
@@ -98,7 +105,8 @@ std::string playerWeakKey(const json& entity, std::optional<int> season)
 std::string clubWeakKey(const json& entity, const Document& document)
 {
   const auto league = intField(entity, "league_id");
-  const json* found = league ? document.find(Kind::League, *league) : nullptr;
+  const json* found =
+      league.has_value() ? document.find(Kind::League, *league) : nullptr;
   const std::string country =
       found != nullptr ? countryKey(document, intField(*found, "country_id"))
                        : std::string();
@@ -109,7 +117,8 @@ std::string clubWeakKey(const json& entity, const Document& document)
 std::string clubStrongKey(const json& entity, const Document& document)
 {
   const auto league = intField(entity, "league_id");
-  const json* found = league ? document.find(Kind::League, *league) : nullptr;
+  const json* found =
+      league.has_value() ? document.find(Kind::League, *league) : nullptr;
   const std::string country =
       found != nullptr ? countryKey(document, intField(*found, "country_id"))
                        : std::string();
@@ -122,8 +131,9 @@ std::string clubStrongKey(const json& entity, const Document& document)
 std::string playerClubKey(const json& entity, const Document& document)
 {
   const auto team = intField(entity, "team_id");
-  const json* club =
-      team && *team != 0 ? document.find(Kind::Club, *team) : nullptr;
+  const json* club = team.has_value() && *team != 0
+                         ? document.find(Kind::Club, *team)
+                         : nullptr;
   return club != nullptr ? clubStrongKey(*club, document) : std::string();
 }
 
@@ -131,30 +141,30 @@ std::string playerClubKey(const json& entity, const Document& document)
 std::string keyFor(Kind kind, const json& entity, const Document& document,
                    std::optional<int> season)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::Language:
-    case Kind::Confederation:
-    case Kind::Region:
-    case Kind::Country:
+    case Language:
+    case Confederation:
+    case Region:
+    case Country:
       return normalise(textField(entity, "name"));
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return countryKey(document, intField(entity, "country_id")) + "|" +
              normalise(textField(entity, "name"));
-    case Kind::Club:
+    case Club:
       return clubStrongKey(entity, document);
-    case Kind::Travel:
+    case Travel:
     {
       const std::int64_t from = intField(entity, "from").value_or(-1);
       const std::int64_t to = intField(entity, "to").value_or(-1);
-      return std::to_string(std::min(from, to)) + "-" +
-             std::to_string(std::max(from, to));
+      return std::format("{}-{}", std::min(from, to), std::max(from, to));
     }
-    case Kind::Player:
+    case Player:
       return playerWeakKey(entity, season) + "|" +
              playerClubKey(entity, document);
-    case Kind::COUNT:
+    case COUNT:
       break;
   }
   return {};
@@ -179,16 +189,17 @@ std::string weakKeyFor(Kind kind, const json& entity, const Document& document,
 /** Short machine-readable description of what a strong match rests on. */
 std::string strongBasis(Kind kind, bool by_year)
 {
+  using enum Kind;
   switch (kind)
   {
-    case Kind::City:
-    case Kind::League:
+    case City:
+    case League:
       return "name+country";
-    case Kind::Club:
+    case Club:
       return "name+country+league";
-    case Kind::Travel:
+    case Travel:
       return "route";
-    case Kind::Player:
+    case Player:
       return by_year ? "name+nationality+birth_year+club"
                      : "name+nationality+age+club";
     default:
@@ -267,8 +278,8 @@ std::string stripClubTokens(std::string_view name)
     {
       end = name.size();
     }
-    const std::string_view word = name.substr(start, end - start);
-    if (!word.empty() && !clubTokens().contains(word))
+    if (const std::string_view word = name.substr(start, end - start);
+        !word.empty() && !clubTokens().contains(word))
     {
       if (!out.empty())
       {
@@ -365,8 +376,8 @@ void flagLookAlikes(Kind kind, const Document& document,
     }
     std::string name = normalise(entityName(kind, *entity));
     std::string stripped = stripClubTokens(name);
-    buckets[countryOf(kind, *entity, document)].push_back(
-        {id, std::move(name), std::move(stripped)});
+    buckets[countryOf(kind, *entity, document)].emplace_back(
+        id, std::move(name), std::move(stripped));
   }
   for (const std::int64_t id : new_ids)
   {
@@ -386,31 +397,59 @@ void flagLookAlikes(Kind kind, const Document& document,
     {
       if (lookAlikePrepared(name, stripped, other.name, other.stripped))
       {
-        result.possible_duplicates.push_back(
-            {kind, other.id, id, "similar_name"});
+        result.possible_duplicates.emplace_back(kind, other.id, id,
+                                                "similar_name");
       }
     }
   }
 }
 
-void combineKind(Kind kind, const Document& base, const Document& incoming,
-                 std::optional<int> base_season,
-                 std::optional<int> incoming_season, CombineResult& result)
+/** Lets string keys be looked up without building a std::string. */
+struct StringHash
 {
-  Document& combined = result.document;
-  const bool travel = kind == Kind::Travel;
-  const json& base_rows = combined.section(kind);
-  const std::size_t base_count = base_rows.size();
+  using is_transparent = void;
+  std::size_t operator()(std::string_view text) const noexcept
+  {
+    return std::hash<std::string_view>{}(text);
+  }
+};
 
+using KeyCount =
+    std::unordered_map<std::string, std::size_t, StringHash, std::equal_to<>>;
+
+/** What the combined document holds of one kind before anything is added. */
+struct BaseIndex
+{
   // Strong identity -> id (travel: row position) over what the combined
   // document has. Several entries under one key make the key ambiguous.
   std::unordered_multimap<std::string, std::int64_t> known;
-  known.reserve(base_count + incoming.count(kind));
   // Weak identity -> ids, flagged for the user but never merged by itself.
   std::unordered_multimap<std::string, std::int64_t> weak;
   std::unordered_set<std::int64_t> used;
-  std::vector<std::int64_t> base_ids;
-  for (std::size_t i = 0; i < base_count; ++i)
+  std::vector<std::int64_t> ids;
+};
+
+struct IncomingRecords
+{
+  std::vector<Record> records;
+  std::vector<std::string> keys;  ///< Strong identity of each record.
+  KeyCount key_count;
+};
+
+struct KindPass
+{
+  Kind kind;
+  std::size_t base_count;
+  std::int64_t shift;  ///< Highest id of the base document.
+  std::optional<int> incoming_season;
+  bool by_year;
+};
+
+void indexBase(Kind kind, const json& base_rows, const Document& combined,
+               std::optional<int> base_season, BaseIndex& index)
+{
+  const bool travel = kind == Kind::Travel;
+  for (std::size_t i = 0; i < base_rows.size(); ++i)
   {
     const json& entity = base_rows[i];
     const std::int64_t id = entityId(entity);
@@ -418,32 +457,89 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
     {
       continue;
     }
-    known.emplace(keyFor(kind, entity, combined, base_season),
-                  travel ? static_cast<std::int64_t>(i) : id);
+    index.known.emplace(keyFor(kind, entity, combined, base_season),
+                        travel ? static_cast<std::int64_t>(i) : id);
     if (!travel)
     {
       if (std::string key = weakKeyFor(kind, entity, combined, base_season);
           !key.empty())
       {
-        weak.emplace(std::move(key), id);
+        index.weak.emplace(std::move(key), id);
       }
-      used.insert(id);
-      base_ids.push_back(id);
+      index.used.insert(id);
+      index.ids.push_back(id);
     }
   }
-  const bool by_year = base_season.has_value();
+}
 
-  const std::int64_t shift = base.highestId(kind);
+/** Rewrites references and computes the strong identity of every incoming
+ * entity, counting how many share one. */
+IncomingRecords readIncoming(const KindPass& pass, const Document& incoming,
+                             const CombineResult& result)
+{
+  const json& rows = incoming.section(pass.kind);
+  IncomingRecords out;
+  out.records.reserve(rows.size());
+  out.keys.reserve(rows.size());
+  for (const json& row : rows)
+  {
+    Record record;
+    record.entity = row;
+    record.old_id = entityId(row);
+    rewriteReferences(pass.kind, record.entity, result, Pass::OtherKinds);
+    if (pass.kind == Kind::Travel &&
+        (!intField(record.entity, "from").has_value() ||
+         !intField(record.entity, "to").has_value()))
+    {
+      continue;  // an end of the route was not part of the incoming world
+    }
+    out.keys.push_back(keyFor(pass.kind, record.entity, result.document,
+                              pass.incoming_season));
+    ++out.key_count[out.keys.back()];
+    out.records.push_back(std::move(record));
+  }
+  return out;
+}
+
+/** Flags every base entity sharing the weak identity of a new record. */
+void flagWeakMatches(const KindPass& pass, const Record& record,
+                     const BaseIndex& index, const Document& combined,
+                     std::vector<PossibleDuplicate>& flagged)
+{
+  const std::string weak_key =
+      weakKeyFor(pass.kind, record.entity, combined, pass.incoming_season);
+  if (weak_key.empty())
+  {
+    return;
+  }
+  const auto [weak_first, weak_last] = index.weak.equal_range(weak_key);
+  for (auto it = weak_first; it != weak_last; ++it)
+  {
+    flagged.emplace_back(pass.kind, it->second, record.target,
+                         weakBasis(pass.kind, pass.by_year));
+  }
+}
+
+/** Decides the combined id of every incoming entity. It is matched with an
+ * existing one only when the identity is strong and unambiguous (exactly one
+ * candidate on each side). Anything else is added as a new entity, and flagged
+ * for the user when a weaker or ambiguous match exists. */
+void assignTargets(const KindPass& pass, IncomingRecords& arrivals,
+                   BaseIndex& index, CombineResult& result,
+                   std::vector<PossibleDuplicate>& flagged)
+{
+  const Kind kind = pass.kind;
+  const bool travel = kind == Kind::Travel;
   std::int64_t cursor = minId(kind);
   const auto allocate = [&](std::int64_t old_id) -> std::optional<std::int64_t>
   {
-    const std::int64_t shifted = old_id + shift;
-    if (old_id >= 0 && shifted >= minId(kind) && shifted <= maxId(kind) &&
-        !used.contains(shifted))
+    if (const std::int64_t shifted = old_id + pass.shift;
+        old_id >= 0 && shifted >= minId(kind) && shifted <= maxId(kind) &&
+        !index.used.contains(shifted))
     {
       return shifted;
     }
-    while (cursor <= maxId(kind) && used.contains(cursor))
+    while (cursor <= maxId(kind) && index.used.contains(cursor))
     {
       ++cursor;
     }
@@ -454,83 +550,47 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
     return cursor;
   };
 
-  // Pass 0: rewrite references and compute the strong identity of every
-  // incoming entity, counting how many share one.
-  const json& rows = incoming.section(kind);
-  std::vector<Record> records;
-  records.reserve(rows.size());
-  std::unordered_map<std::string, std::size_t> incoming_count;
-  std::vector<std::string> keys;
-  keys.reserve(rows.size());
-  for (const json& row : rows)
-  {
-    Record record;
-    record.entity = row;
-    record.old_id = entityId(row);
-    rewriteReferences(kind, record.entity, result, Pass::OtherKinds);
-    if (travel &&
-        (!intField(record.entity, "from") || !intField(record.entity, "to")))
-    {
-      continue;  // an end of the route was not part of the incoming world
-    }
-    keys.push_back(keyFor(kind, record.entity, combined, incoming_season));
-    ++incoming_count[keys.back()];
-    records.push_back(std::move(record));
-  }
-
-  // Pass 1: decide the combined id of every incoming entity. It is matched
-  // with an existing one only when the identity is strong and unambiguous
-  // (exactly one candidate on each side). Anything else is added as a new
-  // entity, and flagged for the user when a weaker or ambiguous match exists.
-  std::vector<std::size_t> fresh;  // records that are new, in order
+  std::size_t fresh = 0;  // new travel rows go after the base ones
   std::vector<Record> kept;
-  kept.reserve(records.size());
-  std::vector<PossibleDuplicate> flagged;
-  for (std::size_t n = 0; n < records.size(); ++n)
+  kept.reserve(arrivals.records.size());
+  for (std::size_t n = 0; n < arrivals.records.size(); ++n)
   {
-    Record& record = records[n];
-    const std::string& key = keys[n];
-    const auto [first, last] = known.equal_range(key);
-    const auto candidates =
-        static_cast<std::size_t>(std::distance(first, last));
-    if (candidates == 1 && incoming_count.at(key) == 1)
+    Record& record = arrivals.records[n];
+    const std::string& key = arrivals.keys[n];
+    const auto [first, last] = index.known.equal_range(key);
+    if (const auto candidates =
+            static_cast<std::size_t>(std::distance(first, last));
+        candidates == 1 && arrivals.key_count.at(key) == 1)
     {
       record.matched = true;
       record.target = first->second;
     }
     else if (travel)
     {
-      record.target = static_cast<std::int64_t>(base_count + fresh.size());
-      fresh.push_back(kept.size());
+      record.target = static_cast<std::int64_t>(pass.base_count + fresh);
+      ++fresh;
     }
     else
     {
       // No free identifier left in the kind's range: the entity cannot be
       // represented in the combined world, so it is left out.
       const auto id = allocate(record.old_id);
-      if (!id)
+      if (!id.has_value())
       {
         continue;
       }
-      used.insert(*id);
+      index.used.insert(*id);
       record.target = *id;
-      fresh.push_back(kept.size());
       if (candidates > 0)
       {
         for (auto it = first; it != last; ++it)
         {
-          flagged.push_back({kind, it->second, *id, "ambiguous"});
+          flagged.emplace_back(kind, it->second, *id, "ambiguous");
         }
       }
-      else if (const std::string weak_key =
-                   weakKeyFor(kind, record.entity, combined, incoming_season);
-               !weak_key.empty())
+      else
       {
-        const auto [weak_first, weak_last] = weak.equal_range(weak_key);
-        for (auto it = weak_first; it != weak_last; ++it)
-        {
-          flagged.push_back({kind, it->second, *id, weakBasis(kind, by_year)});
-        }
+        flagWeakMatches(pass, record, index, result.document, flagged);
       }
     }
     if (!travel && record.old_id >= 0)
@@ -539,11 +599,77 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
     }
     kept.push_back(std::move(record));
   }
-  records = std::move(kept);
+  arrivals.records = std::move(kept);
+}
 
-  // Pass 2: same-kind references (parent leagues), then merge or add.
+/** A route listed the other way round is turned to match the existing row. */
+void alignRoute(const json& existing, json& route)
+{
+  if (intField(existing, "from") == intField(route, "to") &&
+      intField(existing, "to") == intField(route, "from"))
+  {
+    const json from = route["from"];
+    route["from"] = route["to"];
+    route["to"] = from;
+  }
+}
+
+/** Records a matched entity as merged when identical, else as a conflict. */
+void recordMatch(const KindPass& pass, Record& record, const Document& base,
+                 const Document& incoming, CombineResult& result)
+{
+  const Kind kind = pass.kind;
+  const bool travel = kind == Kind::Travel;
+  const json* existing = nullptr;
+  if (travel)
+  {
+    existing = &std::as_const(result.document)
+                    .section(kind)[static_cast<std::size_t>(record.target)];
+    alignRoute(*existing, record.entity);
+  }
+  else
+  {
+    existing = result.document.find(kind, record.target);
+  }
+  if (existing == nullptr)
+  {
+    return;
+  }
+  const std::vector<std::string> differing =
+      differingPaths(*existing, record.entity);
+  if (differing.empty())
+  {
+    ++result.merged[slot(kind)];
+    AutoMerge merge;
+    merge.kind = kind;
+    merge.base_id = record.target;
+    merge.incoming_id = travel ? -1 : record.old_id;
+    merge.entity = std::make_shared<const json>(record.entity);
+    merge.basis = strongBasis(kind, pass.by_year);
+    result.auto_merges.push_back(std::move(merge));
+    return;
+  }
+  Conflict conflict;
+  conflict.kind = kind;
+  conflict.base_id = record.target;
+  conflict.incoming = record.entity;
+  conflict.base_source = base.manifest().name;
+  conflict.incoming_source = incoming.manifest().name;
+  conflict.fields = differing;
+  conflict.basis = strongBasis(kind, pass.by_year);
+  result.conflicts.push_back(std::move(conflict));
+}
+
+/** Resolves same-kind references (parent leagues), then merges or adds each
+ * record. Returns the entities to append; @p new_ids gets their ids. */
+std::vector<json> mergeOrAdd(const KindPass& pass, std::vector<Record>& records,
+                             const Document& base, const Document& incoming,
+                             CombineResult& result,
+                             std::vector<std::int64_t>& new_ids)
+{
+  const Kind kind = pass.kind;
+  const bool travel = kind == Kind::Travel;
   std::vector<json> additions;
-  std::vector<std::int64_t> new_ids;
   for (Record& record : records)
   {
     rewriteReferences(kind, record.entity, result, Pass::SameKind);
@@ -551,62 +677,46 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
     {
       record.entity["id"] = record.target;
     }
-    const json* existing = nullptr;
     if (record.matched)
     {
-      if (travel)
-      {
-        existing = &base_rows[static_cast<std::size_t>(record.target)];
-        if (intField(*existing, "from") == intField(record.entity, "to") &&
-            intField(*existing, "to") == intField(record.entity, "from"))
-        {
-          const json from = record.entity["from"];
-          record.entity["from"] = record.entity["to"];
-          record.entity["to"] = from;
-        }
-      }
-      else
-      {
-        existing = combined.find(kind, record.target);
-      }
-      if (existing == nullptr)
-      {
-        continue;
-      }
-      const std::vector<std::string> differing =
-          differingPaths(*existing, record.entity);
-      if (differing.empty())
-      {
-        ++result.merged[slot(kind)];
-        AutoMerge merge;
-        merge.kind = kind;
-        merge.base_id = record.target;
-        merge.incoming_id = travel ? -1 : record.old_id;
-        merge.entity = std::make_shared<const json>(record.entity);
-        merge.basis = strongBasis(kind, by_year);
-        result.auto_merges.push_back(std::move(merge));
-        continue;
-      }
-      Conflict conflict;
-      conflict.kind = kind;
-      conflict.base_id = record.target;
-      conflict.incoming = record.entity;
-      conflict.base_source = base.manifest().name;
-      conflict.incoming_source = incoming.manifest().name;
-      conflict.fields = differing;
-      conflict.basis = strongBasis(kind, by_year);
-      result.conflicts.push_back(std::move(conflict));
+      recordMatch(pass, record, base, incoming, result);
       continue;
     }
     ++result.added[slot(kind)];
-    result.additions.push_back(
-        {kind, travel ? -1 : record.old_id, record.target});
+    result.additions.emplace_back(kind, travel ? -1 : record.old_id,
+                                  record.target);
     if (!travel)
     {
       new_ids.push_back(record.target);
     }
     additions.push_back(record.entity);
   }
+  return additions;
+}
+
+void combineKind(Kind kind, const Document& base, const Document& incoming,
+                 std::optional<int> base_season,
+                 std::optional<int> incoming_season, CombineResult& result)
+{
+  Document& combined = result.document;
+  const json& base_rows = combined.section(kind);
+  const std::size_t base_count = base_rows.size();
+
+  BaseIndex index;
+  index.known.reserve(base_count + incoming.count(kind));
+  indexBase(kind, base_rows, combined, base_season, index);
+
+  const KindPass pass{kind, base_count, base.highestId(kind), incoming_season,
+                      base_season.has_value()};
+
+  IncomingRecords arrivals = readIncoming(pass, incoming, result);
+
+  std::vector<PossibleDuplicate> flagged;
+  assignTargets(pass, arrivals, index, result, flagged);
+
+  std::vector<std::int64_t> new_ids;
+  std::vector<json> additions =
+      mergeOrAdd(pass, arrivals.records, base, incoming, result, new_ids);
 
   json& section = combined.section(kind);
   for (json& entity : additions)
@@ -619,7 +729,40 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
 
   if (kind != Kind::Player && kind != Kind::Travel)
   {
-    flagLookAlikes(kind, combined, base_ids, new_ids, result);
+    flagLookAlikes(kind, combined, index.ids, new_ids, result);
+  }
+}
+
+using MergedIds =
+    std::array<std::unordered_map<std::int64_t, std::size_t>,
+               static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>;
+using AddedIds =
+    std::array<std::unordered_set<std::int64_t>,
+               static_cast<std::size_t>(std::to_underlying(Kind::COUNT))>;
+
+/** Links the added rows of @p kind whose @p spec field points at a merged
+ * entity. */
+void linkField(Kind kind, const FieldSpec& spec, const Document& incoming,
+               const MergedIds& merged, const AddedIds& added,
+               CombineResult& result)
+{
+  for (const json& row : incoming.section(kind))
+  {
+    const json* value = get(row, spec.path);
+    const auto child = result.id_map[slot(kind)].find(entityId(row));
+    if (value == nullptr || !value->is_number_integer() ||
+        child == result.id_map[slot(kind)].end() ||
+        !added[slot(kind)].contains(child->second))
+    {
+      continue;
+    }
+    const auto parent =
+        merged[slot(*spec.reference)].find(value->get<std::int64_t>());
+    if (parent != merged[slot(*spec.reference)].end())
+    {
+      result.auto_merges[parent->second].children.emplace_back(
+          kind, child->second, std::string(spec.path));
+    }
   }
 }
 
@@ -627,9 +770,7 @@ void combineKind(Kind kind, const Document& base, const Document& incoming,
  * merge can be undone later. */
 void linkChildren(const Document& incoming, CombineResult& result)
 {
-  std::array<std::unordered_map<std::int64_t, std::size_t>,
-             static_cast<std::size_t>(Kind::COUNT)>
-      merged;
+  MergedIds merged;
   for (std::size_t i = 0; i < result.auto_merges.size(); ++i)
   {
     const AutoMerge& merge = result.auto_merges[i];
@@ -638,9 +779,7 @@ void linkChildren(const Document& incoming, CombineResult& result)
       merged[slot(merge.kind)].emplace(merge.incoming_id, i);
     }
   }
-  std::array<std::unordered_set<std::int64_t>,
-             static_cast<std::size_t>(Kind::COUNT)>
-      added;
+  AddedIds added;
   for (const Addition& addition : result.additions)
   {
     added[slot(addition.kind)].insert(addition.new_id);
@@ -658,24 +797,7 @@ void linkChildren(const Document& incoming, CombineResult& result)
       {
         continue;
       }
-      for (const json& row : incoming.section(kind))
-      {
-        const json* value = get(row, spec.path);
-        const auto child = result.id_map[slot(kind)].find(entityId(row));
-        if (value == nullptr || !value->is_number_integer() ||
-            child == result.id_map[slot(kind)].end() ||
-            !added[slot(kind)].contains(child->second))
-        {
-          continue;
-        }
-        const auto parent =
-            merged[slot(*spec.reference)].find(value->get<std::int64_t>());
-        if (parent != merged[slot(*spec.reference)].end())
-        {
-          result.auto_merges[parent->second].children.push_back(
-              {kind, child->second, std::string(spec.path)});
-        }
-      }
+      linkField(kind, spec, incoming, merged, added, result);
     }
   }
 }
@@ -684,7 +806,7 @@ void unionInto(json& target, const json& extra)
 {
   if (target.is_array() && extra.is_array())
   {
-    std::set<std::string> seen;
+    std::set<std::string, std::less<>> seen;
     for (const json& item : target)
     {
       seen.insert(item.dump());
@@ -750,8 +872,8 @@ void replaceEntity(Document& document, const Conflict& conflict)
   if (conflict.kind == Kind::Travel)
   {
     json& rows = document.section(Kind::Travel);
-    const auto position = static_cast<std::size_t>(conflict.base_id);
-    if (conflict.base_id >= 0 && position < rows.size())
+    if (const auto position = static_cast<std::size_t>(conflict.base_id);
+        conflict.base_id >= 0 && position < rows.size())
     {
       rows[position] = conflict.incoming;
     }
@@ -762,6 +884,21 @@ void replaceEntity(Document& document, const Conflict& conflict)
     *entity = conflict.incoming;
     (*entity)["id"] = conflict.base_id;
     document.invalidate();
+  }
+}
+
+/** Points every @p path reference to drop_id in @p section at keep_id. */
+void redirectReferences(json& section, std::string_view path,
+                        std::int64_t keep_id, std::int64_t drop_id)
+{
+  for (json& entity : section)
+  {
+    const json* value = get(entity, path);
+    if (value != nullptr && value->is_number_integer() &&
+        value->get<std::int64_t>() == drop_id)
+    {
+      set(entity, path, keep_id);
+    }
   }
 }
 }  // namespace
@@ -784,7 +921,8 @@ CombineResult combine(const Document& base, const Document& incoming)
   const std::optional<int> base_season = base.manifest().season;
   const std::optional<int> incoming_season = incoming.manifest().season;
   // Birth years are only comparable when both worlds say what year they are.
-  const bool use_season = base_season && incoming_season;
+  const bool use_season =
+      base_season.has_value() && incoming_season.has_value();
   for (const Kind kind : KINDS)
   {
     combineKind(kind, base, incoming, use_season ? base_season : std::nullopt,
@@ -821,7 +959,7 @@ std::optional<std::int64_t> separate(Document& document, const AutoMerge& merge)
     return static_cast<std::int64_t>(rows.size()) - 1;
   }
   const auto id = document.freeId(merge.kind);
-  if (!id)
+  if (!id.has_value())
   {
     return std::nullopt;
   }
@@ -855,7 +993,7 @@ void resolve(Document& document, const Conflict& conflict, Choice choice)
         return;
       }
       const auto id = document.freeId(conflict.kind);
-      if (!id)
+      if (!id.has_value())
       {
         return;
       }
@@ -897,7 +1035,7 @@ void resolveFields(Document& document, const Conflict& conflict,
 }
 
 void resolveAll(Document& document, std::vector<Conflict>& conflicts,
-                const std::string& source)
+                std::string_view source)
 {
   for (const Conflict& conflict : conflicts)
   {
@@ -923,15 +1061,7 @@ void mergeInto(Document& document, Kind kind, std::int64_t keep_id,
       {
         continue;
       }
-      for (json& entity : document.section(other))
-      {
-        const json* value = get(entity, spec.path);
-        if (value != nullptr && value->is_number_integer() &&
-            value->get<std::int64_t>() == drop_id)
-        {
-          set(entity, spec.path, keep_id);
-        }
-      }
+      redirectReferences(document.section(other), spec.path, keep_id, drop_id);
     }
   }
   document.remove(kind, drop_id);
@@ -944,7 +1074,7 @@ void mergeInto(Document& document, Kind kind, std::int64_t keep_id,
     for (const json& row : rows)
     {
       const auto from = intField(row, "from");
-      if (!from || from != intField(row, "to"))
+      if (!from.has_value() || from != intField(row, "to"))
       {
         kept.push_back(row);
       }

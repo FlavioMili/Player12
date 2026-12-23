@@ -315,7 +315,7 @@ std::map<std::string, float> completeStats(const json& authored,
   {
     if (!value.is_number()) continue;
     const float rating = std::clamp(value.get<float>(), 0.0F, 100.0F);
-    stats.emplace(name, rating);
+    stats.try_emplace(name, rating);
     total += rating;
   }
   const float mean =
@@ -411,7 +411,7 @@ std::unordered_map<TeamID, ClubIdentity> DataGenerator::loadClubIdentities()
       identity.reputation = static_cast<std::uint8_t>(
           std::clamp(reputation->get<double>(), 0.0, 100.0));
     }
-    identities.emplace(item.at("id").get<TeamID>(), std::move(identity));
+    identities.try_emplace(item.at("id").get<TeamID>(), std::move(identity));
   }
   return identities;
 }
@@ -428,8 +428,8 @@ DataGenerator::clubArticles()
         {
           std::string article = item.value("article_it", std::string());
           if (!article.empty())
-            articles.emplace(item.at("name").get<std::string>(),
-                             std::move(article));
+            articles.try_emplace(item.at("name").get<std::string>(),
+                                 std::move(article));
         }
         return articles;
       });
@@ -496,9 +496,12 @@ std::vector<Player> DataGenerator::generatePlayers(const GameData& gamedata,
     const std::string foot_text = item.value("preferred_foot", "Right");
     // "Both" is stored; where a single side is required it behaves as
     // Right, matching the pre-Both fallback.
-    const Foot foot = foot_text == "Left"   ? Foot::Left
-                      : foot_text == "Both" ? Foot::Both
-                                            : Foot::Right;
+    const Foot foot = [&foot_text]
+    {
+      if (foot_text == "Left") return Foot::Left;
+      if (foot_text == "Both") return Foot::Both;
+      return Foot::Right;
+    }();
     Player& player = players.emplace_back(
         item.at("id").get<uint32_t>(), team_id,
         item.at("first_name").get<std::string>(),
@@ -526,8 +529,7 @@ std::vector<Player> DataGenerator::generatePlayers(const GameData& gamedata,
   // Sorted so that player ids do not depend on hash-map iteration order.
   std::vector<std::reference_wrapper<const Team>> ordered(teams.begin(),
                                                           teams.end());
-  std::ranges::sort(ordered, {},
-                    [](const auto& team) { return team.get().getId(); });
+  std::ranges::sort(ordered, {}, &Team::getId);
   size_t generated_players = 0;
   for (const auto& team_ref : ordered)
   {

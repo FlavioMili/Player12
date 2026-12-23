@@ -95,8 +95,8 @@ class BoardRequestsScene : public ManagementScene
   void renderOffers(float width);
   void renderRequests(float width);
   void renderLicence(float width);
-  void renderPromises(float width);
-  void renderHistory(float width);
+  void renderPromises(float width) const;
+  void renderHistory(float width) const;
   void ask(BoardRequestKind kind, std::uint8_t size);
   void showAnswer(const BoardRequestRecord& record);
 

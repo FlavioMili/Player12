@@ -283,6 +283,86 @@ double effectiveCeiling(const BuyerContext& context)
          (1.0 + deadline);
 }
 
+namespace
+{
+/** Reply to an asking price far above what the buyer would ever pay. */
+void answerUnrealistic(BuyerReply& reply, const BuyerContext& context,
+                       const OfferTerms& current, double cost, double ceiling)
+{
+  reply.insulted = true;
+  if (cost > ceiling * static_cast<double>(B::WALK_OUT_MULTIPLE) ||
+      context.insults + 1 >= B::MAX_INSULTS)
+  {
+    reply.reasons.push_back(Why::Insulted);
+    return;
+  }
+  reply.decision = Decision::Counter;
+  reply.move = Move::Restated;
+  reply.terms = current;
+  reply.reasons.push_back(Why::Unrealistic);
+}
+
+/** How much of the gap to the wanted price the buyer closes this round. */
+double concessionShare(const BuyerContext& context, bool final_offer,
+                       bool deadline)
+{
+  if (final_offer) return 1.0;
+  return std::min(
+      1.0,
+      static_cast<double>(B::FIRST_CONCESSION) +
+          static_cast<double>(B::CONCESSION_STEP) * context.answered +
+          static_cast<double>(B::RIVAL_CONCESSION_BONUS) * context.rivals +
+          (deadline ? static_cast<double>(B::DEADLINE_CONCESSION_BONUS) : 0.0));
+}
+
+/** The club's own structure, cut down to what the buyer tolerates. */
+Shape toleratedShape(const OfferTerms& asked, int age, std::vector<Why>& notes)
+{
+  Shape base = shapeOf(asked);
+  if (base.addOnShare() > static_cast<double>(B::MAX_ADD_ON_SHARE))
+  {
+    const double scale =
+        static_cast<double>(B::MAX_ADD_ON_SHARE) / base.addOnShare();
+    base.appearance_share *= scale;
+    base.goal_share *= scale;
+    notes.push_back(Why::AddOnsTrimmed);
+  }
+  if (base.sell_on_percent >= SELL_ON_CUT_FROM && age <= B::SELL_ON_PRIME_AGE)
+  {
+    base.sell_on_percent =
+        static_cast<std::uint8_t>(base.sell_on_percent - SELL_ON_CUT);
+    notes.push_back(Why::SellOnCut);
+  }
+  return base;
+}
+
+/** Structure of the counter offer and why it has that form. */
+template <typename FeeFor, typename FitsCash>
+std::pair<Shape, Why> counterShape(const Shape& base, double roll,
+                                   std::vector<Why>& notes,
+                                   const FeeFor& feeFor,
+                                   const FitsCash& fitsCash)
+{
+  if (!fitsCash(base, feeFor(base)))
+  {
+    // Short of cash: spread the money until the signing-day part fits,
+    // else offer what the cash allows.
+    notes.push_back(Why::CashLimited);
+    Shape shape = spread(base);
+    for (const auto& [upfront, years] : CASH_PLANS)
+    {
+      if (fitsCash(shape, feeFor(shape))) break;
+      shape.upfront_percent = std::min(shape.upfront_percent, upfront);
+      shape.instalment_years = std::max(shape.instalment_years, years);
+    }
+    return {shape, Why::MoreInstalments};
+  }
+  if (roll < SPREAD_ROLL) return {spread(base), Why::MoreInstalments};
+  if (roll < ADD_ONS_ROLL) return {withAddOns(base), Why::AddOnsInsteadOfCash};
+  return {base, Why::Improved};
+}
+}  // namespace
+
 BuyerReply respond(const BuyerContext& context, const OfferTerms& current,
                    const OfferTerms& asked, bool firm, double roll)
 {
@@ -319,52 +399,19 @@ BuyerReply respond(const BuyerContext& context, const OfferTerms& current,
   }
   if (cost > ceiling * static_cast<double>(B::INSULT_MULTIPLE))
   {
-    reply.insulted = true;
-    if (cost > ceiling * static_cast<double>(B::WALK_OUT_MULTIPLE) ||
-        context.insults + 1 >= B::MAX_INSULTS)
-    {
-      reply.reasons.push_back(Why::Insulted);
-      return reply;
-    }
-    reply.decision = Decision::Counter;
-    reply.move = Move::Restated;
-    reply.terms = current;
-    reply.reasons.push_back(Why::Unrealistic);
+    answerUnrealistic(reply, context, current, cost, ceiling);
     return reply;
   }
 
   const bool final_offer = firm || context.answered + 1 >= context.patience;
   const double previous = buyerCost(current, context.age);
   const double wanted = std::min(cost, ceiling);
-  double share = 1.0;
-  if (!final_offer)
-    share = std::min(
-        1.0,
-        static_cast<double>(B::FIRST_CONCESSION) +
-            static_cast<double>(B::CONCESSION_STEP) * context.answered +
-            static_cast<double>(B::RIVAL_CONCESSION_BONUS) * context.rivals +
-            (deadline ? static_cast<double>(B::DEADLINE_CONCESSION_BONUS)
-                      : 0.0));
+  const double share = concessionShare(context, final_offer, deadline);
   const double target = std::max(previous, std::lerp(previous, wanted, share));
 
   // Start from the club's own structure, within what the buyer tolerates.
-  Shape base = shapeOf(asked);
   std::vector<Why> notes;
-  if (base.addOnShare() > static_cast<double>(B::MAX_ADD_ON_SHARE))
-  {
-    const double scale =
-        static_cast<double>(B::MAX_ADD_ON_SHARE) / base.addOnShare();
-    base.appearance_share *= scale;
-    base.goal_share *= scale;
-    notes.push_back(Why::AddOnsTrimmed);
-  }
-  if (base.sell_on_percent >= SELL_ON_CUT_FROM &&
-      context.age <= B::SELL_ON_PRIME_AGE)
-  {
-    base.sell_on_percent =
-        static_cast<std::uint8_t>(base.sell_on_percent - SELL_ON_CUT);
-    notes.push_back(Why::SellOnCut);
-  }
+  const Shape base = toleratedShape(asked, context.age, notes);
 
   const auto feeFor = [target, age = context.age](const Shape& shape)
   {
@@ -375,32 +422,7 @@ BuyerReply respond(const BuyerContext& context, const OfferTerms& current,
       [cash = context.cash](const Shape& shape, std::uint32_t fee)
   { return signingCash(shape.build(fee)) <= cash; };
 
-  Shape shape = base;
-  Why plan = Why::Improved;
-  if (!fitsCash(base, feeFor(base)))
-  {
-    // Short of cash: spread the money until the signing-day part fits,
-    // else offer what the cash allows.
-    notes.push_back(Why::CashLimited);
-    plan = Why::MoreInstalments;
-    shape = spread(base);
-    for (const auto& [upfront, years] : CASH_PLANS)
-    {
-      if (fitsCash(shape, feeFor(shape))) break;
-      shape.upfront_percent = std::min(shape.upfront_percent, upfront);
-      shape.instalment_years = std::max(shape.instalment_years, years);
-    }
-  }
-  else if (roll < SPREAD_ROLL)
-  {
-    plan = Why::MoreInstalments;
-    shape = spread(base);
-  }
-  else if (roll < ADD_ONS_ROLL)
-  {
-    plan = Why::AddOnsInsteadOfCash;
-    shape = withAddOns(base);
-  }
+  auto [shape, plan] = counterShape(base, roll, notes, feeFor, fitsCash);
 
   std::uint32_t fee = feeFor(shape);
   if (!fitsCash(shape, fee))

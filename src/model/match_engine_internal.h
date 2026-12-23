@@ -62,7 +62,7 @@ struct DirectionMix
 };
 inline DirectionMix directionMix(float angle)
 {
-  constexpr float STEP = 0.25F * 3.14159265F;
+  constexpr float STEP = 0.25F * std::numbers::pi_v<float>;
   const float steps = std::clamp(angle / STEP, 0.0F, 4.0F);
   const std::size_t below =
       std::min<std::size_t>(static_cast<std::size_t>(steps), 3);
@@ -109,6 +109,97 @@ inline PitchPoint clampToBoards(const MatchPitch& pitch, PitchPoint at)
   return PitchPoint{clampToBoardsX(pitch, at.x), clampToBoardsY(pitch, at.y)};
 }
 
+/** A step's direction away from a point it must stay a radius off: along
+ * its offset (dx, dy) from that point, else along where it started, else
+ * the fallback. */
+inline Vector2F awayFrom(float dx, float dy, float gap, float fromX,
+                         float fromY, float fromGap, Vector2F fallback)
+{
+  if (gap > 1e-4F)
+  {
+    return {.x = dx / gap, .y = dy / gap};
+  }
+  if (fromGap > 1e-4F)
+  {
+    return {.x = fromX / fromGap, .y = fromY / fromGap};
+  }
+  return fallback;
+}
+
+/** A body at a goal frame, in its local metres: u behind the goal line, v
+ * across from its centre, and which of them the frame moved. */
+struct FrameSpot
+{
+  float u = 0.0F;
+  float v = 0.0F;
+  bool movedU = false;
+  bool movedV = false;
+};
+
+/** Kept off the side nets (at v = -W and W), post to back net (depth D),
+ * on the side it started on (v0). */
+inline void keepOffSideNets(float W, float D, float v0, FrameSpot& at)
+{
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  for (const float side : {-W, W})
+  {
+    if (at.u < 0.0F || at.u > D)
+    {
+      continue;
+    }
+    const float keep = v0 > side || (v0 == side && side > 0.0F) ? 1.0F : -1.0F;
+    if ((at.v - side) * keep < R)
+    {
+      at.v = side + keep * R;
+      at.movedV = true;
+    }
+  }
+}
+
+/** Kept off the back net, on the side it started on (u0). */
+inline void keepOffBackNet(float W, float D, float u0, FrameSpot& at)
+{
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  if (std::abs(at.v) <= W)
+  {
+    const float keep = u0 >= D ? 1.0F : -1.0F;
+    if ((at.u - D) * keep < R)
+    {
+      at.u = D + keep * R;
+      at.movedU = true;
+    }
+  }
+}
+
+/** Kept round the posts and the back corners. */
+inline void keepRoundPosts(float W, float D, float u0, float v0, FrameSpot& at)
+{
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  for (const float cornerU : {0.0F, D})
+  {
+    for (const float cornerV : {-W, W})
+    {
+      const float du = at.u - cornerU;
+      const float dv = at.v - cornerV;
+      const float gap = std::sqrt((du * du) + (dv * dv));
+      if (gap >= R)
+      {
+        continue;
+      }
+      const float fromU = u0 - cornerU;
+      const float fromV = v0 - cornerV;
+      const float fromGap = std::sqrt((fromU * fromU) + (fromV * fromV));
+      // On it: back out the way he came (or out of the goal).
+      const Vector2F away =
+          awayFrom(du, dv, gap, fromU, fromV, fromGap, {.x = -1.0F, .y = 0.0F});
+      at.u = cornerU + away.x * R;
+      at.v = cornerV + away.y * R;
+      at.movedU = true;
+      at.movedV = true;
+    }
+  }
+}
+
 /**
  * A body moving from `from` to `to` kept out of the goal frames: the posts,
  * side nets and back net are thin walls he cannot cross (the goal is open
@@ -129,70 +220,20 @@ inline PitchPoint keepOutOfGoalFrames(const MatchPitch& pitch, PitchPoint from,
   const float behind = right ? 1.0F : -1.0F;
   const float u0 = (from.x - lineX) * behind;
   const float v0 = from.y - pitch.atY(P::CENTRE);
-  float u = (to.x - lineX) * behind;
-  float v = to.y - pitch.atY(P::CENTRE);
+  const float u = (to.x - lineX) * behind;
+  const float v = to.y - pitch.atY(P::CENTRE);
   // Nowhere near this frame, before or after: nothing to meet.
   if (std::max(u0, u) < -R || std::min(u0, u) > D + R ||
       std::min(v0, v) > W + R || std::max(v0, v) < -(W + R))
   {
     return to;
   }
-  bool movedU = false;
-  bool movedV = false;
-  // The side nets, post to back net.
-  for (const float side : {-W, W})
-  {
-    if (u < 0.0F || u > D)
-    {
-      continue;
-    }
-    const float keep = v0 > side || (v0 == side && side > 0.0F) ? 1.0F : -1.0F;
-    if ((v - side) * keep < R)
-    {
-      v = side + keep * R;
-      movedV = true;
-    }
-  }
-  // The back net.
-  if (std::abs(v) <= W)
-  {
-    const float keep = u0 >= D ? 1.0F : -1.0F;
-    if ((u - D) * keep < R)
-    {
-      u = D + keep * R;
-      movedU = true;
-    }
-  }
-  // The posts and the back corners: round them.
-  for (const float cornerU : {0.0F, D})
-  {
-    for (const float cornerV : {-W, W})
-    {
-      const float du = u - cornerU;
-      const float dv = v - cornerV;
-      const float gap = std::sqrt((du * du) + (dv * dv));
-      if (gap >= R)
-      {
-        continue;
-      }
-      const float fromU = u0 - cornerU;
-      const float fromV = v0 - cornerV;
-      const float fromGap = std::sqrt((fromU * fromU) + (fromV * fromV));
-      // On it: back out the way he came (or out of the goal).
-      const float awayU = gap > 1e-4F       ? du / gap
-                          : fromGap > 1e-4F ? fromU / fromGap
-                                            : -1.0F;
-      const float awayV = gap > 1e-4F       ? dv / gap
-                          : fromGap > 1e-4F ? fromV / fromGap
-                                            : 0.0F;
-      u = cornerU + awayU * R;
-      v = cornerV + awayV * R;
-      movedU = true;
-      movedV = true;
-    }
-  }
-  return PitchPoint{movedU ? lineX + (u * behind) : to.x,
-                    movedV ? pitch.atY(P::CENTRE) + v : to.y};
+  FrameSpot spot{.u = u, .v = v};
+  keepOffSideNets(W, D, v0, spot);
+  keepOffBackNet(W, D, u0, spot);
+  keepRoundPosts(W, D, u0, v0, spot);
+  return PitchPoint{spot.movedU ? lineX + (spot.u * behind) : to.x,
+                    spot.movedV ? pitch.atY(P::CENTRE) + spot.v : to.y};
 }
 
 /**
@@ -222,8 +263,8 @@ inline bool keepOffWall(bool alongX, float plane, float low, float high,
   const float t = (across0 - face) * keep > 0.0F && std::abs(span) > 1e-6F
                       ? (face - across0) / span
                       : 0.0F;
-  const float along = along0 + ((along1 - along0) * t);
-  if (along < low || along > high)
+  if (const float along = along0 + ((along1 - along0) * t);
+      along < low || along > high)
   {
     return false;
   }
@@ -247,13 +288,9 @@ inline bool keepOffWallEnd(Vector2F end, Vector2F from, Vector2F& to)
   const float fromY = from.y - end.y;
   const float fromGap = std::sqrt((fromX * fromX) + (fromY * fromY));
   // On it: back out the way he came.
-  const float awayX = gap > 1e-4F       ? dx / gap
-                      : fromGap > 1e-4F ? fromX / fromGap
-                                        : 0.0F;
-  const float awayY = gap > 1e-4F       ? dy / gap
-                      : fromGap > 1e-4F ? fromY / fromGap
-                                        : -1.0F;
-  to = {.x = end.x + (awayX * R), .y = end.y + (awayY * R)};
+  const Vector2F away =
+      awayFrom(dx, dy, gap, fromX, fromY, fromGap, {.x = 0.0F, .y = -1.0F});
+  to = {.x = end.x + (away.x * R), .y = end.y + (away.y * R)};
   return true;
 }
 
@@ -302,12 +339,13 @@ inline PitchPoint keepOffGround(const MatchPitch& pitch, PitchPoint from,
     return out;
   }
   // Inside the boards, before and after: nothing to meet.
-  const auto insideBoards = [&pitch](PitchPoint at)
-  {
-    return at.x >= pitch.bodyMinX && at.x <= pitch.bodyMaxX &&
-           at.y >= pitch.bodyMinY && at.y <= pitch.bodyMaxY;
-  };
-  if (insideBoards(from) && insideBoards(to))
+  if (const auto insideBoards =
+          [&pitch](PitchPoint at)
+      {
+        return at.x >= pitch.bodyMinX && at.x <= pitch.bodyMaxX &&
+               at.y >= pitch.bodyMinY && at.y <= pitch.bodyMaxY;
+      };
+      insideBoards(from) && insideBoards(to))
   {
     return to;
   }
@@ -373,9 +411,8 @@ inline PitchPoint clampToReach(const MatchPitch& pitch, PitchPoint at)
 {
   const MatchGround::Layout& G = pitch.ground;
   const float x = at.x;
-  const float y = at.y;
-  if (x >= G.tunnel.x0 && x <= G.tunnel.x1 && y >= G.boardsY - 1.0F &&
-      y <= G.tunnel.y1)
+  if (const float y = at.y; x >= G.tunnel.x0 && x <= G.tunnel.x1 &&
+                            y >= G.boardsY - 1.0F && y <= G.tunnel.y1)
   {
     return at;
   }
@@ -435,8 +472,8 @@ inline Vector2F nearestExit(const MatchPitch& pitch, Vector2F at)
   }};
   Vector2F exit =
       std::ranges::min(exits, {}, &std::pair<float, Vector2F>::first).second;
-  const float CLEAR_OF_POST = pitch.goal.halfWidth + 1.5F;
-  if ((exit.x < 0.0F || exit.x > pitch.length) &&
+  if (const float CLEAR_OF_POST = pitch.goal.halfWidth + 1.5F;
+      (exit.x < 0.0F || exit.x > pitch.length) &&
       std::abs(exit.y - (0.5F * pitch.width)) < CLEAR_OF_POST)
   {
     exit.y = 0.5F * pitch.width +
@@ -533,9 +570,9 @@ inline float gaussian(std::mt19937& engine)  // NOSONAR: seeded, reproducible
 
 inline bool stateClockRuns(MatchState state)
 {
-  return state != MatchState::KICK_OFF && state != MatchState::HALF_TIME &&
-         state != MatchState::FULL_TIME &&
-         state != MatchState::PENALTY_SHOOTOUT;
+  using enum MatchState;
+  return state != KICK_OFF && state != HALF_TIME && state != FULL_TIME &&
+         state != PENALTY_SHOOTOUT;
 }
 
 inline bool active(const MatchPlayer& player)
@@ -545,20 +582,19 @@ inline bool active(const MatchPlayer& player)
 
 inline bool isHighlightTrigger(MatchEventType type)
 {
-  return type == MatchEventType::SHOT || type == MatchEventType::GOAL ||
-         type == MatchEventType::OWN_GOAL || type == MatchEventType::PENALTY ||
-         type == MatchEventType::YELLOW_CARD ||
-         type == MatchEventType::SECOND_YELLOW ||
-         type == MatchEventType::RED_CARD ||
-         type == MatchEventType::PENALTY_SHOOTOUT;
+  using enum MatchEventType;
+  return type == SHOT || type == GOAL || type == OWN_GOAL || type == PENALTY ||
+         type == YELLOW_CARD || type == SECOND_YELLOW || type == RED_CARD ||
+         type == PENALTY_SHOOTOUT;
 }
 
 /** Whether a point lies in the penalty area defended by the given side. */
 inline bool inPenaltyArea(const MatchPitch& pitch, PitchPoint position,
                           bool defendingHome)
 {
-  const float HALF_WIDTH = MatchTuning::Pitch::PENALTY_AREA_HALF_WIDTH_METRES;
-  if (std::abs(position.y - pitch.atY(MatchTuning::Pitch::CENTRE)) > HALF_WIDTH)
+  if (const float HALF_WIDTH =
+          MatchTuning::Pitch::PENALTY_AREA_HALF_WIDTH_METRES;
+      std::abs(position.y - pitch.atY(MatchTuning::Pitch::CENTRE)) > HALF_WIDTH)
   {
     return false;
   }
@@ -570,25 +606,25 @@ inline bool inPenaltyArea(const MatchPitch& pitch, PitchPoint position,
 
 inline bool isDefensiveRole(PlayerRole role)
 {
-  return role == PlayerRole::CB || role == PlayerRole::LB ||
-         role == PlayerRole::RB || role == PlayerRole::CDM;
+  using enum PlayerRole;
+  return role == CB || role == LB || role == RB || role == CDM;
 }
 
 inline bool isAttackingRole(PlayerRole role)
 {
-  return role == PlayerRole::ST || role == PlayerRole::LW ||
-         role == PlayerRole::RW || role == PlayerRole::CAM;
+  using enum PlayerRole;
+  return role == ST || role == LW || role == RW || role == CAM;
 }
 
 /** Coarse role group used to pick like-for-like substitutes. */
 inline int roleGroup(PlayerRole role)
 {
-  if (role == PlayerRole::GK)
+  using enum PlayerRole;
+  if (role == GK)
   {
     return 0;
   }
-  if (role == PlayerRole::CB || role == PlayerRole::LB ||
-      role == PlayerRole::RB)
+  if (role == CB || role == LB || role == RB)
   {
     return 1;
   }
@@ -628,29 +664,30 @@ inline std::string_view stateName(MatchState state)
 {
   switch (state)
   {
-    case MatchState::KICK_OFF:
+    using enum MatchState;
+    case KICK_OFF:
       return "kick_off";
-    case MatchState::PLAYING:
+    case PLAYING:
       return "playing";
-    case MatchState::THROW_IN:
+    case THROW_IN:
       return "throw_in";
-    case MatchState::GOAL_KICK:
+    case GOAL_KICK:
       return "goal_kick";
-    case MatchState::CORNER_KICK:
+    case CORNER_KICK:
       return "corner_kick";
-    case MatchState::FREE_KICK:
+    case FREE_KICK:
       return "free_kick";
-    case MatchState::PENALTY:
+    case PENALTY:
       return "penalty";
-    case MatchState::GOAL:
+    case GOAL:
       return "goal";
-    case MatchState::PENALTY_SHOOTOUT:
+    case PENALTY_SHOOTOUT:
       return "penalty_shootout";
-    case MatchState::HALF_TIME:
+    case HALF_TIME:
       return "half_time";
-    case MatchState::FULL_TIME:
+    case FULL_TIME:
       return "full_time";
-    case MatchState::SERVE:
+    case SERVE:
       return "serve";
   }
   return "unknown";
@@ -660,19 +697,20 @@ inline std::string_view teamPhaseName(TeamPhase phase)
 {
   switch (phase)
   {
-    case TeamPhase::STOPPAGE:
+    using enum TeamPhase;
+    case STOPPAGE:
       return "stoppage";
-    case TeamPhase::SET_PIECE:
+    case SET_PIECE:
       return "set_piece";
-    case TeamPhase::DEFENSIVE_BLOCK:
+    case DEFENSIVE_BLOCK:
       return "defensive_block";
-    case TeamPhase::DEFENSIVE_TRANSITION:
+    case DEFENSIVE_TRANSITION:
       return "defensive_transition";
-    case TeamPhase::ATTACKING_TRANSITION:
+    case ATTACKING_TRANSITION:
       return "attacking_transition";
-    case TeamPhase::POSSESSION:
+    case POSSESSION:
       return "possession";
-    case TeamPhase::FINAL_THIRD:
+    case FINAL_THIRD:
       return "final_third";
   }
   return "unknown";
@@ -682,33 +720,34 @@ inline std::string_view intentName(PlayerIntent intent)
 {
   switch (intent)
   {
-    case PlayerIntent::HOLD_SHAPE:
+    using enum PlayerIntent;
+    case HOLD_SHAPE:
       return "hold_shape";
-    case PlayerIntent::CARRY_BALL:
+    case CARRY_BALL:
       return "carry_ball";
-    case PlayerIntent::OFFER_SUPPORT:
+    case OFFER_SUPPORT:
       return "offer_support";
-    case PlayerIntent::RECEIVE_PASS:
+    case RECEIVE_PASS:
       return "receive_pass";
-    case PlayerIntent::RUN_IN_BEHIND:
+    case RUN_IN_BEHIND:
       return "run_in_behind";
-    case PlayerIntent::ATTACK_BOX:
+    case ATTACK_BOX:
       return "attack_box";
-    case PlayerIntent::OVERLAP:
+    case OVERLAP:
       return "overlap";
-    case PlayerIntent::PRESS_BALL:
+    case PRESS_BALL:
       return "press_ball";
-    case PlayerIntent::COVER_PRESS:
+    case COVER_PRESS:
       return "cover_press";
-    case PlayerIntent::BLOCK_PASSING_LANE:
+    case BLOCK_PASSING_LANE:
       return "block_passing_lane";
-    case PlayerIntent::MARK_OPPONENT:
+    case MARK_OPPONENT:
       return "mark_opponent";
-    case PlayerIntent::CLAIM_LOOSE_BALL:
+    case CLAIM_LOOSE_BALL:
       return "claim_loose_ball";
-    case PlayerIntent::RECOVER_SHAPE:
+    case RECOVER_SHAPE:
       return "recover_shape";
-    case PlayerIntent::GOALKEEP:
+    case GOALKEEP:
       return "goalkeep";
   }
   return "unknown";
@@ -718,21 +757,22 @@ inline std::string_view passIntentName(PassIntent intent)
 {
   switch (intent)
   {
-    case PassIntent::RECYCLE:
+    using enum PassIntent;
+    case RECYCLE:
       return "recycle";
-    case PassIntent::PROGRESSIVE:
+    case PROGRESSIVE:
       return "progressive";
-    case PassIntent::THROUGH_BALL:
+    case THROUGH_BALL:
       return "through_ball";
-    case PassIntent::CROSS:
+    case CROSS:
       return "cross";
-    case PassIntent::CUTBACK:
+    case CUTBACK:
       return "cutback";
-    case PassIntent::SWITCH_PLAY:
+    case SWITCH_PLAY:
       return "switch_play";
-    case PassIntent::PRESSURE_RELEASE:
+    case PRESSURE_RELEASE:
       return "pressure_release";
-    case PassIntent::SET_PIECE:
+    case SET_PIECE:
       return "set_piece";
   }
   return "unknown";
@@ -742,17 +782,18 @@ inline std::string_view scenarioActionName(ScenarioAction action)
 {
   switch (action)
   {
-    case ScenarioAction::SHOT:
+    using enum ScenarioAction;
+    case SHOT:
       return "shot";
-    case ScenarioAction::PASS:
+    case PASS:
       return "pass";
-    case ScenarioAction::CARRY:
+    case CARRY:
       return "carry";
-    case ScenarioAction::SHIELD:
+    case SHIELD:
       return "shield";
-    case ScenarioAction::CLEAR:
+    case CLEAR:
       return "clear";
-    case ScenarioAction::NONE:
+    case NONE:
       return "none";
   }
   return "unknown";

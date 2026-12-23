@@ -11,8 +11,11 @@
 #include <sqlite3.h>
 
 #include <algorithm>
+#include <cstddef>
+#include <format>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "database/database_connection.h"
 #include "database/gamedata.h"
@@ -45,6 +48,7 @@ constexpr std::int64_t LEAGUE_COUNTRY_BASE = 100'000;
 constexpr int MAX_PYRAMID_DEPTH = 16;
 /** Second key of the random stream that draws training records. */
 constexpr std::uint64_t ORIGIN_KEY = 0x4F524947;
+constexpr std::byte NO_FLAGS{0};
 
 // Drawn training records. [P] About half of a club's young players and far
 // fewer of its veterans came through its own academy; few leave their country
@@ -72,21 +76,46 @@ enum class PositionLine : std::uint8_t
 
 PositionLine lineOf(PlayerRole role)
 {
+  using enum PlayerRole;
+  using enum PositionLine;
   switch (role)
   {
-    case PlayerRole::GK:
-      return PositionLine::Goalkeeper;
-    case PlayerRole::CB:
-    case PlayerRole::LB:
-    case PlayerRole::RB:
-      return PositionLine::Defence;
-    case PlayerRole::LW:
-    case PlayerRole::RW:
-    case PlayerRole::ST:
-      return PositionLine::Attack;
+    case GK:
+      return Goalkeeper;
+    case CB:
+    case LB:
+    case RB:
+      return Defence;
+    case LW:
+    case RW:
+    case ST:
+      return Attack;
     default:
-      return PositionLine::Midfield;
+      return Midfield;
   }
+}
+
+/** Position of a role's line in CORE_PLACES. */
+std::size_t lineIndex(PlayerRole role)
+{
+  return static_cast<std::size_t>(std::to_underlying(lineOf(role)));
+}
+
+std::set<PlayerID> registeredIn(const RegistrationList& list)
+{
+  std::set<PlayerID> ids;
+  for (const auto& [player_id, flags] : list.players)
+    if ((flags & RegistrationList::REGISTERED) != NO_FLAGS)
+      ids.insert(player_id);
+  return ids;
+}
+
+/** Notes that the manager need not hear about those without a place. */
+void markUnregisteredNotified(RegistrationList& list)
+{
+  for (auto& [player_id, flags] : list.players)
+    if ((flags & RegistrationList::REGISTERED) == NO_FLAGS)
+      flags |= RegistrationList::NOTIFIED;
 }
 
 /**
@@ -101,7 +130,7 @@ void keepCore(const std::vector<RegistrationCandidate>& players,
   for (const RegistrationCandidate& player : players)
   {
     if (!player.needs_place || keep.contains(player.id))
-      ++playable[static_cast<std::size_t>(lineOf(player.role))];
+      ++playable[lineIndex(player.role)];
     else
       others.push_back(&player);
   }
@@ -114,7 +143,7 @@ void keepCore(const std::vector<RegistrationCandidate>& players,
       });
   for (const RegistrationCandidate* player : others)
   {
-    const auto line = static_cast<std::size_t>(lineOf(player->role));
+    const auto line = lineIndex(player->role);
     if (playable[line] >= CORE_PLACES[line]) continue;
     ++playable[line];
     keep.insert(player->id);
@@ -194,12 +223,12 @@ WorldInfo buildWorldInfo()
       entry.people = nationalityFromName(World::demonym(*country));
     entry.rules =
         rulesOf(source->find(World::Kind::League, World::entityId(league)));
-    info.leagues.emplace(static_cast<LeagueID>(World::entityId(league)),
-                         std::move(entry));
+    info.leagues.try_emplace(static_cast<LeagueID>(World::entityId(league)),
+                             std::move(entry));
   }
   for (const nlohmann::json& confederation :
        source->section(World::Kind::Confederation))
-    info.confederations.emplace(
+    info.confederations.try_emplace(
         static_cast<ConfederationID>(World::entityId(confederation)),
         rulesOf(&confederation));
   return info;
@@ -251,7 +280,8 @@ RegistrationCandidate statusOf(const Player& player, const PlayerOrigin& origin,
       !isNative(nationality, league, info) &&
       !std::ranges::contains(rules.local_nationalities, nationality) &&
       !origin.localIn(info.country);
-  const bool counted_foreigner = rules.foreign_limit && result.foreign;
+  const bool counted_foreigner =
+      rules.foreign_limit.has_value() && result.foreign;
   const bool exempt = !counted_foreigner && result.age <= rules.exempt_age &&
                       origin.seasonsAt(team) >= rules.exempt_club_seasons;
   result.needs_place = counted_foreigner || (rules.squad_size > 0 && !exempt);
@@ -299,6 +329,25 @@ void runAgain(const DatabaseConnection& db, sqlite3_stmt* stmt)
   db.executeStep(stmt);
   sqlite3_reset(stmt);
 }
+
+/** Inserts the rows of one training record. */
+void writeOrigin(const DatabaseConnection& db, sqlite3_stmt* add_origin,
+                 PlayerID player_id, const PlayerOrigin& origin)
+{
+  static const std::vector<TrainingSpell> EMPTY(1);
+  int slot = 0;
+  for (const TrainingSpell& spell :
+       origin.spells.empty() ? EMPTY : origin.spells)
+  {
+    sqlite3_bind_int64(add_origin, 1, player_id);
+    sqlite3_bind_int(add_origin, 2, slot++);
+    sqlite3_bind_int(add_origin, 3, spell.team);
+    sqlite3_bind_int64(add_origin, 4, spell.country);
+    sqlite3_bind_int(add_origin, 5, spell.seasons);
+    sqlite3_bind_int(add_origin, 6, spell.local ? 1 : 0);
+    runAgain(db, add_origin);
+  }
+}
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -332,9 +381,11 @@ RegistrationRules RegistrationRules::fromJson(const nlohmann::json& json)
       peoples && peoples->is_array())
   {
     for (const nlohmann::json& name : *peoples)
-      if (name.is_string())
-        if (const auto people = nationalityFromName(name.get<std::string>()))
-          rules.local_nationalities.push_back(*people);
+    {
+      if (!name.is_string()) continue;
+      if (const auto people = nationalityFromName(name.get<std::string>()))
+        rules.local_nationalities.push_back(*people);
+    }
   }
   return rules;
 }
@@ -408,7 +459,7 @@ RegistrationProblem SquadRules::canAdd(const RegistrationRules& rules,
                                        bool winter)
 {
   using enum RegistrationProblem;
-  if (rules.foreign_limit && player.foreign &&
+  if (rules.foreign_limit.has_value() && player.foreign &&
       count.foreign >= *rules.foreign_limit)
     return ForeignLimit;
   if (rules.squad_size > 0)
@@ -451,17 +502,20 @@ std::vector<PlayerID> SquadRules::pickList(
         canAdd(rules, count, player, winter) != RegistrationProblem::None)
       return;
     count.add(player);
-    ++lines[static_cast<std::size_t>(lineOf(player.role))];
+    ++lines[lineIndex(player.role)];
     picked.push_back(player.id);
+  };
+  const auto fillCore = [&](std::size_t line)
+  {
+    for (const RegistrationCandidate* player : ranked)
+      if (lineIndex(player->role) == line && lines[line] < CORE_PLACES[line])
+        add(*player);
   };
   for (const RegistrationCandidate* player : ranked)
     if (keep.contains(player->id)) add(*player);
   if (rules.squad_size > 0)
     for (std::size_t line = 0; line < CORE_PLACES.size(); ++line)
-      for (const RegistrationCandidate* player : ranked)
-        if (static_cast<std::size_t>(lineOf(player->role)) == line &&
-            lines[line] < CORE_PLACES[line])
-          add(*player);
+      fillCore(line);
   for (const RegistrationCandidate* player : ranked) add(*player);
   std::ranges::sort(picked);
   return picked;
@@ -505,7 +559,7 @@ void PlayerOrigin::addSeason(TeamID team, std::int64_t country)
   if (found != spells.end())
     ++found->seasons;
   else
-    spells.push_back({team, country, 1, false});
+    spells.emplace_back(TrainingSpell{team, country, 1, false});
 }
 
 void PlayerOrigin::grantLocal(std::int64_t country)
@@ -519,7 +573,7 @@ void PlayerOrigin::grantLocal(std::int64_t country)
   if (found != spells.end())
     found->local = true;
   else
-    spells.push_back({FREE_AGENTS_TEAM_ID, country, 0, true});
+    spells.emplace_back(TrainingSpell{FREE_AGENTS_TEAM_ID, country, 0, true});
 }
 
 PlayerOrigin SquadRegistration::drawOrigin(const Player& player) const
@@ -587,7 +641,7 @@ void SquadRegistration::completeOrigins()
   {
     const Player& player = reference.get();
     if (origins.contains(player.getId())) continue;
-    origins.emplace(player.getId(), drawOrigin(player));
+    origins.try_emplace(player.getId(), drawOrigin(player));
     changed_origins.insert(player.getId());
   }
 }
@@ -600,7 +654,7 @@ void SquadRegistration::settleForeignPlayers()
     const Team& team = reference.get();
     const RegistrationRules& rules =
         rulesFor(team.getId(), RegistrationScope::League);
-    if (!rules.foreign_limit) continue;
+    if (!rules.foreign_limit.has_value()) continue;
     std::vector<std::pair<double, PlayerID>> foreigners;
     for (const PlayerID player_id : squadOf(team.getId()))
     {
@@ -645,10 +699,10 @@ void SquadRegistration::onSeasonEnd()
 // Status
 // ---------------------------------------------------------------------------
 
-bool RegistrationList::has(PlayerID player, std::uint8_t flag) const
+bool RegistrationList::has(PlayerID player, std::byte flag) const
 {
   const auto found = players.find(player);
-  return found != players.end() && (found->second & flag) != 0;
+  return found != players.end() && (found->second & flag) != NO_FLAGS;
 }
 
 SquadRegistration::SquadRegistration(std::shared_ptr<GameData> game_data)
@@ -683,13 +737,14 @@ RegistrationCandidate SquadRegistration::assess(const Player& player,
 
 bool SquadRegistration::mayPlay(const Player& player, MatchType type) const
 {
-  if (type != MatchType::LEAGUE && type != MatchType::CONTINENTAL) return true;
-  const RegistrationScope scope = type == MatchType::LEAGUE
+  using enum MatchType;
+  if (type != LEAGUE && type != CONTINENTAL) return true;
+  const RegistrationScope scope = type == LEAGUE
                                       ? RegistrationScope::League
                                       : RegistrationScope::Continental;
   const TeamID team = player.getTeamId();
-  const RegistrationList* submitted = list(team, scope);
-  if (!submitted || submitted->phase == RegistrationPhase::Open ||
+  if (const RegistrationList* submitted = list(team, scope);
+      !submitted || submitted->phase == RegistrationPhase::Open ||
       submitted->has(player.getId(), RegistrationList::REGISTERED))
     return true;
   return !statusOf(player, originOf(player), team, leagueOf(*gamedata, team),
@@ -704,7 +759,7 @@ bool SquadRegistration::hasRoomFor(TeamID team, const Player& player) const
   const LeagueID league = leagueOf(*gamedata, team);
   const RegistrationCandidate signing =
       statusOf(player, originOf(player), team, league, rules);
-  const bool foreign = rules.foreign_limit && signing.foreign;
+  const bool foreign = rules.foreign_limit.has_value() && signing.foreign;
   const bool untrained = rules.homegrown_min > 0 && !signing.homegrown;
   if (!signing.needs_place || (!foreign && !untrained)) return true;
   int foreigners = 0;
@@ -817,23 +872,21 @@ void SquadRegistration::apply(RegistrationList& list,
                               const std::vector<PlayerID>& names, bool base)
 {
   for (auto& [player_id, flags] : list.players)
-    flags = static_cast<std::uint8_t>(flags & ~RegistrationList::REGISTERED);
+    flags &= ~RegistrationList::REGISTERED;
   for (const PlayerID player_id : names)
-    list.players[player_id] |=
-        static_cast<std::uint8_t>(RegistrationList::REGISTERED |
-                                  (base ? int{RegistrationList::BASE} : 0));
+    list.players[player_id] |= RegistrationList::REGISTERED |
+                               (base ? RegistrationList::BASE : NO_FLAGS);
 }
 
 bool SquadRegistration::fillEmptyPlaces(const ListKey& key,
-                                        RegistrationList& list, bool winter)
+                                        RegistrationList& list,
+                                        bool winter) const
 {
   const auto& [team, scope] = key;
   std::vector<RegistrationCandidate> players = candidates(team, scope, list);
-  std::set<PlayerID> keep;
-  for (const auto& [player_id, flags] : list.players)
-    if ((flags & RegistrationList::REGISTERED) != 0) keep.insert(player_id);
+  const std::set<PlayerID> keep = registeredIn(list);
   std::erase_if(players,
-                [&](const RegistrationCandidate& player)
+                [&keep, &list](const RegistrationCandidate& player)
                 {
                   return !keep.contains(player.id) &&
                          list.has(player.id, RegistrationList::LEFT_OUT);
@@ -848,6 +901,35 @@ bool SquadRegistration::fillEmptyPlaces(const ListKey& key,
   return true;
 }
 
+void SquadRegistration::submit(const ListKey& key, RegistrationList& list,
+                               RegistrationPhase next, bool managed)
+{
+  const auto& [team, scope] = key;
+  const bool winter = next == RegistrationPhase::Final;
+  prune(team, list);
+  std::vector<RegistrationCandidate> players = candidates(team, scope, list);
+  std::set<PlayerID> keep;
+  if (managed && (winter || list.touched)) keep = registeredIn(list);
+  // The manager's own list is submitted as he left it, once it holds
+  // enough players for a side: a short list would let those left out
+  // play as emergency cover.
+  if (managed && list.touched)
+  {
+    keepCore(players, keep);
+    std::erase_if(players, [&keep](const RegistrationCandidate& player)
+                  { return !keep.contains(player.id); });
+  }
+  apply(list,
+        SquadRules::pickList(rulesFor(team, scope), players, keep, winter),
+        !winter);
+  for (const RegistrationCandidate& player : candidates(team, scope, list))
+    if (player.needs_place &&
+        !list.has(player.id, RegistrationList::REGISTERED))
+      list.players[player.id] |= RegistrationList::LEFT_OUT;
+  list.phase = next;
+  changed_lists.insert(key);
+}
+
 void SquadRegistration::closeWindows(const GameDateValue& date,
                                      TeamID managed_team_id, Inbox* inbox)
 {
@@ -858,39 +940,17 @@ void SquadRegistration::closeWindows(const GameDateValue& date,
     const Dates dates = datesFor(team, scope);
     const bool managed =
         team == managed_team_id && managed_team_id != FREE_AGENTS_TEAM_ID;
-    const RegistrationRules& rules = rulesFor(team, scope);
     bool submitted = false;
-    const auto submit = [&](RegistrationPhase next)
-    {
-      const bool winter = next == RegistrationPhase::Final;
-      prune(team, list);
-      std::vector<RegistrationCandidate> players =
-          candidates(team, scope, list);
-      std::set<PlayerID> keep;
-      if (managed && (winter || list.touched))
-        for (const auto& [player_id, flags] : list.players)
-          if ((flags & RegistrationList::REGISTERED) != 0)
-            keep.insert(player_id);
-      // The manager's own list is submitted as he left it, once it holds
-      // enough players for a side: a short list would let those left out
-      // play as emergency cover.
-      if (managed && list.touched) keepCore(players, keep);
-      if (managed && list.touched)
-        std::erase_if(players, [&keep](const RegistrationCandidate& player)
-                      { return !keep.contains(player.id); });
-      apply(list, SquadRules::pickList(rules, players, keep, winter), !winter);
-      for (const RegistrationCandidate& player : candidates(team, scope, list))
-        if (player.needs_place &&
-            !list.has(player.id, RegistrationList::REGISTERED))
-          list.players[player.id] |= RegistrationList::LEFT_OUT;
-      list.phase = next;
-      changed_lists.insert(key);
-      submitted = true;
-    };
     if (list.phase == RegistrationPhase::Open && dates.summer < date)
-      submit(RegistrationPhase::Season);
+    {
+      submit(key, list, RegistrationPhase::Season, managed);
+      submitted = true;
+    }
     if (list.phase == RegistrationPhase::Season && dates.winter < date)
-      submit(RegistrationPhase::Final);
+    {
+      submit(key, list, RegistrationPhase::Final, managed);
+      submitted = true;
+    }
     if (submitted && managed && inbox) postSubmitted(key, list, date, *inbox);
   }
 }
@@ -1004,7 +1064,7 @@ RegistrationOverview SquadRegistration::overview(
   for (const RegistrationCandidate& player : players)
     if (!player.needs_place ||
         current->has(player.id, RegistrationList::REGISTERED))
-      ++playable[static_cast<std::size_t>(lineOf(player.role))];
+      ++playable[lineIndex(player.role)];
   for (const RegistrationCandidate& player : players)
   {
     RegistrationMember member;
@@ -1014,8 +1074,8 @@ RegistrationOverview SquadRegistration::overview(
                       member.registered || !player.needs_place;
     member.problem = changeProblem(view.rules, view.used, player, *current,
                                    view.window_open, view.winter);
-    const auto line = static_cast<std::size_t>(lineOf(player.role));
-    if (view.winter && member.registered && player.needs_place &&
+    if (const auto line = lineIndex(player.role);
+        view.winter && member.registered && player.needs_place &&
         member.problem == RegistrationProblem::None &&
         playable[line] <= CORE_PLACES[line])
       member.problem = RegistrationProblem::ListTooShort;
@@ -1040,19 +1100,18 @@ RegistrationProblem SquadRegistration::setRegistered(TeamID team,
   if (member->registered == registered) return RegistrationProblem::None;
   if (member->problem != RegistrationProblem::None) return member->problem;
   RegistrationList& list = found->second;
-  std::uint8_t& flags = list.players[player];
+  std::byte& flags = list.players[player];
   if (registered)
     // A place taken outside the windows is no mid-season change.
-    flags |= static_cast<std::uint8_t>(
-        RegistrationList::REGISTERED |
-        (view.window_open ? 0 : int{RegistrationList::BASE}));
+    flags |= RegistrationList::REGISTERED |
+             (view.window_open ? NO_FLAGS : RegistrationList::BASE);
   else
     // He is no newcomer to be told about: the manager took him off himself.
-    flags = static_cast<std::uint8_t>((flags & ~RegistrationList::REGISTERED) |
-                                      (list.phase == RegistrationPhase::Open
-                                           ? 0
-                                           : int{RegistrationList::NOTIFIED}));
-  if (flags == 0) list.players.erase(player);
+    flags =
+        (flags & ~RegistrationList::REGISTERED) |
+        (list.phase == RegistrationPhase::Open ? NO_FLAGS
+                                               : RegistrationList::NOTIFIED);
+  if (flags == NO_FLAGS) list.players.erase(player);
   list.touched = true;
   changed_lists.insert(found->first);
   return RegistrationProblem::None;
@@ -1066,8 +1125,8 @@ RegistrationProblem SquadRegistration::autoPick(TeamID team,
   if (found == lists.end()) return RegistrationProblem::NoRules;
   RegistrationList& list = found->second;
   prune(team, list);
-  const bool winter = winterOpen(list, datesFor(team, scope), date);
-  if (!winter && list.phase != RegistrationPhase::Open)
+  if (const bool winter = winterOpen(list, datesFor(team, scope), date);
+      !winter && list.phase != RegistrationPhase::Open)
   {
     if (!fillEmptyPlaces(found->first, list, false))
       return RegistrationProblem::ListClosed;
@@ -1078,12 +1137,9 @@ RegistrationProblem SquadRegistration::autoPick(TeamID team,
           SquadRules::pickList(rulesFor(team, scope),
                                candidates(team, scope, list), {}, winter),
           false);
-    if (winter)
-      for (auto& [player_id, flags] : list.players)
-        if ((flags & RegistrationList::REGISTERED) == 0)
-          flags |= RegistrationList::NOTIFIED;
+    if (winter) markUnregisteredNotified(list);
     std::erase_if(list.players,
-                  [](const auto& entry) { return entry.second == 0; });
+                  [](const auto& entry) { return entry.second == NO_FLAGS; });
   }
   list.touched = true;
   changed_lists.insert(found->first);
@@ -1105,18 +1161,19 @@ void SquadRegistration::postSubmitted(const ListKey& key,
   std::size_t missing = 0;
   for (const auto& [player_id, flags] : list.players)
   {
-    if ((flags & RegistrationList::REGISTERED) != 0)
+    if ((flags & RegistrationList::REGISTERED) != NO_FLAGS)
     {
       ++registered;
       continue;
     }
-    if ((flags & RegistrationList::LEFT_OUT) == 0) continue;
-    if (const auto player = gamedata->getPlayer(player_id);
-        player && missing++ < MAX_NAMES)
+    if ((flags & RegistrationList::LEFT_OUT) == NO_FLAGS) continue;
+    const auto player = gamedata->getPlayer(player_id);
+    if (!player) continue;
+    if (missing < MAX_NAMES)
       left_out += (left_out.empty() ? "" : ", ") + player->get().getName();
+    ++missing;
   }
-  if (missing > MAX_NAMES)
-    left_out += " +" + std::to_string(missing - MAX_NAMES);
+  if (missing > MAX_NAMES) left_out += std::format(" +{}", missing - MAX_NAMES);
   InboxMessage message;
   message.date = date;
   message.category = InboxCategory::General;
@@ -1163,7 +1220,7 @@ void SquadRegistration::announceNewcomers(const ListKey& key,
 }
 
 void SquadRegistration::remind(const GameDateValue& date,
-                               TeamID managed_team_id, Inbox& inbox)
+                               TeamID managed_team_id, Inbox& inbox) const
 {
   for (const RegistrationScope scope : REGISTRATION_SCOPES)
   {
@@ -1175,8 +1232,9 @@ void SquadRegistration::remind(const GameDateValue& date,
       continue;
     const GameDateValue& deadline =
         current->phase == RegistrationPhase::Open ? dates.summer : dates.winter;
-    const std::int32_t days = dayOrdinal(deadline) - dayOrdinal(date);
-    if (!std::ranges::contains(REMINDER_DAYS, days)) continue;
+    if (const std::int32_t days = dayOrdinal(deadline) - dayOrdinal(date);
+        !std::ranges::contains(REMINDER_DAYS, days))
+      continue;
     const RegistrationOverview view = overview(managed_team_id, scope, date);
     int without_place = 0;
     bool can_add = false;
@@ -1254,7 +1312,7 @@ void SquadRegistration::load(const DatabaseConnection& db)
         if (found != lists.end())
           found->second
               .players[static_cast<PlayerID>(sqlite3_column_int64(stmt, 2))] =
-              static_cast<std::uint8_t>(sqlite3_column_int(stmt, 3));
+              static_cast<std::byte>(sqlite3_column_int(stmt, 3));
       });
   onSaved();
 }
@@ -1279,26 +1337,10 @@ void SquadRegistration::save(const DatabaseConnection& db) const
   sqlite3_stmt* add_origin = db.prepareStatement(
       "INSERT INTO PlayerOrigins (player_id, slot, team_id, country_id, "
       "seasons, local) VALUES (?, ?, ?, ?, ?, ?);");
-  const auto writeOrigin = [&](PlayerID player_id, const PlayerOrigin& origin)
-  {
-    static const std::vector<TrainingSpell> EMPTY(1);
-    int slot = 0;
-    for (const TrainingSpell& spell :
-         origin.spells.empty() ? EMPTY : origin.spells)
-    {
-      sqlite3_bind_int64(add_origin, 1, player_id);
-      sqlite3_bind_int(add_origin, 2, slot++);
-      sqlite3_bind_int(add_origin, 3, spell.team);
-      sqlite3_bind_int64(add_origin, 4, spell.country);
-      sqlite3_bind_int(add_origin, 5, spell.seasons);
-      sqlite3_bind_int(add_origin, 6, spell.local ? 1 : 0);
-      runAgain(db, add_origin);
-    }
-  };
   if (rewrite_all)
   {
     for (const auto& [player_id, origin] : origins)
-      writeOrigin(player_id, origin);
+      writeOrigin(db, add_origin, player_id, origin);
   }
   else
   {
@@ -1307,7 +1349,7 @@ void SquadRegistration::save(const DatabaseConnection& db) const
       sqlite3_bind_int64(drop_origin, 1, player_id);
       runAgain(db, drop_origin);
       if (const auto found = origins.find(player_id); found != origins.end())
-        writeOrigin(player_id, found->second);
+        writeOrigin(db, add_origin, player_id, found->second);
     }
   }
   sqlite3_finalize(drop_origin);
@@ -1339,7 +1381,7 @@ void SquadRegistration::save(const DatabaseConnection& db) const
       sqlite3_bind_int(add_entry, 1, team);
       sqlite3_bind_int(add_entry, 2, scope);
       sqlite3_bind_int64(add_entry, 3, player_id);
-      sqlite3_bind_int(add_entry, 4, flags);
+      sqlite3_bind_int(add_entry, 4, std::to_integer<int>(flags));
       runAgain(db, add_entry);
     }
   }

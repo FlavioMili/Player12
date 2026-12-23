@@ -15,6 +15,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -318,6 +319,16 @@ class WorldSimulation
   float lineupStrength(TeamID team_id) const;
 
  private:
+  /** Lets the category cache be searched without building a string. */
+  struct CategoryHash
+  {
+    using is_transparent = void;
+    std::size_t operator()(std::string_view category) const noexcept
+    {
+      return std::hash<std::string_view>{}(category);
+    }
+  };
+
   struct FocusStats
   {
     std::vector<std::string> all;
@@ -362,7 +373,7 @@ class WorldSimulation
                    bool new_season, bool post_objective = true);
   void developPlayer(Player& player, float training_quality,
                      std::int32_t ordinal);
-  void updateWeeklyMorale(Team& team);
+  void updateWeeklyMorale(const Team& team);
   void injure(Player& player, const GameDateValue& date, std::int32_t ordinal,
               bool in_match, TeamID managed_team_id);
   void recordGateReceipts(const Match& match);
@@ -396,7 +407,9 @@ class WorldSimulation
   BoardState board;
   // Entries are initialized once and never changed after insertion.
   mutable std::mutex focus_cache_mutex;
-  mutable std::unordered_map<std::string, FocusStats> focus_by_category;
+  mutable std::unordered_map<std::string, FocusStats, CategoryHash,
+                             std::equal_to<>>
+      focus_by_category;
   std::unordered_map<TeamID, std::uint32_t> last_attendance;
   std::function<std::vector<TeamID>(LeagueID)> standings_provider;
   std::function<void(const GameDateValue&, TrainingSystem::FixtureOutlook&)>

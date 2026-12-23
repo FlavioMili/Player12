@@ -73,8 +73,8 @@ class EngineDebugger
 
  private:
   int contentTab = 0;
-  void renderControls(SandboxRecorder& recorder, MatchEngine* engine,
-                      bool* paused);
+  void renderControls(const SandboxRecorder& recorder, MatchEngine* engine,
+                      bool* paused) const;
   void renderFilters(const SandboxRecorder& recorder, PlayerID selection);
   struct LogView
   {

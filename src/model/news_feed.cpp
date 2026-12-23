@@ -314,67 +314,71 @@ std::string scoreline(int winner_goals, int loser_goals)
   return std::format("{}-{}", winner_goals, loser_goals);
 }
 
+// The biggest upset of one competition and day: reputation gap and match.
+using Upset = std::pair<int, const Match*>;
+using UpsetMap =
+    std::map<std::tuple<GameDateValue, MatchType, LeagueID>, Upset>;
+
+void considerUpset(const World& world, const GameDateValue& date,
+                   const Match& match, UpsetMap& best)
+{
+  if (!match.isPlayed() || match.getMatchType() == MatchType::FRIENDLY) return;
+  const std::optional<TeamID> winner = match.getWinnerId();
+  if (!winner.has_value()) return;
+  const TeamID loser = *winner == match.getHomeTeamId() ? match.getAwayTeamId()
+                                                        : match.getHomeTeamId();
+  const int gap = world.reputation(loser) - world.reputation(*winner);
+  if (gap < NewsFeed::UPSET_REPUTATION_GAP) return;
+  auto& slot = best[{date, match.getMatchType(), match.getCompetitionId()}];
+  if (slot.second == nullptr || gap > slot.first) slot = {gap, &match};
+}
+
+NewsItem upsetStory(const World& world, const Upset& upset)
+{
+  const Match& match = *upset.second;
+  const TeamID winner = *match.getWinnerId();
+  const bool home_won = winner == match.getHomeTeamId();
+  const TeamID loser = home_won ? match.getAwayTeamId() : match.getHomeTeamId();
+  const NewsCompetition competition{match.getMatchType(),
+                                    match.getCompetitionId()};
+  const int winner_goals =
+      home_won ? match.getHomeScore() : match.getAwayScore();
+  const int loser_goals =
+      home_won ? match.getAwayScore() : match.getHomeScore();
+  std::string headline_key =
+      match.getMatchType() == MatchType::CUP && match.isKnockout()
+          ? std::string("NEWS_UPSET_CUP")
+          : pick(UPSET_KEYS, NewsKind::Upset, winner, loser, match.getDate());
+  NewsItem item =
+      story(NewsKind::Upset, match.getDate(), std::move(headline_key),
+            {world.teamName(winner), world.teamName(loser),
+             scoreline(winner_goals, loser_goals),
+             world.competitionArg(competition)});
+  item.team_id = winner;
+  item.other_team_id = loser;
+  item.competition = competition;
+  item.country = match.getMatchType() == MatchType::CONTINENTAL
+                     ? LeagueID{0}
+                     : world.countryOfLeague(match.getCompetitionId());
+  item.has_match = true;
+  item.match_date = match.getDate();
+  item.home_id = match.getHomeTeamId();
+  item.away_id = match.getAwayTeamId();
+  item.weight = WEIGHT_UPSET + static_cast<std::uint32_t>(upset.first);
+  return item;
+}
+
 void addUpsets(const NewsSources& sources, const World& world,
                const GameDateValue& from, const GameDateValue& to,
                std::vector<NewsItem>& out)
 {
-  // The biggest upset of each competition and day.
-  std::map<std::tuple<GameDateValue, MatchType, LeagueID>,
-           std::pair<int, const Match*>>
-      best;
+  UpsetMap best;
   for (const auto& [date, matches] : sources.calendar->getFullCalendar())
   {
     if (!inWindow(date, from, to)) continue;
-    for (const Match& match : matches)
-    {
-      if (!match.isPlayed() || match.getMatchType() == MatchType::FRIENDLY)
-        continue;
-      const std::optional<TeamID> winner = match.getWinnerId();
-      if (!winner.has_value()) continue;
-      const TeamID loser = *winner == match.getHomeTeamId()
-                               ? match.getAwayTeamId()
-                               : match.getHomeTeamId();
-      const int gap = world.reputation(loser) - world.reputation(*winner);
-      if (gap < NewsFeed::UPSET_REPUTATION_GAP) continue;
-      auto& slot = best[{date, match.getMatchType(), match.getCompetitionId()}];
-      if (slot.second == nullptr || gap > slot.first) slot = {gap, &match};
-    }
+    for (const Match& match : matches) considerUpset(world, date, match, best);
   }
-  for (const auto& [key, entry] : best)
-  {
-    const Match& match = *entry.second;
-    const TeamID winner = *match.getWinnerId();
-    const bool home_won = winner == match.getHomeTeamId();
-    const TeamID loser =
-        home_won ? match.getAwayTeamId() : match.getHomeTeamId();
-    const NewsCompetition competition{match.getMatchType(),
-                                      match.getCompetitionId()};
-    const int winner_goals =
-        home_won ? match.getHomeScore() : match.getAwayScore();
-    const int loser_goals =
-        home_won ? match.getAwayScore() : match.getHomeScore();
-    std::string headline_key =
-        match.getMatchType() == MatchType::CUP && match.isKnockout()
-            ? std::string("NEWS_UPSET_CUP")
-            : pick(UPSET_KEYS, NewsKind::Upset, winner, loser, match.getDate());
-    NewsItem item =
-        story(NewsKind::Upset, match.getDate(), std::move(headline_key),
-              {world.teamName(winner), world.teamName(loser),
-               scoreline(winner_goals, loser_goals),
-               world.competitionArg(competition)});
-    item.team_id = winner;
-    item.other_team_id = loser;
-    item.competition = competition;
-    item.country = match.getMatchType() == MatchType::CONTINENTAL
-                       ? LeagueID{0}
-                       : world.countryOfLeague(match.getCompetitionId());
-    item.has_match = true;
-    item.match_date = match.getDate();
-    item.home_id = match.getHomeTeamId();
-    item.away_id = match.getAwayTeamId();
-    item.weight = WEIGHT_UPSET + static_cast<std::uint32_t>(entry.first);
-    out.push_back(std::move(item));
-  }
+  for (const auto& [key, upset] : best) out.push_back(upsetStory(world, upset));
 }
 
 struct TableRow
@@ -403,6 +407,106 @@ std::pair<TeamID, TeamID> topTwo(const std::map<TeamID, TableRow>& table)
   return {first, second};
 }
 
+// The league whose race is being told.
+struct RaceLeague
+{
+  LeagueID id;
+  NewsCompetition competition;
+  std::string name_arg;
+  LeagueID country;
+};
+
+void addResult(std::map<TeamID, TableRow>& table, const Match& match)
+{
+  TableRow& home = table[match.getHomeTeamId()];
+  TableRow& away = table[match.getAwayTeamId()];
+  ++home.played;
+  ++away.played;
+  if (match.getHomeScore() > match.getAwayScore())
+    home.points += 3;
+  else if (match.getHomeScore() < match.getAwayScore())
+    away.points += 3;
+  else
+  {
+    ++home.points;
+    ++away.points;
+  }
+}
+
+NewsItem leaderStory(const World& world, const RaceLeague& race,
+                     const GameDateValue& date, TeamID first,
+                     TeamID last_leader)
+{
+  NewsItem item = story(
+      NewsKind::Race, date,
+      pick(LEADER_KEYS, NewsKind::Race, first, race.id, date),
+      {world.teamName(first), race.name_arg, world.teamName(last_leader)});
+  item.team_id = first;
+  item.other_team_id = last_leader;
+  item.country = race.country;
+  item.competition = race.competition;
+  item.weight = world.tierWeight(WEIGHT_LEADER, race.id);
+  return item;
+}
+
+/** A story each time another club takes the outright lead after a matchday. */
+void addLeaderChanges(const World& world, const RaceLeague& race,
+                      const std::vector<const Match*>& matches,
+                      const GameDateValue& from, const GameDateValue& to,
+                      std::map<TeamID, TableRow>& table,
+                      std::vector<NewsItem>& out)
+{
+  TeamID last_leader = 0;
+  for (std::size_t index = 0; index < matches.size(); ++index)
+  {
+    const Match& match = *matches[index];
+    addResult(table, match);
+    if (const bool day_done =
+            index + 1 == matches.size() ||
+            !(matches[index + 1]->getDate() == match.getDate());
+        !day_done)
+      continue;
+    const auto [first, second] = topTwo(table);
+    if (const bool strict =
+            first != 0 &&
+            (second == 0 || table[first].points > table[second].points);
+        !strict)
+      continue;
+    if (last_leader != 0 && first != last_leader &&
+        table[first].played >= NewsFeed::LEADER_MIN_PLAYED &&
+        inWindow(match.getDate(), from, to))
+      out.push_back(
+          leaderStory(world, race, match.getDate(), first, last_leader));
+    last_leader = first;
+  }
+}
+
+/** The run-in: the top two close together with a few games to go. */
+void addRunIn(const World& world, const RaceLeague& race,
+              const GameDateValue& date, int season_games,
+              std::map<TeamID, TableRow>& table, std::vector<NewsItem>& out)
+{
+  const auto [first, second] = topTwo(table);
+  if (first == 0 || second == 0) return;
+  const int games_left = season_games - table[first].played;
+  const int gap = table[first].points - table[second].points;
+  if (games_left <= 0 || games_left > NewsFeed::RACE_GAMES_LEFT ||
+      gap > NewsFeed::RACE_POINTS_GAP)
+    return;
+  // Level teams are named in ID order so the story never depends on
+  // the order of the table's map.
+  NewsItem item = story(
+      NewsKind::Race, date, gap == 0 ? "NEWS_RACE_LEVEL" : "NEWS_RACE_TIGHT",
+      {world.teamName(first), world.teamName(second), std::to_string(gap),
+       std::to_string(games_left), race.name_arg});
+  item.team_id = first;
+  item.other_team_id = second;
+  item.country = race.country;
+  item.competition = race.competition;
+  item.weight = world.tierWeight(WEIGHT_RACE, race.id);
+  out.push_back(std::move(item));
+}
+
 void addRaces(const NewsSources& sources, const World& world,
               const GameDateValue& from, const GameDateValue& to,
               std::vector<NewsItem>& out)
@@ -426,78 +530,14 @@ void addRaces(const NewsSources& sources, const World& world,
     std::map<TeamID, TableRow> table;
     for (const TeamID team : league->get().getTeamIDs()) table[team];
     const NewsCompetition competition{MatchType::LEAGUE, league_id};
-    const std::string league_arg = world.competitionArg(competition);
-    const LeagueID country = world.countryOfLeague(league_id);
-    TeamID last_leader = 0;
-    for (std::size_t index = 0; index < matches.size(); ++index)
-    {
-      const Match& match = *matches[index];
-      TableRow& home = table[match.getHomeTeamId()];
-      TableRow& away = table[match.getAwayTeamId()];
-      ++home.played;
-      ++away.played;
-      if (match.getHomeScore() > match.getAwayScore())
-        home.points += 3;
-      else if (match.getHomeScore() < match.getAwayScore())
-        away.points += 3;
-      else
-      {
-        ++home.points;
-        ++away.points;
-      }
-      if (const bool day_done =
-              index + 1 == matches.size() ||
-              !(matches[index + 1]->getDate() == match.getDate());
-          !day_done)
-        continue;
-      const auto [first, second] = topTwo(table);
-      if (const bool strict =
-              first != 0 &&
-              (second == 0 || table[first].points > table[second].points);
-          !strict)
-        continue;
-      if (last_leader != 0 && first != last_leader &&
-          table[first].played >= NewsFeed::LEADER_MIN_PLAYED &&
-          inWindow(match.getDate(), from, to))
-      {
-        NewsItem item = story(
-            NewsKind::Race, match.getDate(),
-            pick(LEADER_KEYS, NewsKind::Race, first, league_id,
-                 match.getDate()),
-            {world.teamName(first), league_arg, world.teamName(last_leader)});
-        item.team_id = first;
-        item.other_team_id = last_leader;
-        item.country = country;
-        item.competition = competition;
-        item.weight = world.tierWeight(WEIGHT_LEADER, league_id);
-        out.push_back(std::move(item));
-      }
-      last_leader = first;
-    }
+    const RaceLeague race{league_id, competition,
+                          world.competitionArg(competition),
+                          world.countryOfLeague(league_id)};
+    addLeaderChanges(world, race, matches, from, to, table, out);
 
-    // The run-in: the top two close together with a few games to go.
     if (matches.empty() || !inWindow(matches.back()->getDate(), from, to))
       continue;
-    const auto [first, second] = topTwo(table);
-    if (first == 0 || second == 0) continue;
-    const int games_left = season_games - table[first].played;
-    const int gap = table[first].points - table[second].points;
-    if (games_left <= 0 || games_left > NewsFeed::RACE_GAMES_LEFT ||
-        gap > NewsFeed::RACE_POINTS_GAP)
-      continue;
-    // Level teams are named in ID order so the story never depends on
-    // the order of the table's map.
-    NewsItem item =
-        story(NewsKind::Race, matches.back()->getDate(),
-              gap == 0 ? "NEWS_RACE_LEVEL" : "NEWS_RACE_TIGHT",
-              {world.teamName(first), world.teamName(second),
-               std::to_string(gap), std::to_string(games_left), league_arg});
-    item.team_id = first;
-    item.other_team_id = second;
-    item.country = country;
-    item.competition = competition;
-    item.weight = world.tierWeight(WEIGHT_RACE, league_id);
-    out.push_back(std::move(item));
+    addRunIn(world, race, matches.back()->getDate(), season_games, table, out);
   }
 }
 
@@ -572,11 +612,68 @@ const char* recordKey(RecordKind kind)
   return nullptr;
 }
 
+std::string recordFigure(const RecordEntry& record)
+{
+  using enum RecordKind;
+  switch (record.kind)
+  {
+    case BiggestWin:
+      return scoreline(record.goals_for, record.goals_against);
+    case RecordSigning:
+    case RecordSale:
+      return formatMoney(record.value);
+    case HighestAttendance:
+      return NumberFormat::grouped(record.value);
+    default:
+      return std::to_string(record.value);
+  }
+}
+
+/** The story of a record; nothing when its subject or holder is unknown. */
+void addRecord(const World& world, const RecordEntry& record, const char* key,
+               std::vector<NewsItem>& out)
+{
+  using enum RecordKind;
+  const bool league_scope = record.scope == RecordScope::League;
+  const NewsCompetition competition{
+      MatchType::LEAGUE, league_scope ? static_cast<LeagueID>(record.scope_id)
+                                      : world.leagueOf(record.team_id)};
+  const std::string holder = league_scope ? world.competitionArg(competition)
+                                          : world.teamName(record.team_id);
+  const std::string figure = recordFigure(record);
+  const bool player_record = record.kind == TopScorerSeason ||
+                             record.kind == RecordSigning ||
+                             record.kind == RecordSale;
+  const std::string subject =
+      player_record ? record.name : world.teamName(record.team_id);
+  if (subject.empty() || holder.empty()) return;
+  NewsItem item =
+      story(NewsKind::Record, record.date, key,
+            {subject, holder, figure, world.teamName(record.team_id),
+             world.teamName(record.opponent_id)});
+  item.player_id = player_record ? record.player_id : PlayerID{0};
+  item.team_id = record.team_id;
+  item.other_team_id = record.opponent_id;
+  item.country = world.countryOfLeague(competition.id);
+  item.competition = competition;
+  if (const bool match_record = record.kind == BiggestWin ||
+                                record.kind == HighestScoringMatch ||
+                                record.kind == HighestAttendance;
+      match_record && record.opponent_id != 0)
+  {
+    item.has_match = true;
+    item.match_date = record.date;
+    item.home_id = record.home ? record.team_id : record.opponent_id;
+    item.away_id = record.home ? record.opponent_id : record.team_id;
+  }
+  item.weight = world.tierWeight(WEIGHT_RECORD, competition.id);
+  out.push_back(std::move(item));
+}
+
 void addRecords(const NewsSources& sources, const World& world,
                 const GameDateValue& from, const GameDateValue& to,
                 std::vector<NewsItem>& out)
 {
-  using enum RecordKind;
   // In a save's first season every record is a first: none is news.
   const std::uint16_t first_season =
       sources.world_start.month >= 7
@@ -591,56 +688,7 @@ void addRecords(const NewsSources& sources, const World& world,
     if (record.scope == RecordScope::Club &&
         record.scope_id != sources.managed_team)
       continue;
-    const bool league_scope = record.scope == RecordScope::League;
-    const NewsCompetition competition{
-        MatchType::LEAGUE, league_scope ? static_cast<LeagueID>(record.scope_id)
-                                        : world.leagueOf(record.team_id)};
-    const std::string holder = league_scope ? world.competitionArg(competition)
-                                            : world.teamName(record.team_id);
-    std::string figure;
-    switch (record.kind)
-    {
-      case BiggestWin:
-        figure = scoreline(record.goals_for, record.goals_against);
-        break;
-      case RecordSigning:
-      case RecordSale:
-        figure = formatMoney(record.value);
-        break;
-      case HighestAttendance:
-        figure = NumberFormat::grouped(record.value);
-        break;
-      default:
-        figure = std::to_string(record.value);
-        break;
-    }
-    const bool player_record = record.kind == TopScorerSeason ||
-                               record.kind == RecordSigning ||
-                               record.kind == RecordSale;
-    const std::string subject =
-        player_record ? record.name : world.teamName(record.team_id);
-    if (subject.empty() || holder.empty()) continue;
-    NewsItem item =
-        story(NewsKind::Record, record.date, key,
-              {subject, holder, figure, world.teamName(record.team_id),
-               world.teamName(record.opponent_id)});
-    item.player_id = player_record ? record.player_id : PlayerID{0};
-    item.team_id = record.team_id;
-    item.other_team_id = record.opponent_id;
-    item.country = world.countryOfLeague(competition.id);
-    item.competition = competition;
-    if (const bool match_record = record.kind == BiggestWin ||
-                                  record.kind == HighestScoringMatch ||
-                                  record.kind == HighestAttendance;
-        match_record && record.opponent_id != 0)
-    {
-      item.has_match = true;
-      item.match_date = record.date;
-      item.home_id = record.home ? record.team_id : record.opponent_id;
-      item.away_id = record.home ? record.opponent_id : record.team_id;
-    }
-    item.weight = world.tierWeight(WEIGHT_RECORD, competition.id);
-    out.push_back(std::move(item));
+    addRecord(world, record, key, out);
   }
 }
 
@@ -675,12 +723,13 @@ void addAwards(const NewsSources& sources, const World& world,
     const GameDateValue date = awardDate(record);
     if (!inWindow(date, from, to)) continue;
     const NewsCompetition competition{MatchType::LEAGUE, record.league_id};
-    NewsItem item = story(NewsKind::Award, date,
-                          pick(AWARD_KEYS, NewsKind::Award, record.player_id,
-                               static_cast<std::uint32_t>(record.type), date),
-                          {record.name, world.competitionArg(competition),
-                           std::string("@") + awardTypeKey(record.type),
-                           world.teamName(record.team_id)});
+    NewsItem item = story(
+        NewsKind::Award, date,
+        pick(AWARD_KEYS, NewsKind::Award, record.player_id,
+             static_cast<std::uint32_t>(std::to_underlying(record.type)), date),
+        {record.name, world.competitionArg(competition),
+         std::string("@") + awardTypeKey(record.type),
+         world.teamName(record.team_id)});
     item.player_id = record.player_id;
     item.team_id = record.team_id;
     item.country = world.countryOfLeague(record.league_id);
@@ -737,7 +786,8 @@ std::size_t NewsFeed::variant(NewsKind kind, std::uint32_t first,
                             static_cast<std::uint32_t>(date.month) * 100U +
                             date.day;
   const std::uint32_t hash = Competitions::mixSeed(
-      Competitions::mixSeed(static_cast<std::uint32_t>(kind), first, second),
+      Competitions::mixSeed(
+          static_cast<std::uint32_t>(std::to_underlying(kind)), first, second),
       day, 0x4E45'5753U);
   return hash % count;
 }

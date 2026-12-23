@@ -108,23 +108,24 @@ struct PitchGoal
 /** A goal kind's name for menus and the lab ("pop-up"...). */
 [[nodiscard]] constexpr const char* goalKindName(GoalKind kind)
 {
+  using enum GoalKind;
   switch (kind)
   {
-    case GoalKind::NONE:
+    case NONE:
       return "none";
-    case GoalKind::FULL:
+    case FULL:
       return "full";
-    case GoalKind::YOUTH_9V9:
+    case YOUTH_9V9:
       return "9v9";
-    case GoalKind::YOUTH_7V7:
+    case YOUTH_7V7:
       return "7v7";
-    case GoalKind::FUTSAL:
+    case FUTSAL:
       return "futsal";
-    case GoalKind::FIVE_A_SIDE:
+    case FIVE_A_SIDE:
       return "5-a-side";
-    case GoalKind::SMALL_FRAMED:
+    case SMALL_FRAMED:
       return "small";
-    case GoalKind::POP_UP:
+    case POP_UP:
       return "pop-up";
   }
   return "none";

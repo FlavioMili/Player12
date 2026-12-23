@@ -2019,14 +2019,16 @@ TEST_F(PlaytestJourney, EveryWidgetDoesSomething)
   ASSERT_FALSE(teams.empty());
   // A mid-table club of the first league.
   const LeagueID league = teams.front().get().getLeagueId();
-  auto leagueTeams = controller.getTeamsInLeague(league);
-  std::ranges::sort(leagueTeams,
-                    [&](const auto& left, const auto& right)
+  std::vector<TeamID> leagueIds;
+  for (const auto& team : controller.getTeamsInLeague(league))
+    leagueIds.push_back(team.get().getId());
+  std::ranges::sort(leagueIds,
+                    [&](TeamID left, TeamID right)
                     {
-                      return averageTopOverall(controller, left.get().getId()) >
-                             averageTopOverall(controller, right.get().getId());
+                      return averageTopOverall(controller, left) >
+                             averageTopOverall(controller, right);
                     });
-  const TeamID managedId = leagueTeams[leagueTeams.size() / 2].get().getId();
+  const TeamID managedId = leagueIds[leagueIds.size() / 2];
   controller.selectManagedTeam(managedId);
   for (int matchday = 0; matchday < 3; ++matchday)
   {

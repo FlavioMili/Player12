@@ -248,7 +248,8 @@ class RaceSolver
            points[club] + WIN_POINTS * open[club] >= final_points;
   }
 
-  bool search(size_t position)
+  /** Counts a search node; false (and aborted) once a budget is spent. */
+  bool spendNode()
   {
     ++query_nodes;
     if (query_nodes > QUERY_NODE_LIMIT)
@@ -262,6 +263,12 @@ class RaceSolver
       aborted = true;
       return false;
     }
+    return true;
+  }
+
+  /** The search's answer when the bounds already decide it. */
+  [[nodiscard]] std::optional<bool> boundedAnswer() const
+  {
     // Bounds: clubs surely above t, and clubs that might still end above.
     size_t above = 0;
     size_t maybe = 0;
@@ -283,6 +290,22 @@ class RaceSolver
       if (above > threshold) return false;
       if (above + maybe <= threshold) return true;
     }
+    return std::nullopt;
+  }
+
+  /** Searches on with one remaining game fixed to @p result. */
+  bool searchWith(size_t position, int8_t result)
+  {
+    assign(position, result);
+    const bool found = search(position + 1);
+    unassign(position);
+    return found;
+  }
+
+  bool search(size_t position)
+  {
+    if (!spendNode()) return false;
+    if (const auto answer = boundedAnswer()) return *answer;
 
     while (position < remaining.size() && outcome[position] != UNDECIDED)
       ++position;
@@ -298,17 +321,11 @@ class RaceSolver
       // loses when they should fall. Not under head-to-head, where a club
       // joining t's points can reorder the whole mini-league.
       const bool home_wins = home_open == worst_case;
-      assign(position, home_wins ? HOME_WIN : AWAY_WIN);
-      const bool found = search(position + 1);
-      unassign(position);
-      return found;
+      return searchWith(position, home_wins ? HOME_WIN : AWAY_WIN);
     }
     for (const int8_t result : branchOrder(home, away))
     {
-      assign(position, result);
-      const bool found = search(position + 1);
-      unassign(position);
-      if (found) return true;
+      if (searchWith(position, result)) return true;
       if (aborted) return false;
     }
     return false;
@@ -667,33 +684,98 @@ Answer guarantees(RaceSolver& solver, size_t club, uint16_t cutoff, int minimum)
   }
   return unknown ? UNKNOWN : YES;
 }
+
+std::vector<LeagueID> childrenOf(const GameData& gamedata, LeagueID parent)
+{
+  std::vector<LeagueID> children;
+  for (const auto& [id, other] : gamedata.getLeagues())
+    if (other.getParentLeagueID() == parent) children.push_back(id);
+  return children;
+}
+
+size_t slotsBetween(const GameData& gamedata, const League& parent,
+                    const League& child)
+{
+  const size_t children =
+      std::max<size_t>(1, childrenOf(gamedata, parent.getId()).size());
+  return std::min({Competitions::PROMOTION_SLOTS, child.getTeamIDs().size() / 4,
+                   parent.getTeamIDs().size() / (4 * children)});
+}
+
+/** True for a continent's lowest competition when there are higher ones. */
+template <typename Rules>
+bool isLowestOfSeveral(const Rules& rules)
+{
+  bool lower = false;
+  bool higher = false;
+  for (const auto& other : Continental::competitions())
+  {
+    if (other.continent != rules.continent || other.id == rules.id) continue;
+    lower = lower || other.tier > rules.tier;
+    higher = higher || other.tier < rules.tier;
+  }
+  return !lower && higher;
+}
+
+/** Top-competition and total places of the association at @p rank. */
+template <typename ContinentId>
+std::pair<uint16_t, uint16_t> placesAt(size_t rank,
+                                       const std::vector<size_t>& sizes,
+                                       ContinentId continent)
+{
+  std::vector<size_t> taken(sizes.size(), 0);
+  uint16_t top = 0;
+  uint16_t total = 0;
+  bool first = true;
+  for (const auto& rules : Continental::competitions())
+  {
+    if (rules.continent != continent) continue;
+    std::vector<uint8_t> capacity;
+    for (size_t index = 0; index < sizes.size(); ++index)
+      capacity.push_back(static_cast<uint8_t>(std::min<size_t>(
+          sizes[index] - std::min(sizes[index], taken[index]), 0xFF)));
+    const std::vector<uint8_t> granted =
+        Continental::allocatePlaces(rules, sizes.size(), capacity);
+    for (size_t index = 0; index < granted.size(); ++index)
+      taken[index] += granted[index];
+    const uint8_t own = rank < granted.size() ? granted[rank] : uint8_t{0};
+    if (first) top = own;
+    first = false;
+    total = static_cast<uint16_t>(total + own);
+    // The lowest competition gives one place to the domestic cup winner,
+    // who may come from outside the league's qualifying places.
+    if (isLowestOfSeveral(rules) && own > 0) --total;
+  }
+  return {top, total};
+}
 }  // namespace
 
 uint16_t Standings::raceCutoff(Race race, const RacePlaces& places,
                                size_t clubs)
 {
+  using enum Race;
   uint16_t cutoff = 0;
   switch (race)
   {
-    case Race::TITLE:
+    case TITLE:
       cutoff = 1;
       break;
-    case Race::PROMOTION:
+    case PROMOTION:
       cutoff = places.promotion;
       break;
-    case Race::PLAY_OFF:
+    case PLAY_OFF:
       cutoff = places.play_off > 0
                    ? static_cast<uint16_t>(places.promotion + places.play_off)
                    : uint16_t{0};
       break;
-    case Race::CONTINENTAL_TOP:
+    case CONTINENTAL_TOP:
       cutoff = places.continental_top;
       break;
-    case Race::CONTINENTAL:
+    case CONTINENTAL:
       cutoff = places.continental > places.continental_top ? places.continental
                                                            : uint16_t{0};
       break;
-    case Race::SURVIVAL:
+    case SURVIVAL:
       cutoff = places.relegation > 0 && places.relegation < clubs
                    ? static_cast<uint16_t>(clubs - places.relegation)
                    : uint16_t{0};
@@ -730,7 +812,8 @@ std::vector<Standings::ClinchReport> Standings::clinchReports(
   RaceSolver solver(input);
   std::vector<ClinchReport> reports;
   reports.reserve(solver.size());
-  for (size_t club = 0; club < solver.size(); ++club)
+  const size_t clubs = solver.size();
+  for (size_t club = 0; club < clubs; ++club)
     reports.push_back(reportFor(solver, club, input.teams[club], places));
   return reports;
 }
@@ -846,30 +929,15 @@ Standings::RacePlaces Standings::racePlaces(
 
   // Promotion and relegation exactly as Competitions::computeLeagueMovements
   // swaps clubs between a division and the one(s) below it.
-  const auto childrenOf = [&gamedata](LeagueID parent)
-  {
-    std::vector<LeagueID> children;
-    for (const auto& [id, other] : gamedata.getLeagues())
-      if (other.getParentLeagueID() == parent) children.push_back(id);
-    return children;
-  };
-  const auto slotsBetween = [&](const League& parent, const League& child)
-  {
-    const size_t children =
-        std::max<size_t>(1, childrenOf(parent.getId()).size());
-    return std::min({Competitions::PROMOTION_SLOTS,
-                     child.getTeamIDs().size() / 4,
-                     parent.getTeamIDs().size() / (4 * children)});
-  };
   const auto parent_id = league->get().getParentLeagueID();
   if (parent_id.has_value())
     if (const auto parent = gamedata.getLeague(*parent_id))
-      places.promotion =
-          static_cast<uint16_t>(slotsBetween(parent->get(), league->get()));
+      places.promotion = static_cast<uint16_t>(
+          slotsBetween(gamedata, parent->get(), league->get()));
   size_t relegation = 0;
-  for (const LeagueID child_id : childrenOf(league_id))
+  for (const LeagueID child_id : childrenOf(gamedata, league_id))
     if (const auto child = gamedata.getLeague(child_id))
-      relegation += slotsBetween(league->get(), child->get());
+      relegation += slotsBetween(gamedata, league->get(), child->get());
   places.relegation = static_cast<uint16_t>(std::min(relegation, clubs));
 
   // Continental places: top divisions only, from the association ranking.
@@ -890,46 +958,11 @@ Standings::RacePlaces Standings::racePlaces(
   // The ranking is updated with this season's results before qualifying,
   // so assume the association may still drop one place.
   const auto current = static_cast<size_t>(mine - ranking.begin());
-  const auto placesAt = [&](size_t rank) -> std::pair<uint16_t, uint16_t>
-  {
-    std::vector<size_t> taken(sizes.size(), 0);
-    uint16_t top = 0;
-    uint16_t total = 0;
-    bool first = true;
-    for (const auto& rules : Continental::competitions())
-    {
-      if (rules.continent != *continent) continue;
-      std::vector<uint8_t> capacity;
-      for (size_t index = 0; index < sizes.size(); ++index)
-        capacity.push_back(static_cast<uint8_t>(std::min<size_t>(
-            sizes[index] - std::min(sizes[index], taken[index]), 0xFF)));
-      const std::vector<uint8_t> granted =
-          Continental::allocatePlaces(rules, sizes.size(), capacity);
-      for (size_t index = 0; index < granted.size(); ++index)
-        taken[index] += granted[index];
-      const uint8_t own = rank < granted.size() ? granted[rank] : uint8_t{0};
-      if (first) top = own;
-      first = false;
-      total = static_cast<uint16_t>(total + own);
-      // The lowest competition gives one place to the domestic cup winner,
-      // who may come from outside the league's qualifying places.
-      bool lower = false;
-      bool higher = false;
-      for (const auto& other : Continental::competitions())
-      {
-        if (other.continent != rules.continent || other.id == rules.id)
-          continue;
-        lower = lower || other.tier > rules.tier;
-        higher = higher || other.tier < rules.tier;
-      }
-      if (!lower && higher && own > 0) --total;
-    }
-    return {top, total};
-  };
-  auto [top, total] = placesAt(current);
+  auto [top, total] = placesAt(current, sizes, *continent);
   if (current + 1 < ranking.size())
   {
-    const auto [lower_top, lower_total] = placesAt(current + 1);
+    const auto [lower_top, lower_total] =
+        placesAt(current + 1, sizes, *continent);
     top = std::min(top, lower_top);
     total = std::min(total, lower_total);
   }

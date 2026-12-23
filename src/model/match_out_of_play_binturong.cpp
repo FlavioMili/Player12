@@ -22,15 +22,124 @@
 // it and copy it to a new version the same way.
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <numbers>
+#include <span>
+#include <utility>
 
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
 #include "model/player.h"
 
 using namespace MatchEngineInternal;
+
+namespace
+{
+/** A ball over a touchline's speed back towards the pitch. */
+float inwardSpeed(const MatchPitch& pitch, const MatchBall& ball)
+{
+  return ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE)
+             ? ball.velocity.y
+             : -ball.velocity.y;
+}
+
+/** Whether the ball, going from `before` to where it is now, crossed the
+ * goal line at `lineX` inside the frame. */
+bool crossedInsideFrame(const MatchPitch& pitch, const MatchBall& ball,
+                        PitchPoint before, float beforeZ, float lineX)
+{
+  constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
+  const float HALF_GOAL = pitch.goal.halfWidth;
+  const float BAR = pitch.goal.crossbar;
+  const float span = ball.position.x - before.x;
+  const float t = std::abs(span) > EPSILON
+                      ? std::clamp((lineX - before.x) / span, 0.0F, 1.0F)
+                      : 1.0F;
+  const float crossingY = before.y + ((ball.position.y - before.y) * t);
+  const float crossingHeight = beforeZ + ((ball.z - beforeZ) * t);
+  const float lateralMetres =
+      std::abs(crossingY - pitch.atY(MatchTuning::Pitch::CENTRE));
+  return lateralMetres < HALF_GOAL - RADIUS && crossingHeight < BAR - RADIUS;
+}
+
+/** Who gets the goal: a shot parried or deflected in stays the shooter's;
+ * only a defender's own deliberate touch makes it an own goal. */
+const MatchPlayer* creditedScorer(const MatchPlayer* last,
+                                  const MatchPlayer* shooter, bool homeTeam)
+{
+  if ((shooter != nullptr) && shooter->isHomeTeam == homeTeam &&
+      ((last == nullptr) || last->isHomeTeam != homeTeam))
+  {
+    return shooter;
+  }
+  return last;
+}
+
+/** The team's set-piece, headed and penalty goal counts. */
+void countGoalKinds(MatchStats& stats, bool homeTeam, bool fromSetPiece,
+                    bool header, bool penalty)
+{
+  // Own goals from a restart still count as set-piece goals.
+  if (fromSetPiece)
+  {
+    ++(homeTeam ? stats.homeSetPieceGoals : stats.awaySetPieceGoals);
+  }
+  if (header)
+  {
+    ++(homeTeam ? stats.homeHeadedGoals : stats.awayHeadedGoals);
+  }
+  if (penalty)
+  {
+    ++(homeTeam ? stats.homePenaltyGoals : stats.awayPenaltyGoals);
+  }
+}
+
+/** Every goal is an attempt on target; a knock-down or a ball bundled in
+ * without a recorded shot (`unrecorded`) is logged as one here. */
+void countScoringAttempt(PlayerMatchStats& entry, MatchStats& stats,
+                         bool homeTeam, bool unrecorded)
+{
+  if (unrecorded)
+  {
+    ++entry.shots;
+    ++(homeTeam ? stats.homeShots : stats.awayShots);
+  }
+  ++entry.shotsOnTarget;
+  ++(homeTeam ? stats.homeOnTarget : stats.awayOnTarget);
+}
+
+bool creditableAssist(const MatchPlayer* assister, const MatchPlayer* scorer,
+                      bool homeTeam)
+{
+  return (assister != nullptr) && assister != scorer &&
+         assister->isHomeTeam == homeTeam;
+}
+
+void countGoalsConceded(const auto& players, auto& playerStats, bool homeTeam)
+{
+  for (const auto& player : players)
+  {
+    if (active(player) && player.isHomeTeam != homeTeam)
+    {
+      ++playerStats[player.statsIndex].goalsConceded;
+    }
+  }
+}
+
+/** The team fields describe the primary player's side, so an own goal is
+ * reported for the defender's team (it counts for the other side). */
+void describeGoal(MatchEvent& event, const MatchPlayer* scorer, bool homeTeam,
+                  PitchPoint ballAt)
+{
+  event.hasTeam = true;
+  event.isHomeTeam = (scorer != nullptr) ? scorer->isHomeTeam : homeTeam;
+  event.primaryPlayerId = (scorer != nullptr) ? scorer->player->getId() : 0;
+  event.position = (scorer != nullptr) ? scorer->position : ballAt;
+}
+}  // namespace
 
 bool MatchEngine::ballInPlayAtBinturong(PitchPoint at) const
 {
@@ -48,9 +157,6 @@ bool MatchEngine::ballInPlayAtBinturong(PitchPoint at) const
 
 void MatchEngine::checkOutOfBoundsBinturong()
 {
-  constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
-  const float HALF_GOAL = pitch.goal.halfWidth;
-  const float BAR = pitch.goal.crossbar;
   const bool rightGoalLine =
       ball.position.x > pitch.atX(MatchTuning::Pitch::CENTRE);
   const float lineX = rightGoalLine ? pitch.atX(1.0F) : 0.0F;
@@ -68,11 +174,8 @@ void MatchEngine::checkOutOfBoundsBinturong()
     }
     else
     {
-      const float inward =
-          ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE)
-              ? ball.velocity.y
-              : -ball.velocity.y;
-      if (inward <= MatchTuning::DeadBall::SETTLED_SPEED)
+      if (const float inward = inwardSpeed(pitch, ball);
+          inward <= MatchTuning::DeadBall::SETTLED_SPEED)
       {
         setupThrowInBinturong(getPossessionState().throwByHome);
       }
@@ -88,22 +191,11 @@ void MatchEngine::checkOutOfBoundsBinturong()
   {
     ball.inGoalMouth = 0;
   }
-  else if ((substepBallPosition.x - lineX) * behind < 0.0F)
+  else if ((substepBallPosition.x - lineX) * behind < 0.0F &&
+           crossedInsideFrame(pitch, ball, substepBallPosition, substepBallZ,
+                              lineX))
   {
-    const float span = ball.position.x - substepBallPosition.x;
-    const float t =
-        std::abs(span) > EPSILON
-            ? std::clamp((lineX - substepBallPosition.x) / span, 0.0F, 1.0F)
-            : 1.0F;
-    const float crossingY =
-        substepBallPosition.y + ((ball.position.y - substepBallPosition.y) * t);
-    const float crossingHeight = substepBallZ + ((ball.z - substepBallZ) * t);
-    const float lateralMetres =
-        std::abs(crossingY - pitch.atY(MatchTuning::Pitch::CENTRE));
-    if (lateralMetres < HALF_GOAL - RADIUS && crossingHeight < BAR - RADIUS)
-    {
-      ball.inGoalMouth = thisGoal;
-    }
+    ball.inGoalMouth = thisGoal;
   }
 
   if (ballInPlayAtBinturong(ball.position))
@@ -123,31 +215,19 @@ void MatchEngine::checkOutOfBoundsBinturong()
       return;
     }
     const bool lastTouchHome = isHomePlayer(lastTouchForRestart());
-    if (!rightGoalLine)
+    // Home defends the left goal, away the right one.
+    const bool corner =
+        rightGoalLine ? !lastTouchHome && (lastTouchForRestart() != nullptr)
+                      : lastTouchHome;
+    if (corner)
     {
-      // Home defends the left goal.
-      if (lastTouchHome)
-      {
-        setupCornerBinturong(
-            false, ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
-      }
-      else
-      {
-        setupGoalKickBinturong(true);
-      }
+      setupCornerBinturong(
+          rightGoalLine,
+          ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
     }
     else
     {
-      // Away defends the right goal.
-      if (!lastTouchHome && (lastTouchForRestart() != nullptr))
-      {
-        setupCornerBinturong(
-            true, ball.position.y < pitch.atY(MatchTuning::Pitch::CENTRE));
-      }
-      else
-      {
-        setupGoalKickBinturong(false);
-      }
+      setupGoalKickBinturong(!rightGoalLine);
     }
     return;
   }
@@ -159,16 +239,10 @@ void MatchEngine::checkOutOfBoundsBinturong()
 
 void MatchEngine::scoreGoalBinturong(bool homeTeam)
 {
-  MatchPlayer* last = findMatchPlayer(getLastPossessionAttachment());
-  MatchPlayer* shooter = findMatchPlayer(getPossessionHistory().lastShooter);
-  MatchPlayer* scorer = last;
-  // A shot parried or deflected in stays the shooter's goal; only a
-  // defender's own deliberate touch makes it an own goal.
-  if ((shooter != nullptr) && shooter->isHomeTeam == homeTeam &&
-      ((last == nullptr) || last->isHomeTeam != homeTeam))
-  {
-    scorer = shooter;
-  }
+  const MatchPlayer* last = findMatchPlayer(getLastPossessionAttachment());
+  const MatchPlayer* shooter =
+      findMatchPlayer(getPossessionHistory().lastShooter);
+  const MatchPlayer* scorer = creditedScorer(last, shooter, homeTeam);
   const bool ownGoal = (scorer != nullptr) && scorer->isHomeTeam != homeTeam;
   // The shot it came from: in flight, or off the woodwork untouched since.
   const bool fromShot =
@@ -184,45 +258,18 @@ void MatchEngine::scoreGoalBinturong(bool homeTeam)
   }
   slidersStale = true;
   ++stoppageLogs[static_cast<std::size_t>(period - 1)].goals;
-  // Own goals from a restart still count as set-piece goals.
-  if (getPossessionState().shotFromSetPiece)
-  {
-    ++(homeTeam ? stats.homeSetPieceGoals : stats.awaySetPieceGoals);
-  }
-
-  if (fromShot && (scorer != nullptr) && !ownGoal)
-  {
-    if (getPossessionState().shotIsHeader)
-    {
-      ++(homeTeam ? stats.homeHeadedGoals : stats.awayHeadedGoals);
-    }
-
-    if (getPossessionState().shotIsPenalty)
-    {
-      ++(homeTeam ? stats.homePenaltyGoals : stats.awayPenaltyGoals);
-    }
-  }
-  if ((scorer != nullptr) && !ownGoal)
-  {
-    // Every goal is an attempt on target; a knock-down or a ball bundled in
-    // without a recorded shot is logged as one here.
-    PlayerMatchStats& entry = statsOf(*scorer);
-    if (scorer != shooter)
-    {
-      ++entry.shots;
-      ++(homeTeam ? stats.homeShots : stats.awayShots);
-    }
-    ++entry.shotsOnTarget;
-    ++(homeTeam ? stats.homeOnTarget : stats.awayOnTarget);
-  }
+  const bool shotGoal = fromShot && (scorer != nullptr) && !ownGoal;
+  countGoalKinds(stats, homeTeam, getPossessionState().shotFromSetPiece,
+                 shotGoal && getPossessionState().shotIsHeader,
+                 shotGoal && getPossessionState().shotIsPenalty);
   PlayerID assisterId = 0;
   if ((scorer != nullptr) && !ownGoal)
   {
+    countScoringAttempt(statsOf(*scorer), stats, homeTeam, scorer != shooter);
     ++statsOf(*scorer).goals;
-    if (MatchPlayer* assister =
+    if (const MatchPlayer* assister =
             findMatchPlayer(getPossessionHistory().shotAssistCandidate);
-        (assister != nullptr) && assister != scorer &&
-        assister->isHomeTeam == homeTeam)
+        creditableAssist(assister, scorer, homeTeam))
     {
       ++statsOf(*assister).assists;
       assisterId = assister->player->getId();
@@ -232,23 +279,12 @@ void MatchEngine::scoreGoalBinturong(bool homeTeam)
   {
     ++statsOf(*scorer).ownGoals;
   }
-  for (const auto& player : players)
-  {
-    if (active(player) && player.isHomeTeam != homeTeam)
-    {
-      ++playerStats[player.statsIndex].goalsConceded;
-    }
-  }
+  countGoalsConceded(players, playerStats, homeTeam);
 
   MatchEvent& event =
       logEvent(ownGoal ? MatchEventType::OWN_GOAL : MatchEventType::GOAL);
-  // The team fields describe the primary player's side, so an own goal is
-  // reported for the defender's team (it counts for the other side).
-  event.hasTeam = true;
-  event.isHomeTeam = (scorer != nullptr) ? scorer->isHomeTeam : homeTeam;
-  event.primaryPlayerId = (scorer != nullptr) ? scorer->player->getId() : 0;
+  describeGoal(event, scorer, homeTeam, ball.position);
   event.secondaryPlayerId = assisterId;
-  event.position = (scorer != nullptr) ? scorer->position : ball.position;
   event.xg = fromShot ? getPossessionState().shotXG : 0.0F;
   if (fromShot && getPossessionState().shotFromDirectFreeKick)
   {
@@ -283,8 +319,8 @@ void MatchEngine::scoreGoalBinturong(bool homeTeam)
       pitch.at(MatchTuning::Pitch::CENTRE, MatchTuning::Pitch::CENTRE);
   setRestartTaker(chooseRestartTaker(MatchState::KICK_OFF, kickingOff, centre));
   startDeadBallBinturong(centre);
-  MatchPlayer* keeper = findGoalkeeper(kickingOff);
-  if ((keeper == nullptr) || !active(*keeper) || keeper->fallen)
+  if (const MatchPlayer* keeper = findGoalkeeper(kickingOff);
+      (keeper == nullptr) || !active(*keeper) || keeper->fallen)
   {
     chooseDeadBallFetcherBinturong(kickingOff);
   }
@@ -324,9 +360,9 @@ void MatchEngine::kickOffAfterGoalBinturong(bool homeKickingOff)
     const float centreX = pitch.atX(MatchTuning::Pitch::CENTRE);
     target.x = player.isHomeTeam ? std::min(target.x, centreX - halfway)
                                  : std::max(target.x, centreX + halfway);
-    constexpr float CIRCLE =
-        MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES + CLEAR_METRES;
-    if (player.isHomeTeam != homeKickingOff &&
+    if (constexpr float CIRCLE =
+            MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES + CLEAR_METRES;
+        player.isHomeTeam != homeKickingOff &&
         distance(target, centre) < CIRCLE)
     {
       const Vector2F out = metricDirection(centre, target);
@@ -371,28 +407,27 @@ bool MatchEngine::kickOffReadyBinturong()
   // Law 8: everyone in his own half, the opponents outside the centre
   // circle; the taker at the ball is lining it up.
   const MatchPlayer* taker = restartTaker();
-  for (const auto& player : players)
-  {
-    if (!active(player) || &player == taker)
-    {
-      continue;
-    }
-    const bool ownHalf =
-        player.isHomeTeam
-            ? player.position.x <= pitch.atX(MatchTuning::Pitch::CENTRE)
-            : player.position.x >= pitch.atX(MatchTuning::Pitch::CENTRE);
-    if (!ownHalf)
-    {
-      return false;
-    }
-    if ((taker != nullptr) && player.isHomeTeam != taker->isHomeTeam &&
-        distance(player.position, ball.position) <
-            MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES)
-    {
-      return false;
-    }
-  }
-  return true;
+  return std::ranges::all_of(
+      players,
+      [this, taker](const auto& player)
+      {
+        if (!active(player) || &player == taker)
+        {
+          return true;
+        }
+        if (const bool ownHalf =
+                player.isHomeTeam
+                    ? player.position.x <= pitch.atX(MatchTuning::Pitch::CENTRE)
+                    : player.position.x >=
+                          pitch.atX(MatchTuning::Pitch::CENTRE);
+            !ownHalf)
+        {
+          return false;
+        }
+        return (taker == nullptr) || player.isHomeTeam == taker->isHomeTeam ||
+               !(distance(player.position, ball.position) <
+                 MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES);
+      });
 }
 
 void MatchEngine::updateBallInNetBinturong(float dt)
@@ -417,16 +452,19 @@ void MatchEngine::setupThrowInBinturong(bool homeTeam)
                          PitchPoint{outX, top ? 0.0F : pitch.atY(1.0F)});
   setRestartTaker(taker);
   const float BEHIND = MatchTuning::DeadBall::THROW_IN_STAND_BEHIND_METRES;
-  const PitchPoint spot =
-      (taker != nullptr) && getBody(taker->isHomeTeam) == BodyId::BINTURONG
-          ? PitchPoint{outX, top ? -BEHIND : pitch.atY(1.0F) + BEHIND}
-          : PitchPoint{
-                std::clamp(
-                    ball.position.x, MatchTuning::Pitch::PLAYER_EDGE_END_METRES,
-                    pitch.length - MatchTuning::Pitch::PLAYER_EDGE_END_METRES),
-                top ? MatchTuning::Pitch::PLAYER_EDGE_SIDE_METRES
-                    : pitch.width -
-                          MatchTuning::Pitch::PLAYER_EDGE_SIDE_METRES};
+  PitchPoint spot;
+  if ((taker != nullptr) && getBody(taker->isHomeTeam) == BodyId::BINTURONG)
+  {
+    spot = PitchPoint{outX, top ? -BEHIND : pitch.atY(1.0F) + BEHIND};
+  }
+  else
+  {
+    spot = PitchPoint{
+        std::clamp(ball.position.x, MatchTuning::Pitch::PLAYER_EDGE_END_METRES,
+                   pitch.length - MatchTuning::Pitch::PLAYER_EDGE_END_METRES),
+        top ? MatchTuning::Pitch::PLAYER_EDGE_SIDE_METRES
+            : pitch.width - MatchTuning::Pitch::PLAYER_EDGE_SIDE_METRES};
+  }
   startDeadBallBinturong(spot);
   state = MatchState::THROW_IN;
   // Taken once everyone is ready (restartReadyBinturong), not on a
@@ -447,7 +485,7 @@ void MatchEngine::setupGoalKickBinturong(bool homeTeam)
 {
   beginStoppage();
   restartIsSetPiece = false;
-  const PitchPoint spot = PitchPoint{
+  const auto spot = PitchPoint{
       homeTeam ? MatchTuning::DeadBall::GOAL_AREA_DEPTH_METRES
                : pitch.length - MatchTuning::DeadBall::GOAL_AREA_DEPTH_METRES,
       pitch.atY(MatchTuning::Pitch::CENTRE)};
@@ -470,7 +508,7 @@ void MatchEngine::setupCornerBinturong(bool homeTeam, bool topCorner)
 {
   beginStoppage();
   restartIsSetPiece = true;
-  const PitchPoint spot = PitchPoint{
+  const auto spot = PitchPoint{
       homeTeam ? pitch.length - MatchTuning::Pitch::CORNER_SPOT_METRES
                : MatchTuning::Pitch::CORNER_SPOT_METRES,
       topCorner ? MatchTuning::Pitch::CORNER_SPOT_METRES
@@ -555,15 +593,30 @@ struct Ground
   }
 };
 
+/** One sub-step of a dead ball past the furniture: where it came from, where
+ * it is going and how fast, adjusted by each thing it meets. */
+struct DeadBallFlight
+{
+  Vector2F from;
+  Vector2F to;
+  float fromHeight;
+  float height;
+  Vector2F velocity;
+};
+
 /** A ball moving from `from` to `to` (metres) through an upright face at
  * `plane` on one axis (x when `alongX`), standing between `low` and `high`
  * on the other and up to `top` high: bounced back off it, keeping
  * `restitution` of its speed into it, its centre a radius clear of the
  * face. Returns whether it bounced. */
 bool bounceOffFace(bool alongX, float plane, float low, float high, float top,
-                   float restitution, Vector2F from, Vector2F& to,
-                   float fromHeight, float toHeight, Vector2F& velocity)
+                   float restitution, DeadBallFlight& flight)
 {
+  const Vector2F from = flight.from;
+  Vector2F& to = flight.to;
+  const float fromHeight = flight.fromHeight;
+  const float toHeight = flight.height;
+  Vector2F& velocity = flight.velocity;
   constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
   float& toAxis = alongX ? to.x : to.y;
   float& speedAxis = alongX ? velocity.x : velocity.y;
@@ -581,8 +634,8 @@ bool bounceOffFace(bool alongX, float plane, float low, float high, float top,
                       : 0.0F;
   const float across =
       alongX ? from.y + ((to.y - from.y) * t) : from.x + ((to.x - from.x) * t);
-  const float height = fromHeight + ((toHeight - fromHeight) * t);
-  if (across < low || across > high || height >= top)
+  if (const float height = fromHeight + ((toHeight - fromHeight) * t);
+      across < low || across > high || height >= top)
   {
     return false;
   }
@@ -748,12 +801,13 @@ std::array<Point3, 3> nearestOnFrameParts(const MatchPitch& pitch, Point3 at)
   const float BAR = pitch.goal.crossbar + (0.5F * pitch.goal.post);
   const float MIDDLE = 0.5F * pitch.width;
   const float line = at.x > 0.5F * pitch.length ? pitch.length : 0.0F;
-  const Point3 segments[3][2] = {{{.x = line, .y = MIDDLE - HALF, .z = 0.0F},
-                                  {.x = line, .y = MIDDLE - HALF, .z = BAR}},
-                                 {{.x = line, .y = MIDDLE + HALF, .z = 0.0F},
-                                  {.x = line, .y = MIDDLE + HALF, .z = BAR}},
-                                 {{.x = line, .y = MIDDLE - HALF, .z = BAR},
-                                  {.x = line, .y = MIDDLE + HALF, .z = BAR}}};
+  const std::array<std::array<Point3, 2>, 3> segments{
+      {{{{.x = line, .y = MIDDLE - HALF, .z = 0.0F},
+         {.x = line, .y = MIDDLE - HALF, .z = BAR}}},
+       {{{.x = line, .y = MIDDLE + HALF, .z = 0.0F},
+         {.x = line, .y = MIDDLE + HALF, .z = BAR}}},
+       {{{.x = line, .y = MIDDLE - HALF, .z = BAR},
+         {.x = line, .y = MIDDLE + HALF, .z = BAR}}}}};
   std::array<Point3, 3> nearest{};
   for (std::size_t part = 0; part < nearest.size(); ++part)
   {
@@ -876,6 +930,631 @@ bool bounceOffFrameAt(const MatchPitch& pitch, Point3 at, Vector2F& velocity,
   }
   return bounced;
 }
+
+/** The woodwork on its way: off it where it meets it, then on through the
+ * rest of the sub-step. */
+void bounceOffWoodwork(const MatchPitch& pitch, MatchBall& ball, Vector2F from,
+                       float fromHeight, float seconds)
+{
+  const Point3 start{.x = from.x, .y = from.y, .z = fromHeight};
+  const Point3 end{.x = ball.position.x, .y = ball.position.y, .z = ball.z};
+  const std::optional<float> share = frameContactShare(pitch, start, end);
+  if (!share)
+  {
+    return;
+  }
+  const Point3 at = lerp(start, end, *share);
+  if (bounceOffFrameAt(pitch, at, ball.velocity, ball.velocityZ,
+                       MatchTuning::DeadBall::POST_RESTITUTION))
+  {
+    const float rest = (1.0F - *share) * seconds;
+    ball.position = PitchPoint{at.x + (ball.velocity.x * rest),
+                               at.y + (ball.velocity.y * rest)};
+    ball.z = std::max(0.0F, at.z + (ball.velocityZ * rest));
+  }
+}
+
+/** The ball met a dummy `share` of the way from `start`: put there for
+ * `reflect` to turn it, then on through the rest of the sub-step; left where
+ * it was going if it is not turned. */
+void deflectOffDummy(MatchBall& ball, PitchPoint start, float fromHeight,
+                     float share, float seconds, const auto& reflect)
+{
+  const PitchPoint end = ball.position;
+  const float endZ = ball.z;
+  ball.position = PitchPoint{start.x + ((end.x - start.x) * share),
+                             start.y + ((end.y - start.y) * share)};
+  ball.z = fromHeight + (endZ - fromHeight) * share;
+  if (reflect())
+  {
+    const float rest = (1.0F - share) * seconds;
+    ball.position = PitchPoint{ball.position.x + (ball.velocity.x * rest),
+                               ball.position.y + (ball.velocity.y * rest)};
+    ball.z = std::max(0.0F, ball.z + (ball.velocityZ * rest));
+  }
+  else
+  {
+    ball.position = end;
+    ball.z = endZ;
+  }
+}
+
+/** The advertising boards or the stand's front wall: how far out from the
+ * pitch at the ends and the sides, how high, how lively. */
+struct Barrier
+{
+  float outX;
+  float outY;
+  float top;
+  float restitution;
+};
+
+/** The barrier's two faces across one axis, from either side (along the
+ * bottom, only its spans). */
+void bounceOffBarrier(const MatchPitch& pitch, const Barrier& barrier,
+                      std::span<const MatchGround::Span> bottom, bool alongX,
+                      DeadBallFlight& flight)
+{
+  const float extent = alongX ? pitch.length : pitch.width;
+  const float otherExtent = alongX ? pitch.width : pitch.length;
+  const float out = alongX ? barrier.outX : barrier.outY;
+  const float spanOut = alongX ? barrier.outY : barrier.outX;
+  for (const float plane : {-out, extent + out})
+  {
+    if (!alongX && plane > 0.0F)
+    {
+      for (const MatchGround::Span& span : bottom)
+      {
+        bounceOffFace(false, plane, span.from, span.to, barrier.top,
+                      barrier.restitution, flight);
+      }
+      continue;
+    }
+    bounceOffFace(alongX, plane, -spanOut, otherExtent + spanOut, barrier.top,
+                  barrier.restitution, flight);
+  }
+}
+
+/** The dugouts: to the ball, a closed box under the roof (the front's
+ * perspex, the people inside and the open ends between them). Off the front
+ * and the ends; onto the roof from above, rolling down it and off the
+ * front. */
+void bounceOffDugouts(const MatchPitch& pitch, MatchBall& ball,
+                      DeadBallFlight& flight, float seconds)
+{
+  using D = MatchTuning::DeadBall;
+  using P = MatchTuning::Pitch;
+  for (const MatchGround::Rect& dugout : pitch.ground.dugouts)
+  {
+    bounceOffFace(false, dugout.y0, dugout.x0, dugout.x1,
+                  P::DUGOUT_ROOF_FRONT_METRES, D::DUGOUT_RESTITUTION, flight);
+    for (const float end : {dugout.x0, dugout.x1})
+    {
+      bounceOffFace(true, end, dugout.y0, dugout.y1,
+                    MatchGround::dugoutRoofHeight(dugout, flight.to.y),
+                    D::DUGOUT_RESTITUTION, flight);
+    }
+    constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
+    if (!dugout.contains(flight.to.x, flight.to.y))
+    {
+      continue;
+    }
+    const float surface =
+        MatchGround::dugoutRoofHeight(dugout, flight.to.y) + RADIUS;
+    if (flight.height >= surface)
+    {
+      continue;
+    }
+    constexpr float GRAVITY = 9.81F;
+    constexpr float SLOPE =
+        (P::DUGOUT_ROOF_BACK_METRES - P::DUGOUT_ROOF_FRONT_METRES) /
+        P::DUGOUT_DEPTH_METRES;
+    // On the roof: off it as it lands, resting on it once it is slow,
+    // and pulled down the slope towards the pitch.
+    ball.velocityZ = ball.velocityZ < -D::SETTLED_SPEED
+                         ? -ball.velocityZ * D::DUGOUT_RESTITUTION
+                         : 0.0F;
+    ball.z = surface + (surface - flight.height) * D::DUGOUT_RESTITUTION;
+    flight.velocity.y -=
+        GRAVITY * SLOPE / std::sqrt(1.0F + (SLOPE * SLOPE)) * seconds;
+  }
+}
+
+/** The tunnel: its sides and far end, and its ceiling from below. */
+void bounceOffTunnel(const MatchPitch& pitch, MatchBall& ball,
+                     DeadBallFlight& flight)
+{
+  using D = MatchTuning::DeadBall;
+  using P = MatchTuning::Pitch;
+  const bool inTunnel =
+      pitch.ground.tunnel.contains(flight.to.x, flight.to.y) &&
+      flight.height < P::TUNNEL_HEIGHT_METRES;
+  if (!inTunnel && !pitch.ground.tunnel.contains(flight.from.x, flight.from.y))
+  {
+    return;
+  }
+  constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
+  const MatchGround::Rect& tunnel = pitch.ground.tunnel;
+  for (const float side : {tunnel.x0, tunnel.x1})
+  {
+    bounceOffFace(true, side, tunnel.y0, tunnel.y1, P::TUNNEL_HEIGHT_METRES,
+                  D::TUNNEL_RESTITUTION, flight);
+  }
+  bounceOffFace(false, tunnel.y1, tunnel.x0, tunnel.x1, P::TUNNEL_HEIGHT_METRES,
+                D::TUNNEL_RESTITUTION, flight);
+  const float ceiling = P::TUNNEL_HEIGHT_METRES - RADIUS;
+  if (flight.fromHeight < P::TUNNEL_HEIGHT_METRES && flight.height > ceiling &&
+      ball.velocityZ > 0.0F)
+  {
+    ball.z = ceiling - (flight.height - ceiling) * D::TUNNEL_RESTITUTION;
+    ball.velocityZ = -ball.velocityZ * D::TUNNEL_RESTITUTION;
+  }
+}
+
+/** The goal frame at the end a dead ball is, in metres. */
+struct NetFrame
+{
+  float halfWidth;
+  float depth;
+  float roof;
+  float line;
+  float behind;
+};
+
+/** The net's top this far behind the line (the 3D view's shape). */
+float netTop(const MatchPitch& pitch, const NetFrame& net, float u)
+{
+  return u <= 1.0F ? pitch.goal.crossbar - (0.25F * u)
+                   : net.roof * std::max(0.0F, net.depth - u);
+}
+
+/** A side net (`side` metres across from the middle), up to `top`. */
+void bounceOffSideNet(const MatchPitch& pitch, const NetFrame& net, float side,
+                      float top, DeadBallFlight& flight)
+{
+  bounceOffFace(false, (0.5F * pitch.width) + side,
+                std::min(net.line, net.line + (net.behind * net.depth)),
+                std::max(net.line, net.line + (net.behind * net.depth)), top,
+                MatchTuning::DeadBall::NET_RESTITUTION, flight);
+}
+
+/** The back net, `backU` metres behind the line, up to `top`. */
+void bounceOffBackNet(const MatchPitch& pitch, const NetFrame& net, float backU,
+                      float top, DeadBallFlight& flight)
+{
+  bounceOffFace(true, net.line + (net.behind * backU),
+                (0.5F * pitch.width) - net.halfWidth,
+                (0.5F * pitch.width) + net.halfWidth, top,
+                MatchTuning::DeadBall::NET_RESTITUTION, flight);
+}
+
+/** In the goal: the side nets, the back net and the roof keep it in (the
+ * front, under the bar, is open). */
+void keepInNet(const MatchPitch& pitch, const NetFrame& net, MatchBall& ball,
+               float u1, DeadBallFlight& flight)
+{
+  using D = MatchTuning::DeadBall;
+  constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
+  for (const float side : {-net.halfWidth, net.halfWidth})
+  {
+    bounceOffSideNet(
+        pitch, net, side,
+        netTop(pitch, net, std::clamp(u1, 0.0F, net.depth)) + RADIUS, flight);
+  }
+  const float backU =
+      std::max(1.0F, net.depth - (std::max(0.0F, flight.height) / net.roof));
+  bounceOffBackNet(pitch, net, backU, net.roof + RADIUS, flight);
+  const float u = (flight.to.x - net.line) * net.behind;
+  const float roof = netTop(pitch, net, std::clamp(u, 0.0F, 1.0F)) - RADIUS;
+  if (u >= 0.0F && u <= 1.0F && flight.height > roof && ball.velocityZ > 0.0F)
+  {
+    ball.z = roof - (flight.height - roof) * D::NET_RESTITUTION;
+    ball.velocityZ = -ball.velocityZ * D::NET_RESTITUTION;
+  }
+}
+
+/** The goal frames from outside: a side net (its post at the front), and the
+ * back net sloping from the roof down to the ground. From inside the goal,
+ * the net holds it. */
+void bounceOffGoalNets(const MatchPitch& pitch, MatchBall& ball,
+                       DeadBallFlight& flight)
+{
+  const float W = pitch.goal.halfWidth + (0.5F * pitch.goal.post);
+  const float DEPTH = pitch.goal.netDepth;
+  const float ROOF = pitch.goal.crossbar - 0.25F;
+  const bool right = flight.to.x > 0.5F * pitch.length;
+  const float line = right ? pitch.length : 0.0F;
+  const float behind = right ? 1.0F : -1.0F;
+  const NetFrame net{.halfWidth = W,
+                     .depth = DEPTH,
+                     .roof = ROOF,
+                     .line = line,
+                     .behind = behind};
+  const float u0 = (flight.from.x - line) * behind;
+  const float u1 = (flight.to.x - line) * behind;
+  const float v0 = flight.from.y - (0.5F * pitch.width);
+  const float v1 = flight.to.y - (0.5F * pitch.width);
+  const bool outside = u0 < 0.0F || u0 > DEPTH || std::abs(v0) > W;
+  if (!outside)
+  {
+    keepInNet(pitch, net, ball, u1, flight);
+    return;
+  }
+  if (!(u1 >= 0.0F && u1 <= DEPTH + 0.5F))
+  {
+    return;
+  }
+  // A side net, from beside the goal (its post is the woodwork's).
+  if (std::abs(v0) > W)
+  {
+    const float side = v0 > 0.0F ? W : -W;
+    bounceOffSideNet(pitch, net, side,
+                     netTop(pitch, net, std::clamp(u1, 0.0F, DEPTH)), flight);
+  }
+  // The back net, from behind it: where it stands at the ball's height.
+  else if (std::abs(v1) < W && flight.height < ROOF)
+  {
+    const float backU = std::max(1.0F, DEPTH - (flight.height / ROOF));
+    if (u0 > backU)
+    {
+      bounceOffBackNet(pitch, net, backU, ROOF, flight);
+    }
+  }
+}
+
+/** Into the stand: a fan in the rows shown catches it within his reach;
+ * beyond those rows it has gone out of sight. Not down the tunnel, under the
+ * seats: a steward fetches it from there. Returns whether it is gone from
+ * play. */
+bool takenByStand(const MatchPitch& pitch, MatchBall& ball,
+                  DeadBallReturn& deadBall, const DeadBallFlight& flight)
+{
+  using D = MatchTuning::DeadBall;
+  using P = MatchTuning::Pitch;
+  using G = Ground;
+  const Vector2F to = flight.to;
+  const float depth = G::beyond(pitch, to, G::WALL_X, G::WALL_Y);
+  if (depth <= 0.0F || (pitch.ground.tunnel.contains(to.x, to.y) &&
+                        ball.z < P::TUNNEL_HEIGHT_METRES))
+  {
+    return false;
+  }
+  if (depth > P::VISIBLE_CROWD_METRES)
+  {
+    // A replacement will come back from the front row where it went.
+    constexpr float FRONT_ROW = 0.5F;
+    Vector2F front = to;
+    front.x = std::clamp(front.x, -G::WALL_X - FRONT_ROW,
+                         pitch.length + G::WALL_X + FRONT_ROW);
+    front.y = std::clamp(front.y, -G::WALL_Y - FRONT_ROW,
+                         pitch.width + G::WALL_Y + FRONT_ROW);
+    deadBall.returnFrom = PitchPoint{front.x, front.y};
+    deadBall.phase = DeadBallReturn::Phase::OUT_OF_SIGHT;
+    deadBall.seconds = 0.0F;
+    return true;
+  }
+  if (flight.height <= G::seating(depth) + D::FAN_REACH_METRES)
+  {
+    ball.velocity = {.x = 0.0F, .y = 0.0F};
+    ball.velocityZ = 0.0F;
+    ball.spin = {};
+    deadBall.phase = DeadBallReturn::Phase::CAUGHT;
+    deadBall.seconds = 0.0F;
+    return true;
+  }
+  return false;
+}
+
+/** What the restart has to do after a step of the dead ball's return. */
+enum class DeadBallAction
+{
+  NONE,
+  PLACE,
+  DROP_KICK,
+  THROW
+};
+
+struct DeadBallStep
+{
+  DeadBallAction action = DeadBallAction::NONE;
+  /** For a throw: the height it leaves from. */
+  float release = 0.0F;
+};
+
+/** The dead ball being brought back, and the taker it is brought to. */
+struct Retrieval
+{
+  const MatchPitch& pitch;
+  MatchBall& ball;
+  DeadBallReturn& deadBall;
+  MatchPlayer& taker;
+};
+
+/** A thrown ball on its arc back to the restart spot. */
+void flyBackToSpot(MatchBall& ball, DeadBallReturn& deadBall,
+                   MatchPlayer& taker)
+{
+  const float share =
+      std::min(deadBall.seconds / deadBall.returnDuration, 1.0F);
+  ball.position =
+      PitchPoint{std::lerp(deadBall.returnFrom.x, deadBall.spot.x, share),
+                 std::lerp(deadBall.returnFrom.y, deadBall.spot.y, share)};
+  constexpr float ARC_HEIGHT_METRES = 2.0F;
+  ball.z = std::lerp(deadBall.returnHeight, 0.0F, share) +
+           (4.0F * ARC_HEIGHT_METRES * share * (1.0F - share));
+  taker.movementTarget = deadBall.spot;
+  if (share >= 1.0F)
+  {
+    // Leave it on the ground for the normal restart pickup.
+    deadBall.phase = DeadBallReturn::Phase::LOOSE;
+    deadBall.seconds = 0.0F;
+  }
+}
+
+/** The keeper on his way out to his six-yard line with it. Returns whether
+ * he is there, to drop-kick it. */
+bool keeperAtKickPoint(const MatchPitch& pitch, const DeadBallReturn& deadBall,
+                       MatchPlayer& keeper, MatchPlayer& taker)
+{
+  using D = MatchTuning::DeadBall;
+  using P = MatchTuning::Pitch;
+  if (&keeper != &taker)
+  {
+    taker.movementTarget = deadBall.spot;
+  }
+  const bool right = keeper.position.x > pitch.atX(P::CENTRE);
+  const float OUT = D::GOAL_AREA_DEPTH_METRES;
+  const float ACROSS = P::GOAL_AREA_HALF_WIDTH_METRES - 1.0F;
+  const float middle = pitch.atY(P::CENTRE);
+  const PitchPoint kickFrom{
+      right ? pitch.atX(1.0F) - OUT : OUT,
+      std::clamp(keeper.position.y, middle - ACROSS, middle + ACROSS)};
+  keeper.movementTarget =
+      routeRoundGoalFrames(pitch, keeper.position, kickFrom);
+  return distance(keeper.position, kickFrom) <=
+         MatchTuning::Player::RESTART_ARRIVED_METRES;
+}
+
+/** In his hands: the keeper's (`keeper`, null if none) on his way to
+ * drop-kick it, anyone else's on his way to the spot, put down once he is
+ * there. `fromBehind` says whether it is a throw-in from behind the line. */
+DeadBallAction carryDeadBall(const Retrieval& retrieval, MatchPlayer* keeper,
+                             float dt, const auto& fromBehind)
+{
+  using D = MatchTuning::DeadBall;
+  const auto& [pitch, ball, deadBall, taker] = retrieval;
+  const MatchPlayer& carrier = (keeper != nullptr) ? *keeper : taker;
+  ball.position = carrier.position;
+  ball.z = D::CARRY_HEIGHT_METRES;
+  ball.velocity = carrier.velocity;
+  ball.velocityZ = 0.0F;
+  if (keeper != nullptr)
+  {
+    return keeperAtKickPoint(pitch, deadBall, *keeper, taker)
+               ? DeadBallAction::DROP_KICK
+               : DeadBallAction::NONE;
+  }
+  taker.movementTarget = deadBall.spot;
+  const float gap = distance(taker.position, deadBall.spot);
+  if (!fromBehind())
+  {
+    return gap <= MatchTuning::Player::RESTART_ARRIVED_METRES
+               ? DeadBallAction::PLACE
+               : DeadBallAction::NONE;
+  }
+  // A throw-in: on his spot (or near it, after a while) he lifts it.
+  if (gap <= MatchTuning::Player::RESTART_ARRIVED_METRES)
+  {
+    deadBall.gapSeconds += dt;
+  }
+  if (gap <= D::THROW_IN_SET_METRES ||
+      deadBall.gapSeconds >= D::THROW_IN_SET_LIMIT_SECONDS)
+  {
+    deadBall.phase = DeadBallReturn::Phase::LIFTED;
+    deadBall.seconds = 0.0F;
+  }
+  return DeadBallAction::NONE;
+}
+
+/** Up from carrying height to over his head, and out in front of him, as he
+ * stands; then it is ready to throw. */
+DeadBallAction liftForThrowIn(const MatchPitch& pitch, MatchBall& ball,
+                              const DeadBallReturn& deadBall,
+                              MatchPlayer& taker)
+{
+  using D = MatchTuning::DeadBall;
+  const float share =
+      std::min(deadBall.seconds / D::THROW_IN_LIFT_SECONDS, 1.0F);
+  const PitchPoint hold = throwInHold(pitch, taker.position, deadBall.spot);
+  const float overhead = taker.heightMetres + D::THROW_IN_ABOVE_HEAD_METRES;
+  taker.movementTarget = deadBall.spot;
+  ball.position =
+      PitchPoint{taker.position.x + ((hold.x - taker.position.x) * share),
+                 taker.position.y + ((hold.y - taker.position.y) * share)};
+  ball.z = D::CARRY_HEIGHT_METRES + (overhead - D::CARRY_HEIGHT_METRES) * share;
+  ball.velocity = taker.velocity;
+  ball.velocityZ = 0.0F;
+  return share >= 1.0F ? DeadBallAction::PLACE : DeadBallAction::NONE;
+}
+
+/** Out of the taker's reach: a steward throws it back once it settles (or
+ * after a while). */
+DeadBallStep stewardReturns(const MatchPitch& pitch, DeadBallReturn& deadBall,
+                            Vector2F at, float speed, float height, float dt)
+{
+  using D = MatchTuning::DeadBall;
+  deadBall.gapSeconds += dt;
+  if (const bool settled = speed < D::SETTLED_SPEED && height < 0.05F;
+      !settled && !(deadBall.gapSeconds >= D::STEWARD_SECONDS))
+  {
+    return {};
+  }
+  // Off a dugout's roof, from where it lies on it.
+  float release = D::THROW_RELEASE_METRES;
+  for (const MatchGround::Rect& dugout : pitch.ground.dugouts)
+  {
+    if (dugout.contains(at.x, at.y))
+    {
+      release = std::max(release, MatchGround::dugoutRoofHeight(dugout, at.y) +
+                                      MatchTuning::Units::BALL_RADIUS_METRES);
+    }
+  }
+  return {.action = DeadBallAction::THROW, .release = release};
+}
+
+/** After a goal: a moment after it went in (and once he is up) the keeper
+ * goes for it and picks it up. */
+void keeperFetches(const Retrieval& retrieval, MatchPlayer& fetcher)
+{
+  using D = MatchTuning::DeadBall;
+  const auto& [pitch, ball, deadBall, taker] = retrieval;
+  if (&fetcher != &taker)
+  {
+    taker.movementTarget = deadBall.spot;
+  }
+  if (deadBall.totalSeconds < D::GOAL_FETCH_DELAY_SECONDS || fetcher.fallen)
+  {
+    fetcher.movementTarget = deadBall.fetcherTarget;
+  }
+  else if (ball.z <= D::PICKUP_MAX_HEIGHT_METRES &&
+           length(ball.velocity) <= D::PICKUP_MAX_SPEED &&
+           distance(fetcher.position, ball.position) <= D::PICKUP_REACH_METRES)
+  {
+    deadBall.phase = DeadBallReturn::Phase::CARRIED;
+    deadBall.seconds = 0.0F;
+  }
+  else
+  {
+    fetcher.movementTarget = routeRoundGoalFrames(
+        pitch, fetcher.position, clampToBoards(pitch, ball.position));
+  }
+}
+
+/** The fetcher goes to the ball and plays it along the ground to stop on the
+ * spot. */
+void fetcherPlaysToSpot(const Retrieval& retrieval, MatchPlayer& fetcher,
+                        const auto& launchSpeed)
+{
+  using D = MatchTuning::DeadBall;
+  const auto& [pitch, ball, deadBall, taker] = retrieval;
+  if (&fetcher != &taker)
+  {
+    taker.movementTarget = deadBall.spot;
+  }
+  if (ball.z <= D::FOOT_PASS_MAX_HEIGHT_METRES &&
+      length(ball.velocity) <= D::FOOT_PASS_MAX_SPEED &&
+      distance(fetcher.position, ball.position) <= D::PICKUP_REACH_METRES)
+  {
+    const Vector2F way = metricDirection(ball.position, deadBall.spot);
+    const float pace = launchSpeed(distance(ball.position, deadBall.spot));
+    ball.velocity = {.x = way.x * pace, .y = way.y * pace};
+    ball.velocityZ = 0.0F;
+    ball.spin = {};
+    fetcher.movementTarget =
+        &fetcher == &taker ? deadBall.spot : deadBall.fetcherTarget;
+    deadBall.fetcherIndex.reset();
+    deadBall.passedToSpot = true;
+  }
+  else
+  {
+    fetcher.movementTarget = routeRoundGoalFrames(
+        pitch, fetcher.position, clampToBoards(pitch, ball.position));
+  }
+}
+
+/** A dead ball loose where the taker can get at it. `fetcher` (null if none)
+ * is whoever was sent for it. */
+DeadBallStep playLooseDeadBall(const Retrieval& retrieval, MatchPlayer* fetcher,
+                               bool leavesPitch, float dt,
+                               const auto& launchSpeed)
+{
+  using D = MatchTuning::DeadBall;
+  const auto& [pitch, ball, deadBall, taker] = retrieval;
+  const Vector2F at{.x = ball.position.x, .y = ball.position.y};
+  const float height = ball.z;
+  const float speed = length(ball.velocity);
+  // Out of the taker's reach: behind the boards; for an Aardvark body,
+  // which stays on the pitch, off it.
+  if (leavesPitch
+          ? Ground::beyond(pitch, at, Ground::BOARD_X, Ground::BOARD_Y) > 0.0F
+          : Ground::beyond(pitch, at, 0.0F, 0.0F) > 0.0F)
+  {
+    return stewardReturns(pitch, deadBall, at, speed, height, dt);
+  }
+  deadBall.gapSeconds = 0.0F;
+  const bool settled = speed < D::SETTLED_SPEED && height < 0.05F;
+  // A free kick or penalty: the fouled side's nearest player goes to it
+  // and plays it along the ground to stop on the spot.
+  if (fetcher != nullptr)
+  {
+    if (!active(*fetcher) || (fetcher->fallen && !deadBall.dropKick))
+    {
+      deadBall.fetcherIndex.reset();
+    }
+    else if (deadBall.dropKick)
+    {
+      keeperFetches(retrieval, *fetcher);
+      return {};
+    }
+    else
+    {
+      fetcherPlaysToSpot(retrieval, *fetcher, launchSpeed);
+      return {};
+    }
+  }
+  // Played to the spot: the taker lets it roll, sets it on the spot once
+  // it stops near it, and fetches it if it drifts.
+  if (deadBall.passedToSpot)
+  {
+    taker.movementTarget = deadBall.spot;
+    if (!settled)
+    {
+      return {};
+    }
+    if (distance(ball.position, deadBall.spot) <= D::SPOT_TOLERANCE_METRES)
+    {
+      return {.action = distance(taker.position, deadBall.spot) <=
+                                MatchTuning::Player::RESTART_ARRIVED_METRES
+                            ? DeadBallAction::PLACE
+                            : DeadBallAction::NONE};
+    }
+    deadBall.passedToSpot = false;
+  }
+  // In the taker's reach, low and slow enough: he picks it up (or
+  // catches it); otherwise he goes to it (or, while it is up, waits for
+  // it at the spot).
+  const bool low = height <= D::PICKUP_MAX_HEIGHT_METRES;
+  if (low && speed <= D::PICKUP_MAX_SPEED &&
+      distance(taker.position, ball.position) <= D::PICKUP_REACH_METRES)
+  {
+    deadBall.phase = DeadBallReturn::Phase::CARRIED;
+    deadBall.seconds = 0.0F;
+    taker.movementTarget = deadBall.spot;
+    return {};
+  }
+  taker.movementTarget =
+      low ? clampToBoards(pitch, ball.position) : deadBall.spot;
+  return {};
+}
+
+/** Where the taker goes while the ball is on its way back. */
+void steerTakerToDeadBall(const MatchPitch& pitch,
+                          const DeadBallReturn& deadBall, MatchPlayer& taker)
+{
+  using Phase = DeadBallReturn::Phase;
+  if (!deadBall.active)
+  {
+    return;
+  }
+  // Up in the stand or out of sight, he waits for it at the spot.
+  if (deadBall.phase == Phase::CAUGHT || deadBall.phase == Phase::OUT_OF_SIGHT)
+  {
+    taker.movementTarget = deadBall.spot;
+  }
+  // Round a goal frame, not into it.
+  taker.movementTarget =
+      routeRoundGoalFrames(pitch, taker.position, taker.movementTarget);
+}
 }  // namespace
 
 std::optional<float> MatchEngine::frameInPathBinturong(float seconds) const
@@ -903,10 +1582,9 @@ void MatchEngine::bounceOffFrameBinturong()
 {
   // Off the post or the bar where it meets it. A shot that hits it is a
   // shot no longer (in off it, a goal as any other).
-  const Vector2F at = asVector(ball.position);
-  if (!bounceOffFrameAt(pitch, {.x = at.x, .y = at.y, .z = ball.z},
-                        ball.velocity, ball.velocityZ,
-                        MatchTuning::DeadBall::POST_RESTITUTION))
+  if (const Vector2F at = asVector(ball.position); !bounceOffFrameAt(
+          pitch, {.x = at.x, .y = at.y, .z = ball.z}, ball.velocity,
+          ball.velocityZ, MatchTuning::DeadBall::POST_RESTITUTION))
   {
     return;
   }
@@ -918,7 +1596,8 @@ void MatchEngine::bounceOffFrameBinturong()
   {
     return;
   }
-  MatchPlayer* shooter = findMatchPlayer(getPossessionHistory().lastShooter);
+  const MatchPlayer* shooter =
+      findMatchPlayer(getPossessionHistory().lastShooter);
   MatchEvent& event = logEvent(MatchEventType::WOODWORK);
   if (shooter != nullptr)
   {
@@ -952,6 +1631,14 @@ void MatchEngine::moveDeadBallBinturong(float dt)
   using D = MatchTuning::DeadBall;
   using P = MatchTuning::Pitch;
   using G = Ground;
+  constexpr Barrier BOARDS{.outX = G::BOARD_X,
+                           .outY = G::BOARD_Y,
+                           .top = P::BOARDS_HEIGHT_METRES,
+                           .restitution = D::BOARD_RESTITUTION};
+  constexpr Barrier STAND{.outX = G::WALL_X,
+                          .outY = G::WALL_Y,
+                          .top = P::STAND_WALL_HEIGHT_METRES,
+                          .restitution = D::WALL_RESTITUTION};
   constexpr int SUBSTEPS = MatchTuning::Timing::BALL_SUBSTEPS;
   for (int sub = 0; sub < SUBSTEPS; ++sub)
   {
@@ -959,25 +1646,7 @@ void MatchEngine::moveDeadBallBinturong(float dt)
     const float fromHeight = ball.z;
     const float seconds = dt / static_cast<float>(SUBSTEPS);
     integrateBall(seconds);
-    // The woodwork on its way: off it where it meets it, then on through
-    // the rest of the sub-step.
-    {
-      const Point3 start{.x = from.x, .y = from.y, .z = fromHeight};
-      const Point3 end{.x = ball.position.x, .y = ball.position.y, .z = ball.z};
-      if (const std::optional<float> share =
-              frameContactShare(pitch, start, end))
-      {
-        const Point3 at = lerp(start, end, *share);
-        if (bounceOffFrameAt(pitch, at, ball.velocity, ball.velocityZ,
-                             D::POST_RESTITUTION))
-        {
-          const float rest = (1.0F - *share) * seconds;
-          ball.position = PitchPoint{at.x + (ball.velocity.x * rest),
-                                     at.y + (ball.velocity.y * rest)};
-          ball.z = std::max(0.0F, at.z + (ball.velocityZ * rest));
-        }
-      }
-    }
+    bounceOffWoodwork(pitch, ball, from, fromHeight, seconds);
     // A training dummy on its way (training ground plan section 21): off
     // it the same way.
     if (!kit.dummies.empty())
@@ -985,255 +1654,39 @@ void MatchEngine::moveDeadBallBinturong(float dt)
       const PitchPoint start{from.x, from.y};
       if (const auto hit = dummyAlong(start, fromHeight, ball.position, ball.z))
       {
-        const PitchPoint end = ball.position;
-        const float endZ = ball.z;
-        const float share = hit->second;
-        ball.position = PitchPoint{start.x + ((end.x - start.x) * share),
-                                   start.y + ((end.y - start.y) * share)};
-        ball.z = fromHeight + (endZ - fromHeight) * share;
-        if (reflectOffDummy(hit->first))
-        {
-          const float rest = (1.0F - share) * seconds;
-          ball.position =
-              PitchPoint{ball.position.x + (ball.velocity.x * rest),
-                         ball.position.y + (ball.velocity.y * rest)};
-          ball.z = std::max(0.0F, ball.z + (ball.velocityZ * rest));
-        }
-        else
-        {
-          ball.position = end;
-          ball.z = endZ;
-        }
+        deflectOffDummy(ball, start, fromHeight, hit->second, seconds,
+                        [this, &hit] { return reflectOffDummy(hit->first); });
       }
     }
-    Vector2F to{.x = ball.position.x, .y = ball.position.y};
-    const float height = ball.z;
-    Vector2F velocity = ball.velocity;
+    DeadBallFlight flight{.from = from,
+                          .to = {.x = ball.position.x, .y = ball.position.y},
+                          .fromHeight = fromHeight,
+                          .height = ball.z,
+                          .velocity = ball.velocity};
 
     // The advertising boards and the stand's front wall, from either side
     // (along the bottom, open at the technical areas and the tunnel).
     for (const bool alongX : {true, false})
     {
-      const float extent = alongX ? pitch.length : pitch.width;
-      const float otherExtent = alongX ? pitch.width : pitch.length;
-      const float boardOut = alongX ? G::BOARD_X : G::BOARD_Y;
-      const float boardSpan = alongX ? G::BOARD_Y : G::BOARD_X;
-      const float wallOut = alongX ? G::WALL_X : G::WALL_Y;
-      const float wallSpan = alongX ? G::WALL_Y : G::WALL_X;
-      for (const float plane : {-boardOut, extent + boardOut})
-      {
-        if (!alongX && plane > 0.0F)
-        {
-          for (const MatchGround::Span& span : pitch.ground.bottomBoards)
-          {
-            bounceOffFace(false, plane, span.from, span.to,
-                          P::BOARDS_HEIGHT_METRES, D::BOARD_RESTITUTION, from,
-                          to, fromHeight, height, velocity);
-          }
-          continue;
-        }
-        bounceOffFace(alongX, plane, -boardSpan, otherExtent + boardSpan,
-                      P::BOARDS_HEIGHT_METRES, D::BOARD_RESTITUTION, from, to,
-                      fromHeight, height, velocity);
-      }
-      for (const float plane : {-wallOut, extent + wallOut})
-      {
-        if (!alongX && plane > 0.0F)
-        {
-          for (const MatchGround::Span& span : pitch.ground.bottomStandWall)
-          {
-            bounceOffFace(false, plane, span.from, span.to,
-                          P::STAND_WALL_HEIGHT_METRES, D::WALL_RESTITUTION,
-                          from, to, fromHeight, height, velocity);
-          }
-          continue;
-        }
-        bounceOffFace(alongX, plane, -wallSpan, otherExtent + wallSpan,
-                      P::STAND_WALL_HEIGHT_METRES, D::WALL_RESTITUTION, from,
-                      to, fromHeight, height, velocity);
-      }
+      bounceOffBarrier(pitch, BOARDS, pitch.ground.bottomBoards, alongX,
+                       flight);
+      bounceOffBarrier(pitch, STAND, pitch.ground.bottomStandWall, alongX,
+                       flight);
     }
+    bounceOffDugouts(pitch, ball, flight, seconds);
+    bounceOffTunnel(pitch, ball, flight);
+    bounceOffGoalNets(pitch, ball, flight);
 
-    // The dugouts: to the ball, a closed box under the roof (the front's
-    // perspex, the people inside and the open ends between them). Off the
-    // front and the ends; onto the roof from above, rolling down it and off
-    // the front.
-    for (const MatchGround::Rect& dugout : pitch.ground.dugouts)
-    {
-      bounceOffFace(false, dugout.y0, dugout.x0, dugout.x1,
-                    P::DUGOUT_ROOF_FRONT_METRES, D::DUGOUT_RESTITUTION, from,
-                    to, fromHeight, height, velocity);
-      for (const float end : {dugout.x0, dugout.x1})
-      {
-        bounceOffFace(true, end, dugout.y0, dugout.y1,
-                      MatchGround::dugoutRoofHeight(dugout, to.y),
-                      D::DUGOUT_RESTITUTION, from, to, fromHeight, height,
-                      velocity);
-      }
-      constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
-      if (!dugout.contains(to.x, to.y))
-      {
-        continue;
-      }
-      const float surface =
-          MatchGround::dugoutRoofHeight(dugout, to.y) + RADIUS;
-      if (height >= surface)
-      {
-        continue;
-      }
-      constexpr float GRAVITY = 9.81F;
-      constexpr float SLOPE =
-          (P::DUGOUT_ROOF_BACK_METRES - P::DUGOUT_ROOF_FRONT_METRES) /
-          P::DUGOUT_DEPTH_METRES;
-      // On the roof: off it as it lands, resting on it once it is slow,
-      // and pulled down the slope towards the pitch.
-      ball.velocityZ = ball.velocityZ < -D::SETTLED_SPEED
-                           ? -ball.velocityZ * D::DUGOUT_RESTITUTION
-                           : 0.0F;
-      ball.z = surface + (surface - height) * D::DUGOUT_RESTITUTION;
-      velocity.y -=
-          GRAVITY * SLOPE / std::sqrt(1.0F + (SLOPE * SLOPE)) * seconds;
-    }
-
-    // The tunnel: its sides and far end, and its ceiling from below.
-    const bool inTunnel = pitch.ground.tunnel.contains(to.x, to.y) &&
-                          height < P::TUNNEL_HEIGHT_METRES;
-    if (inTunnel || pitch.ground.tunnel.contains(from.x, from.y))
-    {
-      constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
-      const MatchGround::Rect& tunnel = pitch.ground.tunnel;
-      for (const float side : {tunnel.x0, tunnel.x1})
-      {
-        bounceOffFace(true, side, tunnel.y0, tunnel.y1, P::TUNNEL_HEIGHT_METRES,
-                      D::TUNNEL_RESTITUTION, from, to, fromHeight, height,
-                      velocity);
-      }
-      bounceOffFace(false, tunnel.y1, tunnel.x0, tunnel.x1,
-                    P::TUNNEL_HEIGHT_METRES, D::TUNNEL_RESTITUTION, from, to,
-                    fromHeight, height, velocity);
-      const float ceiling = P::TUNNEL_HEIGHT_METRES - RADIUS;
-      if (fromHeight < P::TUNNEL_HEIGHT_METRES && height > ceiling &&
-          ball.velocityZ > 0.0F)
-      {
-        ball.z = ceiling - (height - ceiling) * D::TUNNEL_RESTITUTION;
-        ball.velocityZ = -ball.velocityZ * D::TUNNEL_RESTITUTION;
-      }
-    }
-
-    // The goal frames from outside: a side net (its post at the front), and
-    // the back net sloping from the roof down to the ground.
-    {
-      const float W = pitch.goal.halfWidth + (0.5F * pitch.goal.post);
-      const float DEPTH = pitch.goal.netDepth;
-      const float ROOF = pitch.goal.crossbar - 0.25F;
-      const bool right = to.x > 0.5F * pitch.length;
-      const float line = right ? pitch.length : 0.0F;
-      const float behind = right ? 1.0F : -1.0F;
-      const float u0 = (from.x - line) * behind;
-      const float u1 = (to.x - line) * behind;
-      const float v0 = from.y - (0.5F * pitch.width);
-      const float v1 = to.y - (0.5F * pitch.width);
-      // The net's top this far behind the line (the 3D view's shape).
-      const auto netTop = [&](float u)
-      {
-        return u <= 1.0F ? pitch.goal.crossbar - (0.25F * u)
-                         : ROOF * std::max(0.0F, DEPTH - u);
-      };
-      const bool outside = u0 < 0.0F || u0 > DEPTH || std::abs(v0) > W;
-      if (outside && u1 >= 0.0F && u1 <= DEPTH + 0.5F)
-      {
-        // A side net, from beside the goal (its post is the woodwork's).
-        if (std::abs(v0) > W)
-        {
-          const float side = v0 > 0.0F ? W : -W;
-          bounceOffFace(false, (0.5F * pitch.width) + side,
-                        std::min(line, line + (behind * DEPTH)),
-                        std::max(line, line + (behind * DEPTH)),
-                        netTop(std::clamp(u1, 0.0F, DEPTH)), D::NET_RESTITUTION,
-                        from, to, fromHeight, height, velocity);
-        }
-        // The back net, from behind it: where it stands at the ball's height.
-        else if (std::abs(v1) < W && height < ROOF)
-        {
-          const float backU = std::max(1.0F, DEPTH - (height / ROOF));
-          if (u0 > backU)
-          {
-            bounceOffFace(true, line + (behind * backU),
-                          (0.5F * pitch.width) - W, (0.5F * pitch.width) + W,
-                          ROOF, D::NET_RESTITUTION, from, to, fromHeight,
-                          height, velocity);
-          }
-        }
-      }
-      else if (!outside)
-      {
-        // In the goal: the side nets, the back net and the roof keep it in
-        // (the front, under the bar, is open).
-        constexpr float RADIUS = MatchTuning::Units::BALL_RADIUS_METRES;
-        for (const float side : {-W, W})
-        {
-          bounceOffFace(false, (0.5F * pitch.width) + side,
-                        std::min(line, line + (behind * DEPTH)),
-                        std::max(line, line + (behind * DEPTH)),
-                        netTop(std::clamp(u1, 0.0F, DEPTH)) + RADIUS,
-                        D::NET_RESTITUTION, from, to, fromHeight, height,
-                        velocity);
-        }
-        const float backU =
-            std::max(1.0F, DEPTH - (std::max(0.0F, height) / ROOF));
-        bounceOffFace(true, line + (behind * backU), (0.5F * pitch.width) - W,
-                      (0.5F * pitch.width) + W, ROOF + RADIUS,
-                      D::NET_RESTITUTION, from, to, fromHeight, height,
-                      velocity);
-        const float u = (to.x - line) * behind;
-        const float roof = netTop(std::clamp(u, 0.0F, 1.0F)) - RADIUS;
-        if (u >= 0.0F && u <= 1.0F && height > roof && ball.velocityZ > 0.0F)
-        {
-          ball.z = roof - (height - roof) * D::NET_RESTITUTION;
-          ball.velocityZ = -ball.velocityZ * D::NET_RESTITUTION;
-        }
-      }
-    }
-
-    ball.position = PitchPoint{to.x, to.y};
-    ball.velocity = velocity;
+    ball.position = PitchPoint{flight.to.x, flight.to.y};
+    ball.velocity = flight.velocity;
     // A walled pitch: its walls hold the dead ball too (the boards and the
     // stand are further out, so it never reaches them).
     if (pitch.edge == PitchEdge::WALLS)
     {
       bounceOffWalls();
     }
-
-    // Into the stand: a fan in the rows shown catches it within his reach;
-    // beyond those rows it has gone out of sight. Not down the tunnel,
-    // under the seats: a steward fetches it from there.
-    const float depth = G::beyond(pitch, to, G::WALL_X, G::WALL_Y);
-    if (depth <= 0.0F || (pitch.ground.tunnel.contains(to.x, to.y) &&
-                          ball.z < P::TUNNEL_HEIGHT_METRES))
+    if (takenByStand(pitch, ball, deadBall, flight))
     {
-      continue;
-    }
-    if (depth > P::VISIBLE_CROWD_METRES)
-    {
-      // A replacement will come back from the front row where it went.
-      constexpr float FRONT_ROW = 0.5F;
-      Vector2F front = to;
-      front.x = std::clamp(front.x, -G::WALL_X - FRONT_ROW,
-                           pitch.length + G::WALL_X + FRONT_ROW);
-      front.y = std::clamp(front.y, -G::WALL_Y - FRONT_ROW,
-                           pitch.width + G::WALL_Y + FRONT_ROW);
-      deadBall.returnFrom = PitchPoint{front.x, front.y};
-      deadBall.phase = DeadBallReturn::Phase::OUT_OF_SIGHT;
-      deadBall.seconds = 0.0F;
-      return;
-    }
-    if (height <= G::seating(depth) + D::FAN_REACH_METRES)
-    {
-      ball.velocity = {.x = 0.0F, .y = 0.0F};
-      ball.velocityZ = 0.0F;
-      ball.spin = {};
-      deadBall.phase = DeadBallReturn::Phase::CAUGHT;
-      deadBall.seconds = 0.0F;
       return;
     }
   }
@@ -1271,7 +1724,8 @@ void MatchEngine::dropKickDeadBallBinturong(MatchPlayer& keeper)
                         .y = std::sin(errorAngle) * errorMetres};
   const PitchPoint target{deadBall.spot.x + aim.x, deadBall.spot.y + aim.y};
   const Vector2F way = metricDirection(keeper.position, target);
-  const float angle = D::DROP_KICK_ANGLE_DEGREES * 3.14159265F / 180.0F;
+  const float angle =
+      D::DROP_KICK_ANGLE_DEGREES * std::numbers::pi_v<float> / 180.0F;
   const float pace = std::sqrt(GRAVITY * distance(keeper.position, target) /
                                std::sin(2.0F * angle));
   ball.position = keeper.position;
@@ -1321,7 +1775,6 @@ void MatchEngine::updateDeadBallBinturong(float dt)
     return;
   }
   using D = MatchTuning::DeadBall;
-  using P = MatchTuning::Pitch;
   using Phase = DeadBallReturn::Phase;
   deadBall.seconds += dt;
   deadBall.totalSeconds += dt;
@@ -1336,6 +1789,9 @@ void MatchEngine::updateDeadBallBinturong(float dt)
     placeDeadBallBinturong(taker);
     return;
   }
+  const Retrieval retrieval{
+      .pitch = pitch, .ball = ball, .deadBall = deadBall, .taker = *taker};
+  DeadBallStep step;
   switch (deadBall.phase)
   {
     case Phase::CAUGHT:
@@ -1344,8 +1800,8 @@ void MatchEngine::updateDeadBallBinturong(float dt)
         const Vector2F at{.x = ball.position.x, .y = ball.position.y};
         const float depth =
             Ground::beyond(pitch, at, Ground::WALL_X, Ground::WALL_Y);
-        throwDeadBallBinturong(Ground::seating(depth) +
-                               D::THROW_RELEASE_METRES);
+        step = {.action = DeadBallAction::THROW,
+                .release = Ground::seating(depth) + D::THROW_RELEASE_METRES};
       }
       break;
     case Phase::OUT_OF_SIGHT:
@@ -1359,106 +1815,25 @@ void MatchEngine::updateDeadBallBinturong(float dt)
       }
       break;
     case Phase::RETURNING_TO_SPOT:
-    {
-      const float share =
-          std::min(deadBall.seconds / deadBall.returnDuration, 1.0F);
-      ball.position =
-          PitchPoint{std::lerp(deadBall.returnFrom.x, deadBall.spot.x, share),
-                     std::lerp(deadBall.returnFrom.y, deadBall.spot.y, share)};
-      constexpr float ARC_HEIGHT_METRES = 2.0F;
-      ball.z = std::lerp(deadBall.returnHeight, 0.0F, share) +
-               (4.0F * ARC_HEIGHT_METRES * share * (1.0F - share));
-      taker->movementTarget = deadBall.spot;
-      if (share >= 1.0F)
-      {
-        // Leave it on the ground for the normal restart pickup.
-        deadBall.phase = Phase::LOOSE;
-        deadBall.seconds = 0.0F;
-      }
+      flyBackToSpot(ball, deadBall, *taker);
       break;
-    }
     case Phase::CARRIED:
     {
-      // In his hands: the keeper's on his way out to his six-yard line to
-      // drop-kick it, anyone else's on his way to the spot, put down once he
-      // is there.
-      MatchPlayer* keeper = deadBall.dropKick && deadBall.fetcherIndex
-                                ? &players[*deadBall.fetcherIndex]
-                                : nullptr;
-      MatchPlayer& carrier = (keeper != nullptr) ? *keeper : *taker;
-      ball.position = carrier.position;
-      ball.z = D::CARRY_HEIGHT_METRES;
-      ball.velocity = carrier.velocity;
-      ball.velocityZ = 0.0F;
-      if (keeper != nullptr)
+      MatchPlayer* keeper =
+          deadBall.dropKick && deadBall.fetcherIndex.has_value()
+              ? &players[*deadBall.fetcherIndex]
+              : nullptr;
+      const auto fromBehind = [this]
       {
-        if (keeper != taker)
-        {
-          taker->movementTarget = deadBall.spot;
-        }
-        const bool right = keeper->position.x > pitch.atX(P::CENTRE);
-        const float OUT = D::GOAL_AREA_DEPTH_METRES;
-        const float ACROSS = P::GOAL_AREA_HALF_WIDTH_METRES - 1.0F;
-        const float middle = pitch.atY(P::CENTRE);
-        const PitchPoint kickFrom{
-            right ? pitch.atX(1.0F) - OUT : OUT,
-            std::clamp(keeper->position.y, middle - ACROSS, middle + ACROSS)};
-        keeper->movementTarget =
-            routeRoundGoalFrames(pitch, keeper->position, kickFrom);
-        if (distance(keeper->position, kickFrom) <=
-            MatchTuning::Player::RESTART_ARRIVED_METRES)
-        {
-          dropKickDeadBallBinturong(*keeper);
-        }
-        break;
-      }
-      taker->movementTarget = deadBall.spot;
-      const float gap = distance(taker->position, deadBall.spot);
-      if (state == MatchState::THROW_IN &&
-          !ballInPlayAtBinturong(deadBall.spot))
-      {
-        // A throw-in: on his spot (or near it, after a while) he lifts it.
-        if (gap <= MatchTuning::Player::RESTART_ARRIVED_METRES)
-        {
-          deadBall.gapSeconds += dt;
-        }
-        if (gap <= D::THROW_IN_SET_METRES ||
-            deadBall.gapSeconds >= D::THROW_IN_SET_LIMIT_SECONDS)
-        {
-          deadBall.phase = Phase::LIFTED;
-          deadBall.seconds = 0.0F;
-        }
-      }
-      else if (gap <= MatchTuning::Player::RESTART_ARRIVED_METRES)
-      {
-        placeDeadBallBinturong(taker);
-      }
+        return state == MatchState::THROW_IN &&
+               !ballInPlayAtBinturong(deadBall.spot);
+      };
+      step.action = carryDeadBall(retrieval, keeper, dt, fromBehind);
       break;
     }
     case Phase::LIFTED:
-    {
-      // Up from carrying height to over his head, and out in front of him,
-      // as he stands; then it is ready to throw.
-      const float share =
-          std::min(deadBall.seconds / D::THROW_IN_LIFT_SECONDS, 1.0F);
-      const PitchPoint hold =
-          throwInHold(pitch, taker->position, deadBall.spot);
-      const float overhead =
-          taker->heightMetres + D::THROW_IN_ABOVE_HEAD_METRES;
-      taker->movementTarget = deadBall.spot;
-      ball.position = PitchPoint{
-          taker->position.x + ((hold.x - taker->position.x) * share),
-          taker->position.y + ((hold.y - taker->position.y) * share)};
-      ball.z =
-          D::CARRY_HEIGHT_METRES + (overhead - D::CARRY_HEIGHT_METRES) * share;
-      ball.velocity = taker->velocity;
-      ball.velocityZ = 0.0F;
-      if (share >= 1.0F)
-      {
-        placeDeadBallBinturong(taker);
-      }
+      step.action = liftForThrowIn(pitch, ball, deadBall, *taker);
       break;
-    }
     case Phase::LOOSE:
     {
       moveDeadBallBinturong(dt);
@@ -1466,154 +1841,34 @@ void MatchEngine::updateDeadBallBinturong(float dt)
       {
         break;
       }
-      const Vector2F at{.x = ball.position.x, .y = ball.position.y};
-      const float height = ball.z;
-      const float speed = length(ball.velocity);
-      // Out of the taker's reach (behind the boards; for an Aardvark body,
-      // which stays on the pitch, off it): a steward throws it back once it
-      // settles (or after a while).
+      // An Aardvark body stays on the pitch.
       const bool leavesPitch = getBody(taker->isHomeTeam) == BodyId::BINTURONG;
-      if (leavesPitch ? Ground::beyond(pitch, at, Ground::BOARD_X,
-                                       Ground::BOARD_Y) > 0.0F
-                      : Ground::beyond(pitch, at, 0.0F, 0.0F) > 0.0F)
-      {
-        deadBall.gapSeconds += dt;
-        const bool settled = speed < D::SETTLED_SPEED && height < 0.05F;
-        if (settled || deadBall.gapSeconds >= D::STEWARD_SECONDS)
-        {
-          // Off a dugout's roof, from where it lies on it.
-          float release = D::THROW_RELEASE_METRES;
-          for (const MatchGround::Rect& dugout : pitch.ground.dugouts)
-          {
-            if (dugout.contains(at.x, at.y))
-            {
-              release = std::max(release,
-                                 MatchGround::dugoutRoofHeight(dugout, at.y) +
-                                     MatchTuning::Units::BALL_RADIUS_METRES);
-            }
-          }
-          throwDeadBallBinturong(release);
-        }
-        break;
-      }
-      deadBall.gapSeconds = 0.0F;
-      const bool settled = speed < D::SETTLED_SPEED && height < 0.05F;
-      // A free kick or penalty: the fouled side's nearest player goes to it
-      // and plays it along the ground to stop on the spot.
-      if (deadBall.fetcherIndex)
-      {
-        MatchPlayer& fetcher = players[*deadBall.fetcherIndex];
-        if (!active(fetcher) || (fetcher.fallen && !deadBall.dropKick))
-        {
-          deadBall.fetcherIndex.reset();
-        }
-        else if (deadBall.dropKick)
-        {
-          // After a goal: a moment after it went in (and once he is up) the
-          // keeper goes for it and picks it up.
-          if (&fetcher != taker)
-          {
-            taker->movementTarget = deadBall.spot;
-          }
-          if (deadBall.totalSeconds < D::GOAL_FETCH_DELAY_SECONDS ||
-              fetcher.fallen)
-          {
-            fetcher.movementTarget = deadBall.fetcherTarget;
-          }
-          else if (height <= D::PICKUP_MAX_HEIGHT_METRES &&
-                   speed <= D::PICKUP_MAX_SPEED &&
-                   distance(fetcher.position, ball.position) <=
-                       D::PICKUP_REACH_METRES)
-          {
-            deadBall.phase = Phase::CARRIED;
-            deadBall.seconds = 0.0F;
-          }
-          else
-          {
-            fetcher.movementTarget = routeRoundGoalFrames(
-                pitch, fetcher.position, clampToBoards(ball.position));
-          }
-          break;
-        }
-        else
-        {
-          if (&fetcher != taker)
-          {
-            taker->movementTarget = deadBall.spot;
-          }
-          if (height <= D::FOOT_PASS_MAX_HEIGHT_METRES &&
-              speed <= D::FOOT_PASS_MAX_SPEED &&
-              distance(fetcher.position, ball.position) <=
-                  D::PICKUP_REACH_METRES)
-          {
-            const Vector2F way = metricDirection(ball.position, deadBall.spot);
-            const float pace =
-                groundLaunchSpeed(distance(ball.position, deadBall.spot), 0.0F);
-            ball.velocity = {.x = way.x * pace, .y = way.y * pace};
-            ball.velocityZ = 0.0F;
-            ball.spin = {};
-            fetcher.movementTarget =
-                &fetcher == taker ? deadBall.spot : deadBall.fetcherTarget;
-            deadBall.fetcherIndex.reset();
-            deadBall.passedToSpot = true;
-          }
-          else
-          {
-            fetcher.movementTarget = routeRoundGoalFrames(
-                pitch, fetcher.position, clampToBoards(ball.position));
-          }
-          break;
-        }
-      }
-      // Played to the spot: the taker lets it roll, sets it on the spot once
-      // it stops near it, and fetches it if it drifts.
-      if (deadBall.passedToSpot)
-      {
-        taker->movementTarget = deadBall.spot;
-        if (!settled)
-        {
-          break;
-        }
-        if (distance(ball.position, deadBall.spot) <= D::SPOT_TOLERANCE_METRES)
-        {
-          if (distance(taker->position, deadBall.spot) <=
-              MatchTuning::Player::RESTART_ARRIVED_METRES)
-          {
-            placeDeadBallBinturong(taker);
-          }
-          break;
-        }
-        deadBall.passedToSpot = false;
-      }
-      // In the taker's reach, low and slow enough: he picks it up (or
-      // catches it); otherwise he goes to it (or, while it is up, waits for
-      // it at the spot).
-      const bool low = height <= D::PICKUP_MAX_HEIGHT_METRES;
-      if (low && speed <= D::PICKUP_MAX_SPEED &&
-          distance(taker->position, ball.position) <= D::PICKUP_REACH_METRES)
-      {
-        deadBall.phase = Phase::CARRIED;
-        deadBall.seconds = 0.0F;
-        taker->movementTarget = deadBall.spot;
-        break;
-      }
-      taker->movementTarget =
-          low ? clampToBoards(ball.position) : deadBall.spot;
+      MatchPlayer* fetcher = deadBall.fetcherIndex.has_value()
+                                 ? &players[*deadBall.fetcherIndex]
+                                 : nullptr;
+      const auto launchSpeed = [this](float metres)
+      { return groundLaunchSpeed(metres, 0.0F); };
+      step =
+          playLooseDeadBall(retrieval, fetcher, leavesPitch, dt, launchSpeed);
       break;
     }
   }
-  // Up in the stand or out of sight, he waits for it at the spot.
-  if (deadBall.active && (deadBall.phase == Phase::CAUGHT ||
-                          deadBall.phase == Phase::OUT_OF_SIGHT))
+  switch (step.action)
   {
-    taker->movementTarget = deadBall.spot;
+    case DeadBallAction::PLACE:
+      placeDeadBallBinturong(taker);
+      break;
+    case DeadBallAction::DROP_KICK:
+      // Only the keeper carrying it, the one sent for it, drop-kicks it.
+      dropKickDeadBallBinturong(players[*deadBall.fetcherIndex]);
+      break;
+    case DeadBallAction::THROW:
+      throwDeadBallBinturong(step.release);
+      break;
+    case DeadBallAction::NONE:
+      break;
   }
-  // Round a goal frame, not into it.
-  if (deadBall.active)
-  {
-    taker->movementTarget =
-        routeRoundGoalFrames(pitch, taker->position, taker->movementTarget);
-  }
+  steerTakerToDeadBall(pitch, deadBall, *taker);
 }
 
 bool MatchEngine::keptOutBinturong(const MatchPlayer& player,
@@ -1626,6 +1881,7 @@ bool MatchEngine::keptOutBinturong(const MatchPlayer& player,
   // 17), and out of the area at a goal kick (Law 16).
   using P = MatchTuning::Pitch;
   using T = MatchTuning::Timing;
+  using enum MatchState;
   if (&player == &taker)
   {
     return false;
@@ -1639,7 +1895,7 @@ bool MatchEngine::keptOutBinturong(const MatchPlayer& player,
                       std::abs(at.y - pitch.atY(P::CENTRE)) <
                           P::PENALTY_AREA_HALF_WIDTH_METRES - slack;
   const float gap = distance(at, spot);
-  if (state == MatchState::PENALTY)
+  if (state == PENALTY)
   {
     if (player.isGoalkeeper && player.isHomeTeam != taker.isHomeTeam)
     {
@@ -1653,12 +1909,12 @@ bool MatchEngine::keptOutBinturong(const MatchPlayer& player,
   }
   switch (state)
   {
-    case MatchState::THROW_IN:
+    case THROW_IN:
       return gap < T::THROW_OPPONENT_DISTANCE_METRES - slack;
-    case MatchState::GOAL_KICK:
+    case GOAL_KICK:
       return inArea || gap < T::KICK_OPPONENT_DISTANCE_METRES - slack;
-    case MatchState::CORNER_KICK:
-    case MatchState::FREE_KICK:
+    case CORNER_KICK:
+    case FREE_KICK:
       return gap < T::KICK_OPPONENT_DISTANCE_METRES - slack;
     default:
       return false;
@@ -1671,8 +1927,8 @@ void MatchEngine::keepRestartDistanceBinturong(MatchPlayer& player)
   // (straight out), then back from the ball, a little past each line.
   using P = MatchTuning::Pitch;
   constexpr float MARGIN = MatchTuning::DeadBall::KEEP_OUT_MARGIN_METRES;
-  const MatchPlayer* taker = restartTaker();
-  if ((taker == nullptr) ||
+  if (const MatchPlayer* taker = restartTaker();
+      (taker == nullptr) ||
       !keptOutBinturong(player, *taker, player.movementTarget, 0.0F))
   {
     return;
@@ -1693,23 +1949,64 @@ void MatchEngine::keepRestartDistanceBinturong(MatchPlayer& player)
                        : P::PENALTY_AREA_DEPTH_METRES + MARGIN;
     }
   }
-  const float minimum =
-      (state == MatchState::THROW_IN
-           ? MatchTuning::Timing::THROW_OPPONENT_DISTANCE_METRES
-           : MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES) +
-      MARGIN;
-  if (distance(target, spot) < minimum)
+  if (const float minimum =
+          (state == MatchState::THROW_IN
+               ? MatchTuning::Timing::THROW_OPPONENT_DISTANCE_METRES
+               : MatchTuning::Timing::KICK_OPPONENT_DISTANCE_METRES) +
+          MARGIN;
+      distance(target, spot) < minimum)
   {
     // Straight back from the ball (on it: towards his own goal).
-    const Vector2F away =
-        distance(target, spot) > EPSILON
-            ? metricDirection(spot, target)
-            : Vector2F{.x = player.isHomeTeam ? -1.0F : 1.0F, .y = 0.0F};
+    const float ownWay = player.isHomeTeam ? -1.0F : 1.0F;
+    const Vector2F away = distance(target, spot) > EPSILON
+                              ? metricDirection(spot, target)
+                              : Vector2F{.x = ownWay, .y = 0.0F};
     const Vector2F offset = {.x = away.x * minimum, .y = away.y * minimum};
     target = PitchPoint{spot.x + offset.x, spot.y + offset.y};
   }
   player.movementTarget = clampToPitch(target);
 }
+
+namespace
+{
+/** Whether he is where he is going, or has stopped getting any nearer. */
+bool arrivedOrStalled(RestartReadiness& readiness, std::size_t slot, float gap,
+                      float dt)
+{
+  using D = MatchTuning::DeadBall;
+  if (gap < readiness.lastGap[slot] - 0.01F)
+  {
+    readiness.stalledSeconds[slot] = 0.0F;
+  }
+  else
+  {
+    readiness.stalledSeconds[slot] += dt;
+  }
+  readiness.lastGap[slot] = gap;
+  return gap <= D::READY_METRES ||
+         readiness.stalledSeconds[slot] >= D::READY_STALLED_SECONDS;
+}
+
+/** The least and most the taker looks up for at this restart, seconds. */
+std::pair<float, float> takerPauseSeconds(MatchState restart)
+{
+  using D = MatchTuning::DeadBall;
+  using enum MatchState;
+  if (restart == THROW_IN)
+  {
+    return {D::THROW_IN_PAUSE_MIN_SECONDS, D::THROW_IN_PAUSE_MAX_SECONDS};
+  }
+  if (restart == CORNER_KICK)
+  {
+    return {D::CORNER_PAUSE_MIN_SECONDS, D::CORNER_PAUSE_MAX_SECONDS};
+  }
+  if (restart == PENALTY)
+  {
+    return {D::PENALTY_PAUSE_MIN_SECONDS, D::PENALTY_PAUSE_MAX_SECONDS};
+  }
+  return {D::KICK_PAUSE_MIN_SECONDS, D::KICK_PAUSE_MAX_SECONDS};
+}
+}  // namespace
 
 void MatchEngine::updateRestartReadinessBinturong(float dt)
 {
@@ -1732,19 +2029,8 @@ void MatchEngine::updateRestartReadinessBinturong(float dt)
     {
       continue;
     }
-    const float gap = distance(player.position, player.movementTarget);
-    if (gap < readiness.lastGap[slot] - 0.01F)
-    {
-      readiness.stalledSeconds[slot] = 0.0F;
-    }
-    else
-    {
-      readiness.stalledSeconds[slot] += dt;
-    }
-    readiness.lastGap[slot] = gap;
-    const bool there =
-        gap <= D::READY_METRES ||
-        readiness.stalledSeconds[slot] >= D::READY_STALLED_SECONDS;
+    const bool there = arrivedOrStalled(
+        readiness, slot, distance(player.position, player.movementTarget), dt);
     // Kept out where he is, unless where he is going is too (pushed back
     // against a line).
     const bool allowed = !keptOutBinturong(player, *taker, player.position,
@@ -1765,17 +2051,10 @@ void MatchEngine::updateRestartReadinessBinturong(float dt)
   if (!readiness.ready)
   {
     // The taker looks up before he goes (straight away in a short match).
-    const auto pause = [this](float least, float most)
-    { return playHalfMinutes > 0 ? 0.0F : randomFloat(least, most); };
+    const auto [least, most] = takerPauseSeconds(state);
     readiness.ready = true;
     readiness.pauseSeconds =
-        state == MatchState::THROW_IN ? pause(D::THROW_IN_PAUSE_MIN_SECONDS,
-                                              D::THROW_IN_PAUSE_MAX_SECONDS)
-        : state == MatchState::CORNER_KICK
-            ? pause(D::CORNER_PAUSE_MIN_SECONDS, D::CORNER_PAUSE_MAX_SECONDS)
-        : state == MatchState::PENALTY
-            ? pause(D::PENALTY_PAUSE_MIN_SECONDS, D::PENALTY_PAUSE_MAX_SECONDS)
-            : pause(D::KICK_PAUSE_MIN_SECONDS, D::KICK_PAUSE_MAX_SECONDS);
+        playHalfMinutes > 0 ? 0.0F : randomFloat(least, most);
   }
   readiness.readySeconds += dt;
 }
@@ -1834,7 +2113,7 @@ void MatchEngine::setupPenaltyBinturong(bool homeTeam)
   beginStoppage();
   restartIsSetPiece = true;
   pendingAdvantage.active = false;
-  const PitchPoint spot = PitchPoint{
+  const auto spot = PitchPoint{
       homeTeam ? pitch.length - MatchTuning::Pitch::PENALTY_SPOT_METRES
                : MatchTuning::Pitch::PENALTY_SPOT_METRES,
       pitch.atY(MatchTuning::Pitch::CENTRE)};
@@ -1927,7 +2206,7 @@ void MatchEngine::chooseDeadBallFetcherBinturong(bool homeTeam)
     }
   }
   deadBall.fetcherIndex = nearest;
-  if (nearest)
+  if (nearest.has_value())
   {
     deadBall.fetcherTarget = players[*nearest].movementTarget;
   }
@@ -2023,13 +2302,11 @@ void MatchEngine::completeRestartBinturong()
   if (walksUp && active(*taker) && restartState == MatchState::THROW_IN &&
       !ballInPlayAtBinturong(ball.position) &&
       restartReadiness.waitSeconds <
-          MatchTuning::DeadBall::THROW_IN_SET_LIMIT_SECONDS)
+          MatchTuning::DeadBall::THROW_IN_SET_LIMIT_SECONDS &&
+      distance(throwInHold(pitch, taker->position, deadBall.spot),
+               ball.position) > MatchTuning::DeadBall::THROW_IN_SET_METRES)
   {
-    if (distance(throwInHold(pitch, taker->position, deadBall.spot),
-                 ball.position) > MatchTuning::DeadBall::THROW_IN_SET_METRES)
-    {
-      return;
-    }
+    return;
   }
   // A penalty against a Binturong keeper (goalkeeper plan step 9): the taker
   // sets off, and the keeper makes his guess then, so he can push off before
@@ -2038,7 +2315,7 @@ void MatchEngine::completeRestartBinturong()
       active(*taker) && getBody(!taker->isHomeTeam) == BodyId::BINTURONG)
   {
     const double now = getSimulatedSeconds();
-    if (!penaltyStrikeAt)
+    if (!penaltyStrikeAt.has_value())
     {
       penaltyStrikeAt =
           now +
@@ -2097,10 +2374,10 @@ void MatchEngine::completeRestartBinturong()
 
   // Corners, free kicks near goal and throw-ins in the attacking third open
   // a set-piece phase for the side taking them.
-  const float restartDepth = taker->isHomeTeam
-                                 ? pitch.fractionX(ball.position)
-                                 : 1.0F - pitch.fractionX(ball.position);
-  if (restartIsSetPiece ||
+  if (const float restartDepth = taker->isHomeTeam
+                                     ? pitch.fractionX(ball.position)
+                                     : 1.0F - pitch.fractionX(ball.position);
+      restartIsSetPiece ||
       (restartState == MatchState::THROW_IN &&
        restartDepth >= MatchTuning::Rules::HOME_FINAL_THIRD_START))
   {

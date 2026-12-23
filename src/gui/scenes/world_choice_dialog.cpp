@@ -60,7 +60,17 @@ constexpr std::array<const char*, 26> ISSUE_KEYS = {
 
 std::size_t count(const World::Library::Entry& entry, World::Kind kind)
 {
-  return entry.counts.at(static_cast<std::size_t>(kind));
+  return entry.counts.at(static_cast<std::size_t>(std::to_underlying(kind)));
+}
+
+/** Asks for the editor on the file at @p path, when it can be read. */
+void requestEditor(const auto& path, const auto action, auto& result)
+{
+  const World::LoadResult loaded = World::readFile(path);
+  if (!loaded.document) return;
+  result.action = action;
+  result.file = path;
+  result.world = std::make_shared<const World::Document>(*loaded.document);
 }
 
 /** Big clickable card with a title and a wrapped description. */
@@ -176,11 +186,11 @@ WorldChoiceDialog::Result WorldChoiceDialog::render(SDL_Window* window)
       ImVec2(std::min(760.0f * scale, viewport->WorkSize.x * 0.95f),
              std::min(660.0f * scale, viewport->WorkSize.y * 0.95f)),
       ImGuiCond_Always);
-  const std::string title =
-      std::string(LOC(mode == Mode::Choose ? "WORLD_CHOICE_TITLE"
-                                           : "WORLD_CHOICE_MANAGE_TITLE")) +
-      POPUP_ID;
-  if (!ImGui::BeginPopupModal(title.c_str(), nullptr,
+  if (const std::string title =
+          std::string(LOC(mode == Mode::Choose ? "WORLD_CHOICE_TITLE"
+                                               : "WORLD_CHOICE_MANAGE_TITLE")) +
+          POPUP_ID;
+      !ImGui::BeginPopupModal(title.c_str(), nullptr,
                               ImGuiWindowFlags_NoResize))
   {
     is_open = ImGui::IsPopupOpen(POPUP_ID);
@@ -204,8 +214,8 @@ WorldChoiceDialog::Result WorldChoiceDialog::render(SDL_Window* window)
   ImGui::TextColored(palette.muted, "%s", LOC("WORLD_CHOICE_HELP"));
   ImGui::PopTextWrapPos();
   ImGui::Spacing();
-  const float footer = UI::buttonHeight() + 16.0f * scale;
-  if (ImGui::BeginChild("##world_choice_body", ImVec2(0.0f, -footer)))
+  if (const float footer = UI::buttonHeight() + 16.0f * scale;
+      ImGui::BeginChild("##world_choice_body", ImVec2(0.0f, -footer)))
   {
     if (mode == Mode::Choose)
     {
@@ -236,11 +246,11 @@ WorldChoiceDialog::Result WorldChoiceDialog::render(SDL_Window* window)
   {
     ImGui::OpenPopup(REMOVE_ID);
   }
-  const UI::DialogResult removal =
-      UI::confirmDialog(REMOVE_ID, LOC("WORLD_CHOICE_REMOVE_TITLE"),
-                        LOC("WORLD_CHOICE_REMOVE_BODY"),
-                        LOC("WORLD_CHOICE_REMOVE"), LOC("SETTINGS_CANCEL"));
-  if (removal == UI::DialogResult::CONFIRM)
+  if (const UI::DialogResult removal =
+          UI::confirmDialog(REMOVE_ID, LOC("WORLD_CHOICE_REMOVE_TITLE"),
+                            LOC("WORLD_CHOICE_REMOVE_BODY"),
+                            LOC("WORLD_CHOICE_REMOVE"), LOC("SETTINGS_CANCEL"));
+      removal == UI::DialogResult::CONFIRM)
   {
     World::Library::remove(removing);
     notice = LOC("WORLD_CHOICE_REMOVED");
@@ -314,9 +324,9 @@ void WorldChoiceDialog::renderLibrary(SDL_Window* window, Result& result)
     ImGui::TextColored(palette.muted, "%s", LOC("WORLD_CHOICE_EMPTY"));
     return;
   }
-  const float height =
-      std::min(static_cast<float>(entries.size()), 3.0f) * 62.0f * scale;
-  if (ImGui::BeginChild("##world_list", ImVec2(0.0f, height), true))
+  if (const float height =
+          std::min(static_cast<float>(entries.size()), 3.0f) * 62.0f * scale;
+      ImGui::BeginChild("##world_list", ImVec2(0.0f, height), true))
   {
     for (const auto& entry : entries)
     {
@@ -352,14 +362,14 @@ void WorldChoiceDialog::renderEntry(const World::Library::Entry& entry,
   }
   if (usable)
   {
-    ImGui::TextColored(
-        palette.muted, "%s",
-        fmt::sprintf(LOC("WORLD_CHOICE_COUNTS"),
-                     static_cast<int>(count(entry, World::Kind::Country)),
-                     static_cast<int>(count(entry, World::Kind::League)),
-                     static_cast<int>(count(entry, World::Kind::Club)),
-                     static_cast<int>(count(entry, World::Kind::Player)))
-            .c_str());
+    using enum World::Kind;
+    ImGui::TextColored(palette.muted, "%s",
+                       fmt::sprintf(LOC("WORLD_CHOICE_COUNTS"),
+                                    static_cast<int>(count(entry, Country)),
+                                    static_cast<int>(count(entry, League)),
+                                    static_cast<int>(count(entry, Club)),
+                                    static_cast<int>(count(entry, Player)))
+                           .c_str());
   }
   if (!playable)
   {
@@ -375,14 +385,7 @@ void WorldChoiceDialog::renderEntry(const World::Library::Entry& entry,
       if (UI::secondaryButton(LOC("WORLD_CHOICE_OPEN_EDITOR"),
                               ImVec2(0.0f, 0.0f), UI::ButtonSize::COMPACT))
       {
-        const World::LoadResult loaded = World::readFile(entry.path);
-        if (loaded.document)
-        {
-          result.action = Action::EditFile;
-          result.file = entry.path;
-          result.world =
-              std::make_shared<const World::Document>(*loaded.document);
-        }
+        requestEditor(entry.path, Action::EditFile, result);
       }
     }
   }

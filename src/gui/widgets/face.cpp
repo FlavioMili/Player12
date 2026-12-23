@@ -58,6 +58,56 @@ struct Canvas
     list->AddLine(at(x0, y0), at(x1, y1), stroke, width * size);
   }
 };
+
+void drawHair(const Canvas& face, const PlayerFace::Spec& spec,
+              float half_width, float top, ImU32 hair)
+{
+  using PlayerFace::HairStyle;
+  using PlayerFace::HairTexture;
+
+  const bool shaved = spec.style == HairStyle::Shaved;
+  const bool coiled = spec.texture == HairTexture::Coiled;
+
+  // Hair on top; a receding hairline shows more forehead.
+  const float hairline = 0.34f - 0.09f * spec.recession;
+  float volume = 0.04f;
+  if (shaved)
+  {
+    volume = 0.0f;
+  }
+  else if (coiled)
+  {
+    volume = 0.07f;
+  }
+  const ImU32 top_hair = shaved ? colour(spec.hair, 1.0f, 110) : hair;
+  face.half(0.5f, hairline, half_width + 0.005f + volume * 0.4f,
+            hairline - top + volume, true, top_hair);
+  if (!shaved)
+  {
+    // Sideburns.
+    for (const float side : {-1.0f, 1.0f})
+      face.line(0.5f + side * (half_width - 0.012f), hairline - 0.01f,
+                0.5f + side * (half_width - 0.012f), 0.46f, hair, 0.035f);
+    if (spec.style == HairStyle::Fringe && spec.recession < 0.3f)
+      face.half(0.47f, hairline - 0.005f, half_width * 0.7f, 0.06f, false,
+                hair);
+    if (spec.style == HairStyle::Swept)
+      face.ellipse(0.55f, top + 0.02f, half_width * 0.75f, 0.075f, hair);
+    // Curls and waves break the outline.
+    if (coiled || spec.texture == HairTexture::Wavy)
+    {
+      constexpr int CURLS = 9;
+      const float radius = coiled ? 0.045f : 0.028f;
+      for (int i = 0; i < CURLS; ++i)
+      {
+        const float angle = PI + PI * (static_cast<float>(i) + 0.5f) / CURLS;
+        face.ellipse(0.5f + std::cos(angle) * half_width,
+                     hairline + std::sin(angle) * (hairline - top + volume),
+                     radius, radius, hair);
+      }
+    }
+  }
+}
 }  // namespace
 
 namespace UI
@@ -66,7 +116,6 @@ void playerFace(const PlayerFace::Spec& spec, float size)
 {
   using PlayerFace::Beard;
   using PlayerFace::HairStyle;
-  using PlayerFace::HairTexture;
 
   const Canvas face{ImGui::GetWindowDrawList(), ImGui::GetCursorScreenPos(),
                     size};
@@ -82,9 +131,6 @@ void playerFace(const PlayerFace::Spec& spec, float size)
   const ImU32 skin = colour(spec.skin);
   const ImU32 shadow = colour(spec.skin, 0.78f);
   const ImU32 hair = colour(spec.hair);
-  const bool shaved = spec.style == HairStyle::Shaved;
-  const bool coiled = spec.texture == HairTexture::Coiled;
-
   // Long hair falls behind the head.
   if (spec.style == HairStyle::Long)
     face.ellipse(0.5f, middle + 0.02f, half_width + 0.08f, 0.38f, hair);
@@ -151,37 +197,7 @@ void playerFace(const PlayerFace::Spec& spec, float size)
     face.line(0.60f, 0.62f, 0.63f, 0.70f, crease, 0.008f);
   }
 
-  // Hair on top; a receding hairline shows more forehead.
-  const float hairline = 0.34f - 0.09f * spec.recession;
-  const float volume = shaved ? 0.0f : coiled ? 0.07f : 0.04f;
-  const ImU32 top_hair = shaved ? colour(spec.hair, 1.0f, 110) : hair;
-  face.half(0.5f, hairline, half_width + 0.005f + volume * 0.4f,
-            hairline - top + volume, true, top_hair);
-  if (!shaved)
-  {
-    // Sideburns.
-    for (const float side : {-1.0f, 1.0f})
-      face.line(0.5f + side * (half_width - 0.012f), hairline - 0.01f,
-                0.5f + side * (half_width - 0.012f), 0.46f, hair, 0.035f);
-    if (spec.style == HairStyle::Fringe && spec.recession < 0.3f)
-      face.half(0.47f, hairline - 0.005f, half_width * 0.7f, 0.06f, false,
-                hair);
-    if (spec.style == HairStyle::Swept)
-      face.ellipse(0.55f, top + 0.02f, half_width * 0.75f, 0.075f, hair);
-    // Curls and waves break the outline.
-    if (coiled || spec.texture == HairTexture::Wavy)
-    {
-      constexpr int CURLS = 9;
-      const float radius = coiled ? 0.045f : 0.028f;
-      for (int i = 0; i < CURLS; ++i)
-      {
-        const float angle = PI + PI * (static_cast<float>(i) + 0.5f) / CURLS;
-        face.ellipse(0.5f + std::cos(angle) * half_width,
-                     hairline + std::sin(angle) * (hairline - top + volume),
-                     radius, radius, hair);
-      }
-    }
-  }
+  drawHair(face, spec, half_width, top, hair);
   face.list->PopClipRect();
 }
 }  // namespace UI

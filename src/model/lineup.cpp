@@ -305,6 +305,100 @@ float stat(const Player& player, const char* name)
   const auto found = player.getStats().find(name);
   return found == player.getStats().end() ? 0.0f : found->second;
 }
+
+/**
+ * Splits the players into the best keeper (returned, null without one), the
+ * spare keepers and the outfield players.
+ */
+const Player* separateKeepers(const GameData& gamedata,
+                              const std::vector<PlayerID>& player_ids,
+                              const StatsConfig& stats_config,
+                              std::vector<const Player*>& outfield,
+                              std::vector<const Player*>& spare_keepers)
+{
+  const Player* bestGK = nullptr;
+  for (const auto& playerID : player_ids)
+  {
+    const Player& p = gamedata.getPlayers().at(playerID);
+    if (p.getRole() != PlayerRole::GK)
+    {
+      outfield.push_back(&p);
+    }
+    else if (!bestGK ||
+             p.getOverall(stats_config) > bestGK->getOverall(stats_config))
+    {
+      if (bestGK) spare_keepers.push_back(bestGK);
+      bestGK = &p;
+    }
+    else
+    {
+      spare_keepers.push_back(&p);
+    }
+  }
+  return bestGK;
+}
+
+constexpr double OWN_ROLE_FIT = 30.0;
+
+bool isDefender(PlayerRole role)
+{
+  using enum PlayerRole;
+  return role == LB || role == CB || role == RB;
+}
+
+bool isCentralMidfielder(PlayerRole role)
+{
+  using enum PlayerRole;
+  return role == CDM || role == CM || role == CAM;
+}
+
+double naturalFit(PlayerRole actual, PlayerRole expected)
+{
+  using enum PlayerRole;
+  if (actual == expected) return OWN_ROLE_FIT;
+  if (expected == CB && isDefender(actual)) return 16.0;
+  if ((expected == LB || expected == RB) && isDefender(actual)) return 13.0;
+  if (expected == CM && isCentralMidfielder(actual)) return 24.0;
+  if (expected == LM && (actual == LW || actual == LB)) return 18.0;
+  if (expected == RM && (actual == RW || actual == RB)) return 18.0;
+  if ((expected == LM || expected == RM) &&
+      (isCentralMidfielder(actual) || actual == LM || actual == RM ||
+       actual == LW || actual == RW))
+    return 10.0;
+  if (expected == ST && (actual == LW || actual == RW)) return 15.0;
+  return -15.0;
+}
+
+// A position he was taught closes the gap to his own.
+double roleFit(const Player& player, PlayerRole expected)
+{
+  const double natural = naturalFit(player.getRole(), expected);
+  const double taught =
+      static_cast<double>(player.getSkillset().familiarityWith(expected) /
+                          PlayerSkillset::FULL_FAMILIARITY);
+  return natural + (OWN_ROLE_FIT - natural) * taught;
+}
+
+/** The candidate who rates highest in the slot of @p role. */
+std::vector<const Player*>::iterator bestForSlot(
+    std::vector<const Player*>& players, PlayerRole role,
+    const StatsConfig& stats_config)
+{
+  auto best = players.end();
+  double bestScore = -std::numeric_limits<double>::infinity();
+  for (auto candidate = players.begin(); candidate != players.end();
+       ++candidate)
+  {
+    const double score =
+        (*candidate)->getOverall(stats_config) + roleFit(**candidate, role);
+    if (score > bestScore)
+    {
+      bestScore = score;
+      best = candidate;
+    }
+  }
+  return best;
+}
 }  // namespace
 
 const char* SetPieces::dutyKey(SetPieceDuty duty)
@@ -402,13 +496,12 @@ PlayerID Lineup::getDesignated(SetPieceDuty duty) const
 
 void Lineup::setDesignated(SetPieceDuty duty, PlayerID playerID)
 {
-  if (duty >= SetPieceDuty::COUNT) return;
+  using enum SetPieceDuty;
+  if (duty >= COUNT) return;
   designations[static_cast<size_t>(std::to_underlying(duty))] = playerID;
   // One player cannot be captain and vice-captain at once.
   if (playerID == PlayerID{} || !SetPieces::isLeadership(duty)) return;
-  const SetPieceDuty other = duty == SetPieceDuty::Captain
-                                 ? SetPieceDuty::ViceCaptain
-                                 : SetPieceDuty::Captain;
+  const SetPieceDuty other = duty == Captain ? ViceCaptain : Captain;
   if (designations[static_cast<size_t>(std::to_underlying(other))] == playerID)
     designations[static_cast<size_t>(std::to_underlying(other))] = PlayerID{};
 }
@@ -503,30 +596,9 @@ void Lineup::generateStartingXI(const class GameData& gamedata,
   reserves.clear();
 
   std::vector<const Player*> potentialOutfieldPlayers;
-  const Player* bestGK = nullptr;
 
-  // Separate GK from outfield
-  for (const auto& playerID : allPlayerIDs)
-  {
-    const Player& p = gamedata.getPlayers().at(playerID);
-    if (p.getRole() == GK)
-    {
-      if (!bestGK ||
-          p.getOverall(stats_config) > bestGK->getOverall(stats_config))
-      {
-        if (bestGK) reserves.push_back(bestGK);
-        bestGK = &p;
-      }
-      else
-      {
-        reserves.push_back(&p);
-      }
-    }
-    else
-    {
-      potentialOutfieldPlayers.push_back(&p);
-    }
-  }
+  const Player* bestGK = separateKeepers(gamedata, allPlayerIDs, stats_config,
+                                         potentialOutfieldPlayers, reserves);
 
   // If no GK found, try to use the worst outfield player as GK
   if (!bestGK && !potentialOutfieldPlayers.empty())
@@ -551,52 +623,11 @@ void Lineup::generateStartingXI(const class GameData& gamedata,
       Vector2F{0.43f, 0.62f}, Vector2F{0.43f, 0.88f}, Vector2F{0.78f, 0.38f},
       Vector2F{0.78f, 0.62f}};
 
-  const auto isDefender = [](PlayerRole role)
-  { return role == LB || role == CB || role == RB; };
-  const auto isCentralMidfielder = [](PlayerRole role)
-  { return role == CDM || role == CM || role == CAM; };
-  constexpr double OWN_ROLE_FIT = 30.0;
-  const auto naturalFit = [&](PlayerRole actual, PlayerRole expected)
+  for (size_t slot = 0; slot < SLOT_ROLES.size(); ++slot)
   {
-    if (actual == expected) return OWN_ROLE_FIT;
-    if (expected == CB && isDefender(actual)) return 16.0;
-    if ((expected == LB || expected == RB) && isDefender(actual)) return 13.0;
-    if (expected == CM && isCentralMidfielder(actual)) return 24.0;
-    if (expected == LM && (actual == LW || actual == LB)) return 18.0;
-    if (expected == RM && (actual == RW || actual == RB)) return 18.0;
-    if ((expected == LM || expected == RM) &&
-        (isCentralMidfielder(actual) || actual == LM || actual == RM ||
-         actual == LW || actual == RW))
-      return 10.0;
-    if (expected == ST && (actual == LW || actual == RW)) return 15.0;
-    return -15.0;
-  };
-  // A position he was taught closes the gap to his own.
-  const auto roleFit = [&](const Player& player, PlayerRole expected)
-  {
-    const double natural = naturalFit(player.getRole(), expected);
-    const double taught =
-        static_cast<double>(player.getSkillset().familiarityWith(expected) /
-                            PlayerSkillset::FULL_FAMILIARITY);
-    return natural + (OWN_ROLE_FIT - natural) * taught;
-  };
-
-  for (size_t slot = 0;
-       slot < SLOT_ROLES.size() && !potentialOutfieldPlayers.empty(); ++slot)
-  {
-    auto best = potentialOutfieldPlayers.end();
-    double bestScore = -std::numeric_limits<double>::infinity();
-    for (auto candidate = potentialOutfieldPlayers.begin();
-         candidate != potentialOutfieldPlayers.end(); ++candidate)
-    {
-      const double score = (*candidate)->getOverall(stats_config) +
-                           roleFit(**candidate, SLOT_ROLES[slot]);
-      if (score > bestScore)
-      {
-        bestScore = score;
-        best = candidate;
-      }
-    }
+    if (potentialOutfieldPlayers.empty()) break;
+    const auto best =
+        bestForSlot(potentialOutfieldPlayers, SLOT_ROLES[slot], stats_config);
     addOutfieldPlayer(*best, SLOT_POSITIONS[slot]);
     potentialOutfieldPlayers.erase(best);
   }

@@ -13,6 +13,7 @@
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
+#include <utility>
 
 #include "global/logger.h"
 #include "global/paths.h"
@@ -20,6 +21,15 @@
 
 // static storage for queries
 std::unordered_map<Query, std::string> SQLLoader::queries_{};
+
+namespace
+{
+class SqlLoaderError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
+}  // namespace
 
 // -------------------- PUBLIC --------------------
 
@@ -39,8 +49,8 @@ const std::string& SQLLoader::getQuery(const Query query_id)
   auto it = queries_.find(query_id);
   if (it == queries_.end())
   {
-    throw std::runtime_error("Query not found for ID: " +
-                             std::to_string(static_cast<int>(query_id)));
+    throw SqlLoaderError(std::format("Query not found for ID: {}",
+                                     std::to_underlying(query_id)));
   }
   return it->second;
 }
@@ -52,7 +62,7 @@ std::string SQLLoader::readFile(const std::string& filepath)
   std::ifstream file(filepath);
   if (!file.is_open())
   {
-    throw std::runtime_error("Cannot open file: " + filepath);
+    throw SqlLoaderError("Cannot open file: " + filepath);
   }
 
   std::stringstream buffer;
@@ -98,7 +108,7 @@ void SQLLoader::parseQueries(const std::string& content)
       auto it = string_to_query_map.find(id);
       if (it == string_to_query_map.end())
       {
-        throw std::runtime_error("Unknown query ID: " + id);
+        throw SqlLoaderError("Unknown query ID: " + id);
       }
       current_query_enum = it->second;
 

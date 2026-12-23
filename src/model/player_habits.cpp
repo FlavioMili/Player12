@@ -99,6 +99,7 @@ float shareFrom(float a, float b)
 Leaning leaningOf(const Player& player, PlayerHabit first)
 {
   using enum PlayerHabit;
+  using enum PlayerRole;
   const PlayerRole role = player.getRole();
   const float shooting = statOf(player, "Shooting");
   const float passing = statOf(player, "Passing");
@@ -110,8 +111,8 @@ Leaning leaningOf(const Player& player, PlayerHabit first)
     case ShootsFromDistance:
       return {isDefender(role) ? 0.5f : 1.2f, shareFrom(shooting, passing)};
     case GetsForward:
-      return {role == PlayerRole::ST ? 0.4f : 1.2f,
-              role == PlayerRole::CDM || role == PlayerRole::CB ? 0.2f : 0.65f};
+      return {role == ST ? 0.4f : 1.2f,
+              role == CDM || role == CB ? 0.2f : 0.65f};
     case RunsWithBall:
       return {isForward(role) || isWide(role) ? 1.4f : 0.8f,
               shareFrom(dribbling, passing)};
@@ -119,7 +120,7 @@ Leaning leaningOf(const Player& player, PlayerHabit first)
       return {isDefender(role) ? 0.7f : 1.2f, shareFrom(vision, AVERAGE)};
     case DivesIntoTackles:
       return {
-          isDefender(role) || role == PlayerRole::CDM ? 1.5f : 0.5f,
+          isDefender(role) || role == CDM ? 1.5f : 0.5f,
           // A reckless temperament dives in, a good reader stays up.
           shareFrom(static_cast<float>(100 - player.getTraits().temperament),
                     defending)};
@@ -195,15 +196,16 @@ void decodeFamiliarity(std::string_view text, PlayerSkillset& skills)
 
 bool validTarget(SkillTrainingKind kind, std::uint8_t target)
 {
+  using enum SkillTrainingKind;
   switch (kind)
   {
-    case SkillTrainingKind::LearnPosition:
+    case LearnPosition:
       return target < PlayerSkillset::ROLE_COUNT;
-    case SkillTrainingKind::LearnHabit:
-    case SkillTrainingKind::UnlearnHabit:
+    case LearnHabit:
+    case UnlearnHabit:
       return target < PLAYER_HABIT_COUNT;
-    case SkillTrainingKind::None:
-    case SkillTrainingKind::COUNT:
+    case None:
+    case COUNT:
       break;
   }
   return false;
@@ -299,9 +301,11 @@ void draw(Player& player, std::uint64_t world_seed)
   skills.drawn = true;
   if (player.getRole() == PlayerRole::GK) return;
   // Young players are still forming: habits settle with the years.
-  const double maturity = player.getAge() <= 19   ? 0.5
-                          : player.getAge() <= 23 ? 0.8
-                                                  : 1.0;
+  double maturity = 1.0;
+  if (player.getAge() <= 19)
+    maturity = 0.5;
+  else if (player.getAge() <= 23)
+    maturity = 0.8;
   for (std::size_t index = 0; index < PLAYER_HABIT_COUNT; index += 2)
   {
     const auto first = static_cast<PlayerHabit>(index);
@@ -398,13 +402,14 @@ float successChance(const Player& player, SkillTrainingKind kind,
 
 float refusalChance(const Player& player)
 {
-  const float professionalism =
+  const auto professionalism =
       static_cast<float>(player.getTraits().professionalism);
   float chance =
       0.02f + 0.25f * std::max(0.0f, AVERAGE - professionalism) / AVERAGE;
   if (player.getAge() >= 30) chance += 0.15f;
-  constexpr float UNHAPPY_MORALE = 40.0f;
-  if (player.getDynamics().morale < UNHAPPY_MORALE) chance += 0.2f;
+  if (constexpr float UNHAPPY_MORALE = 40.0f;
+      player.getDynamics().morale < UNHAPPY_MORALE)
+    chance += 0.2f;
   return std::min(chance, 0.6f);
 }
 
@@ -416,6 +421,36 @@ bool suits(PlayerRole role, PlayerHabit habit)
          isWide(role);
 }
 
+namespace
+{
+/** Why the player cannot learn the position, or None. */
+SkillTrainingError checkPosition(const Player& player, PlayerRole role)
+{
+  using enum SkillTrainingError;
+  if (role == player.getRole() || player.getSkillset().knows(role))
+    return AlreadyKnows;
+  if (role == PlayerRole::GK || player.getRole() == PlayerRole::GK)
+    return GoalkeeperBarrier;
+  return None;
+}
+
+/** Why the player cannot learn or unlearn the habit, or None. */
+SkillTrainingError checkHabit(const Player& player, SkillTrainingKind kind,
+                              PlayerHabit habit)
+{
+  using enum SkillTrainingError;
+  const PlayerSkillset& skills = player.getSkillset();
+  if (kind == SkillTrainingKind::UnlearnHabit)
+    return skills.habits.has(habit) ? None : DoesNotHave;
+  if (player.getRole() == PlayerRole::GK) return GoalkeeperBarrier;
+  if (!suits(player.getRole(), habit)) return WrongPosition;
+  if (skills.habits.has(habit)) return AlreadyKnows;
+  if (skills.habits.has(HabitSet::opposite(habit))) return OppositeHabit;
+  if (skills.habits.count() >= MAX_HABITS) return TooManyHabits;
+  return None;
+}
+}  // namespace
+
 SkillTrainingError check(const Player& player, SkillTrainingKind kind,
                          std::uint8_t target, std::int32_t ordinal)
 {
@@ -423,29 +458,11 @@ SkillTrainingError check(const Player& player, SkillTrainingKind kind,
   const PlayerSkillset& skills = player.getSkillset();
   if (!validTarget(kind, target)) return InvalidTarget;
   if (skills.training.active()) return AlreadyTraining;
-  if (kind == SkillTrainingKind::LearnPosition)
-  {
-    const auto role = static_cast<PlayerRole>(target);
-    if (role == player.getRole() || skills.knows(role)) return AlreadyKnows;
-    if (role == PlayerRole::GK || player.getRole() == PlayerRole::GK)
-      return GoalkeeperBarrier;
-  }
-  else
-  {
-    const auto habit = static_cast<PlayerHabit>(target);
-    if (kind == SkillTrainingKind::UnlearnHabit)
-    {
-      if (!skills.habits.has(habit)) return DoesNotHave;
-    }
-    else
-    {
-      if (player.getRole() == PlayerRole::GK) return GoalkeeperBarrier;
-      if (!suits(player.getRole(), habit)) return WrongPosition;
-      if (skills.habits.has(habit)) return AlreadyKnows;
-      if (skills.habits.has(HabitSet::opposite(habit))) return OppositeHabit;
-      if (skills.habits.count() >= MAX_HABITS) return TooManyHabits;
-    }
-  }
+  const SkillTrainingError refusal =
+      kind == SkillTrainingKind::LearnPosition
+          ? checkPosition(player, static_cast<PlayerRole>(target))
+          : checkHabit(player, kind, static_cast<PlayerHabit>(target));
+  if (refusal != None) return refusal;
   return ordinal < skills.cooldown_until ? CoolingDown : None;
 }
 
@@ -704,8 +721,8 @@ std::vector<SkillTrainingEvent> onWeek(GameData& gamedata, std::int32_t ordinal,
   {
     if (!player.getSkillset().training.active())
     {
-      const TeamID team_id = player.getTeamId();
-      if (team_id != FREE_AGENTS_TEAM_ID && team_id != managed_team_id)
+      if (const TeamID team_id = player.getTeamId();
+          team_id != FREE_AGENTS_TEAM_ID && team_id != managed_team_id)
         planForClub(gamedata, player, ordinal);
       continue;
     }

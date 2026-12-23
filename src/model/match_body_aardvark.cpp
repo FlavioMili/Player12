@@ -25,6 +25,7 @@
 #include <cmath>
 #include <limits>
 #include <numbers>
+#include <utility>
 
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
@@ -202,10 +203,10 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsAardvark(
     braking[lane] = player.braking;
     // How hard he chooses to run is his side's brain's.
     const MovementStyle& style = movementStyle(player.isHomeTeam);
-    intentScale[lane] =
-        walking
-            ? style.restartWalkShare
-            : style.intentSpeedShares[static_cast<std::size_t>(player.intent)];
+    intentScale[lane] = walking
+                            ? style.restartWalkShare
+                            : style.intentSpeedShares[static_cast<std::size_t>(
+                                  std::to_underlying(player.intent))];
     urgencyDistance[lane] = style.urgencyDistanceMetres;
     maxUrgency[lane] = style.maxUrgencyShare;
     talk[lane] = talkOf(player.isHomeTeam);
@@ -294,8 +295,10 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsAardvark(
     const auto stopRequested = static_cast<unsigned>(desiredSpeed == 0.0F);
     const auto canStop = static_cast<unsigned>(speed <= brake * dt);
     const bool stop = (stopRequested & canStop) != 0U;
-    float nextVelocityX = stop ? 0.0F : speed < 0.5F ? slowX : fastX;
-    float nextVelocityY = stop ? 0.0F : speed < 0.5F ? slowY : fastY;
+    const float movingX = speed < 0.5F ? slowX : fastX;
+    const float movingY = speed < 0.5F ? slowY : fastY;
+    float nextVelocityX = stop ? 0.0F : movingX;
+    float nextVelocityY = stop ? 0.0F : movingY;
     const float squaredSpeed =
         (nextVelocityX * nextVelocityX) + (nextVelocityY * nextVelocityY);
     const float capScale = topSpeed / std::sqrt(squaredSpeed);
@@ -332,14 +335,12 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsAardvark(
     angle = y < 0.0F ? -angle : angle;
     angle = std::max(absX, absY) < 1e-12F ? 0.0F : angle;
     float difference = angle - facing[lane];
-    difference = difference > PI    ? difference - TWO_PI
-                 : difference < -PI ? difference + TWO_PI
-                                    : difference;
+    const float raised = difference < -PI ? difference + TWO_PI : difference;
+    difference = difference > PI ? difference - TWO_PI : raised;
     const float turn = turnRate[lane] * dt;
     float turned = facing[lane] + std::clamp(difference, -turn, turn);
-    turned = turned > PI    ? turned - TWO_PI
-             : turned < -PI ? turned + TWO_PI
-                            : turned;
+    const float raisedTurn = turned < -PI ? turned + TWO_PI : turned;
+    turned = turned > PI ? turned - TWO_PI : raisedTurn;
     const bool running = squaredSpeed > P::MOVEMENT_FACING_THRESHOLD *
                                             P::MOVEMENT_FACING_THRESHOLD;
     nextHeading[lane] = angle;
@@ -537,12 +538,12 @@ bool MatchEngine::updateDribbleAardvark(MatchPlayer& carrier, float dt)
           std::clamp(1.0F - (nearestOpponentDistance(carrier) /
                              R::HEAVY_TOUCH_PRESSURE_METRES),
                      0.0F, 1.0F);
-      const float heavyChance = R::HEAVY_TOUCH_BASE *
-                                (1.0F - carrier.dribbling) *
-                                std::min(1.0F, speed / carrier.maxSpeed) *
-                                (1.0F + pressure * R::HEAVY_TOUCH_PRESSURE) *
-                                executionErrorScaleAardvark(carrier);
-      if (randomFloat(0.0F, 1.0F) < heavyChance)
+      if (const float heavyChance =
+              R::HEAVY_TOUCH_BASE * (1.0F - carrier.dribbling) *
+              std::min(1.0F, speed / carrier.maxSpeed) *
+              (1.0F + pressure * R::HEAVY_TOUCH_PRESSURE) *
+              executionErrorScaleAardvark(carrier);
+          randomFloat(0.0F, 1.0F) < heavyChance)
       {
         const float push = speed + randomFloat(R::MIN_HEAVY_PUSH_SPEED,
                                                R::MAX_HEAVY_PUSH_SPEED);
@@ -625,13 +626,16 @@ MatchEngine::Kick MatchEngine::kickPassAardvark(
     // Lofted balls are launched so they drop at the target: long passes at
     // chest height to be controlled, crosses at head height to be attacked.
     // With no receiver (a drill's pass to a spot) it lands on the target.
-    const float arrivalMetres =
-        (receiver == nullptr) ? 0.0F
-        : delivery
-            ? MatchTuning::Aerial::ARRIVAL_HEIGHT_METRES +
-                  randomFloat(-MatchTuning::Passing::DELIVERY_HEIGHT_SPREAD,
-                              MatchTuning::Passing::DELIVERY_HEIGHT_SPREAD)
-            : MatchTuning::Passing::LOFTED_ARRIVAL_HEIGHT_METRES;
+    float arrivalMetres = 0.0F;
+    if (receiver != nullptr)
+    {
+      arrivalMetres =
+          delivery
+              ? MatchTuning::Aerial::ARRIVAL_HEIGHT_METRES +
+                    randomFloat(-MatchTuning::Passing::DELIVERY_HEIGHT_SPREAD,
+                                MatchTuning::Passing::DELIVERY_HEIGHT_SPREAD)
+              : MatchTuning::Passing::LOFTED_ARRIVAL_HEIGHT_METRES;
+    }
     kick.speed =
         std::min(MatchTuning::Passing::LOFTED_BASE_SPEED +
                      (travel * MatchTuning::Passing::LOFTED_SPEED_PER_METRE),
@@ -867,20 +871,21 @@ MatchEngine::SaveAttempt MatchEngine::attemptSaveAardvark(
   const float speedExcess =
       std::max(0.0F, length(ball.velocity) -
                          MatchTuning::Goalkeeper::COMFORT_SPEED_METRES);
-  const float saveChance =
-      std::clamp(
-          MatchTuning::Goalkeeper::SAVE_BASE -
-              (stretch * stretch *
-               MatchTuning::Goalkeeper::SAVE_STRETCH_PENALTY) -
-              (speedExcess * MatchTuning::Goalkeeper::SAVE_SPEED_PENALTY) +
-              ((keeper.goalkeeping - MatchTuning::Player::DEFAULT_ATTRIBUTE) *
-               MatchTuning::Goalkeeper::SAVE_SKILL_BONUS),
-          MatchTuning::Goalkeeper::MIN_SAVE_CHANCE,
-          MatchTuning::Goalkeeper::MAX_SAVE_CHANCE) *
-      (getPossessionState().shotIsPenalty
-           ? MatchTuning::Goalkeeper::PENALTY_SAVE_FACTOR
-           : 1.0F);
-  if (randomFloat(0.0F, 1.0F) >= saveChance)
+  if (const float saveChance =
+          std::clamp(
+              MatchTuning::Goalkeeper::SAVE_BASE -
+                  (stretch * stretch *
+                   MatchTuning::Goalkeeper::SAVE_STRETCH_PENALTY) -
+                  (speedExcess * MatchTuning::Goalkeeper::SAVE_SPEED_PENALTY) +
+                  ((keeper.goalkeeping -
+                    MatchTuning::Player::DEFAULT_ATTRIBUTE) *
+                   MatchTuning::Goalkeeper::SAVE_SKILL_BONUS),
+              MatchTuning::Goalkeeper::MIN_SAVE_CHANCE,
+              MatchTuning::Goalkeeper::MAX_SAVE_CHANCE) *
+          (getPossessionState().shotIsPenalty
+               ? MatchTuning::Goalkeeper::PENALTY_SAVE_FACTOR
+               : 1.0F);
+      randomFloat(0.0F, 1.0F) >= saveChance)
   {
     return {};
   }
@@ -950,12 +955,14 @@ float MatchEngine::touchSkillAardvark(const MatchPlayer& player,
                                       bool hands) const
 {
   using B = MatchTuning::Ball;
-  return hands ? player.goalkeeping
-               : std::max({player.dribbling,
-                           player.passing * B::PASSING_TOUCH_WEIGHT,
-                           player.isGoalkeeper
-                               ? player.goalkeeping * B::KEEPER_FEET_WEIGHT
-                               : 0.0F});
+  if (hands)
+  {
+    return player.goalkeeping;
+  }
+  const float keeperFeet =
+      player.isGoalkeeper ? player.goalkeeping * B::KEEPER_FEET_WEIGHT : 0.0F;
+  return std::max(
+      {player.dribbling, player.passing * B::PASSING_TOUCH_WEIGHT, keeperFeet});
 }
 
 bool MatchEngine::controlsBallAardvark(const MatchPlayer& /*player*/,
@@ -986,8 +993,8 @@ Vector2F MatchEngine::heavyTouchVelocityAardvark(const MatchPlayer& player,
   // Near his own goal a player's heavy touch still goes away from it.
   const float fromOwnGoal =
       pitch.fromOwnGoalLine(player.position, player.isHomeTeam);
-  const float outward = player.isHomeTeam ? 1.0F : -1.0F;
-  if (fromOwnGoal < MatchTuning::SetPiece::CROSS_CLEARANCE_WITHIN_METRES &&
+  if (const float outward = player.isHomeTeam ? 1.0F : -1.0F;
+      fromOwnGoal < MatchTuning::SetPiece::CROSS_CLEARANCE_WITHIN_METRES &&
       popped.x * outward < 0.0F)
   {
     popped.x = -popped.x;
@@ -1002,9 +1009,9 @@ bool MatchEngine::tryOwnGoalTouchAardvark(MatchPlayer& defender)
   const float goalLineMetres = defender.isHomeTeam
                                    ? defender.position.x
                                    : pitch.atX(1.0F) - defender.position.x;
-  const float lateralMetres =
-      std::abs(defender.position.y - pitch.atY(MatchTuning::Pitch::CENTRE));
-  if (goalLineMetres > S::OWN_GOAL_TOUCH_DEPTH_METRES ||
+  if (const float lateralMetres =
+          std::abs(defender.position.y - pitch.atY(MatchTuning::Pitch::CENTRE));
+      goalLineMetres > S::OWN_GOAL_TOUCH_DEPTH_METRES ||
       lateralMetres > S::OWN_GOAL_TOUCH_WIDTH_METRES ||
       randomFloat(0.0F, 1.0F) >= S::OWN_GOAL_TOUCH_CHANCE)
   {
@@ -1106,13 +1113,14 @@ float MatchEngine::injuryChanceAardvark(const MatchPlayer& player) const
 float MatchEngine::takeOnMakeAardvark(const MatchPlayer& carrier,
                                       ScoreBreakdown* terms) const
 {
+  using enum TermSource;
   using R = MatchTuning::Dribble;
   const float skill = carrier.dribbling * R::TAKE_ON_SKILL;
   const float pace = carrier.pace * R::TAKE_ON_PACE;
   if (terms != nullptr)
   {
-    terms->add("his Dribbling", TermSource::ATTRIBUTE, skill);
-    terms->add("his Pace", TermSource::ATTRIBUTE, pace);
+    terms->add("his Dribbling", ATTRIBUTE, skill);
+    terms->add("his Pace", ATTRIBUTE, pace);
   }
   return skill + pace;
 }
@@ -1120,13 +1128,14 @@ float MatchEngine::takeOnMakeAardvark(const MatchPlayer& carrier,
 float MatchEngine::takeOnResistAardvark(const MatchPlayer& defender,
                                         ScoreBreakdown* terms) const
 {
+  using enum TermSource;
   using R = MatchTuning::Dribble;
   const float skill = defender.defending * R::TAKE_ON_SKILL;
   const float pace = defender.pace * R::TAKE_ON_PACE;
   if (terms != nullptr)
   {
-    terms->add("defender's Defending", TermSource::ATTRIBUTE, skill);
-    terms->add("defender's Pace", TermSource::ATTRIBUTE, pace);
+    terms->add("defender's Defending", ATTRIBUTE, skill);
+    terms->add("defender's Pace", ATTRIBUTE, pace);
   }
   return skill + pace;
 }
@@ -1134,12 +1143,13 @@ float MatchEngine::takeOnResistAardvark(const MatchPlayer& defender,
 float MatchEngine::tackleMakeAardvark(const MatchPlayer& tackler,
                                       ScoreBreakdown* terms) const
 {
+  using enum TermSource;
   using D = MatchTuning::Defending;
   if (terms != nullptr)
   {
-    terms->add("his Defending", TermSource::ATTRIBUTE,
+    terms->add("his Defending", ATTRIBUTE,
                tackler.defending * D::DEFENDING_WIN_BONUS);
-    terms->add("his Physicality", TermSource::ATTRIBUTE,
+    terms->add("his Physicality", ATTRIBUTE,
                tackler.physicality * D::PHYSICALITY_DUEL_WEIGHT);
   }
   return MatchRules::tackleMake(tackler.defending, tackler.physicality);
@@ -1149,15 +1159,16 @@ float MatchEngine::tackleResistAardvark(const MatchPlayer& carrier,
                                         bool shielding,
                                         ScoreBreakdown* terms) const
 {
+  using enum TermSource;
   using D = MatchTuning::Defending;
   if (terms != nullptr)
   {
-    terms->add("carrier's Dribbling", TermSource::ATTRIBUTE,
+    terms->add("carrier's Dribbling", ATTRIBUTE,
                carrier.dribbling * D::DRIBBLING_WIN_PENALTY);
-    terms->add("carrier's Physicality", TermSource::ATTRIBUTE,
+    terms->add("carrier's Physicality", ATTRIBUTE,
                carrier.physicality * D::PHYSICALITY_DUEL_WEIGHT);
     terms->add(
-        "carrier shielding (his Physicality)", TermSource::ATTRIBUTE,
+        "carrier shielding (his Physicality)", ATTRIBUTE,
         shielding ? carrier.physicality * D::SHIELD_PHYSICALITY_PENALTY : 0.0F);
   }
   return MatchRules::tackleResist(carrier.dribbling, carrier.physicality,
@@ -1167,11 +1178,11 @@ float MatchEngine::tackleResistAardvark(const MatchPlayer& carrier,
 float MatchEngine::tackleTechniqueAardvark(const MatchPlayer& tackler,
                                            ScoreBreakdown* terms) const
 {
+  using enum TermSource;
   const float technique = MatchRules::tackleTechnique(tackler.defending);
   if (terms != nullptr)
   {
-    terms->add("tackling technique (Defending)", TermSource::ATTRIBUTE,
-               technique);
+    terms->add("tackling technique (Defending)", ATTRIBUTE, technique);
   }
   return technique;
 }
@@ -1208,11 +1219,11 @@ void MatchEngine::takeDirectFreeKickAardvark(MatchPlayer& taker)
 {
   // The wall blocks a share of attempts; the rest are struck over it with
   // a little less precision, and the keeper's view is partly screened.
-  const float wallChance =
-      std::clamp(MatchTuning::SetPiece::WALL_BLOCK_BASE -
-                     (taker.shooting * MatchTuning::SetPiece::WALL_BLOCK_SKILL),
-                 0.05F, 0.6F);
-  if (randomFloat(0.0F, 1.0F) < wallChance)
+  if (const float wallChance = std::clamp(
+          MatchTuning::SetPiece::WALL_BLOCK_BASE -
+              (taker.shooting * MatchTuning::SetPiece::WALL_BLOCK_SKILL),
+          0.05F, 0.6F);
+      randomFloat(0.0F, 1.0F) < wallChance)
   {
     takeShot(taker);
     const float outward = taker.isHomeTeam ? -1.0F : 1.0F;
@@ -1247,7 +1258,7 @@ void MatchEngine::takeDirectFreeKickAardvark(MatchPlayer& taker)
     return;
   }
   takeShot(taker, MatchTuning::SetPiece::DIRECT_FREE_KICK_XG, false, true);
-  if (MatchPlayer* keeper = findGoalkeeper(!taker.isHomeTeam))
+  if (const MatchPlayer* keeper = findGoalkeeper(!taker.isHomeTeam))
   {
     keepers[keeper->isHomeTeam ? 0 : 1].reactionRemaining +=
         MatchTuning::SetPiece::WALL_SCREEN_SECONDS;
@@ -1312,32 +1323,33 @@ float MatchEngine::clearanceDistanceAardvark(const MatchPlayer& /*defender*/,
 MatchEngine::BallRelease MatchEngine::releaseFromAardvark(
     const MatchPlayer& kicker, ReleaseKind kind) const
 {
+  using enum ReleaseKind;
   BallRelease from;
   switch (kind)
   {
-    case ReleaseKind::PASS:
+    case PASS:
       // From where the ball is, off the ground.
       from.position = ball.position;
       break;
-    case ReleaseKind::SHOT:
+    case SHOT:
       // From where the ball is, at the shot's release height.
       from.position = ball.position;
       from.heightMetres = MatchTuning::Shooting::RELEASE_HEIGHT_METRES;
       from.z = from.heightMetres;
       break;
-    case ReleaseKind::HEADED_SHOT:
+    case HEADED_SHOT:
       // From where the ball is, at its height.
       from.position = ball.position;
       from.heightMetres = ball.z;
       from.z = from.heightMetres;
       break;
-    case ReleaseKind::CLEARANCE:
+    case CLEARANCE:
       // A loose ball where it lies, else where he meets it; off the ground.
       from.position =
           hasTouchClaim() ? ball.position : strikePointAardvark(kicker);
       break;
-    case ReleaseKind::CLEAR_BEHIND:
-    case ReleaseKind::HEADER:
+    case CLEAR_BEHIND:
+    case HEADER:
       // Where he meets it, at its height.
       from.position = strikePointAardvark(kicker);
       from.z = ball.z;

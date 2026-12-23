@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <nlohmann/json.hpp>
 #include <string>
 
@@ -28,7 +29,7 @@ inline const nlohmann::json* field(const nlohmann::json& entity,
     return nullptr;
   }
   const auto found = entity.find(key);
-  return found == entity.end() ? nullptr : &*found;
+  return found == entity.end() ? nullptr : std::to_address(found);
 }
 
 inline std::string text(const nlohmann::json& entity, const char* key,

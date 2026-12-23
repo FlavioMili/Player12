@@ -60,7 +60,7 @@ bool drawTextFitted(ImDrawList* drawList, ImVec2 position, ImU32 color,
   const auto isContinuation = [](char character)
   {
     const auto byte = static_cast<std::byte>(character);
-    return (std::to_integer<unsigned char>(byte) & 0xC0U) == 0x80U;
+    return (byte & std::byte{0xC0}) == std::byte{0x80};
   };
   size_t low = 0;
   size_t high = text.size();
@@ -756,20 +756,137 @@ MoneyPreview moneyPreview(std::string_view text,
           false};
 }
 
+namespace
+{
+/** State of the money field being edited, and of the last refused entry. */
+struct MoneyEdit
+{
+  // Only the field being edited needs a text buffer of its own.
+  ImGuiID editing = 0;
+  int64_t pending = 0;
+  bool pendingValid = false;
+  bool edited = false;
+  MoneyPreview preview;
+  // A refused entry keeps its message under the field until it is edited
+  // again, so the player sees why the amount did not change.
+  ImGuiID rejected = 0;
+  std::string rejectedText;
+  int rejectedFrame = 0;
+};
+
+int64_t clampMoney(const MoneyInputOptions& options, int64_t candidate)
+{
+  return std::clamp(candidate, options.minimum, options.maximum);
+}
+
+bool moneyStepButton(const char* label, bool up, double stepFraction,
+                     float stepWidth, const char* help, int64_t& value,
+                     const MoneyInputOptions& options)
+{
+  bool changed = false;
+  if (ImGui::Button(label, ImVec2(stepWidth, 0.0f)))
+  {
+    value = clampMoney(options, stepMoney(value, up, stepFraction));
+    changed = true;
+  }
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", help);
+  return changed;
+}
+
+// Follows the text field drawn last; true when the value was committed.
+bool trackMoneyEdit(MoneyEdit& state, const char* text, int64_t& value,
+                    const MoneyInputOptions& options)
+{
+  bool changed = false;
+  const ImGuiID fieldId = ImGui::GetItemID();
+  const int frame = ImGui::GetFrameCount();
+  // A message left by a dialog that has since closed is dropped.
+  if (state.rejected == fieldId && state.rejectedFrame < frame - 1)
+    state.rejected = 0;
+  if (ImGui::IsItemActivated())
+  {
+    state.editing = fieldId;
+    state.pendingValid = false;
+    state.edited = false;
+    if (state.rejected == fieldId) state.rejected = 0;
+  }
+  if (ImGui::IsItemEdited() && state.editing == fieldId)
+  {
+    state.pendingValid = parseMoney(text, state.pending);
+    state.preview = moneyPreview(text, options);
+    state.edited = true;
+  }
+  if (ImGui::IsItemDeactivated() && state.editing == fieldId)
+  {
+    if (state.pendingValid && clampMoney(options, state.pending) != value)
+    {
+      value = clampMoney(options, state.pending);
+      changed = true;
+    }
+    else if (!state.pendingValid && state.edited)
+    {
+      state.rejected = fieldId;
+      state.rejectedText = state.preview.text;
+    }
+    state.editing = 0;
+    state.pendingValid = false;
+    state.edited = false;
+  }
+  if (state.rejected == fieldId) state.rejectedFrame = frame;
+  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) &&
+      !ImGui::IsItemActive())
+    ImGui::SetTooltip("%s", LOC("WIDGET_MONEY_INPUT_HELP"));
+  return changed;
+}
+
+// Live reading of the typed text (or why it was refused) under the field.
+void moneyFeedback(const MoneyEdit& state, ImGuiID fieldId, float wrapX)
+{
+  if (const bool typing = state.editing == fieldId && state.edited;
+      typing || state.rejected == fieldId)
+  {
+    const Theme::Palette& palette = Theme::palette();
+    const bool error = !typing || state.preview.error;
+    Theme::ScopedText caption(Theme::Text::SMALL);
+    ImGui::PushTextWrapPos(wrapX);
+    ImGui::TextColored(
+        error ? palette.negative : palette.muted, "%s",
+        typing ? state.preview.text.c_str() : state.rejectedText.c_str());
+    ImGui::PopTextWrapPos();
+  }
+}
+
+bool moneyChips(int64_t& value, const MoneyInputOptions& options)
+{
+  bool changed = false;
+  for (size_t index = 0; index < options.chips.size(); ++index)
+  {
+    const MoneyChip& chip = options.chips[index];
+    if (index > 0) sameLineIfFits(buttonWidth(chip.label, ButtonSize::COMPACT));
+    ImGui::PushID(static_cast<int>(index));
+    // A chip already matching the value has nothing to do: shown disabled.
+    const bool active = clampMoney(options, chip.value) == value;
+    ImGui::BeginDisabled(active);
+    if (secondaryButton(chip.label, ImVec2(0.0f, 0.0f), ButtonSize::COMPACT))
+    {
+      value = clampMoney(options, chip.value);
+      changed = true;
+    }
+    ImGui::EndDisabled();
+    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort |
+                             ImGuiHoveredFlags_AllowWhenDisabled))
+      ImGui::SetTooltip("%s", Format::moneyFull(chip.value).c_str());
+    ImGui::PopID();
+  }
+  return changed;
+}
+}  // namespace
+
 bool moneyInput(const char* id, int64_t& value,
                 const MoneyInputOptions& options)
 {
-  // Only the field being edited needs a text buffer of its own.
-  static ImGuiID editing = 0;
-  static int64_t pending = 0;
-  static bool pendingValid = false;
-  static bool edited = false;
-  static MoneyPreview preview;
-  // A refused entry keeps its message under the field until it is edited
-  // again, so the player sees why the amount did not change.
-  static ImGuiID rejected = 0;
-  static std::string rejectedText;
-  static int rejectedFrame = 0;
+  static MoneyEdit state;
 
   ImGui::PushID(id);
   bool changed = false;
@@ -784,8 +901,6 @@ bool moneyInput(const char* id, int64_t& value,
   const float gap = ImGui::GetStyle().ItemInnerSpacing.x;
   const float width =
       (options.width > 0.0f ? options.width : ImGui::GetContentRegionAvail().x);
-  const auto clampValue = [&options](int64_t candidate)
-  { return std::clamp(candidate, options.minimum, options.maximum); };
   const ImGuiIO& io = ImGui::GetIO();
   double stepFraction = 0.05;
   if (io.KeyCtrl) stepFraction = 0.01;
@@ -793,13 +908,9 @@ bool moneyInput(const char* id, int64_t& value,
   const char* stepHelp = LOC("WIDGET_MONEY_STEP_HELP");
   const float rowStartX = ImGui::GetCursorPosX();
 
-  if (ImGui::Button("-", ImVec2(stepWidth, 0.0f)))
-  {
-    value = clampValue(stepMoney(value, false, stepFraction));
+  if (moneyStepButton("-", false, stepFraction, stepWidth, stepHelp, value,
+                      options))
     changed = true;
-  }
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-    ImGui::SetTooltip("%s", stepHelp);
   ImGui::SameLine(0.0f, gap);
 
   std::array<char, 48> buffer{};
@@ -814,85 +925,16 @@ bool moneyInput(const char* id, int64_t& value,
   ImGui::InputText("##money", buffer.data(), buffer.size(),
                    ImGuiInputTextFlags_AutoSelectAll);
   const ImGuiID fieldId = ImGui::GetItemID();
-  const int frame = ImGui::GetFrameCount();
-  // A message left by a dialog that has since closed is dropped.
-  if (rejected == fieldId && rejectedFrame < frame - 1) rejected = 0;
-  if (ImGui::IsItemActivated())
-  {
-    editing = fieldId;
-    pendingValid = false;
-    edited = false;
-    if (rejected == fieldId) rejected = 0;
-  }
-  if (ImGui::IsItemEdited() && editing == fieldId)
-  {
-    pendingValid = parseMoney(buffer.data(), pending);
-    preview = moneyPreview(buffer.data(), options);
-    edited = true;
-  }
-  if (ImGui::IsItemDeactivated() && editing == fieldId)
-  {
-    if (pendingValid && clampValue(pending) != value)
-    {
-      value = clampValue(pending);
-      changed = true;
-    }
-    else if (!pendingValid && edited)
-    {
-      rejected = fieldId;
-      rejectedText = preview.text;
-    }
-    editing = 0;
-    pendingValid = false;
-    edited = false;
-  }
-  if (rejected == fieldId) rejectedFrame = frame;
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) &&
-      !ImGui::IsItemActive())
-    ImGui::SetTooltip("%s", LOC("WIDGET_MONEY_INPUT_HELP"));
+  if (trackMoneyEdit(state, buffer.data(), value, options)) changed = true;
   ImGui::SameLine(0.0f, gap);
-  if (ImGui::Button("+", ImVec2(stepWidth, 0.0f)))
-  {
-    value = clampValue(stepMoney(value, true, stepFraction));
+  if (moneyStepButton("+", true, stepFraction, stepWidth, stepHelp, value,
+                      options))
     changed = true;
-  }
-  if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
-    ImGui::SetTooltip("%s", stepHelp);
   ImGui::PopStyleVar();
-  if (changed && rejected == fieldId) rejected = 0;
+  if (changed && state.rejected == fieldId) state.rejected = 0;
 
-  // Live reading of the typed text (or why it was refused) under the field.
-  if (const bool typing = editing == fieldId && edited;
-      typing || rejected == fieldId)
-  {
-    const Theme::Palette& palette = Theme::palette();
-    const bool error = !typing || preview.error;
-    Theme::ScopedText caption(Theme::Text::SMALL);
-    ImGui::PushTextWrapPos(rowStartX + width);
-    ImGui::TextColored(error ? palette.negative : palette.muted, "%s",
-                       typing ? preview.text.c_str() : rejectedText.c_str());
-    ImGui::PopTextWrapPos();
-  }
-
-  for (size_t index = 0; index < options.chips.size(); ++index)
-  {
-    const MoneyChip& chip = options.chips[index];
-    if (index > 0) sameLineIfFits(buttonWidth(chip.label, ButtonSize::COMPACT));
-    ImGui::PushID(static_cast<int>(index));
-    // A chip already matching the value has nothing to do: shown disabled.
-    const bool active = clampValue(chip.value) == value;
-    ImGui::BeginDisabled(active);
-    if (secondaryButton(chip.label, ImVec2(0.0f, 0.0f), ButtonSize::COMPACT))
-    {
-      value = clampValue(chip.value);
-      changed = true;
-    }
-    ImGui::EndDisabled();
-    if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort |
-                             ImGuiHoveredFlags_AllowWhenDisabled))
-      ImGui::SetTooltip("%s", Format::moneyFull(chip.value).c_str());
-    ImGui::PopID();
-  }
+  moneyFeedback(state, fieldId, rowStartX + width);
+  if (moneyChips(value, options)) changed = true;
   ImGui::PopID();
   return changed;
 }
@@ -1035,6 +1077,24 @@ void budgetImpact(const char* label, int64_t current, int64_t after,
   }
 }
 
+namespace
+{
+// The droppable column with the highest priority number, or -1.
+int columnToDrop(std::span<const Column> columns, ColumnMask mask)
+{
+  int victim = -1;
+  for (size_t index = 0; index < columns.size(); ++index)
+  {
+    if ((mask & (ColumnMask{1} << index)) == 0 || columns[index].priority == 0)
+      continue;
+    if (victim < 0 || columns[index].priority >=
+                          columns[static_cast<size_t>(victim)].priority)
+      victim = static_cast<int>(index);
+  }
+  return victim;
+}
+}  // namespace
+
 ColumnMask fitColumns(std::span<const Column> columns, float availableWidth,
                       float stretchMinimum, ColumnMask hidden)
 {
@@ -1062,16 +1122,7 @@ ColumnMask fitColumns(std::span<const Column> columns, float availableWidth,
   // Drop the highest priority number first (last column first on ties).
   while (required(mask) > availableWidth)
   {
-    int victim = -1;
-    for (size_t index = 0; index < columns.size(); ++index)
-    {
-      if ((mask & (ColumnMask{1} << index)) == 0 ||
-          columns[index].priority == 0)
-        continue;
-      if (victim < 0 || columns[index].priority >=
-                            columns[static_cast<size_t>(victim)].priority)
-        victim = static_cast<int>(index);
-    }
+    const int victim = columnToDrop(columns, mask);
     if (victim < 0) break;
     mask &= ~(ColumnMask{1} << static_cast<unsigned>(victim));
   }
@@ -1093,6 +1144,59 @@ ColumnMask hiddenColumns(std::string_view table,
   return mask;
 }
 
+namespace
+{
+// One checkbox of the column picker; true when the choice changed.
+bool columnOption(const Column& column, size_t index, ColumnMask fitted,
+                  ColumnMask& hidden)
+{
+  const Theme::Palette& palette = Theme::palette();
+  const ColumnMask bit = ColumnMask{1} << index;
+  const bool locked = column.priority == 0;
+  bool shown = locked || (hidden & bit) == 0;
+  bool changed = false;
+  ImGui::PushID(static_cast<int>(index));
+  ImGui::BeginDisabled(locked);
+  if (ImGui::Checkbox(LOC(column.label), &shown))
+  {
+    hidden = shown ? hidden & ~bit : hidden | bit;
+    changed = true;
+  }
+  ImGui::EndDisabled();
+  if (locked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled |
+                                     ImGuiHoveredFlags_DelayNormal))
+    ImGui::SetTooltip("%s", LOC("TABLE_COLUMN_LOCKED"));
+  if (!locked && shown && (fitted & bit) == 0)
+  {
+    ImGui::SameLine();
+    ImGui::TextColored(palette.faint, "%s", LOC("TABLE_COLUMN_NO_ROOM"));
+  }
+  ImGui::PopID();
+  return changed;
+}
+
+void saveHiddenColumns(std::string_view table, std::span<const Column> columns,
+                       ColumnMask hidden)
+{
+  SettingsManager* settings = SettingsManager::instance();
+  auto& views = settings->get().hidden_columns;
+  std::vector<std::string> keys;
+  for (size_t index = 0; index < columns.size(); ++index)
+    if ((hidden & (ColumnMask{1} << index)) != 0)
+      keys.emplace_back(columns[index].label);
+  if (keys.empty())
+  {
+    if (const auto view = views.find(table); view != views.end())
+      views.erase(view);
+  }
+  else
+  {
+    views.insert_or_assign(std::string(table), std::move(keys));
+  }
+  settings->save();
+}
+}  // namespace
+
 bool columnPicker(std::string_view table, std::span<const Column> columns,
                   ColumnMask fitted)
 {
@@ -1109,29 +1213,7 @@ bool columnPicker(std::string_view table, std::span<const Column> columns,
     ColumnMask hidden = hiddenColumns(table, columns);
     ImGui::TextColored(palette.muted, "%s", LOC("TABLE_COLUMNS_TITLE"));
     for (size_t index = 0; index < columns.size(); ++index)
-    {
-      const Column& column = columns[index];
-      const ColumnMask bit = ColumnMask{1} << index;
-      const bool locked = column.priority == 0;
-      bool shown = locked || (hidden & bit) == 0;
-      ImGui::PushID(static_cast<int>(index));
-      ImGui::BeginDisabled(locked);
-      if (ImGui::Checkbox(LOC(column.label), &shown))
-      {
-        hidden = shown ? hidden & ~bit : hidden | bit;
-        changed = true;
-      }
-      ImGui::EndDisabled();
-      if (locked && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled |
-                                         ImGuiHoveredFlags_DelayNormal))
-        ImGui::SetTooltip("%s", LOC("TABLE_COLUMN_LOCKED"));
-      if (!locked && shown && (fitted & bit) == 0)
-      {
-        ImGui::SameLine();
-        ImGui::TextColored(palette.faint, "%s", LOC("TABLE_COLUMN_NO_ROOM"));
-      }
-      ImGui::PopID();
-    }
+      if (columnOption(columns[index], index, fitted, hidden)) changed = true;
     ImGui::Spacing();
     ImGui::BeginDisabled(hidden == 0);
     if (secondaryButton(LOC("TABLE_COLUMNS_RESET"), ImVec2(0.0f, 0.0f),
@@ -1141,25 +1223,7 @@ bool columnPicker(std::string_view table, std::span<const Column> columns,
       changed = true;
     }
     ImGui::EndDisabled();
-    if (changed)
-    {
-      SettingsManager* settings = SettingsManager::instance();
-      auto& views = settings->get().hidden_columns;
-      std::vector<std::string> keys;
-      for (size_t index = 0; index < columns.size(); ++index)
-        if ((hidden & (ColumnMask{1} << index)) != 0)
-          keys.emplace_back(columns[index].label);
-      if (keys.empty())
-      {
-        if (const auto view = views.find(table); view != views.end())
-          views.erase(view);
-      }
-      else
-      {
-        views.insert_or_assign(std::string(table), std::move(keys));
-      }
-      settings->save();
-    }
+    if (changed) saveHiddenColumns(table, columns, hidden);
     ImGui::EndPopup();
   }
   ImGui::PopID();

@@ -18,6 +18,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "database/world/world_geography.h"
 #include "database/world/world_io.h"
@@ -33,6 +34,13 @@ namespace World
 {
 namespace
 {
+/** The built-in world asset cannot be loaded. */
+class DefaultWorldError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 constexpr std::array<std::string_view, 4> REGIONS = {
     "Europe", "EasternEurope", "NorthAmerica", "SouthAmerica"};
 /** Reputation lost per division below the top. [P] */
@@ -143,11 +151,12 @@ LeagueProfile synthesise(const Document& world, const Geography& geo,
   LeagueProfile profile = DEFAULT_LEAGUE_PROFILE;
   profile.league_id = static_cast<LeagueID>(entityId(league));
   int tier = 0;
-  for (std::int64_t parent = integerField(league, "parent_league");
-       parent != 0 && tier < 16; ++tier)
+  std::int64_t parent = integerField(league, "parent_league");
+  while (parent != 0 && tier < 16)
   {
     const json* next = world.find(Kind::League, parent);
     parent = next ? integerField(*next, "parent_league") : 0;
+    ++tier;
   }
   float football = DEFAULT_LEVEL;
   float economy = DEFAULT_LEVEL;
@@ -199,7 +208,10 @@ std::vector<CustomNationality> peoplesOf(const Document& world)
     {
       continue;
     }
-    peoples.push_back({name, regionIdOf(geo, *country), entityId(*country)});
+    CustomNationality& added = peoples.emplace_back();
+    added.name = name;
+    added.region = regionIdOf(geo, *country);
+    added.country_id = entityId(*country);
   }
   return peoples;
 }
@@ -212,7 +224,7 @@ std::shared_ptr<const Document> defaultWorld()
         readFile(pathFromUtf8(AssetPaths::defaultWorld()));
     if (!loaded.ok())
     {
-      throw std::runtime_error(
+      throw DefaultWorldError(
           "Built-in world " + AssetPaths::defaultWorld() + " is invalid: " +
           (loaded.issues.empty() ? std::string("unknown error")
                                  : describe(loaded.issues.front())));
@@ -350,8 +362,8 @@ json profileToJson(const LeagueProfile& profile)
       {"domestic_nationality",
        nationality.empty() ? std::string("English") : nationality},
       {"domestic_share", number(profile.domestic_share)},
-      {"region",
-       std::string(REGIONS.at(static_cast<std::size_t>(profile.region)))},
+      {"region", std::string(REGIONS.at(static_cast<std::size_t>(
+                     std::to_underlying(profile.region))))},
       {"stadium_fill", number(profile.stadium_fill)},
       {"shape",
        {{"level_sd", number(profile.shape.level_sd)},

@@ -101,6 +101,79 @@ void drawPitch(ImDrawList* drawList, ImVec2 pitchMin, ImVec2 pitchMax)
         2.5f * Theme::scale(), line);
   }
 }
+
+/** A squad list name: a click toggles the selection, a double click opens. */
+void selectableName(const Player& player, PlayerID& selectedId, GUIView* view)
+{
+  const bool selected = selectedId == player.getId();
+  if (!ImGui::Selectable(player.getName().c_str(), selected,
+                         ImGuiSelectableFlags_SpanAllColumns |
+                             ImGuiSelectableFlags_AllowDoubleClick))
+    return;
+  selectedId = selected ? PlayerID{} : player.getId();
+  if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    Navigation::openPlayer(view, player.getId());
+}
+
+void renderSwapButton(Lineup& lineup, const Player* pitchPlayer,
+                      const Player* benchPlayer, const Player* outsider,
+                      PlayerID& pitchId, PlayerID& benchId,
+                      PlayerID& outsiderId)
+{
+  // A player from outside the matchday squad replaces a starter or a
+  // substitute, who drops out of the squad.
+  const bool canSwap =
+      outsider ? (pitchPlayer || benchPlayer) : (pitchPlayer && benchPlayer);
+  ImGui::BeginDisabled(!canSwap);
+  if (UI::primaryButton(LOC("LINEUP_SWAP_SELECTED"), ImVec2(-FLT_MIN, 0.0f)))
+  {
+    bool swapped = false;
+    if (outsider)
+    {
+      const PlayerID replacedPlayer = pitchPlayer ? pitchId : benchId;
+      swapped = lineup.bringIn(outsider, replacedPlayer);
+    }
+    else
+    {
+      swapped = lineup.swapPlayers(benchId, pitchId);
+    }
+    if (swapped)
+    {
+      pitchId = PlayerID{};
+      benchId = PlayerID{};
+      outsiderId = PlayerID{};
+    }
+  }
+  ImGui::EndDisabled();
+}
+
+/** Adds the outsider to a bench with room, or takes a substitute off it. */
+void renderBenchChangeButton(Lineup& lineup, const Player* pitchPlayer,
+                             const Player* benchPlayer, const Player* outsider,
+                             PlayerID& benchId, PlayerID& outsiderId)
+{
+  if (const bool benchRoom =
+          lineup.getReserves().size() < Lineup::MAX_SUBSTITUTES;
+      outsider && benchRoom)
+  {
+    if (UI::secondaryButton(LOC("LINEUP_ADD_TO_BENCH"), ImVec2(-FLT_MIN, 0.0f)))
+    {
+      std::vector<const Player*> bench = lineup.getReserves();
+      bench.insert(bench.end(), outsider);
+      lineup.setReserves(bench);
+      outsiderId = PlayerID{};
+    }
+  }
+  else if (benchPlayer && !pitchPlayer && !outsider &&
+           UI::secondaryButton(LOC("LINEUP_REMOVE_FROM_BENCH"),
+                               ImVec2(-FLT_MIN, 0.0f)))
+  {
+    std::vector<const Player*> bench = lineup.getReserves();
+    std::erase(bench, benchPlayer);
+    lineup.setReserves(bench);
+    benchId = PlayerID{};
+  }
+}
 }  // namespace
 
 LineupScene::LineupScene(GUIView* parent) : ManagementScene(parent) {}
@@ -112,13 +185,14 @@ LineupScene::LineupScene(GUIView* parent, PlayerID focusPlayer)
 
 const char* LineupScene::unavailabilityKey(Unavailability reason)
 {
+  using enum Unavailability;
   switch (reason)
   {
-    case Unavailability::INJURED:
+    case INJURED:
       return "ROSTER_BADGE_INJURED";
-    case Unavailability::SUSPENDED:
+    case SUSPENDED:
       return "ROSTER_BADGE_SUSPENDED";
-    case Unavailability::UNREGISTERED:
+    case UNREGISTERED:
       return "ROSTER_BADGE_UNREGISTERED";
   }
   return "ROSTER_BADGE_SUSPENDED";
@@ -487,15 +561,7 @@ void LineupScene::renderBench(float height)
                          RoleUtils::shortName(player->getRole()));
       ImGui::TableNextColumn();
       ImGui::PushID(static_cast<int>(player->getId()));
-      if (const bool selected = selected_bench_player_id == player->getId();
-          ImGui::Selectable(player->getName().c_str(), selected,
-                            ImGuiSelectableFlags_SpanAllColumns |
-                                ImGuiSelectableFlags_AllowDoubleClick))
-      {
-        selected_bench_player_id = selected ? PlayerID{} : player->getId();
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-          Navigation::openPlayer(guiView, player->getId());
-      }
+      selectableName(*player, selected_bench_player_id, guiView);
       renderPlayerTooltip(*player, statsConfig);
       if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None))
       {
@@ -522,54 +588,11 @@ void LineupScene::renderBench(float height)
   const Player* pitchPlayer = selectedPitchPlayer();
   const Player* benchPlayer = selectedBenchPlayer();
   const Player* outsider = selectedOutsider();
-  // A player from outside the matchday squad replaces a starter or a
-  // substitute, who drops out of the squad.
-  const bool canSwap =
-      outsider ? (pitchPlayer || benchPlayer) : (pitchPlayer && benchPlayer);
-  ImGui::BeginDisabled(!canSwap);
-  if (UI::primaryButton(LOC("LINEUP_SWAP_SELECTED"), ImVec2(-FLT_MIN, 0.0f)))
-  {
-    bool swapped = false;
-    if (outsider)
-    {
-      const PlayerID replacedPlayer =
-          pitchPlayer ? selected_pitch_player_id : selected_bench_player_id;
-      swapped = current_lineup->bringIn(outsider, replacedPlayer);
-    }
-    else
-    {
-      swapped = current_lineup->swapPlayers(selected_bench_player_id,
-                                            selected_pitch_player_id);
-    }
-    if (swapped)
-    {
-      selected_pitch_player_id = PlayerID{};
-      selected_bench_player_id = PlayerID{};
-      selected_outsider_id = PlayerID{};
-    }
-  }
-  ImGui::EndDisabled();
-  if (const bool benchRoom =
-          current_lineup->getReserves().size() < Lineup::MAX_SUBSTITUTES;
-      outsider && benchRoom)
-  {
-    if (UI::secondaryButton(LOC("LINEUP_ADD_TO_BENCH"), ImVec2(-FLT_MIN, 0.0f)))
-    {
-      std::vector<const Player*> bench = current_lineup->getReserves();
-      bench.insert(bench.end(), outsider);
-      current_lineup->setReserves(bench);
-      selected_outsider_id = PlayerID{};
-    }
-  }
-  else if (benchPlayer && !pitchPlayer && !outsider &&
-           UI::secondaryButton(LOC("LINEUP_REMOVE_FROM_BENCH"),
-                               ImVec2(-FLT_MIN, 0.0f)))
-  {
-    std::vector<const Player*> bench = current_lineup->getReserves();
-    std::erase(bench, benchPlayer);
-    current_lineup->setReserves(bench);
-    selected_bench_player_id = PlayerID{};
-  }
+  renderSwapButton(*current_lineup, pitchPlayer, benchPlayer, outsider,
+                   selected_pitch_player_id, selected_bench_player_id,
+                   selected_outsider_id);
+  renderBenchChangeButton(*current_lineup, pitchPlayer, benchPlayer, outsider,
+                          selected_bench_player_id, selected_outsider_id);
   UI::sectionLabel(LOC("LINEUP_COMPARISON"));
   PlayerUI::detailPanel("LineupComparison", benchPlayer, statsConfig,
                         guiView->getController().getWorldSeed(), pitchPlayer);
@@ -629,15 +652,7 @@ void LineupScene::renderOutsiders(float height)
                          RoleUtils::shortName(player->getRole()));
       ImGui::TableNextColumn();
       ImGui::PushID(static_cast<int>(player->getId()));
-      if (const bool selected = selected_outsider_id == player->getId();
-          ImGui::Selectable(player->getName().c_str(), selected,
-                            ImGuiSelectableFlags_SpanAllColumns |
-                                ImGuiSelectableFlags_AllowDoubleClick))
-      {
-        selected_outsider_id = selected ? PlayerID{} : player->getId();
-        if (ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-          Navigation::openPlayer(guiView, player->getId());
-      }
+      selectableName(*player, selected_outsider_id, guiView);
       ImGui::PopID();
       ImGui::TableNextColumn();
       if (const auto blocked = unavailable.find(player->getId());

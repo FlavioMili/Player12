@@ -12,9 +12,11 @@
 #include <bitset>
 #include <chrono>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 #include <limits>
 #include <nlohmann/json.hpp>
+#include <stdexcept>
 #include <string>
 #include <utility>
 
@@ -43,6 +45,12 @@
 
 namespace
 {
+class StatsConfigError : public std::runtime_error
+{
+ public:
+  using std::runtime_error::runtime_error;
+};
+
 std::uint64_t defaultWorldSeed()
 {
   if (const char* configured = std::getenv("FM_WORLD_SEED"))
@@ -51,7 +59,7 @@ std::uint64_t defaultWorldSeed()
     {
       return std::stoull(configured);
     }
-    catch (const std::exception&)
+    catch (const std::logic_error&)
     {
       Logger::warn("Ignoring invalid FM_WORLD_SEED");
     }
@@ -136,8 +144,8 @@ bool GameData::loadFromDB(std::shared_ptr<DatabaseConnection> database_ptr,
 
   bool is_first_run = gameStateRepo.isFirstRun();
 
-  Logger::debug("GameData::loadFromDB called. is_first_run: " +
-                std::to_string(is_first_run));
+  Logger::debug(std::format("GameData::loadFromDB called. is_first_run: {}",
+                            static_cast<int>(is_first_run)));
 
   if (is_first_run)
   {
@@ -908,7 +916,7 @@ void GameData::loadStatsConfig()
   std::ifstream f(AssetPaths::statsConfig());
   if (!f.is_open())
   {
-    throw std::runtime_error("FATAL: Could not open stats config file");
+    throw StatsConfigError("FATAL: Could not open stats config file");
   }
   nlohmann::json stats_config_json = nlohmann::json::parse(f);
   stats_config = stats_config_json.get<StatsConfig>();

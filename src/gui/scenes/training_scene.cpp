@@ -35,20 +35,18 @@ constexpr float WEEK_CELL_HEIGHT = 64.0f;
 constexpr float TREND_UP = 0.03f;
 constexpr int VETERAN_AGE = 31;
 
-enum Column : int
-{
-  NAME = 0,
-  POSITION,
-  AGE,
-  CONDITION,
-  WORKLOAD,
-  RISK,
-  TREND,
-  PROGRESS,
-  FOCUS,
-  TEACHING,
-  COLUMN_COUNT
-};
+// Column indices of the individual table.
+constexpr int NAME = 0;
+constexpr int POSITION = 1;
+constexpr int AGE = 2;
+constexpr int CONDITION = 3;
+constexpr int WORKLOAD = 4;
+constexpr int RISK = 5;
+constexpr int TREND = 6;
+constexpr int PROGRESS = 7;
+constexpr int FOCUS = 8;
+constexpr int TEACHING = 9;
+constexpr int COLUMN_COUNT = 10;
 
 float dpi() { return Theme::scale(); }
 
@@ -162,6 +160,118 @@ bool enumCombo(const char* id, Enum& value, std::size_t count, KeyFunction key,
   }
   return changed;
 }
+
+/** Takes over a new sort order of the table; true when there is one. */
+bool takeSortChange(int& sortColumn, bool& sortAscending)
+{
+  ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
+  if (!specs || !specs->SpecsDirty || specs->SpecsCount <= 0) return false;
+  sortColumn = static_cast<int>(specs->Specs[0].ColumnUserID);
+  sortAscending = specs->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
+  specs->SpecsDirty = false;
+  return true;
+}
+
+void alignToFrame()
+{
+  ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
+                       ImGui::GetStyle().FramePadding.y);
+}
+
+void renderConditionCell(const auto& row, const Theme::Palette& palette)
+{
+  alignToFrame();
+  if (row.injured)
+  {
+    UI::badge(LOC("TRAINING_INJURED"), palette.negative);
+    return;
+  }
+  ImVec4 conditionColor = palette.negative;
+  if (row.condition >= 85.0f)
+    conditionColor = palette.positive;
+  else if (row.condition >= 70.0f)
+    conditionColor = palette.warning;
+  UI::meter("", row.condition / 100.0f, 0.0f, conditionColor,
+            row.condition_text.c_str());
+}
+
+void renderProgressCell(const auto& row, const Theme::Palette& palette)
+{
+  alignToFrame();
+  // One point is only today: nothing to compare with yet.
+  if (row.history.size() < 2)
+  {
+    ImGui::TextColored(palette.faint, "–");
+    return;
+  }
+  UI::sparkline(
+      "##progress", row.history,
+      ImVec2(ImGui::GetContentRegionAvail().x, ImGui::GetTextLineHeight()),
+      row.history.back() >= row.history.front() ? palette.positive
+                                                : palette.negative);
+  if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", row.history_text.c_str());
+}
+
+/** The read-only cells of a player row, after the name. */
+void renderStatusCells(const auto& row, UI::ColumnMask mask,
+                       const Theme::Palette& palette)
+{
+  if (UI::cell(mask, POSITION))
+  {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(palette.muted, "%s", row.role.c_str());
+  }
+  if (UI::cell(mask, AGE))
+  {
+    ImGui::AlignTextToFramePadding();
+    ImGui::Text("%d", row.age);
+  }
+  if (UI::cell(mask, CONDITION)) renderConditionCell(row, palette);
+  if (UI::cell(mask, WORKLOAD))
+  {
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(row.ratio > 1.3f ? palette.warning : palette.text, "%s",
+                       row.ratio_text.c_str());
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("%s", LOC("TRAINING_WORKLOAD_HELP"));
+  }
+  if (UI::cell(mask, RISK))
+  {
+    alignToFrame();
+    UI::badge(LOC(TrainingModel::riskKey(row.risk)), riskColor(row.risk));
+  }
+  if (UI::cell(mask, TREND))
+  {
+    alignToFrame();
+    trendArrow(row.trend, row.veteran);
+  }
+  if (UI::cell(mask, PROGRESS)) renderProgressCell(row, palette);
+}
+
+/** Teaching a position or a trait: a dialog, with the progress of a running
+ * programme on its button. */
+void renderTeachingCell(const auto& row, const auto& openDialog)
+{
+  ImGui::TableNextColumn();
+  if (ImGui::Button(
+          row.teaching.empty() ? LOC("SKILL_BUTTON") : row.teaching.c_str(),
+          ImVec2(-FLT_MIN, 0.0f)))
+    openDialog(row.id);
+  if (ImGui::IsItemHovered())
+    ImGui::SetTooltip("%s", row.teaching.empty() ? LOC("SKILL_BUTTON_HELP")
+                                                 : row.teaching_help.c_str());
+}
+/** Progress of a running teaching programme, if any. */
+template <class Row>
+void fillTeaching(Row& row, const Player& player)
+{
+  const SkillTraining& training = player.getSkillset().training;
+  if (!training.active()) return;
+  row.teaching = std::format("{:.0f}%", training.progress * 100.0f);
+  row.teaching_help =
+      std::format("{}: {}", LOC(HabitModel::kindKey(training.kind)),
+                  HabitModel::targetName(training.kind, training.target));
+}
 }  // namespace
 
 TrainingScene::TrainingScene(GUIView* parent) : ManagementScene(parent) {}
@@ -219,14 +329,7 @@ void TrainingScene::refresh()
       ++fit;
       if (row.risk == WorkloadRisk::High) ++at_risk;
     }
-    if (const SkillTraining& training = player.getSkillset().training;
-        training.active())
-    {
-      row.teaching = std::format("{:.0f}%", training.progress * 100.0f);
-      row.teaching_help =
-          std::format("{}: {}", LOC(HabitModel::kindKey(training.kind)),
-                      HabitModel::targetName(training.kind, training.target));
-    }
+    fillTeaching(row, player);
     rows.push_back(std::move(row));
   }
   average_condition =
@@ -593,6 +696,25 @@ void TrainingScene::renderPlayers()
   }
   std::array<UI::Column, COLUMN_COUNT> columns = playerColumns();
   for (UI::Column& column : columns) column.label = LOC(column.label);
+  const auto renderRow = [&](PlayerRow& row, UI::ColumnMask mask)
+  {
+    ImGui::PushID(static_cast<int>(row.id));
+    ImGui::TableNextRow();
+    ImGui::TableNextColumn();
+    ImGui::AlignTextToFramePadding();
+    if (UI::link(row.name.c_str(), "##player"))
+      Navigation::openPlayer(guiView, row.id);
+    renderStatusCells(row, mask, palette);
+    ImGui::TableNextColumn();
+    if (enumCombo("##focus", row.focus, TRAINING_FOCUS_COUNT,
+                  TrainingModel::focusKey, -FLT_MIN) &&
+        controller.setPlayerTrainingFocus(row.id, row.focus))
+      showToast(LOC("TRAINING_FOCUS_TOAST"));
+    // Teaching a position or a trait: a dialog, with the progress of a
+    // running programme on its button.
+    renderTeachingCell(row, [this](PlayerID id) { skill_dialog.open(id); });
+    ImGui::PopID();
+  };
   // No inner scrolling: the table grows and the page scrolls (the clipper
   // still skips rows outside the page viewport).
   if (const UI::ColumnMask mask =
@@ -603,15 +725,7 @@ void TrainingScene::renderPlayers()
                                    ImGuiTableFlags_Sortable,
                                UI::TableHeader::SORTABLE))
   {
-    if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs();
-        specs && specs->SpecsDirty && specs->SpecsCount > 0)
-    {
-      sort_column = static_cast<int>(specs->Specs[0].ColumnUserID);
-      sort_ascending =
-          specs->Specs[0].SortDirection == ImGuiSortDirection_Ascending;
-      sortRows();
-      specs->SpecsDirty = false;
-    }
+    if (takeSortChange(sort_column, sort_ascending)) sortRows();
 
     ImGuiListClipper clipper;
     clipper.Begin(static_cast<int>(rows.size()));
@@ -620,98 +734,7 @@ void TrainingScene::renderPlayers()
       for (int index = clipper.DisplayStart; index < clipper.DisplayEnd;
            ++index)
       {
-        PlayerRow& row = rows[static_cast<std::size_t>(index)];
-        ImGui::PushID(static_cast<int>(row.id));
-        ImGui::TableNextRow();
-        ImGui::TableNextColumn();
-        ImGui::AlignTextToFramePadding();
-        if (UI::link(row.name.c_str(), "##player"))
-          Navigation::openPlayer(guiView, row.id);
-        if (UI::cell(mask, POSITION))
-        {
-          ImGui::AlignTextToFramePadding();
-          ImGui::TextColored(palette.muted, "%s", row.role.c_str());
-        }
-        if (UI::cell(mask, AGE))
-        {
-          ImGui::AlignTextToFramePadding();
-          ImGui::Text("%d", row.age);
-        }
-        if (UI::cell(mask, CONDITION))
-        {
-          ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
-                               ImGui::GetStyle().FramePadding.y);
-          if (row.injured)
-            UI::badge(LOC("TRAINING_INJURED"), palette.negative);
-          else
-          {
-            ImVec4 conditionColor = palette.negative;
-            if (row.condition >= 85.0f)
-              conditionColor = palette.positive;
-            else if (row.condition >= 70.0f)
-              conditionColor = palette.warning;
-            UI::meter("", row.condition / 100.0f, 0.0f, conditionColor,
-                      row.condition_text.c_str());
-          }
-        }
-        if (UI::cell(mask, WORKLOAD))
-        {
-          ImGui::AlignTextToFramePadding();
-          ImGui::TextColored(row.ratio > 1.3f ? palette.warning : palette.text,
-                             "%s", row.ratio_text.c_str());
-          if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("%s", LOC("TRAINING_WORKLOAD_HELP"));
-        }
-        if (UI::cell(mask, RISK))
-        {
-          ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
-                               ImGui::GetStyle().FramePadding.y);
-          UI::badge(LOC(TrainingModel::riskKey(row.risk)), riskColor(row.risk));
-        }
-        if (UI::cell(mask, TREND))
-        {
-          ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
-                               ImGui::GetStyle().FramePadding.y);
-          trendArrow(row.trend, row.veteran);
-        }
-        if (UI::cell(mask, PROGRESS))
-        {
-          ImGui::SetCursorPosY(ImGui::GetCursorPosY() +
-                               ImGui::GetStyle().FramePadding.y);
-          // One point is only today: nothing to compare with yet.
-          if (row.history.size() >= 2)
-          {
-            UI::sparkline("##progress", row.history,
-                          ImVec2(ImGui::GetContentRegionAvail().x,
-                                 ImGui::GetTextLineHeight()),
-                          row.history.back() >= row.history.front()
-                              ? palette.positive
-                              : palette.negative);
-            if (ImGui::IsItemHovered())
-              ImGui::SetTooltip("%s", row.history_text.c_str());
-          }
-          else
-          {
-            ImGui::TextColored(palette.faint, "–");
-          }
-        }
-        ImGui::TableNextColumn();
-        if (enumCombo("##focus", row.focus, TRAINING_FOCUS_COUNT,
-                      TrainingModel::focusKey, -FLT_MIN) &&
-            controller.setPlayerTrainingFocus(row.id, row.focus))
-          showToast(LOC("TRAINING_FOCUS_TOAST"));
-        // Teaching a position or a trait: a dialog, with the progress of a
-        // running programme on its button.
-        ImGui::TableNextColumn();
-        if (ImGui::Button(row.teaching.empty() ? LOC("SKILL_BUTTON")
-                                               : row.teaching.c_str(),
-                          ImVec2(-FLT_MIN, 0.0f)))
-          skill_dialog.open(row.id);
-        if (ImGui::IsItemHovered())
-          ImGui::SetTooltip("%s", row.teaching.empty()
-                                      ? LOC("SKILL_BUTTON_HELP")
-                                      : row.teaching_help.c_str());
-        ImGui::PopID();
+        renderRow(rows[static_cast<std::size_t>(index)], mask);
       }
     }
     ImGui::EndTable();

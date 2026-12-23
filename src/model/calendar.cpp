@@ -373,6 +373,40 @@ std::vector<GameDateValue> SeasonCalendar::cupRoundDates(uint16_t season_year,
   return dates;
 }
 
+namespace
+{
+/** Midweeks of an oversized lower division, plus the weeks it can add. */
+std::vector<int> lowerDivisionPool(const std::vector<int>& midweeks,
+                                   size_t needed, int last)
+{
+  // Weeks the top divisions leave free first, then up to two weekends
+  // after the top flight has finished; shared weeks only as a last
+  // resort.
+  constexpr int LATE_WEEKENDS = 2;
+  std::vector<int> pool = midweeks;
+  const std::vector<int> top_flight =
+      spreadPick(midweeks, std::min(needed, midweeks.size()));
+  std::erase_if(pool, [&top_flight](int day)
+                { return std::ranges::contains(top_flight, day); });
+  for (int week = 1; week <= LATE_WEEKENDS; ++week)
+  {
+    if (pool.size() >= needed) break;
+    const int saturday = last + 7 * week;
+    if (!SeasonCalendar::isBlackout(fromDayNumber(saturday)) &&
+        !SeasonCalendar::isBlackout(fromDayNumber(saturday + 1)))
+      pool.push_back(saturday);
+  }
+  if (pool.size() < needed)
+  {
+    const std::vector<int> shared =
+        spreadPick(top_flight, needed - pool.size());
+    pool.insert(pool.end(), shared.begin(), shared.end());
+  }
+  std::ranges::sort(pool);
+  return pool;
+}
+}  // namespace
+
 std::vector<GameDateValue> SeasonCalendar::leagueRoundDates(
     uint16_t season_year, size_t rounds, uint8_t variant)
 {
@@ -403,38 +437,18 @@ std::vector<GameDateValue> SeasonCalendar::leagueRoundDates(
     }
     const size_t needed = rounds - weekends.size();
     picked = weekends;
-    std::vector<int> pool = midweeks;
-    if (variant > 0)
-    {
-      // Weeks the top divisions leave free first, then up to two weekends
-      // after the top flight has finished; shared weeks only as a last
-      // resort.
-      constexpr int LATE_WEEKENDS = 2;
-      const std::vector<int> top_flight =
-          spreadPick(midweeks, std::min(needed, midweeks.size()));
-      std::erase_if(pool, [&top_flight](int day)
-                    { return std::ranges::contains(top_flight, day); });
-      for (int week = 1; week <= LATE_WEEKENDS && pool.size() < needed; ++week)
-      {
-        const int saturday = last + 7 * week;
-        if (!isBlackout(fromDayNumber(saturday)) &&
-            !isBlackout(fromDayNumber(saturday + 1)))
-          pool.push_back(saturday);
-      }
-      if (pool.size() < needed)
-      {
-        const std::vector<int> shared =
-            spreadPick(top_flight, needed - pool.size());
-        pool.insert(pool.end(), shared.begin(), shared.end());
-      }
-      std::ranges::sort(pool);
-    }
+    const std::vector<int> pool =
+        variant > 0 ? lowerDivisionPool(midweeks, needed, last) : midweeks;
     const std::vector<int> extra =
         spreadPick(pool, std::min(needed, pool.size()));
     picked.insert(picked.end(), extra.begin(), extra.end());
     // Oversized leagues spill into June, skipping the cup final weekend.
-    for (int day = last + 14; picked.size() < rounds; day += 7)
-      if (!std::ranges::contains(picked, day)) picked.push_back(day);
+    int spill = last + 14;
+    while (picked.size() < rounds)
+    {
+      if (!std::ranges::contains(picked, spill)) picked.push_back(spill);
+      spill += 7;
+    }
     std::ranges::sort(picked);
   }
 
@@ -450,8 +464,9 @@ std::vector<GameDateValue> SeasonCalendar::friendlyDates(
   std::vector<GameDateValue> dates;
   const int latest = toDayNumber(leagueStart(seasonStartYear(from))) - 7;
   for (int day = firstWeekdayOnOrAfter(toDayNumber(from) + 7, SATURDAY);
-       day <= latest && dates.size() < count; day += 7)
+       day <= latest; day += 7)
   {
+    if (dates.size() >= count) break;
     dates.push_back(fromDayNumber(day));
   }
   return dates;
@@ -541,6 +556,20 @@ std::optional<uint16_t> parseKickoff(std::string_view text)
   return minutesOf(hour, minute);
 }
 
+/** Appends the kick-off times of a slot that can be read. */
+void addKickoffs(const json& item, DaySlot& slot)
+{
+  const auto kickoffs = item.find("kickoffs");
+  if (kickoffs == item.end() || !kickoffs->is_array()) return;
+  for (const json& time : *kickoffs)
+  {
+    if (!time.is_string()) continue;
+    if (const auto minutes = parseKickoff(time.get<std::string>());
+        minutes.has_value())
+      slot.kickoffs.push_back(*minutes);
+  }
+}
+
 std::vector<DaySlot> parseSlots(const json& list,
                                 std::span<const uint8_t> allowed)
 {
@@ -563,15 +592,7 @@ std::vector<DaySlot> parseSlots(const json& list,
     slot.weekday = *weekday;
     slot.weight =
         static_cast<uint16_t>(std::min(matches->get<uint64_t>(), MAX_WEIGHT));
-    if (const auto kickoffs = item.find("kickoffs");
-        kickoffs != item.end() && kickoffs->is_array())
-    {
-      for (const json& time : *kickoffs)
-        if (time.is_string())
-          if (const auto minutes = parseKickoff(time.get<std::string>());
-              minutes.has_value())
-            slot.kickoffs.push_back(*minutes);
-    }
+    addKickoffs(item, slot);
     std::ranges::sort(slot.kickoffs);
     slots.push_back(std::move(slot));
   }
@@ -639,6 +660,31 @@ struct RoundDay
   std::vector<size_t> matches;  // Indices into the round's pairs.
 };
 
+/** Gives the matches of each unusable pattern day to a remaining one. */
+template <typename Playable>
+void moveDroppedMatches(const std::vector<RoundDay>& days,
+                        std::vector<RoundDay>& kept, int anchor, bool weekend,
+                        const Playable& playable)
+{
+  for (const RoundDay& dropped : days)
+  {
+    if (playable(dropped) || dropped.weight == 0) continue;
+    // The weekend's Thursday only takes matches when balancing asks for it.
+    RoundDay* target = nullptr;
+    const auto rank = [&](const RoundDay& day)
+    {
+      return std::tuple{day.weight, std::abs(day.day - dropped.day),
+                        std::abs(day.day - anchor)};
+    };
+    for (RoundDay& day : kept)
+      if (!(weekend && day.weekday == SeasonCalendar::THURSDAY) &&
+          (!target || rank(day) < rank(*target)))
+        target = &day;
+    if (!target) continue;
+    target->weight = static_cast<uint16_t>(target->weight + dropped.weight);
+  }
+}
+
 /**
  * The days a round starting from @p anchor uses: those of the league's
  * pattern that are @p usable. The matches meant for an unusable day go to
@@ -684,23 +730,7 @@ std::vector<RoundDay> roundDays(int anchor, const RoundPattern& pattern,
   std::vector<RoundDay> kept;
   for (const RoundDay& day : days)
     if (playable(day)) kept.push_back(day);
-  for (const RoundDay& dropped : days)
-  {
-    if (playable(dropped) || dropped.weight == 0) continue;
-    // The weekend's Thursday only takes matches when balancing asks for it.
-    RoundDay* target = nullptr;
-    const auto rank = [&](const RoundDay& day)
-    {
-      return std::tuple{day.weight, std::abs(day.day - dropped.day),
-                        std::abs(day.day - anchor)};
-    };
-    for (RoundDay& day : kept)
-      if (!(weekend && day.weekday == SeasonCalendar::THURSDAY) &&
-          (!target || rank(day) < rank(*target)))
-        target = &day;
-    if (!target) continue;
-    target->weight = static_cast<uint16_t>(target->weight + dropped.weight);
-  }
+  moveDroppedMatches(days, kept, anchor, weekend, playable);
   if (std::ranges::all_of(kept,
                           [](const RoundDay& day) { return day.weight == 0; }))
     for (RoundDay& day : kept) day.weight = 1;
@@ -756,6 +786,45 @@ constexpr size_t CROWDED_DAY = 40;
  * 288 matches over eight Tuesday-Thursday weeks). */
 constexpr size_t CONTINENTAL_DAY_MATCHES = 12;
 
+/** Most matches of a round that may share a day (70%). */
+size_t roundCap(const PlannedRound& round)
+{
+  size_t matches = 0;
+  for (const RoundDay& day : round.days) matches += day.quota;
+  return (matches * 7 + 9) / 10;
+}
+
+/** One match moving between two days of a round. */
+struct RoundMove
+{
+  PlannedRound* mover = nullptr;
+  RoundDay* from = nullptr;
+  RoundDay* to = nullptr;
+  size_t gap = 1;  // Difference a move has to beat.
+};
+
+/** Replaces @p best with a move of @p round that evens out more. */
+void considerMoves(PlannedRound& round, std::unordered_map<int, size_t>& load,
+                   size_t comfortable, RoundMove& best)
+{
+  const size_t limit = roundCap(round);
+  for (RoundDay& busy : round.days)
+  {
+    if (busy.quota == 0) continue;
+    for (RoundDay& quiet : round.days)
+    {
+      if (&quiet == &busy || quiet.quota >= limit ||
+          load[busy.day] < load[quiet.day] + 2 ||
+          (quiet.reserve && load[busy.day] <= comfortable))
+        continue;
+      const size_t gap = load[busy.day] - load[quiet.day];
+      if (gap > best.gap || (gap == best.gap && best.mover &&
+                             best.mover->top_flight && !round.top_flight))
+        best = {&round, &busy, &quiet, gap};
+    }
+  }
+}
+
 /**
  * Evens out the busiest days of the world. The rounds of every window move
  * single matches from a day that is at least two matches busier (all
@@ -768,49 +837,20 @@ constexpr size_t CONTINENTAL_DAY_MATCHES = 12;
 void balanceRounds(const std::vector<PlannedRound*>& window,
                    std::unordered_map<int, size_t>& load, size_t comfortable)
 {
-  const auto cap = [](const PlannedRound& round)
-  {
-    size_t matches = 0;
-    for (const RoundDay& day : round.days) matches += day.quota;
-    return (matches * 7 + 9) / 10;
-  };
   for (;;)
   {
-    PlannedRound* mover = nullptr;
-    RoundDay* from = nullptr;
-    RoundDay* to = nullptr;
-    size_t best_gap = 1;
+    RoundMove best;
     for (PlannedRound* round : window)
     {
       if (round->moves_left == 0) continue;
-      const size_t limit = cap(*round);
-      for (RoundDay& busy : round->days)
-      {
-        if (busy.quota == 0) continue;
-        for (RoundDay& quiet : round->days)
-        {
-          if (&quiet == &busy || quiet.quota >= limit ||
-              load[busy.day] < load[quiet.day] + 2 ||
-              (quiet.reserve && load[busy.day] <= comfortable))
-            continue;
-          const size_t gap = load[busy.day] - load[quiet.day];
-          if (gap > best_gap || (gap == best_gap && mover &&
-                                 mover->top_flight && !round->top_flight))
-          {
-            best_gap = gap;
-            mover = round;
-            from = &busy;
-            to = &quiet;
-          }
-        }
-      }
+      considerMoves(*round, load, comfortable, best);
     }
-    if (!mover) return;
-    --mover->moves_left;
-    --from->quota;
-    --load[from->day];
-    ++to->quota;
-    ++load[to->day];
+    if (!best.mover) return;
+    --best.mover->moves_left;
+    --best.from->quota;
+    --load[best.from->day];
+    ++best.to->quota;
+    ++load[best.to->day];
   }
 }
 
@@ -832,6 +872,301 @@ uint16_t kickoffOf(const RoundDay& day, size_t index, size_t count)
   return day.kickoffs[std::min(slot, size - 1)];
 }
 
+/** Pairs of the clubs of one round. */
+using Pairings = std::vector<std::pair<TeamID, TeamID>>;
+
+/** A league with its first-half pairings and the days of every round. */
+struct PlannedLeague
+{
+  LeagueID id = 0;
+  std::vector<Pairings> first_half;
+  std::vector<PlannedRound> rounds;
+};
+
+/** Top flights first, so the lower divisions can fill the quieter days. */
+std::vector<std::pair<uint8_t, LeagueID>> leaguesByTier(
+    const GameData& gamedata)
+{
+  std::vector<std::pair<uint8_t, LeagueID>> league_order;
+  league_order.reserve(gamedata.getLeagues().size());
+  for (const auto& [id, league] : gamedata.getLeagues())
+    league_order.emplace_back(Competitions::leagueTier(gamedata, id), id);
+  std::ranges::sort(league_order);
+  return league_order;
+}
+
+std::vector<int> continentalMatchdays(uint16_t season_year)
+{
+  std::vector<int> days;
+  for (const int tuesday : continentalWeekDays(season_year))
+    for (int offset = 0; offset < CONTINENTAL_DAYS_PER_WEEK; ++offset)
+      days.push_back(tuesday + offset);
+  return days;
+}
+
+/** The league's day pattern, completed with the default of its tier. */
+RoundPattern patternFor(
+    const std::unordered_map<LeagueID, RoundPattern>& patterns,
+    LeagueID league_id, uint8_t tier)
+{
+  const auto found = patterns.find(league_id);
+  RoundPattern pattern =
+      found != patterns.end() ? found->second : defaultPattern(tier);
+  const RoundPattern fallback = defaultPattern(tier);
+  if (pattern.weekend.empty()) pattern.weekend = fallback.weekend;
+  if (pattern.midweek.empty()) pattern.midweek = fallback.midweek;
+  return pattern;
+}
+
+/** Circle method; venues flip every round so teams alternate home/away. */
+std::vector<Pairings> circlePairings(std::vector<TeamID>& team_ids)
+{
+  const size_t num_teams = team_ids.size();
+  const size_t half_rounds = num_teams - 1;
+  std::vector<Pairings> first_half(half_rounds);
+  for (size_t round = 0; round < half_rounds; ++round)
+  {
+    for (size_t i = 0; i < num_teams / 2; ++i)
+    {
+      TeamID home_id = team_ids[i];
+      TeamID away_id = team_ids[num_teams - 1 - i];
+      if (home_id == FREE_AGENTS_TEAM_ID || away_id == FREE_AGENTS_TEAM_ID)
+        continue;
+      if (round % 2 == 1) std::swap(home_id, away_id);
+      first_half[round].emplace_back(home_id, away_id);
+    }
+    const TeamID last_id = team_ids.back();
+    team_ids.pop_back();
+    team_ids.insert(team_ids.begin() + 1, last_id);
+  }
+  return first_half;
+}
+
+/**
+ * The days every round of a league may use. A round may not use breaks, the
+ * days next to a continental matchday for top flights (their clubs play in
+ * Europe) and a Monday followed by a midweek round.
+ */
+void planRounds(PlannedLeague& plan, size_t league_index, uint8_t tier,
+                const std::vector<GameDateValue>& round_dates,
+                const RoundPattern& pattern,
+                const std::vector<int>& continental_days)
+{
+  const size_t half_rounds = plan.first_half.size();
+  const size_t rounds = std::min(half_rounds * 2, round_dates.size());
+  plan.rounds.resize(rounds);
+  for (size_t round = 0; round < rounds; ++round)
+  {
+    const int anchor = toDayNumber(round_dates[round]);
+    const bool weekend = weekdayOf(anchor) == SeasonCalendar::SATURDAY;
+    const int next_start = round + 1 < rounds
+                               ? toDayNumber(round_dates[round + 1]) - 1
+                               : INT_MAX / 2;
+    const auto usable =
+        [weekend, anchor, tier, next_start, &continental_days](int day)
+    {
+      if (SeasonCalendar::isBlackout(fromDayNumber(day))) return false;
+      // Only lower divisions (whose clubs rarely play in Europe) bring a
+      // weekend match forward to Thursday.
+      if (weekend && day < anchor - 1 && tier <= 1) return false;
+      if (weekend && next_start - day < SeasonCalendar::MIN_REST_DAYS)
+        return false;
+      return tier > 1 ||
+             std::ranges::none_of(continental_days, [day](int continental)
+                                  { return std::abs(continental - day) <= 1; });
+    };
+    PlannedRound& planned = plan.rounds[round];
+    planned.league = league_index;
+    const size_t matches = plan.first_half[round % half_rounds].size();
+    planned.top_flight = tier <= 1;
+    planned.moves_left = tier <= 1 ? TOP_FLIGHT_MOVES : matches * 4;
+    planned.days = roundDays(anchor, pattern, usable);
+    setQuotas(planned.days, matches);
+  }
+}
+
+/** Pairings, round dates and usable days of one league, if it can play. */
+std::optional<PlannedLeague> planLeague(
+    const League& league, LeagueID league_id, uint8_t tier, size_t league_index,
+    uint16_t season_year,
+    const std::unordered_map<LeagueID, RoundPattern>& patterns,
+    const std::vector<int>& continental_days)
+{
+  std::vector<TeamID> team_ids = league.getTeamIDs();
+
+  if (team_ids.size() < 2)
+  {
+    Logger::warn("Not enough teams to generate fixtures in: " +
+                 league.getName());
+    return std::nullopt;
+  }
+
+  const RoundPattern pattern = patternFor(patterns, league_id, tier);
+
+  std::ranges::sort(team_ids);
+  std::mt19937 rng(Competitions::mixSeed(season_year, league_id, 1));
+  PortableRandom::shuffle(rng, std::span(team_ids));  // NOSONAR: seeded
+  if (team_ids.size() % 2 != 0)
+  {
+    team_ids.push_back(FREE_AGENTS_TEAM_ID);  // Bye for round robin
+  }
+
+  const size_t half_rounds = team_ids.size() - 1;
+  const std::vector<GameDateValue> round_dates =
+      SeasonCalendar::leagueRoundDates(season_year, half_rounds * 2,
+                                       tier <= 1 ? 0 : 1);
+
+  PlannedLeague plan;
+  plan.id = league_id;
+  plan.first_half = circlePairings(team_ids);
+  planRounds(plan, league_index, tier, round_dates, pattern, continental_days);
+  return plan;
+}
+
+/** The lower divisions even out the busiest days of each round window.
+ * @return Planned matches per day. */
+std::unordered_map<int, size_t> balanceWorld(
+    std::vector<PlannedLeague>& plans, const std::vector<int>& continental_days)
+{
+  std::unordered_map<int, size_t> load;  // Planned league matches per day.
+  std::map<int, std::vector<PlannedRound*>> windows;  // By first day.
+  size_t round_matches = 0;  // One round of every league.
+  for (PlannedLeague& plan : plans)
+  {
+    if (!plan.first_half.empty())
+      round_matches += plan.first_half.front().size();
+    for (PlannedRound& round : plan.rounds)
+    {
+      for (const RoundDay& day : round.days) load[day.day] += day.quota;
+      windows[round.days.front().day - weekdayOf(round.days.front().day)]
+          .push_back(&round);
+    }
+  }
+  // Continental matchdays carry their own matches (drawn later).
+  for (const int day : continental_days) load[day] += CONTINENTAL_DAY_MATCHES;
+  // Reserve days only relieve days that are crowded for the whole world.
+  const size_t comfortable =
+      std::max(round_matches / WEEKEND_DAYS.size(), CROWDED_DAY);
+  for (const auto& [week, window] : windows)
+    balanceRounds(window, load, comfortable);
+  return load;
+}
+
+/** Day each club last played a league match. */
+using LastPlayed = std::unordered_map<TeamID, int>;
+
+int lastPlayedDay(const LastPlayed& last_played, TeamID team)
+{
+  const auto it = last_played.find(team);
+  return it == last_played.end() ? NEVER : it->second;
+}
+
+/** Latest day of this round that still leaves the next one a planned day. */
+int nextRoundLatest(const std::vector<PlannedRound>& rounds, size_t round)
+{
+  if (round + 1 >= rounds.size()) return INT_MAX / 2;
+  int latest = rounds[round + 1].days.back().day;
+  for (const RoundDay& day : rounds[round + 1].days)
+    if (day.quota > 0) latest = day.day;
+  return latest;
+}
+
+/** Matches a day still expects. */
+long matchesLeft(const RoundDay& day)
+{
+  return static_cast<long>(day.quota) - static_cast<long>(day.matches.size());
+}
+
+/** Days given matches by the plan first; reserve days only if the clubs
+ * cannot play on any of them. */
+template <typename Fits>
+RoundDay* chooseDay(std::vector<RoundDay>& days, size_t pair, const Fits& fits,
+                    std::unordered_map<int, size_t>& load)
+{
+  RoundDay* chosen = nullptr;
+  const bool planned_day =
+      std::ranges::any_of(days, [&](const RoundDay& day)
+                          { return day.quota > 0 && fits(pair, day.day); });
+  for (RoundDay& day : days)
+  {
+    if (!fits(pair, day.day) || (planned_day && day.quota == 0)) continue;
+    if (!chosen || matchesLeft(day) > matchesLeft(*chosen) ||
+        (matchesLeft(day) == matchesLeft(*chosen) &&
+         load[day.day] < load[chosen->day]))
+      chosen = &day;
+  }
+  return chosen;
+}
+
+/** Gives every match of a round one of its days, resting both clubs. */
+void assignRound(const Pairings& pairs, std::vector<RoundDay>& days,
+                 int next_latest, uint32_t seed,
+                 std::unordered_map<int, size_t>& load, LastPlayed& last_played)
+{
+  const auto fits = [&pairs, &last_played, next_latest](size_t pair, int day)
+  {
+    return day - lastPlayedDay(last_played, pairs[pair].first) >=
+               SeasonCalendar::MIN_REST_DAYS &&
+           day - lastPlayedDay(last_played, pairs[pair].second) >=
+               SeasonCalendar::MIN_REST_DAYS &&
+           next_latest - day >= SeasonCalendar::MIN_REST_DAYS;
+  };
+
+  // Most constrained matches pick first; otherwise a seeded order.
+  std::vector<size_t> order(pairs.size());
+  std::iota(order.begin(), order.end(), size_t{0});
+  std::mt19937 day_rng(seed);                          // NOSONAR: seeded
+  PortableRandom::shuffle(day_rng, std::span(order));  // NOSONAR: seeded
+  std::vector<size_t> options(pairs.size(), 0);
+  for (size_t pair = 0; pair < pairs.size(); ++pair)
+    for (const RoundDay& day : days)
+      if (fits(pair, day.day)) ++options[pair];
+  std::ranges::stable_sort(order, {},
+                           [&options](size_t pair) { return options[pair]; });
+
+  for (const size_t pair : order)
+  {
+    RoundDay* chosen = chooseDay(days, pair, fits, load);
+    if (!chosen)
+    {
+      // Cannot happen with the stock calendar: keep the longest rest.
+      const auto rest = [&](const RoundDay& day)
+      {
+        return std::min(
+            day.day - lastPlayedDay(last_played, pairs[pair].first),
+            day.day - lastPlayedDay(last_played, pairs[pair].second));
+      };
+      chosen = std::to_address(std::ranges::max_element(days, {}, rest));
+      Logger::warn("No rested day for a league fixture on " +
+                   fromDayNumber(chosen->day).toString());
+    }
+    chosen->matches.push_back(pair);
+    last_played[pairs[pair].first] = chosen->day;
+    last_played[pairs[pair].second] = chosen->day;
+  }
+}
+
+/** Hands the fixtures of a round to @p add, day by day. */
+template <typename Add>
+void forEachRoundMatch(const std::vector<RoundDay>& days, const Pairings& pairs,
+                       bool second_half, LeagueID league_id, uint8_t stage,
+                       const Add& add)
+{
+  for (const RoundDay& day : days)
+  {
+    const GameDateValue date = fromDayNumber(day.day);
+    for (size_t index = 0; index < day.matches.size(); ++index)
+    {
+      const auto [home_id, away_id] = pairs[day.matches[index]];
+      Match match = second_half ? Match(away_id, home_id, date,
+                                        MatchType::LEAGUE, league_id, stage)
+                                : Match(home_id, away_id, date,
+                                        MatchType::LEAGUE, league_id, stage);
+      match.setKickoff(kickoffOf(day, index, day.matches.size()));
+      add(match);
+    }
+  }
+}
 }  // namespace
 
 // ---------------- Calendar ----------------
@@ -868,8 +1203,7 @@ const std::vector<Match>& Calendar::getMatchesForDate(
     const GameDateValue& date) const
 {
   static const std::vector<Match> no_matches;
-  auto it = schedule.find(date);
-  if (it != schedule.end())
+  if (auto it = schedule.find(date); it != schedule.end())
   {
     return it->second;
   }
@@ -929,138 +1263,26 @@ std::vector<Match> Calendar::getTeamFixtures(TeamID team_id) const
 void Calendar::generateSeasonFixtures(const class GameData& gamedata,
                                       uint16_t season_year)
 {
-  // Top flights first, so the lower divisions can fill the quieter days.
-  std::vector<std::pair<uint8_t, LeagueID>> league_order;
-  league_order.reserve(gamedata.getLeagues().size());
-  for (const auto& [id, league] : gamedata.getLeagues())
-    league_order.emplace_back(Competitions::leagueTier(gamedata, id), id);
-  std::ranges::sort(league_order);
+  const std::vector<std::pair<uint8_t, LeagueID>> league_order =
+      leaguesByTier(gamedata);
 
   const std::unordered_map<LeagueID, RoundPattern> patterns =
       loadRoundPatterns();
-  std::vector<int> continental_days;
-  for (const int tuesday : continentalWeekDays(season_year))
-    for (int offset = 0; offset < CONTINENTAL_DAYS_PER_WEEK; ++offset)
-      continental_days.push_back(tuesday + offset);
+  const std::vector<int> continental_days = continentalMatchdays(season_year);
 
   // 1. Pairings, round dates and the days every round may use.
-  struct PlannedLeague
-  {
-    LeagueID id = 0;
-    std::vector<std::vector<std::pair<TeamID, TeamID>>> first_half;
-    std::vector<PlannedRound> rounds;
-  };
   std::vector<PlannedLeague> plans;
   for (const auto& [tier, league_id] : league_order)
   {
     const League& league = gamedata.getLeagues().at(league_id);
-    std::vector<TeamID> team_ids = league.getTeamIDs();
-
-    if (team_ids.size() < 2)
-    {
-      Logger::warn("Not enough teams to generate fixtures in: " +
-                   league.getName());
-      continue;
-    }
-
-    const auto found = patterns.find(league_id);
-    RoundPattern pattern =
-        found != patterns.end() ? found->second : defaultPattern(tier);
-    const RoundPattern fallback = defaultPattern(tier);
-    if (pattern.weekend.empty()) pattern.weekend = fallback.weekend;
-    if (pattern.midweek.empty()) pattern.midweek = fallback.midweek;
-
-    std::ranges::sort(team_ids);
-    std::mt19937 rng(Competitions::mixSeed(season_year, league_id, 1));
-    PortableRandom::shuffle(rng, std::span(team_ids));  // NOSONAR: seeded
-    if (team_ids.size() % 2 != 0)
-    {
-      team_ids.push_back(FREE_AGENTS_TEAM_ID);  // Bye for round robin
-    }
-
-    const size_t num_teams = team_ids.size();
-    const size_t half_rounds = num_teams - 1;
-    const std::vector<GameDateValue> round_dates =
-        SeasonCalendar::leagueRoundDates(season_year, half_rounds * 2,
-                                         tier <= 1 ? 0 : 1);
-
-    PlannedLeague plan;
-    plan.id = league_id;
-    // Circle method; venues flip every round so teams alternate home/away.
-    plan.first_half.resize(half_rounds);
-    for (size_t round = 0; round < half_rounds; ++round)
-    {
-      for (size_t i = 0; i < num_teams / 2; ++i)
-      {
-        TeamID home_id = team_ids[i];
-        TeamID away_id = team_ids[num_teams - 1 - i];
-        if (home_id == FREE_AGENTS_TEAM_ID || away_id == FREE_AGENTS_TEAM_ID)
-          continue;
-        if (round % 2 == 1) std::swap(home_id, away_id);
-        plan.first_half[round].emplace_back(home_id, away_id);
-      }
-      const TeamID last_id = team_ids.back();
-      team_ids.pop_back();
-      team_ids.insert(team_ids.begin() + 1, last_id);
-    }
-
-    // Days a round may not use: breaks, the days next to a continental
-    // matchday for top flights (their clubs play in Europe) and a Monday
-    // followed by a midweek round.
-    const size_t rounds = std::min(half_rounds * 2, round_dates.size());
-    plan.rounds.resize(rounds);
-    for (size_t round = 0; round < rounds; ++round)
-    {
-      const int anchor = toDayNumber(round_dates[round]);
-      const bool weekend = weekdayOf(anchor) == SeasonCalendar::SATURDAY;
-      const int next_start = round + 1 < rounds
-                                 ? toDayNumber(round_dates[round + 1]) - 1
-                                 : INT_MAX / 2;
-      const auto usable =
-          [weekend, anchor, tier, next_start, &continental_days](int day)
-      {
-        if (SeasonCalendar::isBlackout(fromDayNumber(day))) return false;
-        // Only lower divisions (whose clubs rarely play in Europe) bring a
-        // weekend match forward to Thursday.
-        if (weekend && day < anchor - 1 && tier <= 1) return false;
-        if (weekend && next_start - day < SeasonCalendar::MIN_REST_DAYS)
-          return false;
-        return tier > 1 || std::ranges::none_of(
-                               continental_days, [day](int continental)
-                               { return std::abs(continental - day) <= 1; });
-      };
-      PlannedRound& planned = plan.rounds[round];
-      planned.league = plans.size();
-      const size_t matches = plan.first_half[round % half_rounds].size();
-      planned.top_flight = tier <= 1;
-      planned.moves_left = tier <= 1 ? TOP_FLIGHT_MOVES : matches * 4;
-      planned.days = roundDays(anchor, pattern, usable);
-      setQuotas(planned.days, matches);
-    }
-    plans.push_back(std::move(plan));
+    if (auto plan = planLeague(league, league_id, tier, plans.size(),
+                               season_year, patterns, continental_days);
+        plan.has_value())
+      plans.push_back(std::move(*plan));
   }
 
   // 2. The lower divisions even out the busiest days of each round window.
-  std::unordered_map<int, size_t> load;  // Planned league matches per day.
-  std::map<int, std::vector<PlannedRound*>> windows;  // By first day.
-  size_t round_matches = 0;  // One round of every league.
-  for (PlannedLeague& plan : plans)
-  {
-    if (!plan.first_half.empty())
-      round_matches += plan.first_half.front().size();
-    for (PlannedRound& round : plan.rounds)
-    {
-      for (const RoundDay& day : round.days) load[day.day] += day.quota;
-      windows[round.days.front().day - weekdayOf(round.days.front().day)]
-          .push_back(&round);
-    }
-  }
-  // Continental matchdays carry their own matches (drawn later).
-  for (const int day : continental_days) load[day] += CONTINENTAL_DAY_MATCHES;
-  // Reserve days only relieve days that are crowded for the whole world.
-  const size_t comfortable =
-      std::max(round_matches / WEEKEND_DAYS.size(), CROWDED_DAY);
-  for (auto& [week, window] : windows) balanceRounds(window, load, comfortable);
+  std::unordered_map<int, size_t> load = balanceWorld(plans, continental_days);
 
   // 3. Every match gets a day of its round, resting both clubs.
   for (PlannedLeague& plan : plans)
@@ -1070,129 +1292,55 @@ void Calendar::generateSeasonFixtures(const class GameData& gamedata,
     // A league without rounds (one club in a custom world) has nothing to
     // schedule.
     if (half_rounds == 0) continue;
-    std::unordered_map<TeamID, int> last_played;
-    const auto lastPlayed = [&last_played](TeamID team)
-    {
-      const auto it = last_played.find(team);
-      return it == last_played.end() ? NEVER : it->second;
-    };
+    LastPlayed last_played;
     for (size_t round = 0; round < rounds; ++round)
     {
       const bool second_half = round >= half_rounds;
-      const auto& pairs = plan.first_half[round % half_rounds];
+      const Pairings& pairs = plan.first_half[round % half_rounds];
       std::vector<RoundDay>& days = plan.rounds[round].days;
 
       // The next round must still find a planned day for every club.
-      int next_latest = INT_MAX / 2;
-      if (round + 1 < rounds)
-      {
-        next_latest = plan.rounds[round + 1].days.back().day;
-        for (const RoundDay& day : plan.rounds[round + 1].days)
-          if (day.quota > 0) next_latest = day.day;
-      }
-      const auto fits = [&pairs, &lastPlayed, next_latest](size_t pair, int day)
-      {
-        return day - lastPlayed(pairs[pair].first) >=
-                   SeasonCalendar::MIN_REST_DAYS &&
-               day - lastPlayed(pairs[pair].second) >=
-                   SeasonCalendar::MIN_REST_DAYS &&
-               next_latest - day >= SeasonCalendar::MIN_REST_DAYS;
-      };
-
-      // Most constrained matches pick first; otherwise a seeded order.
-      std::vector<size_t> order(pairs.size());
-      std::iota(order.begin(), order.end(), size_t{0});
-      std::mt19937 day_rng(Competitions::mixSeed(
+      const int next_latest = nextRoundLatest(plan.rounds, round);
+      const uint32_t seed = Competitions::mixSeed(
           season_year,
           (static_cast<uint32_t>(plan.id) << 8U) | static_cast<uint32_t>(round),
-          ROUND_DAY_SALT));
-      PortableRandom::shuffle(day_rng, std::span(order));  // NOSONAR: seeded
-      std::vector<size_t> options(pairs.size(), 0);
-      for (size_t pair = 0; pair < pairs.size(); ++pair)
-        for (const RoundDay& day : days)
-          if (fits(pair, day.day)) ++options[pair];
-      std::ranges::stable_sort(
-          order, {}, [&options](size_t pair) { return options[pair]; });
-
-      const auto left = [](const RoundDay& day)
-      {
-        return static_cast<long>(day.quota) -
-               static_cast<long>(day.matches.size());
-      };
-      for (const size_t pair : order)
-      {
-        // Days given matches by the plan first; reserve days only if the
-        // clubs cannot play on any of them.
-        RoundDay* chosen = nullptr;
-        const bool planned_day = std::ranges::any_of(
-            days, [&](const RoundDay& day)
-            { return day.quota > 0 && fits(pair, day.day); });
-        for (RoundDay& day : days)
-        {
-          if (!fits(pair, day.day) || (planned_day && day.quota == 0)) continue;
-          if (!chosen || left(day) > left(*chosen) ||
-              (left(day) == left(*chosen) && load[day.day] < load[chosen->day]))
-            chosen = &day;
-        }
-        if (!chosen)
-        {
-          // Cannot happen with the stock calendar: keep the longest rest.
-          const auto rest = [&](const RoundDay& day)
-          {
-            return std::min(day.day - lastPlayed(pairs[pair].first),
-                            day.day - lastPlayed(pairs[pair].second));
-          };
-          chosen = std::to_address(std::ranges::max_element(days, {}, rest));
-          Logger::warn("No rested day for a league fixture on " +
-                       fromDayNumber(chosen->day).toString());
-        }
-        chosen->matches.push_back(pair);
-        last_played[pairs[pair].first] = chosen->day;
-        last_played[pairs[pair].second] = chosen->day;
-      }
+          ROUND_DAY_SALT);
+      assignRound(pairs, days, next_latest, seed, load, last_played);
 
       const auto stage = static_cast<uint8_t>(round + 1);
-      for (const RoundDay& day : days)
-      {
-        const GameDateValue date = fromDayNumber(day.day);
-        for (size_t index = 0; index < day.matches.size(); ++index)
-        {
-          const auto [home_id, away_id] = pairs[day.matches[index]];
-          Match match = second_half ? Match(away_id, home_id, date,
-                                            MatchType::LEAGUE, plan.id, stage)
-                                    : Match(home_id, away_id, date,
-                                            MatchType::LEAGUE, plan.id, stage);
-          match.setKickoff(kickoffOf(day, index, day.matches.size()));
-          addMatch(match);
-        }
-      }
+      forEachRoundMatch(days, pairs, second_half, plan.id, stage,
+                        [this](const Match& match) { addMatch(match); });
     }
   }
 }
 
-size_t Calendar::protectRest(const GameDateValue& after)
+namespace
+{
+/** A competitive fixture of a club. */
+struct Busy
+{
+  int day = 0;
+  MatchType type = MatchType::LEAGUE;
+};
+using BusyDays = std::unordered_map<TeamID, std::vector<Busy>>;
+
+/** A league fixture that protectRest may move within its round. */
+struct LeagueFixture
+{
+  GameDateValue date;
+  TeamID home_id;
+  TeamID away_id;
+  LeagueID competition;
+  uint8_t stage;
+};
+
+/** Collects the competitive fixtures of every club by day, and the unplayed
+ * league fixtures after @p first. */
+void collectFixtures(
+    const std::map<GameDateValue, std::vector<Match>>& schedule, int first,
+    BusyDays& busy, std::vector<LeagueFixture>& league_fixtures)
 {
   using enum MatchType;
-  if (!rest_check_pending) return 0;
-  rest_check_pending = false;
-
-  // Competitive fixtures of every club, by day.
-  struct Busy
-  {
-    int day = 0;
-    MatchType type = LEAGUE;
-  };
-  std::unordered_map<TeamID, std::vector<Busy>> busy;
-  struct LeagueFixture
-  {
-    GameDateValue date;
-    TeamID home_id;
-    TeamID away_id;
-    LeagueID competition;
-    uint8_t stage;
-  };
-  std::vector<LeagueFixture> league_fixtures;
-  const int first = toDayNumber(after);
   for (const auto& [date, matches] : schedule)
   {
     const int day = toDayNumber(date);
@@ -1207,99 +1355,158 @@ size_t Calendar::protectRest(const GameDateValue& after)
                                    match.getCompetitionId(), match.getStage()});
     }
   }
+}
 
-  // Whether a club could play its league fixture of @p from on @p day.
-  const auto rested = [&busy](TeamID team, int from, int day)
+/** Whether a club could play its league fixture of @p from on @p day. */
+bool rested(BusyDays& busy, TeamID team, int from, int day)
+{
+  using enum MatchType;
+  bool skipped = false;
+  for (const Busy& other : busy[team])
   {
-    bool skipped = false;
-    for (const Busy& other : busy[team])
+    if (!skipped && other.day == from && other.type == LEAGUE)
     {
-      if (!skipped && other.day == from && other.type == LEAGUE)
-      {
-        skipped = true;
-        continue;
-      }
-      if (other.day == day) return false;
-      if (other.day < day &&
-          day - other.day < SeasonCalendar::restDays(other.type, LEAGUE))
-        return false;
-      if (other.day > day &&
-          other.day - day < SeasonCalendar::restDays(LEAGUE, other.type))
-        return false;
+      skipped = true;
+      continue;
     }
-    return true;
-  };
+    if (other.day == day) return false;
+    if (other.day < day &&
+        day - other.day < SeasonCalendar::restDays(other.type, LEAGUE))
+      return false;
+    if (other.day > day &&
+        other.day - day < SeasonCalendar::restDays(LEAGUE, other.type))
+      return false;
+  }
+  return true;
+}
 
-  size_t moved = 0;
-  // Whether the round of a Thursday fixture continues at the weekend.
-  const auto weekendRoundAfter =
-      [this](const GameDateValue& thursday, LeagueID competition, uint8_t stage)
-  {
-    for (int ahead = 1; ahead <= 4; ++ahead)
-      for (const Match& match :
-           getMatchesForDate(SeasonCalendar::addDays(thursday, ahead)))
-        if (match.getMatchType() == LEAGUE &&
-            match.getCompetitionId() == competition &&
-            match.getStage() == stage)
-          return true;
-    return false;
-  };
-  // Leagues that bring weekend matches forward to Thursday (lower
-  // divisions) may also move a fixture there.
-  std::set<LeagueID> thursday_leagues;
-  for (const auto& [date, matches] : schedule)
+/** Whether the round of a Thursday fixture continues at the weekend. */
+bool weekendRoundAfter(const Calendar& calendar, const GameDateValue& thursday,
+                       LeagueID competition, uint8_t stage)
+{
+  for (int ahead = 1; ahead <= 4; ++ahead)
+    for (const Match& match :
+         calendar.getMatchesForDate(SeasonCalendar::addDays(thursday, ahead)))
+      if (match.getMatchType() == MatchType::LEAGUE &&
+          match.getCompetitionId() == competition && match.getStage() == stage)
+        return true;
+  return false;
+}
+
+/** Leagues that bring weekend matches forward to Thursday (lower divisions)
+ * may also move a fixture there. */
+std::set<LeagueID> thursdayLeagues(const Calendar& calendar)
+{
+  std::set<LeagueID> leagues;
+  for (const auto& [date, matches] : calendar.getFullCalendar())
   {
     if (weekdayOf(toDayNumber(date)) != SeasonCalendar::THURSDAY) continue;
     for (const Match& match : matches)
-      if (match.getMatchType() == LEAGUE &&
-          !thursday_leagues.contains(match.getCompetitionId()) &&
-          weekendRoundAfter(date, match.getCompetitionId(), match.getStage()))
-        thursday_leagues.insert(match.getCompetitionId());
+      if (match.getMatchType() == MatchType::LEAGUE &&
+          !leagues.contains(match.getCompetitionId()) &&
+          weekendRoundAfter(calendar, date, match.getCompetitionId(),
+                            match.getStage()))
+        leagues.insert(match.getCompetitionId());
   }
-  for (const auto& [date, home_id, away_id, competition, stage] :
-       league_fixtures)
-  {
-    const int day = toDayNumber(date);
-    if (rested(home_id, day, day) && rested(away_id, day, day)) continue;
+  return leagues;
+}
 
-    // Other days of the same round: Friday-Monday or Tuesday-Thursday.
-    const auto weekday = static_cast<uint8_t>(weekdayOf(day));
-    bool midweek = weekday >= SeasonCalendar::TUESDAY &&
-                   weekday <= SeasonCalendar::THURSDAY;
-    int window_start = midweek ? day - (weekday - SeasonCalendar::TUESDAY)
-                               : day - anchorOffset(weekday, true) - 1;
-    int window_days = midweek ? 3 : 4;
-    if (!midweek && thursday_leagues.contains(competition))
-    {
-      --window_start;
-      ++window_days;
-    }
-    if (weekday == SeasonCalendar::THURSDAY &&
-        weekendRoundAfter(date, competition, stage))
-    {
-      // A weekend match brought forward: Thursday to Monday.
-      window_start = day;
-      window_days = 5;
-    }
-    std::optional<int> target;
-    for (int candidate = window_start; candidate < window_start + window_days;
-         ++candidate)
-    {
-      if (candidate == day || candidate <= first ||
-          SeasonCalendar::isBlackout(fromDayNumber(candidate)) ||
-          !rested(home_id, day, candidate) || !rested(away_id, day, candidate))
-        continue;
-      // The quietest day (matches of every competition), then the nearest.
-      const auto load = [this](int candidate_day)
-      {
-        const auto found = schedule.find(fromDayNumber(candidate_day));
-        return found == schedule.end() ? size_t{0} : found->second.size();
-      };
-      if (!target.has_value() ||
-          std::pair{load(candidate), std::abs(candidate - day)} <
-              std::pair{load(*target), std::abs(*target - day)})
-        target = candidate;
-    }
+/** Days a fixture may move to: first day and number of days. */
+std::pair<int, int> roundWindow(const Calendar& calendar,
+                                const LeagueFixture& fixture,
+                                const std::set<LeagueID>& thursday_leagues)
+{
+  // Other days of the same round: Friday-Monday or Tuesday-Thursday.
+  const int day = toDayNumber(fixture.date);
+  const auto weekday = static_cast<uint8_t>(weekdayOf(day));
+  const bool midweek =
+      weekday >= SeasonCalendar::TUESDAY && weekday <= SeasonCalendar::THURSDAY;
+  int window_start = midweek ? day - (weekday - SeasonCalendar::TUESDAY)
+                             : day - anchorOffset(weekday, true) - 1;
+  int window_days = midweek ? 3 : 4;
+  if (!midweek && thursday_leagues.contains(fixture.competition))
+  {
+    --window_start;
+    ++window_days;
+  }
+  if (weekday == SeasonCalendar::THURSDAY &&
+      weekendRoundAfter(calendar, fixture.date, fixture.competition,
+                        fixture.stage))
+  {
+    // A weekend match brought forward: Thursday to Monday.
+    window_start = day;
+    window_days = 5;
+  }
+  return {window_start, window_days};
+}
+
+/** The day of the round that rests both clubs: the quietest one (matches of
+ * every competition), then the nearest. */
+std::optional<int> restedDay(const Calendar& calendar, BusyDays& busy,
+                             const LeagueFixture& fixture, int first,
+                             const std::set<LeagueID>& thursday_leagues)
+{
+  const int day = toDayNumber(fixture.date);
+  const auto [window_start, window_days] =
+      roundWindow(calendar, fixture, thursday_leagues);
+  const auto load = [&calendar](int candidate_day)
+  {
+    const auto& schedule = calendar.getFullCalendar();
+    const auto found = schedule.find(fromDayNumber(candidate_day));
+    return found == schedule.end() ? size_t{0} : found->second.size();
+  };
+  std::optional<int> target;
+  for (int candidate = window_start; candidate < window_start + window_days;
+       ++candidate)
+  {
+    if (candidate == day || candidate <= first ||
+        SeasonCalendar::isBlackout(fromDayNumber(candidate)) ||
+        !rested(busy, fixture.home_id, day, candidate) ||
+        !rested(busy, fixture.away_id, day, candidate))
+      continue;
+    if (!target.has_value() ||
+        std::pair{load(candidate), std::abs(candidate - day)} <
+            std::pair{load(*target), std::abs(*target - day)})
+      target = candidate;
+  }
+  return target;
+}
+
+/** Records that a club's league fixture moved. */
+void moveBusyDay(std::vector<Busy>& days, int from, int to)
+{
+  if (const auto entry = std::ranges::find_if(
+          days, [from](const Busy& other)
+          { return other.day == from && other.type == MatchType::LEAGUE; });
+      entry != days.end())
+    entry->day = to;
+  std::ranges::sort(days, {}, &Busy::day);
+}
+}  // namespace
+
+size_t Calendar::protectRest(const GameDateValue& after)
+{
+  using enum MatchType;
+  if (!rest_check_pending) return 0;
+  rest_check_pending = false;
+
+  // Competitive fixtures of every club, by day.
+  BusyDays busy;
+  std::vector<LeagueFixture> league_fixtures;
+  const int first = toDayNumber(after);
+  collectFixtures(schedule, first, busy, league_fixtures);
+
+  size_t moved = 0;
+  const std::set<LeagueID> thursday_leagues = thursdayLeagues(*this);
+  for (const LeagueFixture& fixture : league_fixtures)
+  {
+    const auto& [date, home_id, away_id, competition, stage] = fixture;
+    const int day = toDayNumber(date);
+    if (rested(busy, home_id, day, day) && rested(busy, away_id, day, day))
+      continue;
+
+    const std::optional<int> target =
+        restedDay(*this, busy, fixture, first, thursday_leagues);
     if (!target.has_value()) continue;
 
     std::vector<Match>& from_day = schedule[date];
@@ -1319,15 +1526,7 @@ size_t Calendar::protectRest(const GameDateValue& after)
     if (from_day.empty()) schedule.erase(date);
     schedule[to].push_back(match);
     for (const TeamID team : {home_id, away_id})
-    {
-      std::vector<Busy>& days = busy[team];
-      if (const auto entry = std::ranges::find_if(
-              days, [day](const Busy& other)
-              { return other.day == day && other.type == LEAGUE; });
-          entry != days.end())
-        entry->day = *target;
-      std::ranges::sort(days, {}, &Busy::day);
-    }
+      moveBusyDay(busy[team], day, *target);
     ++moved;
   }
   return moved;

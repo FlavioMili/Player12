@@ -10,6 +10,22 @@
 
 #include <cstddef>
 
+namespace
+{
+/** Index of the first rectangle holding the point, or -1. */
+int indexAt(const std::vector<SDL_FRect>& rects, const SDL_FPoint& point)
+{
+  for (std::size_t i = 0; i < rects.size(); ++i)
+  {
+    if (SDL_PointInRectFloat(&point, &rects[i]))
+    {
+      return static_cast<int>(i);
+    }
+  }
+  return -1;
+}
+}  // namespace
+
 Dropdown::Dropdown(SDL_Renderer* dropdown_renderer, TTF_Font* dropdown_font,
                    const SDL_FRect& rect,
                    const std::vector<std::string>& dropdown_options)
@@ -41,16 +57,8 @@ bool Dropdown::handleEvent(const SDL_Event& event)
   {
     if (isOpen)
     {
-      hoveredIndex = -1;
-      SDL_FPoint mouse_point = {event.motion.x, event.motion.y};
-      for (size_t i = 0; i < optionRects.size(); ++i)
-      {
-        if (SDL_PointInRectFloat(&mouse_point, &optionRects[i]))
-        {
-          hoveredIndex = static_cast<int>(i);
-          break;
-        }
-      }
+      const SDL_FPoint mouse_point = {event.motion.x, event.motion.y};
+      hoveredIndex = indexAt(optionRects, mouse_point);
     }
   }
   else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
@@ -68,14 +76,11 @@ bool Dropdown::handleEvent(const SDL_Event& event)
     if (isOpen)
     {
       // Check if an option was clicked.
-      for (size_t i = 0; i < optionRects.size(); ++i)
+      if (const int clicked = indexAt(optionRects, mouse_point); clicked >= 0)
       {
-        if (SDL_PointInRectFloat(&mouse_point, &optionRects[i]))
-        {
-          setSelectedIndex(static_cast<int>(i));
-          isOpen = false;
-          return true;  // Event handled.
-        }
+        setSelectedIndex(clicked);
+        isOpen = false;
+        return true;  // Event handled.
       }
 
       // If we reach here, the click was outside the options.
@@ -99,7 +104,8 @@ void Dropdown::render()
 
   if (selectedOptionTexture)
   {
-    float textW, textH;
+    float textW;
+    float textH;
     SDL_GetTextureSize(selectedOptionTexture, &textW, &textH);
     SDL_FRect textRect = {mainRect.x + 10,
                           mainRect.y + (mainRect.h - textH) / 2.0f, textW,
@@ -131,7 +137,8 @@ void Dropdown::render()
 
       if (optionTextures[i])
       {
-        float textW, textH;
+        float textW;
+        float textH;
         SDL_GetTextureSize(optionTextures[i], &textW, &textH);
         SDL_FRect textRect = {
             optionRects[i].x + 10,

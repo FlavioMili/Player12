@@ -204,6 +204,218 @@ const StaffMember* GameController::getDelegate() const
   return staff.empty() ? nullptr : staff.front();
 }
 
+namespace
+{
+void arrangeFriendlies(GameController& controller)
+{
+  // Open pre-season dates get the assistant's opponents once.
+  const auto suggestion = controller.getPreseasonSuggestion();
+  const auto slots = controller.getPreseasonFriendlies();
+  const bool differs =
+      std::ranges::any_of(suggestion,
+                          [&slots](const auto& pick)
+                          {
+                            return std::ranges::none_of(
+                                slots,
+                                [&pick](const auto& slot)
+                                {
+                                  return slot.date == pick.date &&
+                                         slot.opponent_id == pick.opponent_id;
+                                });
+                          });
+  if (differs) controller.applyPreseasonSuggestion();
+}
+
+void scheduleTraining(GameController& controller, TeamID club_id)
+{
+  const TeamTrainingPlan* plan = controller.getTrainingPlan();
+  if (!plan) return;
+  if (!plan->auto_congestion) controller.setCongestionAutoAdjust(true);
+  // The plan may be rebuilt by the change.
+  plan = controller.getTrainingPlan();
+  int match_days = 0;
+  for (const auto& day : controller.getTrainingWeekPreview())
+    if (day.opponent != 0) ++match_days;
+  const int skill = skillOf(controller.getDutyDelegate(Duty::TrainingSchedule),
+                            Duty::TrainingSchedule);
+  float condition = 0.0f;
+  int fit = 0;
+  for (const auto& player : controller.getPlayersForTeam(club_id))
+  {
+    if (!controller.isPlayerAvailable(player.get().getId())) continue;
+    condition += player.get().getDynamics().condition;
+    ++fit;
+  }
+  const bool tired =
+      fit > 0 && condition / static_cast<float>(fit) <
+                     LIGHT_TRAINING_CONDITION +
+                         LIGHT_TRAINING_PER_SKILL *
+                             static_cast<float>(skill - AVERAGE_DUTY_SKILL);
+  const TrainingIntensity wanted = match_days >= 2 || tired
+                                       ? TrainingIntensity::Low
+                                       : TrainingIntensity::Normal;
+  if (plan->intensity != wanted) controller.setTrainingIntensity(wanted);
+}
+
+void renewContracts(GameController& controller, const GameData& gamedata,
+                    Inbox& inbox, TeamID club_id, const GameDateValue& today)
+{
+  std::vector<PlayerID> expiring;
+  for (const auto& player : controller.getPlayersForTeam(club_id))
+  {
+    const Player& p = player.get();
+    const SquadRole role = controller.getSquadRole(p.getId());
+    if (p.getContractYears() == 1 && p.getAge() <= RENEWAL_MAX_AGE &&
+        role != SquadRole::KeyPlayer && role != SquadRole::Fringe &&
+        !controller.isAcademyPlayer(p.getId()))
+      expiring.push_back(p.getId());
+  }
+  for (const PlayerID player_id : expiring)
+  {
+    // The assistant meets the player's demands for an extension of the
+    // seasons he wants beyond this one, within the club's means.
+    const auto player = gamedata.getPlayer(player_id);
+    if (!player || controller.getContractTalkKind(player_id) !=
+                       TransferNegotiation::ContractKind::Renewal)
+      continue;
+    const std::uint8_t before = player->get().getContractYears();
+    const TransferNegotiation::ContractDemand demand =
+        controller.getPlayerDemand(player_id,
+                                   TransferNegotiation::ContractKind::Renewal);
+    TransferNegotiation::ContractOffer offer =
+        TransferNegotiation::demandedOffer(demand);
+    offer.years = static_cast<std::uint8_t>(std::min<int>(
+        before + std::max<int>(demand.min_years, 1),
+        TransferNegotiation::maxContractYears(player->get().getAge())));
+    if (offer.years <= before ||
+        !controller.proposeContract(player_id, offer).completed)
+      continue;
+    std::vector<std::string> args = {player->get().getName(),
+                                     std::to_string(offer.years - before),
+                                     formatMoney(offer.weekly_wage)};
+    const char* body =
+        delegateText(controller.getNamedDutyHolder(Duty::ContractRenewals),
+                     "INBOX_DELEGATE_RENEWED_BODY",
+                     "INBOX_DELEGATE_RENEWED_NAMED_BODY", args);
+    inbox.add(assistantNote(today, InboxCategory::Contract,
+                            "INBOX_DELEGATE_RENEWED_TITLE", body,
+                            std::move(args), player_id));
+  }
+}
+
+/** Books one scout's next trip, taking the first of @p targets. */
+void sendScout(GameController& controller, Inbox& inbox, const Team& club,
+               const ScoutProfile& scout, std::vector<PlayerID>& targets,
+               const GameDateValue& today)
+{
+  const std::int64_t cash = club.getFinances().getBalance();
+  ScoutTargetKind kind = ScoutTargetKind::League;
+  std::uint32_t target = club.getLeagueId();
+  std::uint16_t days = SCOUT_LEAGUE_DAYS;
+  if (!targets.empty())
+  {
+    kind = ScoutTargetKind::Player;
+    // Somebody who knows scouting sends each scout where he is best.
+    if (skillOf(controller.getDutyDelegate(Duty::ScoutingAssignments),
+                Duty::ScoutingAssignments) >= AVERAGE_DUTY_SKILL)
+      std::iter_swap(targets.begin(),
+                     std::ranges::max_element(
+                         targets, {},
+                         [&](PlayerID player_id)
+                         {
+                           return controller
+                               .getScoutEffectiveness(
+                                   scout.id, ScoutTargetKind::Player, player_id)
+                               .multiplier;
+                         }));
+    target = targets.front();
+    days = SCOUT_PLAYER_DAYS;
+  }
+  const std::int64_t cost =
+      controller.getScoutAssignmentCost(kind, target, days);
+  if (cost <= 0 || cost * SCOUT_CASH_DIVISOR > cash) return;
+  if (controller.startScoutAssignment(scout.id, kind, target, days) !=
+      ScoutAssignError::None)
+    return;
+  if (!targets.empty()) targets.erase(targets.begin());
+  std::vector<std::string> args = {scout.name, std::to_string(days),
+                                   formatMoney(cost)};
+  const bool one_player = kind == ScoutTargetKind::Player;
+  const char* body =
+      delegateText(controller.getNamedDutyHolder(Duty::ScoutingAssignments),
+                   one_player ? "INBOX_DELEGATE_SCOUT_PLAYER_BODY"
+                              : "INBOX_DELEGATE_SCOUT_LEAGUE_BODY",
+                   one_player ? "INBOX_DELEGATE_SCOUT_PLAYER_NAMED_BODY"
+                              : "INBOX_DELEGATE_SCOUT_LEAGUE_NAMED_BODY",
+                   args);
+  inbox.add(assistantNote(today, InboxCategory::Transfer,
+                          "INBOX_DELEGATE_SCOUT_TITLE", body, std::move(args)));
+}
+
+void assignScouts(GameController& controller, Inbox& inbox, const Team& club,
+                  const GameDateValue& today)
+{
+  std::vector<std::uint32_t> busy;
+  for (const ScoutAssignment& assignment : controller.getScoutAssignments())
+    if (!assignment.finished) busy.push_back(assignment.scout_id);
+  std::vector<PlayerID> targets;
+  for (const ShortlistEntry& entry : controller.getShortlist())
+    if (entry.stage != ShortlistStage::Passed &&
+        controller.getScoutingKnowledge(entry.player_id) <
+            SCOUT_KNOWLEDGE_TARGET)
+      targets.push_back(entry.player_id);
+  // Starting an assignment may touch the scouting state: iterate a copy.
+  const std::vector<ScoutProfile> scouts = controller.getScouts();
+  for (const ScoutProfile& scout : scouts)
+  {
+    if (!std::ranges::contains(busy, scout.id))
+      sendScout(controller, inbox, club, scout, targets, today);
+  }
+}
+
+void signTrialists(GameController& controller, Inbox& inbox, TeamID club_id,
+                   const GameDateValue& today)
+{
+  const auto academy = controller.getAcademyOverview();
+  const int days_left =
+      dayOrdinal(academy.decision_deadline) - dayOrdinal(today);
+  if (academy.candidates <= 0 || days_left < 0 ||
+      days_left > YOUTH_DECISION_LEAD_DAYS)
+    return;
+
+  // Trialists whose estimated ceiling reaches the squad's level.
+  float squad_level = 0.0f;
+  int counted = 0;
+  for (const auto& player : controller.getPlayersForTeam(club_id))
+  {
+    squad_level += static_cast<float>(
+        player.get().getOverall(controller.getStatsConfig()));
+    ++counted;
+  }
+  if (counted > 0) squad_level /= static_cast<float>(counted);
+  std::vector<std::string> signed_names;
+  for (const auto& trialist :
+       controller.getYouthPlayers(YouthStatus::Candidate))
+  {
+    const float ceiling = 0.5f * (trialist.estimate.potential_low +
+                                  trialist.estimate.potential_high);
+    if (ceiling >= squad_level &&
+        controller.signYouthCandidate(trialist.id) == YouthActionResult::Ok)
+      signed_names.push_back(trialist.name);
+  }
+  if (signed_names.empty()) return;
+  std::string names;
+  for (const std::string& name : signed_names)
+    names += (names.empty() ? "" : ", ") + name;
+  std::vector args = {std::to_string(signed_names.size()), names};
+  const char* body = delegateText(
+      controller.getNamedDutyHolder(Duty::YouthContracts),
+      "INBOX_DELEGATE_YOUTH_BODY", "INBOX_DELEGATE_YOUTH_NAMED_BODY", args);
+  inbox.add(assistantNote(today, InboxCategory::Youth,
+                          "INBOX_DELEGATE_YOUTH_TITLE", body, std::move(args)));
+}
+}  // namespace
+
 void GameController::runDelegatedDuties()
 {
   const auto club = managedClub();
@@ -213,206 +425,15 @@ void GameController::runDelegatedDuties()
   const GameDateValue today = game->getCurrentDate();
   Inbox& inbox = game->getWorld().getInbox();
 
-  if (isDelegated(Duty::Friendlies))
-  {
-    // Open pre-season dates get the assistant's opponents once.
-    const std::vector<FriendlySuggestion> suggestion = getPreseasonSuggestion();
-    const std::vector<FriendlySlot> slots = getPreseasonFriendlies();
-    const bool differs =
-        std::ranges::any_of(suggestion,
-                            [&slots](const FriendlySuggestion& pick)
-                            {
-                              return std::ranges::none_of(
-                                  slots,
-                                  [&pick](const FriendlySlot& slot)
-                                  {
-                                    return slot.date == pick.date &&
-                                           slot.opponent_id == pick.opponent_id;
-                                  });
-                            });
-    if (differs) applyPreseasonSuggestion();
-  }
-
-  if (isDelegated(Duty::TrainingSchedule))
-  {
-    if (const TeamTrainingPlan* plan = getTrainingPlan())
-    {
-      if (!plan->auto_congestion) setCongestionAutoAdjust(true);
-      plan = getTrainingPlan();  // The plan may be rebuilt by the change.
-      int match_days = 0;
-      for (const TrainingDayPreview& day : getTrainingWeekPreview())
-        if (day.opponent != 0) ++match_days;
-      const int skill = skillOf(getDutyDelegate(Duty::TrainingSchedule),
-                                Duty::TrainingSchedule);
-      float condition = 0.0f;
-      int fit = 0;
-      for (const auto& player : getPlayersForTeam(club_id))
-      {
-        if (!isPlayerAvailable(player.get().getId())) continue;
-        condition += player.get().getDynamics().condition;
-        ++fit;
-      }
-      const bool tired =
-          fit > 0 && condition / static_cast<float>(fit) <
-                         LIGHT_TRAINING_CONDITION +
-                             LIGHT_TRAINING_PER_SKILL *
-                                 static_cast<float>(skill - AVERAGE_DUTY_SKILL);
-      const TrainingIntensity wanted = match_days >= 2 || tired
-                                           ? TrainingIntensity::Low
-                                           : TrainingIntensity::Normal;
-      if (plan->intensity != wanted) setTrainingIntensity(wanted);
-    }
-  }
-
+  if (isDelegated(Duty::Friendlies)) arrangeFriendlies(*this);
+  if (isDelegated(Duty::TrainingSchedule)) scheduleTraining(*this, club_id);
   if (isDelegated(Duty::ContractRenewals) && today.day == 1 &&
       today.month >= RENEWAL_FIRST_MONTH && today.month <= RENEWAL_LAST_MONTH)
-  {
-    std::vector<PlayerID> expiring;
-    for (const auto& player : getPlayersForTeam(club_id))
-    {
-      const Player& p = player.get();
-      const SquadRole role = getSquadRole(p.getId());
-      if (p.getContractYears() == 1 && p.getAge() <= RENEWAL_MAX_AGE &&
-          role != SquadRole::KeyPlayer && role != SquadRole::Fringe &&
-          !isAcademyPlayer(p.getId()))
-        expiring.push_back(p.getId());
-    }
-    for (const PlayerID player_id : expiring)
-    {
-      // The assistant meets the player's demands for an extension of the
-      // seasons he wants beyond this one, within the club's means.
-      const auto player = std::as_const(*gamedata).getPlayer(player_id);
-      if (!player || getContractTalkKind(player_id) !=
-                         TransferNegotiation::ContractKind::Renewal)
-        continue;
-      const std::uint8_t before = player->get().getContractYears();
-      const TransferNegotiation::ContractDemand demand = getPlayerDemand(
-          player_id, TransferNegotiation::ContractKind::Renewal);
-      TransferNegotiation::ContractOffer offer =
-          TransferNegotiation::demandedOffer(demand);
-      offer.years = static_cast<std::uint8_t>(std::min<int>(
-          before + std::max<int>(demand.min_years, 1),
-          TransferNegotiation::maxContractYears(player->get().getAge())));
-      if (offer.years <= before || !proposeContract(player_id, offer).completed)
-        continue;
-      std::vector<std::string> args = {player->get().getName(),
-                                       std::to_string(offer.years - before),
-                                       formatMoney(offer.weekly_wage)};
-      const char* body =
-          delegateText(getNamedDutyHolder(Duty::ContractRenewals),
-                       "INBOX_DELEGATE_RENEWED_BODY",
-                       "INBOX_DELEGATE_RENEWED_NAMED_BODY", args);
-      inbox.add(assistantNote(today, InboxCategory::Contract,
-                              "INBOX_DELEGATE_RENEWED_TITLE", body,
-                              std::move(args), player_id));
-    }
-  }
-
+    renewContracts(*this, *gamedata, inbox, club_id, today);
   if (isDelegated(Duty::ScoutingAssignments) && dayOrdinal(today) % 7 == 0)
-  {
-    std::vector<std::uint32_t> busy;
-    for (const ScoutAssignment& assignment : getScoutAssignments())
-      if (!assignment.finished) busy.push_back(assignment.scout_id);
-    std::vector<PlayerID> targets;
-    for (const ShortlistEntry& entry : getShortlist())
-      if (entry.stage != ShortlistStage::Passed &&
-          getScoutingKnowledge(entry.player_id) < SCOUT_KNOWLEDGE_TARGET)
-        targets.push_back(entry.player_id);
-    const std::int64_t cash = club->get().getFinances().getBalance();
-    // Starting an assignment may touch the scouting state: iterate a copy.
-    const std::vector<ScoutProfile> scouts = getScouts();
-    for (const ScoutProfile& scout : scouts)
-    {
-      if (std::ranges::contains(busy, scout.id)) continue;
-      ScoutTargetKind kind = ScoutTargetKind::League;
-      std::uint32_t target = club->get().getLeagueId();
-      std::uint16_t days = SCOUT_LEAGUE_DAYS;
-      if (!targets.empty())
-      {
-        kind = ScoutTargetKind::Player;
-        // Somebody who knows scouting sends each scout where he is best.
-        if (skillOf(getDutyDelegate(Duty::ScoutingAssignments),
-                    Duty::ScoutingAssignments) >= AVERAGE_DUTY_SKILL)
-          std::iter_swap(targets.begin(),
-                         std::ranges::max_element(
-                             targets, {},
-                             [&](PlayerID player_id)
-                             {
-                               return getScoutEffectiveness(
-                                          scout.id, ScoutTargetKind::Player,
-                                          player_id)
-                                   .multiplier;
-                             }));
-        target = targets.front();
-        days = SCOUT_PLAYER_DAYS;
-      }
-      const std::int64_t cost = getScoutAssignmentCost(kind, target, days);
-      if (cost <= 0 || cost * SCOUT_CASH_DIVISOR > cash) continue;
-      if (startScoutAssignment(scout.id, kind, target, days) !=
-          ScoutAssignError::None)
-        continue;
-      if (!targets.empty()) targets.erase(targets.begin());
-      std::vector<std::string> args = {scout.name, std::to_string(days),
-                                       formatMoney(cost)};
-      const bool one_player = kind == ScoutTargetKind::Player;
-      const char* body =
-          delegateText(getNamedDutyHolder(Duty::ScoutingAssignments),
-                       one_player ? "INBOX_DELEGATE_SCOUT_PLAYER_BODY"
-                                  : "INBOX_DELEGATE_SCOUT_LEAGUE_BODY",
-                       one_player ? "INBOX_DELEGATE_SCOUT_PLAYER_NAMED_BODY"
-                                  : "INBOX_DELEGATE_SCOUT_LEAGUE_NAMED_BODY",
-                       args);
-      inbox.add(assistantNote(today, InboxCategory::Transfer,
-                              "INBOX_DELEGATE_SCOUT_TITLE", body,
-                              std::move(args)));
-    }
-  }
-
+    assignScouts(*this, inbox, club->get(), today);
   if (isDelegated(Duty::YouthContracts))
-  {
-    const AcademyOverview academy = getAcademyOverview();
-    const int days_left =
-        dayOrdinal(academy.decision_deadline) - dayOrdinal(today);
-    if (academy.candidates > 0 && days_left >= 0 &&
-        days_left <= YOUTH_DECISION_LEAD_DAYS)
-    {
-      // Trialists whose estimated ceiling reaches the squad's level.
-      float squad_level = 0.0f;
-      int counted = 0;
-      for (const auto& player : getPlayersForTeam(club_id))
-      {
-        squad_level +=
-            static_cast<float>(player.get().getOverall(getStatsConfig()));
-        ++counted;
-      }
-      if (counted > 0) squad_level /= static_cast<float>(counted);
-      std::vector<std::string> signed_names;
-      for (const YouthPlayerView& trialist :
-           getYouthPlayers(YouthStatus::Candidate))
-      {
-        const float ceiling = 0.5f * (trialist.estimate.potential_low +
-                                      trialist.estimate.potential_high);
-        if (ceiling >= squad_level &&
-            signYouthCandidate(trialist.id) == YouthActionResult::Ok)
-          signed_names.push_back(trialist.name);
-      }
-      if (!signed_names.empty())
-      {
-        std::string names;
-        for (const std::string& name : signed_names)
-          names += (names.empty() ? "" : ", ") + name;
-        std::vector<std::string> args = {std::to_string(signed_names.size()),
-                                         names};
-        const char* body =
-            delegateText(getNamedDutyHolder(Duty::YouthContracts),
-                         "INBOX_DELEGATE_YOUTH_BODY",
-                         "INBOX_DELEGATE_YOUTH_NAMED_BODY", args);
-        inbox.add(assistantNote(today, InboxCategory::Youth,
-                                "INBOX_DELEGATE_YOUTH_TITLE", body,
-                                std::move(args)));
-      }
-    }
-  }
+    signTrialists(*this, inbox, club_id, today);
 }
 
 // ========== Opposition ==========

@@ -46,7 +46,7 @@ std::unique_ptr<GameController> makeCareer(int slot)
   return controller;
 }
 
-Player& mutablePlayer(GameController& controller, PlayerID id)
+Player& mutablePlayer(const GameController& controller, PlayerID id)
 {
   return controller.getGameData()->getPlayers().at(id);
 }

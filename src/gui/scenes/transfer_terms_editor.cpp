@@ -106,6 +106,94 @@ bool snap(const std::array<T, N>& options, V& value)
   value = static_cast<V>(nearest);
   return true;
 }
+
+/** The reachable targets of one bonus and how to label them. */
+struct TargetChoices
+{
+  std::span<const std::uint16_t> options;
+  const char* key;
+  TargetLabels& cache;
+};
+
+/** An add-on amount and, once it is set, the target that triggers it. */
+bool bonusRow(const char* label, const char* id, std::uint32_t& bonus,
+              std::uint16_t& target, const TargetChoices& choices)
+{
+  bool changed = false;
+  formLabel(label);
+  if (std::int64_t amount = bonus; UI::moneyInput(
+          id, amount, {.maximum = std::numeric_limits<std::uint32_t>::max()}))
+  {
+    bonus = static_cast<std::uint32_t>(amount);
+    changed = true;
+  }
+  if (bonus == 0)
+  {
+    target = 0;
+    return changed;
+  }
+  int targetIndex = optionIndex(choices.options, target);
+  if (target == 0)
+    target = choices.options[static_cast<std::size_t>(targetIndex)];
+  ImGui::PushID(id);
+  if (UI::segmented("##target", targetIndex,
+                    targetLabels(choices.cache, choices.key, choices.options)))
+  {
+    target = choices.options[static_cast<std::size_t>(targetIndex)];
+    changed = true;
+  }
+  ImGui::PopID();
+  return changed;
+}
+
+/** Purchase option or obligation of a loan, with its fee. */
+bool editPurchase(TransferNegotiation::LoanTerms& terms,
+                  std::uint32_t market_value)
+{
+  bool changed = false;
+  formLabel(LOC("LOAN_FIELD_PURCHASE"));
+  int purchase = 1;
+  if (terms.option_fee == 0 && !terms.obligation)
+    purchase = 0;
+  else if (terms.obligation)
+    purchase = 2;
+  const std::array<const char*, 3> purchases = {
+      LOC("LOAN_PURCHASE_NONE"), LOC("LOAN_PURCHASE_OPTION"),
+      LOC("LOAN_PURCHASE_OBLIGATION")};
+  const auto option_value =
+      static_cast<std::int64_t>(std::llround(
+          static_cast<double>(market_value) *
+          static_cast<double>(TransferTuning::Loan::OPTION_VALUE_MULTIPLE) /
+          static_cast<double>(FEE_STEP))) *
+      FEE_STEP;
+  if (UI::segmented("##loan_purchase", purchase, purchases))
+  {
+    terms.obligation = purchase == 2;
+    if (purchase == 0)
+      terms.option_fee = 0;
+    else if (terms.option_fee == 0)
+      terms.option_fee =
+          static_cast<std::uint32_t>(std::max(option_value, FEE_STEP));
+    changed = true;
+  }
+  if (purchase != 0)
+  {
+    formLabel(LOC("TRANSFER_FIELD_OPTION_FEE"));
+    std::int64_t option = terms.option_fee;
+    const std::array<UI::MoneyChip, 2> chips = {
+        {{LOC("TRANSFER_CHIP_VALUE"), static_cast<std::int64_t>(market_value)},
+         {LOC("TRANSFER_CHIP_OPTION_VALUE"), option_value}}};
+    if (UI::moneyInput("##loan_option", option,
+                       {.minimum = FEE_STEP,
+                        .maximum = std::numeric_limits<std::uint32_t>::max(),
+                        .chips = chips}))
+    {
+      terms.option_fee = static_cast<std::uint32_t>(option);
+      changed = true;
+    }
+  }
+  return changed;
+}
 }  // namespace
 
 bool snapToOptions(TransferNegotiation::OfferTerms& terms)
@@ -176,40 +264,15 @@ bool edit(TransferNegotiation::OfferTerms& terms,
   const bool addOns = beginPanel("##offer_add_ons", LOC("TRANSFER_ADD_ONS"));
   static TargetLabels appearance_labels;
   static TargetLabels goal_labels;
-  const auto bonusRow = [&](const char* label, const char* id,
-                            std::uint32_t& bonus, std::uint16_t& target,
-                            std::span<const std::uint16_t> options,
-                            const char* target_key, TargetLabels& cache)
-  {
-    formLabel(label);
-    if (std::int64_t amount = bonus; UI::moneyInput(
-            id, amount, {.maximum = std::numeric_limits<std::uint32_t>::max()}))
-    {
-      bonus = static_cast<std::uint32_t>(amount);
-      changed = true;
-    }
-    if (bonus == 0)
-    {
-      target = 0;
-      return;
-    }
-    int targetIndex = optionIndex(options, target);
-    if (target == 0) target = options[static_cast<std::size_t>(targetIndex)];
-    ImGui::PushID(id);
-    if (UI::segmented("##target", targetIndex,
-                      targetLabels(cache, target_key, options)))
-    {
-      target = options[static_cast<std::size_t>(targetIndex)];
-      changed = true;
-    }
-    ImGui::PopID();
-  };
-  bonusRow(LOC("TRANSFER_FIELD_APPEARANCE_BONUS"), "##app_bonus",
-           terms.appearance_bonus, terms.appearance_target, APPEARANCE_TARGETS,
-           "TRANSFER_APPS_SHORT", appearance_labels);
-  bonusRow(LOC("TRANSFER_FIELD_GOAL_BONUS"), "##goal_bonus", terms.goal_bonus,
-           terms.goal_target, GOAL_TARGETS, "TRANSFER_GOALS_SHORT",
-           goal_labels);
+  changed = bonusRow(LOC("TRANSFER_FIELD_APPEARANCE_BONUS"), "##app_bonus",
+                     terms.appearance_bonus, terms.appearance_target,
+                     {APPEARANCE_TARGETS, "TRANSFER_APPS_SHORT",
+                      appearance_labels}) ||
+            changed;
+  changed = bonusRow(LOC("TRANSFER_FIELD_GOAL_BONUS"), "##goal_bonus",
+                     terms.goal_bonus, terms.goal_target,
+                     {GOAL_TARGETS, "TRANSFER_GOALS_SHORT", goal_labels}) ||
+            changed;
   formLabel(LOC("TRANSFER_FIELD_SELL_ON"));
   if (int sellOnIndex = optionIndex(SELL_ON_OPTIONS, terms.sell_on_percent);
       UI::segmented("##sell_on", sellOnIndex, SELL_ON_LABELS))
@@ -276,47 +339,7 @@ bool editLoan(TransferNegotiation::LoanTerms& terms, std::uint32_t market_value)
     changed = true;
   }
 
-  formLabel(LOC("LOAN_FIELD_PURCHASE"));
-  int purchase = 1;
-  if (terms.option_fee == 0 && !terms.obligation)
-    purchase = 0;
-  else if (terms.obligation)
-    purchase = 2;
-  const std::array<const char*, 3> purchases = {
-      LOC("LOAN_PURCHASE_NONE"), LOC("LOAN_PURCHASE_OPTION"),
-      LOC("LOAN_PURCHASE_OBLIGATION")};
-  const auto option_value =
-      static_cast<std::int64_t>(std::llround(
-          static_cast<double>(market_value) *
-          static_cast<double>(TransferTuning::Loan::OPTION_VALUE_MULTIPLE) /
-          static_cast<double>(FEE_STEP))) *
-      FEE_STEP;
-  if (UI::segmented("##loan_purchase", purchase, purchases))
-  {
-    terms.obligation = purchase == 2;
-    if (purchase == 0)
-      terms.option_fee = 0;
-    else if (terms.option_fee == 0)
-      terms.option_fee =
-          static_cast<std::uint32_t>(std::max(option_value, FEE_STEP));
-    changed = true;
-  }
-  if (purchase != 0)
-  {
-    formLabel(LOC("TRANSFER_FIELD_OPTION_FEE"));
-    std::int64_t option = terms.option_fee;
-    const std::array<UI::MoneyChip, 2> chips = {
-        {{LOC("TRANSFER_CHIP_VALUE"), static_cast<std::int64_t>(market_value)},
-         {LOC("TRANSFER_CHIP_OPTION_VALUE"), option_value}}};
-    if (UI::moneyInput("##loan_option", option,
-                       {.minimum = FEE_STEP,
-                        .maximum = std::numeric_limits<std::uint32_t>::max(),
-                        .chips = chips}))
-    {
-      terms.option_fee = static_cast<std::uint32_t>(option);
-      changed = true;
-    }
-  }
+  changed = editPurchase(terms, market_value) || changed;
 
   formLabel(LOC("TRANSFER_FIELD_RECALL"));
   int recall = terms.recall_clause ? 1 : 0;

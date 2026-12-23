@@ -13,6 +13,7 @@
 #include <bit>
 #include <cmath>
 #include <limits>
+#include <utility>
 
 // Seeded draws must round identically everywhere: no fused multiply-add
 // (the build also passes -ffp-contract=off to GCC and Clang).
@@ -300,7 +301,7 @@ WorldRng WorldRng::stream(std::uint64_t world_seed, RngDomain domain,
                           std::uint64_t key_a, std::uint64_t key_b)
 {
   const std::uint64_t domain_hash =
-      mixHash(world_seed, static_cast<std::uint64_t>(domain));
+      mixHash(world_seed, std::to_underlying(domain));
   return WorldRng(mixHash(mixHash(domain_hash, key_a), key_b));
 }
 
@@ -308,7 +309,7 @@ double WorldRng::hashUniform(std::uint64_t world_seed, RngDomain domain,
                              std::uint64_t key_a, std::uint64_t key_b)
 {
   const std::uint64_t domain_hash =
-      mixHash(world_seed, static_cast<std::uint64_t>(domain));
+      mixHash(world_seed, std::to_underlying(domain));
   return toUnit(mixHash(mixHash(domain_hash, key_a), key_b));
 }
 
