@@ -13,6 +13,7 @@
 #include <SDL3/SDL.h>
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <cstdlib>
@@ -23,6 +24,8 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <ranges>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -33,12 +36,14 @@
 #include "global/thread_pool.h"
 #include "gui/view_models/formation.h"
 #include "model/match_tuning.h"
+#include "model/player_habits.h"
 #include "tools/lab_fixtures.h"
 #include "tools/lab_report.h"
 #include "tools/lab_runner.h"
 #include "tools/lab_season.h"
 #include "tools/lab_touch_sensitivity.h"
 #include "tools/lab_trace.h"
+#include "tools/lab_traits.h"
 #include "tools/match_sandbox_game_xg.h"
 #include "tools/match_sandbox_measure.h"
 #include "tools/match_sandbox_session.h"
@@ -87,6 +92,8 @@ Usage:
                  [--managers HOME,AWAY] [--ball B] [--out-of-play O]
                  [--home-advantage X] [--possession aardvark|binturong]
                  [--out-dir DIR]
+  fm_lab traits  [--traits HABIT_...,HABIT_...] [--n N] [--seed S]
+                 [--rating X] [--threads T] [--out-dir DIR]
   fm_lab drill   [--brains HOME,AWAY] [--bodies HOME,AWAY] [--handshake H]
                  [--referee R] [--managers HOME,AWAY] [--ball B]
                  [--out-of-play O] [--possession aardvark|binturong]
@@ -120,6 +127,10 @@ trace    the first --seconds (default 10) of each match matches would play
          comparing two builds tick by tick
 tactics  round robin of the tactic presets between equal teams; each seed is
          played twice with home and away swapped
+traits   the same matches with and without each playing habit ("trait"), all
+         of a side's players having it: what it changes per match, "*" where
+         the change is clear of chance (default 400 matches per trait, with
+         the engine career matches use)
 drill    a match sandbox drill measured headless: the same options as
          match_sandbox --measure (a sweep of one setting, optionally by a
          second, over repeated seeds; a preset fills settings in, --set
@@ -237,7 +248,7 @@ Arguments parseArguments(int argc, char** argv)
   static constexpr std::array<std::string_view, 7> FLAGS = {
       "--spread",      "--uniform", "--knockout", "--reload",
       "--full-engine", "--help",    "-h"};
-  static constexpr std::array<std::string_view, 26> OPTIONS = {
+  static constexpr std::array<std::string_view, 27> OPTIONS = {
       "--formation",   "--n",
       "--seed",        "--home-rating",
       "--away-rating", "--rating",
@@ -250,7 +261,8 @@ Arguments parseArguments(int argc, char** argv)
       "--managers",    "--ball",
       "--out-of-play", "--home-advantage",
       "--knobs",       "--possession",
-      "--out",         "--seconds"};
+      "--out",         "--seconds",
+      "--traits"};
   Arguments arguments;
   if (argc < 2)
   {
@@ -962,6 +974,58 @@ Lab::LabReport runTacticsMode(const Arguments& arguments, unsigned threads)
   return report;
 }
 
+Lab::LabReport runTraitsMode(const Arguments& arguments, unsigned threads)
+{
+  Lab::TraitOptions options;
+  options.matches = parseNumber<int>(arguments, "--n", 400, 2, 1'000'000);
+  options.seed =
+      parseNumber<std::uint64_t>(arguments, "--seed", 1, 0, UINT64_MAX / 2);
+  options.rating =
+      parseNumber<float>(arguments, "--rating", DEFAULT_RATING, 1.0F, 99.0F);
+  options.threads = threads;
+  std::istringstream names(arguments.value("--traits").value_or(""));
+  for (std::string name; std::getline(names, name, ',');)
+  {
+    const auto known = std::views::iota(std::size_t{0}, PLAYER_HABIT_COUNT);
+    const auto found = std::ranges::find_if(
+        known,
+        [&name](std::size_t index)
+        {
+          return name == HabitModel::nameKey(static_cast<PlayerHabit>(index));
+        });
+    if (found == known.end())
+    {
+      throw UsageError(std::format("unknown trait '{}'", name));
+    }
+    options.habits.push_back(static_cast<PlayerHabit>(*found));
+  }
+  const auto started = std::chrono::steady_clock::now();
+  std::size_t played = 0;
+  Lab::LabReport report;
+  report.tables.push_back(Lab::traitTable(
+      options, Lab::loadStatsConfig(),
+      [&played](std::size_t done, std::size_t total)
+      {
+        played = total;
+        std::cerr << std::format("[fm_lab] {}/{} matches\n", done, total);
+      }));
+  report.mode = "traits";
+  report.seed = options.seed;
+  report.samples = played;
+  report.threads = threads;
+  report.wall_seconds =
+      std::chrono::duration<double>(std::chrono::steady_clock::now() - started)
+          .count();
+  report.ms_per_match =
+      1000.0 * report.wall_seconds / static_cast<double>(played);
+  report.parameters["rating"] = std::format("{:.0f}", options.rating);
+  report.notes.emplace_back(
+      "Every outfield player the trait suits has it, which no real side does: "
+      "read the direction and the balance of goals, not the size for one "
+      "player.");
+  return report;
+}
+
 Lab::LabReport runSeasonMode(const Arguments& arguments, unsigned threads)
 {
   Lab::SeasonOptions options;
@@ -1489,7 +1553,8 @@ int main(int argc, char** argv)
       return Lab::ExitCode::OK;
     }
     if (arguments.mode != "matches" && arguments.mode != "season" &&
-        arguments.mode != "tactics" && arguments.mode != "trace")
+        arguments.mode != "tactics" && arguments.mode != "traits" &&
+        arguments.mode != "trace")
     {
       throw UsageError(std::format("unknown mode '{}'", arguments.mode));
     }
@@ -1529,6 +1594,10 @@ int main(int argc, char** argv)
     else if (arguments.mode == "tactics")
     {
       report = runTacticsMode(arguments, threads);
+    }
+    else if (arguments.mode == "traits")
+    {
+      report = runTraitsMode(arguments, threads);
     }
     else
     {

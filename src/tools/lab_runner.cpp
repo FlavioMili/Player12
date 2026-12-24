@@ -762,6 +762,18 @@ std::uint32_t matchSeed(std::uint64_t seed, std::uint64_t index)
 
 namespace
 {
+void giveHabits(Player& player, HabitSet habits)
+{
+  for (std::size_t index = 0; index < PLAYER_HABIT_COUNT; ++index)
+  {
+    const auto habit = static_cast<PlayerHabit>(index);
+    if (habits.has(habit) && HabitModel::suits(player.getRole(), habit))
+    {
+      player.mutableSkillset().habits.add(habit);
+    }
+  }
+}
+
 /** Builds the job's squads and engine, sets every seam, and hands the engine
  * and both lineups to `use` (simulateMatch, traceMatch). */
 template <typename Use>
@@ -772,9 +784,16 @@ auto withMatchEngine(const MatchJob& job, const StatsConfig& config, Use&& use)
   {
     const FormationSlots* formation =
         side.formation ? &*side.formation : nullptr;
-    return side.uniform
-               ? buildUniformLineup(id, side.rating, config, pool, formation)
-               : buildLabLineup(id, side.rating, pool, formation);
+    const std::size_t first = pool.size();
+    Lineup lineup =
+        side.uniform
+            ? buildUniformLineup(id, side.rating, config, pool, formation)
+            : buildLabLineup(id, side.rating, pool, formation);
+    for (std::size_t index = first; index < pool.size(); ++index)
+    {
+      giveHabits(*pool[index], side.habits);
+    }
+    return lineup;
   };
   const Lineup home = build(HOME_TEAM_ID, job.home);
   const Lineup away = build(AWAY_TEAM_ID, job.away);
@@ -856,6 +875,25 @@ void traceMatch(const MatchJob& job, const StatsConfig& config, int ticks,
           writeTraceRows(out, run, tick, engine);
         }
         return 0;
+      });
+}
+
+void observeMatch(const MatchJob& job, const StatsConfig& config,
+                  const std::function<void(const MatchEngine&)>& observe)
+{
+  withMatchEngine(
+      job, config,
+      [&job, &observe](MatchEngine& engine, const Lineup&, const Lineup&)
+      {
+        for (int step = 0; engine.getState() != MatchState::FULL_TIME; ++step)
+        {
+          if (step >= MAX_HEADLESS_UPDATES)
+          {
+            throw SimulationError(job.seed, "match did not reach full time");
+          }
+          engine.update(HEADLESS_STEP_SECONDS);
+          observe(engine);
+        }
       });
 }
 

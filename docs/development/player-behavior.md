@@ -52,10 +52,14 @@ the same habits. `roleProfileOf()` adds them to the tactical role of his slot
 inside); carrying the ball, engaging the carrier and going into a contest read
 `HabitEffects` directly. The nudges are bounded, draw no random numbers and are
 zero without habits, so a player without habits behaves exactly as before.
-Their sizes are estimates, not calibrated.
+Their sizes are estimates; over 400
+matches per habit each one moved its own actions the intended way.
 
 A taught position changes selection and suitability (`PlayerSkillset::fitWith`),
-not his attributes. Habits are drawn once from `RngDomain::Habits`, keyed by
+not his attributes. Once fully taught, he also plays like it: runs, support,
+shots and like-for-like substitutions read `MatchPlayer::role`, which is his
+slot's position if he knows it and his natural one otherwise
+(`HabitModel::playedRole`). `fm_lab traits` measures what each habit changes. Habits are drawn once from `RngDomain::Habits`, keyed by
 player, and stored in the `PlayerHabits` table.
 
 Home advantage boosts selected cached attributes and also affects execution

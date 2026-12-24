@@ -470,6 +470,9 @@ struct MatchPlayer
   float vision = MatchTuning::Player::DEFAULT_ATTRIBUTE;
   /** Playing habits; none leaves every choice as it is. */
   HabitSet habits;
+  /** The position he plays like: his natural one, or his slot's once he was
+   * taught it (MatchEngine::refreshPlayedRole). */
+  PlayerRole role = PlayerRole::UNKNOWN;
   float heightMetres = MatchTuning::Units::DEFAULT_PLAYER_HEIGHT_METRES;
   /** Derived stats (match_derived_stats.h: future game stats and
    * match-engine-only stats), ratings 0-1 worked out from the attributes
@@ -5151,6 +5154,8 @@ class MatchEngine
   /** Base positions of a side's outfield players from its formation slots
    * (a side short of players also sits a little deeper). */
   void placeFormation(bool homeTeam);
+  /** Sets MatchPlayer::role; needed whenever he or his slot changes. */
+  void refreshPlayedRole(MatchPlayer& matchPlayer) const;
   /** Tactical familiarity in force: the drilled level less a reshape cost. */
   float effectiveFamiliarity(std::size_t team) const;
   bool isControlled(const MatchPlayer& player) const;

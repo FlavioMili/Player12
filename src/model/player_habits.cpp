@@ -347,6 +347,11 @@ float naturalFit(PlayerRole actual, PlayerRole slot)
   return std::hypot(from.x - to.x, across) <= NEAR_METRES_SHARE ? 0.75f : 0.55f;
 }
 
+PlayerRole playedRole(const Player& player, PlayerRole slot)
+{
+  return player.getSkillset().knows(slot) ? slot : player.getRole();
+}
+
 float coachingFor(const StaffEffects& effects, SkillTrainingKind kind,
                   std::uint8_t target)
 {

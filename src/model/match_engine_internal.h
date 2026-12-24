@@ -23,6 +23,7 @@
 #include "model/match_engine.h"
 #include "model/match_ground.h"
 #include "model/match_tuning.h"
+#include "model/player.h"
 
 // The kinematics kernel runs 8 players at a time where the processor
 // supports it; every variant does the same IEEE arithmetic.
@@ -634,6 +635,14 @@ inline int roleGroup(PlayerRole role)
     return 3;
   }
   return 2;
+}
+
+/** True when he can stand in for a @p wanted: his line of the side is the
+ * same, or he was fully taught the position. */
+inline bool coversGroupOf(const Player& player, PlayerRole wanted)
+{
+  return roleGroup(player.getRole()) == roleGroup(wanted) ||
+         player.getSkillset().knows(wanted);
 }
 
 /** Stable insertion sort of the first `count` entries (tiny fixed arrays). */
