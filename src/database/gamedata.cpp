@@ -9,6 +9,7 @@
 #include "database/gamedata.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bitset>
 #include <chrono>
 #include <cstdlib>
@@ -920,6 +921,8 @@ void GameData::loadStatsConfig()
   }
   nlohmann::json stats_config_json = nlohmann::json::parse(f);
   stats_config = stats_config_json.get<StatsConfig>();
+  static std::atomic<std::uint64_t> revisions{0};
+  stats_config.revision = ++revisions;
 }
 
 const StatsConfig& GameData::getStatsConfig() const { return stats_config; }

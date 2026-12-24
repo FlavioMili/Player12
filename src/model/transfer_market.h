@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -645,6 +646,11 @@ class TransferMarket
   std::unordered_map<PlayerID, LoanDeal> active_loans;
   std::unordered_map<PlayerID, PreContractDeal> pre_contracts;
   std::unordered_map<PlayerID, PlayerMarketFlags> player_flags;
+  /** The loan-listed players of player_flags by position group: every club
+   * looks through them for each of its needs. */
+  std::map<PlayerRole, std::vector<PlayerID>> loan_board;
+  /** Keeps loan_board in step with a player's loan_listed flag. */
+  void updateLoanBoard(PlayerID player_id, bool listed);
   std::vector<IncomingOffer> incoming;
   std::unordered_map<PlayerID, Negotiation> negotiations;
   std::vector<TalksCooldown> cooldowns;

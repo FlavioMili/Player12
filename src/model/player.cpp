@@ -103,10 +103,28 @@ const std::map<std::string, float>& Player::getStats() const { return _stats; }
 void Player::setStats(const std::map<std::string, float>& new_stats)
 {
   _stats = new_stats;
+  forgetRatings();
+}
+
+void Player::forgetRatings()
+{
+  _cached_overall.clear();
   _cached_market_value.store(0);
 }
 
 double Player::getOverall(const StatsConfig& stats_config) const
+{
+  // Asked for far more often than the attributes change, which makes the
+  // look-ups by name worth saving.
+  if (_cached_overall.holds(stats_config.revision))
+    return _cached_overall.load();
+  const double overall = workOutOverall(stats_config);
+  if (stats_config.revision != 0)
+    _cached_overall.store(overall, stats_config.revision);
+  return overall;
+}
+
+double Player::workOutOverall(const StatsConfig& stats_config) const
 {
   double overall = 0.0;
   const auto role_config_it =
@@ -182,7 +200,7 @@ float yearlyChange(StatGroup group, int age, PlayerRole role)
 void Player::agePlayer()
 {
   ++_age;
-  _cached_market_value.store(0);
+  forgetRatings();
 
   // Professional players look after themselves: 0.8x-1.2x decline. [P]
   const float care =
@@ -207,7 +225,7 @@ void Player::train(const std::vector<std::string>& focus_stats, float amount)
         std::clamp(it->second + amount, static_cast<float>(MIN_STAT_VAL),
                    static_cast<float>(MAX_STAT_VAL));
   }
-  _cached_market_value.store(0);
+  forgetRatings();
 }
 
 float Player::getPotential() const { return _potential; }

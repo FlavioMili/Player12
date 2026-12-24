@@ -369,7 +369,8 @@ void TransferMarket::clearOnMove(PlayerID player_id)
   {
     found->second.release_clause = 0;
     found->second.promised_role.reset();
-    found->second.loan_listed = false;
+    if (std::exchange(found->second.loan_listed, false))
+      updateLoanBoard(player_id, false);
     found->second.not_for_sale_until = 0;
     pruneFlags(player_id);
   }
@@ -1793,21 +1794,19 @@ std::optional<PlayerID> TransferMarket::bestLoanCandidate(
 {
   const auto club = gamedata->getTeam(club_id);
   if (!club) return std::nullopt;
+  const auto listed = loan_board.find(need.group);
+  if (listed == loan_board.end()) return std::nullopt;
   const StatsConfig& config = gamedata->getStatsConfig();
   std::optional<PlayerID> best;
   auto best_overall = static_cast<double>(
       need.min_overall - TransferTuning::Market::LOAN_LEVEL_SLACK);
-  for (const auto& [player_id, extras] : player_flags)
+  for (const PlayerID player_id : listed->second)
   {
-    if (!extras.loan_listed) continue;
     const auto player = gamedata->getPlayer(player_id);
     if (!player) continue;
     const Player& p = player->get();
     const TeamID parent = p.getTeamId();
-    // Cheap checks before the overall (a dozen map lookups per player).
-    if (parent == club_id || parent == FREE_AGENTS_TEAM_ID ||
-        positionGroup(p.getRole()) != need.group)
-      continue;
+    if (parent == club_id || parent == FREE_AGENTS_TEAM_ID) continue;
     const double overall = p.getOverall(config);
     if (overall < best_overall ||
         (best.has_value() && overall == best_overall && player_id > *best) ||
@@ -2909,8 +2908,21 @@ const PlayerMarketFlags* TransferMarket::flags(PlayerID player_id) const
 
 void TransferMarket::setLoanListed(PlayerID player_id, bool listed)
 {
-  mutableFlags(player_id).loan_listed = listed;
+  if (std::exchange(mutableFlags(player_id).loan_listed, listed) != listed)
+    updateLoanBoard(player_id, listed);
   pruneFlags(player_id);
+}
+
+void TransferMarket::updateLoanBoard(PlayerID player_id, bool listed)
+{
+  if (!listed)
+  {
+    // Also reached for players who have just left the game.
+    for (auto& [group, players] : loan_board) std::erase(players, player_id);
+    return;
+  }
+  if (const auto player = gamedata->getPlayer(player_id))
+    loan_board[positionGroup(player->get().getRole())].push_back(player_id);
 }
 
 bool TransferMarket::isLoanListed(PlayerID player_id) const
@@ -2971,6 +2983,9 @@ void TransferMarket::load(const std::shared_ptr<DatabaseConnection>& db_conn)
   for (const PreContractDeal& deal : repository.loadPreContracts())
     pre_contracts[deal.player_id] = deal;
   player_flags = repository.loadFlags();
+  loan_board.clear();
+  for (const auto& [player_id, extras] : player_flags)
+    if (extras.loan_listed) updateLoanBoard(player_id, true);
   incoming.clear();
   negotiations.clear();
   cooldowns.clear();
