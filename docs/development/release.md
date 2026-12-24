@@ -103,9 +103,9 @@ commit they were built from.
 
 ## What each job does
 
-All jobs build `Release` with pinned FetchContent dependencies and cache the
-fetched sources (`build/_deps/*-src`). CMake subbuilds contain absolute paths and are never
-cached; source-cache keys also include the repository name. Every platform also
+All jobs build `Release` with pinned FetchContent dependencies. Their sources
+are not cached: CMake downloads them again when only the source folders are
+restored, so large ones are fetched as small archives instead. Every platform
 caches compiler output with ccache, saved before the tests so that a failing
 run still helps the next one. The slow lanes (`full-tests.yml`) build the same
 configuration as the Linux package job and reuse its caches. Packages use two extra CMake options so

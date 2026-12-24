@@ -61,7 +61,8 @@ jobs:
       CXX: g++-14
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_MAXSIZE: 500M
+      # One sanitized build fills more than the 500 MB the other jobs need.
+      CCACHE_MAXSIZE: 1500M
       SDL_VIDEO_DRIVER: dummy
       SDL_VIDEODRIVER: dummy
       SDL_AUDIO_DRIVER: dummy
@@ -83,13 +84,6 @@ jobs:
             libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev \
             libudev-dev libwayland-dev libdecor-0-dev liburing-dev
 
-      - name: Cache FetchContent sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/debug-sanitized/_deps/*-src
-          key: fetchcontent-sources-v2-${{ github.repository }}-linux-sanitized-${{ hashFiles('CMakeLists.txt') }}
-
       - name: Restore ccache
         id: ccache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -105,9 +99,11 @@ jobs:
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
       - name: Build
-        run: >
-          cmake --build --preset debug-sanitized --parallel 4
-          --target core_unit_tests sanitizer_probe
+        run: |
+          ccache --zero-stats
+          cmake --build --preset debug-sanitized --parallel 4 \
+            --target core_unit_tests sanitizer_probe
+          ccache --show-stats
 
       # Saved before the tests, so a failing run still speeds up the next one.
       - name: Save ccache
@@ -121,6 +117,14 @@ jobs:
         run: >
           ctest --preset debug-sanitized --parallel 4 --timeout 900
           -L "core|sanitizer" -LE "playtest|monkey|slow"
+
+      - name: List the slowest tests
+        if: always()
+        run: >
+          grep -hoE "\[ +OK \] .*\([0-9]+ ms\)"
+          build/debug-sanitized/Testing/Temporary/LastTest.log
+          | sed -E "s/.*OK \] (.*) \(([0-9]+) ms\)/\2 ms \1/"
+          | sort -rn | awk "NR <= 40" || true
 
   # One rolling "nightly" pre-release: each successful main push replaces it,
   # so the releases page lists the official versions plus one current build.
