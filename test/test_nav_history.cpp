@@ -386,3 +386,17 @@ TEST(SwipeGestureTest, SuppressedGestureIsIgnoredUntilItEnds)
   gesture.reset();
   EXPECT_FLOAT_EQ(gesture.progress(0), 0.0f);
 }
+
+TEST(FramePacingTest, CounterFollowsTheFrameRate)
+{
+  FrameCounter counter;
+  std::uint64_t now = 1;
+  const auto draw = [&](int frames, std::uint64_t gap_ns)
+  {
+    for (int frame = 0; frame < frames; ++frame) counter.frame(now += gap_ns);
+  };
+  draw(100, 10'000'000);
+  EXPECT_NEAR(counter.perSecond(), 100.0f, 1.0f);
+  draw(12, 100'000'000);
+  EXPECT_NEAR(counter.perSecond(), 10.0f, 1.0f);
+}

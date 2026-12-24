@@ -395,6 +395,11 @@ void GUIView::render()
   {
     editor_dialog->render();
   }
+  frame_counter.frame(SDL_GetTicksNS());
+  if (SettingsManager::instance()->get().show_fps)
+  {
+    renderFrameRate();
+  }
 
   ImGui::Render();
   if (paintsOnlyCaptures && !backdropPending && !screenshotPending)
@@ -456,6 +461,21 @@ void GUIView::render()
       reportMatchRenderTimings();
     }
   }
+}
+
+void GUIView::renderFrameRate() const
+{
+  const std::string text =
+      std::format("{:.0f} FPS", static_cast<double>(frame_counter.perSecond()));
+  const ImVec2 size = ImGui::CalcTextSize(text.c_str());
+  const float margin = ImGui::GetStyle().FramePadding.x;
+  const ImVec2 corner{ImGui::GetIO().DisplaySize.x - size.x - margin * 2.0F,
+                      0.0F};
+  ImDrawList* const list = ImGui::GetForegroundDrawList();
+  list->AddRectFilled(corner, {ImGui::GetIO().DisplaySize.x, size.y + margin},
+                      IM_COL32(0, 0, 0, 190));
+  list->AddText({corner.x + margin, margin / 2.0F}, IM_COL32_WHITE,
+                text.c_str());
 }
 
 void GUIView::beginMatchRenderTimings()

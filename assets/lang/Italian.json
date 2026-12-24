@@ -3670,6 +3670,8 @@
   "SETTINGS_FULLSCREEN_HELP": "Usa tutto lo schermo. Durante una partita si attiva anche con Alt+Invio.",
   "SETTINGS_VSYNC": "VSync",
   "SETTINGS_VSYNC_HELP": "Attende l'aggiornamento dello schermo prima di disegnare il fotogramma successivo: niente tearing nella partita 3D, leggermente più ritardo nei comandi.",
+  "SETTINGS_SHOW_FPS": "Mostra FPS",
+  "SETTINGS_SHOW_FPS_HELP": "Mostra i fotogrammi al secondo in alto a destra nella finestra. Le schermate ferme scendono a circa 10 al secondo quando non le usi: è normale.",
   "SETTINGS_THEME_HELP": "Colori di tutte le schermate. Alto contrasto è indicato per stanze luminose e vista ridotta.",
   "SETTINGS_COLOR_VISION": "Visione dei colori",
   "SETTINGS_COLOR_VISION_HELP": "Colori per notizie buone e cattive, valutazioni e avvisi. Le modalità adattate non contrappongono mai rosso e verde.",

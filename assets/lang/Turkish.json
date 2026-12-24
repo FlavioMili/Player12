@@ -3538,6 +3538,8 @@
   "SETTINGS_FULLSCREEN_HELP": "Tüm ekranı kullan. Alt+Enter de maç sırasında tam ekranı açıp kapatır.",
   "SETTINGS_VSYNC": "Dikey senkronizasyon",
   "SETTINGS_VSYNC_HELP": "Sonraki kareyi çizmeden önce ekranın yenilenmesini bekler: 3B maçta görüntü yırtılması olmaz, giriş gecikmesi biraz artar.",
+  "SETTINGS_SHOW_FPS": "FPS'yi göster",
+  "SETTINGS_SHOW_FPS_HELP": "Pencerenin sağ üst köşesinde saniyedeki kare sayısını gösterir. Dokunulmayan durağan ekranlar saniyede yaklaşık 10 kareye iner; bu normaldir.",
   "SETTINGS_THEME_HELP": "Her yönetim ekranının renkleri. Yüksek kontrast aydınlık odalara ve zayıf görüşe uygundur.",
   "SETTINGS_COLOR_VISION": "Renk görüşü",
   "SETTINGS_COLOR_VISION_HELP": "İyi ve kötü haberler, puanlar ve uyarılar için renkler. Güvenli modlar asla kırmızı ile yeşile dayanmaz.",

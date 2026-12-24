@@ -399,8 +399,12 @@ void SettingsScene::renderGeneral()
                Applies::ON_APPLY);
   ImGui::Checkbox("##vsync", &vsync);
   rowTooltip(LOC("SETTINGS_VSYNC_HELP"), Applies::ON_APPLY);
-  // Live match behaviour (applied at once, Cancel restores it).
+  // From here on applied at once (Cancel restores it).
   Settings& settings = SettingsManager::instance()->get();
+  settingLabel(LOC("SETTINGS_SHOW_FPS"), LOC("SETTINGS_SHOW_FPS_HELP"));
+  ImGui::Checkbox("##show_fps", &settings.show_fps);
+  rowTooltip(LOC("SETTINGS_SHOW_FPS_HELP"));
+  // Live match behaviour.
   settingLabel(LOC("SETTINGS_MATCH_PAUSE_BREAKS"),
                LOC("SETTINGS_MATCH_PAUSE_BREAKS_HELP"));
   ImGui::Checkbox("##pause_at_breaks", &settings.pause_at_breaks);

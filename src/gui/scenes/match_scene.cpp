@@ -38,6 +38,7 @@
 #include "gui/scenes/main_game_scene.h"
 #include "gui/scenes/match_report_scene.h"
 #include "gui/scenes/match_shouts_bar.h"
+#include "gui/scenes/settings_scene.h"
 #include "gui/view_models/competition_view.h"
 #include "gui/view_models/match_clock.h"
 #include "gui/widgets/format.h"
@@ -2428,6 +2429,17 @@ void MatchScene::renderControls()
   ImGui::EndDisabled();
   renderAssistantPopup(guiView, assistant_substitutions,
                        [this] { applySubstitutionPolicy(); });
+
+  // The match stands still while the settings cover it. Not in play mode: a
+  // held key would be let go unseen.
+  if (!sandbox && !play.isActive())
+  {
+    UI::sameLineIfFits(UI::buttonWidth(LOC("SETTINGS_TITLE")));
+    if (ImGui::Button(LOC("SETTINGS_TITLE")))
+    {
+      guiView->overlayScene(std::make_unique<SettingsScene>(guiView, true));
+    }
+  }
 
   renderStatusLine(pre_match_note, substitution_status, debug_status,
                    substitution_refused);

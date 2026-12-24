@@ -262,6 +262,10 @@ class GUIView
   bool history_step = false;
   SwipeGesture swipe_gesture;
   FramePacing frame_pacing;
+  FrameCounter frame_counter;
+  /** Frame rate in the corner of the window, when switched on in
+   * the settings. */
+  void renderFrameRate() const;
   /** Records the screen shown after a scene change. */
   void recordHistory();
 
