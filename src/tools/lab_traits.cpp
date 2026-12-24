@@ -147,6 +147,23 @@ class Watch
   double width = 0.0;
 };
 
+/** The engine career matches are played with (MatchEngine's own defaults),
+ * not the lab's: the traits are tuned for the game. */
+void useGameEngine(MatchJob& job)
+{
+  for (TeamSetup* side : {&job.home, &job.away})
+  {
+    side->brain = BrainId::AARDVARK;
+    side->body = BodyId::AARDVARK;
+    side->manager = ManagerId::AARDVARK;
+  }
+  job.handshake = HandshakeId::AARDVARK;
+  job.referee = RefereeId::AARDVARK;
+  job.ballPhysics = BallPhysicsId::AARDVARK;
+  job.outOfPlay = OutOfPlayId::AARDVARK;
+  job.possession = PossessionId::AARDVARK;
+}
+
 /** The change of one measure over the paired matches, for the table. */
 std::string change(std::span<const Row> without, std::span<const Row> with,
                    Measure measure)
@@ -203,6 +220,7 @@ TextTable traitTable(
     job.seed = matchSeed(options.seed, index);
     job.home.rating = options.rating;
     job.away.rating = options.rating;
+    useGameEngine(job);
     if (!reference) (home ? job.home : job.away).habits.add(habit);
     Watch watch(home, habit);
     observeMatch(job, config,

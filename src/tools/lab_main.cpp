@@ -129,7 +129,8 @@ tactics  round robin of the tactic presets between equal teams; each seed is
          played twice with home and away swapped
 traits   the same matches with and without each playing habit ("trait"), all
          of a side's players having it: what it changes per match, "*" where
-         the change is clear of chance (default 100 matches per trait)
+         the change is clear of chance (default 400 matches per trait, with
+         the engine career matches use)
 drill    a match sandbox drill measured headless: the same options as
          match_sandbox --measure (a sweep of one setting, optionally by a
          second, over repeated seeds; a preset fills settings in, --set
@@ -976,7 +977,7 @@ Lab::LabReport runTacticsMode(const Arguments& arguments, unsigned threads)
 Lab::LabReport runTraitsMode(const Arguments& arguments, unsigned threads)
 {
   Lab::TraitOptions options;
-  options.matches = parseNumber<int>(arguments, "--n", 100, 2, 1'000'000);
+  options.matches = parseNumber<int>(arguments, "--n", 400, 2, 1'000'000);
   options.seed =
       parseNumber<std::uint64_t>(arguments, "--seed", 1, 0, UINT64_MAX / 2);
   options.rating =
