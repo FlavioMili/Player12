@@ -428,6 +428,11 @@ target_link_libraries(play_mode_ui_tests PRIVATE GTest::gtest_main fm_ui)
 set_property(TARGET play_mode_ui_tests PROPERTY TEST_LAUNCHER "${FM_TEST_LAUNCHER}")
 fm_discover(play_mode_ui_tests PREFIX "play_ui::" LABELS "unit;gui" OLD_TIMEOUT 600)
 
+# The active footballer drawn ahead of the match steps.
+add_executable(match_play_prediction_tests test_match_play_prediction.cpp)
+target_link_libraries(match_play_prediction_tests PRIVATE GTest::gtest_main fm_ui)
+fm_discover(match_play_prediction_tests PREFIX "play_prediction::" LABELS "unit")
+
 # Planning, holiday, awards and records screens through the real GUIView
 # (screenshots in the runtime captures folder).
 add_executable(career_ui_tests test_career_ui.cpp)

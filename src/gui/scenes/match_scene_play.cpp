@@ -281,6 +281,42 @@ void MatchScene::updatePlay(float deltaTime)
   }
 }
 
+void MatchScene::predictPlay()
+{
+  if (!play.isActive() || !engine)
+  {
+    play_prediction.clear();
+    return;
+  }
+  MatchPlayPrediction::Man man;
+  const PlayerID current = engine->getControlledPlayer();
+  if (engine->getState() == MatchState::PLAYING)
+  {
+    const Player* carrier = engine->getPossessionAttachment();
+    for (const MatchPlayer& player : engine->getPlayers())
+    {
+      if (player.player == nullptr)
+      {
+        continue;
+      }
+      if (player.player == carrier && player.isHomeTeam != play.controlsHome())
+      {
+        man.defending = true;
+      }
+      if (player.player->getId() == current)
+      {
+        man.player = current;
+        man.maxSpeed = player.maxSpeed;
+      }
+    }
+    man.input = play.liveInput(play_basis, man.defending);
+  }
+  // Paused, the picture stands still.
+  const bool still = is_paused || play_menu || play_confirm ||
+                     show_substitutions || show_tactics || team_talk.isOpen();
+  play_prediction.apply(snapshot, man, still ? 0.0F : frame_seconds);
+}
+
 void MatchScene::onExit()
 {
   if (play.isActive() && engine && !quick_result.valid())

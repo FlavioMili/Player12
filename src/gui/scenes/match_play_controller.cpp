@@ -727,13 +727,7 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
   {
     return;
   }
-  MatchPlayerInput input;
-  applyStick(input, basis, stickX, stickY);
-  input.sprint =
-      held(SPRINT) || triggerHeld(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
-  input.jockey =
-      defending &&
-      (held(JOCKEY) || triggerHeld(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+  MatchPlayerInput input = liveInput(basis, defending);
   input.passAssist = settings.passAssist;
   // The same action twice in a row needs a release in between (the engine
   // fires on the press): this step releases, the next one presses again.
@@ -755,6 +749,22 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
     pending = MatchInputAction::NONE;
     pending_power = 0.0F;
   }
+}
+
+MatchPlayerInput MatchPlayController::liveInput(const PlayScreenBasis& basis,
+                                                bool defending) const
+{
+  float stickX = 0.0F;
+  float stickY = 0.0F;
+  readStick(stickX, stickY);
+  MatchPlayerInput input;
+  applyStick(input, basis, stickX, stickY);
+  input.sprint =
+      held(SPRINT) || triggerHeld(gamepad, SDL_GAMEPAD_AXIS_RIGHT_TRIGGER);
+  input.jockey =
+      defending &&
+      (held(JOCKEY) || triggerHeld(gamepad, SDL_GAMEPAD_AXIS_LEFT_TRIGGER));
+  return input;
 }
 
 float MatchPlayController::chargeShare(const MatchEngine& engine) const

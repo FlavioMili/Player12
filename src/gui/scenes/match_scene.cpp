@@ -2810,6 +2810,10 @@ void MatchScene::renderPitch(ImVec2 size)
     {
       snapshot.interpolationAlpha = 1.0F;
     }
+    else
+    {
+      predictPlay();
+    }
     snapshot.homeTeam = home_team_id;
     snapshot.awayTeam = away_team_id;
     ImGui::GetWindowDrawList()->PushClipRect(viewOrigin, viewEnd, true);

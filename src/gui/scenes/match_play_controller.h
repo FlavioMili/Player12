@@ -112,6 +112,10 @@ class MatchPlayController
   [[nodiscard]] bool hasGamepad() const { return gamepad != nullptr; }
   /** Name of the connected gamepad (empty when none). */
   [[nodiscard]] const char* gamepadName() const;
+  /** Stick, sprint and jockey as held at this moment, without the buttons
+   * that act once (the picture runs ahead of the match with it). */
+  [[nodiscard]] MatchPlayerInput liveInput(const PlayScreenBasis& basis,
+                                           bool defending) const;
   /** The last input sent to the engine (tests, presentation). */
   [[nodiscard]] const MatchPlayerInput& lastInput() const { return submitted; }
 

@@ -155,6 +155,13 @@ bool GUIView::initialize()
     std::cerr << "Failed to create renderer: " << SDL_GetError() << '\n';
     return false;
   }
+  if (SDL_GPUDevice* device = SDL_GetGPURendererDevice(renderer);
+      device != nullptr)
+  {
+    // No finished pictures waiting in line: each one more is a frame of delay
+    // between the stick and the pitch.
+    SDL_SetGPUAllowedFramesInFlight(device, 1);
+  }
   const char* rendererName = SDL_GetRendererName(renderer);
   Logger::info(std::string("SDL renderer driver: ") +
                ((rendererName != nullptr) ? rendererName : "unknown"));

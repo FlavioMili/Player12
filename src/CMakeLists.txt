@@ -506,6 +506,8 @@ set(FM_UI_SOURCES
     gui/scenes/match_scene_play.cpp
     gui/scenes/match_play_controller.h
     gui/scenes/match_play_controller.cpp
+    gui/scenes/match_play_prediction.h
+    gui/scenes/match_play_prediction.cpp
     gui/scenes/match_scene_tuning.h
     gui/scenes/main_game_scene.h
     gui/scenes/main_game_scene.cpp

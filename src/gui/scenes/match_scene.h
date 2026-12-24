@@ -26,6 +26,7 @@
 #include "gui/render/match_play_overlay.h"
 #include "gui/scenes/match_analysis_panel.h"
 #include "gui/scenes/match_play_controller.h"
+#include "gui/scenes/match_play_prediction.h"
 #include "gui/scenes/match_scene_tuning.h"
 #include "gui/scenes/match_subs_panel.h"
 #include "gui/scenes/match_tactics_panel.h"
@@ -238,6 +239,10 @@ class MatchScene : public GUIScene
   // --- Play mode -------------------------------------------------------------
   /** Devices, buttons and the active footballer of the human's side. */
   MatchPlayController play;
+  /** Draws his man without the delay of the simulation steps. */
+  MatchPlayPrediction play_prediction;
+  /** Applies it to the picture about to be drawn. */
+  void predictPlay();
   /** "Take control" asked: the paused match waits on the confirmation. */
   bool play_confirm = false;
   /** The play-mode pause menu is open. */
