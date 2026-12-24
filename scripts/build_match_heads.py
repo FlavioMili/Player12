@@ -295,7 +295,22 @@ def main():
     beard = np.maximum(jaw, lip_hair * smooth(1.578, 1.592, z))
 
     outside = (skin_uv < 0.0).any(axis=1) | (skin_uv > 1.0).any(axis=1)
-    inside_mouth = outside & (x < 0.036) & (y > 0.010) & (z > 1.576) & (z < 1.665)
+    # Off the picture lie the lower neck and the cavities; those are patches of
+    # their own, which stay up in the head and off its sides.
+    inside_mouth = np.zeros(count, dtype=bool)
+    patch = np.arange(count)
+    hidden = skin.triangles[outside[skin.triangles].all(axis=1)]
+    while True:
+        lowest = patch.copy()
+        for corner in range(3):
+            np.minimum.at(lowest, hidden[:, corner], patch[hidden].min(axis=1))
+        if (lowest == patch).all():
+            break
+        patch = lowest
+    for one in np.unique(patch[outside]):
+        members = outside & (patch == one)
+        if z[members].min() > 1.555 and x[members].max() < 0.05:
+            inside_mouth |= members
     skin_uv[outside] = PLAIN_SKIN
     follows_head = smooth(1.505, 1.575, average_skin[:, 2])
 
