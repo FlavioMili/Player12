@@ -4,6 +4,7 @@
 #include "lighting.glsl"
 
 layout(set = 2, binding = 1) uniform sampler2D grassDetail;
+layout(set = 2, binding = 2) uniform sampler2D turfRelief;
 
 layout(set = 3, binding = 1, std140) uniform PitchStyle
 {
@@ -16,6 +17,8 @@ layout(set = 3, binding = 1, std140) uniform PitchStyle
   vec4 chalkColor;
   vec4 detail;   // x cross-stripe, y anisotropy, z normal strength, w wear
   vec4 surface;  // x dry rough, y wet rough, z dry spec, w wet spec
+  vec4 relief;   // x tuft slope, y tuft shade, z mown lean, w light through blades
+  vec4 ground;   // x colour patches, y mower passes, z divots
 } style;
 
 layout(location = 0) in vec3 world;
@@ -150,6 +153,23 @@ void main()
     bladeN = mix(bladeN, topBlades.rg, upperMask * closeBlade * 0.60);
   }
 
+  // Tufts: what gives the turf body from the stands. A second, turned and
+  // larger reading breaks the repeat.
+  const float TILE = 1.0 / 7.3;
+  vec4 tuft = texture(turfRelief, p * TILE);
+  float tuftLod = max(log2(pxWidth * TILE * 1024.0), 0.0);
+  vec4 clumps = textureLod(turfRelief, vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34) * (TILE * 0.31),
+                           max(tuftLod - 1.7, 0.0));
+  vec2 slope = (tuft.rg * 2.0 - 1.0) + (clumps.rg * 2.0 - 1.0) * 0.22;
+  float body = tuft.b * 0.80 + clumps.b * 0.20;
+  vec4 sun = frame.lightPosition[0];
+  vec3 toSun = sun.w > 0.5 ? normalize(sun.xyz - world) : sun.xyz;
+  // Neighbours standing between a tuft and the light put it in the shade.
+  float ahead = textureLod(turfRelief, (p + normalize(toSun.xy + 1e-4) * 0.03) * TILE, tuftLod).b;
+  float tuftShade = clamp((ahead - tuft.b) * 1.5 + 0.10, 0.0, 1.0) * length(toSun.xy) *
+                    (sun.w > 0.5 ? 0.55 : 1.0);
+  tuftShade = max(tuftShade, (1.0 - smoothstep(0.05, 0.62, tuft.b)) * 0.75);
+
   float inPitch = smoothstep(-0.08, 0.08, p.x) * (1.0 - smoothstep(PITCH_L - 0.08, PITCH_L + 0.08, p.x)) *
                   smoothstep(-0.08, 0.08, p.y) * (1.0 - smoothstep(PITCH_W - 0.08, PITCH_W + 0.08, p.y));
   float inApron = smoothstep(-5.0, -4.6, p.x) * (1.0 - smoothstep(PITCH_L + 4.6, PITCH_L + 5.0, p.x)) *
@@ -172,9 +192,9 @@ void main()
   {
     // 18 mowed stripes along X + subtle cross-mow along Y with organic feathered
     // boundaries and continuous smoothDirX (ZERO artificial stripe border line!).
-    float edgeJitter = (mid.b - 0.5) * 0.032 + (fine.b - 0.5) * 0.012 * nearDetail;
+    float edgeJitter = (tuft.b - 0.5) * 0.030 + (clumps.b - 0.5) * 0.020;
     float sx = p.x / (PITCH_L / 18.0) + edgeJitter;
-    float fx = max(fwidth(sx), 0.018);
+    float fx = max(fwidth(p.x) * (18.0 / PITCH_L), 0.004);
     float fracX = fract(sx);
     float sEdgeX = smoothstep(0.0, fx * 3.4, fracX) - smoothstep(1.0 - fx * 3.4, 1.0, fracX);
     float rawDirX = mod(floor(sx), 2.0) * 2.0 - 1.0;
@@ -182,7 +202,7 @@ void main()
     smoothDirX = bandX * 2.0 - 1.0;
 
     float sy = p.y / (PITCH_W / 12.0) + (broad.b - 0.5) * 0.026;
-    float fy = max(fwidth(sy), 0.018);
+    float fy = max(fwidth(p.y) * (12.0 / PITCH_W), 0.007);
     float fracY = fract(sy);
     float sEdgeY = smoothstep(0.0, fy * 3.4, fracY) - smoothstep(1.0 - fy * 3.4, 1.0, fracY);
     float rawDirY = mod(floor(sy), 2.0) * 2.0 - 1.0;
@@ -193,11 +213,23 @@ void main()
 
     vec3 pitchAlbedo = mix(style.grassDark.rgb, style.grassLight.rgb, mowMix);
 
+    // Each stripe is three passes of the mower: none cuts quite like the
+    // next, and the rollers press a thin line where two meet.
+    float passes = sx * 3.0;
+    float passTone = hash12(vec2(floor(passes), 7.0)) - 0.5;
+    float passEdge = abs(fract(passes) - 0.5) * 2.0;
+    float pressed = smoothstep(0.93, 0.985, passEdge) * (1.0 - smoothstep(0.03, 0.09, pxWidth));
+    pitchAlbedo *= 1.0 + style.ground.y * (passTone - 0.9 * pressed);
+
     // Rich botanical hue variety across the pitch (cool lush emerald pockets vs
     // subtle sun-kissed olive ryegrass patches).
     vec3 lushShift = vec3(-0.003, 0.006, 0.002) * (macro.a - 0.5) * 1.6;
     vec3 warmShift = vec3(0.006, 0.004, -0.002) * (broad.a - 0.5) * 1.3;
     pitchAlbedo += lushShift + warmShift;
+    // Grass plants differ: blue-green, fresh green and straw side by side.
+    float plant = (tuft.a - 0.5) * 0.45 + (clumps.a - 0.5) * 0.16 + (broad.a - 0.5) * 0.9 +
+                  (macro.a - 0.5) * 0.8;
+    pitchAlbedo *= 1.0 + style.ground.x * plant * vec3(0.62, 0.20, 0.05);
 
     // Deep inter-blade root cavity AO + crisp individual sunlit grass blade tops.
     float rootAo = mix(1.0, mix(0.44, 1.30, smoothstep(0.12, 0.86, bladeH)), nearDetail * 0.90);
@@ -216,6 +248,19 @@ void main()
                    smoothstep(10.0, 28.0, p.x) * (1.0 - smoothstep(77.0, 95.0, p.x));
     float turfScuff = playCorridor * smoothstep(0.44, 0.78, broad.b * 0.55 + mid.b * 0.45);
     pitchAlbedo = mix(pitchAlbedo, pitchAlbedo * vec3(0.95, 0.89, 0.78), turfScuff * 0.30);
+
+    // Divots: studs tear out small strips, mostly where play is thickest.
+    vec2 divotCell = floor(p / 1.3);
+    vec2 pick = vec2(hash12(divotCell), hash12(divotCell + 31.7));
+    if (hash12(divotCell + 77.1) < 0.16 + 0.34 * playCorridor)
+    {
+      vec2 off = p - (divotCell + 0.2 + 0.6 * pick) * 1.3;
+      float turn = pick.x * 6.28;
+      off = vec2(off.x * cos(turn) + off.y * sin(turn), off.y * cos(turn) - off.x * sin(turn));
+      float hole = length(off / vec2(0.11, 0.045) / (0.6 + 0.6 * pick.y)) + (tuft.b - 0.5) * 0.7;
+      float torn = (1.0 - smoothstep(0.55, 1.05, hole)) * style.ground.z * (1.0 - smoothstep(0.02, 0.055, pxWidth));
+      pitchAlbedo = mix(pitchAlbedo, style.wearSoil.rgb * 0.72, torn);
+    }
 
     vec3 apronAlbedo = style.surroundGrass.rgb *
                        (0.90 + (macro.a - 0.5) * 0.22 + (broad.a - 0.5) * 0.16) *
@@ -273,6 +318,11 @@ void main()
     albedo *= mix(0.93, 1.32, smoothstep(0.0, 0.026, world.z));
   }
 
+  // Tufts shading one another and the dark between them.
+  float turfBody = inApron * (1.0 - chalk * 0.75) * (1.0 - wear * 0.55);
+  albedo *= 1.0 - style.relief.y * tuftShade * turfBody;
+  albedo *= 1.0 + 0.30 * (body - 0.5) * turfBody;
+
   // Ground ambient occlusion right along perimeter LED boards.
   albedo *= mix(0.72, 1.0, smoothstep(0.0, 1.20, boardDist));
 
@@ -300,7 +350,8 @@ void main()
   vec2 nXY = (bladeN * 2.0 - 1.0);
   float nScale = style.detail.z * mix(0.24, 1.0, nearDetail) * mix(0.32, 1.0, inApron) *
                  (1.0 - chalk * 0.35) * (1.0 - snowMask * 0.55);
-  vec2 mowTilt = vec2(0.0, smoothDirX * 0.070 * inPitch * (1.0 - snowMask));
+  vec2 mowTilt = vec2(0.0, smoothDirX * style.relief.z * inPitch * (1.0 - snowMask));
+  mowTilt += slope * (style.relief.x * turfBody * (1.0 - snowMask * 0.7));
   vec3 normal = normalize(vec3(nXY * nScale + mowTilt, 1.0));
 
   float wetness = clamp(frame.params.y, 0.0, 1.0) * (1.0 - snowMask * 0.75);
@@ -348,6 +399,13 @@ void main()
     }
     vec3 bladeTint = mix(vec3(0.036, 0.088, 0.018), vec3(0.054, 0.116, 0.024), mowMix);
     float tipCatch = 0.65 + 0.55 * bladeH;
+    if (sun.w < 0.5)
+    {
+      // Blades between the eye and the sun glow; more so on upright tufts.
+      float against = max(-dot(toEyeXY, normalize(toSun.xy + 1e-4)), 0.0) * (0.35 + 0.65 * (1.0 - toEye.z));
+      lit += albedo * vec3(1.15, 1.10, 0.35) * frame.lightColor[0].rgb *
+             (style.relief.w * against * against * primaryVis * (0.4 + 0.9 * body) * grassMask);
+    }
     lit += bladeTint * sheenLight * (grazing * tipCatch * grassMask * (1.0 - wetness * 0.40) * 0.72);
   }
 

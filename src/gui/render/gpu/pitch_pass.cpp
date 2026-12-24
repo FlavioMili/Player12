@@ -39,6 +39,11 @@ struct PitchStyle
   std::array<float, 4> detail{0.18F, 0.25F, 0.78F, 0.96F};
   /** x: dry roughness, y: wet roughness, z: dry spec, w: wet spec. */
   std::array<float, 4> surface{0.85F, 0.19F, 0.026F, 0.062F};
+  /** x: tuft slope, y: tufts shading each other, z: lean of mown grass,
+   * w: light through the blades towards the sun. */
+  std::array<float, 4> relief{0.62F, 0.46F, 0.15F, 0.55F};
+  /** x: colour patches, y: mower passes, z: divots, w: unused. */
+  std::array<float, 4> ground{1.0F, 0.13F, 0.85F, 0.0F};
 };
 
 constexpr PitchStyle DEFAULT_STYLE{};
@@ -54,7 +59,7 @@ struct BladeUniforms
 };
 
 /** Blades grown at most, a square of this many per side. */
-constexpr float BLADE_SIDE = 420.0F;
+constexpr float BLADE_SIDE = 320.0F;
 constexpr float BLADE_HEIGHT = 0.024F;
 constexpr float BLADE_WIDTH = 0.0055F;
 /** Blades thinner than this on screen are left to the turf texture. */
@@ -212,6 +217,79 @@ std::vector<std::byte> bakeGrassDetail()
   return rgba;
 }
 
+/**
+ * Bakes the tufts a broadcast camera can make out: about 7 m of turf made of
+ * 3 to 15 cm clumps, drawn out along the way the mower went.
+ * R, G = slope, B = height, A = hue (0 blue-green, 1 straw)
+ */
+std::vector<std::byte> bakeTurfRelief()
+{
+  constexpr int N = static_cast<int>(DETAIL_SIZE);
+  constexpr std::uint32_t TUFT_COUNT = 52000U;
+  const std::size_t count = static_cast<std::size_t>(DETAIL_SIZE) * DETAIL_SIZE;
+  std::vector<float> height(count, 0.0F);
+  std::vector<float> hue(count, 0.5F);
+  const auto wrapped = [](int x, int y)
+  {
+    return (static_cast<std::size_t>((y + N) % N) * DETAIL_SIZE) +
+           static_cast<std::size_t>((x + N) % N);
+  };
+  for (std::uint32_t tuft = 0; tuft < TUFT_COUNT; ++tuft)
+  {
+    const int cx = static_cast<int>(unitHash(tuft, 1U, 811U) * (N - 1));
+    const int cy = static_cast<int>(unitHash(tuft, 2U, 823U) * (N - 1));
+    const float across = 1.5F + unitHash(tuft, 3U, 827U) * 2.4F;
+    const float along = across * (1.6F + unitHash(tuft, 4U, 829U) * 2.2F);
+    const float tall = 0.35F + unitHash(tuft, 5U, 839U) * 0.65F;
+    const float tint = unitHash(tuft, 6U, 853U);
+    const float turn = (unitHash(tuft, 7U, 857U) - 0.5F) * 2.0F;
+    const float cosine = std::cos(turn);
+    const float sine = std::sin(turn);
+    const int reach = static_cast<int>(std::ceil(along));
+    for (int oy = -reach; oy <= reach; ++oy)
+    {
+      for (int ox = -reach; ox <= reach; ++ox)
+      {
+        const auto fx = static_cast<float>(ox);
+        const auto fy = static_cast<float>(oy);
+        const float side = ((fx * cosine) - (fy * sine)) / across;
+        const float length = ((fx * sine) + (fy * cosine)) / along;
+        const float off = (side * side) + (length * length);
+        if (off >= 1.0F) continue;
+        const float dome = tall * std::sqrt(1.0F - off);
+        const std::size_t at = wrapped(cx + ox, cy + oy);
+        if (dome > height[at])
+        {
+          height[at] = dome;
+          hue[at] = tint;
+        }
+      }
+    }
+  }
+  std::vector<std::byte> rgba(count * 4U);
+  const auto toByte = [](float value)
+  {
+    return static_cast<std::byte>(
+        std::clamp(static_cast<int>(std::lround(value * 255.0F)), 0, 255));
+  };
+  for (int y = 0; y < N; ++y)
+  {
+    for (int x = 0; x < N; ++x)
+    {
+      const std::size_t at = wrapped(x, y);
+      const float slopeX =
+          (height[wrapped(x + 1, y)] - height[wrapped(x - 1, y)]) * 1.7F;
+      const float slopeY =
+          (height[wrapped(x, y + 1)] - height[wrapped(x, y - 1)]) * 1.7F;
+      rgba[(at * 4U) + 0U] = toByte(0.5F - (slopeX * 0.5F));
+      rgba[(at * 4U) + 1U] = toByte(0.5F - (slopeY * 0.5F));
+      rgba[(at * 4U) + 2U] = toByte(height[at]);
+      rgba[(at * 4U) + 3U] = toByte(hue[at]);
+    }
+  }
+  return rgba;
+}
+
 /** The ground: fibrous 3D-feel mowed turf, organic chalk lines, wear & snow. */
 class PitchPass final : public Pass
 {
@@ -222,7 +300,7 @@ class PitchPass final : public Pass
         {.vertex = "pitch.vert",
          .fragment = "pitch.frag",
          .vertexResources = {},
-         .fragmentResources = {.samplers = 2, .uniformBuffers = 2},
+         .fragmentResources = {.samplers = 3, .uniformBuffers = 2},
          .vertexBuffers = {},
          .vertexAttributes = {},
          .primitive = SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP,
@@ -231,7 +309,7 @@ class PitchPass final : public Pass
         {.vertex = "pitch_blades.vert",
          .fragment = "pitch.frag",
          .vertexResources = {.uniformBuffers = 2},
-         .fragmentResources = {.samplers = 2, .uniformBuffers = 2},
+         .fragmentResources = {.samplers = 3, .uniformBuffers = 2},
          .vertexBuffers = {},
          .vertexAttributes = {},
          .primitive = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
@@ -239,10 +317,14 @@ class PitchPass final : public Pass
     const std::vector<std::byte> pixels = bakeGrassDetail();
     detailTexture = context.texture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                     DETAIL_SIZE, DETAIL_SIZE, pixels, true);
+    reliefTexture =
+        context.texture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, DETAIL_SIZE,
+                        DETAIL_SIZE, bakeTurfRelief(), true);
     detailSampler = context.sampler(
         SDL_GPU_FILTER_LINEAR, SDL_GPU_SAMPLERADDRESSMODE_REPEAT, true, false);
     return pipeline != nullptr && bladePipeline != nullptr &&
-           detailTexture != nullptr && detailSampler != nullptr;
+           detailTexture != nullptr && reliefTexture != nullptr &&
+           detailSampler != nullptr;
   }
 
   void release(const Context& context) override
@@ -250,6 +332,7 @@ class PitchPass final : public Pass
     SDL_ReleaseGPUGraphicsPipeline(context.device(), pipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), bladePipeline);
     SDL_ReleaseGPUTexture(context.device(), detailTexture);
+    SDL_ReleaseGPUTexture(context.device(), reliefTexture);
     SDL_ReleaseGPUSampler(context.device(), detailSampler);
   }
 
@@ -257,9 +340,10 @@ class PitchPass final : public Pass
   {
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
-    const std::array<SDL_GPUTextureSamplerBinding, 2> bindings{{
+    const std::array<SDL_GPUTextureSamplerBinding, 3> bindings{{
         frame.shadowMap,
         {.texture = detailTexture, .sampler = detailSampler},
+        {.texture = reliefTexture, .sampler = detailSampler},
     }};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
                                 static_cast<Uint32>(bindings.size()));
@@ -303,6 +387,7 @@ class PitchPass final : public Pass
   SDL_GPUGraphicsPipeline* pipeline = nullptr;
   SDL_GPUGraphicsPipeline* bladePipeline = nullptr;
   SDL_GPUTexture* detailTexture = nullptr;
+  SDL_GPUTexture* reliefTexture = nullptr;
   SDL_GPUSampler* detailSampler = nullptr;
 };
 }  // namespace

@@ -17,6 +17,7 @@ layout(location = 0) out vec4 outColor;
 
 const float MIN_CONTRAST = 0.031;
 const float RELATIVE_CONTRAST = 0.110;
+const float TURF_CONTRAST = 0.38;
 const float SUBPIXEL = 0.60;
 const int STEPS = 8;
 const float STRIDE[STEPS] = float[](1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 4.0, 8.0);
@@ -47,7 +48,9 @@ void main()
   float high = max(m, max(max(n, s), max(w, e)));
   float low = min(m, min(min(n, s), min(w, e)));
   float range = high - low;
-  if (range < max(MIN_CONTRAST, high * RELATIVE_CONTRAST))
+  // Turf is meant to be rough: only real edges on it (lines, players) count.
+  bool turf = centre.g > centre.r * 1.12 && centre.g > centre.b * 1.35;
+  if (range < max(MIN_CONTRAST, high * (turf ? TURF_CONTRAST : RELATIVE_CONTRAST)))
   {
     outColor = shown(centre);
     return;

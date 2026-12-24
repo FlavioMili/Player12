@@ -23,9 +23,11 @@ float shadowOf(int light, vec3 world, vec3 normal)
   float texel = 1.0 / float(textureSize(shadowMaps, 0).x);
   float z = at.z - 0.00045;
   float sum = texture(shadowMaps, vec4(uv + vec2(-0.85, -0.35) * texel, float(light), z)) +
-              texture(shadowMaps, vec4(uv + vec2( 0.35, -0.85) * texel, float(light), z)) +
-              texture(shadowMaps, vec4(uv + vec2( 0.85,  0.35) * texel, float(light), z)) +
-              texture(shadowMaps, vec4(uv + vec2(-0.35,  0.85) * texel, float(light), z));
+              texture(shadowMaps, vec4(uv + vec2( 0.85,  0.35) * texel, float(light), z));
+  // Four floodlights cast faint, overlapping shadows: two taps each will do.
+  if (frame.lightPosition[light].w > 0.5) return sum * 0.5;
+  sum += texture(shadowMaps, vec4(uv + vec2( 0.35, -0.85) * texel, float(light), z)) +
+         texture(shadowMaps, vec4(uv + vec2(-0.35,  0.85) * texel, float(light), z));
   return sum * 0.25;
 }
 
