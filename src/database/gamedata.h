@@ -164,6 +164,8 @@ class GameData
 
   /** @brief Forgets removed players once their deletion is persisted. */
   void clearRemovedPlayerIds();
+  /** Players removed since this world was opened. */
+  std::uint64_t getRemovalCount() const { return removal_count; }
 
   // ---------------- Staff & training ----------------
   /** @brief Coaches, medics and scouts of every club plus the staff market. */
@@ -207,6 +209,7 @@ class GameData
   bool world_seed_set = false;
   PlayerID next_player_id = 1;
   std::vector<PlayerID> removed_player_ids;
+  std::uint64_t removal_count = 0;
   StaffRoster staff;
   TrainingRegistry training;
 

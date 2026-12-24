@@ -120,8 +120,10 @@ void CompetitionManager::onSaved()
 {
   pending_reports.clear();
   history_dirty = false;
-  std::erase_if(player_stats, [this](const auto& entry)
-                { return entry.second.season < current_season; });
+  // The key starts with the season.
+  player_stats.erase(player_stats.begin(),
+                     player_stats.lower_bound(PlayerSeasonKey{
+                         current_season, 0, 0, MatchType::LEAGUE}));
 }
 
 void CompetitionManager::recordResult(const Match& match, MatchReport report)

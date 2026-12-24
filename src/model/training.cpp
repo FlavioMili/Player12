@@ -33,6 +33,8 @@ using StatMix = std::array<float, STAT_COUNT>;
 constexpr std::array<const char*, STAT_COUNT> STAT_NAMES = {
     "Pace",        "Shooting", "Passing", "Dribbling",  "Defending",
     "Physicality", "Stamina",  "Vision",  "Goalkeeping"};
+constexpr std::size_t STAMINA = 6;
+static_assert(std::ranges::equal(STAT_NAMES, Player::CORE_ATTRIBUTES));
 constexpr std::array<bool, STAT_COUNT> PHYSICAL_STAT = {
     true, false, false, false, false, true, true, false, false};
 
@@ -74,16 +76,6 @@ std::size_t idx(auto value) { return static_cast<std::size_t>(value); }
 float loadOf(Slot slot)
 {
   return SESSION_LOAD[idx(slot.session)] * SLOT_INTENSITY[idx(slot.intensity)];
-}
-
-// Looked up for every player every day: a text literal would be copied into a
-// new key each time.
-const std::string STAMINA = "Stamina";
-
-float statOf(const Player& player, const std::string& name, float fallback)
-{
-  const auto found = player.getStats().find(name);
-  return found == player.getStats().end() ? fallback : found->second;
 }
 
 const RoleFocus* roleFocus(const StatsConfig& config,
@@ -910,6 +902,8 @@ void planDay(GameData& gamedata, std::int32_t ordinal,
       next = 7 - since;  // No calendar: assume a weekly rhythm.
     }
     plan.today = TrainingModel::scheduleDay(plan, since, next, ordinal);
+    const StaffEffects effects = staff.effects(team_id);
+    plan.injury_prevention = effects.injury_prevention;
     float gain = FAMILIARITY_DAILY;
     if (!plan.today.match_day)
     {
@@ -917,10 +911,10 @@ void planDay(GameData& gamedata, std::int32_t ordinal,
           TrainingModel::sessionLoad(plan.today.slot, plan.intensity);
       gain += TrainingModel::familiarityGain(plan.today.slot);
     }
-    plan.familiarity = std::clamp(
-        plan.familiarity + (100.0f - plan.familiarity) * gain *
-                               staff.effects(team_id).familiarity_rate,
-        0.0f, 100.0f);
+    plan.familiarity =
+        std::clamp(plan.familiarity + (100.0f - plan.familiarity) * gain *
+                                          effects.familiarity_rate,
+                   0.0f, 100.0f);
   }
 }
 
@@ -977,7 +971,7 @@ double trainPlayer(GameData& gamedata, Player& player, std::int32_t ordinal)
     dynamics.condition = std::max(
         TRAINING_CONDITION_FLOOR,
         dynamics.condition - TrainingModel::conditionDrain(
-                                 load, statOf(player, STAMINA, 60.0f)));
+                                 load, player.coreAttribute(STAMINA, 60.0f)));
   }
   dynamics.condition += (100.0f - dynamics.condition) *
                         TrainingModel::recoveryShare(slot.session);
@@ -989,7 +983,7 @@ double trainPlayer(GameData& gamedata, Player& player, std::int32_t ordinal)
   return static_cast<double>(
       TrainingModel::sessionInjuryExposure(slot, plan->intensity) *
       focus_factor * TrainingModel::workloadRiskMultiplier(state) *
-      gamedata.getStaff().effects(team_id).injury_prevention);
+      plan->injury_prevention);
 }
 
 double recordMatchLoad(GameData& gamedata, const Player& player,

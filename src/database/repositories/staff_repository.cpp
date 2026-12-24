@@ -57,6 +57,56 @@ struct StoredMember
   bool seen = false;
 };
 
+std::unordered_map<StaffID, StoredMember> readStoredMembers(
+    const DatabaseConnection& db)
+{
+  std::unordered_map<StaffID, StoredMember> stored;
+  sqlite3_stmt* select = db.prepareStatement(
+      "SELECT id, team_id, first_name, last_name, nationality, age, role, "
+      "attributes, wage, contract_years, lead_areas, duties, talk_rounds, "
+      "talk_day FROM Staff;");
+  while (sqlite3_step(select) == SQLITE_ROW)
+  {
+    StoredMember row;
+    row.team_id = static_cast<TeamID>(sqlite3_column_int(select, 1));
+    row.first_name = columnText(select, 2);
+    row.last_name = columnText(select, 3);
+    row.nationality = sqlite3_column_int(select, 4);
+    row.age = sqlite3_column_int(select, 5);
+    row.role = sqlite3_column_int(select, 6);
+    row.attributes = columnText(select, 7);
+    row.wage = sqlite3_column_int64(select, 8);
+    row.contract_years = sqlite3_column_int(select, 9);
+    row.lead_areas = sqlite3_column_int(select, 10);
+    row.duties = sqlite3_column_int(select, 11);
+    row.talk_rounds = sqlite3_column_int(select, 12);
+    row.talk_day = sqlite3_column_int(select, 13);
+    stored.try_emplace(static_cast<StaffID>(sqlite3_column_int64(select, 0)),
+                       std::move(row));
+  }
+  sqlite3_finalize(select);
+  return stored;
+}
+
+std::uint64_t fingerprint(const StaffMember& member)
+{
+  RowFingerprint print;
+  print.add(member.team_id)
+      .add(member.first_name)
+      .add(member.last_name)
+      .add(std::to_underlying(member.nationality))
+      .add(member.age)
+      .add(std::to_underlying(member.role))
+      .add(member.wage)
+      .add(member.contract_years)
+      .add(member.lead_areas)
+      .add(member.duties)
+      .add(member.talk_rounds)
+      .add(member.talk_day);
+  for (const std::uint8_t attribute : member.attributes) print.add(attribute);
+  return print.value();
+}
+
 void decodeAttributes(std::string_view text, StaffMember& member)
 {
   std::size_t index = 0;
@@ -138,31 +188,9 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
 {
   // Staff changes rarely (hires, contracts, ageing): only changed, new and
   // departed members are written.
+  SavedRows& saved = db_conn->savedRows("Staff");
   std::unordered_map<StaffID, StoredMember> stored;
-  sqlite3_stmt* select = db_conn->prepareStatement(
-      "SELECT id, team_id, first_name, last_name, nationality, age, role, "
-      "attributes, wage, contract_years, lead_areas, duties, talk_rounds, "
-      "talk_day FROM Staff;");
-  while (sqlite3_step(select) == SQLITE_ROW)
-  {
-    StoredMember row;
-    row.team_id = static_cast<TeamID>(sqlite3_column_int(select, 1));
-    row.first_name = columnText(select, 2);
-    row.last_name = columnText(select, 3);
-    row.nationality = sqlite3_column_int(select, 4);
-    row.age = sqlite3_column_int(select, 5);
-    row.role = sqlite3_column_int(select, 6);
-    row.attributes = columnText(select, 7);
-    row.wage = sqlite3_column_int64(select, 8);
-    row.contract_years = sqlite3_column_int(select, 9);
-    row.lead_areas = sqlite3_column_int(select, 10);
-    row.duties = sqlite3_column_int(select, 11);
-    row.talk_rounds = sqlite3_column_int(select, 12);
-    row.talk_day = sqlite3_column_int(select, 13);
-    stored.try_emplace(static_cast<StaffID>(sqlite3_column_int64(select, 0)),
-                       std::move(row));
-  }
-  sqlite3_finalize(select);
+  if (!saved.begin()) stored = readStoredMembers(*db_conn);
 
   sqlite3_stmt* stmt = db_conn->prepareStatement(
       "INSERT OR REPLACE INTO Staff (id, team_id, first_name, last_name, "
@@ -172,6 +200,7 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
   std::string attributes;
   for (const auto& [id, member] : roster.all())
   {
+    if (saved.same(id, fingerprint(member))) continue;
     encodeAttributes(member, attributes);
     if (const auto found = stored.find(id); found != stored.end())
     {
@@ -215,13 +244,17 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
 
   sqlite3_stmt* remove =
       db_conn->prepareStatement("DELETE FROM Staff WHERE id = ?;");
-  for (const auto& [id, row] : stored)
+  const auto removeMember = [&](StaffID id)
   {
-    if (row.seen) continue;
     sqlite3_bind_int64(remove, 1, id);
     db_conn->executeStep(remove);
     sqlite3_reset(remove);
+  };
+  for (const auto& [id, row] : stored)
+  {
+    if (!row.seen) removeMember(id);
   }
+  saved.finish(removeMember);
   sqlite3_finalize(remove);
 
   sqlite3_stmt* clear =

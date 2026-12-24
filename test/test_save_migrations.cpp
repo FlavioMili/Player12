@@ -39,8 +39,10 @@
 #include "database/repositories/competition_repository.h"
 #include "database/repositories/fixture_repository.h"
 #include "database/repositories/player_repository.h"
+#include "database/repositories/training_repository.h"
 #include "database/repositories/world_state_repository.h"
 #include "database/save_manager.h"
+#include "database/saved_rows.h"
 #include "database/sqlite_rows.h"
 #include "global/global.h"
 #include "global/logger.h"
@@ -52,6 +54,7 @@
 #include "model/match.h"
 #include "model/player.h"
 #include "model/season_history.h"
+#include "model/training.h"
 #include "model/world_rng.h"
 #include "model/youth_academy.h"
 
@@ -1570,6 +1573,51 @@ TEST(SaveWrites, SyncedTablesHoldExactlyTheItems)
   save();
   totals.clear();
   save();
+}
+
+TEST(SaveWrites, SavedRowsKnowWhatTheLastSaveLeft)
+{
+  SavedRows rows;
+  std::vector<std::uint32_t> removed;
+  const auto remove = [&removed](std::uint32_t key) { removed.push_back(key); };
+  EXPECT_FALSE(rows.begin());
+  EXPECT_FALSE(rows.same(1, 10));
+  EXPECT_FALSE(rows.same(2, 20));
+  rows.finish(remove);
+  EXPECT_TRUE(rows.begin());
+  EXPECT_TRUE(rows.same(1, 10));
+  EXPECT_FALSE(rows.same(3, 30));
+  rows.finish(remove);
+  EXPECT_EQ(removed, std::vector<std::uint32_t>{2});
+
+  // A save that is broken off leaves nothing to rely on.
+  EXPECT_TRUE(rows.begin());
+  EXPECT_FALSE(rows.same(1, 11));
+  EXPECT_FALSE(rows.begin());
+  EXPECT_FALSE(rows.same(1, 11));
+}
+
+TEST(SaveWrites, TrainingIsWrittenAgainAfterARollback)
+{
+  Logger::init();
+  auto connection = std::make_shared<DatabaseConnection>(":memory:");
+  Migrations::migrate(*connection);
+  const TrainingRepository repository(connection);
+  TrainingRegistry registry;
+  registry.player(11).acute = 0.5f;
+  registry.player(12).acute = 0.7f;
+  repository.replaceAll(registry);
+
+  registry.player(11).acute = 0.9f;
+  connection->beginTransaction();
+  repository.replaceAll(registry);
+  connection->rollbackTransaction();
+  EXPECT_FLOAT_EQ(repository.loadPlayers().at(11).acute, 0.5f);
+  repository.replaceAll(registry);
+  const auto stored = repository.loadPlayers();
+  ASSERT_EQ(stored.size(), 2U);
+  EXPECT_FLOAT_EQ(stored.at(11).acute, 0.9f);
+  EXPECT_FLOAT_EQ(stored.at(12).acute, 0.7f);
 }
 
 TEST(SaveWrites, SeasonStatisticsWriteOnlyChangedLines)

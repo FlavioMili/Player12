@@ -108,6 +108,27 @@ TEST(PlayerTest, GetOverall)
   EXPECT_DOUBLE_EQ(overall, 85.0);
 }
 
+TEST(PlayerTest, CoreAttributesFollowTheStats)
+{
+  Player p(1, 1, "Test", "Player", PlayerRole::ST, Language::EN, 1000, 0, 33, 1,
+           180, Foot::Right, {{"Pace", 70.0f}, {"Stamina", 60.0f}});
+  constexpr std::size_t PACE = 0;
+  constexpr std::size_t STAMINA = 6;
+  EXPECT_FLOAT_EQ(p.coreAttribute(PACE, 1.0f), 70.0f);
+  EXPECT_FLOAT_EQ(p.attribute("Stamina", 1.0f), 60.0f);
+  EXPECT_FLOAT_EQ(p.attribute("Vision", 55.0f), 55.0f) << "missing";
+  p.train({"Pace"}, 2.0f);
+  EXPECT_FLOAT_EQ(p.coreAttribute(PACE, 1.0f), 72.0f);
+  p.agePlayer();
+  EXPECT_FLOAT_EQ(p.coreAttribute(PACE, 1.0f), p.getStats().at("Pace"));
+  EXPECT_FLOAT_EQ(p.coreAttribute(STAMINA, 1.0f), p.getStats().at("Stamina"));
+  p.setStats({{"Vision", 80.0f}});
+  EXPECT_FLOAT_EQ(p.attribute("Vision", 1.0f), 80.0f);
+  EXPECT_FLOAT_EQ(p.coreAttribute(PACE, 1.0f), 1.0f);
+  const Player copy = p;
+  EXPECT_FLOAT_EQ(copy.attribute("Vision", 1.0f), 80.0f);
+}
+
 TEST(PlayerTest, RememberedOverallFollowsTheAttributes)
 {
   StatsConfig edited;  // Revision 0: worked out on every call.

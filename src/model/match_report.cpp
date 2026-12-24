@@ -10,9 +10,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <nlohmann/json.hpp>
+#include <string_view>
 #include <utility>
 
+#include "database/repositories/text_encoding.h"
 #include "model/lineup.h"
 #include "model/match_engine.h"
 #include "model/player.h"
@@ -336,20 +339,30 @@ std::string MatchReport::eventsToJson() const
 
 std::string MatchReport::playersToJson() const
 {
-  json array = json::array();
+  // Written directly: a season holds a few hundred thousand of these lines.
+  std::string text = "[";
+  const auto add = [&text](std::string_view name, int value)
+  {
+    text += name;
+    TextEncoding::appendInt(text, value);
+  };
   for (const PlayerMatchLine& line : players)
   {
-    array.push_back({{"p", line.player_id},
-                     {"t", line.team_id},
-                     {"s", line.started},
-                     {"min", line.minutes},
-                     {"g", line.goals},
-                     {"a", line.assists},
-                     {"y", line.yellow_cards},
-                     {"r", line.red_cards},
-                     {"rt", line.rating}});
+    if (text.size() > 1) text += ',';
+    add(R"({"a":)", line.assists);
+    add(R"(,"g":)", line.goals);
+    add(R"(,"min":)", line.minutes);
+    text += std::format(R"(,"p":{})", line.player_id);
+    add(R"(,"r":)", line.red_cards);
+    text += R"(,"rt":)";
+    TextEncoding::appendShortest(text, line.rating);
+    text += line.started ? R"(,"s":true)" : R"(,"s":false)";
+    add(R"(,"t":)", line.team_id);
+    add(R"(,"y":)", line.yellow_cards);
+    text += '}';
   }
-  return array.dump();
+  text += ']';
+  return text;
 }
 
 std::string MatchReport::statsToJson() const

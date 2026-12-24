@@ -159,9 +159,7 @@ constexpr std::array<std::string_view, 3> FALSE_NINE = {"Passing", "Vision",
 
 float stat(const Player& player, std::string_view name)
 {
-  const auto& stats = player.getStats();
-  const auto found = stats.find(std::string(name));
-  return found == stats.end() ? DEFAULT_STAT : found->second;
+  return player.attribute(name, DEFAULT_STAT);
 }
 
 template <typename Array>

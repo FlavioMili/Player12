@@ -93,7 +93,8 @@ inline std::int64_t countRows(const DatabaseConnection& db, const char* table)
 /**
  * Makes a table hold exactly @p items, writing only the rows that differ.
  *
- * @p keys are the columns of the primary key and @p values the others; @p bind
+ * @p keys are the columns of the primary key ("rowid" for a table without one,
+ * given numbers of the caller's own) and @p values the others; @p bind
  * binds the keys first, then the values, both in the order given. Every item
  * needs a key of its own.
  */

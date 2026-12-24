@@ -2160,6 +2160,20 @@ std::vector<PlayerID> GameController::findTargetsForRole(
   std::vector<std::pair<PlayerID, float>> candidates;
   PlayerRole broad_cat = getRoleCategory(role);
 
+  const auto buyer = gamedata->getTeam(buyer_id);
+  if (!buyer) return {};
+  // Like canAffordPlayer(), with the club's money worked out only once.
+  const Finances& finances = buyer->get().getFinances();
+  const std::uint32_t budget = transferBudgetForTeam(buyer_id);
+  const std::int64_t wage_room =
+      finances.getWageBudget() -
+      finances.getCurrentWageSpending(*gamedata, buyer->get());
+  const auto affordable = [&](const Player& player, std::uint32_t price)
+  {
+    return buyer_id != player.getTeamId() && price <= budget &&
+           std::int64_t{player.getWage()} <= wage_room;
+  };
+
   for (const auto& [pid, listing] : transfer_listings)
   {
     if (listing.seller_team_id == buyer_id ||
@@ -2177,7 +2191,7 @@ std::vector<PlayerID> GameController::findTargetsForRole(
 
     if (p.getRole() == role) score *= 1.2f;
 
-    if (canAffordPlayer(buyer_id, pid, listing.asking_price))
+    if (affordable(p, listing.asking_price))
     {
       candidates.emplace_back(pid, score);
     }
@@ -2189,13 +2203,11 @@ std::vector<PlayerID> GameController::findTargetsForRole(
     const Player& p = ref.get();
     if (getRoleCategory(p.getRole()) != broad_cat) continue;
 
+    if (!affordable(p, 0)) continue;
+
     float score = calculateAttentionScore(p.getId());
     if (p.getRole() == role) score *= 1.2f;
-
-    if (canAffordPlayer(buyer_id, p.getId(), 0))
-    {
-      candidates.emplace_back(p.getId(), score);
-    }
+    candidates.emplace_back(p.getId(), score);
   }
 
   // Ties by id: the listings are a hash map, whose order differs after a

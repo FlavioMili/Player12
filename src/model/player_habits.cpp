@@ -236,6 +236,19 @@ StoredSkills encode(const PlayerSkillset& skills)
           .cooldown_until = skills.cooldown_until};
 }
 
+std::uint64_t fingerprint(const PlayerSkillset& skills)
+{
+  RowFingerprint print;
+  print.add(skills.habits.mask())
+      .add(skills.versatility)
+      .add(std::to_underlying(skills.training.kind))
+      .add(skills.training.target)
+      .add(skills.training.progress)
+      .add(skills.cooldown_until);
+  for (const float familiarity : skills.familiarity) print.add(familiarity);
+  return print.value();
+}
+
 PlayerSkillset decode(const StoredSkills& row)
 {
   PlayerSkillset skills;
@@ -789,22 +802,32 @@ void load(const std::shared_ptr<DatabaseConnection>& db_conn,
 void save(const std::shared_ptr<DatabaseConnection>& db_conn,
           const GameData& gamedata)
 {
-  auto stored = readRows(*db_conn);
+  // The first save compares with the stored rows, later ones with what it
+  // left there.
+  SavedRows& saved = db_conn->savedRows("PlayerHabits");
+  std::unordered_map<PlayerID, StoredSkills> stored;
+  if (!saved.begin()) stored = readRows(*db_conn);
   std::vector<std::pair<PlayerID, StoredSkills>> changed;
   for (const auto& [player_id, player] : gamedata.getPlayers())
   {
-    if (!player.getSkillset().drawn) continue;
-    StoredSkills current = encode(player.getSkillset());
+    const PlayerSkillset& skills = player.getSkillset();
+    if (!skills.drawn) continue;
+    const bool unchanged = saved.same(player_id, fingerprint(skills));
     const auto found = stored.find(player_id);
+    if (unchanged) continue;
+    StoredSkills current = encode(skills);
     const bool same = found != stored.end() && found->second == current;
     if (found != stored.end()) stored.erase(found);
     if (!same) changed.emplace_back(player_id, std::move(current));
   }
   // What is left belongs to players who no longer exist.
+  std::vector<PlayerID> gone;
+  for (const auto& [player_id, row] : stored) gone.push_back(player_id);
+  saved.finish([&gone](PlayerID player_id) { gone.push_back(player_id); });
   SqliteRows::insertAll(*db_conn,
-                        "DELETE FROM PlayerHabits WHERE player_id = ?;", stored,
-                        [](sqlite3_stmt* row, const auto& entry)
-                        { sqlite3_bind_int64(row, 1, entry.first); });
+                        "DELETE FROM PlayerHabits WHERE player_id = ?;", gone,
+                        [](sqlite3_stmt* row, PlayerID player_id)
+                        { sqlite3_bind_int64(row, 1, player_id); });
   SqliteRows::insertAll(
       *db_conn,
       "INSERT OR REPLACE INTO PlayerHabits (player_id, habits, versatility, "

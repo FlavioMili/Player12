@@ -10,6 +10,7 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -202,6 +203,20 @@ class Player
   /** @brief Sets the player's stats map. */
   void setStats(const std::map<std::string, float>& new_stats);
 
+  /** The attributes every player has, in the order of coreAttribute(). */
+  static constexpr std::array<std::string_view, 9> CORE_ATTRIBUTES = {
+      "Pace",        "Shooting", "Passing", "Dribbling",  "Defending",
+      "Physicality", "Stamina",  "Vision",  "Goalkeeping"};
+  /** An attribute without a search by name, for code run for every player;
+   * @p fallback when he lacks it. */
+  float coreAttribute(std::size_t index, float fallback) const
+  {
+    const float value = _core[index];
+    return std::isnan(value) ? fallback : value;
+  }
+  /** An attribute by name; @p fallback when he lacks it. */
+  float attribute(std::string_view name, float fallback) const;
+
   /**
    * @brief Increases the player's age by 1 and applies yearly ageing.
    *
@@ -385,8 +400,11 @@ class Player
     mutable std::atomic<std::uint64_t> revision{0};
   };
   OverallCache _cached_overall;
-  /** The attributes changed: neither the overall nor the value holds. */
+  /** To call after a change of the attributes: neither the overall nor the
+   * value holds any more. */
   void forgetRatings();
+  /** Copies of CORE_ATTRIBUTES, not a number when missing. */
+  std::array<float, CORE_ATTRIBUTES.size()> _core{};
   double workOutOverall(const StatsConfig& stats_config) const;
 
   // strings (non-POD, heap allocated, alignment not a problem)

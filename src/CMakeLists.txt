@@ -94,6 +94,7 @@ set(FM_CORE_SOURCES
     database/save_manager.h
     database/save_manager.cpp
     database/save_writer.h
+    database/saved_rows.h
     database/save_writer.cpp
     database/sqlite_rows.h
 

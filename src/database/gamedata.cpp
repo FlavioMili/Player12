@@ -709,6 +709,7 @@ bool GameData::removePlayer(PlayerID id)
                 [id](const auto& ref) { return ref.get().getId() == id; });
   _players.erase(player_it);
   removed_player_ids.push_back(id);
+  ++removal_count;
   return true;
 }
 
