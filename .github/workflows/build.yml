@@ -92,6 +92,7 @@ jobs:
           cmake -S . -B build -G Ninja \
             -DCMAKE_BUILD_TYPE="$CMAKE_BUILD_TYPE" \
             -DBUILD_TESTING=${{ inputs.run-tests && 'ON' || 'OFF' }} \
+            -DFM_ENABLE_LTO=${{ inputs.run-tests && 'OFF' || 'ON' }} \
             -DFM_VERSION="$FM_VERSION" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \

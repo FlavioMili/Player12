@@ -74,6 +74,10 @@ its free-license terms cover this OSI-licensed public project, but must be
 rechecked on update. The default is to build these pinned SDL sources. `FM_USE_SYSTEM_SDL=ON` is an explicit convenience
 option and accepts only those exact SDL package versions.
 
+`FM_ENABLE_LTO=ON` optimises across source files when linking (about 5% less
+work in a simulated season with GCC 16). It is off by default because linking
+takes longer; the Linux release package turns it on, test builds do not.
+
 Leak detection remains enabled in sanitizer tests. The GUI executable has a
 narrow LeakSanitizer suppression for allocations reported from `libSDL3.so`;
 there is no project-wide `detect_leaks=0`. The `core`/`leak-check` CTest labels
