@@ -35,8 +35,8 @@ Every test runs once. Each executable is compiled from distinct files
 that need the GUI library).
 
 The default lanes do **not** register one CTest entry per GoogleTest case.
-`core_unit_tests` runs as 4 CTest entries (`shard0of4::core_unit_tests`, ...)
-and `unit_tests` as 2, each a single process running its share of the cases
+`core_unit_tests` runs as 12 CTest entries (`shard0of12::core_unit_tests`, ...)
+and `unit_tests` as 4, each a single process running its share of the cases
 (`GTEST_TOTAL_SHARDS` / `GTEST_SHARD_INDEX`). A process builds or loads the
 shared worlds and checkpoints once and every test gets its own copy. The other
 GUI executables hold a handful of tests and keep one entry per case.

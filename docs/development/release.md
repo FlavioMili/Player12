@@ -4,7 +4,7 @@ Three workflows in `.github/workflows/` build the game:
 
 | Workflow      | Trigger                          | What it does                                                        |
 |---------------|----------------------------------|---------------------------------------------------------------------|
-| `ci.yml`      | push to any branch, pull request | Runs `build.yml` (artifacts kept 3 days) plus Linux ASan/UBSan; successful main pushes replace the `nightly` pre-release |
+| `ci.yml`      | push to `main`, pull request, manual run | Runs `build.yml` (artifacts kept 3 days) plus Linux ASan/UBSan; successful main pushes replace the `nightly` pre-release |
 | `release.yml` | tag `v*`, manual run             | Builds and smoke-tests packages, then publishes a GitHub Release with checksums    |
 | `build.yml`   | called by the two above          | Release build, headless tests, packaging, package smoke test        |
 
@@ -15,8 +15,8 @@ and the public project, player and contributor guides.
 
 Every successful push to `main` publishes a development pre-release using the
 packages already produced by CI. Publication waits for all platform package
-jobs and the sanitizer job. Pushes to other branches and pull requests keep
-workflow artifacts only.
+jobs and the sanitizer job. Pull requests keep workflow
+artifacts only.
 
 For source commit `0123456789abcdef...` with project version `1.1.0`, packages
 report `1.1.0-dev.sha0123456789ab`. There is one development release, tagged
@@ -105,8 +105,10 @@ commit they were built from.
 
 All jobs build `Release` with pinned FetchContent dependencies and cache the
 fetched sources (`build/_deps/*-src`). CMake subbuilds contain absolute paths and are never
-cached; source-cache keys also include the repository name. Linux and macOS also
-cache compiler output with ccache. Packages use two extra CMake options so
+cached; source-cache keys also include the repository name. Every platform also
+caches compiler output with ccache, saved before the tests so that a failing
+run still helps the next one. The slow lanes (`full-tests.yml`) build the same
+configuration as the Linux package job and reuse its caches. Packages use two extra CMake options so
 they carry no library dependencies beyond the OS:
 `-DSDLTTF_VENDORED=ON` (FreeType, HarfBuzz and PlutoSVG built in) and
 `-DCMAKE_DISABLE_FIND_PACKAGE_SQLite3=ON` (static SQLite from

@@ -1,9 +1,13 @@
 name: C++ CI
 
 on:
+  # Branches are checked through their pull request; also running on every
+  # branch push would do all the work twice. Use "Run workflow" for a branch
+  # without a pull request.
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -86,8 +90,9 @@ jobs:
             build/debug-sanitized/_deps/*-src
           key: fetchcontent-sources-v2-${{ github.repository }}-linux-sanitized-${{ hashFiles('CMakeLists.txt') }}
 
-      - name: Cache ccache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore ccache
+        id: ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .ccache
           key: ccache-linux-sanitized-${{ github.sha }}
@@ -104,9 +109,17 @@ jobs:
           cmake --build --preset debug-sanitized --parallel 4
           --target core_unit_tests sanitizer_probe
 
+      # Saved before the tests, so a failing run still speeds up the next one.
+      - name: Save ccache
+        if: steps.ccache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .ccache
+          key: ccache-linux-sanitized-${{ github.sha }}
+
       - name: Run the core tests (excluding slow)
         run: >
-          ctest --preset debug-sanitized --parallel 2 --timeout 900
+          ctest --preset debug-sanitized --parallel 4 --timeout 900
           -L "core|sanitizer" -LE "playtest|monkey|slow"
 
   # One rolling "nightly" pre-release: each successful main push replaces it,
