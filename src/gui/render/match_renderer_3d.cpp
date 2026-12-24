@@ -175,11 +175,12 @@ struct AnimationSlot
   bool leftFooted = false;
   /** Hands to the head when the other side scores. */
   bool handsOnHead = false;
-  /** Keeper pose blends (0..1) and the side of the current dive. */
+  /** Keeper pose blends (0..1; the dive's also lays down anyone fallen)
+   * and the current dive. */
   float setBlend = 0.0F;
   float holdBlend = 0.0F;
   float diveBlend = 0.0F;
-  float diveSide = 1.0F;
+  PlayerRig::KeeperDive dive;
   /** Printed on the back: shirt number and upper-case surname. */
   int number = 0;
   std::string backName;
@@ -2418,9 +2419,35 @@ struct KeeperBlends
   float dive = 0.0F;
 };
 
+/** Follows the engine's dive: he goes once he has reacted and has ground to
+ * cover, towards where he moves; otherwise he saves standing. */
+void trackKeeperDive(const auto& state, const MatchRenderPlayer& player,
+                     AnimationSlot& slot, float yaw, float simSeconds)
+{
+  if (!player.isGoalkeeper || !player.onPitch || player.fallen)
+  {
+    slot.dive = {};
+    return;
+  }
+  const GoalkeeperState keeperState =
+      player.isHomeTeam ? state.homeKeeperState : state.awayKeeperState;
+  const Vec3 moving = state.worldOf(player.currentPosition) -
+                      state.worldOf(player.previousPosition);
+  const Vec3 left{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
+  PlayerRig::updateKeeperDive(
+      slot.dive,
+      {.launch = player.isDiving && keeperState == GoalkeeperState::DIVE &&
+                 player.speedMetresPerSecond >= Tuning::Keeper::DIVE_MIN_SPEED,
+       .down = player.isDiving,
+       .holding = player.possessesBall,
+       .side = RenderMath::dot(moving, left) >= 0.0F ? 1.0F : -1.0F,
+       .ballHeight = state.ballWorld.z},
+      simSeconds);
+}
+
 KeeperBlends keeperBlendTargets(const auto& state,
                                 const MatchRenderPlayer& player,
-                                AnimationSlot& slot, Vec3 root, float yaw)
+                                const AnimationSlot& slot, Vec3 root)
 {
   using K = Tuning::Keeper;
   KeeperBlends target;
@@ -2430,21 +2457,17 @@ KeeperBlends keeperBlendTargets(const auto& state,
         player.isHomeTeam ? state.homeKeeperState : state.awayKeeperState;
     const Vec3 toBall = state.ballWorld - root;
     const float ballDistance = std::hypot(toBall.x, toBall.y);
-    if (player.isDiving || keeperState == GoalkeeperState::DIVE)
-    {
-      if (slot.diveBlend < 0.05F)
-      {
-        const Vec3 side{.x = -std::sin(yaw), .y = std::cos(yaw), .z = 0.0F};
-        slot.diveSide = RenderMath::dot(toBall, side) >= 0.0F ? 1.0F : -1.0F;
-      }
-      target.dive = 1.0F;
-    }
-    else if (player.possessesBall && keeperState == GoalkeeperState::HOLD)
+    // Facing a shot, or just after it, without having to dive.
+    const bool facingShot =
+        !slot.dive.active && (keeperState == GoalkeeperState::DIVE ||
+                              keeperState == GoalkeeperState::RECOVER);
+    if (player.possessesBall && keeperState == GoalkeeperState::HOLD)
     {
       // Ball in his hands (not at his feet for a goal kick or a dribble).
       target.hold = 1.0F;
     }
-    else if (state.livePlay && keeperState == GoalkeeperState::SET_POSITION &&
+    else if (state.livePlay &&
+             (keeperState == GoalkeeperState::SET_POSITION || facingShot) &&
              ballDistance < K::SET_DISTANCE)
     {
       target.set = 1.0F;
@@ -2566,12 +2589,15 @@ void MatchRenderer3D::State::updateMotion(const MatchRenderPlayer& player,
 
   // Keeper stances ease in and out.
   using K = Tuning::Keeper;
-  const float blend = RenderMath::dampingFactor(K::DIVE_RATE, deltaSeconds);
-  const KeeperBlends target =
-      keeperBlendTargets(*this, player, slot, root, yaw);
+  const float blend = RenderMath::dampingFactor(K::STANCE_RATE, deltaSeconds);
+  trackKeeperDive(*this, player, slot, yaw, simSeconds);
+  const KeeperBlends target = keeperBlendTargets(*this, player, slot, root);
   slot.setBlend += (target.set - slot.setBlend) * blend;
   slot.holdBlend += (target.hold - slot.holdBlend) * blend;
-  slot.diveBlend += (target.dive - slot.diveBlend) * blend;
+  slot.diveBlend =
+      slot.dive.active
+          ? PlayerRig::keeperDiveWeight(slot.dive)
+          : slot.diveBlend + ((target.dive - slot.diveBlend) * blend);
 
   plantFeet(slot, root, yaw, scale, groundSpeed, cycleMetres, simSeconds);
 }
@@ -2839,12 +2865,11 @@ Pose keeperSetPose(const Pose& pose)
   return set;
 }
 
-Pose keeperDivePose(const Pose& pose, float diveSide)
+Pose keeperDivePose(const Pose& pose, const PlayerRig::KeeperDive& motion)
 {
-  using K = Tuning::Keeper;
   Pose dive = pose;
-  dive.bodyRoll = diveSide * K::DIVE_ROLL;
-  dive.lift = K::DIVE_LIFT;
+  dive.bodyRoll = PlayerRig::keeperDiveRoll(motion);
+  dive.lift = PlayerRig::keeperDiveHip(motion) - PlayerRig::DIVE_STANDING_HIP;
   dive.lean = 0.0F;
   dive.turnRoll = 0.0F;
   dive.twist = 0.0F;
@@ -2869,9 +2894,9 @@ Pose keeperPose(Pose pose, const AnimationSlot& slot, float stride)
   {
     pose = mixPose(pose, keeperSetPose(pose), slot.setBlend * (1.0F - stride));
   }
-  if (slot.diveBlend > 0.01F)
+  if (slot.dive.active)
   {
-    pose = mixPose(pose, keeperDivePose(pose, slot.diveSide), slot.diveBlend);
+    pose = mixPose(pose, keeperDivePose(pose, slot.dive), slot.diveBlend);
   }
   return pose;
 }
@@ -3063,6 +3088,8 @@ LegTargets legTargets(const AnimationSlot& slot, const Pose& pose,
                       thighDirection * (P::THIGH_LENGTH * scale) +
                       shinDirection * (P::SHIN_LENGTH * scale);
       target = RenderMath::lerp(target, fk, slot.diveBlend);
+      // Never through the grass.
+      target.z = std::max(target.z, ankleHeight);
       legs.planted[index] = legs.planted[index] && slot.diveBlend < 0.5F;
     }
     legs.ankle[index] = target;
@@ -3491,7 +3518,7 @@ ArmReach armReachFor(auto& state, const MatchRenderPlayer& player,
   {
     return throwInReach(state, player, slot, torso, headCentre, cue);
   }
-  if (keeper && slot.holdBlend > 0.01F && slot.diveBlend < 0.5F)
+  if (keeper && slot.holdBlend > 0.01F)
   {
     return keeperHoldReach(state, player, slot, torso, scale);
   }
@@ -3737,17 +3764,16 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   // --- skeleton -----------------------------------------------------------
   // Running drops the pelvis while a foot is down and floats it in flight;
   // walking vaults over the stance leg.
+  // Off his feet he neither bobs nor crouches.
+  const float onFeet = 1.0F - slot.diveBlend;
   const float bobSign = slot.duty > 0.5F ? 1.0F : -1.0F;
   const float bob =
-      bobSign * motion * gait.bob *
+      bobSign * motion * gait.bob * onFeet *
       std::cos(2.0F * (slot.phase - std::numbers::pi_v<float> * slot.duty));
-  const float crouch = R::RUN_CROUCH * slot.stride;
+  const float crouch = R::RUN_CROUCH * slot.stride * onFeet;
   const float roll = pose.turnRoll + pose.bodyRoll;
   const Vec3 bodyUp = UP * std::cos(roll) + flatSide * std::sin(roll);
   const Vec3 bodySide = flatSide * std::cos(roll) - UP * std::sin(roll);
-  // Turns bank from the boots; dives pivot around the hips.
-  const Vec3 hipUp =
-      UP * std::cos(pose.bodyRoll) + flatSide * std::sin(pose.bodyRoll);
   float pelvisHeight =
       (P::HIP_HEIGHT - pose.hipDrop - crouch + bob + pose.lift) * scale;
   // Sink just enough that a foot planted out in front stays reachable.
@@ -3760,11 +3786,9 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   // beyond easy reach (drawn only; the player stays where the engine has
   // him).
   const Vec3 lunge = strikeLunge(slot, root, eventWeight, scale);
-  // A keeper's dive offsets the pelvis as the rig rolls. The collision
-  // pose already sets its height above the turf through pose.lift.
-  const Vec3 divePivot =
-      player.fallen ? Vec3{} : (UP - hipUp) * (P::HIP_HEIGHT * scale);
-  const Vec3 pelvis = root + lunge + UP * pelvisHeight + divePivot;
+  // Dives and falls turn about the hips, which stay over the player's place;
+  // their height above the turf is all in pose.lift.
+  const Vec3 pelvis = root + lunge + UP * pelvisHeight;
   const float objectDepth = anchor.depth;
 
   // Leg targets: the planted (or swinging) feet, lifted with the body when

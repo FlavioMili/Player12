@@ -35,6 +35,11 @@ numbers follow [Semantic Versioning](https://semver.org/).
   right, and the choices made once under *Options*. In pitch focus the shouts
   open from a button. The side panel no longer runs off narrower windows.
 
+### Fixed
+
+- 3D match view: goalkeepers no longer leap into the air and hang there. They
+  dive only when they have to move for the ball, land, and get up again.
+
 ## v1.1.0 (2026-12-20)
 
 A large content update: shareable world databases, a new match brain, player

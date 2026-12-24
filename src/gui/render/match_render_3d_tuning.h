@@ -646,10 +646,10 @@ struct MatchRender3DTuning final
     static constexpr float SET_ARM_FORWARD = 0.55F;
     static constexpr float SET_ARM_SPREAD = 0.4F;
     static constexpr float SET_LEAN = 0.22F;
-    /** Body roll of a full-stretch dive and the height of the flight. */
-    static constexpr float DIVE_ROLL = 1.3F;
-    static constexpr float DIVE_LIFT = 0.42F;
-    static constexpr float DIVE_RATE = 12.0F;
+    /** How fast the stances (and lying after a collision) ease in. */
+    static constexpr float STANCE_RATE = 12.0F;
+    /** Moving slower than this (m/s) he saves standing, without a dive. */
+    static constexpr float DIVE_MIN_SPEED = 2.5F;
     /** Down after a collision, lying on his side: the pelvis this far from
      * standing hip height (m; near the ground). */
     static constexpr float FALLEN_LIFT = -0.75F;

@@ -893,6 +893,74 @@ void expectPlantedStride(float speed)
 }
 }  // namespace
 
+TEST(MatchRenderer3DRig, KeeperDivesLowLandsAndGetsUp)
+{
+  constexpr float FRAME = 1.0F / 60.0F;
+  constexpr float LEG = 0.85F;
+  for (const float ballHeight : {0.2F, 1.2F, 2.3F})
+  {
+    PlayerRig::KeeperDive dive;
+    PlayerRig::KeeperDiveInput input{
+        .launch = true, .down = true, .side = -1.0F, .ballHeight = ballHeight};
+    float lastHip = PlayerRig::DIVE_STANDING_HIP;
+    for (float time = 0.0F; time < 1.5F; time += FRAME)
+    {
+      PlayerRig::updateKeeperDive(dive, input, FRAME);
+      input.launch = false;
+      ASSERT_TRUE(dive.active);
+      const float hip = PlayerRig::keeperDiveHip(dive);
+      const float roll = PlayerRig::keeperDiveRoll(dive);
+      // Never thrown up in the air, never into the ground.
+      EXPECT_LT(hip, 1.15F);
+      EXPECT_GE(hip, PlayerRig::DIVE_LYING_HIP - 1e-3F);
+      EXPECT_LT(std::abs(hip - lastHip), 0.08F);
+      EXPECT_GT(hip - LEG * std::cos(roll), -0.05F);
+      EXPECT_LE(roll, 0.0F);
+      lastHip = hip;
+      if (time > 0.6F)
+      {
+        // Down on the grass, not hanging in the air.
+        EXPECT_NEAR(hip, PlayerRig::DIVE_LYING_HIP, 1e-3F);
+        EXPECT_FLOAT_EQ(PlayerRig::keeperDiveWeight(dive), 1.0F);
+      }
+    }
+    // The engine has him up again: he rises smoothly, then it is over.
+    input.down = false;
+    float lastWeight = 1.0F;
+    for (float time = 0.0F; time < 0.7F; time += FRAME)
+    {
+      PlayerRig::updateKeeperDive(dive, input, FRAME);
+      const float weight = PlayerRig::keeperDiveWeight(dive);
+      EXPECT_LE(weight, lastWeight);
+      EXPECT_LT(lastWeight - weight, 0.06F);
+      lastWeight = weight;
+    }
+    EXPECT_FALSE(dive.active);
+  }
+}
+
+TEST(MatchRenderer3DRig, KeeperOnlyDivesWhenHePushesOff)
+{
+  PlayerRig::KeeperDive dive;
+  // Set for a shot, or saving without having to move: he stays up.
+  PlayerRig::updateKeeperDive(dive, {.down = true}, 0.1F);
+  EXPECT_FALSE(dive.active);
+  EXPECT_FLOAT_EQ(PlayerRig::keeperDiveWeight(dive), 0.0F);
+  // A paused match starts nothing and moves nothing.
+  PlayerRig::updateKeeperDive(dive, {.launch = true, .down = true}, 0.0F);
+  EXPECT_FALSE(dive.active);
+  PlayerRig::updateKeeperDive(dive, {.launch = true, .down = true}, 0.1F);
+  const float seconds = dive.seconds;
+  PlayerRig::updateKeeperDive(dive, {.launch = true, .down = true}, 0.0F);
+  EXPECT_FLOAT_EQ(dive.seconds, seconds);
+  // With the ball safe he gets up though the engine still has him down.
+  for (int step = 0; step < 20; ++step)
+  {
+    PlayerRig::updateKeeperDive(dive, {.down = true, .holding = true}, 0.1F);
+  }
+  EXPECT_FALSE(dive.active);
+}
+
 TEST(MatchRenderer3DRig, PlantedFootStaysPutThroughTheStance)
 {
   // A player crossing the pitch at a walk, a jog and a sprint at 60 frames
