@@ -1274,6 +1274,7 @@ var hierarchy =
     [ "TrainingSessionInfo", "structTrainingSessionInfo.html", null ],
     [ "TrainingSlot", "structTrainingSlot.html", null ],
     [ "TrainingSpell", "structTrainingSpell.html", null ],
+    [ "Lab::TraitOptions", "structLab_1_1TraitOptions.html", null ],
     [ "PlayerProfileScene::TransferLine", "structPlayerProfileScene_1_1TransferLine.html", null ],
     [ "TransferListing", "structTransferListing.html", null ],
     [ "TransferMarket", "classTransferMarket.html", null ],

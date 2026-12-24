@@ -12,6 +12,7 @@ var player__habits_8cpp =
     [ "nameKey", "player__habits_8cpp.html#ac7be5d964a8b9b374055c427cf277f37", null ],
     [ "naturalFit", "player__habits_8cpp.html#a7819ec53fb6ed36a43a21a44941bb5dd", null ],
     [ "onWeek", "player__habits_8cpp.html#a3f1fcf6b83e171522862ec0dd625449e", null ],
+    [ "playedRole", "player__habits_8cpp.html#a1f96102270e34f465f3b3aff0b63af63", null ],
     [ "refusalChance", "player__habits_8cpp.html#ac042603f36b540e29dde411a98513721", null ],
     [ "reportedHabits", "player__habits_8cpp.html#aeb40981f377503995d4dabb30ac1b9c3", null ],
     [ "save", "player__habits_8cpp.html#a8e6624569e6f6fb8860b1abf04daf38f", null ],

@@ -12,6 +12,7 @@ var match__engine__internal_8h =
     [ "clampToPitchX", "match__engine__internal_8h.html#a371bea6a004814c1aac5a85b6a9fe681", null ],
     [ "clampToPitchY", "match__engine__internal_8h.html#a6b6dee0644499d9d772018d9a5a36132", null ],
     [ "clampToReach", "match__engine__internal_8h.html#a00ad1d979e44139e6a9ea097bae50447", null ],
+    [ "coversGroupOf", "match__engine__internal_8h.html#a48588e1e7f9f8257724a1107885b01ac", null ],
     [ "deepInTunnel", "match__engine__internal_8h.html#a8babfccff06e201183a9cfb836ead270", null ],
     [ "directionMix", "match__engine__internal_8h.html#aa3b249650067d17ac520fec2a464c460", null ],
     [ "directionValue", "match__engine__internal_8h.html#adb3b63bedd8c4080d30431058758744b", null ],

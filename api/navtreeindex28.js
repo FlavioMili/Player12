@@ -1,5 +1,6 @@
 var NAVTREEINDEX28 =
 {
+"classSettingsScene.html#af70851c82f5c5d3e1b6b40e55b6d8532":[31,0,544,27],
 "classSettingsScene.html#af8e6f421afd4bbf95fc3b3d640ed8b4e":[31,0,544,6],
 "classSettingsScene.html#aff9f5cdbddb73d988af688ddee4c2909":[31,0,544,22],
 "classSettingsScene.html#afffae04fb7fb13bd84877ca4290842ab":[31,0,544,53],
@@ -248,6 +249,5 @@ var NAVTREEINDEX28 =
 "classStaffRoster.html#abcdffe757c7e4b392a64184d6312f4f7":[31,0,579,2],
 "classStaffRoster.html#ace0c5edef740a6f6115a4958a73164fb":[31,0,579,14],
 "classStaffRoster.html#ada036275dfc984ef35eba2f4f339efdd":[31,0,579,23],
-"classStaffRoster.html#ae428614116da4cba60ad099718dac3fb":[31,0,579,8],
-"classStaffRoster.html#ae563255815035cfecdbea58dbadc20fa":[31,0,579,12]
+"classStaffRoster.html#ae428614116da4cba60ad099718dac3fb":[31,0,579,8]
 };

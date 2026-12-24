@@ -23,6 +23,7 @@ var namespaceLab =
     [ "TeamSetup", "structLab_1_1TeamSetup.html", "structLab_1_1TeamSetup" ],
     [ "TextTable", "structLab_1_1TextTable.html", "structLab_1_1TextTable" ],
     [ "TierVitals", "structLab_1_1TierVitals.html", "structLab_1_1TierVitals" ],
+    [ "TraitOptions", "structLab_1_1TraitOptions.html", "structLab_1_1TraitOptions" ],
     [ "FormationSlots", "namespaceLab.html#a25af3061f222a997ffc585bfad2abb24", null ],
     [ "GameStateIndex", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fc", [
       [ "LEAD_BY_ONE", "namespaceLab.html#aa4670de7a4e3b6b325866db20fc346fca1c08ac6e451eb6183697a2d05eb771a0", null ],
@@ -70,6 +71,7 @@ var namespaceLab =
     [ "matchTables", "namespaceLab.html#ab021b19469c2dd2522a234b6f98444b8", null ],
     [ "meanEstimate", "namespaceLab.html#a834569cff10372fb0fee0154bd910599", null ],
     [ "medianEstimate", "namespaceLab.html#a41dd56fb4f528baf0b688db7f592440d", null ],
+    [ "observeMatch", "namespaceLab.html#a3d495a69072660d781f18894fe4b491d", null ],
     [ "perSideTable", "namespaceLab.html#a37e3d94adc138498a6f0f8746385cb96", null ],
     [ "proportionEstimate", "namespaceLab.html#a5df32b00701d83efe310cf329ea06e64", null ],
     [ "ratingGapTable", "namespaceLab.html#acc133556fd97848c76d6a5870a3dbbed", null ],
@@ -88,6 +90,7 @@ var namespaceLab =
     [ "toMarkdown", "namespaceLab.html#a6bc3e181cd284a875bfc30bd9714526d", null ],
     [ "tQuantile975", "namespaceLab.html#a6fad31e96727cded38e20fd491a0849b", null ],
     [ "traceMatch", "namespaceLab.html#acbc6d06433c275d91df31a1e62f09f9d", null ],
+    [ "traitTable", "namespaceLab.html#a777c70d8f77230a871d161f85a2be1fc", null ],
     [ "verdictName", "namespaceLab.html#a1f6b3c1cb80a8459a757e43a76245cb0", null ],
     [ "writeTraceHeader", "namespaceLab.html#a89f83534e99e89b1088b3f9cff54a390", null ],
     [ "writeTraceRows", "namespaceLab.html#ae873c642d06cf7e610b8d01f7788ffc2", null ],

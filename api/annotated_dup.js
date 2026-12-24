@@ -117,7 +117,8 @@ var annotated_dup =
       [ "TargetSpec", "structLab_1_1TargetSpec.html", "structLab_1_1TargetSpec" ],
       [ "TeamSetup", "structLab_1_1TeamSetup.html", "structLab_1_1TeamSetup" ],
       [ "TextTable", "structLab_1_1TextTable.html", "structLab_1_1TextTable" ],
-      [ "TierVitals", "structLab_1_1TierVitals.html", "structLab_1_1TierVitals" ]
+      [ "TierVitals", "structLab_1_1TierVitals.html", "structLab_1_1TierVitals" ],
+      [ "TraitOptions", "structLab_1_1TraitOptions.html", "structLab_1_1TraitOptions" ]
     ] ],
     [ "LoanNegotiation", "namespaceLoanNegotiation.html", [
       [ "BorrowerContext", "structLoanNegotiation_1_1BorrowerContext.html", "structLoanNegotiation_1_1BorrowerContext" ],

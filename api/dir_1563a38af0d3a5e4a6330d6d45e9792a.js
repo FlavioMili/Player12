@@ -15,6 +15,8 @@ var dir_1563a38af0d3a5e4a6330d6d45e9792a =
     [ "lab_touch_sensitivity.h", "lab__touch__sensitivity_8h.html", "lab__touch__sensitivity_8h" ],
     [ "lab_trace.cpp", "lab__trace_8cpp.html", "lab__trace_8cpp" ],
     [ "lab_trace.h", "lab__trace_8h.html", "lab__trace_8h" ],
+    [ "lab_traits.cpp", "lab__traits_8cpp.html", "lab__traits_8cpp" ],
+    [ "lab_traits.h", "lab__traits_8h.html", "lab__traits_8h" ],
     [ "match_sandbox_analysis_ui.h", "match__sandbox__analysis__ui_8h.html", "match__sandbox__analysis__ui_8h" ],
     [ "match_sandbox_bench.cpp", "match__sandbox__bench_8cpp.html", "match__sandbox__bench_8cpp" ],
     [ "match_sandbox_bench.h", "match__sandbox__bench_8h.html", "match__sandbox__bench_8h" ],

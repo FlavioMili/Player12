@@ -39,7 +39,7 @@ var searchData=
   ['verdictname_36',['verdictName',['../namespaceLab.html#a1f6b3c1cb80a8459a757e43a76245cb0',1,'Lab']]],
   ['verify_5fms_37',['verify_ms',['../structSaveTimings.html#ad1b9af98c2e21ca054306e8438371005',1,'SaveTimings']]],
   ['versatility_38',['versatility',['../structPlayerSkillset.html#a395be26c4a28b28092840c45b9e92dde',1,'PlayerSkillset']]],
-  ['version_39',['version',['../namespaceBuildInfo.html#a2a5838a842e4e0314f786972356b9170',1,'BuildInfo::version()'],['../structWorld_1_1Manifest.html#a2889a8df275d4f92213d4a5de5312852',1,'World::Manifest::version'],['../structZoneRecording.html#a166398cca57efffe2d77fbd4ec5f3b55',1,'ZoneRecording::VERSION'],['../structMatchRecording.html#abf7ef0152e3619db406a015dd7fa3f18',1,'MatchRecording::VERSION']]],
+  ['version_39',['version',['../namespaceBuildInfo.html#a2a5838a842e4e0314f786972356b9170',1,'BuildInfo::version()'],['../structZoneRecording.html#a166398cca57efffe2d77fbd4ec5f3b55',1,'ZoneRecording::VERSION'],['../structMatchRecording.html#abf7ef0152e3619db406a015dd7fa3f18',1,'MatchRecording::VERSION'],['../structWorld_1_1Manifest.html#a2889a8df275d4f92213d4a5de5312852',1,'World::Manifest::version']]],
   ['version_20selection_20and_20persistence_40',['Version selection and persistence',['../md_docs_2development_2possession.html#autotoc_md83',1,'']]],
   ['version_5fline_41',['version_line',['../classAboutScene.html#ab7dd71e5c937a1b7e95dec1b5d1607ad',1,'AboutScene']]],
   ['versions_42',['Schema versions',['../index.html#autotoc_md1',1,'']]],

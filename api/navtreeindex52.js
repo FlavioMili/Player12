@@ -1,5 +1,14 @@
 var NAVTREEINDEX52 =
 {
+"md_CONTRIBUTING.html#autotoc_md15":[1,2],
+"md_CONTRIBUTING.html#autotoc_md16":[1,3],
+"md_CONTRIBUTING.html#autotoc_md17":[1,4],
+"md_CONTRIBUTING.html#autotoc_md18":[1,5],
+"md_CONTRIBUTORS.html":[2],
+"md_CONTRIBUTORS.html#autotoc_md20":[2,0],
+"md_docs_2ARCHITECTURE.html":[4],
+"md_docs_2ARCHITECTURE.html#autotoc_md27":[4,0],
+"md_docs_2ARCHITECTURE.html#autotoc_md28":[4,1],
 "md_docs_2ARCHITECTURE.html#autotoc_md29":[4,2],
 "md_docs_2ARCHITECTURE.html#autotoc_md30":[4,3],
 "md_docs_2ARCHITECTURE.html#autotoc_md31":[4,4],
@@ -240,14 +249,5 @@ var NAVTREEINDEX52 =
 "mentoring__dialog_8h.html":[32,0,1,4,1,69],
 "mentoring__dialog_8h_source.html":[32,0,1,4,1,69],
 "migration__runner_8cpp.html":[32,0,1,2,0,0],
-"migrations_8h.html":[32,0,1,2,0,1],
-"migrations_8h.html#a2478051cb706bb7d962025c5a6eda16d":[32,0,1,2,0,1,5],
-"migrations_8h.html#a46f854932514b975da7ee455af8cdf4c":[32,0,1,2,0,1,6],
-"migrations_8h.html#a53d303531a97a1e882b21e67f2c32b82":[32,0,1,2,0,1,7],
-"migrations_8h.html#a5d75f9538722babba1ff3c1ce5f592a5":[32,0,1,2,0,1,14],
-"migrations_8h.html#a6e4f4fa346a7282a108d01bd6fcea5ae":[32,0,1,2,0,1,10],
-"migrations_8h.html#a76afd0a8aa1ed3e45e6bafde69266122":[32,0,1,2,0,1,17],
-"migrations_8h.html#a8e02b739b993cb05678f19be63b552a0":[32,0,1,2,0,1,12],
-"migrations_8h.html#a950cfe9240ac648503668b359374c91a":[32,0,1,2,0,1,13],
-"migrations_8h.html#a98ca4e379e3030f4e80c1abae06f6d05":[32,0,1,2,0,1,9]
+"migrations_8h.html":[32,0,1,2,0,1]
 };

@@ -1,5 +1,6 @@
 var NAVTREEINDEX23 =
 {
+"classNationalTeams.html#ac6da2e1f3e012c568f1ef00ceaeff777":[31,0,399,42],
 "classNationalTeams.html#acc931b8bfa9d0e1317d834e30db5139a":[31,0,399,47],
 "classNationalTeams.html#ace9ff800699ac19d24a32baaf9a72b68":[31,0,399,60],
 "classNationalTeams.html#ad7b794615c2b3c5f61544f750c49b454":[31,0,399,73],
@@ -248,6 +249,5 @@ var NAVTREEINDEX23 =
 "classPlayerCompareScene.html#a56703727722a160fa13492d4cd87d95f":[31,0,437,28],
 "classPlayerCompareScene.html#a74e4e76643e61a7a40c992b613bd3f81":[31,0,437,14],
 "classPlayerCompareScene.html#a77d54d6bcdc82569bcea612867a0f898":[31,0,437,7],
-"classPlayerCompareScene.html#a842f65dd001eb7342d9062bd92e74b5b":[31,0,437,17],
-"classPlayerCompareScene.html#a87eb0ecf375fa5792d1ca319d0a5b6f1":[31,0,437,23]
+"classPlayerCompareScene.html#a842f65dd001eb7342d9062bd92e74b5b":[31,0,437,17]
 };

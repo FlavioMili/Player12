@@ -1,5 +1,6 @@
 var NAVTREEINDEX31 =
 {
+"classTrainingRegistry.html#a01ffdf102cbeca57975fa1bda85882d9":[31,0,642,9],
 "classTrainingRegistry.html#a4015d6b2dd92db749eb3b916240ba0d1":[31,0,642,5],
 "classTrainingRegistry.html#a5c2ece02bfc6105ca030b8697d00fdcf":[31,0,642,2],
 "classTrainingRegistry.html#a5d21678c134c42196c2a1d4aeeda2a19":[31,0,642,4],
@@ -248,6 +249,5 @@ var NAVTREEINDEX31 =
 "classTransferMarketScene.html#a3348ff58d533443e680db54171267f89":[31,0,653,27],
 "classTransferMarketScene.html#a3428d6e0dbc35f944c78b86d83725083":[31,0,653,121],
 "classTransferMarketScene.html#a352154d686bec81b4999c280002c94ff":[31,0,653,60],
-"classTransferMarketScene.html#a37112220faf4094a9e45c60f7b98ca59":[31,0,653,66],
-"classTransferMarketScene.html#a397362b5da85d34ba0d833c40840a44c":[31,0,653,40]
+"classTransferMarketScene.html#a37112220faf4094a9e45c60f7b98ca59":[31,0,653,66]
 };

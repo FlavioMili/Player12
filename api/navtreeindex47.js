@@ -1,5 +1,14 @@
 var NAVTREEINDEX47 =
 {
+"match__insights_8h.html#a5e213cfc61dd826473af09f9e9718fee":[32,0,1,5,117,15],
+"match__insights_8h.html#a973f3073f00a9398285c977ba68d22bb":[32,0,1,5,117,14],
+"match__insights_8h.html#ac569768d71154fa0409e97673a0d4ec4":[32,0,1,5,117,17],
+"match__insights_8h.html#ac8a61f51bb0a0f63d441b4f5c543c98c":[32,0,1,5,117,8],
+"match__insights_8h.html#acb6a69b75dfa0947af91db8576f471b0":[32,0,1,5,117,13],
+"match__insights_8h.html#ad1bebb4fc460087e7545f93a1cc96757":[32,0,1,5,117,9],
+"match__insights_8h.html#aee1676e19d6f7176a244f396691fb794":[32,0,1,5,117,18],
+"match__insights_8h_source.html":[32,0,1,5,117],
+"match__insights__view_8cpp.html":[32,0,1,4,1,47],
 "match__insights__view_8h.html":[32,0,1,4,1,48],
 "match__insights__view_8h_source.html":[32,0,1,4,1,48],
 "match__kit__colors_8cpp.html":[32,0,1,4,0,3],
@@ -240,14 +249,5 @@ var NAVTREEINDEX47 =
 "match__possession_8h.html#a8f603b295033274c97031f60d4a01867a591452ce023a788bd1a6f54fe3ce2add":[32,0,1,5,134,4,2],
 "match__possession_8h.html#a8f603b295033274c97031f60d4a01867a6b41c1073d2de52c7c44582842c17ab5":[32,0,1,5,134,4,3],
 "match__possession_8h.html#a8f603b295033274c97031f60d4a01867a9ec3ff970bc29074471e9e53b200334a":[32,0,1,5,134,4,0],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867ae11c75163fa714a15fc05dbe718a0ed1":[32,0,1,5,134,4,5],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867af158da656c1da887353764abf34c3a8e":[32,0,1,5,134,4,1],
-"match__possession_8h.html#a98206b113c662f8247fc28f43f9a590b":[32,0,1,5,134,6],
-"match__possession_8h.html#aa866ba253e868c0aa1de4f3da3543c3c":[32,0,1,5,134,8],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171d":[32,0,1,5,134,5],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da051d5dfccc8e3f625e4bca329164d717":[32,0,1,5,134,5,70],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da0c46571cbeaf150d89de09b61587205d":[32,0,1,5,134,5,0],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da126614f8bdef5ec7d5b27ab073bdb518":[32,0,1,5,134,5,73],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da13a8ae0c2b0e2fad0407446bafe4f477":[32,0,1,5,134,5,76],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1568edf4a35f9e1c3ad631d25a3e7cc2":[32,0,1,5,134,5,45]
+"match__possession_8h.html#a8f603b295033274c97031f60d4a01867ae11c75163fa714a15fc05dbe718a0ed1":[32,0,1,5,134,4,5]
 };

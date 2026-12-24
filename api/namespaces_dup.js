@@ -234,6 +234,7 @@ var namespaces_dup =
       [ "listNames", "namespaceHabitModel.html#aaf0ab21ddd360128ab8228199f3e9d33", null ],
       [ "nameKey", "namespaceHabitModel.html#ac7be5d964a8b9b374055c427cf277f37", null ],
       [ "naturalFit", "namespaceHabitModel.html#a7819ec53fb6ed36a43a21a44941bb5dd", null ],
+      [ "playedRole", "namespaceHabitModel.html#a1f96102270e34f465f3b3aff0b63af63", null ],
       [ "refusalChance", "namespaceHabitModel.html#ac042603f36b540e29dde411a98513721", null ],
       [ "reportedHabits", "namespaceHabitModel.html#aeb40981f377503995d4dabb30ac1b9c3", null ],
       [ "successChance", "namespaceHabitModel.html#a899f92325961a6125deecd00d3ae90c8", null ],

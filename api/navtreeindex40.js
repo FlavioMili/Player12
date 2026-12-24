@@ -1,5 +1,8 @@
 var NAVTREEINDEX40 =
 {
+"lab__stats_8cpp.html#a6fad31e96727cded38e20fd491a0849b":[32,0,1,6,9,6],
+"lab__stats_8cpp.html#a834569cff10372fb0fee0154bd910599":[32,0,1,6,9,2],
+"lab__stats_8h.html":[32,0,1,6,10],
 "lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cd":[32,0,1,6,10,2],
 "lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda4059b0251f66a18cb56f544728796875":[32,0,1,6,10,2,3],
 "lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda56525ae64d370c0b448ac0d60710ef17":[32,0,1,6,10,2,1],
@@ -26,6 +29,11 @@ var NAVTREEINDEX40 =
 "lab__trace_8h.html#a89f83534e99e89b1088b3f9cff54a390":[32,0,1,6,14,0],
 "lab__trace_8h.html#ae873c642d06cf7e610b8d01f7788ffc2":[32,0,1,6,14,1],
 "lab__trace_8h_source.html":[32,0,1,6,14],
+"lab__traits_8cpp.html":[32,0,1,6,15],
+"lab__traits_8cpp.html#a777c70d8f77230a871d161f85a2be1fc":[32,0,1,6,15,0],
+"lab__traits_8h.html":[32,0,1,6,16],
+"lab__traits_8h.html#a777c70d8f77230a871d161f85a2be1fc":[32,0,1,6,16,1],
+"lab__traits_8h_source.html":[32,0,1,6,16],
 "language__manager_8cpp.html":[32,0,1,3,6],
 "language__manager_8cpp.html#ab701e3ac61a85b337ec5c1abaad6742d":[32,0,1,3,6,0],
 "language__manager_8h.html":[32,0,1,3,7],
@@ -241,13 +249,5 @@ var NAVTREEINDEX40 =
 "loan__negotiation_8cpp.html#a470c1832e34f5e676d859adb38fdbb90":[32,0,1,5,56,0],
 "loan__negotiation_8cpp.html#a604af1799340b4bcda22e82c90761846":[32,0,1,5,56,10],
 "loan__negotiation_8cpp.html#a60da498a65c8250b0ebf82da360d445b":[32,0,1,5,56,7],
-"loan__negotiation_8cpp.html#a6f968f9bfe05612c5c93fc58c893bd93":[32,0,1,5,56,8],
-"loan__negotiation_8cpp.html#a71c4151a38006f6605f96e913a65456e":[32,0,1,5,56,4],
-"loan__negotiation_8cpp.html#a75675569978efa3f660aee308d3b74da":[32,0,1,5,56,3],
-"loan__negotiation_8cpp.html#a7f68ac8b0ec848707f770157a6bbb4a2":[32,0,1,5,56,6],
-"loan__negotiation_8cpp.html#a9c82d9a5ecf422c3350c88a601fbefa4":[32,0,1,5,56,9],
-"loan__negotiation_8cpp.html#ab3da77c2e46a4d4fdc3b0413732330ab":[32,0,1,5,56,1],
-"loan__negotiation_8cpp.html#ada57497f561ac4ad008504eb70a95b96":[32,0,1,5,56,2],
-"loan__negotiation_8cpp.html#add27e8e4eaf468fefa70dfb4441c8234":[32,0,1,5,56,11],
-"loan__negotiation_8h.html":[32,0,1,5,57]
+"loan__negotiation_8cpp.html#a6f968f9bfe05612c5c93fc58c893bd93":[32,0,1,5,56,8]
 };

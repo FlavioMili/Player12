@@ -724,6 +724,7 @@ var classMatchEngine =
     [ "recoverySeconds", "classMatchEngine.html#aee9601b0a22b1d26a8b1332092eeb279", null ],
     [ "reflectOffDummy", "classMatchEngine.html#af0621ab779f5906487f97b53781fe292", null ],
     [ "refreshEffectiveSliders", "classMatchEngine.html#a4750ea56a74dcffc061d9a0e8948fb18", null ],
+    [ "refreshPlayedRole", "classMatchEngine.html#a62d9b062ab4b16534c02001a334023b0", null ],
     [ "refreshRatings", "classMatchEngine.html#a96d85f3010607e9bc80cde3f9f911f75", null ],
     [ "refreshTacticalTargets", "classMatchEngine.html#a0a3fe07f738e9bacfe0e8dd4b6287518", null ],
     [ "refreshTargetBlends", "classMatchEngine.html#abf628c0eea0e2fad868c04939298f625", null ],

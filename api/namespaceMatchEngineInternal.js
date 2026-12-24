@@ -11,6 +11,7 @@ var namespaceMatchEngineInternal =
     [ "clampToPitchX", "namespaceMatchEngineInternal.html#a371bea6a004814c1aac5a85b6a9fe681", null ],
     [ "clampToPitchY", "namespaceMatchEngineInternal.html#a6b6dee0644499d9d772018d9a5a36132", null ],
     [ "clampToReach", "namespaceMatchEngineInternal.html#a00ad1d979e44139e6a9ea097bae50447", null ],
+    [ "coversGroupOf", "namespaceMatchEngineInternal.html#a48588e1e7f9f8257724a1107885b01ac", null ],
     [ "deepInTunnel", "namespaceMatchEngineInternal.html#a8babfccff06e201183a9cfb836ead270", null ],
     [ "directionMix", "namespaceMatchEngineInternal.html#aa3b249650067d17ac520fec2a464c460", null ],
     [ "directionValue", "namespaceMatchEngineInternal.html#adb3b63bedd8c4080d30431058758744b", null ],

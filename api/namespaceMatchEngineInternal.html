@@ -181,6 +181,8 @@ Functions</h2></td></tr>
 <tr class="separator:a1c4a45ce031eed1f72efad9cd84454de"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae36275860ed09448c000bc34b5aae3ca" id="r_ae36275860ed09448c000bc34b5aae3ca"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchEngineInternal.html#ae36275860ed09448c000bc34b5aae3ca">roleGroup</a> (<a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> role)</td></tr>
 <tr class="separator:ae36275860ed09448c000bc34b5aae3ca"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a48588e1e7f9f8257724a1107885b01ac" id="r_a48588e1e7f9f8257724a1107885b01ac"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchEngineInternal.html#a48588e1e7f9f8257724a1107885b01ac">coversGroupOf</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> wanted)</td></tr>
+<tr class="separator:a48588e1e7f9f8257724a1107885b01ac"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a04ba39949fce9eb23bfd63a2a483f83a" id="r_a04ba39949fce9eb23bfd63a2a483f83a"><td class="memTemplParams" colspan="2">template&lt;typename Array , typename Less &gt; </td></tr>
 <tr class="memitem:a04ba39949fce9eb23bfd63a2a483f83a"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespaceMatchEngineInternal.html#a04ba39949fce9eb23bfd63a2a483f83a">insertionSort</a> (Array &amp;values, std::size_t count, Less less)</td></tr>
 <tr class="separator:a04ba39949fce9eb23bfd63a2a483f83a"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -566,6 +568,43 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Where a walker may mean to go: inside the boards, or the tunnel and its walkway. </p>
+
+</div>
+</div>
+<a id="a48588e1e7f9f8257724a1107885b01ac" name="a48588e1e7f9f8257724a1107885b01ac"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a48588e1e7f9f8257724a1107885b01ac">&#9670;&#160;</a></span>coversGroupOf()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchEngineInternal::coversGroupOf </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>&#160;</td>
+          <td class="paramname"><em>wanted</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>True when he can stand in for a <code>wanted:</code> his line of the side is the same, or he was fully taught the position. </p>
 
 </div>
 </div>

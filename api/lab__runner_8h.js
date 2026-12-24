@@ -17,6 +17,7 @@ var lab__runner_8h =
     [ "matchMetrics", "lab__runner_8h.html#ab53f9d52b78415d721a80ae0a0cd0280", null ],
     [ "matchSeed", "lab__runner_8h.html#a86a562a2a72ef00853b3e05b9adfcc91", null ],
     [ "matchTables", "lab__runner_8h.html#ab021b19469c2dd2522a234b6f98444b8", null ],
+    [ "observeMatch", "lab__runner_8h.html#a3d495a69072660d781f18894fe4b491d", null ],
     [ "perSideTable", "lab__runner_8h.html#a37e3d94adc138498a6f0f8746385cb96", null ],
     [ "ratingGapTable", "lab__runner_8h.html#acc133556fd97848c76d6a5870a3dbbed", null ],
     [ "sampleFromReport", "lab__runner_8h.html#aa9e615f65f18f339638d02553fd63ef4", null ],

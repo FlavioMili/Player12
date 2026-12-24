@@ -1,5 +1,14 @@
 var NAVTREEINDEX51 =
 {
+"match__stadium__3d_8cpp.html":[32,0,1,4,0,18],
+"match__stadium__3d_8cpp.html#a10a7a3afcb48dcad79e0e5959a0f9dd7":[32,0,1,4,0,18,34],
+"match__stadium__3d_8cpp.html#a134b29444cbf8097fe9622cfffc31ee7":[32,0,1,4,0,18,25],
+"match__stadium__3d_8cpp.html#a18c1f6070961a4540e15887a7b0470ca":[32,0,1,4,0,18,30],
+"match__stadium__3d_8cpp.html#a19a3a423f83c92b5c08976d85fbdf502":[32,0,1,4,0,18,7],
+"match__stadium__3d_8cpp.html#a1e74303da6a244d804ddbcf0fe38336d":[32,0,1,4,0,18,13],
+"match__stadium__3d_8cpp.html#a20bf0b64996b988e11274292285c495f":[32,0,1,4,0,18,33],
+"match__stadium__3d_8cpp.html#a2ed48167d46f64ff1dc581e5eab55875":[32,0,1,4,0,18,12],
+"match__stadium__3d_8cpp.html#a3401b4982a1111c89fba462e9991e23c":[32,0,1,4,0,18,9],
 "match__stadium__3d_8cpp.html#a3afb5edb1e3ee526dc11b72bce420f18":[32,0,1,4,0,18,22],
 "match__stadium__3d_8cpp.html#a3b09c357f468960c22a249e4f1c006ed":[32,0,1,4,0,18,29],
 "match__stadium__3d_8cpp.html#a3e34a76c96486a568d6dec0beed35405":[32,0,1,4,0,18,19],
@@ -240,14 +249,5 @@ var NAVTREEINDEX51 =
 "md_AI__GUIDELINES.html#autotoc_md25":[3,3],
 "md_CONTRIBUTING.html":[1],
 "md_CONTRIBUTING.html#autotoc_md13":[1,0],
-"md_CONTRIBUTING.html#autotoc_md14":[1,1],
-"md_CONTRIBUTING.html#autotoc_md15":[1,2],
-"md_CONTRIBUTING.html#autotoc_md16":[1,3],
-"md_CONTRIBUTING.html#autotoc_md17":[1,4],
-"md_CONTRIBUTING.html#autotoc_md18":[1,5],
-"md_CONTRIBUTORS.html":[2],
-"md_CONTRIBUTORS.html#autotoc_md20":[2,0],
-"md_docs_2ARCHITECTURE.html":[4],
-"md_docs_2ARCHITECTURE.html#autotoc_md27":[4,0],
-"md_docs_2ARCHITECTURE.html#autotoc_md28":[4,1]
+"md_CONTRIBUTING.html#autotoc_md14":[1,1]
 };

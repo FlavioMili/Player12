@@ -80,6 +80,7 @@ var structMatchPlayer =
     [ "player", "structMatchPlayer.html#aa00f53e5c688a5e6656d73868d219913", null ],
     [ "position", "structMatchPlayer.html#a83b8612033261d7151f85f8c0e0557a1", null ],
     [ "rightOfWayOver", "structMatchPlayer.html#af76fb9bfa68d47e8fbfcca897f077773", null ],
+    [ "role", "structMatchPlayer.html#a47f0a3069b0ce326c5d2d90002e7aa98", null ],
     [ "rollDirection", "structMatchPlayer.html#a2f9f3e25a7784ba9856c4f45dbf4c595", null ],
     [ "rolledMetres", "structMatchPlayer.html#a5526bbb4c4b0de59287d77a9fa20812d", null ],
     [ "rollPauseSeconds", "structMatchPlayer.html#a8b388992a228907568f2a49e80cb0755", null ],

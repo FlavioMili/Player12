@@ -143,6 +143,8 @@ Classes</h2></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structLab_1_1TierVitals.html">TierVitals</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structLab_1_1TraitOptions.html">TraitOptions</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="typedef-members" name="typedef-members"></a>
 Typedefs</h2></td></tr>
@@ -219,6 +221,8 @@ Functions</h2></td></tr>
 <tr class="separator:a670909cb31df942cfe3fc76e21318cf9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acbc6d06433c275d91df31a1e62f09f9d" id="r_acbc6d06433c275d91df31a1e62f09f9d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#acbc6d06433c275d91df31a1e62f09f9d">traceMatch</a> (const <a class="el" href="structLab_1_1MatchJob.html">MatchJob</a> &amp;job, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config, int ticks, std::string_view <a class="el" href="match__stadium__3d_8cpp.html#a7ba5d0a041a28d59606f43a04630d283">run</a>, std::ostream &amp;out)</td></tr>
 <tr class="separator:acbc6d06433c275d91df31a1e62f09f9d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a3d495a69072660d781f18894fe4b491d" id="r_a3d495a69072660d781f18894fe4b491d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a3d495a69072660d781f18894fe4b491d">observeMatch</a> (const <a class="el" href="structLab_1_1MatchJob.html">MatchJob</a> &amp;job, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config, const std::function&lt; void(const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;)&gt; &amp;observe)</td></tr>
+<tr class="separator:a3d495a69072660d781f18894fe4b491d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:adb609db3ca64d81cfed0e162bb760f1d" id="r_adb609db3ca64d81cfed0e162bb760f1d"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structLab_1_1MatchSample.html">MatchSample</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#adb609db3ca64d81cfed0e162bb760f1d">simulateMatches</a> (std::span&lt; const <a class="el" href="structLab_1_1MatchJob.html">MatchJob</a> &gt; jobs, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config, unsigned threads, const std::function&lt; void(std::size_t)&gt; &amp;progress)</td></tr>
 <tr class="separator:adb609db3ca64d81cfed0e162bb760f1d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa9e615f65f18f339638d02553fd63ef4" id="r_aa9e615f65f18f339638d02553fd63ef4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1MatchSample.html">MatchSample</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#aa9e615f65f18f339638d02553fd63ef4">sampleFromReport</a> (const <a class="el" href="structMatchReport.html">MatchReport</a> &amp;report)</td></tr>
@@ -260,6 +264,8 @@ Functions</h2></td></tr>
 <tr class="separator:a89f83534e99e89b1088b3f9cff54a390"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae873c642d06cf7e610b8d01f7788ffc2" id="r_ae873c642d06cf7e610b8d01f7788ffc2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#ae873c642d06cf7e610b8d01f7788ffc2">writeTraceRows</a> (std::ostream &amp;out, std::string_view <a class="el" href="match__stadium__3d_8cpp.html#a7ba5d0a041a28d59606f43a04630d283">run</a>, int tick, const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine)</td></tr>
 <tr class="separator:ae873c642d06cf7e610b8d01f7788ffc2"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a777c70d8f77230a871d161f85a2be1fc" id="r_a777c70d8f77230a871d161f85a2be1fc"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1TextTable.html">TextTable</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a777c70d8f77230a871d161f85a2be1fc">traitTable</a> (const <a class="el" href="structLab_1_1TraitOptions.html">TraitOptions</a> &amp;<a class="el" href="transfer__terms__editor_8cpp.html#a54d57317eca30d3a1deeae2a28d997b5">options</a>, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config, const std::function&lt; void(std::size_t, std::size_t)&gt; &amp;progress)</td></tr>
+<tr class="separator:a777c70d8f77230a871d161f85a2be1fc"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -276,7 +282,8 @@ Variables</h2></td></tr>
 <p>Batch simulation of the balance lab: isolated matches and tactics.</p>
 <p>Whole-world season runs of the balance lab.</p>
 <p>Statistics of the balance lab (fm_lab). Every estimate carries a 95% confidence interval so a realism verdict can tell "off target" apart from "not enough samples".</p>
-<p>Position traces (fm_lab trace, fm_lab drill &ndash;trace): every player and the ball in metres, every fixed step, as CSV. Two builds' traces from the same seed are compared tick by tick to find a change that should only round differently (training ground plan §12, 2026-11-13). </p>
+<p>Position traces (fm_lab trace, fm_lab drill &ndash;trace): every player and the ball in metres, every fixed step, as CSV. Two builds' traces from the same seed are compared tick by tick to find a change that should only round differently (training ground plan §12, 2026-11-13).</p>
+<p>What each trait changes on the pitch (fm_lab traits). </p>
 </div><h2 class="groupheader">Typedef Documentation</h2>
 <a id="a25af3061f222a997ffc585bfad2abb24" name="a25af3061f222a997ffc585bfad2abb24"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a25af3061f222a997ffc585bfad2abb24">&#9670;&#160;</a></span>FormationSlots</h2>
@@ -874,6 +881,41 @@ template&lt;typename Column &gt; </div>
 
 </div>
 </div>
+<a id="a3d495a69072660d781f18894fe4b491d" name="a3d495a69072660d781f18894fe4b491d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3d495a69072660d781f18894fe4b491d">&#9670;&#160;</a></span>observeMatch()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void Lab::observeMatch </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structLab_1_1MatchJob.html">MatchJob</a> &amp;&#160;</td>
+          <td class="paramname"><em>job</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;&#160;</td>
+          <td class="paramname"><em>config</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::function&lt; void(const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;)&gt; &amp;&#160;</td>
+          <td class="paramname"><em>observe</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Plays the job's match to full time at full fidelity and calls <code>observe</code> after every fixed step. Throws <a class="el" href="classLab_1_1SimulationError.html">SimulationError</a>. </p>
+
+</div>
+</div>
 <a id="a37e3d94adc138498a6f0f8746385cb96" name="a37e3d94adc138498a6f0f8746385cb96"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a37e3d94adc138498a6f0f8746385cb96">&#9670;&#160;</a></span>perSideTable()</h2>
 
@@ -1337,6 +1379,41 @@ template&lt;typename Column &gt; </div>
       </table>
 </div><div class="memdoc">
 <p>Plays the first <code>ticks</code> fixed steps of the job's match and writes every player and the ball after each (tick 0 before the first) to <code>out</code> as trace rows labelled <code>run</code> (<a class="el" href="lab__trace_8h.html">lab_trace.h</a>). </p>
+
+</div>
+</div>
+<a id="a777c70d8f77230a871d161f85a2be1fc" name="a777c70d8f77230a871d161f85a2be1fc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a777c70d8f77230a871d161f85a2be1fc">&#9670;&#160;</a></span>traitTable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structLab_1_1TextTable.html">TextTable</a> Lab::traitTable </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structLab_1_1TraitOptions.html">TraitOptions</a> &amp;&#160;</td>
+          <td class="paramname"><em>options</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;&#160;</td>
+          <td class="paramname"><em>config</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::function&lt; void(std::size_t, std::size_t)&gt; &amp;&#160;</td>
+          <td class="paramname"><em>progress</em> = <code>nullptr</code>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Plays the same matches with and without each trait. The side that has it alternates between home and away and gives it to every outfield player it suits. The table holds that side's change against the matches without, with "*" where the 95% interval of the change excludes zero. </p>
 
 </div>
 </div>
