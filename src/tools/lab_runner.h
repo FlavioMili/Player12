@@ -30,6 +30,7 @@
 #include "model/match_manager.h"
 #include "model/match_out_of_play.h"
 #include "model/match_referee.h"
+#include "model/player_habits.h"
 #include "model/strategy.h"
 #include "tools/lab_fixtures.h"
 #include "tools/lab_report.h"
@@ -451,6 +452,8 @@ struct TeamSetup
   bool uniform = false;
   /** The side's formation (fm_lab matches --formation); none: the 4-4-2. */
   std::optional<FormationSlots> formation;
+  /** Traits of every outfield player whose position they suit. */
+  HabitSet habits{};
 };
 
 struct MatchJob
@@ -498,6 +501,13 @@ std::uint32_t matchSeed(std::uint64_t seed, std::uint64_t index);
  * state is shared between jobs). Throws SimulationError.
  */
 MatchSample simulateMatch(const MatchJob& job, const StatsConfig& config);
+
+/**
+ * Plays the job's match to full time at full fidelity and calls `observe`
+ * after every fixed step. Throws SimulationError.
+ */
+void observeMatch(const MatchJob& job, const StatsConfig& config,
+                  const std::function<void(const MatchEngine&)>& observe);
 
 /**
  * Plays the first `ticks` fixed steps of the job's match and writes every

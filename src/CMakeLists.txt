@@ -769,6 +769,8 @@ add_library(fm_lab_lib STATIC
     tools/lab_runner.cpp
     tools/lab_season.h
     tools/lab_season.cpp
+    tools/lab_traits.h
+    tools/lab_traits.cpp
     tools/lab_trace.h
     tools/lab_trace.cpp
 )
