@@ -52,6 +52,7 @@ class HelpScene : public GUIScene
   }
   void render() override;
   [[nodiscard]] SceneID getID() const override { return SceneID::HELP; }
+  [[nodiscard]] bool isStill() const override { return true; }
 
  private:
   friend class GameFlowTest_GUIFlowLifecycle_Test;

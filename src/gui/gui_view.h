@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "controller/game_controller.h"
+#include "gui/frame_pacing.h"
 #include "gui/nav_history.h"
 #include "gui/swipe_gesture.h"
 #include "gui/view_models/editor_context.h"
@@ -216,6 +217,8 @@ class GUIView
   void applyManagementTheme();
   float displayScale() const;
   void handleEvents();
+  /** Waits for input for a while when nothing on the screen moves. */
+  void restWhileStill();
   void update(float deltaTime);
   void render();
 
@@ -258,6 +261,7 @@ class GUIView
   NavHistory nav_history;
   bool history_step = false;
   SwipeGesture swipe_gesture;
+  FramePacing frame_pacing;
   /** Records the screen shown after a scene change. */
   void recordHistory();
 

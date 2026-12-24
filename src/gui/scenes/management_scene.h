@@ -101,6 +101,8 @@ class ManagementScene : public GUIScene
   void handleEvent(const SDL_Event& event) override;
   /** The screen's sidebar section; detail screens override it. */
   [[nodiscard]] std::optional<NavEntry> historyEntry() const override;
+  /** Career screens stand still unless Continue runs or fades out. */
+  [[nodiscard]] bool isStill() const override;
 
  protected:
   /** @brief Draws the page body inside the content region. */

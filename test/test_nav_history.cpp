@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <optional>
 
+#include "gui/frame_pacing.h"
 #include "gui/nav_history.h"
 #include "gui/swipe_gesture.h"
 
@@ -51,6 +52,21 @@ Steps swipe(SwipeGesture& gesture, float dx, float dy, int samples,
   return steps;
 }
 }  // namespace
+
+TEST(FramePacingTest, StillScreensRestUntilTheNextInput)
+{
+  FramePacing pacing;
+  constexpr std::uint64_t START = 5'000 * MS;
+  pacing.active(START);
+  EXPECT_EQ(pacing.restMs(START, false), 0);
+  EXPECT_EQ(pacing.restMs(START + FramePacing::QUIET_NS - 1, true), 0);
+  const std::uint64_t quiet = START + FramePacing::QUIET_NS;
+  EXPECT_EQ(pacing.restMs(quiet, false), FramePacing::STILL_REST_MS);
+  EXPECT_EQ(pacing.restMs(quiet, true), FramePacing::MINIMIZED_REST_MS);
+
+  pacing.active(quiet);
+  EXPECT_EQ(pacing.restMs(quiet + MS, false), 0);
+}
 
 TEST(NavHistoryTest, BackAndForwardWalkTheVisits)
 {
