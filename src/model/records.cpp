@@ -703,77 +703,148 @@ void RecordBook::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
   sqlite3_bind_int(meta, 2, season_year);
   db.executeStep(meta);
   sqlite3_finalize(meta);
-  syncTable(db, "RecordEntries", {"scope", "scope_id", "kind"},
-            {"value", "value2", "team_id", "opponent_id", "player_id", "name",
-             "match_date", "season_year", "goals_for", "goals_against", "home"},
-            records,
-            [](sqlite3_stmt* row, const auto& item)
-            {
-              const RecordEntry& entry = item.second;
-              sqlite3_bind_int(
-                  row, 1, static_cast<int>(std::to_underlying(entry.scope)));
-              sqlite3_bind_int64(row, 2, entry.scope_id);
-              sqlite3_bind_int(
-                  row, 3, static_cast<int>(std::to_underlying(entry.kind)));
-              sqlite3_bind_int64(row, 4, entry.value);
-              sqlite3_bind_int(row, 5, entry.value2);
-              sqlite3_bind_int(row, 6, entry.team_id);
-              sqlite3_bind_int(row, 7, entry.opponent_id);
-              sqlite3_bind_int64(row, 8, entry.player_id);
-              bindText(row, 9, entry.name);
-              bindText(row, 10, entry.date.toString());
-              sqlite3_bind_int(row, 11, entry.season_year);
-              sqlite3_bind_int(row, 12, entry.goals_for);
-              sqlite3_bind_int(row, 13, entry.goals_against);
-              sqlite3_bind_int(row, 14, entry.home ? 1 : 0);
-            });
-  syncTable(db, "ClubPlayerTotals", {"team_id", "player_id"},
-            {"name", "appearances", "goals", "first_year", "last_year"},
-            club_players,
-            [](sqlite3_stmt* row, const auto& item)
-            {
-              const ClubPlayerTotal& totals = item.second;
-              sqlite3_bind_int(row, 1, totals.team_id);
-              sqlite3_bind_int64(row, 2, totals.player_id);
-              bindText(row, 3, totals.name);
-              sqlite3_bind_int(row, 4, totals.appearances);
-              sqlite3_bind_int(row, 5, totals.goals);
-              sqlite3_bind_int(row, 6, totals.first_year);
-              sqlite3_bind_int(row, 7, totals.last_year);
-            });
-  syncTable(db, "AllTimeTable", {"league_id", "team_id"},
-            {"played", "won", "drawn", "lost", "goals_for", "goals_against",
-             "points"},
-            all_time,
-            [](sqlite3_stmt* row, const auto& item)
-            {
-              const AllTimeRow& line = item.second;
-              sqlite3_bind_int(row, 1, static_cast<int>(line.league_id));
-              sqlite3_bind_int(row, 2, line.team_id);
-              sqlite3_bind_int64(row, 3, line.played);
-              sqlite3_bind_int64(row, 4, line.won);
-              sqlite3_bind_int64(row, 5, line.drawn);
-              sqlite3_bind_int64(row, 6, line.lost);
-              sqlite3_bind_int64(row, 7, line.goals_for);
-              sqlite3_bind_int64(row, 8, line.goals_against);
-              sqlite3_bind_int64(row, 9, line.points);
-            });
-  syncTable(db, "RecordSeason", {"team_id"},
-            {"league_id", "played", "goals_for", "points"}, season_teams,
-            [](sqlite3_stmt* row, const auto& item)
-            {
-              sqlite3_bind_int(row, 1, item.first);
-              sqlite3_bind_int(row, 2, static_cast<int>(item.second.league_id));
-              sqlite3_bind_int(row, 3, item.second.played);
-              sqlite3_bind_int(row, 4, item.second.goals_for);
-              sqlite3_bind_int(row, 5, item.second.points);
-            });
-  syncTable(db, "RecordSeasonScorers", {"team_id", "player_id"}, {"goals"},
-            season_scorers,
-            [](sqlite3_stmt* row, const auto& item)
-            {
-              sqlite3_bind_int(row, 1, item.first.first);
-              sqlite3_bind_int64(row, 2, item.first.second);
-              sqlite3_bind_int(row, 3, item.second);
-            });
+  syncTable(
+      db, "RecordEntries", {"scope", "scope_id", "kind"},
+      {"value", "value2", "team_id", "opponent_id", "player_id", "name",
+       "match_date", "season_year", "goals_for", "goals_against", "home"},
+      records,
+      [](sqlite3_stmt* row, const auto& item)
+      {
+        const RecordEntry& entry = item.second;
+        sqlite3_bind_int(row, 1,
+                         static_cast<int>(std::to_underlying(entry.scope)));
+        sqlite3_bind_int64(row, 2, entry.scope_id);
+        sqlite3_bind_int(row, 3,
+                         static_cast<int>(std::to_underlying(entry.kind)));
+        sqlite3_bind_int64(row, 4, entry.value);
+        sqlite3_bind_int(row, 5, entry.value2);
+        sqlite3_bind_int(row, 6, entry.team_id);
+        sqlite3_bind_int(row, 7, entry.opponent_id);
+        sqlite3_bind_int64(row, 8, entry.player_id);
+        bindText(row, 9, entry.name);
+        bindText(row, 10, entry.date.toString());
+        sqlite3_bind_int(row, 11, entry.season_year);
+        sqlite3_bind_int(row, 12, entry.goals_for);
+        sqlite3_bind_int(row, 13, entry.goals_against);
+        sqlite3_bind_int(row, 14, entry.home ? 1 : 0);
+      },
+      [](const auto& item)
+      {
+        const RecordEntry& entry = item.second;
+        return std::pair{
+            (static_cast<std::uint64_t>(std::to_underlying(entry.scope))
+             << 40U) |
+                (std::uint64_t{entry.scope_id} << 8U) |
+                std::to_underlying(entry.kind),
+            RowFingerprint()
+                .add(entry.value)
+                .add(entry.value2)
+                .add(entry.team_id)
+                .add(entry.opponent_id)
+                .add(entry.player_id)
+                .add(entry.name)
+                .add(entry.date.year)
+                .add(entry.date.month)
+                .add(entry.date.day)
+                .add(entry.season_year)
+                .add(entry.goals_for)
+                .add(entry.goals_against)
+                .add(entry.home)
+                .value()};
+      });
+  syncTable(
+      db, "ClubPlayerTotals", {"team_id", "player_id"},
+      {"name", "appearances", "goals", "first_year", "last_year"}, club_players,
+      [](sqlite3_stmt* row, const auto& item)
+      {
+        const ClubPlayerTotal& totals = item.second;
+        sqlite3_bind_int(row, 1, totals.team_id);
+        sqlite3_bind_int64(row, 2, totals.player_id);
+        bindText(row, 3, totals.name);
+        sqlite3_bind_int(row, 4, totals.appearances);
+        sqlite3_bind_int(row, 5, totals.goals);
+        sqlite3_bind_int(row, 6, totals.first_year);
+        sqlite3_bind_int(row, 7, totals.last_year);
+      },
+      [](const auto& item)
+      {
+        const ClubPlayerTotal& totals = item.second;
+        return std::pair{
+            (std::uint64_t{totals.team_id} << 32U) | totals.player_id,
+            RowFingerprint()
+                .add(totals.name)
+                .add(totals.appearances)
+                .add(totals.goals)
+                .add(totals.first_year)
+                .add(totals.last_year)
+                .value()};
+      });
+  syncTable(
+      db, "AllTimeTable", {"league_id", "team_id"},
+      {"played", "won", "drawn", "lost", "goals_for", "goals_against",
+       "points"},
+      all_time,
+      [](sqlite3_stmt* row, const auto& item)
+      {
+        const AllTimeRow& line = item.second;
+        sqlite3_bind_int(row, 1, static_cast<int>(line.league_id));
+        sqlite3_bind_int(row, 2, line.team_id);
+        sqlite3_bind_int64(row, 3, line.played);
+        sqlite3_bind_int64(row, 4, line.won);
+        sqlite3_bind_int64(row, 5, line.drawn);
+        sqlite3_bind_int64(row, 6, line.lost);
+        sqlite3_bind_int64(row, 7, line.goals_for);
+        sqlite3_bind_int64(row, 8, line.goals_against);
+        sqlite3_bind_int64(row, 9, line.points);
+      },
+      [](const auto& item)
+      {
+        const AllTimeRow& line = item.second;
+        return std::pair{(std::uint64_t{line.league_id} << 32U) | line.team_id,
+                         RowFingerprint()
+                             .add(line.played)
+                             .add(line.won)
+                             .add(line.drawn)
+                             .add(line.lost)
+                             .add(line.goals_for)
+                             .add(line.goals_against)
+                             .add(line.points)
+                             .value()};
+      });
+  syncTable(
+      db, "RecordSeason", {"team_id"},
+      {"league_id", "played", "goals_for", "points"}, season_teams,
+      [](sqlite3_stmt* row, const auto& item)
+      {
+        sqlite3_bind_int(row, 1, item.first);
+        sqlite3_bind_int(row, 2, static_cast<int>(item.second.league_id));
+        sqlite3_bind_int(row, 3, item.second.played);
+        sqlite3_bind_int(row, 4, item.second.goals_for);
+        sqlite3_bind_int(row, 5, item.second.points);
+      },
+      [](const auto& item)
+      {
+        return std::pair{std::uint64_t{item.first},
+                         RowFingerprint()
+                             .add(item.second.league_id)
+                             .add(item.second.played)
+                             .add(item.second.goals_for)
+                             .add(item.second.points)
+                             .value()};
+      });
+  syncTable(
+      db, "RecordSeasonScorers", {"team_id", "player_id"}, {"goals"},
+      season_scorers,
+      [](sqlite3_stmt* row, const auto& item)
+      {
+        sqlite3_bind_int(row, 1, item.first.first);
+        sqlite3_bind_int64(row, 2, item.first.second);
+        sqlite3_bind_int(row, 3, item.second);
+      },
+      [](const auto& item)
+      {
+        return std::pair{
+            (std::uint64_t{item.first.first} << 32U) | item.first.second,
+            RowFingerprint().add(item.second).value()};
+      });
 }

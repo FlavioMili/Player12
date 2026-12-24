@@ -254,7 +254,8 @@ void StaffRepository::replaceAll(const StaffRoster& roster) const
   {
     if (!row.seen) removeMember(id);
   }
-  saved.finish(removeMember);
+  saved.finish([&removeMember](std::uint64_t key)
+               { removeMember(static_cast<StaffID>(key)); });
   sqlite3_finalize(remove);
 
   sqlite3_stmt* clear =

@@ -823,7 +823,8 @@ void save(const std::shared_ptr<DatabaseConnection>& db_conn,
   // What is left belongs to players who no longer exist.
   std::vector<PlayerID> gone;
   for (const auto& [player_id, row] : stored) gone.push_back(player_id);
-  saved.finish([&gone](PlayerID player_id) { gone.push_back(player_id); });
+  saved.finish([&gone](std::uint64_t key)
+               { gone.push_back(static_cast<PlayerID>(key)); });
   SqliteRows::insertAll(*db_conn,
                         "DELETE FROM PlayerHabits WHERE player_id = ?;", gone,
                         [](sqlite3_stmt* row, PlayerID player_id)

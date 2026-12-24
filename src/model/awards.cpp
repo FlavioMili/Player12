@@ -1085,14 +1085,22 @@ void AwardSystem::load(const std::shared_ptr<DatabaseConnection>& db_conn)
 
 namespace
 {
+// The tally tables have no key of their own: the row number stands for it.
+std::int64_t rowOf(int scope, const AwardPlayerTally& tally)
+{
+  return (std::int64_t{scope} << 48) | (std::int64_t{tally.league_id} << 32) |
+         std::int64_t{tally.player_id};
+}
+
+std::int64_t rowOf(int scope, const AwardClubTally& club)
+{
+  return (std::int64_t{scope} << 16) | club.team_id;
+}
+
 void bindPlayerTally(sqlite3_stmt* row, int scope,
                      const AwardPlayerTally& tally)
 {
-  // The table has no key of its own: the row number stands for it.
-  sqlite3_bind_int64(row, 1,
-                     (std::int64_t{scope} << 48) |
-                         (std::int64_t{tally.league_id} << 32) |
-                         std::int64_t{tally.player_id});
+  sqlite3_bind_int64(row, 1, rowOf(scope, tally));
   sqlite3_bind_int(row, 2, scope);
   sqlite3_bind_int(row, 3, static_cast<int>(tally.league_id));
   sqlite3_bind_int64(row, 4, tally.player_id);
@@ -1108,7 +1116,7 @@ void bindPlayerTally(sqlite3_stmt* row, int scope,
 
 void bindClubTally(sqlite3_stmt* row, int scope, const AwardClubTally& club)
 {
-  sqlite3_bind_int64(row, 1, (std::int64_t{scope} << 16) | club.team_id);
+  sqlite3_bind_int64(row, 1, rowOf(scope, club));
   sqlite3_bind_int(row, 2, scope);
   sqlite3_bind_int(row, 3, club.team_id);
   sqlite3_bind_int(row, 4, static_cast<int>(club.league_id));
@@ -1162,16 +1170,45 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
       {"scope", "league_id", "player_id", "team_id", "appearances", "minutes",
        "goals", "assists", "clean_sheets", "rating_total", "rated"},
       players, [](sqlite3_stmt* row, const auto& entry)
-      { bindPlayerTally(row, entry.first, *entry.second); });
+      { bindPlayerTally(row, entry.first, *entry.second); },
+      [](const auto& entry)
+      {
+        const AwardPlayerTally& tally = *entry.second;
+        return std::pair{static_cast<std::uint64_t>(rowOf(entry.first, tally)),
+                         RowFingerprint()
+                             .add(tally.team_id)
+                             .add(tally.appearances)
+                             .add(tally.minutes)
+                             .add(tally.goals)
+                             .add(tally.assists)
+                             .add(tally.clean_sheets)
+                             .add(tally.rating_total)
+                             .add(tally.rated)
+                             .value()};
+      });
   std::vector<std::pair<int, const AwardClubTally*>> clubs;
   clubs.reserve(month_clubs.size() + season_clubs.size());
   for (const auto& [team_id, club] : month_clubs) clubs.emplace_back(0, &club);
   for (const auto& [team_id, club] : season_clubs) clubs.emplace_back(1, &club);
-  syncTable(db, "AwardClubTallies", {"rowid"},
-            {"scope", "team_id", "league_id", "matches", "points",
-             "expected_points", "goals_for", "goals_against"},
-            clubs, [](sqlite3_stmt* row, const auto& entry)
-            { bindClubTally(row, entry.first, *entry.second); });
+  syncTable(
+      db, "AwardClubTallies", {"rowid"},
+      {"scope", "team_id", "league_id", "matches", "points", "expected_points",
+       "goals_for", "goals_against"},
+      clubs, [](sqlite3_stmt* row, const auto& entry)
+      { bindClubTally(row, entry.first, *entry.second); },
+      [](const auto& entry)
+      {
+        const AwardClubTally& club = *entry.second;
+        return std::pair{static_cast<std::uint64_t>(rowOf(entry.first, club)),
+                         RowFingerprint()
+                             .add(club.league_id)
+                             .add(club.matches)
+                             .add(club.points)
+                             .add(club.expected_points)
+                             .add(club.goals_for)
+                             .add(club.goals_against)
+                             .value()};
+      });
   insertAll(
       db,
       "INSERT INTO AwardGoals (league_id, match_date, player_id, "

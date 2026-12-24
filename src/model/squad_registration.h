@@ -291,8 +291,10 @@ class SquadRegistration
   /** Rules a club plays under; without limits when there are none. */
   [[nodiscard]] const RegistrationRules& rulesFor(
       TeamID team, RegistrationScope scope) const;
-  /** Stored training record, or the one the player would be given. */
-  [[nodiscard]] PlayerOrigin originOf(const Player& player) const;
+  /** Stored training record, or the one the player would be given, which is
+   * put into @p drawn. */
+  [[nodiscard]] const PlayerOrigin& originOf(const Player& player,
+                                             PlayerOrigin& drawn) const;
   /** How the rules of @p scope see @p player at @p team. */
   [[nodiscard]] RegistrationCandidate assess(const Player& player, TeamID team,
                                              RegistrationScope scope) const;

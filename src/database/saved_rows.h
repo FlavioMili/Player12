@@ -8,9 +8,12 @@
 
 #pragma once
 
+#include <algorithm>
 #include <bit>
 #include <concepts>
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <string_view>
 #include <unordered_map>
 
@@ -32,7 +35,14 @@ class RowFingerprint
   RowFingerprint& add(std::string_view text)
   {
     mix(text.size());
-    for (const char c : text) mix(static_cast<unsigned char>(c));
+    while (!text.empty())
+    {
+      std::uint64_t part = 0;
+      const std::size_t taken = std::min(text.size(), sizeof(part));
+      std::memcpy(&part, text.data(), taken);
+      mix(part);
+      text.remove_prefix(taken);
+    }
     return *this;
   }
   std::uint64_t value() const { return state; }
@@ -73,7 +83,7 @@ class SavedRows
   }
 
   /** Records a row; true when the table already holds it like this. */
-  bool same(std::uint32_t key, std::uint64_t fingerprint)
+  bool same(std::uint64_t key, std::uint64_t fingerprint)
   {
     const auto [entry, added] = rows.try_emplace(key, Row{fingerprint, save});
     if (added) return false;
@@ -81,6 +91,16 @@ class SavedRows
     entry->second = {fingerprint, save};
     return unchanged;
   }
+
+  /** True when a stored row was not seen this time. */
+  bool anyMissing() const
+  {
+    return std::ranges::any_of(
+        rows, [this](const auto& row) { return row.second.save != save; });
+  }
+
+  /** A row was written or removed outside a save: it has to be written. */
+  void forget(std::uint64_t key) { rows.erase(key); }
 
   /** Calls @p remove with the key of every stored row not seen this time. */
   template <typename Remove>
@@ -105,7 +125,7 @@ class SavedRows
     std::uint64_t fingerprint = 0;
     std::uint32_t save = 0; /*!< Last save that held the row. */
   };
-  std::unordered_map<std::uint32_t, Row> rows;
+  std::unordered_map<std::uint64_t, Row> rows;
   std::uint32_t save = 0;
   bool known = false;
 };

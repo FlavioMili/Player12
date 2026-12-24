@@ -274,6 +274,35 @@ class PlayerRowBinder
   std::string dynamics;
 };
 
+/** Everything bound by PlayerRowBinder except the day-to-day state. */
+std::uint64_t fingerprint(const Player& player)
+{
+  RowFingerprint print;
+  const PlayerTraits& traits = player.getTraits();
+  print.add(player.getTeamId())
+      .add(player.getFirstName())
+      .add(player.getLastName())
+      .add(player.getAge())
+      .add(std::to_underlying(player.getRole()))
+      .add(std::to_underlying(player.getNationality()))
+      .add(player.getWage())
+      .add(player.getContractYears())
+      .add(player.getHeight())
+      .add(std::to_underlying(player.getFoot()))
+      .add(player.getStatus())
+      .add(player.getPotential())
+      .add(player.getSquadNumber())
+      .add(player.getNickname())
+      .add(traits.professionalism)
+      .add(traits.ambition)
+      .add(traits.temperament)
+      .add(traits.loyalty)
+      .add(traits.injury_proneness);
+  for (const auto& [name, value] : player.getStats())
+    print.add(name).add(value);
+  return print.value();
+}
+
 PlayerDynamics decodeDynamics(std::string_view text)
 {
   std::size_t count = 0;
@@ -444,22 +473,47 @@ void PlayerRepository::insertPlayerWithId(const Player& player) const
 
 void PlayerRepository::updatePlayer(const Player& player) const
 {
-  updatePlayers({std::cref(player)});
+  sqlite3_stmt* stmt =
+      db_conn->prepareStatement(SQLLoader::getQuery(Query::UPDATE_PLAYER));
+  PlayerRowBinder binder;
+  binder.bind(stmt, player, 1);
+  sqlite3_bind_int(stmt, PLAYER_PARAM_COUNT + 1,
+                   static_cast<int>(player.getId()));
+  db_conn->executeStep(stmt);
+  sqlite3_finalize(stmt);
+  if (sqlite3_changes(db_conn->getRaw()) == 0) insertPlayerWithId(player);
+  db_conn->savedRows("Players").forget(player.getId());
 }
 
 void PlayerRepository::updatePlayers(
     const std::vector<std::reference_wrapper<const Player>>& players) const
 {
-  // Every player changes daily (condition, training), so rows are rewritten;
-  // the cost is kept down by reusing statements and encoding buffers. Players
-  // created since the last save (youth intake) are inserted.
+  // Every player changes daily (condition), but often nothing else: then only
+  // that column is written. Players created since the last save (youth intake)
+  // are inserted.
   sqlite3_stmt* update =
       db_conn->prepareStatement(SQLLoader::getQuery(Query::UPDATE_PLAYER));
+  sqlite3_stmt* daily = db_conn->prepareStatement(
+      "UPDATE Players SET dynamics = ? WHERE id = ?;");
   sqlite3_stmt* insert = nullptr;
   PlayerRowBinder binder;
+  std::string dynamics;
+  SavedRows& saved = db_conn->savedRows("Players");
+  saved.begin();
   for (const auto& player_ref : players)
   {
     const Player& player = player_ref.get();
+    if (saved.same(player.getId(), fingerprint(player)))
+    {
+      dynamics.clear();
+      appendDynamics(dynamics, player.getDynamics());
+      sqlite3_bind_text(daily, 1, dynamics.data(),
+                        static_cast<int>(dynamics.size()), SQLITE_STATIC);
+      sqlite3_bind_int64(daily, 2, player.getId());
+      db_conn->executeStep(daily);
+      sqlite3_reset(daily);
+      if (sqlite3_changes(db_conn->getRaw()) > 0) continue;
+    }
     binder.bind(update, player, 1);
     sqlite3_bind_int(update, PLAYER_PARAM_COUNT + 1,
                      static_cast<int>(player.getId()));
@@ -474,6 +528,8 @@ void PlayerRepository::updatePlayers(
     db_conn->executeStep(insert);
     sqlite3_reset(insert);
   }
+  saved.finish([](std::uint64_t) { /* Removed by deletePlayer(). */ });
+  sqlite3_finalize(daily);
   sqlite3_finalize(update);
   sqlite3_finalize(insert);
 }
@@ -486,6 +542,7 @@ void PlayerRepository::deletePlayer(PlayerID player_id) const
 
   db_conn->executeStep(stmt);
   sqlite3_finalize(stmt);
+  db_conn->savedRows("Players").forget(player_id);
 }
 
 void PlayerRepository::transferPlayer(PlayerID player_id,
@@ -499,4 +556,5 @@ void PlayerRepository::transferPlayer(PlayerID player_id,
 
   db_conn->executeStep(stmt);
   sqlite3_finalize(stmt);
+  db_conn->savedRows("Players").forget(player_id);
 }

@@ -223,6 +223,18 @@ void CompetitionRepository::saveDiscipline(
         sqlite3_bind_int(row, 3, record.season_yellows);
         sqlite3_bind_int(row, 4, record.season_reds);
         sqlite3_bind_int(row, 5, record.ban_matches);
+      },
+      [](const DisciplinaryRecord& record)
+      {
+        return std::pair{
+            (static_cast<std::uint64_t>(std::to_underlying(record.scope))
+             << 32U) |
+                record.player_id,
+            RowFingerprint()
+                .add(record.season_yellows)
+                .add(record.season_reds)
+                .add(record.ban_matches)
+                .value()};
       });
 }
 

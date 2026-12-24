@@ -375,6 +375,7 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
   {
     if (!row.seen) removePlayer(player_id);
   }
-  saved.finish(removePlayer);
+  saved.finish([&removePlayer](std::uint64_t key)
+               { removePlayer(static_cast<PlayerID>(key)); });
   sqlite3_finalize(remove_player);
 }
