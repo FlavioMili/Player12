@@ -40,3 +40,20 @@ class FramePacing
  private:
   std::uint64_t last_active_ns = 0;
 };
+
+/** @brief Pictures drawn a second, measured over the last half second. */
+class FrameCounter
+{
+ public:
+  /** Counts a frame drawn at @p now_ns. */
+  void frame(std::uint64_t now_ns);
+  /** 0 until the first half second has passed. */
+  [[nodiscard]] float perSecond() const { return rate; }
+
+  static constexpr std::uint64_t SPAN_NS = 500'000'000;
+
+ private:
+  std::uint64_t since_ns = 0;
+  std::int32_t frames = 0;
+  float rate = 0.0f;
+};

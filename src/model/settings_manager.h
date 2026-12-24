@@ -30,6 +30,7 @@ struct Settings
   bool fullscreen = false;          /**< Fullscreen mode flag */
   int fps_limit = 60;               /**< Frames per second limit */
   bool vsync = false;               /**< Wait for the display refresh */
+  bool show_fps = false;            /**< Frame rate in the window corner */
 
   // Appearance (applied live by the GUI theme)
   int theme_preset = 0;           /**< Index of the colour preset */

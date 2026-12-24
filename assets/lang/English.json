@@ -3670,6 +3670,8 @@
   "SETTINGS_FULLSCREEN_HELP": "Use the whole display. Alt+Enter also toggles it during a match.",
   "SETTINGS_VSYNC": "VSync",
   "SETTINGS_VSYNC_HELP": "Wait for the display to refresh before drawing the next frame: no tearing in the 3D match, slightly more input delay.",
+  "SETTINGS_SHOW_FPS": "Show FPS",
+  "SETTINGS_SHOW_FPS_HELP": "Shows the frame rate in the top right corner of the window. Still screens drop to about 10 a second when you leave them alone; that is intended.",
   "SETTINGS_THEME_HELP": "Colours of every management screen. High contrast suits bright rooms and low vision.",
   "SETTINGS_COLOR_VISION": "Colour vision",
   "SETTINGS_COLOR_VISION_HELP": "Colours for good and bad news, ratings and warnings. The safe modes never rely on red against green.",

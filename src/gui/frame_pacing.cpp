@@ -16,3 +16,19 @@ std::int32_t FramePacing::restMs(std::uint64_t now_ns, bool minimized) const
   }
   return minimized ? MINIMIZED_REST_MS : STILL_REST_MS;
 }
+
+void FrameCounter::frame(std::uint64_t now_ns)
+{
+  if (since_ns == 0)
+  {
+    since_ns = now_ns;
+    return;
+  }
+  ++frames;
+  const std::uint64_t span = now_ns - since_ns;
+  if (span < SPAN_NS) return;
+  rate = static_cast<float>(static_cast<double>(frames) * 1e9 /
+                            static_cast<double>(span));
+  since_ns = now_ns;
+  frames = 0;
+}

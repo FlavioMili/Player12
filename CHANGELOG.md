@@ -25,6 +25,7 @@ numbers follow [Semantic Versioning](https://semver.org/).
 - Squad registration: leagues and continental cups can limit squad size,
   home-grown, club-trained and foreign players, with a registration screen,
   deadlines, reminders and world editor settings (#98).
+- Settings can show the frame rate, and the match screen has a Settings button.
 
 ### Changed
 
