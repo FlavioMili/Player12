@@ -111,7 +111,7 @@ $(document).ready(function(){initNavTree('md_docs_2development_2testing.html',''
 <h1><a class="anchor" id="autotoc_md120"></a>
 Lanes, labels and shards</h1>
 <p>Every test runs once. Each executable is compiled from distinct files (<code>core_unit_tests</code> holds the headless model tests, <code>unit_tests</code> the files that need the GUI library).</p>
-<p>The default lanes do <b>not</b> register one CTest entry per GoogleTest case. <code>core_unit_tests</code> runs as 4 CTest entries (<code>shard0of4::core_unit_tests</code>, ...) and <code>unit_tests</code> as 2, each a single process running its share of the cases (<code>GTEST_TOTAL_SHARDS</code> / <code>GTEST_SHARD_INDEX</code>). A process builds or loads the shared worlds and checkpoints once and every test gets its own copy. The other GUI executables hold a handful of tests and keep one entry per case.</p>
+<p>The default lanes do <b>not</b> register one CTest entry per GoogleTest case. <code>core_unit_tests</code> runs as 12 CTest entries (<code>shard0of12::core_unit_tests</code>, ...) and <code>unit_tests</code> as 4, each a single process running its share of the cases (<code>GTEST_TOTAL_SHARDS</code> / <code>GTEST_SHARD_INDEX</code>). A process builds or loads the shared worlds and checkpoints once and every test gets its own copy. The other GUI executables hold a handful of tests and keep one entry per case.</p>
 <table class="markdownTable">
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Label   </th><th class="markdownTableHeadNone">Contents    </th></tr>
