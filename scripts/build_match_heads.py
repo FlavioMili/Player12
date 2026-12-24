@@ -25,6 +25,8 @@ BASE, TARGETS, PACK, OUT = (Path(value) for value in sys.argv[1:5])
 HEAD_CENTRE = np.array([0.0, 0.0, 1.69])
 HEAD_HEIGHT = 0.224
 NECK_CUT = 1.440  # just inside the collar
+NECK_LEAN = 0.024  # how far the collar lies behind the head: figure_pass.cpp
+PHOTO_FADE = 0.030  # metres over which the skin photo ends in plain skin
 UNIT = 1.0 / 100000.0  # metres per stored step
 
 SKINS = [
@@ -115,6 +117,8 @@ def into_collar(points):
     pull = pull + (1.0 - pull) * smooth(1.600, 1.625, height)
     out[:, 0] *= pull
     out[:, 1] = (out[:, 1] + 0.004) * pull - 0.004
+    # A neck rises forwards, from the back of the shoulders to the skull.
+    out[:, 1] -= NECK_LEAN * (1.0 - smooth(1.505, 1.600, height))
     return out
 
 
@@ -250,10 +254,14 @@ def main():
         if z[members].min() > 1.555 and x[members].max() < 0.05:
             inside_mouth |= members
     skin_uv[outside] = PLAIN_SKIN
+    # How much of the photo shows: none where it ends on the neck.
+    ends = average_skin[outside & ~inside_mouth]
+    to_end = np.array([np.linalg.norm(ends - spot, axis=1).min() for spot in average_skin])
+    photo = smooth(0.0, PHOTO_FADE, to_end)
     follows_head = smooth(1.505, 1.575, average_skin[:, 2])
 
     uv = [skin_uv]
-    info = [np.stack([np.where(inside_mouth, INSIDE, SKIN), beard * 255, follows_head * 255, np.zeros(count)], axis=1)]
+    info = [np.stack([np.where(inside_mouth, INSIDE, SKIN), beard * 255, follows_head * 255, photo * 255], axis=1)]
     for _, part, _, tile in parts[1:]:
         flipped = np.stack([part.uv[:, 0], 1.0 - part.uv[:, 1]], axis=1)
         box = HAIR_BOXES[tile]

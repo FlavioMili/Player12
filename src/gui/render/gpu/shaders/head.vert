@@ -14,7 +14,7 @@ layout(location = 0) out vec3 world;
 layout(location = 1) out vec3 normal;
 layout(location = 2) out vec3 bindPos;     // metres from the centre of the head
 layout(location = 3) out vec3 bindNormal;
-layout(location = 4) out vec3 uvBeard;
+layout(location = 4) out vec4 uvBeard;
 layout(location = 5) flat out ivec4 what;  // kind, tile, skin photo, hair style
 layout(location = 6) flat out vec4 skin;   // rgb, wears a beard
 layout(location = 7) flat out vec4 hair;   // rgb, seed
@@ -29,7 +29,7 @@ void main()
   world = headWorld(f, bindPos);
   float share = float(inInfo.z) / 255.0;
   normal = normalize(mix(applyBoneDir(f.bones[1], bindNormal), applyBoneDir(f.bones[2], bindNormal), share));
-  uvBeard = vec3(inUv, float(inInfo.y) / 255.0);
+  uvBeard = vec4(inUv, vec2(inInfo.yw) / 255.0);
   what = ivec4(inInfo.x, inInfo.w, int(f.mood.y + 0.5), int(f.socks.a + 0.5));
   skin = f.skin;
   hair = f.hair;

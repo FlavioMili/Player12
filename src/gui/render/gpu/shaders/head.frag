@@ -2,6 +2,8 @@
 #extension GL_GOOGLE_include_directive : require
 #include "head_surface.glsl"
 
+const vec2 PLAIN_SKIN = vec2(0.10, 0.50);  // see build_match_heads.py
+
 // Eyeball seen from ahead: `dir` is the way out of its centre, bind pose.
 vec3 paintEye(vec3 dir)
 {
@@ -66,6 +68,10 @@ void main()
     bool beard = skin.a > 0.5;
     vec2 at = vec2((clamp(uvBeard.x, 0.002, 0.998) + float(photo)) / 3.0, uvBeard.y);
     vec4 painted = texture(skinSheet, at);
+    // The photo ends on the neck: plain skin from there, without an edge.
+    vec3 plain = textureLod(skinSheet, vec2((PLAIN_SKIN.x + float(photo)) / 3.0, PLAIN_SKIN.y), 0.0).rgb;
+    painted.rgb = mix(plain, painted.rgb, uvBeard.w);
+    painted.a *= smoothstep(0.0, 0.3, uvBeard.w);
     // The photo's detail in the player's own tone.
     vec3 detail = painted.rgb / heads.skinMean[photo].rgb;
     albedo = skin.rgb * mix(vec3(1.0), detail, 0.92);

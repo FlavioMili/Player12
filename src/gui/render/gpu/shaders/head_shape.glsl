@@ -5,7 +5,7 @@
 layout(set = 0, binding = 1, std430) readonly buffer Shapes { uvec2 shapes[]; };
 
 layout(location = 0) in vec2 inUv;
-layout(location = 1) in uvec4 inInfo;  // kind, beard, share of the head bone, tile
+layout(location = 1) in uvec4 inInfo;  // kind, beard, share of the head bone, tile (skin: share of the photo)
 
 const float UNIT = 1.0 / 100000.0;
 const vec3 HEAD_CENTRE = vec3(0.0, 0.0, 1.69);

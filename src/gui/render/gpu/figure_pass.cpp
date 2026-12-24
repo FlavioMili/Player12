@@ -694,6 +694,15 @@ void appendHead(std::vector<SkinVertex>& verts,
   }
 }
 
+/** How far the shirt's collar and the neck lie back (m): a neck rises
+ * forwards. The detailed heads are baked to it (build_match_heads.py). */
+float neckLean(float z)
+{
+  constexpr float NECK_LEAN = 0.024F;
+  return NECK_LEAN * smoothStep(1.400F, 1.505F, z) *
+         (1.0F - smoothStep(1.505F, 1.600F, z));
+}
+
 /**
  * Builds ONE unified, seamless, anatomically sculpted 13-bone GPU-skinned
  * footballer mesh (pelvis-torso-neck-head + 3D layered hair + 2 continuous
@@ -796,7 +805,7 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
            }
            rx *= 1.0F + 0.012F * std::sin(a * 4.0F + z * 10.0F);
          }
-         const Vec3 p{.x = rx * ca, .y = (ry * sa) + yOff, .z = z};
+         Vec3 p{.x = rx * ca, .y = (ry * sa) + yOff, .z = z};
          std::array<float, 3> ref{0.0F, 0.0F, 0.0F};
          float vCoord = 0.0F;
          if (sp.region == REG_TORSO)
@@ -818,6 +827,8 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
            ref = {ca, sa, nz * 2.0F - 1.0F};
            vCoord = nz;
          }
+         // The print stays where it was on the cloth.
+         p.y -= neckLean(z);
          return {.pos = p,
                  .skin = {sp.bone0, sp.weight0, sp.bone1, sp.region},
                  .localRef = ref,
