@@ -470,7 +470,7 @@ void DataHubScene::renderPerformance(float width)
            ((zero - top) * std::clamp(value / performance_top, -1.0F, 1.0F));
   };
   const std::size_t count = team.trend.size();
-  const auto xOf = [&](std::size_t index)
+  const auto xOf = [&count, &left, &right](std::size_t index)
   {
     return count <= 1 ? (left + right) * 0.5F
                       : left + ((right - left) * static_cast<float>(index) /
@@ -648,7 +648,7 @@ void DataHubScene::renderTrendChart(float width)
     return bottom - ((bottom - ceiling) * std::clamp(value / top, 0.0F, 1.0F));
   };
   const std::size_t count = team.trend.size();
-  const auto xOf = [&](std::size_t index)
+  const auto xOf = [&count, &left, &right](std::size_t index)
   {
     return count <= 1 ? (left + right) * 0.5F
                       : left + ((right - left) * static_cast<float>(index) /

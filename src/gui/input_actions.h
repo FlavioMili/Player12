@@ -213,8 +213,12 @@ class ActionRegistry
   [[nodiscard]] std::uint32_t revision() const { return revision_; }
 
   /** @brief Calls @p visit for each action of a category, in order. */
-  void forEach(Category category,
-               const std::function<void(ActionId, const Action&)>& visit) const;
+  template <typename Visit>
+  void forEach(Category category, Visit&& visit) const
+  {
+    for (ActionId id = 0; id < actions.size(); ++id)
+      if (actions[id].def.category == category) visit(id, actions[id]);
+  }
 
  private:
   struct StringHash

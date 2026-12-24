@@ -428,7 +428,8 @@ void ScoutingScene::rebuildScoutDetail()
     history_assignment = scout_history.front().assignment.id;
 
   picker_multipliers.clear();
-  const auto remember = [&](ScoutTargetKind kind, uint32_t id)
+  const auto remember =
+      [this, &controller, &scoutId](ScoutTargetKind kind, uint32_t id)
   {
     picker_multipliers[pickerKey(kind, id)] =
         controller.getScoutEffectiveness(scoutId, kind, id).multiplier;
@@ -1028,7 +1029,6 @@ void ScoutingScene::renderScoutHistory()
 void ScoutingScene::renderScoutReports(const char* id, float height)
 {
   const Theme::Palette& palette = Theme::palette();
-  GameController& controller = guiView->getController();
   if (scout_reports.empty())
   {
     ImGui::TextColored(palette.muted, "%s", LOC("SCOUTING_SCOUT_NO_REPORTS"));
@@ -1092,26 +1092,27 @@ void ScoutingScene::renderScoutReports(const char* id, float height)
       reportCells(line);
       ImGui::TableNextColumn();
       shortlistCell(line,
-                    [this, &controller](PlayerID player_id)
-                    {
-                      if (!controller.addToShortlist(player_id))
-                      {
-                        showToast(LOC("SCOUTING_SHORTLIST_REFUSED"), true);
-                        return;
-                      }
-                      for (ReportLine& other : scout_reports)
-                      {
-                        if (other.report.player_id == player_id)
-                          other.shortlisted = true;
-                      }
-                      showToast(LOC("SCOUTING_SHORTLIST_ADDED"));
-                      rebuildShortlist();
-                      search_dirty = true;
-                    });
+                    [this](PlayerID player_id) { shortlistPlayer(player_id); });
       ImGui::PopID();
     }
   }
   ImGui::EndTable();
+}
+
+void ScoutingScene::shortlistPlayer(PlayerID playerId)
+{
+  if (!guiView->getController().addToShortlist(playerId))
+  {
+    showToast(LOC("SCOUTING_SHORTLIST_REFUSED"), true);
+    return;
+  }
+  for (ReportLine& other : scout_reports)
+  {
+    if (other.report.player_id == playerId) other.shortlisted = true;
+  }
+  showToast(LOC("SCOUTING_SHORTLIST_ADDED"));
+  rebuildShortlist();
+  search_dirty = true;
 }
 
 void ScoutingScene::renderSendFlow(const ScoutLine& line)
@@ -1133,6 +1134,36 @@ void ScoutingScene::renderSendFlow(const ScoutLine& line)
   renderSendSummary(line);
 }
 
+namespace
+{
+/** The competitions branch of the world picker, when there are any. */
+template <typename Node, typename Leaf>
+void drawCompetitionNodes(
+    const std::vector<std::pair<LeagueID, std::string>>& competitions,
+    const Node& node, const Leaf& leaf)
+{
+  if (competitions.empty()) return;
+  ImGui::TableNextRow();
+  ImGui::TableNextColumn();
+  if (node(LOC("SCOUTING_PICK_COMPETITIONS"),
+           ImGuiTreeNodeFlags_SpanAvailWidth))
+  {
+    for (const auto& [id, name] : competitions)
+    {
+      ImGui::PushID(id);
+      leaf(name.c_str(), ScoutTargetKind::Competition, id);
+      ImGui::PopID();
+    }
+    ImGui::TreePop();
+  }
+}
+}  // namespace
+
+bool ScoutingScene::isSendTarget(ScoutTargetKind kind, uint32_t id) const
+{
+  return send_kind == kind && send_target == id;
+}
+
 void ScoutingScene::renderWorldPicker(float width, float height)
 {
   const Theme::Palette& palette = Theme::palette();
@@ -1140,13 +1171,13 @@ void ScoutingScene::renderWorldPicker(float width, float height)
                     ImGuiChildFlags_Borders);
   const auto pick = [this](ScoutTargetKind kind, uint32_t id)
   {
-    if (send_kind == kind && send_target == id) return;
+    if (isSendTarget(kind, id)) return;
     send_kind = kind;
     send_target = id;
     send_dirty = true;
   };
   // Expected effectiveness of an entry in the second column.
-  const auto multiplierTag = [&](ScoutTargetKind kind, uint32_t id)
+  const auto multiplierTag = [this](ScoutTargetKind kind, uint32_t id)
   {
     ImGui::TableNextColumn();
     const auto found = picker_multipliers.find(pickerKey(kind, id));
@@ -1171,31 +1202,29 @@ void ScoutingScene::renderWorldPicker(float width, float height)
       ImGui::SetTooltip("%s", label);
     return open;
   };
-  const auto leaf = [&](const char* label, ScoutTargetKind kind, uint32_t id)
+  const auto leaf = [this, &node, &pick, &multiplierTag](
+                        const char* label, ScoutTargetKind kind, uint32_t id)
   {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     node(label, ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_NoTreePushOnOpen |
                     ImGuiTreeNodeFlags_SpanAvailWidth |
-                    (send_kind == kind && send_target == id
-                         ? ImGuiTreeNodeFlags_Selected
-                         : 0));
+                    (isSendTarget(kind, id) ? ImGuiTreeNodeFlags_Selected : 0));
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) pick(kind, id);
     multiplierTag(kind, id);
   };
-  const auto branch = [&](const char* label, ScoutTargetKind kind, uint32_t id,
+  const auto branch = [this, &node, &pick, &multiplierTag](
+                          const char* label, ScoutTargetKind kind, uint32_t id,
                           bool defaultOpen)
   {
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
-    const bool open =
-        node(label, ImGuiTreeNodeFlags_OpenOnArrow |
-                        ImGuiTreeNodeFlags_OpenOnDoubleClick |
-                        ImGuiTreeNodeFlags_SpanAvailWidth |
-                        (defaultOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0) |
-                        (send_kind == kind && send_target == id
-                             ? ImGuiTreeNodeFlags_Selected
-                             : 0));
+    const bool open = node(
+        label, ImGuiTreeNodeFlags_OpenOnArrow |
+                   ImGuiTreeNodeFlags_OpenOnDoubleClick |
+                   ImGuiTreeNodeFlags_SpanAvailWidth |
+                   (defaultOpen ? ImGuiTreeNodeFlags_DefaultOpen : 0) |
+                   (isSendTarget(kind, id) ? ImGuiTreeNodeFlags_Selected : 0));
     if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) pick(kind, id);
     multiplierTag(kind, id);
     return open;
@@ -1220,22 +1249,7 @@ void ScoutingScene::renderWorldPicker(float width, float height)
                                                  : 0));
   if (ImGui::IsItemClicked() && send_kind != ScoutTargetKind::Player)
     pick(ScoutTargetKind::Player, 0);
-  if (!competitions.empty())
-  {
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    if (node(LOC("SCOUTING_PICK_COMPETITIONS"),
-             ImGuiTreeNodeFlags_SpanAvailWidth))
-    {
-      for (const auto& [id, name] : competitions)
-      {
-        ImGui::PushID(id);
-        leaf(name.c_str(), ScoutTargetKind::Competition, id);
-        ImGui::PopID();
-      }
-      ImGui::TreePop();
-    }
-  }
+  drawCompetitionNodes(competitions, node, leaf);
   const Continent home = homeContinent(selected_expertise.nationality);
   continentNodes(world, home, branch, leaf);
   ImGui::EndTable();

@@ -162,7 +162,7 @@ const Player* injuryReplacement(const MatchPlayer& player,
 }
 }  // namespace
 
-void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
+void MatchEngine::replaceInjuredAardvark(bool homeTeam)
 {
   // Injured players leave at the first stoppage: replaced when possible, or
   // the team continues a player short.
@@ -181,8 +181,8 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
     // Treatment and the walk off hold up the restart.
     extendRestart(MatchTuning::Timing::INJURY_DELAY_SECONDS);
     const Player* replacement = injuryReplacement(
-        player, [&] { return canSubstitute(homeTeam); },
-        [&](PlayerRole role, bool keeper)
+        player, [this, homeTeam] { return canSubstitute(homeTeam); },
+        [this, homeTeam](PlayerRole role, bool keeper)
         { return chooseReplacementAardvark(homeTeam, role, keeper); });
     if ((replacement == nullptr) ||
         !performSubstitution(player, replacement, SubstitutionReason::INJURY))
@@ -190,6 +190,11 @@ void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
       removeFromPitch(player);
     }
   }
+}
+
+void MatchEngine::runAiSubstitutionsForAardvark(bool homeTeam)
+{
+  replaceInjuredAardvark(homeTeam);
 
   if (!medicalFlags.empty())
   {

@@ -13,6 +13,8 @@
 // clang-format off
   // --- Binturong manager -----------------------------------------------------
   void runAiSubstitutionsForBinturong(bool homeTeam);
+  /** Takes off the injured at the first stoppage, replaced when possible. */
+  void replaceInjuredBinturong(bool homeTeam);
   /** Takes off the side's players the medical staff limited to an hour. */
   void runMedicalSubstitutionsBinturong(bool homeTeam);
   const Player* chooseReplacementBinturong(bool homeTeam, PlayerRole role, bool wantGoalkeeper) const;

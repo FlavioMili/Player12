@@ -68,10 +68,6 @@
 #include "model/settings_manager.h"
 #include "model/team.h"
 
-#if defined(__linux__)
-extern char** environ;
-#endif
-
 #if defined(__clang__) || defined(__GNUC__)
 extern "C" const char* __lsan_default_suppressions()
 {
@@ -127,18 +123,26 @@ std::string targetTableProblems(bool& shown)
   return problems;
 }
 
+/** Selects the bar's tabs titled @p title; false when it has none. */
+bool selectTabsIn(ImGuiTabBar* bar, std::string_view title)
+{
+  bool selected = false;
+  for (ImGuiTabItem& tab : bar->Tabs)
+    if (std::string_view(ImGui::TabBarGetTabName(bar, &tab)) == title)
+    {
+      bar->NextSelectedTabId = tab.ID;
+      selected = true;
+    }
+  return selected;
+}
+
 /** Selects every tab titled @p title; false when there is none. */
 bool selectTabs(std::string_view title)
 {
   bool selected = false;
   for (int index = 0; index < GImGui->TabBars.GetMapSize(); ++index)
     if (ImGuiTabBar* bar = GImGui->TabBars.TryGetMapData(index))
-      for (ImGuiTabItem& tab : bar->Tabs)
-        if (std::string_view(ImGui::TabBarGetTabName(bar, &tab)) == title)
-        {
-          bar->NextSelectedTabId = tab.ID;
-          selected = true;
-        }
+      selected = selectTabsIn(bar, title) || selected;
   return selected;
 }
 }  // namespace

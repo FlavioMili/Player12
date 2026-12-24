@@ -842,7 +842,7 @@ std::string awardLine(const std::vector<const AwardRecord*>& mine,
 void fillMonthNews(InboxMessage& message, const AwardNews& news,
                    const std::vector<const AwardRecord*>& mine)
 {
-  const auto player = [&](const AwardRecord& r)
+  const auto player = [&news](const AwardRecord& r)
   { return playerLine(r, news.gamedata); };
   message.title_key = "INBOX_AWARDS_MONTH_TITLE";
   message.body_key = "INBOX_AWARDS_MONTH_BODY";
@@ -860,9 +860,9 @@ void fillMonthNews(InboxMessage& message, const AwardNews& news,
 void fillSeasonNews(InboxMessage& message, const AwardNews& news,
                     const std::vector<const AwardRecord*>& mine)
 {
-  const auto player = [&](const AwardRecord& r)
+  const auto player = [&news](const AwardRecord& r)
   { return playerLine(r, news.gamedata); };
-  const auto count = [&](const AwardRecord& r)
+  const auto count = [&news](const AwardRecord& r)
   { return countLine(r, news.gamedata); };
   std::string team;
   for (const AwardRecord* record : mine)

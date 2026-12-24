@@ -21,17 +21,23 @@
 
 namespace
 {
-std::shared_ptr<spdlog::logger> logger;
+/** The game's one log, empty until Logger::init(). */
+std::shared_ptr<spdlog::logger>& sharedLogger()
+{
+  static std::shared_ptr<spdlog::logger> logger;
+  return logger;
+}
 
 spdlog::logger& getLogger()
 {
-  if (!logger) Logger::init();
-  return *logger;
+  if (!sharedLogger()) Logger::init();
+  return *sharedLogger();
 }
 }  // namespace
 
 void Logger::init()
 {
+  std::shared_ptr<spdlog::logger>& logger = sharedLogger();
   if (!logger)
   {
     // The log of the session before (maybe one that crashed) is kept once.
@@ -60,7 +66,7 @@ void Logger::init()
 void Logger::shutdown()
 {
   spdlog::drop("main_logger");
-  logger.reset();
+  sharedLogger().reset();
 }
 
 void Logger::info(const std::string& msg) { getLogger().info(msg); }

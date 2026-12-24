@@ -144,6 +144,10 @@ class MatchAudio
   void react(const MatchEvent& event);
   void reactToGoal(const MatchEvent& event);
   void reactToMiss(float x);
+  void reactToSave(bool away, float x);
+  void reactToCorner(bool home, float x);
+  void reactToPenalty(bool home, bool away, float x);
+  void reactToWoodwork(bool home, float x);
   /** `replaying`: a moment already heard (seek back); history only. */
   void detectKicks(const MatchAudioFrame& frame, bool replaying);
   void updateCrowd(float wallSeconds, const MatchAudioFrame& frame);

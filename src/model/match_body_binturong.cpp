@@ -1487,18 +1487,10 @@ void MatchEngine::fallenBinturong(MatchPlayer& player, float dt)
   standUp(player);
 }
 
-FM_KERNEL_CLONES void MatchEngine::integrateMovementsBinturong(
-    const std::uint8_t* slots, std::size_t count, float dt, bool walking)
+// The movers of one step, a value a lane for each.
+struct MatchEngine::MovementLanesBinturong
 {
-  using P = MatchTuning::Player;
-  constexpr float PI = std::numbers::pi_v<float>;
-  // Positions are metres and facing angles true angles.
-  planHeaderTurnBinturong();
-  // The movers are gathered into arrays and advanced with straight-line code
-  // (every branch of stepKinematicsBinturong() evaluated and selected per
-  // player), so the compiler can process several players at once. The
-  // arithmetic of each player is exactly that of stepKinematicsBinturong().
-  constexpr std::size_t LANES = 32;
+  static constexpr std::size_t LANES = 32;
   alignas(16) std::array<float, LANES> offsetX;
   alignas(16) std::array<float, LANES> offsetY;
   alignas(16) std::array<float, LANES> velocityX;
@@ -1568,7 +1560,174 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsBinturong(
   std::array<std::int8_t, LANES> modeOf;
   std::array<const MovementStyle*, LANES> styleOf;
   std::array<MatchPlayer*, LANES> movers;
-  std::size_t moving = 0;
+};
+
+// One mover as his run is planned, before it is put into his lane.
+struct MatchEngine::MoverBinturong
+{
+  MatchPlayer& player;
+  bool walking = false;
+  float dt = 0.0F;
+  // His target on the pitch, and the end of his route.
+  PitchPoint target{};
+  PitchPoint routeEnd{};
+  float targetBlend = 0.0F;
+  float speedNow = 0.0F;
+  float freeShare = 0.0F;
+  bool hasRoute = false;
+  bool meeting = false;
+  bool chasingBall = false;
+  bool routed = false;
+  // His line: its turn now, the one after, and where it points.
+  Turn turn{};
+  Turn straightOn{};
+  Turn nextTurn{};
+  LineAim line{};
+  bool planting = false;
+  float plantFacing = 0.0F;
+  // The end of his run, and the way to where he heads.
+  PitchPoint end{};
+  Vector2F offset{};
+  Vector2F onward{};
+  float beyond = 0.0F;
+  float onTime = 0.0F;
+  std::pair<float, float> secondCorner{};
+  std::pair<float, float> thirdCorner{};
+  Vector2F movingTarget{};
+  std::optional<float> passFacing{};
+
+  // Holds the curve he was on, if that gets him there sooner.
+  bool holdCurve(const LineLeg& curve, Vector2F switchFrom)
+  {
+    const std::optional<Vector2F> handover =
+        holdTurnHandoverOf(player, curve, asVector(player.movementTarget),
+                           asVector(player.nextTarget), switchFrom, freeShare);
+    if (!handover)
+    {
+      return false;
+    }
+    player.holdingTurn = true;
+    player.heldUntil = asPoint(*handover);
+    player.heldLegStart = asPoint(curve.from);
+    player.heldWaypoint = asPoint(curve.waypoint);
+    player.heldNext = asPoint(curve.next);
+    player.routeLegStart = asPoint(curve.waypoint);
+    return true;
+  }
+
+  // His line through a turn (movement targets plan 3b), in metres: the
+  // turn there, and where the line points from where he is.
+  std::pair<Turn, LineAim> lineThrough(const LineLeg& leg) const
+  {
+    const Turn bend =
+        turnThrough(leg.from, leg.waypoint, leg.next, player.routeApexOffset,
+                    player.routeOutwardRoom);
+    return std::pair{bend,
+                     aimThrough(bend, leg.waypoint, asVector(player.position),
+                                leg.next, speedNow, speedNow * dt, !leg.held)};
+  }
+
+  // The leg of his route he is on.
+  LineLeg routeLeg() const
+  {
+    return LineLeg{.from = asVector(player.routeLegStart),
+                   .waypoint = asVector(player.movementTarget),
+                   .next = asVector(player.nextTarget),
+                   .held = false};
+  }
+
+  // Takes up a waypoint newly given him.
+  void followNewWaypoint()
+  {
+    // A waypoint given him (not one he moved on to): its leg starts here,
+    // unless he holds the curve he was on.
+    if (player.routeWaypoints > 0 &&
+        (player.movementTarget.x != player.routeLegEnd.x ||
+         player.movementTarget.y != player.routeLegEnd.y))
+    {
+      const LineLeg was =
+          player.holdingTurn
+              ? LineLeg{.from = asVector(player.heldLegStart),
+                        .waypoint = asVector(player.heldWaypoint),
+                        .next = asVector(player.heldNext),
+                        .held = true}
+              : LineLeg{.from = asVector(player.routeLegStart),
+                        .waypoint = asVector(player.routeLegEnd),
+                        .next = asVector(player.routeLegNext),
+                        .held = true};
+      player.holdingTurn = false;
+      if (!holdCurve(was, asVector(player.position)))
+      {
+        player.routeLegStart = player.position;
+      }
+      player.routeLegEnd = player.movementTarget;
+    }
+  }
+
+  void releaseHeldCurve()
+  {
+    // A curve he holds he lets go of where he decided to hand over to his
+    // route's line (round the curve, level with that point), or where the
+    // curve ends.
+    if (player.holdingTurn)
+    {
+      const LineLeg held{.from = asVector(player.heldLegStart),
+                         .waypoint = asVector(player.heldWaypoint),
+                         .next = asVector(player.heldNext),
+                         .held = true};
+      const auto [heldTurn, heldLine] = lineThrough(held);
+      const Vector2F at = asVector(player.position);
+      const Vector2F until = asVector(player.heldUntil);
+      const Vector2F here = unitOf(
+          {.x = at.x - heldTurn.centre.x, .y = at.y - heldTurn.centre.y});
+      const Vector2F there = unitOf(
+          {.x = until.x - heldTurn.centre.x, .y = until.y - heldTurn.centre.y});
+      const float past =
+          heldTurn.sense * std::atan2((there.x * here.y) - (there.y * here.x),
+                                      (there.x * here.x) + (there.y * here.y));
+      if (heldLine.exited || heldTurn.straight || heldTurn.radius <= 0.0F ||
+          (!heldTurn.joined && past >= 0.0F))
+      {
+        player.holdingTurn = false;
+      }
+    }
+  }
+
+  void passWaypoint()
+  {
+    // He moves on from his waypoint where his line leaves its turn (a stop:
+    // made, where he turns).
+    if (const auto [made, madeLine] = player.routeWaypoints > 0
+                                          ? lineThrough(routeLeg())
+                                          : std::pair<Turn, LineAim>{};
+        player.routeWaypoints > 0 && madeLine.exited)
+    {
+      if (made.radius <= 0.0F && !made.straight)
+      {
+        player.sinceStopSeconds = 0.0F;
+      }
+      const LineLeg was = routeLeg();
+      player.routeLegStart = player.movementTarget;
+      player.movementTarget = player.nextTarget;
+      player.routeLegEnd = player.movementTarget;
+      --player.routeWaypoints;
+      ++player.routeAdvances;
+      if (player.routeWaypoints == 1)
+      {
+        player.nextTarget = routeEnd;
+      }
+      // Reached at the curve's middle, he may hold the rest of it.
+      if (madeLine.reachedEarly && player.routeWaypoints > 0 &&
+          !player.holdingTurn)
+      {
+        holdCurve(was, was.waypoint);
+      }
+    }
+  }
+};
+
+void MatchEngine::predictJumpPathBinturong(bool walking)
+{
   // The ball's flight ahead, for timing jumps (aerial challenge plan step 1):
   // only a loose ball in open play that is high or rising.
   jumpPath.clear();
@@ -1598,882 +1757,1206 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsBinturong(
     }
     setBallMotion(saved);
   }
-  // A keeper may go down at a loose ball (goalkeeper plan step 8): from the
-  // next step his dive moves him.
-  const auto goesDown = [&](MatchPlayer& keeper)
+}
+
+bool MatchEngine::goesDownBinturong(MatchPlayer& keeper, float dt)
+{
+  if (!keeper.isGoalkeeper)
   {
-    if (!keeper.isGoalkeeper)
+    return false;
+  }
+  keeper.slowSeconds =
+      length(keeper.velocity) <= MatchTuning::Stride::WALK_TOP_SPEED
+          ? keeper.slowSeconds + dt
+          : 0.0F;
+  return considerSmotherBinturong(keeper);
+}
+
+bool MatchEngine::groundedForMoveBinturong(MatchPlayer& player, float dt,
+                                           bool walking)
+{
+  // In the air he carries on as he took off; on the ground he may jump. A
+  // restart walk starts on the ground.
+  if (walking)
+  {
+    player.feetHeight = 0.0F;
+    player.jumpSpeed = 0.0F;
+  }
+  else
+  {
+    if (goesDownBinturong(player, dt))
     {
       return false;
     }
-    keeper.slowSeconds =
-        length(keeper.velocity) <= MatchTuning::Stride::WALK_TOP_SPEED
-            ? keeper.slowSeconds + dt
-            : 0.0F;
-    return considerSmotherBinturong(keeper);
+    const bool wasAirborne = player.airborne() && player.feetHeight > 0.0F;
+    stepJumpBinturong(player, dt, jumpPath);
+    if (wasAirborne || player.feetHeight > 0.0F)
+    {
+      return false;
+    }
+  }
+  return true;
+}
+
+void MatchEngine::startMoverBinturong(MoverBinturong& mover)
+{
+  auto& walking = mover.walking;
+  auto& dt = mover.dt;
+  auto& player = mover.player;
+  // In play he means to stay on the pitch; going to a restart position
+  // (fetching the ball that went out) he can go as far as the boards, and
+  // walking out or off, through the tunnel.
+  PitchPoint target = walking ? clampToReach(player.movementTarget)
+                              : clampToPitch(player.tacticalTarget);
+  // The end of a route: his target; dribbling it, where he is taking the
+  // ball (his target is then his next meet with it, beside his waypoint).
+  PitchPoint routeEnd = !walking && hasTouchClaim() &&
+                                getPossessionAttachment() == player.player &&
+                                ball.meetFor == player.player
+                            ? ball.dribbleGoal
+                            : target;
+  routeEnd = walking ? clampToReach(routeEnd) : clampToPitch(routeEnd);
+  // A brain with a target lag has its players absorb a new target
+  // gradually (a side unfamiliar with its tactics more slowly); without one
+  // they head straight for it.
+  const bool urgent = !walking && player.urgentMovement;
+  const float targetBlend =
+      targetBlends[(player.isHomeTeam ? 0U : 2U) + (urgent ? 1U : 0U)];
+  // On a route (planned by a brain without target lag) he heads for its
+  // waypoints in turn, moving on to the next as he reaches each one. A
+  // restart walk has none.
+  player.sinceStopSeconds = std::min(player.sinceStopSeconds + dt, 1.0e6F);
+  if (walking)
+  {
+    player.routeWaypoints = 0;
+  }
+  if (player.routeWaypoints == 0)
+  {
+    player.holdingTurn = false;
+  }
+  if (player.routeWaypoints == 1)
+  {
+    player.nextTarget = routeEnd;
+  }
+  const float speedNow = length(player.velocity);
+  // With the ball, he moves by what his Dribbling unlocks of his Agility
+  // and Acceleration (movementRating).
+  const float freeShare =
+      freeShareBinturong(player, !walking && carryingBinturong(player));
+  mover.target = target;
+  mover.routeEnd = routeEnd;
+  mover.targetBlend = targetBlend;
+  mover.speedNow = speedNow;
+  mover.freeShare = freeShare;
+}
+
+void MatchEngine::planRouteLineBinturong(MoverBinturong& mover)
+{
+  using P = MatchTuning::Player;
+  constexpr float PI = std::numbers::pi_v<float>;
+  auto& player = mover.player;
+  auto& routeEnd = mover.routeEnd;
+  auto& speedNow = mover.speedNow;
+  auto& freeShare = mover.freeShare;
+  auto& turn = mover.turn;
+  auto& nextTurn = mover.nextTurn;
+  auto& line = mover.line;
+  auto& planting = mover.planting;
+  auto& plantFacing = mover.plantFacing;
+  std::tie(turn, line) =
+      mover.lineThrough(lineLegsOf(player, asVector(routeEnd)).front());
+  if (turn.radius <= 0.0F && !turn.straight && line.toTurn <= P::PLANT_METRES &&
+      speedNow > PIVOT_BLEND_SPEED)
+  {
+    const Vector2F run = unitOf(player.velocity);
+    const Vector2F nextMetres = asVector(player.nextTarget);
+    const Vector2F way = unitOf(
+        {.x = nextMetres.x - turn.spot.x, .y = nextMetres.y - turn.spot.y});
+    const float wanted = std::atan2((run.x * way.y) - (run.y * way.x),
+                                    (run.x * way.x) + (run.y * way.y));
+    const float twist =
+        (P::PLANT_TWIST_DEGREES_LOW +
+         (P::PLANT_TWIST_DEGREES_HIGH - P::PLANT_TWIST_DEGREES_LOW) *
+             statShare(player, DerivedStat::AGILITY, freeShare)) *
+        PI / 180.0F;
+    const Vector2F body = rotatedBy(run, std::clamp(wanted, -twist, twist));
+    plantFacing = std::atan2(body.y, body.x);
+    planting = true;
+  }
+  // Where his line points, at least as far on as he runs in
+  // ROUTE_AIM_LEAD_SECONDS: read a step later (his dribble aim), he is
+  // not yet on it.
+  const float aimMetres =
+      std::max({1.0F, speedNow * ROUTE_AIM_LEAD_SECONDS,
+                length(player.movementTarget - player.position)});
+  const Vector2F aimed = {.x = line.direction.x * aimMetres,
+                          .y = line.direction.y * aimMetres};
+  player.routeAim =
+      PitchPoint{player.position.x + aimed.x, player.position.y + aimed.y};
+  // The turn after: holding a curve, the one at his waypoint; with a
+  // second waypoint, the one there (into the end).
+  if (const std::vector<LineLeg> legs = lineLegsOf(player, asVector(routeEnd));
+      legs.size() > 1)
+  {
+    nextTurn = turnThrough(legs[1].from, legs[1].waypoint, legs[1].next,
+                           player.routeApexOffset, player.routeOutwardRoom);
+  }
+  player.routeLegNext = player.nextTarget;
+}
+
+void MatchEngine::planLineBinturong(MoverBinturong& mover)
+{
+  auto& walking = mover.walking;
+  auto& player = mover.player;
+  auto& target = mover.target;
+  auto& targetBlend = mover.targetBlend;
+  // Dribbling with a planned meet (dribble meet plan), he runs his route's
+  // line if he has one (below), else a corner at the meet point, on the
+  // way his touch there sends the ball; the route stays, for his touches.
+  // Without a meet, his body chases the ball (its target).
+  const bool hasRoute = player.routeWaypoints > 0;
+  const bool meeting = !walking && hasTouchClaim() &&
+                       getPossessionAttachment() == player.player &&
+                       ball.meetFor == player.player;
+  const bool chasingBall = !meeting && hasRoute && hasTouchClaim() &&
+                           getPossessionAttachment() == player.player;
+  const bool routed = meeting || (hasRoute && !chasingBall);
+  mover.hasRoute = hasRoute;
+  mover.meeting = meeting;
+  mover.chasingBall = chasingBall;
+  mover.routed = routed;
+  mover.turn.straight = true;
+  mover.turn.radius = STRAIGHT_ON_RADIUS;
+  mover.straightOn = mover.turn;
+  mover.nextTurn = mover.turn;
+  if (hasRoute)
+  {
+    planRouteLineBinturong(mover);
+  }
+  else if (targetBlend >= 1.0F)
+  {
+    player.movementTarget = target;
+  }
+  else
+  {
+    player.movementTarget.x +=
+        (target.x - player.movementTarget.x) * targetBlend;
+    player.movementTarget.y +=
+        (target.y - player.movementTarget.y) * targetBlend;
+  }
+  if (!hasRoute)
+  {
+    player.nextTarget = player.movementTarget;
+  }
+}
+
+void MatchEngine::measureRunBinturong(MoverBinturong& mover)
+{
+  auto& player = mover.player;
+  auto& target = mover.target;
+  auto& hasRoute = mover.hasRoute;
+  auto& meeting = mover.meeting;
+  auto& chasingBall = mover.chasingBall;
+  auto& routed = mover.routed;
+  // The end of his run: the tactical target (lagged, for a brain with a
+  // target lag), whatever waypoints lie before it.
+  const PitchPoint end = hasRoute ? target : player.movementTarget;
+  const PitchPoint heading =
+      chasingBall || meeting ? target : player.movementTarget;
+  const Vector2F offset = heading - player.position;
+  // The rest of the route beyond the waypoint he heads for.
+  const Vector2F onward = player.nextTarget - player.movementTarget;
+  const Vector2F last = end - player.nextTarget;
+  float beyond = routed ? length(onward) + length(last) : 0.0F;
+  float onTime = std::numeric_limits<float>::max();
+  // Dribbling, the corners beyond the meet, as (radius, metres from the
+  // meet to where the turn starts); none by default.
+  std::pair<float, float> secondCorner{STRAIGHT_ON_RADIUS, 0.0F};
+  std::pair<float, float> thirdCorner{STRAIGHT_ON_RADIUS, 0.0F};
+  mover.end = end;
+  mover.offset = offset;
+  mover.onward = onward;
+  mover.beyond = beyond;
+  mover.onTime = onTime;
+  mover.secondCorner = secondCorner;
+  mover.thirdCorner = thirdCorner;
+}
+
+void MatchEngine::cornersBeyondMeetBinturong(MoverBinturong& mover)
+{
+  auto& player = mover.player;
+  auto& routeEnd = mover.routeEnd;
+  auto& speedNow = mover.speedNow;
+  auto& turn = mover.turn;
+  auto& nextTurn = mover.nextTurn;
+  auto& secondCorner = mover.secondCorner;
+  auto& thirdCorner = mover.thirdCorner;
+  // Dribbling a route, he also slows ahead for its turns beyond the
+  // meet: the one at his waypoint and the one after (seen from the
+  // meet point; past the first's exit, only the second).
+  const Turn routeTurn = turn;
+  const Turn routeNext = nextTurn;
+  // His line's turn now (a curve he holds, else the one at his
+  // waypoint) and the waypoint of the one after.
+  const std::vector<LineLeg> legs = lineLegsOf(player, asVector(routeEnd));
+  const Vector2F meet = asVector(ball.meetPoint);
+  const Vector2F waypoint = legs.front().waypoint;
+  const Vector2F next = legs.front().next;
+  const Vector2F after = legs.size() > 1 ? legs[1].waypoint : next;
+  const LineAim fromMeet = aimThrough(routeTurn, waypoint, meet, next, speedNow,
+                                      0.0F, !legs.front().held);
+  const float toNext =
+      length({.x = waypoint.x - meet.x, .y = waypoint.y - meet.y}) +
+      length({.x = after.x - waypoint.x, .y = after.y - waypoint.y}) -
+      routeNext.lead;
+  if (fromMeet.exited)
+  {
+    secondCorner = {routeNext.radius,
+                    length({.x = after.x - meet.x, .y = after.y - meet.y}) -
+                        routeNext.lead};
+  }
+  else
+  {
+    secondCorner = {routeTurn.radius, fromMeet.toTurn};
+    thirdCorner = {routeNext.radius, toNext};
+  }
+}
+
+void MatchEngine::planMeetBinturong(MoverBinturong& mover)
+{
+  auto& dt = mover.dt;
+  auto& player = mover.player;
+  auto& routeEnd = mover.routeEnd;
+  auto& speedNow = mover.speedNow;
+  auto& hasRoute = mover.hasRoute;
+  auto& turn = mover.turn;
+  auto& straightOn = mover.straightOn;
+  auto& nextTurn = mover.nextTurn;
+  auto& line = mover.line;
+  auto& offset = mover.offset;
+  auto& beyond = mover.beyond;
+  auto& onTime = mover.onTime;
+  // The corner at the meet: in from where his last touch left him, out
+  // along his next touch, as far as it pushes the ball (he runs on
+  // through it). He gets there no sooner than the ball, within his
+  // comfortable reach of it.
+  const Vector2F meet = asVector(ball.meetPoint);
+  const Vector2F out{.x = meet.x + (ball.meetOut.x * ball.meetPush),
+                     .y = meet.y + (ball.meetOut.y * ball.meetPush)};
+  // The corner, unless his last touch went wrong, the meet is not ahead
+  // of him (beside or behind: the corner would carry him past it), or
+  // his line has already left the turn without him meeting the ball.
+  // Slow (below close-control pace), he simply goes to it: a corner
+  // only matters at pace, and from a standstill its arc can trap him.
+  const float toMeet = length(offset);
+  const bool ahead =
+      speedNow > MatchTuning::Dribble::CLOSE_CONTROL_SPEED &&
+      (offset.x * player.velocity.x + offset.y * player.velocity.y) >
+          MEET_AHEAD_COSINE * toMeet * speedNow;
+  // On a route he runs his own line through it, as without the ball,
+  // his touches keeping the ball on it. He leaves it only where it would
+  // lose him the ball (a touch gone wrong, the meet not ahead of him, so
+  // that his line would carry him past it, or out of his reach from it),
+  // or to shape his run into a strike decided for the meet.
+  const bool striking = pendingStrike && pendingStrike->atMeet &&
+                        pendingStrike->striker == &player;
+  const bool onLine = hasRoute && !ball.meetRecovering && !striking && ahead &&
+                      [&]
+  {
+    const LineLeg now = lineLegsOf(player, asVector(routeEnd)).front();
+    return metresOffLine(turn, now.from, now.waypoint, now.next, meet);
+  }() <= MatchTuning::Dribble::KICK_REACH_METRES;
+  bool straight = !onLine && (ball.meetRecovering || !ahead);
+  if (!onLine && !straight)
+  {
+    turn = turnThrough(asVector(ball.meetLegStart), meet, out,
+                       MatchTuning::Dribble::MEET_APEX_METRES,
+                       MatchTuning::Dribble::MEET_OUTWARD_ROOM_METRES);
+    line = aimThrough(turn, meet, asVector(player.position), out, speedNow,
+                      speedNow * dt);
+    straight = line.exited;
+  }
+  if (straight)
+  {
+    // Straight to where he can collect it, no corner; his next touch
+    // takes up the route again.
+    turn = straightOn;
+    line = LineAim{};
+    line.direction = toMeet > EPSILON ? Vector2F{.x = offset.x / toMeet,
+                                                 .y = offset.y / toMeet}
+                                      : Vector2F{.x = 0.0F, .y = 0.0F};
+    line.toTurn = toMeet;
+  }
+  nextTurn = straightOn;
+  beyond = ball.meetPush;
+  // Due within the step (the ball in his reach, a touch not yet
+  // allowed): he may run up level with it, never past it (how far it is
+  // ahead of him along its roll, beyond its own pace).
+  const float ballSpeed = length(ball.velocity);
+  const Vector2F toBall = ball.position - player.position;
+  const float level =
+      ballSpeed > EPSILON
+          ? (toBall.x * ball.velocity.x + toBall.y * ball.velocity.y) /
+                ballSpeed
+          : length(toBall);
+  onTime =
+      ball.meetSeconds > dt
+          ? std::max(0.0F, length(offset) - dribbleMeetGapBinturong(player)) /
+                ball.meetSeconds
+          : ballSpeed + (std::max(0.0F, level) / std::max(dt, EPSILON));
+}
+
+void MatchEngine::writeRunLaneBinturong(const MoverBinturong& mover,
+                                        MovementLanesBinturong& lanes,
+                                        std::size_t lane)
+{
+  auto& walking = mover.walking;
+  auto& player = mover.player;
+  auto& meeting = mover.meeting;
+  auto& routed = mover.routed;
+  auto& turn = mover.turn;
+  auto& nextTurn = mover.nextTurn;
+  auto& line = mover.line;
+  auto& offset = mover.offset;
+  auto& onward = mover.onward;
+  auto& beyond = mover.beyond;
+  auto& onTime = mover.onTime;
+  auto& secondCorner = mover.secondCorner;
+  auto& thirdCorner = mover.thirdCorner;
+  auto& movingTarget = mover.movingTarget;
+  auto& offsetX = lanes.offsetX;
+  auto& offsetY = lanes.offsetY;
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& positionX = lanes.positionX;
+  auto& positionY = lanes.positionY;
+  auto& facing = lanes.facing;
+  auto& targetVelocityX = lanes.targetVelocityX;
+  auto& targetVelocityY = lanes.targetVelocityY;
+  auto& routeBeyond = lanes.routeBeyond;
+  auto& onRoute = lanes.onRoute;
+  auto& aimX = lanes.aimX;
+  auto& aimY = lanes.aimY;
+  auto& cornerRadius = lanes.cornerRadius;
+  auto& toTurn = lanes.toTurn;
+  auto& nextCornerRadius = lanes.nextCornerRadius;
+  auto& nextCornerLead = lanes.nextCornerLead;
+  auto& nextLeg = lanes.nextLeg;
+  auto& onTimeSpeed = lanes.onTimeSpeed;
+  auto& thirdCornerRadius = lanes.thirdCornerRadius;
+  auto& thirdCornerLead = lanes.thirdCornerLead;
+  auto& meetPaceShare = lanes.meetPaceShare;
+  auto& throughSpeed = lanes.throughSpeed;
+  offsetX[lane] = offset.x;
+  offsetY[lane] = offset.y;
+  targetVelocityX[lane] = movingTarget.x;
+  targetVelocityY[lane] = movingTarget.y;
+  routeBeyond[lane] = beyond;
+  onRoute[lane] = routed ? 1 : 0;
+  aimX[lane] = line.direction.x;
+  aimY[lane] = line.direction.y;
+  cornerRadius[lane] = turn.radius;
+  toTurn[lane] = line.toTurn;
+  nextCornerRadius[lane] = meeting ? secondCorner.first : nextTurn.radius;
+  nextCornerLead[lane] = meeting ? 0.0F : nextTurn.lead;
+  // Holding a curve, the turn after it is the one at his waypoint.
+  float legAfter = 0.0F;
+  if (meeting)
+  {
+    legAfter = secondCorner.second;
+  }
+  else if (routed && !player.holdingTurn)
+  {
+    legAfter = length(onward);
+  }
+  nextLeg[lane] = legAfter;
+  thirdCornerRadius[lane] = thirdCorner.first;
+  thirdCornerLead[lane] = thirdCorner.second;
+  onTimeSpeed[lane] = onTime;
+  // Dribbling, his legs run at the pace he carries it (above his run band
+  // for a better dribbler): a sprint job, held to that pace.
+  throughSpeed[lane] =
+      player.arriveAtSpeed && !walking && !meeting ? 1.0F : 0.0F;
+  meetPaceShare[lane] =
+      meeting ? ball.meetPace / std::max(player.maxSpeed, EPSILON) : 0.0F;
+  velocityX[lane] = player.velocity.x;
+  velocityY[lane] = player.velocity.y;
+  positionX[lane] = player.position.x;
+  positionY[lane] = player.position.y;
+  facing[lane] = player.facingAngle;
+}
+
+void MatchEngine::writeAbilityLaneBinturong(const MoverBinturong& mover,
+                                            MovementLanesBinturong& lanes,
+                                            std::size_t lane)
+{
+  auto& walking = mover.walking;
+  auto& player = mover.player;
+  auto& freeShare = mover.freeShare;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& stamina = lanes.stamina;
+  auto& reserve = lanes.reserve;
+  auto& injury = lanes.injury;
+  auto& giveWay = lanes.giveWay;
+  auto& acceleration = lanes.acceleration;
+  auto& braking = lanes.braking;
+  auto& turnRate = lanes.turnRate;
+  maxSpeed[lane] = player.maxSpeed;
+  stamina[lane] = player.stamina;
+  reserve[lane] = player.sprintReserve;
+  injury[lane] =
+      player.isInjured ? MatchTuning::Injury::INJURED_SPEED_SCALE : 1.0F;
+  giveWay[lane] = !walking && player.giveWaySpeed >= 0.0F
+                      ? player.giveWaySpeed
+                      : std::numeric_limits<float>::max();
+  // Landing from a jump, he has only a share of his acceleration, braking
+  // and turning.
+  const float landing = player.landingSeconds > 0.0F
+                            ? MatchTuning::Aerial::LANDING_MOVEMENT_SHARE
+                            : 1.0F;
+  // Planted for a thigh touch, he can't set off.
+  acceleration[lane] = player.plantedSeconds > 0.0F
+                           ? 0.0F
+                           : playerAcceleration(player, freeShare) * landing;
+  braking[lane] = playerBraking(player, freeShare) * landing;
+  turnRate[lane] = bodyTurnRate(player, freeShare) * landing;
+}
+
+void MatchEngine::writeStyleLaneBinturong(const MoverBinturong& mover,
+                                          MovementLanesBinturong& lanes,
+                                          std::size_t lane)
+{
+  auto& walking = mover.walking;
+  auto& player = mover.player;
+  auto& meeting = mover.meeting;
+  auto& intentScale = lanes.intentScale;
+  auto& urgencyDistance = lanes.urgencyDistance;
+  auto& maxUrgency = lanes.maxUrgency;
+  auto& pacing = lanes.pacing;
+  auto& criticalSpeed = lanes.criticalSpeed;
+  auto& transition = lanes.transition;
+  auto& burstSaving = lanes.burstSaving;
+  auto& talk = lanes.talk;
+  auto& shout = lanes.shout;
+  auto& modeOf = lanes.modeOf;
+  auto& styleOf = lanes.styleOf;
+  // How hard he chooses to run is his side's brain's.
+  const MovementStyle& style = movementStyle(player.isHomeTeam);
+  intentScale[lane] = walking
+                          ? style.restartWalkShare
+                          : style.intentSpeedShares[static_cast<std::size_t>(
+                                std::to_underlying(player.intent))];
+  urgencyDistance[lane] = style.urgencyDistanceMetres;
+  maxUrgency[lane] = style.maxUrgencyShare;
+  pacing[lane] = style.fatigueWorkRateLoss;
+  // Whether he keeps something in reserve on this job is his brain's.
+  burstSaving[lane] = !walking && style.savesBurst[static_cast<std::size_t>(
+                                      std::to_underlying(player.intent))]
+                          ? style.burstSavingReserve
+                          : 0.0F;
+  styleOf[lane] = &style;
+  std::int8_t mode = -1;
+  if (style.usesModes)
+  {
+    mode = static_cast<std::int8_t>(
+        std::to_underlying(walking ? MovementMode::WALK
+                                   : style.intentModes[static_cast<std::size_t>(
+                                         std::to_underlying(player.intent))]));
+  }
+  modeOf[lane] = mode;
+  // Dribbling above his run band spends his burst reserve, as a sprint.
+  if (meeting && modeOf[lane] >= 0)
+  {
+    modeOf[lane] =
+        static_cast<std::int8_t>(std::to_underlying(MovementMode::SPRINT));
+  }
+  criticalSpeed[lane] = derivedPhysicalValue(
+      DerivedStat::ENDURANCE, player.derivedStat(DerivedStat::ENDURANCE));
+  transition[lane] = MatchRules::walkRunTransitionSpeed(player.heightMetres);
+  talk[lane] = talkOf(player.isHomeTeam);
+  shout[lane] = shoutWorkRate(player.isHomeTeam);
+}
+
+void MatchEngine::writeBodyLaneBinturong(const MoverBinturong& mover,
+                                         MovementLanesBinturong& lanes,
+                                         std::size_t lane)
+{
+  using P = MatchTuning::Player;
+  auto& player = mover.player;
+  auto& freeShare = mover.freeShare;
+  auto& planting = mover.planting;
+  auto& plantFacing = mover.plantFacing;
+  auto& passFacing = mover.passFacing;
+  auto& bodyRequested = lanes.bodyRequested;
+  auto& bodyRequest = lanes.bodyRequest;
+  auto& grip = lanes.grip;
+  auto& plantGain = lanes.plantGain;
+  auto& pushOffGain = lanes.pushOffGain;
+  // Turning to a pass he holds comes before anything else asked of him.
+  bodyRequested[lane] =
+      passFacing.has_value() || player.facingRequested || planting ? 1 : 0;
+  bodyRequest[lane] =
+      passFacing.value_or(planting ? plantFacing : player.facingRequest);
+  const float agility = statShare(player, DerivedStat::AGILITY, freeShare);
+  plantGain[lane] =
+      P::PLANT_BRAKING_GAIN_LOW +
+      (P::PLANT_BRAKING_GAIN_HIGH - P::PLANT_BRAKING_GAIN_LOW) * agility;
+  pushOffGain[lane] =
+      player.sinceStopSeconds < P::PUSH_OFF_SECONDS
+          ? P::PUSH_OFF_GAIN_LOW +
+                ((P::PUSH_OFF_GAIN_HIGH - P::PUSH_OFF_GAIN_LOW) * agility)
+          : 0.0F;
+  grip[lane] = playerGrip(player, freeShare);
+}
+
+void MatchEngine::gatherMoverBinturong(MatchPlayer& player, float dt,
+                                       bool walking,
+                                       MovementLanesBinturong& lanes,
+                                       std::size_t& moving)
+{
+  using P = MatchTuning::Player;
+  if (!groundedForMoveBinturong(player, dt, walking))
+  {
+    return;
+  }
+  MoverBinturong mover{.player = player, .walking = walking, .dt = dt};
+  startMoverBinturong(mover);
+  // A waypoint given him, a held curve let go of, a waypoint passed.
+  mover.followNewWaypoint();
+  mover.releaseHeldCurve();
+  mover.passWaypoint();
+  planLineBinturong(mover);
+  measureRunBinturong(mover);
+  if (mover.meeting && mover.hasRoute)
+  {
+    cornersBeyondMeetBinturong(mover);
+  }
+  if (mover.meeting)
+  {
+    planMeetBinturong(mover);
+  }
+  const bool routed = mover.routed;
+  const Vector2F offset = mover.offset;
+  // A moving end (the brain says how fast) is followed only on the last
+  // leg: waypoints stand still.
+  const Vector2F movingTarget = walking || routed
+                                    ? Vector2F{.x = 0.0F, .y = 0.0F}
+                                    : player.targetVelocity;
+  // A pass he holds turns his body to it (turning to pass), and so does a
+  // header he means (turning to head).
+  const std::optional<float> passFacing = strikeFacingBinturong(player);
+  // A player standing on his spot stays put (the common case in stoppages).
+  if (offset.x * offset.x + offset.y * offset.y <=
+          P::ARRIVAL_DEAD_ZONE_METRES * P::ARRIVAL_DEAD_ZONE_METRES &&
+      player.velocity.x == 0.0F && player.velocity.y == 0.0F &&
+      movingTarget.x == 0.0F && movingTarget.y == 0.0F &&
+      (!player.facingRequested || player.facingAngle == player.facingRequest) &&
+      !passFacing.has_value())
+  {
+    return;
+  }
+  mover.movingTarget = movingTarget;
+  mover.passFacing = passFacing;
+  const std::size_t lane = moving++;
+  lanes.movers[lane] = &player;
+  writeRunLaneBinturong(mover, lanes, lane);
+  writeAbilityLaneBinturong(mover, lanes, lane);
+  writeStyleLaneBinturong(mover, lanes, lane);
+  writeBodyLaneBinturong(mover, lanes, lane);
+}
+
+// What one lane's step works out on the way to its new motion.
+struct MatchEngine::LaneStepBinturong
+{
+  float targetX{};
+  float targetY{};
+  float targetDistance{};
+  float remaining{};
+  float fuel{};
+  float topSpeed{};
+  float critical{};
+  float legs{};
+  bool stopCorner{};
+  float plant{};
+  float brake{};
+  bool moded{};
+  std::array<float, MOVEMENT_MODE_COUNT> tops{};
+  float effort{};
+  float speedCap{};
+  float oldX{};
+  float oldY{};
+  float speed{};
+  AccelerationRange limits{};
+  bool aimed{};
+  float directionX{};
+  float directionY{};
+  bool bodyAsked{};
+  float runCap{};
+  bool gliding{};
+  float driveHigh{};
+  float closing{};
+  float nextVelocityX{};
+  float nextVelocityY{};
+  float squaredSpeed{};
+};
+
+[[gnu::always_inline]] inline void MatchEngine::laneEffortBinturong(
+    MovementLanesBinturong& lanes, LaneStepBinturong& step, std::size_t lane,
+    bool walking)
+{
+  using P = MatchTuning::Player;
+  auto& offsetX = lanes.offsetX;
+  auto& offsetY = lanes.offsetY;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& stamina = lanes.stamina;
+  auto& injury = lanes.injury;
+  auto& braking = lanes.braking;
+  auto& intentScale = lanes.intentScale;
+  auto& urgencyDistance = lanes.urgencyDistance;
+  auto& maxUrgency = lanes.maxUrgency;
+  auto& pacing = lanes.pacing;
+  auto& criticalSpeed = lanes.criticalSpeed;
+  auto& transition = lanes.transition;
+  auto& talk = lanes.talk;
+  auto& shout = lanes.shout;
+  auto& plantGain = lanes.plantGain;
+  auto& routeBeyond = lanes.routeBeyond;
+  auto& cornerRadius = lanes.cornerRadius;
+  auto& toTurn = lanes.toTurn;
+  auto& meetPaceShare = lanes.meetPaceShare;
+  auto& modeOf = lanes.modeOf;
+  auto& styleOf = lanes.styleOf;
+  const float targetX = offsetX[lane];
+  const float targetY = offsetY[lane];
+  const float targetDistance =
+      std::sqrt((targetX * targetX) + (targetY * targetY));
+  // How far he still has to go: on a route, to its end (the run's speed is
+  // the whole route's, not the next waypoint's).
+  const float remaining = targetDistance + routeBeyond[lane];
+  const float fuel = stamina[lane];
+  const float fatigue = std::clamp(1.0F - fuel, 0.0F, 1.0F);
+  const float topSpeed =
+      fatiguedTopSpeed(maxSpeed[lane], fuel, transition[lane], injury[lane]);
+  const float critical =
+      tieredCriticalSpeed(criticalSpeed[lane], fuel, transition[lane]);
+  // Tired legs push, brake and turn less sharply (the fatigue tiers).
+  const float legs = tieredMovement(fuel);
+  // Players jog while in position but run hard to recover a lost position.
+  // Intent speeds are shares of the fresh top speed; how much less hard a
+  // tired player chooses to run is his brain's pacing.
+  const float urgency =
+      walking ? intentScale[lane]
+              : std::max(intentScale[lane],
+                         std::min(maxUrgency[lane],
+                                  remaining / urgencyDistance[lane]));
+  // Planting into a stop (a sharp reversal): the planted leg brakes
+  // harder than his run does.
+  const bool stopCorner = cornerRadius[lane] <= 0.0F;
+  const float plant =
+      stopCorner && toTurn[lane] <= P::PLANT_METRES ? plantGain[lane] : 0.0F;
+  const float brake = braking[lane] * legs * (1.0F + plant);
+  // With movement modes: the top of his mode's band (a jog job by its
+  // distance ramp), as a share of his fresh top speed.
+  const bool moded = modeOf[lane] >= 0;
+  const std::array<float, MOVEMENT_MODE_COUNT> tops{
+      speedBandFrom(MovementMode::WALK, transition[lane], critical, topSpeed)
+          .high,
+      speedBandFrom(MovementMode::JOG, transition[lane], critical, topSpeed)
+          .high,
+      speedBandFrom(MovementMode::RUN, transition[lane], critical, topSpeed)
+          .high,
+      topSpeed};
+  // Going to a restart position: he walks, or jogs while walking the rest
+  // would take more than a few seconds.
+  const auto restartMode =
+      remaining > tops[static_cast<std::size_t>(
+                      std::to_underlying(MovementMode::WALK))] *
+                      P::RESTART_JOG_AFTER_SECONDS
+          ? MovementMode::JOG
+          : MovementMode::WALK;
+  float modeShare = 0.0F;
+  if (moded && meetPaceShare[lane] > 0)
+  {
+    modeShare = meetPaceShare[lane];
+  }
+  else if (moded)
+  {
+    const float modeSpeed =
+        walking
+            ? tops[static_cast<std::size_t>(std::to_underlying(restartMode))]
+            : modeTargetSpeed(static_cast<MovementMode>(modeOf[lane]),
+                              remaining, styleOf[lane]->jogRampMetres, tops);
+    modeShare = modeSpeed / std::max(maxSpeed[lane], EPSILON);
+  }
+  const float effort =
+      moded ? modeShare
+            : (1.0F - pacing[lane] * fatigue + talk[lane] + shout[lane]) *
+                  urgency;
+  step.targetX = targetX;
+  step.targetY = targetY;
+  step.targetDistance = targetDistance;
+  step.remaining = remaining;
+  step.fuel = fuel;
+  step.topSpeed = topSpeed;
+  step.critical = critical;
+  step.legs = legs;
+  step.stopCorner = stopCorner;
+  step.plant = plant;
+  step.brake = brake;
+  step.moded = moded;
+  step.tops = tops;
+  step.effort = effort;
+}
+
+[[gnu::always_inline]] inline void MatchEngine::laneLimitsBinturong(
+    MovementLanesBinturong& lanes, LaneStepBinturong& step, std::size_t lane)
+{
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& reserve = lanes.reserve;
+  auto& giveWay = lanes.giveWay;
+  auto& acceleration = lanes.acceleration;
+  auto& transition = lanes.transition;
+  auto& burstSaving = lanes.burstSaving;
+  auto& pushOffGain = lanes.pushOffGain;
+  auto& modeOf = lanes.modeOf;
+  const float fuel = step.fuel;
+  const float topSpeed = step.topSpeed;
+  const float critical = step.critical;
+  const float legs = step.legs;
+  const float brake = step.brake;
+  const bool moded = step.moded;
+  const float effort = step.effort;
+  // On a job where his brain saves the burst reserve, a low reserve keeps
+  // him closer to his critical speed (at an empty one, to it).
+  const float sustainable = std::min(critical, topSpeed);
+  const float fullness = std::clamp(
+      reserve[lane] / std::max(tieredBurstCapacity(fuel), EPSILON), 0.0F, 1.0F);
+  const float saved =
+      burstSaving[lane] > 0.0F
+          ? std::clamp(fullness / std::max(burstSaving[lane], EPSILON), 0.0F,
+                       1.0F)
+          : 1.0F;
+  const float pacedTop = sustainable + ((topSpeed - sustainable) * saved);
+  // Giving way to someone crossing ahead, he eases off to the speed his
+  // brain holds him to.
+  const float speedCap =
+      std::min({pacedTop, maxSpeed[lane] * effort, giveWay[lane]});
+  // Acceleration-speed profile a(v) = A0 (1 - v / vmax), stronger braking,
+  // and a lateral limit (scaled by his grip) that forces a player to slow
+  // down to turn sharply.
+  // Just out of a stop, the push-off adds to his drive.
+  const float push = acceleration[lane] * legs * (1.0F + pushOffGain[lane]);
+  const float oldX = velocityX[lane];
+  const float oldY = velocityY[lane];
+  const float speed = std::sqrt((oldX * oldX) + (oldY * oldY));
+  // An emptying burst reserve holds his power to his critical speed's,
+  // speeding up and braking alike: above his critical speed he then
+  // slows whatever he wants. Below a sprint, a moded job keeps to that
+  // power whatever is in the reserve: only a sprint spends it.
+  const bool spendsBurst =
+      !moded || modeOf[lane] == static_cast<std::int8_t>(
+                                    std::to_underlying(MovementMode::SPRINT));
+  const AccelerationRange limits = burstLimits(
+      push * std::max(0.05F, 1.0F - (speed / topSpeed)), brake, speed,
+      spendsBurst ? fullness : 0.0F, critical, transition[lane]);
+  step.speedCap = speedCap;
+  step.oldX = oldX;
+  step.oldY = oldY;
+  step.speed = speed;
+  step.limits = limits;
+}
+
+[[gnu::always_inline]] inline void MatchEngine::laneDirectionBinturong(
+    MovementLanesBinturong& lanes, LaneStepBinturong& step, std::size_t lane)
+{
+  using P = MatchTuning::Player;
+  auto& facing = lanes.facing;
+  auto& bodyRequested = lanes.bodyRequested;
+  auto& bodyRequest = lanes.bodyRequest;
+  auto& onRoute = lanes.onRoute;
+  auto& aimX = lanes.aimX;
+  auto& aimY = lanes.aimY;
+  const float targetX = step.targetX;
+  const float targetY = step.targetY;
+  const float targetDistance = step.targetDistance;
+  const std::array<float, MOVEMENT_MODE_COUNT> tops = step.tops;
+  const float speedCap = step.speedCap;
+  const AccelerationRange limits = step.limits;
+  // Quotients are formed for every lane and discarded where unused.
+  const bool aimed = targetDistance > EPSILON;
+  // On a route he follows his line; otherwise he heads for the target.
+  const bool onLine = onRoute[lane] != 0;
+  const float directionX = onLine ? aimX[lane] : targetX / targetDistance;
+  const float directionY = onLine ? aimY[lane] : targetY / targetDistance;
+  // His body against his run (orientation plan). Asked to face a way, he
+  // moves in one of eight directions to it (forward, the forward
+  // diagonals, sideways, the back diagonals, backward), or a blend of the
+  // two his angle falls between: each with its own speed, top band and
+  // drive (MatchTuning::Player::DIRECTION_*). Turning to the facing he
+  // glides at first, then drives more as the turn completes. With nothing
+  // asked his body follows his run, as before.
+  const bool bodyAsked = bodyRequested[lane] != 0;
+  const float bodyMetresX = std::cos(facing[lane]);
+  const float bodyMetresY = std::sin(facing[lane]);
+  const float bodyLength = std::max(
+      std::sqrt((bodyMetresX * bodyMetresX) + (bodyMetresY * bodyMetresY)),
+      EPSILON);
+  const float alignment = std::clamp(
+      (bodyMetresX * directionX + bodyMetresY * directionY) / bodyLength, -1.0F,
+      1.0F);
+  // Among the eight directions: his speed in each is its share of the
+  // job's speed, held to the top of its highest band, blended between the
+  // two his angle falls between.
+  const DirectionMix mix =
+      directionMix(bodyAsked && aimed ? std::acos(alignment) : 0.0F);
+  const auto directionCap = [&](std::size_t direction)
+  {
+    return P::DIRECTION_SPEED_SHARE[direction] *
+           std::min(speedCap, tops[static_cast<std::size_t>(
+                                  P::DIRECTION_TOP_BAND[direction])]);
   };
+  const float runCap =
+      directionCap(mix.below) +
+      ((directionCap(mix.below + 1) - directionCap(mix.below)) * mix.onward);
+  const float drive = directionValue(P::DIRECTION_DRIVE_SHARE, mix);
+  const float bodyTurn = wrappedOnce(bodyRequest[lane] - facing[lane]);
+  // Through a turn: no push beyond the drive angle, then more as it
+  // completes.
+  const float turnDrive =
+      bodyAsked
+          ? std::clamp(1.0F - (std::abs(bodyTurn) / P::BODY_TURN_DRIVE_RADIANS),
+                       0.0F, 1.0F)
+          : 1.0F;
+  const bool gliding = turnDrive <= 0.0F;
+  const float driveHigh =
+      limits.high > 0.0F ? limits.high * drive * turnDrive : limits.high;
+  step.aimed = aimed;
+  step.directionX = directionX;
+  step.directionY = directionY;
+  step.bodyAsked = bodyAsked;
+  step.runCap = runCap;
+  step.gliding = gliding;
+  step.driveHigh = driveHigh;
+}
+
+[[gnu::always_inline]] inline void MatchEngine::laneClosingBinturong(
+    MovementLanesBinturong& lanes, LaneStepBinturong& step, std::size_t lane)
+{
+  using P = MatchTuning::Player;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& grip = lanes.grip;
+  auto& plantGain = lanes.plantGain;
+  auto& onRoute = lanes.onRoute;
+  auto& cornerRadius = lanes.cornerRadius;
+  auto& toTurn = lanes.toTurn;
+  auto& nextCornerRadius = lanes.nextCornerRadius;
+  auto& nextCornerLead = lanes.nextCornerLead;
+  auto& nextLeg = lanes.nextLeg;
+  auto& onTimeSpeed = lanes.onTimeSpeed;
+  auto& thirdCornerRadius = lanes.thirdCornerRadius;
+  auto& thirdCornerLead = lanes.thirdCornerLead;
+  auto& meetPaceShare = lanes.meetPaceShare;
+  auto& throughSpeed = lanes.throughSpeed;
+  const float targetDistance = step.targetDistance;
+  const float remaining = step.remaining;
+  const float topSpeed = step.topSpeed;
+  const float legs = step.legs;
+  const bool stopCorner = step.stopCorner;
+  const float plant = step.plant;
+  const float brake = step.brake;
+  const float effort = step.effort;
+  const float oldX = step.oldX;
+  const float oldY = step.oldY;
+  const float speed = step.speed;
+  const AccelerationRange limits = step.limits;
+  const float directionX = step.directionX;
+  const float directionY = step.directionY;
+  // Arrive without overshooting: the desired speed falls off so he stops
+  // on the target, braking as hard as the effort he is putting in (and
+  // his power allows). A target moving away is closed on at that speed on
+  // top.
+  const float arrivalDeceleration =
+      std::min(std::max(P::ARRIVAL_DECELERATION,
+                        ARRIVAL_BRAKING_SHARE * std::min(brake, -limits.low) *
+                            std::min(effort, 1.0F)),
+               std::max(-limits.low, EPSILON));
+  const float approach = remaining - ARRIVAL_TOLERANCE_METRES;
+  // Arriving at full speed (running through his target), no slowing for
+  // it; meeting his ball, slowed only to the pace he carries it on at
+  // (the turns are the corners' to brake for); otherwise he stops on it.
+  const float meetPaceNow = meetPaceShare[lane] * maxSpeed[lane];
+  const float stopping =
+      throughSpeed[lane] > 0.0F
+          ? topSpeed
+          : std::sqrt((meetPaceNow * meetPaceNow) +
+                      (2.0F * arrivalDeceleration * std::max(approach, 0.0F)));
+  // On a route he must also make the turns at his waypoints: slowed to
+  // the speed of each where it starts (on a turn, held to it). The
+  // fastest he can take a turn of radius r is where his lateral limit
+  // (below) holds him on it,
+  // v^2 = a_lat(v) r with a_lat falling linearly with speed: the root of
+  // v^2 + B v - C = 0. (Chang & Kram 2007 measured about the same on
+  // flat curves: movement targets plan 3.)
+  const float turnGrip = grip[lane] * legs;
+  const auto turnSpeed = [&](float radius)
+  {
+    const float b =
+        (P::LATERAL_ACCELERATION_SLOW - P::LATERAL_ACCELERATION_FAST) *
+        turnGrip * radius / maxSpeed[lane];
+    const float c = P::LATERAL_ACCELERATION_SLOW * turnGrip * radius;
+    return 0.5F * (std::sqrt((b * b) + (4.0F * c)) - b);
+  };
+  const float firstTurn = turnSpeed(cornerRadius[lane]);
+  const float secondTurn = turnSpeed(nextCornerRadius[lane]);
+  // Into a stop he brakes later, for the plant's harder braking over its
+  // last PLANT_METRES (already his, planting).
+  const float plantDeceleration =
+      plant > 0.0F ? arrivalDeceleration
+                   : arrivalDeceleration * (1.0F + plantGain[lane]);
+  const float cornering =
+      stopCorner
+          ? std::sqrt((2.0F * plantDeceleration *
+                       std::clamp(toTurn[lane], 0.0F, P::PLANT_METRES)) +
+                      (2.0F * arrivalDeceleration *
+                       std::max(toTurn[lane] - P::PLANT_METRES, 0.0F)))
+          : std::sqrt((firstTurn * firstTurn) + (2.0F * arrivalDeceleration *
+                                                 std::max(toTurn[lane], 0.0F)));
+  const float nextCornering = std::sqrt(
+      (secondTurn * secondTurn) +
+      (2.0F * arrivalDeceleration *
+       std::max(targetDistance + nextLeg[lane] - nextCornerLead[lane], 0.0F)));
+  const float thirdTurn = turnSpeed(thirdCornerRadius[lane]);
+  const float thirdCornering =
+      std::sqrt((thirdTurn * thirdTurn) +
+                (2.0F * arrivalDeceleration *
+                 std::max(targetDistance + thirdCornerLead[lane], 0.0F)));
+  // On a route, his own run must come round onto his line too: the angle
+  // between the way he is running and his line, turned within the room he
+  // has before his line's turn, is a turn of radius room / angle (taken at
+  // its speed now, as there is no room to brake for it later).
+  const float headingCosine =
+      speed > EPSILON
+          ? std::clamp((oldX * directionX + oldY * directionY) / speed, -1.0F,
+                       1.0F)
+          : 1.0F;
+  const float headingTurn = std::acos(headingCosine);
+  const float joining =
+      headingTurn > HEADING_TURN_MIN_RADIANS
+          ? turnSpeed(std::max(toTurn[lane], HEADING_ROOM_MIN_METRES) /
+                      headingTurn)
+          : std::numeric_limits<float>::max();
+  const float closing = std::min(
+      onTimeSpeed[lane],
+      onRoute[lane] != 0
+          ? std::min(std::min(std::min(stopping, thirdCornering), joining),
+                     std::min(cornering, nextCornering))
+          : stopping);
+  step.closing = closing;
+}
+
+[[gnu::always_inline]] inline void MatchEngine::laneVelocityBinturong(
+    MovementLanesBinturong& lanes, LaneStepBinturong& step, std::size_t lane,
+    float dt)
+{
+  using P = MatchTuning::Player;
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& positionX = lanes.positionX;
+  auto& positionY = lanes.positionY;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& grip = lanes.grip;
+  auto& targetVelocityX = lanes.targetVelocityX;
+  auto& targetVelocityY = lanes.targetVelocityY;
+  const float topSpeed = step.topSpeed;
+  const float legs = step.legs;
+  const bool moded = step.moded;
+  const float oldX = step.oldX;
+  const float oldY = step.oldY;
+  const float speed = step.speed;
+  const AccelerationRange limits = step.limits;
+  const bool aimed = step.aimed;
+  const float directionX = step.directionX;
+  const float directionY = step.directionY;
+  const float runCap = step.runCap;
+  const bool gliding = step.gliding;
+  const float driveHigh = step.driveHigh;
+  const float closing = step.closing;
+  // With movement modes he follows a moving target: its velocity plus a
+  // closing speed that falls to nothing as he reaches it (a still target:
+  // arrive and stop), within his mode's speed. Otherwise he heads for it,
+  // a target moving away closed on at its speed on top.
+  const float followX =
+      targetVelocityX[lane] + ((aimed ? directionX : 0.0F) * closing);
+  const float followY =
+      targetVelocityY[lane] + ((aimed ? directionY : 0.0F) * closing);
+  const float followSpeed =
+      std::sqrt((followX * followX) + (followY * followY));
+  const float followScale = followSpeed > runCap ? runCap / followSpeed : 1.0F;
+  const float receding =
+      std::max(0.0F, aimed ? (targetVelocityX[lane] * directionX) +
+                                 (targetVelocityY[lane] * directionY)
+                           : 0.0F);
+  const float headingSpeed = std::min(runCap, closing + receding);
+  const float desiredSpeed =
+      moded ? std::min(runCap, followSpeed) : headingSpeed;
+  const float straightX = (aimed ? directionX : 0.0F) * headingSpeed;
+  const float straightY = (aimed ? directionY : 0.0F) * headingSpeed;
+  const float desiredX = moded ? followX * followScale : straightX;
+  const float desiredY = moded ? followY * followScale : straightY;
+
+  const float changeX = desiredX - oldX;
+  const float changeY = desiredY - oldY;
+  // From a standstill: push off straight toward the target.
+  const float limit =
+      (desiredSpeed >= speed ? std::max(driveHigh, 0.0F) : -limits.low) * dt;
+  const float magnitude = std::sqrt((changeX * changeX) + (changeY * changeY));
+  const float shortfall = limit / magnitude;
+  const float scale = magnitude > limit ? shortfall : 1.0F;
+  const float slowX = oldX + (changeX * scale);
+  const float slowY = oldY + (changeY * scale);
+  // On the move: accelerate or brake along the run, turn within the limit.
+  const float tangentX = oldX / speed;
+  const float tangentY = oldY / speed;
+  const float normalX = -tangentY;
+  const float normalY = tangentX;
+  float along = (changeX * tangentX) + (changeY * tangentY);
+  float across = (changeX * normalX) + (changeY * normalY);
+  // Wanting more speed than he has (a tired man who cannot add it), he
+  // turns onto the heading he wants at his own speed: the sideways part of
+  // speed he cannot add would swing him past it, step after step.
+  const float wantedAcross = (desiredX * normalX + desiredY * normalY) * speed /
+                             std::max(desiredSpeed, EPSILON);
+  across = desiredSpeed > speed ? wantedAcross : across;
+  along = std::clamp(along, limits.low * dt, driveHigh * dt);
+  const float speedShare = std::clamp(speed / maxSpeed[lane], 0.0F, 1.0F);
+  const float lateral =
+      (P::LATERAL_ACCELERATION_SLOW +
+       (P::LATERAL_ACCELERATION_FAST - P::LATERAL_ACCELERATION_SLOW) *
+           speedShare) *
+      grip[lane] * legs * dt;
+  // Gliding through a body turn: no new push, and no steering either.
+  across = gliding ? 0.0F : std::clamp(across, -lateral, lateral);
+  const float fastX = oldX + (tangentX * along + normalX * across);
+  const float fastY = oldY + (tangentY * along + normalY * across);
+  // The run's own rule takes over gradually with speed (none at a
+  // standstill, where the run has no direction).
+  const float pivot = std::min(speed / PIVOT_BLEND_SPEED, 1.0F);
+  const float runX = speed > 0.0F ? fastX : slowX;
+  const float runY = speed > 0.0F ? fastY : slowY;
+  // Evaluate both tests eagerly, as in the vectorized movement kernel.
+  const auto stopRequested = static_cast<unsigned>(desiredSpeed == 0.0F);
+  const auto canStop = static_cast<unsigned>(speed <= -limits.low * dt);
+  const bool stop = (stopRequested & canStop) != 0U;
+  float nextVelocityX = stop ? 0.0F : slowX + ((runX - slowX) * pivot);
+  float nextVelocityY = stop ? 0.0F : slowY + ((runY - slowY) * pivot);
+  const float squaredSpeed =
+      (nextVelocityX * nextVelocityX) + (nextVelocityY * nextVelocityY);
+  const float capScale = topSpeed / std::sqrt(squaredSpeed);
+  const bool capped = squaredSpeed > topSpeed * topSpeed;
+  nextVelocityX = capped ? nextVelocityX * capScale : nextVelocityX;
+  nextVelocityY = capped ? nextVelocityY * capScale : nextVelocityY;
+
+  const float nextX = positionX[lane] + (nextVelocityX * dt);
+  const float nextY = positionY[lane] + (nextVelocityY * dt);
+  const PitchPoint clamped = moveBody(
+      PitchPoint{positionX[lane], positionY[lane]}, PitchPoint{nextX, nextY});
+  const float clampedX = clamped.x;
+  const float clampedY = clamped.y;
+  nextVelocityX = clampedX != nextX ? 0.0F : nextVelocityX;
+  nextVelocityY = clampedY != nextY ? 0.0F : nextVelocityY;
+  positionX[lane] = clampedX;
+  positionY[lane] = clampedY;
+  velocityX[lane] = nextVelocityX;
+  velocityY[lane] = nextVelocityY;
+
+  step.nextVelocityX = nextVelocityX;
+  step.nextVelocityY = nextVelocityY;
+  step.squaredSpeed = squaredSpeed;
+}
+
+[[gnu::always_inline]] inline void MatchEngine::laneFacingBinturong(
+    MovementLanesBinturong& lanes, LaneStepBinturong& step, std::size_t lane,
+    float dt)
+{
+  using P = MatchTuning::Player;
+  auto& facing = lanes.facing;
+  auto& turning = lanes.turning;
+  auto& nextFacing = lanes.nextFacing;
+  auto& nextHeading = lanes.nextHeading;
+  auto& turnRate = lanes.turnRate;
+  auto& bodyRequest = lanes.bodyRequest;
+  const bool bodyAsked = step.bodyAsked;
+  const float nextVelocityX = step.nextVelocityX;
+  const float nextVelocityY = step.nextVelocityY;
+  const float squaredSpeed = step.squaredSpeed;
+  // His body's facing (a true angle)
+  // turns at his turn rate toward the facing asked of him, else toward the
+  // run; fastAtan2() without branches.
+  const float y = nextVelocityY;
+  const float x = nextVelocityX;
+  const float absX = std::abs(x);
+  const float absY = std::abs(y);
+  const float ratio = std::min(absX, absY) / std::max(absX, absY);
+  const float ratioSquared = ratio * ratio;
+  float angle = (((-0.0464964749F * ratioSquared + 0.15931422F) * ratioSquared -
+                  0.327622764F) *
+                 ratioSquared * ratio) +
+                ratio;
+  angle = absY > absX ? 1.57079637F - angle : angle;
+  angle = x < 0.0F ? 3.14159274F - angle : angle;
+  angle = y < 0.0F ? -angle : angle;
+  angle = std::max(absX, absY) < 1e-12F ? 0.0F : angle;
+  // Toward the facing asked of him, else his run.
+  const float difference =
+      wrappedOnce((bodyAsked ? bodyRequest[lane] : angle) - facing[lane]);
+  const float turn = turnRate[lane] * dt;
+  const float turned =
+      wrappedOnce(facing[lane] + std::clamp(difference, -turn, turn));
+  const bool running = squaredSpeed > P::MOVEMENT_FACING_THRESHOLD *
+                                          P::MOVEMENT_FACING_THRESHOLD;
+  nextHeading[lane] = angle;
+  turning[lane] = running ? 1 : 0;
+  nextFacing[lane] = running || bodyAsked ? turned : facing[lane];
+}
+
+FM_KERNEL_CLONES void MatchEngine::integrateMovementsBinturong(
+    const std::uint8_t* slots, std::size_t count, float dt, bool walking)
+{
+  // Positions are metres and facing angles true angles.
+  planHeaderTurnBinturong();
+  // The movers are gathered into arrays and advanced with straight-line code
+  // (every branch of stepKinematicsBinturong() evaluated and selected per
+  // player), so the compiler can process several players at once. The
+  // arithmetic of each player is exactly that of stepKinematicsBinturong().
+  MovementLanesBinturong lanes;
+  std::size_t moving = 0;
+  predictJumpPathBinturong(walking);
   for (std::size_t index = 0; index < count; ++index)
   {
-    MatchPlayer& player = players[slots[index]];
-    // In the air he carries on as he took off; on the ground he may jump. A
-    // restart walk starts on the ground.
-    if (walking)
-    {
-      player.feetHeight = 0.0F;
-      player.jumpSpeed = 0.0F;
-    }
-    else
-    {
-      if (goesDown(player))
-      {
-        continue;
-      }
-      const bool wasAirborne = player.airborne() && player.feetHeight > 0.0F;
-      stepJumpBinturong(player, dt, jumpPath);
-      if (wasAirborne || player.feetHeight > 0.0F)
-      {
-        continue;
-      }
-    }
-    // In play he means to stay on the pitch; going to a restart position
-    // (fetching the ball that went out) he can go as far as the boards, and
-    // walking out or off, through the tunnel.
-    PitchPoint target = walking ? clampToReach(player.movementTarget)
-                                : clampToPitch(player.tacticalTarget);
-    // The end of a route: his target; dribbling it, where he is taking the
-    // ball (his target is then his next meet with it, beside his waypoint).
-    PitchPoint routeEnd = !walking && hasTouchClaim() &&
-                                  getPossessionAttachment() == player.player &&
-                                  ball.meetFor == player.player
-                              ? ball.dribbleGoal
-                              : target;
-    routeEnd = walking ? clampToReach(routeEnd) : clampToPitch(routeEnd);
-    // A brain with a target lag has its players absorb a new target
-    // gradually (a side unfamiliar with its tactics more slowly); without one
-    // they head straight for it.
-    const bool urgent = !walking && player.urgentMovement;
-    const float targetBlend =
-        targetBlends[(player.isHomeTeam ? 0U : 2U) + (urgent ? 1U : 0U)];
-    // On a route (planned by a brain without target lag) he heads for its
-    // waypoints in turn, moving on to the next as he reaches each one. A
-    // restart walk has none.
-    player.sinceStopSeconds = std::min(player.sinceStopSeconds + dt, 1.0e6F);
-    if (walking)
-    {
-      player.routeWaypoints = 0;
-    }
-    if (player.routeWaypoints == 0)
-    {
-      player.holdingTurn = false;
-    }
-    if (player.routeWaypoints == 1)
-    {
-      player.nextTarget = routeEnd;
-    }
-    const float speedNow = length(player.velocity);
-    // With the ball, he moves by what his Dribbling unlocks of his Agility
-    // and Acceleration (movementRating).
-    const float freeShare =
-        freeShareBinturong(player, !walking && carryingBinturong(player));
-    // His route moving on before the curve he is on ends (a new route given
-    // him, or his waypoint reached at the curve's middle): he holds that
-    // curve to its end if that gets him to his new waypoint sooner than
-    // coming off it onto his new line now, which can be sharp; his new line
-    // is then the one planned from that waypoint (its turn starting about
-    // where the held curve ends).
-    const auto holdCurve = [&](const LineLeg& curve, Vector2F switchFrom)
-    {
-      const std::optional<Vector2F> handover = holdTurnHandoverOf(
-          player, curve, asVector(player.movementTarget),
-          asVector(player.nextTarget), switchFrom, freeShare);
-      if (!handover)
-      {
-        return false;
-      }
-      player.holdingTurn = true;
-      player.heldUntil = asPoint(*handover);
-      player.heldLegStart = asPoint(curve.from);
-      player.heldWaypoint = asPoint(curve.waypoint);
-      player.heldNext = asPoint(curve.next);
-      player.routeLegStart = asPoint(curve.waypoint);
-      return true;
-    };
-    // A waypoint given him (not one he moved on to): its leg starts here,
-    // unless he holds the curve he was on.
-    if (player.routeWaypoints > 0 &&
-        (player.movementTarget.x != player.routeLegEnd.x ||
-         player.movementTarget.y != player.routeLegEnd.y))
-    {
-      const LineLeg was =
-          player.holdingTurn
-              ? LineLeg{.from = asVector(player.heldLegStart),
-                        .waypoint = asVector(player.heldWaypoint),
-                        .next = asVector(player.heldNext),
-                        .held = true}
-              : LineLeg{.from = asVector(player.routeLegStart),
-                        .waypoint = asVector(player.routeLegEnd),
-                        .next = asVector(player.routeLegNext),
-                        .held = true};
-      player.holdingTurn = false;
-      if (!holdCurve(was, asVector(player.position)))
-      {
-        player.routeLegStart = player.position;
-      }
-      player.routeLegEnd = player.movementTarget;
-    }
-    // His line through a turn (movement targets plan 3b), in metres: the
-    // turn there, and where the line points from where he is.
-    const auto lineThrough = [&](const LineLeg& leg)
-    {
-      const Turn turn =
-          turnThrough(leg.from, leg.waypoint, leg.next, player.routeApexOffset,
-                      player.routeOutwardRoom);
-      return std::pair{
-          turn, aimThrough(turn, leg.waypoint, asVector(player.position),
-                           leg.next, speedNow, speedNow * dt, !leg.held)};
-    };
-    const auto routeLeg = [&]
-    {
-      return LineLeg{.from = asVector(player.routeLegStart),
-                     .waypoint = asVector(player.movementTarget),
-                     .next = asVector(player.nextTarget),
-                     .held = false};
-    };
-    // A curve he holds he lets go of where he decided to hand over to his
-    // route's line (round the curve, level with that point), or where the
-    // curve ends.
-    if (player.holdingTurn)
-    {
-      const LineLeg held{.from = asVector(player.heldLegStart),
-                         .waypoint = asVector(player.heldWaypoint),
-                         .next = asVector(player.heldNext),
-                         .held = true};
-      const auto [heldTurn, heldLine] = lineThrough(held);
-      const Vector2F at = asVector(player.position);
-      const Vector2F until = asVector(player.heldUntil);
-      const Vector2F here = unitOf(
-          {.x = at.x - heldTurn.centre.x, .y = at.y - heldTurn.centre.y});
-      const Vector2F there = unitOf(
-          {.x = until.x - heldTurn.centre.x, .y = until.y - heldTurn.centre.y});
-      const float past =
-          heldTurn.sense * std::atan2((there.x * here.y) - (there.y * here.x),
-                                      (there.x * here.x) + (there.y * here.y));
-      if (heldLine.exited || heldTurn.straight || heldTurn.radius <= 0.0F ||
-          (!heldTurn.joined && past >= 0.0F))
-      {
-        player.holdingTurn = false;
-      }
-    }
-    // He moves on from his waypoint where his line leaves its turn (a stop:
-    // made, where he turns).
-    if (const auto [made, madeLine] = player.routeWaypoints > 0
-                                          ? lineThrough(routeLeg())
-                                          : std::pair<Turn, LineAim>{};
-        player.routeWaypoints > 0 && madeLine.exited)
-    {
-      if (made.radius <= 0.0F && !made.straight)
-      {
-        player.sinceStopSeconds = 0.0F;
-      }
-      const LineLeg was = routeLeg();
-      player.routeLegStart = player.movementTarget;
-      player.movementTarget = player.nextTarget;
-      player.routeLegEnd = player.movementTarget;
-      --player.routeWaypoints;
-      ++player.routeAdvances;
-      if (player.routeWaypoints == 1)
-      {
-        player.nextTarget = routeEnd;
-      }
-      // Reached at the curve's middle, he may hold the rest of it.
-      if (madeLine.reachedEarly && player.routeWaypoints > 0 &&
-          !player.holdingTurn)
-      {
-        holdCurve(was, was.waypoint);
-      }
-    }
-    // Dribbling with a planned meet (dribble meet plan), he runs his route's
-    // line if he has one (below), else a corner at the meet point, on the
-    // way his touch there sends the ball; the route stays, for his touches.
-    // Without a meet, his body chases the ball (its target).
-    const bool hasRoute = player.routeWaypoints > 0;
-    const bool meeting = !walking && hasTouchClaim() &&
-                         getPossessionAttachment() == player.player &&
-                         ball.meetFor == player.player;
-    const bool chasingBall = !meeting && hasRoute && hasTouchClaim() &&
-                             getPossessionAttachment() == player.player;
-    const bool routed = meeting || (hasRoute && !chasingBall);
-    Turn turn;
-    turn.straight = true;
-    turn.radius = STRAIGHT_ON_RADIUS;
-    const Turn straightOn = turn;
-    Turn nextTurn = turn;
-    LineAim line;
-    // Planting into a stop on his route, his body twists toward the way
-    // out (by his Agility), at his turn rate.
-    bool planting = false;
-    float plantFacing = 0.0F;
-    if (hasRoute)
-    {
-      std::tie(turn, line) =
-          lineThrough(lineLegsOf(player, asVector(routeEnd)).front());
-      if (turn.radius <= 0.0F && !turn.straight &&
-          line.toTurn <= P::PLANT_METRES && speedNow > PIVOT_BLEND_SPEED)
-      {
-        const Vector2F run = unitOf(player.velocity);
-        const Vector2F nextMetres = asVector(player.nextTarget);
-        const Vector2F way = unitOf(
-            {.x = nextMetres.x - turn.spot.x, .y = nextMetres.y - turn.spot.y});
-        const float wanted = std::atan2((run.x * way.y) - (run.y * way.x),
-                                        (run.x * way.x) + (run.y * way.y));
-        const float twist =
-            (P::PLANT_TWIST_DEGREES_LOW +
-             (P::PLANT_TWIST_DEGREES_HIGH - P::PLANT_TWIST_DEGREES_LOW) *
-                 statShare(player, DerivedStat::AGILITY, freeShare)) *
-            PI / 180.0F;
-        const Vector2F body = rotatedBy(run, std::clamp(wanted, -twist, twist));
-        plantFacing = std::atan2(body.y, body.x);
-        planting = true;
-      }
-      // Where his line points, at least as far on as he runs in
-      // ROUTE_AIM_LEAD_SECONDS: read a step later (his dribble aim), he is
-      // not yet on it.
-      const float aimMetres =
-          std::max({1.0F, speedNow * ROUTE_AIM_LEAD_SECONDS,
-                    length(player.movementTarget - player.position)});
-      const Vector2F aimed = {.x = line.direction.x * aimMetres,
-                              .y = line.direction.y * aimMetres};
-      player.routeAim =
-          PitchPoint{player.position.x + aimed.x, player.position.y + aimed.y};
-      // The turn after: holding a curve, the one at his waypoint; with a
-      // second waypoint, the one there (into the end).
-      if (const std::vector<LineLeg> legs =
-              lineLegsOf(player, asVector(routeEnd));
-          legs.size() > 1)
-      {
-        nextTurn = turnThrough(legs[1].from, legs[1].waypoint, legs[1].next,
-                               player.routeApexOffset, player.routeOutwardRoom);
-      }
-      player.routeLegNext = player.nextTarget;
-    }
-    else if (targetBlend >= 1.0F)
-    {
-      player.movementTarget = target;
-    }
-    else
-    {
-      player.movementTarget.x +=
-          (target.x - player.movementTarget.x) * targetBlend;
-      player.movementTarget.y +=
-          (target.y - player.movementTarget.y) * targetBlend;
-    }
-    if (!hasRoute)
-    {
-      player.nextTarget = player.movementTarget;
-    }
-    // The end of his run: the tactical target (lagged, for a brain with a
-    // target lag), whatever waypoints lie before it.
-    const PitchPoint end = hasRoute ? target : player.movementTarget;
-    const PitchPoint heading =
-        chasingBall || meeting ? target : player.movementTarget;
-    const Vector2F offset = heading - player.position;
-    // The rest of the route beyond the waypoint he heads for.
-    const Vector2F onward = player.nextTarget - player.movementTarget;
-    const Vector2F last = end - player.nextTarget;
-    float beyond = routed ? length(onward) + length(last) : 0.0F;
-    float onTime = std::numeric_limits<float>::max();
-    // Dribbling, the corners beyond the meet, as (radius, metres from the
-    // meet to where the turn starts); none by default.
-    std::pair<float, float> secondCorner{STRAIGHT_ON_RADIUS, 0.0F};
-    std::pair<float, float> thirdCorner{STRAIGHT_ON_RADIUS, 0.0F};
-    if (meeting && hasRoute)
-    {
-      // Dribbling a route, he also slows ahead for its turns beyond the
-      // meet: the one at his waypoint and the one after (seen from the
-      // meet point; past the first's exit, only the second).
-      const Turn routeTurn = turn;
-      const Turn routeNext = nextTurn;
-      // His line's turn now (a curve he holds, else the one at his
-      // waypoint) and the waypoint of the one after.
-      const std::vector<LineLeg> legs = lineLegsOf(player, asVector(routeEnd));
-      const Vector2F meet = asVector(ball.meetPoint);
-      const Vector2F waypoint = legs.front().waypoint;
-      const Vector2F next = legs.front().next;
-      const Vector2F after = legs.size() > 1 ? legs[1].waypoint : next;
-      const LineAim fromMeet = aimThrough(routeTurn, waypoint, meet, next,
-                                          speedNow, 0.0F, !legs.front().held);
-      const float toNext =
-          length({.x = waypoint.x - meet.x, .y = waypoint.y - meet.y}) +
-          length({.x = after.x - waypoint.x, .y = after.y - waypoint.y}) -
-          routeNext.lead;
-      if (fromMeet.exited)
-      {
-        secondCorner = {routeNext.radius,
-                        length({.x = after.x - meet.x, .y = after.y - meet.y}) -
-                            routeNext.lead};
-      }
-      else
-      {
-        secondCorner = {routeTurn.radius, fromMeet.toTurn};
-        thirdCorner = {routeNext.radius, toNext};
-      }
-    }
-    if (meeting)
-    {
-      // The corner at the meet: in from where his last touch left him, out
-      // along his next touch, as far as it pushes the ball (he runs on
-      // through it). He gets there no sooner than the ball, within his
-      // comfortable reach of it.
-      const Vector2F meet = asVector(ball.meetPoint);
-      const Vector2F out{.x = meet.x + (ball.meetOut.x * ball.meetPush),
-                         .y = meet.y + (ball.meetOut.y * ball.meetPush)};
-      // The corner, unless his last touch went wrong, the meet is not ahead
-      // of him (beside or behind: the corner would carry him past it), or
-      // his line has already left the turn without him meeting the ball.
-      // Slow (below close-control pace), he simply goes to it: a corner
-      // only matters at pace, and from a standstill its arc can trap him.
-      const float toMeet = length(offset);
-      const bool ahead =
-          speedNow > MatchTuning::Dribble::CLOSE_CONTROL_SPEED &&
-          (offset.x * player.velocity.x + offset.y * player.velocity.y) >
-              MEET_AHEAD_COSINE * toMeet * speedNow;
-      // On a route he runs his own line through it, as without the ball,
-      // his touches keeping the ball on it. He leaves it only where it would
-      // lose him the ball (a touch gone wrong, the meet not ahead of him, so
-      // that his line would carry him past it, or out of his reach from it),
-      // or to shape his run into a strike decided for the meet.
-      const bool striking = pendingStrike && pendingStrike->atMeet &&
-                            pendingStrike->striker == &player;
-      const bool onLine = hasRoute && !ball.meetRecovering && !striking &&
-                          ahead &&
-                          [&]
-      {
-        const LineLeg now = lineLegsOf(player, asVector(routeEnd)).front();
-        return metresOffLine(turn, now.from, now.waypoint, now.next, meet);
-      }() <= MatchTuning::Dribble::KICK_REACH_METRES;
-      bool straight = !onLine && (ball.meetRecovering || !ahead);
-      if (!onLine && !straight)
-      {
-        turn = turnThrough(asVector(ball.meetLegStart), meet, out,
-                           MatchTuning::Dribble::MEET_APEX_METRES,
-                           MatchTuning::Dribble::MEET_OUTWARD_ROOM_METRES);
-        line = aimThrough(turn, meet, asVector(player.position), out, speedNow,
-                          speedNow * dt);
-        straight = line.exited;
-      }
-      if (straight)
-      {
-        // Straight to where he can collect it, no corner; his next touch
-        // takes up the route again.
-        turn = straightOn;
-        line = LineAim{};
-        line.direction = toMeet > EPSILON ? Vector2F{.x = offset.x / toMeet,
-                                                     .y = offset.y / toMeet}
-                                          : Vector2F{.x = 0.0F, .y = 0.0F};
-        line.toTurn = toMeet;
-      }
-      nextTurn = straightOn;
-      beyond = ball.meetPush;
-      // Due within the step (the ball in his reach, a touch not yet
-      // allowed): he may run up level with it, never past it (how far it is
-      // ahead of him along its roll, beyond its own pace).
-      const float ballSpeed = length(ball.velocity);
-      const Vector2F toBall = ball.position - player.position;
-      const float level =
-          ballSpeed > EPSILON
-              ? (toBall.x * ball.velocity.x + toBall.y * ball.velocity.y) /
-                    ballSpeed
-              : length(toBall);
-      onTime =
-          ball.meetSeconds > dt
-              ? std::max(0.0F,
-                         length(offset) - dribbleMeetGapBinturong(player)) /
-                    ball.meetSeconds
-              : ballSpeed + (std::max(0.0F, level) / std::max(dt, EPSILON));
-    }
-    // A moving end (the brain says how fast) is followed only on the last
-    // leg: waypoints stand still.
-    const Vector2F movingTarget = walking || routed
-                                      ? Vector2F{.x = 0.0F, .y = 0.0F}
-                                      : player.targetVelocity;
-    // A pass he holds turns his body to it (turning to pass), and so does a
-    // header he means (turning to head).
-    const std::optional<float> passFacing = strikeFacingBinturong(player);
-    // A player standing on his spot stays put (the common case in stoppages).
-    if (offset.x * offset.x + offset.y * offset.y <=
-            P::ARRIVAL_DEAD_ZONE_METRES * P::ARRIVAL_DEAD_ZONE_METRES &&
-        player.velocity.x == 0.0F && player.velocity.y == 0.0F &&
-        movingTarget.x == 0.0F && movingTarget.y == 0.0F &&
-        (!player.facingRequested ||
-         player.facingAngle == player.facingRequest) &&
-        !passFacing.has_value())
-    {
-      continue;
-    }
-    const std::size_t lane = moving++;
-    movers[lane] = &player;
-    offsetX[lane] = offset.x;
-    offsetY[lane] = offset.y;
-    targetVelocityX[lane] = movingTarget.x;
-    targetVelocityY[lane] = movingTarget.y;
-    routeBeyond[lane] = beyond;
-    onRoute[lane] = routed ? 1 : 0;
-    aimX[lane] = line.direction.x;
-    aimY[lane] = line.direction.y;
-    cornerRadius[lane] = turn.radius;
-    toTurn[lane] = line.toTurn;
-    nextCornerRadius[lane] = meeting ? secondCorner.first : nextTurn.radius;
-    nextCornerLead[lane] = meeting ? 0.0F : nextTurn.lead;
-    // Holding a curve, the turn after it is the one at his waypoint.
-    float legAfter = 0.0F;
-    if (meeting)
-    {
-      legAfter = secondCorner.second;
-    }
-    else if (routed && !player.holdingTurn)
-    {
-      legAfter = length(onward);
-    }
-    nextLeg[lane] = legAfter;
-    thirdCornerRadius[lane] = thirdCorner.first;
-    thirdCornerLead[lane] = thirdCorner.second;
-    onTimeSpeed[lane] = onTime;
-    // Dribbling, his legs run at the pace he carries it (above his run band
-    // for a better dribbler): a sprint job, held to that pace.
-    throughSpeed[lane] =
-        player.arriveAtSpeed && !walking && !meeting ? 1.0F : 0.0F;
-    meetPaceShare[lane] =
-        meeting ? ball.meetPace / std::max(player.maxSpeed, EPSILON) : 0.0F;
-    velocityX[lane] = player.velocity.x;
-    velocityY[lane] = player.velocity.y;
-    positionX[lane] = player.position.x;
-    positionY[lane] = player.position.y;
-    facing[lane] = player.facingAngle;
-    maxSpeed[lane] = player.maxSpeed;
-    stamina[lane] = player.stamina;
-    reserve[lane] = player.sprintReserve;
-    injury[lane] =
-        player.isInjured ? MatchTuning::Injury::INJURED_SPEED_SCALE : 1.0F;
-    giveWay[lane] = !walking && player.giveWaySpeed >= 0.0F
-                        ? player.giveWaySpeed
-                        : std::numeric_limits<float>::max();
-    // Landing from a jump, he has only a share of his acceleration, braking
-    // and turning.
-    const float landing = player.landingSeconds > 0.0F
-                              ? MatchTuning::Aerial::LANDING_MOVEMENT_SHARE
-                              : 1.0F;
-    // Planted for a thigh touch, he can't set off.
-    acceleration[lane] = player.plantedSeconds > 0.0F
-                             ? 0.0F
-                             : playerAcceleration(player, freeShare) * landing;
-    braking[lane] = playerBraking(player, freeShare) * landing;
-    // How hard he chooses to run is his side's brain's.
-    const MovementStyle& style = movementStyle(player.isHomeTeam);
-    intentScale[lane] = walking
-                            ? style.restartWalkShare
-                            : style.intentSpeedShares[static_cast<std::size_t>(
-                                  std::to_underlying(player.intent))];
-    urgencyDistance[lane] = style.urgencyDistanceMetres;
-    maxUrgency[lane] = style.maxUrgencyShare;
-    pacing[lane] = style.fatigueWorkRateLoss;
-    // Whether he keeps something in reserve on this job is his brain's.
-    burstSaving[lane] = !walking && style.savesBurst[static_cast<std::size_t>(
-                                        std::to_underlying(player.intent))]
-                            ? style.burstSavingReserve
-                            : 0.0F;
-    styleOf[lane] = &style;
-    std::int8_t mode = -1;
-    if (style.usesModes)
-    {
-      mode = static_cast<std::int8_t>(std::to_underlying(
-          walking ? MovementMode::WALK
-                  : style.intentModes[static_cast<std::size_t>(
-                        std::to_underlying(player.intent))]));
-    }
-    modeOf[lane] = mode;
-    // Dribbling above his run band spends his burst reserve, as a sprint.
-    if (meeting && modeOf[lane] >= 0)
-    {
-      modeOf[lane] =
-          static_cast<std::int8_t>(std::to_underlying(MovementMode::SPRINT));
-    }
-    criticalSpeed[lane] = derivedPhysicalValue(
-        DerivedStat::ENDURANCE, player.derivedStat(DerivedStat::ENDURANCE));
-    transition[lane] = MatchRules::walkRunTransitionSpeed(player.heightMetres);
-    talk[lane] = talkOf(player.isHomeTeam);
-    shout[lane] = shoutWorkRate(player.isHomeTeam);
-    turnRate[lane] = bodyTurnRate(player, freeShare) * landing;
-    // Turning to a pass he holds comes before anything else asked of him.
-    bodyRequested[lane] =
-        passFacing.has_value() || player.facingRequested || planting ? 1 : 0;
-    bodyRequest[lane] =
-        passFacing.value_or(planting ? plantFacing : player.facingRequest);
-    const float agility = statShare(player, DerivedStat::AGILITY, freeShare);
-    plantGain[lane] =
-        P::PLANT_BRAKING_GAIN_LOW +
-        (P::PLANT_BRAKING_GAIN_HIGH - P::PLANT_BRAKING_GAIN_LOW) * agility;
-    pushOffGain[lane] =
-        player.sinceStopSeconds < P::PUSH_OFF_SECONDS
-            ? P::PUSH_OFF_GAIN_LOW +
-                  ((P::PUSH_OFF_GAIN_HIGH - P::PUSH_OFF_GAIN_LOW) * agility)
-            : 0.0F;
-    grip[lane] = playerGrip(player, freeShare);
+    gatherMoverBinturong(players[slots[index]], dt, walking, lanes, moving);
   }
 
   for (std::size_t lane = 0; lane < moving; ++lane)
   {
-    const float targetX = offsetX[lane];
-    const float targetY = offsetY[lane];
-    const float targetDistance =
-        std::sqrt((targetX * targetX) + (targetY * targetY));
-    // How far he still has to go: on a route, to its end (the run's speed is
-    // the whole route's, not the next waypoint's).
-    const float remaining = targetDistance + routeBeyond[lane];
-    const float fuel = stamina[lane];
-    const float fatigue = std::clamp(1.0F - fuel, 0.0F, 1.0F);
-    const float topSpeed =
-        fatiguedTopSpeed(maxSpeed[lane], fuel, transition[lane], injury[lane]);
-    const float critical =
-        tieredCriticalSpeed(criticalSpeed[lane], fuel, transition[lane]);
-    // Tired legs push, brake and turn less sharply (the fatigue tiers).
-    const float legs = tieredMovement(fuel);
-    // Players jog while in position but run hard to recover a lost position.
-    // Intent speeds are shares of the fresh top speed; how much less hard a
-    // tired player chooses to run is his brain's pacing.
-    const float urgency =
-        walking ? intentScale[lane]
-                : std::max(intentScale[lane],
-                           std::min(maxUrgency[lane],
-                                    remaining / urgencyDistance[lane]));
-    // Planting into a stop (a sharp reversal): the planted leg brakes
-    // harder than his run does.
-    const bool stopCorner = cornerRadius[lane] <= 0.0F;
-    const float plant =
-        stopCorner && toTurn[lane] <= P::PLANT_METRES ? plantGain[lane] : 0.0F;
-    const float brake = braking[lane] * legs * (1.0F + plant);
-    // With movement modes: the top of his mode's band (a jog job by its
-    // distance ramp), as a share of his fresh top speed.
-    const bool moded = modeOf[lane] >= 0;
-    const std::array<float, MOVEMENT_MODE_COUNT> tops{
-        speedBandFrom(MovementMode::WALK, transition[lane], critical, topSpeed)
-            .high,
-        speedBandFrom(MovementMode::JOG, transition[lane], critical, topSpeed)
-            .high,
-        speedBandFrom(MovementMode::RUN, transition[lane], critical, topSpeed)
-            .high,
-        topSpeed};
-    // Going to a restart position: he walks, or jogs while walking the rest
-    // would take more than a few seconds.
-    const auto restartMode =
-        remaining > tops[static_cast<std::size_t>(
-                        std::to_underlying(MovementMode::WALK))] *
-                        P::RESTART_JOG_AFTER_SECONDS
-            ? MovementMode::JOG
-            : MovementMode::WALK;
-    float modeShare = 0.0F;
-    if (moded && meetPaceShare[lane] > 0)
-    {
-      modeShare = meetPaceShare[lane];
-    }
-    else if (moded)
-    {
-      const float modeSpeed =
-          walking
-              ? tops[static_cast<std::size_t>(std::to_underlying(restartMode))]
-              : modeTargetSpeed(static_cast<MovementMode>(modeOf[lane]),
-                                remaining, styleOf[lane]->jogRampMetres, tops);
-      modeShare = modeSpeed / std::max(maxSpeed[lane], EPSILON);
-    }
-    const float effort =
-        moded ? modeShare
-              : (1.0F - pacing[lane] * fatigue + talk[lane] + shout[lane]) *
-                    urgency;
-    // On a job where his brain saves the burst reserve, a low reserve keeps
-    // him closer to his critical speed (at an empty one, to it).
-    const float sustainable = std::min(critical, topSpeed);
-    const float fullness =
-        std::clamp(reserve[lane] / std::max(tieredBurstCapacity(fuel), EPSILON),
-                   0.0F, 1.0F);
-    const float saved =
-        burstSaving[lane] > 0.0F
-            ? std::clamp(fullness / std::max(burstSaving[lane], EPSILON), 0.0F,
-                         1.0F)
-            : 1.0F;
-    const float pacedTop = sustainable + ((topSpeed - sustainable) * saved);
-    // Giving way to someone crossing ahead, he eases off to the speed his
-    // brain holds him to.
-    const float speedCap =
-        std::min({pacedTop, maxSpeed[lane] * effort, giveWay[lane]});
-    // Acceleration-speed profile a(v) = A0 (1 - v / vmax), stronger braking,
-    // and a lateral limit (scaled by his grip) that forces a player to slow
-    // down to turn sharply.
-    // Just out of a stop, the push-off adds to his drive.
-    const float push = acceleration[lane] * legs * (1.0F + pushOffGain[lane]);
-    const float oldX = velocityX[lane];
-    const float oldY = velocityY[lane];
-    const float speed = std::sqrt((oldX * oldX) + (oldY * oldY));
-    // An emptying burst reserve holds his power to his critical speed's,
-    // speeding up and braking alike: above his critical speed he then
-    // slows whatever he wants. Below a sprint, a moded job keeps to that
-    // power whatever is in the reserve: only a sprint spends it.
-    const bool spendsBurst =
-        !moded || modeOf[lane] == static_cast<std::int8_t>(
-                                      std::to_underlying(MovementMode::SPRINT));
-    const AccelerationRange limits = burstLimits(
-        push * std::max(0.05F, 1.0F - (speed / topSpeed)), brake, speed,
-        spendsBurst ? fullness : 0.0F, critical, transition[lane]);
-    // Quotients are formed for every lane and discarded where unused.
-    const bool aimed = targetDistance > EPSILON;
-    // On a route he follows his line; otherwise he heads for the target.
-    const bool onLine = onRoute[lane] != 0;
-    const float directionX = onLine ? aimX[lane] : targetX / targetDistance;
-    const float directionY = onLine ? aimY[lane] : targetY / targetDistance;
-    // His body against his run (orientation plan). Asked to face a way, he
-    // moves in one of eight directions to it (forward, the forward
-    // diagonals, sideways, the back diagonals, backward), or a blend of the
-    // two his angle falls between: each with its own speed, top band and
-    // drive (MatchTuning::Player::DIRECTION_*). Turning to the facing he
-    // glides at first, then drives more as the turn completes. With nothing
-    // asked his body follows his run, as before.
-    const bool bodyAsked = bodyRequested[lane] != 0;
-    const float bodyMetresX = std::cos(facing[lane]);
-    const float bodyMetresY = std::sin(facing[lane]);
-    const float bodyLength = std::max(
-        std::sqrt((bodyMetresX * bodyMetresX) + (bodyMetresY * bodyMetresY)),
-        EPSILON);
-    const float alignment = std::clamp(
-        (bodyMetresX * directionX + bodyMetresY * directionY) / bodyLength,
-        -1.0F, 1.0F);
-    // Among the eight directions: his speed in each is its share of the
-    // job's speed, held to the top of its highest band, blended between the
-    // two his angle falls between.
-    const DirectionMix mix =
-        directionMix(bodyAsked && aimed ? std::acos(alignment) : 0.0F);
-    const auto directionCap = [&](std::size_t direction)
-    {
-      return P::DIRECTION_SPEED_SHARE[direction] *
-             std::min(speedCap, tops[static_cast<std::size_t>(
-                                    P::DIRECTION_TOP_BAND[direction])]);
-    };
-    const float runCap =
-        directionCap(mix.below) +
-        ((directionCap(mix.below + 1) - directionCap(mix.below)) * mix.onward);
-    const float drive = directionValue(P::DIRECTION_DRIVE_SHARE, mix);
-    const float bodyTurn = wrappedOnce(bodyRequest[lane] - facing[lane]);
-    // Through a turn: no push beyond the drive angle, then more as it
-    // completes.
-    const float turnDrive =
-        bodyAsked
-            ? std::clamp(
-                  1.0F - (std::abs(bodyTurn) / P::BODY_TURN_DRIVE_RADIANS),
-                  0.0F, 1.0F)
-            : 1.0F;
-    const bool gliding = turnDrive <= 0.0F;
-    const float driveHigh =
-        limits.high > 0.0F ? limits.high * drive * turnDrive : limits.high;
-    // Arrive without overshooting: the desired speed falls off so he stops
-    // on the target, braking as hard as the effort he is putting in (and
-    // his power allows). A target moving away is closed on at that speed on
-    // top.
-    const float arrivalDeceleration =
-        std::min(std::max(P::ARRIVAL_DECELERATION,
-                          ARRIVAL_BRAKING_SHARE * std::min(brake, -limits.low) *
-                              std::min(effort, 1.0F)),
-                 std::max(-limits.low, EPSILON));
-    const float approach = remaining - ARRIVAL_TOLERANCE_METRES;
-    // Arriving at full speed (running through his target), no slowing for
-    // it; meeting his ball, slowed only to the pace he carries it on at
-    // (the turns are the corners' to brake for); otherwise he stops on it.
-    const float meetPaceNow = meetPaceShare[lane] * maxSpeed[lane];
-    const float stopping = throughSpeed[lane] > 0.0F
-                               ? topSpeed
-                               : std::sqrt((meetPaceNow * meetPaceNow) +
-                                           (2.0F * arrivalDeceleration *
-                                            std::max(approach, 0.0F)));
-    // On a route he must also make the turns at his waypoints: slowed to
-    // the speed of each where it starts (on a turn, held to it). The
-    // fastest he can take a turn of radius r is where his lateral limit
-    // (below) holds him on it,
-    // v^2 = a_lat(v) r with a_lat falling linearly with speed: the root of
-    // v^2 + B v - C = 0. (Chang & Kram 2007 measured about the same on
-    // flat curves: movement targets plan 3.)
-    const float turnGrip = grip[lane] * legs;
-    const auto turnSpeed = [&](float radius)
-    {
-      const float b =
-          (P::LATERAL_ACCELERATION_SLOW - P::LATERAL_ACCELERATION_FAST) *
-          turnGrip * radius / maxSpeed[lane];
-      const float c = P::LATERAL_ACCELERATION_SLOW * turnGrip * radius;
-      return 0.5F * (std::sqrt((b * b) + (4.0F * c)) - b);
-    };
-    const float firstTurn = turnSpeed(cornerRadius[lane]);
-    const float secondTurn = turnSpeed(nextCornerRadius[lane]);
-    // Into a stop he brakes later, for the plant's harder braking over its
-    // last PLANT_METRES (already his, planting).
-    const float plantDeceleration =
-        plant > 0.0F ? arrivalDeceleration
-                     : arrivalDeceleration * (1.0F + plantGain[lane]);
-    const float cornering =
-        stopCorner
-            ? std::sqrt((2.0F * plantDeceleration *
-                         std::clamp(toTurn[lane], 0.0F, P::PLANT_METRES)) +
-                        (2.0F * arrivalDeceleration *
-                         std::max(toTurn[lane] - P::PLANT_METRES, 0.0F)))
-            : std::sqrt(
-                  (firstTurn * firstTurn) +
-                  (2.0F * arrivalDeceleration * std::max(toTurn[lane], 0.0F)));
-    const float nextCornering = std::sqrt(
-        (secondTurn * secondTurn) +
-        (2.0F * arrivalDeceleration *
-         std::max(targetDistance + nextLeg[lane] - nextCornerLead[lane],
-                  0.0F)));
-    const float thirdTurn = turnSpeed(thirdCornerRadius[lane]);
-    const float thirdCornering =
-        std::sqrt((thirdTurn * thirdTurn) +
-                  (2.0F * arrivalDeceleration *
-                   std::max(targetDistance + thirdCornerLead[lane], 0.0F)));
-    // On a route, his own run must come round onto his line too: the angle
-    // between the way he is running and his line, turned within the room he
-    // has before his line's turn, is a turn of radius room / angle (taken at
-    // its speed now, as there is no room to brake for it later).
-    const float headingCosine =
-        speed > EPSILON
-            ? std::clamp((oldX * directionX + oldY * directionY) / speed, -1.0F,
-                         1.0F)
-            : 1.0F;
-    const float headingTurn = std::acos(headingCosine);
-    const float joining =
-        headingTurn > HEADING_TURN_MIN_RADIANS
-            ? turnSpeed(std::max(toTurn[lane], HEADING_ROOM_MIN_METRES) /
-                        headingTurn)
-            : std::numeric_limits<float>::max();
-    const float closing = std::min(
-        onTimeSpeed[lane],
-        onRoute[lane] != 0
-            ? std::min(std::min(std::min(stopping, thirdCornering), joining),
-                       std::min(cornering, nextCornering))
-            : stopping);
-    // With movement modes he follows a moving target: its velocity plus a
-    // closing speed that falls to nothing as he reaches it (a still target:
-    // arrive and stop), within his mode's speed. Otherwise he heads for it,
-    // a target moving away closed on at its speed on top.
-    const float followX =
-        targetVelocityX[lane] + ((aimed ? directionX : 0.0F) * closing);
-    const float followY =
-        targetVelocityY[lane] + ((aimed ? directionY : 0.0F) * closing);
-    const float followSpeed =
-        std::sqrt((followX * followX) + (followY * followY));
-    const float followScale =
-        followSpeed > runCap ? runCap / followSpeed : 1.0F;
-    const float receding =
-        std::max(0.0F, aimed ? (targetVelocityX[lane] * directionX) +
-                                   (targetVelocityY[lane] * directionY)
-                             : 0.0F);
-    const float headingSpeed = std::min(runCap, closing + receding);
-    const float desiredSpeed =
-        moded ? std::min(runCap, followSpeed) : headingSpeed;
-    const float straightX = (aimed ? directionX : 0.0F) * headingSpeed;
-    const float straightY = (aimed ? directionY : 0.0F) * headingSpeed;
-    const float desiredX = moded ? followX * followScale : straightX;
-    const float desiredY = moded ? followY * followScale : straightY;
-
-    const float changeX = desiredX - oldX;
-    const float changeY = desiredY - oldY;
-    // From a standstill: push off straight toward the target.
-    const float limit =
-        (desiredSpeed >= speed ? std::max(driveHigh, 0.0F) : -limits.low) * dt;
-    const float magnitude =
-        std::sqrt((changeX * changeX) + (changeY * changeY));
-    const float shortfall = limit / magnitude;
-    const float scale = magnitude > limit ? shortfall : 1.0F;
-    const float slowX = oldX + (changeX * scale);
-    const float slowY = oldY + (changeY * scale);
-    // On the move: accelerate or brake along the run, turn within the limit.
-    const float tangentX = oldX / speed;
-    const float tangentY = oldY / speed;
-    const float normalX = -tangentY;
-    const float normalY = tangentX;
-    float along = (changeX * tangentX) + (changeY * tangentY);
-    float across = (changeX * normalX) + (changeY * normalY);
-    // Wanting more speed than he has (a tired man who cannot add it), he
-    // turns onto the heading he wants at his own speed: the sideways part of
-    // speed he cannot add would swing him past it, step after step.
-    const float wantedAcross = (desiredX * normalX + desiredY * normalY) *
-                               speed / std::max(desiredSpeed, EPSILON);
-    across = desiredSpeed > speed ? wantedAcross : across;
-    along = std::clamp(along, limits.low * dt, driveHigh * dt);
-    const float speedShare = std::clamp(speed / maxSpeed[lane], 0.0F, 1.0F);
-    const float lateral =
-        (P::LATERAL_ACCELERATION_SLOW +
-         (P::LATERAL_ACCELERATION_FAST - P::LATERAL_ACCELERATION_SLOW) *
-             speedShare) *
-        grip[lane] * legs * dt;
-    // Gliding through a body turn: no new push, and no steering either.
-    across = gliding ? 0.0F : std::clamp(across, -lateral, lateral);
-    const float fastX = oldX + (tangentX * along + normalX * across);
-    const float fastY = oldY + (tangentY * along + normalY * across);
-    // The run's own rule takes over gradually with speed (none at a
-    // standstill, where the run has no direction).
-    const float pivot = std::min(speed / PIVOT_BLEND_SPEED, 1.0F);
-    const float runX = speed > 0.0F ? fastX : slowX;
-    const float runY = speed > 0.0F ? fastY : slowY;
-    // Evaluate both tests eagerly, as in the vectorized movement kernel.
-    const auto stopRequested = static_cast<unsigned>(desiredSpeed == 0.0F);
-    const auto canStop = static_cast<unsigned>(speed <= -limits.low * dt);
-    const bool stop = (stopRequested & canStop) != 0U;
-    float nextVelocityX = stop ? 0.0F : slowX + ((runX - slowX) * pivot);
-    float nextVelocityY = stop ? 0.0F : slowY + ((runY - slowY) * pivot);
-    const float squaredSpeed =
-        (nextVelocityX * nextVelocityX) + (nextVelocityY * nextVelocityY);
-    const float capScale = topSpeed / std::sqrt(squaredSpeed);
-    const bool capped = squaredSpeed > topSpeed * topSpeed;
-    nextVelocityX = capped ? nextVelocityX * capScale : nextVelocityX;
-    nextVelocityY = capped ? nextVelocityY * capScale : nextVelocityY;
-
-    const float nextX = positionX[lane] + (nextVelocityX * dt);
-    const float nextY = positionY[lane] + (nextVelocityY * dt);
-    const PitchPoint clamped = moveBody(
-        PitchPoint{positionX[lane], positionY[lane]}, PitchPoint{nextX, nextY});
-    const float clampedX = clamped.x;
-    const float clampedY = clamped.y;
-    nextVelocityX = clampedX != nextX ? 0.0F : nextVelocityX;
-    nextVelocityY = clampedY != nextY ? 0.0F : nextVelocityY;
-    positionX[lane] = clampedX;
-    positionY[lane] = clampedY;
-    velocityX[lane] = nextVelocityX;
-    velocityY[lane] = nextVelocityY;
-
-    // His body's facing (a true angle)
-    // turns at his turn rate toward the facing asked of him, else toward the
-    // run; fastAtan2() without branches.
-    const float y = nextVelocityY;
-    const float x = nextVelocityX;
-    const float absX = std::abs(x);
-    const float absY = std::abs(y);
-    const float ratio = std::min(absX, absY) / std::max(absX, absY);
-    const float ratioSquared = ratio * ratio;
-    float angle =
-        (((-0.0464964749F * ratioSquared + 0.15931422F) * ratioSquared -
-          0.327622764F) *
-         ratioSquared * ratio) +
-        ratio;
-    angle = absY > absX ? 1.57079637F - angle : angle;
-    angle = x < 0.0F ? 3.14159274F - angle : angle;
-    angle = y < 0.0F ? -angle : angle;
-    angle = std::max(absX, absY) < 1e-12F ? 0.0F : angle;
-    // Toward the facing asked of him, else his run.
-    const float difference =
-        wrappedOnce((bodyAsked ? bodyRequest[lane] : angle) - facing[lane]);
-    const float turn = turnRate[lane] * dt;
-    const float turned =
-        wrappedOnce(facing[lane] + std::clamp(difference, -turn, turn));
-    const bool running = squaredSpeed > P::MOVEMENT_FACING_THRESHOLD *
-                                            P::MOVEMENT_FACING_THRESHOLD;
-    nextHeading[lane] = angle;
-    turning[lane] = running ? 1 : 0;
-    nextFacing[lane] = running || bodyAsked ? turned : facing[lane];
+    LaneStepBinturong step;
+    laneEffortBinturong(lanes, step, lane, walking);
+    laneLimitsBinturong(lanes, step, lane);
+    laneDirectionBinturong(lanes, step, lane);
+    laneClosingBinturong(lanes, step, lane);
+    laneVelocityBinturong(lanes, step, lane, dt);
+    laneFacingBinturong(lanes, step, lane, dt);
   }
 
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& positionX = lanes.positionX;
+  auto& positionY = lanes.positionY;
+  auto& turning = lanes.turning;
+  auto& nextFacing = lanes.nextFacing;
+  auto& nextHeading = lanes.nextHeading;
+  auto& movers = lanes.movers;
   for (std::size_t lane = 0; lane < moving; ++lane)
   {
     MatchPlayer& player = *movers[lane];
@@ -4696,7 +5179,8 @@ MatchEngine::Kick MatchEngine::kickPassBinturong(
     const float steepest =
         K::THROW_MAX_ANGLE_DEGREES * std::numbers::pi_v<float> / 180.0F;
     const float arrivalMetres = loftedArrivalMetres(receiver != nullptr, false);
-    const auto upFor = [&](float pace)
+    const auto upFor =
+        [this, &passDistance, &startMetres, &arrivalMetres, &meant](float pace)
     {
       return loftVerticalSpeed(passDistance, pace, startMetres, arrivalMetres,
                                meant);
@@ -5118,9 +5602,9 @@ MatchEngine::ShotStrike MatchEngine::strikeShotBodyBinturong(
         std::min(MatchTuning::Aerial::HEADER_SHOT_SHARE * powerScale, 1.0F);
     const Vector2F toGoal = metricDirection(origin, aimPoint);
     std::tie(speed, up) = headerShotLaunch(
-        share, [&](float elevation)
+        share, [this, &shooter, &toGoal](float elevation)
         { return headerCeilingBinturong(shooter, toGoal, elevation); },
-        [&](float pace)
+        [this, &metres, &startHeight, &aimZ](float pace)
         { return loftVerticalSpeed(metres, pace, startHeight, aimZ); });
   }
   else
@@ -5151,9 +5635,10 @@ MatchEngine::ShotStrike MatchEngine::strikeShotBodyBinturong(
                               ? shotPowerShare(how)
                               : Sh::DEFAULT_POWER_SHARE * powerScale;
       std::tie(speed, up) = footShotLaunch(
-          budget * std::min(footShare, share), [&](float pace)
+          budget * std::min(footShare, share),
+          [this, &metres, &startHeight, &aimZ, &meant](float pace)
           { return loftVerticalSpeed(metres, pace, startHeight, aimZ, meant); },
-          [&](float launch)
+          [this, &metres, &startHeight, &aimZ, &meant](float launch)
           {
             return fullPowerLoftBinturong(metres, launch, startHeight, aimZ,
                                           meant);
@@ -5291,6 +5776,34 @@ std::optional<ShotBodyHit> smotherHit(const KeeperDivePose& pose,
 }
 }  // namespace
 
+void MatchEngine::smotherReachedBallBinturong(MatchPlayer& keeper,
+                                              const KeeperDive& dive,
+                                              const KeeperDivePose& pose,
+                                              double now)
+{
+  // A smother (step 8): a ball he comes down on (still, or too slow
+  // against him for the sweep to meet) is in his midriff or arms: he
+  // wraps it up as any ball his midriff takes.
+  if (dive.smother && now >= dive.from && state == MatchState::PLAYING &&
+      !getPossessionState().isShot &&
+      getPossessionAttachment() != keeper.player &&
+      ((getPossessionAttachment() == nullptr) || hasTouchClaim()))
+  {
+    const Vector2F atMetres = asVector(ball.position);
+    const Point3F at{.x = atMetres.x, .y = atMetres.y, .z = ball.z};
+    if (const std::optional<ShotBodyHit> hit =
+            smotherHit(pose, at, dive, keeper.velocity))
+    {
+      const auto slot = static_cast<std::size_t>(&keeper - players.data());
+      if (hasTouchClaim())
+      {
+        clearPossession();
+      }
+      ballMeetsBodyBinturong(keeper, slot, *hit);
+    }
+  }
+}
+
 void MatchEngine::diveGoalkeeperBinturong(MatchPlayer& keeper, float dt)
 {
   // Goalkeeper plan step 3: set for a shot he stands, hands only, until he
@@ -5313,27 +5826,7 @@ void MatchEngine::diveGoalkeeperBinturong(MatchPlayer& keeper, float dt)
                        .y = moved.y / std::max(dt, EPSILON)};
     keeper.movementTarget = keeper.position;
     keeper.isDiving = true;
-    // A smother (step 8): a ball he comes down on (still, or too slow
-    // against him for the sweep to meet) is in his midriff or arms: he
-    // wraps it up as any ball his midriff takes.
-    if (dive.smother && now >= dive.from && state == MatchState::PLAYING &&
-        !getPossessionState().isShot &&
-        getPossessionAttachment() != keeper.player &&
-        ((getPossessionAttachment() == nullptr) || hasTouchClaim()))
-    {
-      const Vector2F atMetres = asVector(ball.position);
-      const Point3F at{.x = atMetres.x, .y = atMetres.y, .z = ball.z};
-      if (const std::optional<ShotBodyHit> hit =
-              smotherHit(pose, at, dive, keeper.velocity))
-      {
-        const auto slot = static_cast<std::size_t>(&keeper - players.data());
-        if (hasTouchClaim())
-        {
-          clearPossession();
-        }
-        ballMeetsBodyBinturong(keeper, slot, *hit);
-      }
-    }
+    smotherReachedBallBinturong(keeper, dive, pose, now);
     if (now >=
         dive.from + static_cast<double>(dive.stretchSeconds + dive.fallSeconds +
                                         dive.downSeconds))
@@ -6296,71 +6789,49 @@ float legPaceShare(ShotBodyPart part)
 }
 }  // namespace
 
-std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
-    const MatchPlayer& player, std::size_t slot, Point3F from, Point3F to,
-    bool canPutLegOut)
+namespace
 {
-  // A keeper in a dive meets it as his dive has him (goalkeeper plan step
-  // 3).
-  if (keeperDiving(player))
-  {
-    return diveMeetsBallBinturong(player, from, to);
-  }
-  using S = MatchTuning::Stride;
-  const float ballRadius = MatchTuning::Units::BALL_RADIUS_METRES;
-  const float scale = player.heightMetres / S::REFERENCE_HEIGHT_METRES;
-  // From his centre on the ground (off it in a jump), part-way along his
-  // move over the step: the ball's path is read against him as he moves
-  // through this stretch (from where he is as it starts to where he is as
-  // it ends), so it meets him where he is when it gets there.
-  const PitchPoint was = slot < previousPlayerPositions.size()
-                             ? previousPlayerPositions[slot]
-                             : player.position;
-  const auto baseAt = [&](float stepShare)
-  {
-    const Vector2F centre =
-        asVector(PitchPoint{was.x + ((player.position.x - was.x) * stepShare),
-                            was.y + ((player.position.y - was.y) * stepShare)});
-    return Point3F{
-        .x = centre.x,
-        .y = centre.y,
-        .z = feetAtBinturong(player, ballStepSeconds * (1.0F - stepShare))};
-  };
-  const auto [fromShare, toShare] = stretchStepSharesBinturong();
-  const Point3F base = baseAt(toShare);
-  // Against him where he is at the stretch's end (his reach and his leg's
-  // aim reckon his own motion themselves); and against him as he moves, for
-  // where it meets him.
-  const Point3F start = minus(from, base);
-  const Point3F end = minus(to, base);
-  const Point3F moving = minus(from, baseAt(fromShare));
+// The first surface it meets, and its shape, for the normal there: his
+// torso (an upright cylinder), a rod from `a` to `b` (thigh, shin) or a
+// foot box (centre `a`, its length along `facing`, half sizes `half`
+// without the ball); `leg` for a leg's own motion.
+enum class BodyShape : std::uint8_t
+{
+  TORSO,
+  ROD,
+  BOX
+};
+struct BodyCandidate
+{
+  float share = 0.0F;
+  ShotBodyPart part = ShotBodyPart::TORSO;
+  BodyShape shape = BodyShape::TORSO;
+  Point3F a{};
+  Point3F b{};
+  Vector2F facing{};
+  Point3F half{};
+  std::size_t leg = 0;
+};
+}  // namespace
 
-  // The first surface it meets, and its shape, for the normal there: his
-  // torso (an upright cylinder), a rod from `a` to `b` (thigh, shin) or a
-  // foot box (centre `a`, its length along `facing`, half sizes `half`
-  // without the ball); `leg` for a leg's own motion.
-  enum class Shape : std::uint8_t
-  {
-    TORSO,
-    ROD,
-    BOX
-  };
-  struct Candidate
-  {
-    float share = 0.0F;
-    ShotBodyPart part = ShotBodyPart::TORSO;
-    Shape shape = Shape::TORSO;
-    Point3F a{};
-    Point3F b{};
-    Vector2F facing{};
-    Point3F half{};
-    std::size_t leg = 0;
-  };
+// What a shot's path can meet of one player on a stretch, and that path
+// against him.
+struct MatchEngine::BodySurfacesBinturong
+{
   // Every surface its path reaches on this stretch (torso, each leg's
   // thigh, shin and foot, and a keeper's arms and hands).
-  std::array<Candidate, 11> candidates{};
+  std::array<BodyCandidate, 11> candidates{};
   std::size_t candidateCount = 0;
-  const auto take = [&](std::optional<float> share, Candidate candidate)
+  /** `v` at unit length, or `fallback` for none. */
+  static Point3F unit(Point3F v, Point3F fallback)
+  {
+    const float size = std::hypot(v.x, v.y, v.z);
+    return size > 1e-5F
+               ? Point3F{.x = v.x / size, .y = v.y / size, .z = v.z / size}
+               : fallback;
+  }
+
+  void take(std::optional<float> share, BodyCandidate candidate)
   {
     if (!share.has_value() || candidateCount >= candidates.size())
     {
@@ -6368,75 +6839,125 @@ std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
     }
     candidate.share = *share;
     candidates[candidateCount++] = candidate;
-  };
-  // His torso: solid, 50 cm across, from his hip to the top of his head.
-  const float hip = bodyLines(player).chest;
-  const float torsoReach = MatchTuning::Body::RADIUS_METRES + ballRadius;
-  take(uprightEntry(moving, end, torsoReach, hip - ballRadius,
-                    player.heightMetres + ballRadius),
-       {});
+  }
 
-  // Below it, his legs where his stride has them: rolled once for this
-  // path, as he moves (in a jump, as he stands).
-  if (shotLegPoses.size() < players.size())
+  // His centre as the stretch ends, and the ball's path against him.
+  Point3F base{};
+  Point3F start{};
+  Point3F end{};
+  Point3F moving{};
+  float ballRadius = 0.0F;
+  float scale = 0.0F;
+  float hip = 0.0F;
+  float torsoReach = 0.0F;
+  /** Each arm's hand's velocity, on its way out. */
+  std::array<Point3F, 2> handVelocity{};
+
+  /** His legs as `legs` poses them. */
+  void takeLegs(const ShotLegs& legs)
   {
-    shotLegPoses.resize(players.size());
+    using S = MatchTuning::Stride;
+    const float footAhead =
+        (0.5F * S::FOOT_LENGTH - S::HEEL_BEHIND_ANKLE) * scale;
+    const Point3F footHalf{.x = 0.5F * S::FOOT_LENGTH * scale,
+                           .y = 0.5F * S::FOOT_WIDTH * scale,
+                           .z = 0.5F * S::FOOT_HEIGHT * scale};
+    for (std::size_t index = 0; index < legs.pose.legs.size(); ++index)
+    {
+      const LegPose::Leg& leg = legs.pose.legs[index];
+      take(rodEntry(moving, end, leg.hip, leg.knee,
+                    (S::THIGH_RADIUS * scale) + ballRadius),
+           {.share = 0.0F,
+            .part = ShotBodyPart::THIGH,
+            .shape = BodyShape::ROD,
+            .a = leg.hip,
+            .b = leg.knee,
+            .facing = {},
+            .half = {},
+            .leg = index});
+      take(rodEntry(moving, end, leg.knee, leg.ankle,
+                    (S::SHIN_RADIUS * scale) + ballRadius),
+           {.share = 0.0F,
+            .part = ShotBodyPart::SHIN,
+            .shape = BodyShape::ROD,
+            .a = leg.knee,
+            .b = leg.ankle,
+            .facing = {},
+            .half = {},
+            .leg = index});
+      const Point3F footCentre{
+          .x = leg.ankle.x + (leg.footFacing.x * footAhead),
+          .y = leg.ankle.y + (leg.footFacing.y * footAhead),
+          .z = leg.ankle.z - (0.5F * S::FOOT_HEIGHT * scale)};
+      take(roundedBoxEntry(moving, end, footCentre, leg.footFacing, footHalf,
+                           ballRadius),
+           {.share = 0.0F,
+            .part = ShotBodyPart::FOOT,
+            .shape = BodyShape::BOX,
+            .a = footCentre,
+            .b = {},
+            .facing = leg.footFacing,
+            .half = footHalf,
+            .leg = index});
+    }
   }
-  ShotLegs& legs = shotLegPoses[slot];
-  const Vector2F facing = normalized(
-      {.x = std::cos(player.facingAngle), .y = std::sin(player.facingAngle)});
-  if (legs.pathFor != getPossessionState().pathSince)
+};
+
+void MatchEngine::rollShotLegsBinturong(const MatchPlayer& player,
+                                        ShotLegs& legs, Vector2F facing,
+                                        Point3F start, Point3F end)
+{
+  std::array<float, 6> rolls{};
+  for (float& roll : rolls)
   {
-    std::array<float, 6> rolls{};
-    for (float& roll : rolls)
+    roll = randomFloat(0.0F, 1.0F);
+  }
+  // A keeper's hands go on from where they were on the path just before
+  // (a deflection); otherwise ready in front of him.
+  const bool handsRecent = legs.hands.active && ballNow() - legs.rolledAt < 1.0;
+  const std::array<Point3F, 2> handsWere = legs.hands.at;
+  legs = ShotLegs{};
+  if (getPossessionState().isShot && player.isGoalkeeper &&
+      inPenaltyArea(player.position, player.isHomeTeam))
+  {
+    using H = MatchTuning::KeeperHands;
+    const Vector2F left{.x = -facing.y, .y = facing.x};
+    ShotHands& hands = legs.hands;
+    hands.active = true;
+    for (std::size_t index = 0; index < 2; ++index)
     {
-      roll = randomFloat(0.0F, 1.0F);
-    }
-    // A keeper's hands go on from where they were on the path just before
-    // (a deflection); otherwise ready in front of him.
-    const bool handsRecent =
-        legs.hands.active && ballNow() - legs.rolledAt < 1.0;
-    const std::array<Point3F, 2> handsWere = legs.hands.at;
-    legs = ShotLegs{};
-    if (getPossessionState().isShot && player.isGoalkeeper &&
-        inPenaltyArea(player.position, player.isHomeTeam))
-    {
-      using H = MatchTuning::KeeperHands;
-      const Vector2F left{.x = -facing.y, .y = facing.x};
-      ShotHands& hands = legs.hands;
-      hands.active = true;
-      for (std::size_t index = 0; index < 2; ++index)
-      {
-        const float side = index == 0 ? 1.0F : -1.0F;
-        hands.start[index] =
-            handsRecent
-                ? handsWere[index]
-                : Point3F{.x = (facing.x * H::READY_AHEAD_METRES) +
-                               (left.x * side * H::READY_SIDE_METRES),
-                          .y = (facing.y * H::READY_AHEAD_METRES) +
-                               (left.y * side * H::READY_SIDE_METRES),
-                          .z = H::READY_HEIGHT_SHARE * player.heightMetres};
-        hands.at[index] = hands.start[index];
-      }
-    }
-    legs.stride = legPoseOf(player.heightMetres,
-                            player.airborne() ? Vector2F{} : player.velocity,
-                            facing, rolls);
-    legs.pathFor = getPossessionState().pathSince;
-    // For the lab: does a shot's line pass within his full reach?
-    if (const auto line =
-            passingLineOf(start, end, substepStretchSeconds, player.velocity);
-        getPossessionState().isShot && line && line->toNearest > 0.0F &&
-        line->gap <= MatchTuning::ShotBlock::REACH_METRES)
-    {
-      legs.chance = true;
-      ++stats.shotLegChances;
+      const float side = index == 0 ? 1.0F : -1.0F;
+      hands.start[index] =
+          handsRecent
+              ? handsWere[index]
+              : Point3F{.x = (facing.x * H::READY_AHEAD_METRES) +
+                             (left.x * side * H::READY_SIDE_METRES),
+                        .y = (facing.y * H::READY_AHEAD_METRES) +
+                             (left.y * side * H::READY_SIDE_METRES),
+                        .z = H::READY_HEIGHT_SHARE * player.heightMetres};
+      hands.at[index] = hands.start[index];
     }
   }
-  // Once he has reacted, a leg across its line if he can reach it (shot
-  // block plan §3d), out as far as it has got by now; before, his stride.
-  const double now =
-      ballNow() + (0.5 * static_cast<double>(substepStretchSeconds));
+  legs.stride = legPoseOf(player.heightMetres,
+                          player.airborne() ? Vector2F{} : player.velocity,
+                          facing, rolls);
+  legs.pathFor = getPossessionState().pathSince;
+  // For the lab: does a shot's line pass within his full reach?
+  if (const auto line =
+          passingLineOf(start, end, substepStretchSeconds, player.velocity);
+      getPossessionState().isShot && line && line->toNearest > 0.0F &&
+      line->gap <= MatchTuning::ShotBlock::REACH_METRES)
+  {
+    legs.chance = true;
+    ++stats.shotLegChances;
+  }
+}
+
+void MatchEngine::reactShotLegsBinturong(const MatchPlayer& player,
+                                         ShotLegs& legs, Vector2F facing,
+                                         Point3F start, Point3F end, double now,
+                                         bool canPutLegOut)
+{
   // (A team-mate's pass: no leg; getting out of its way is his brain's,
   // later. Pass block plan.)
   if (const float reaction = MatchTuning::ShotBlock::REACTION_SECONDS_POOR +
@@ -6479,249 +7000,312 @@ std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
   {
     legs.pose = legs.stride;
   }
-  legs.rolledAt = ballNow();
-  const float footAhead =
-      (0.5F * S::FOOT_LENGTH - S::HEEL_BEHIND_ANKLE) * scale;
-  const Point3F footHalf{.x = 0.5F * S::FOOT_LENGTH * scale,
-                         .y = 0.5F * S::FOOT_WIDTH * scale,
-                         .z = 0.5F * S::FOOT_HEIGHT * scale};
-  for (std::size_t index = 0; index < legs.pose.legs.size(); ++index)
+}
+
+void MatchEngine::takeKeeperHandsBinturong(const MatchPlayer& player,
+                                           BodySurfacesBinturong& surfaces,
+                                           ShotHands& hands, Vector2F facing,
+                                           double now)
+{
+  const auto& base = surfaces.base;
+  const auto& start = surfaces.start;
+  const auto& end = surfaces.end;
+  const auto& moving = surfaces.moving;
+  const auto& ballRadius = surfaces.ballRadius;
+  using H = MatchTuning::KeeperHands;
+  const float reflexes =
+      std::clamp((player.derivedStat(DerivedStat::REFLEXES) - STAT_1_RATING) /
+                     (STAT_99_RATING - STAT_1_RATING),
+                 0.0F, 1.0F);
+  if (const float handReaction =
+          H::REACTION_SECONDS_POOR +
+          ((H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes);
+      !hands.reacted &&
+      now >= getPossessionState().pathSince + static_cast<double>(handReaction))
   {
-    const LegPose::Leg& leg = legs.pose.legs[index];
-    take(rodEntry(moving, end, leg.hip, leg.knee,
-                  (S::THIGH_RADIUS * scale) + ballRadius),
-         {.share = 0.0F,
-          .part = ShotBodyPart::THIGH,
-          .shape = Shape::ROD,
-          .a = leg.hip,
-          .b = leg.knee,
-          .facing = {},
-          .half = {},
-          .leg = index});
-    take(rodEntry(moving, end, leg.knee, leg.ankle,
-                  (S::SHIN_RADIUS * scale) + ballRadius),
-         {.share = 0.0F,
-          .part = ShotBodyPart::SHIN,
-          .shape = Shape::ROD,
-          .a = leg.knee,
-          .b = leg.ankle,
-          .facing = {},
-          .half = {},
-          .leg = index});
-    const Point3F footCentre{
-        .x = leg.ankle.x + (leg.footFacing.x * footAhead),
-        .y = leg.ankle.y + (leg.footFacing.y * footAhead),
-        .z = leg.ankle.z - (0.5F * S::FOOT_HEIGHT * scale)};
-    take(roundedBoxEntry(moving, end, footCentre, leg.footFacing, footHalf,
-                         ballRadius),
-         {.share = 0.0F,
-          .part = ShotBodyPart::FOOT,
-          .shape = Shape::BOX,
-          .a = footCentre,
-          .b = {},
-          .facing = leg.footFacing,
-          .half = footHalf,
-          .leg = index});
+    hands.reacted = true;
+    hands.from =
+        getPossessionState().pathSince + static_cast<double>(handReaction);
+    planKeeperHandsBinturong(player, hands, start, end,
+                             {.x = base.x, .y = base.y});
   }
+  const Vector2F left{.x = -facing.y, .y = facing.x};
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    Point3F wanted = hands.start[index];
+    if (hands.going)
+    {
+      hands.share[index] =
+          hands.seconds[index] > EPSILON
+              ? std::clamp(
+                    static_cast<float>(now - hands.from) / hands.seconds[index],
+                    0.0F, 1.0F)
+              : 1.0F;
+      const Point3F target{.x = hands.target[index].x - base.x,
+                           .y = hands.target[index].y - base.y,
+                           .z = hands.target[index].z};
+      wanted = along3(hands.start[index], target, hands.share[index]);
+      setHandVelocity(surfaces.handVelocity[index], hands.share[index],
+                      hands.seconds[index], hands.start[index], target);
+    }
+    hands.at[index] = keeperHandReachBinturong(player, index, wanted);
+    const float side = index == 0 ? 1.0F : -1.0F;
+    const float off = H::SHOULDER_OFF_CENTRE_SHARE * player.heightMetres;
+    const Point3F shoulder{.x = left.x * side * off,
+                           .y = left.y * side * off,
+                           .z = MatchTuning::Goalkeeper::SHOULDER_HEIGHT_SHARE *
+                                player.heightMetres};
+    surfaces.take(rodEntry(moving, end, shoulder, hands.at[index],
+                           H::ARM_RADIUS_METRES + ballRadius),
+                  {.share = 0.0F,
+                   .part = ShotBodyPart::ARM,
+                   .shape = BodyShape::ROD,
+                   .a = shoulder,
+                   .b = hands.at[index],
+                   .facing = {},
+                   .half = {},
+                   .leg = index});
+    surfaces.take(rodEntry(moving, end, hands.at[index], hands.at[index],
+                           H::HAND_RADIUS_METRES + ballRadius),
+                  {.share = 0.0F,
+                   .part = ShotBodyPart::HAND,
+                   .shape = BodyShape::ROD,
+                   .a = hands.at[index],
+                   .b = hands.at[index],
+                   .facing = {},
+                   .half = {},
+                   .leg = index});
+  }
+}
+
+void MatchEngine::shotSurfaceNormalBinturong(
+    const MatchPlayer& player, const BodySurfacesBinturong& surfaces,
+    std::size_t index, Point3F at, Point3F back, ShotBodyHit& hit)
+{
+  const auto& first = surfaces.candidates[index];
+  const auto& ballRadius = surfaces.ballRadius;
+  const auto& hip = surfaces.hip;
+  const auto& torsoReach = surfaces.torsoReach;
+  switch (first.shape)
+  {
+    case BodyShape::TORSO:
+    {
+      // Its side, or under the hip, or the top of his head: whichever it
+      // is nearest (already inside him: the way out it is least deep).
+      const float side = torsoReach - std::hypot(at.x, at.y);
+      const float under = at.z - (hip - ballRadius);
+      if (const float over = player.heightMetres + ballRadius - at.z;
+          side <= std::min(under, over))
+      {
+        hit.normal = BodySurfacesBinturong::unit(
+            {.x = at.x, .y = at.y, .z = 0.0F}, back);
+      }
+      else
+      {
+        hit.normal = under < over ? Point3F{.x = 0.0F, .y = 0.0F, .z = -1.0F}
+                                  : Point3F{.x = 0.0F, .y = 0.0F, .z = 1.0F};
+      }
+      // Above the top of his shoulders, his head: it comes off it as off
+      // a header.
+      if (at.z > bodyLines(player).head)
+      {
+        hit.part = ShotBodyPart::HEAD;
+      }
+      break;
+    }
+    case BodyShape::ROD:
+    {
+      const Point3F axis = minus(first.b, first.a);
+      const float axisSquared = dot3(axis, axis);
+      const float t =
+          axisSquared > EPSILON
+              ? std::clamp(dot3(minus(at, first.a), axis) / axisSquared, 0.0F,
+                           1.0F)
+              : 0.0F;
+      hit.normal = BodySurfacesBinturong::unit(
+          minus(at, along3(first.a, first.b, t)), back);
+      break;
+    }
+    case BodyShape::BOX:
+    {
+      const Vector2F f = first.facing;
+      const Point3F offset = minus(at, first.a);
+      const Point3F local{.x = (offset.x * f.x) + (offset.y * f.y),
+                          .y = (-offset.x * f.y) + (offset.y * f.x),
+                          .z = offset.z};
+      const Point3F out{
+          .x = local.x - std::clamp(local.x, -first.half.x, first.half.x),
+          .y = local.y - std::clamp(local.y, -first.half.y, first.half.y),
+          .z = local.z - std::clamp(local.z, -first.half.z, first.half.z)};
+      const Point3F localNormal =
+          BodySurfacesBinturong::unit(out, {.x = 0.0F, .y = 0.0F, .z = 1.0F});
+      hit.normal = BodySurfacesBinturong::unit(
+          {.x = (localNormal.x * f.x) - (localNormal.y * f.y),
+           .y = (localNormal.x * f.y) + (localNormal.y * f.x),
+           .z = localNormal.z},
+          back);
+      break;
+    }
+  }
+}
+
+void MatchEngine::shotSurfaceMotionBinturong(
+    const MatchPlayer& player, const BodySurfacesBinturong& surfaces,
+    const ShotLegs& legs, std::size_t index, Point3F at, ShotBodyHit& hit)
+{
+  using S = MatchTuning::Stride;
+  const auto& first = surfaces.candidates[index];
+  const auto& base = surfaces.base;
+  const auto& ballRadius = surfaces.ballRadius;
+  const auto& scale = surfaces.scale;
+  const ShotHands& hands = legs.hands;
+  // The surface's motion: his own, and a leg put out still going out (its
+  // foot at the ankle's pace, the shin most of it, the thigh a little).
+  hit.surfaceVelocity = {
+      .x = player.velocity.x, .y = player.velocity.y, .z = 0.0F};
+  if (legs.blocking && isLegPart(first.part) && first.leg == legs.leg &&
+      legs.outShare < 1.0F && legs.legSeconds > EPSILON)
+  {
+    const Point3F under{.x = legs.pose.legs[legs.leg].hip.x,
+                        .y = legs.pose.legs[legs.leg].hip.y,
+                        .z = S::FOOT_HEIGHT * scale};
+    const float share = legPaceShare(first.part);
+    const float rate = share / legs.legSeconds;
+    hit.surfaceVelocity.x += (legs.aim.x - under.x) * rate;
+    hit.surfaceVelocity.y += (legs.aim.y - under.y) * rate;
+    hit.surfaceVelocity.z += (legs.aim.z - under.z) * rate;
+  }
+  // A keeper's hand still on its way out (his arm half its pace).
+  if (first.part == ShotBodyPart::HAND || first.part == ShotBodyPart::ARM)
+  {
+    const float share = first.part == ShotBodyPart::HAND ? 1.0F : 0.5F;
+    hit.surfaceVelocity.x += surfaces.handVelocity[first.leg].x * share;
+    hit.surfaceVelocity.y += surfaces.handVelocity[first.leg].y * share;
+    hit.surfaceVelocity.z += surfaces.handVelocity[first.leg].z * share;
+  }
+  // A hand (goalkeeper plan step 4): his other hand on it too, and his
+  // stretch from his chest where he stands.
+  if (first.part == ShotBodyPart::HAND)
+  {
+    using H = MatchTuning::KeeperHands;
+    const Point3F other = hands.at[1 - first.leg];
+    hit.bothHands =
+        std::hypot(at.x - other.x, at.y - other.y, at.z - other.z) <=
+        H::HAND_RADIUS_METRES + ballRadius + H::BOTH_HANDS_SLACK_METRES;
+    const Point3F hand = hands.at[first.leg];
+    hit.stretch = keeperStretchBinturong(
+        player, {.x = base.x, .y = base.y},
+        {.x = base.x + hand.x, .y = base.y + hand.y, .z = hand.z});
+  }
+}
+
+std::optional<ShotBodyHit> MatchEngine::shotMeetsBodyBinturong(
+    const MatchPlayer& player, std::size_t slot, Point3F from, Point3F to,
+    bool canPutLegOut)
+{
+  // A keeper in a dive meets it as his dive has him (goalkeeper plan step
+  // 3).
+  if (keeperDiving(player))
+  {
+    return diveMeetsBallBinturong(player, from, to);
+  }
+  using S = MatchTuning::Stride;
+  const float ballRadius = MatchTuning::Units::BALL_RADIUS_METRES;
+  const float scale = player.heightMetres / S::REFERENCE_HEIGHT_METRES;
+  // From his centre on the ground (off it in a jump), part-way along his
+  // move over the step: the ball's path is read against him as he moves
+  // through this stretch (from where he is as it starts to where he is as
+  // it ends), so it meets him where he is when it gets there.
+  const PitchPoint was = slot < previousPlayerPositions.size()
+                             ? previousPlayerPositions[slot]
+                             : player.position;
+  const auto baseAt = [&](float stepShare)
+  {
+    const Vector2F centre =
+        asVector(PitchPoint{was.x + ((player.position.x - was.x) * stepShare),
+                            was.y + ((player.position.y - was.y) * stepShare)});
+    return Point3F{
+        .x = centre.x,
+        .y = centre.y,
+        .z = feetAtBinturong(player, ballStepSeconds * (1.0F - stepShare))};
+  };
+  const auto [fromShare, toShare] = stretchStepSharesBinturong();
+  const Point3F base = baseAt(toShare);
+  // Against him where he is at the stretch's end (his reach and his leg's
+  // aim reckon his own motion themselves); and against him as he moves, for
+  // where it meets him.
+  const Point3F start = minus(from, base);
+  const Point3F end = minus(to, base);
+  const Point3F moving = minus(from, baseAt(fromShare));
+
+  // His torso: solid, 50 cm across, from his hip to the top of his head.
+  const float hip = bodyLines(player).chest;
+  const float torsoReach = MatchTuning::Body::RADIUS_METRES + ballRadius;
+  BodySurfacesBinturong surfaces{.base = base,
+                                 .start = start,
+                                 .end = end,
+                                 .moving = moving,
+                                 .ballRadius = ballRadius,
+                                 .scale = scale,
+                                 .hip = hip,
+                                 .torsoReach = torsoReach};
+  surfaces.take(uprightEntry(moving, end, torsoReach, hip - ballRadius,
+                             player.heightMetres + ballRadius),
+                {});
+
+  // Below it, his legs where his stride has them: rolled once for this
+  // path, as he moves (in a jump, as he stands).
+  if (shotLegPoses.size() < players.size())
+  {
+    shotLegPoses.resize(players.size());
+  }
+  ShotLegs& legs = shotLegPoses[slot];
+  const Vector2F facing = normalized(
+      {.x = std::cos(player.facingAngle), .y = std::sin(player.facingAngle)});
+  if (legs.pathFor != getPossessionState().pathSince)
+  {
+    rollShotLegsBinturong(player, legs, facing, start, end);
+  }
+  // Once he has reacted, a leg across its line if he can reach it (shot
+  // block plan §3d), out as far as it has got by now; before, his stride.
+  const double now =
+      ballNow() + (0.5 * static_cast<double>(substepStretchSeconds));
+  reactShotLegsBinturong(player, legs, facing, start, end, now, canPutLegOut);
+  legs.rolledAt = ballNow();
+  surfaces.takeLegs(legs);
   // A keeper's hands (goalkeeper plan step 2): ready until he has reacted
   // (Reflexes), then out towards its line at his hand speed; each on an
   // arm from its shoulder.
   ShotHands& hands = legs.hands;
-  std::array<Point3F, 2> handVelocity{};
   if (hands.active)
   {
-    using H = MatchTuning::KeeperHands;
-    const float reflexes =
-        std::clamp((player.derivedStat(DerivedStat::REFLEXES) - STAT_1_RATING) /
-                       (STAT_99_RATING - STAT_1_RATING),
-                   0.0F, 1.0F);
-    if (const float handReaction =
-            H::REACTION_SECONDS_POOR +
-            ((H::REACTION_SECONDS_BEST - H::REACTION_SECONDS_POOR) * reflexes);
-        !hands.reacted && now >= getPossessionState().pathSince +
-                                     static_cast<double>(handReaction))
-    {
-      hands.reacted = true;
-      hands.from =
-          getPossessionState().pathSince + static_cast<double>(handReaction);
-      planKeeperHandsBinturong(player, hands, start, end,
-                               {.x = base.x, .y = base.y});
-    }
-    const Vector2F left{.x = -facing.y, .y = facing.x};
-    for (std::size_t index = 0; index < 2; ++index)
-    {
-      Point3F wanted = hands.start[index];
-      if (hands.going)
-      {
-        hands.share[index] =
-            hands.seconds[index] > EPSILON
-                ? std::clamp(static_cast<float>(now - hands.from) /
-                                 hands.seconds[index],
-                             0.0F, 1.0F)
-                : 1.0F;
-        const Point3F target{.x = hands.target[index].x - base.x,
-                             .y = hands.target[index].y - base.y,
-                             .z = hands.target[index].z};
-        wanted = along3(hands.start[index], target, hands.share[index]);
-        setHandVelocity(handVelocity[index], hands.share[index],
-                        hands.seconds[index], hands.start[index], target);
-      }
-      hands.at[index] = keeperHandReachBinturong(player, index, wanted);
-      const float side = index == 0 ? 1.0F : -1.0F;
-      const float off = H::SHOULDER_OFF_CENTRE_SHARE * player.heightMetres;
-      const Point3F shoulder{
-          .x = left.x * side * off,
-          .y = left.y * side * off,
-          .z = MatchTuning::Goalkeeper::SHOULDER_HEIGHT_SHARE *
-               player.heightMetres};
-      take(rodEntry(moving, end, shoulder, hands.at[index],
-                    H::ARM_RADIUS_METRES + ballRadius),
-           {.share = 0.0F,
-            .part = ShotBodyPart::ARM,
-            .shape = Shape::ROD,
-            .a = shoulder,
-            .b = hands.at[index],
-            .facing = {},
-            .half = {},
-            .leg = index});
-      take(rodEntry(moving, end, hands.at[index], hands.at[index],
-                    H::HAND_RADIUS_METRES + ballRadius),
-           {.share = 0.0F,
-            .part = ShotBodyPart::HAND,
-            .shape = Shape::ROD,
-            .a = hands.at[index],
-            .b = hands.at[index],
-            .facing = {},
-            .half = {},
-            .leg = index});
-    }
+    takeKeeperHandsBinturong(player, surfaces, hands, facing, now);
   }
   // The first surface along its path that it is coming into, against that
   // surface's own motion (a ball on its way out of one meets nothing
   // there).
-  insertionSort(candidates, candidateCount,
-                [](const Candidate& a, const Candidate& b)
+  insertionSort(surfaces.candidates, surfaces.candidateCount,
+                [](const BodyCandidate& a, const BodyCandidate& b)
                 { return a.share < b.share; });
-  const auto unit = [](Point3F v, Point3F fallback)
-  {
-    const float size = std::hypot(v.x, v.y, v.z);
-    return size > 1e-5F
-               ? Point3F{.x = v.x / size, .y = v.y / size, .z = v.z / size}
-               : fallback;
-  };
-  const Point3F back =
-      unit(minus(start, end), {.x = 0.0F, .y = 0.0F, .z = 1.0F});
+  const Point3F back = BodySurfacesBinturong::unit(
+      minus(start, end), {.x = 0.0F, .y = 0.0F, .z = 1.0F});
   const Point3F ballVelocity =
       substepStretchSeconds > EPSILON
           ? Point3F{.x = (end.x - start.x) / substepStretchSeconds,
                     .y = (end.y - start.y) / substepStretchSeconds,
                     .z = (end.z - start.z) / substepStretchSeconds}
           : Point3F{};
-  for (std::size_t index = 0; index < candidateCount; ++index)
+  for (std::size_t index = 0; index < surfaces.candidateCount; ++index)
   {
-    const Candidate& first = candidates[index];
+    const auto& first = surfaces.candidates[index];
     // The normal where it meets it: from the nearest point of that surface
     // to the ball's centre (a box's edges and corners rounded by the ball).
     const Point3F at = along3(moving, end, first.share);
     ShotBodyHit hit;
     hit.share = first.share;
     hit.part = first.part;
-    switch (first.shape)
-    {
-      case Shape::TORSO:
-      {
-        // Its side, or under the hip, or the top of his head: whichever it
-        // is nearest (already inside him: the way out it is least deep).
-        const float side = torsoReach - std::hypot(at.x, at.y);
-        const float under = at.z - (hip - ballRadius);
-        if (const float over = player.heightMetres + ballRadius - at.z;
-            side <= std::min(under, over))
-        {
-          hit.normal = unit({.x = at.x, .y = at.y, .z = 0.0F}, back);
-        }
-        else
-        {
-          hit.normal = under < over ? Point3F{.x = 0.0F, .y = 0.0F, .z = -1.0F}
-                                    : Point3F{.x = 0.0F, .y = 0.0F, .z = 1.0F};
-        }
-        // Above the top of his shoulders, his head: it comes off it as off
-        // a header.
-        if (at.z > bodyLines(player).head)
-        {
-          hit.part = ShotBodyPart::HEAD;
-        }
-        break;
-      }
-      case Shape::ROD:
-      {
-        const Point3F axis = minus(first.b, first.a);
-        const float axisSquared = dot3(axis, axis);
-        const float t =
-            axisSquared > EPSILON
-                ? std::clamp(dot3(minus(at, first.a), axis) / axisSquared, 0.0F,
-                             1.0F)
-                : 0.0F;
-        hit.normal = unit(minus(at, along3(first.a, first.b, t)), back);
-        break;
-      }
-      case Shape::BOX:
-      {
-        const Vector2F f = first.facing;
-        const Point3F offset = minus(at, first.a);
-        const Point3F local{.x = (offset.x * f.x) + (offset.y * f.y),
-                            .y = (-offset.x * f.y) + (offset.y * f.x),
-                            .z = offset.z};
-        const Point3F out{
-            .x = local.x - std::clamp(local.x, -first.half.x, first.half.x),
-            .y = local.y - std::clamp(local.y, -first.half.y, first.half.y),
-            .z = local.z - std::clamp(local.z, -first.half.z, first.half.z)};
-        const Point3F localNormal =
-            unit(out, {.x = 0.0F, .y = 0.0F, .z = 1.0F});
-        hit.normal = unit({.x = (localNormal.x * f.x) - (localNormal.y * f.y),
-                           .y = (localNormal.x * f.y) + (localNormal.y * f.x),
-                           .z = localNormal.z},
-                          back);
-        break;
-      }
-    }
-    // The surface's motion: his own, and a leg put out still going out (its
-    // foot at the ankle's pace, the shin most of it, the thigh a little).
-    hit.surfaceVelocity = {
-        .x = player.velocity.x, .y = player.velocity.y, .z = 0.0F};
-    if (legs.blocking && isLegPart(first.part) && first.leg == legs.leg &&
-        legs.outShare < 1.0F && legs.legSeconds > EPSILON)
-    {
-      const Point3F under{.x = legs.pose.legs[legs.leg].hip.x,
-                          .y = legs.pose.legs[legs.leg].hip.y,
-                          .z = S::FOOT_HEIGHT * scale};
-      const float share = legPaceShare(first.part);
-      const float rate = share / legs.legSeconds;
-      hit.surfaceVelocity.x += (legs.aim.x - under.x) * rate;
-      hit.surfaceVelocity.y += (legs.aim.y - under.y) * rate;
-      hit.surfaceVelocity.z += (legs.aim.z - under.z) * rate;
-    }
-    // A keeper's hand still on its way out (his arm half its pace).
-    if (first.part == ShotBodyPart::HAND || first.part == ShotBodyPart::ARM)
-    {
-      const float share = first.part == ShotBodyPart::HAND ? 1.0F : 0.5F;
-      hit.surfaceVelocity.x += handVelocity[first.leg].x * share;
-      hit.surfaceVelocity.y += handVelocity[first.leg].y * share;
-      hit.surfaceVelocity.z += handVelocity[first.leg].z * share;
-    }
-    // A hand (goalkeeper plan step 4): his other hand on it too, and his
-    // stretch from his chest where he stands.
-    if (first.part == ShotBodyPart::HAND)
-    {
-      using H = MatchTuning::KeeperHands;
-      const Point3F other = hands.at[1 - first.leg];
-      hit.bothHands =
-          std::hypot(at.x - other.x, at.y - other.y, at.z - other.z) <=
-          H::HAND_RADIUS_METRES + ballRadius + H::BOTH_HANDS_SLACK_METRES;
-      const Point3F hand = hands.at[first.leg];
-      hit.stretch = keeperStretchBinturong(
-          player, {.x = base.x, .y = base.y},
-          {.x = base.x + hand.x, .y = base.y + hand.y, .z = hand.z});
-    }
+    shotSurfaceNormalBinturong(player, surfaces, index, at, back, hit);
+    shotSurfaceMotionBinturong(player, surfaces, legs, index, at, hit);
     const float into =
         dot3(minus(ballVelocity, hit.surfaceVelocity), hit.normal);
     if (into >= 0.0F)
@@ -7125,7 +7709,8 @@ void MatchEngine::bounceShotOffBodyBinturong(const MatchPlayer& player,
                                 (STAT_99_RATING - STAT_1_RATING),
                             0.0F, 1.0F))
           : K::SPRING_BACK[part];
-  const auto bounce = [&](Point3F normal) -> BounceOutcome
+  const auto bounce = [&velocity, &hit, &radius, &inertia, &part, &spin,
+                       &springBack](Point3F normal) -> BounceOutcome
   {
     const Point3F relative = minus(velocity, hit.surfaceVelocity);
     const float into = dot3(relative, normal);
@@ -7163,7 +7748,7 @@ void MatchEngine::bounceShotOffBodyBinturong(const MatchPlayer& player,
     const Vector2F goal =
         asVector(pitch.at(player.isHomeTeam ? 0.0F : 1.0F, 0.5F));
     const Vector2F away = normalized({.x = at.x - goal.x, .y = at.y - goal.y});
-    const auto awayness = [&](const BounceOutcome& candidate)
+    const auto awayness = [&away](const BounceOutcome& candidate)
     {
       const float size = std::hypot(candidate.velocity.x, candidate.velocity.y);
       return size > EPSILON ? (candidate.velocity.x * away.x +
@@ -7199,7 +7784,7 @@ void MatchEngine::bounceShotOffBodyBinturong(const MatchPlayer& player,
     const Point3F away = fromGoalSize > EPSILON
                              ? times3(fromGoal, 1.0F / fromGoalSize)
                              : Point3F{.x = upfield, .y = 0.0F, .z = 0.0F};
-    const auto awayness = [&](const BounceOutcome& candidate)
+    const auto awayness = [&away](const BounceOutcome& candidate)
     {
       const float size =
           std::sqrt(dot3(candidate.velocity, candidate.velocity));
@@ -7898,6 +8483,42 @@ bool diveBeatsAttacker(
 }
 }  // namespace
 
+bool MatchEngine::opponentKeepsBallBinturong(const MatchPlayer& keeper)
+{
+  if (getPossessionAttachment() == nullptr)
+  {
+    return false;
+  }
+  const MatchPlayer* owner = findMatchPlayer(getPossessionAttachment());
+  return !hasTouchClaim() || (owner == nullptr) ||
+         owner->isHomeTeam == keeper.isHomeTeam || ballInReach(*owner);
+}
+
+bool MatchEngine::attackerThereBinturong(const MatchPlayer& keeper, Vector2F at,
+                                         float seconds)
+{
+  // Whether an attacker gets his feet to the ball at `at` within `seconds`,
+  // at any pace: his sprint profile.
+  const auto secondsFor = [&](const MatchPlayer& other)
+  {
+    const Vector2F them = asVector(other.position);
+    const float metres =
+        std::max(length(Vector2F{.x = at.x - them.x, .y = at.y - them.y}) -
+                     feetReach(other),
+                 0.0F);
+    return sprintSeconds(metres, paceTowards(other.velocity, them, at),
+                         playerAcceleration(other, 1.0F),
+                         std::max(currentTopSpeed(other), 1.0F));
+  };
+  return std::ranges::any_of(players,
+                             [&](const MatchPlayer& other)
+                             {
+                               return active(other) && !other.fallen &&
+                                      other.isHomeTeam != keeper.isHomeTeam &&
+                                      secondsFor(other) <= seconds;
+                             });
+}
+
 bool MatchEngine::considerSmotherBinturong(MatchPlayer& keeper)
 {
   // Goalkeeper plan step 8, the brain's stand-in until One on Ones and
@@ -7922,13 +8543,7 @@ bool MatchEngine::considerSmotherBinturong(MatchPlayer& keeper)
   {
     return false;
   }
-  const auto ownerKeepsIt = [&]
-  {
-    const MatchPlayer* owner = findMatchPlayer(getPossessionAttachment());
-    return !hasTouchClaim() || (owner == nullptr) ||
-           owner->isHomeTeam == keeper.isHomeTeam || ballInReach(*owner);
-  };
-  if (getPossessionAttachment() != nullptr && ownerKeepsIt())
+  if (opponentKeepsBallBinturong(keeper))
   {
     return false;
   }
@@ -7955,29 +8570,6 @@ bool MatchEngine::considerSmotherBinturong(MatchPlayer& keeper)
       length(keeper.velocity) <= MatchTuning::Stride::WALK_TOP_SPEED
           ? std::max(S::GATHER_SECONDS - keeper.slowSeconds, 0.0F)
           : S::GATHER_SECONDS;
-  // Whether an attacker gets his feet to the ball at `at` within `seconds`,
-  // at any pace: his sprint profile.
-  const auto attackerThere = [&](Vector2F at, float seconds)
-  {
-    const auto secondsFor = [&](const MatchPlayer& other)
-    {
-      const Vector2F them = asVector(other.position);
-      const float metres =
-          std::max(length(Vector2F{.x = at.x - them.x, .y = at.y - them.y}) -
-                       feetReach(other),
-                   0.0F);
-      return sprintSeconds(metres, paceTowards(other.velocity, them, at),
-                           playerAcceleration(other, 1.0F),
-                           std::max(currentTopSpeed(other), 1.0F));
-    };
-    return std::ranges::any_of(players,
-                               [&](const MatchPlayer& other)
-                               {
-                                 return active(other) && !other.fallen &&
-                                        other.isHomeTeam != keeper.isHomeTeam &&
-                                        secondsFor(other) <= seconds;
-                               });
-  };
 
   // Its roll ahead (its own physics, run and put back).
   const BallMotion saved = ballMotion();
@@ -7998,7 +8590,8 @@ bool MatchEngine::considerSmotherBinturong(MatchPlayer& keeper)
     {
       break;
     }
-    if (!attackerFirst.has_value() && attackerThere(at, seconds))
+    if (!attackerFirst.has_value() &&
+        attackerThereBinturong(keeper, at, seconds))
     {
       attackerFirst = seconds;
     }

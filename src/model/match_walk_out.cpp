@@ -180,6 +180,45 @@ WalkerAim handshakeAim(WalkState& walk, std::size_t slot, Vector2F at, float dt,
   return aim;
 }
 
+/** Where the player in `slot` is heading in this phase. */
+template <typename KickOffSpot>
+WalkerAim walkerAim(WalkState& walk, const MatchPitch& pitch,
+                    const MatchPlayer& player, std::size_t slot, float dt,
+                    const KickOffSpot& kickOffSpot)
+{
+  const Vector2F at = asVector(player.position);
+  const bool lineUp = walk.lineUp;
+  const float file = player.isHomeTeam ? -1.0F : 1.0F;
+  WalkerAim aim{.target = at};
+  using enum WalkPhase;
+  switch (walk.phase)
+  {
+    case OFF:
+      aim.waits = MatchEngineInternal::deepInTunnel(pitch, player.position);
+      aim.target = waitSpot(pitch, file);
+      break;
+    case IN:
+      aim.waits = true;
+      break;
+    case OUT:
+      aim.waits = walk.seconds < walk.playerRelease[slot];
+      aim.target = lineUp ? walk.playerSpot[slot] : kickOffSpot();
+      aim.facesStand =
+          lineUp && metresBetween(at, aim.target) <= W::ARRIVED_METRES;
+      break;
+    case LINED_UP:
+      aim.target = walk.playerSpot[slot];
+      aim.facesStand = true;
+      break;
+    case HANDSHAKE:
+      aim = handshakeAim(walk, slot, at, dt, kickOffSpot);
+      break;
+    case NONE:
+      break;
+  }
+  return aim;
+}
+
 /** Whether everyone is on his line-up spot (the officials too). */
 template <typename Players, typename Bodies, typename People>
 bool everyoneLinedUp(const WalkState& walk, const Players& players,
@@ -581,7 +620,6 @@ void MatchEngine::updateWalk(float dt)
   rememberStepStart();
   std::array<std::uint8_t, 32> batch{};
   std::size_t batched = 0;
-  const bool lineUp = walk.lineUp;
   for (std::size_t slot = 0; slot < players.size() && slot < batch.size();
        ++slot)
   {
@@ -591,36 +629,9 @@ void MatchEngine::updateWalk(float dt)
       continue;
     }
     const Vector2F at = asVector(player.position);
-    const float file = player.isHomeTeam ? -1.0F : 1.0F;
     const auto kickOffSpot = [this, &player]
     { return asVector(kickOffPosition(player)); };
-    WalkerAim aim{.target = at};
-    using enum WalkPhase;
-    switch (walk.phase)
-    {
-      case OFF:
-        aim.waits = deepInTunnel(player.position);
-        aim.target = waitSpot(pitch, file);
-        break;
-      case IN:
-        aim.waits = true;
-        break;
-      case OUT:
-        aim.waits = walk.seconds < walk.playerRelease[slot];
-        aim.target = lineUp ? walk.playerSpot[slot] : kickOffSpot();
-        aim.facesStand =
-            lineUp && metresBetween(at, aim.target) <= W::ARRIVED_METRES;
-        break;
-      case LINED_UP:
-        aim.target = walk.playerSpot[slot];
-        aim.facesStand = true;
-        break;
-      case HANDSHAKE:
-        aim = handshakeAim(walk, slot, at, dt, kickOffSpot);
-        break;
-      case NONE:
-        break;
-    }
+    const WalkerAim aim = walkerAim(walk, pitch, player, slot, dt, kickOffSpot);
     if (aim.waits)
     {
       player.velocity = {.x = 0.0F, .y = 0.0F};
@@ -635,9 +646,9 @@ void MatchEngine::updateWalk(float dt)
     player.facingRequested = aim.facesStand;
     player.facingRequest = FACING_STAND;
     if (!stepKnockedAbout(
-            player, [&] { fallenBinturong(player, dt); },
-            [&] { stumbleBinturong(player, dt); },
-            [&] { coastBinturong(player, dt); }))
+            player, [this, &player, &dt] { fallenBinturong(player, dt); },
+            [this, &player, &dt] { stumbleBinturong(player, dt); },
+            [this, &player, &dt] { coastBinturong(player, dt); }))
     {
       batch[batched++] = static_cast<std::uint8_t>(slot);
     }
@@ -645,6 +656,11 @@ void MatchEngine::updateWalk(float dt)
   movePlayers(batch.data(), batched, dt, true);
   updateTouchline(dt);
   collidePlayers(dt);
+  advanceWalkPhase();
+}
+
+void MatchEngine::advanceWalkPhase()
+{
   // On to the next phase.
   const bool timedOut = walk.seconds >= W::PHASE_LIMIT_SECONDS;
   advanceWalk(
@@ -789,193 +805,234 @@ bool MatchEngine::substitutionHoldsRestart() const
 
 void MatchEngine::updateSubstitutions(float dt)
 {
-  if (pendingSubstitutions.empty())
+  for (std::size_t index = 0; index < pendingSubstitutions.size();)
+  {
+    if (updateSubstitution(index, dt))
+    {
+      ++index;
+    }
+  }
+}
+
+void MatchEngine::dropSubstitution(std::size_t index)
+{
+  pendingSubstitutions.erase(pendingSubstitutions.begin() +
+                             static_cast<std::ptrdiff_t>(index));
+}
+
+void MatchEngine::sitBackDown(bool home, const Player* incoming)
+{
+  (home ? homeBench : awayBench).push_back(incoming);
+}
+
+void MatchEngine::handOverRestart(const MatchPlayer& leaver)
+{
+  if (restartTaker() != &leaver)
   {
     return;
   }
-  // Wholly over (or inside) the lines: his body's edge past them.
-  const float edge = 0.5F * MatchTuning::Body::DIAMETER_METRES;
-  const auto outside = [this, edge](Vector2F at)
+  setRestartTaker(
+      nearestTeammate(players, leaver, leaver.isHomeTeam, ball.position,
+                      [this](const MatchPlayer& other)
+                      { return leavingFrom(slotOf(other)) != nullptr; }));
+  if (!dropCarriedBall(deadBall) && getPossessionAttachment() == leaver.player)
   {
-    return at.x < -edge || at.x > pitch.length + edge || at.y < -edge ||
-           at.y > pitch.width + edge;
-  };
-  const auto inside = [this, edge](Vector2F at)
-  {
-    return at.x > edge && at.x < pitch.length - edge && at.y > edge &&
-           at.y < pitch.width - edge;
-  };
-  const auto stand = [this](MatchPlayer& body) { standUp(body); };
-  // The player going off takes no restart: another does.
-  const auto handOverRestart = [this](const MatchPlayer& leaver)
-  {
-    if (restartTaker() != &leaver)
-    {
-      return;
-    }
-    setRestartTaker(
-        nearestTeammate(players, leaver, leaver.isHomeTeam, ball.position,
-                        [this](const MatchPlayer& other)
-                        { return leavingFrom(slotOf(other)) != nullptr; }));
-    if (!dropCarriedBall(deadBall) &&
-        getPossessionAttachment() == leaver.player)
-    {
-      clearPossession();
-    }
-  };
-  for (std::size_t index = 0; index < pendingSubstitutions.size();)
-  {
-    PendingSubstitution& pending = pendingSubstitutions[index];
-    MatchPlayer& player = players[pending.slot];
-    const bool home = player.isHomeTeam;
-    // Asked for in play and still waiting at half-time: made in the tunnel.
-    if (pending.stage == PendingSubstitution::Stage::WAITING &&
-        state == MatchState::HALF_TIME && walk.phase == WalkPhase::IN)
-    {
-      const PendingSubstitution made = pending;
-      pendingSubstitutions.erase(pendingSubstitutions.begin() +
-                                 static_cast<std::ptrdiff_t>(index));
-      const MatchPlayer before = player;
-      if (!active(player) ||
-          !applySubstitution(player, made.incoming, made.reason))
-      {
-        (home ? homeBench : awayBench).push_back(made.incoming);
-        continue;
-      }
-      benchSubstitutedPlayer(before);
-      if (made.moveToSlot)
-      {
-        executeCommand(*made.moveToSlot);
-      }
-      continue;
-    }
-    // Play has stopped: off he goes, at the nearest point of the boundary.
-    if (pending.stage == PendingSubstitution::Stage::WAITING &&
-        state != MatchState::PLAYING && state != MatchState::HALF_TIME &&
-        walk.phase == WalkPhase::NONE)
-    {
-      if (!active(player) || !canSubstitute(home))
-      {
-        // No longer possible (sent off meanwhile, or no window left): the
-        // sub stays on the bench.
-        (home ? homeBench : awayBench).push_back(pending.incoming);
-        pendingSubstitutions.erase(pendingSubstitutions.begin() +
-                                   static_cast<std::ptrdiff_t>(index));
-        continue;
-      }
-      pending.exit = nearestExit(asVector(player.position));
-      pending.stage = PendingSubstitution::Stage::LEAVING;
-      if (deadBall.fetcherIndex == pending.slot)
-      {
-        deadBall.fetcherIndex.reset();
-      }
-      handOverRestart(player);
-    }
-    // Sent off on his way: the change lapses; the sub sits down again.
-    if (pending.stage != PendingSubstitution::Stage::WAITING && !active(player))
-    {
-      if (pending.stage == PendingSubstitution::Stage::LEAVING)
-      {
-        (home ? homeBench : awayBench).push_back(pending.incoming);
-      }
-      pendingSubstitutions.erase(pendingSubstitutions.begin() +
-                                 static_cast<std::ptrdiff_t>(index));
-      continue;
-    }
-    // Over the line, the sub at his spot: the sub takes his slot (each
-    // keeps his own body).
-    MatchPlayer* sub = nullptr;
-    for (MatchPlayer& body : touchlineBodies)
-    {
-      if (body.player == pending.incoming)
-      {
-        sub = &body;
-      }
-    }
-    const Vector2F waitSpot = substituteWaitSpot(home, pending.incoming);
-    // Safety net (user): a change holding up play over a minute is done at
-    // once, the player going off put over the line and the sub on his spot.
-    if (pending.stage != PendingSubstitution::Stage::WAITING)
-    {
-      pending.seconds += dt;
-    }
-    const bool overdue = pending.seconds >= W::SUBSTITUTION_LIMIT_SECONDS;
-    const auto put = [this](MatchPlayer& body, PitchPoint at)
-    {
-      if (body.fallen)
-      {
-        standUp(body);
-      }
-      body.position = at;
-      body.velocity = {.x = 0.0F, .y = 0.0F};
-      body.stumbleSeconds = 0.0F;
-      body.collisionPause = 0.0F;
-    };
-    if (overdue && pending.stage == PendingSubstitution::Stage::LEAVING)
-    {
-      put(player, asPoint(pending.exit));
-      if (sub != nullptr)
-      {
-        put(*sub, asPoint(waitSpot));
-      }
-    }
-    if (const bool subReady = (sub == nullptr) ||
-                              std::hypot(sub->position.x - waitSpot.x,
-                                         sub->position.y - waitSpot.y) <= 1.0F;
-        pending.stage == PendingSubstitution::Stage::LEAVING && subReady &&
-        outside(asVector(player.position)))
-    {
-      const MatchPlayer leaving = player;
-      pending.stage = PendingSubstitution::Stage::ENTERING;
-      if (sub != nullptr)
-      {
-        takeOverBody(player, *sub, stand);
-        recordPosition(previousPlayerPositions, pending.slot, player.position);
-        recordPosition(stepStartPositions, pending.slot, player.position);
-      }
-      if (!applySubstitution(player, pending.incoming, pending.reason))
-      {
-        // Refused at the last (should not happen): he stays on.
-        player = leaving;
-        (home ? homeBench : awayBench).push_back(pending.incoming);
-        pendingSubstitutions.erase(pendingSubstitutions.begin() +
-                                   static_cast<std::ptrdiff_t>(index));
-        continue;
-      }
-      benchSubstitutedPlayer(leaving);
-      // On to the pitch: to his place in the shape (at a kick-off, his
-      // kick-off position); a restart's own targets take over from there.
-      player.movementTarget = state == MatchState::KICK_OFF
-                                  ? kickOffPosition(player)
-                                  : player.basePosition;
-      player.tacticalTarget = player.movementTarget;
-      PendingSubstitution& entering = pendingSubstitutions[index];
-      if (entering.moveToSlot)
-      {
-        const MatchCommandRecord move = *entering.moveToSlot;
-        entering.moveToSlot.reset();
-        executeCommand(move);
-      }
-    }
-    // Overdue coming on: put on his place.
-    if (pendingSubstitutions[index].stage ==
-            PendingSubstitution::Stage::ENTERING &&
-        pendingSubstitutions[index].seconds >= W::SUBSTITUTION_LIMIT_SECONDS)
-    {
-      MatchPlayer& coming = players[pendingSubstitutions[index].slot];
-      put(coming, clampToPitch(coming.movementTarget));
-    }
-    // On the pitch: the change is made.
-    if (pendingSubstitutions[index].stage ==
-            PendingSubstitution::Stage::ENTERING &&
-        inside(asVector(players[pendingSubstitutions[index].slot].position)))
-    {
-      pendingSubstitutions.erase(pendingSubstitutions.begin() +
-                                 static_cast<std::ptrdiff_t>(index));
-      continue;
-    }
-    ++index;
+    clearPossession();
   }
+}
+
+void MatchEngine::putBodyAt(MatchPlayer& body, PitchPoint at)
+{
+  if (body.fallen)
+  {
+    standUp(body);
+  }
+  body.position = at;
+  body.velocity = {.x = 0.0F, .y = 0.0F};
+  body.stumbleSeconds = 0.0F;
+  body.collisionPause = 0.0F;
+}
+
+bool MatchEngine::updateSubstitution(std::size_t index, float dt)
+{
+  using Stage = PendingSubstitution::Stage;
+  const bool waiting = pendingSubstitutions[index].stage == Stage::WAITING;
+  // Asked for in play and still waiting at half-time: made in the tunnel.
+  if (waiting && state == MatchState::HALF_TIME && walk.phase == WalkPhase::IN)
+  {
+    substituteInTunnel(index);
+    return false;
+  }
+  // Play has stopped: off he goes, at the nearest point of the boundary.
+  if (waiting && state != MatchState::PLAYING &&
+      state != MatchState::HALF_TIME && walk.phase == WalkPhase::NONE &&
+      !startLeaving(index))
+  {
+    return false;
+  }
+  // Sent off on his way: the change lapses; the sub sits down again.
+  const PendingSubstitution& pending = pendingSubstitutions[index];
+  const MatchPlayer& player = players[pending.slot];
+  if (pending.stage != Stage::WAITING && !active(player))
+  {
+    if (pending.stage == Stage::LEAVING)
+    {
+      sitBackDown(player.isHomeTeam, pending.incoming);
+    }
+    dropSubstitution(index);
+    return false;
+  }
+  return changeOverAtLine(index, dt) && !finishEntering(index);
+}
+
+void MatchEngine::substituteInTunnel(std::size_t index)
+{
+  const PendingSubstitution made = pendingSubstitutions[index];
+  MatchPlayer& player = players[made.slot];
+  const bool home = player.isHomeTeam;
+  dropSubstitution(index);
+  const MatchPlayer before = player;
+  if (!active(player) || !applySubstitution(player, made.incoming, made.reason))
+  {
+    sitBackDown(home, made.incoming);
+    return;
+  }
+  benchSubstitutedPlayer(before);
+  if (made.moveToSlot)
+  {
+    executeCommand(*made.moveToSlot);
+  }
+}
+
+bool MatchEngine::startLeaving(std::size_t index)
+{
+  PendingSubstitution& pending = pendingSubstitutions[index];
+  const MatchPlayer& player = players[pending.slot];
+  if (const bool home = player.isHomeTeam;
+      !active(player) || !canSubstitute(home))
+  {
+    // No longer possible (sent off meanwhile, or no window left): the
+    // sub stays on the bench.
+    sitBackDown(home, pending.incoming);
+    dropSubstitution(index);
+    return false;
+  }
+  pending.exit = nearestExit(asVector(player.position));
+  pending.stage = PendingSubstitution::Stage::LEAVING;
+  if (deadBall.fetcherIndex == pending.slot)
+  {
+    deadBall.fetcherIndex.reset();
+  }
+  // The player going off takes no restart: another does.
+  handOverRestart(player);
+  return true;
+}
+
+bool MatchEngine::changeOverAtLine(std::size_t index, float dt)
+{
+  PendingSubstitution& pending = pendingSubstitutions[index];
+  MatchPlayer& player = players[pending.slot];
+  // Over the line, the sub at his spot: the sub takes his slot (each
+  // keeps his own body).
+  MatchPlayer* sub = nullptr;
+  for (MatchPlayer& body : touchlineBodies)
+  {
+    if (body.player == pending.incoming)
+    {
+      sub = &body;
+    }
+  }
+  const Vector2F waitSpot =
+      substituteWaitSpot(player.isHomeTeam, pending.incoming);
+  // Safety net (user): a change holding up play over a minute is done at
+  // once, the player going off put over the line and the sub on his spot.
+  if (pending.stage != PendingSubstitution::Stage::WAITING)
+  {
+    pending.seconds += dt;
+  }
+  if (pending.stage != PendingSubstitution::Stage::LEAVING)
+  {
+    return true;
+  }
+  if (pending.seconds >= W::SUBSTITUTION_LIMIT_SECONDS)
+  {
+    putBodyAt(player, asPoint(pending.exit));
+    if (sub != nullptr)
+    {
+      putBodyAt(*sub, asPoint(waitSpot));
+    }
+  }
+  const bool subReady =
+      (sub == nullptr) || std::hypot(sub->position.x - waitSpot.x,
+                                     sub->position.y - waitSpot.y) <= 1.0F;
+  // Wholly over the lines: his body's edge past them.
+  const float edge = 0.5F * MatchTuning::Body::DIAMETER_METRES;
+  const Vector2F at = asVector(player.position);
+  const bool outside = at.x < -edge || at.x > pitch.length + edge ||
+                       at.y < -edge || at.y > pitch.width + edge;
+  return !subReady || !outside || bringOn(index, sub);
+}
+
+bool MatchEngine::bringOn(std::size_t index, MatchPlayer* sub)
+{
+  PendingSubstitution& pending = pendingSubstitutions[index];
+  MatchPlayer& player = players[pending.slot];
+  const MatchPlayer leaving = player;
+  pending.stage = PendingSubstitution::Stage::ENTERING;
+  if (sub != nullptr)
+  {
+    takeOverBody(player, *sub, [this](MatchPlayer& body) { standUp(body); });
+    recordPosition(previousPlayerPositions, pending.slot, player.position);
+    recordPosition(stepStartPositions, pending.slot, player.position);
+  }
+  if (!applySubstitution(player, pending.incoming, pending.reason))
+  {
+    // Refused at the last (should not happen): he stays on.
+    player = leaving;
+    sitBackDown(leaving.isHomeTeam, pending.incoming);
+    dropSubstitution(index);
+    return false;
+  }
+  benchSubstitutedPlayer(leaving);
+  // On to the pitch: to his place in the shape (at a kick-off, his
+  // kick-off position); a restart's own targets take over from there.
+  player.movementTarget = state == MatchState::KICK_OFF
+                              ? kickOffPosition(player)
+                              : player.basePosition;
+  player.tacticalTarget = player.movementTarget;
+  PendingSubstitution& entering = pendingSubstitutions[index];
+  if (entering.moveToSlot)
+  {
+    const MatchCommandRecord move = *entering.moveToSlot;
+    entering.moveToSlot.reset();
+    executeCommand(move);
+  }
+  return true;
+}
+
+bool MatchEngine::finishEntering(std::size_t index)
+{
+  const PendingSubstitution& entering = pendingSubstitutions[index];
+  if (entering.stage != PendingSubstitution::Stage::ENTERING)
+  {
+    return false;
+  }
+  MatchPlayer& coming = players[entering.slot];
+  // Overdue coming on: put on his place.
+  if (entering.seconds >= W::SUBSTITUTION_LIMIT_SECONDS)
+  {
+    putBodyAt(coming, clampToPitch(coming.movementTarget));
+  }
+  // Wholly inside the lines: the change is made.
+  const float edge = 0.5F * MatchTuning::Body::DIAMETER_METRES;
+  if (const Vector2F at = asVector(coming.position);
+      at.x <= edge || at.x >= pitch.length - edge || at.y <= edge ||
+      at.y >= pitch.width - edge)
+  {
+    return false;
+  }
+  dropSubstitution(index);
+  return true;
 }
 
 void MatchEngine::benchSubstitutedPlayer(const MatchPlayer& body)

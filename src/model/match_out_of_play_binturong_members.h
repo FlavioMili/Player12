@@ -40,4 +40,10 @@
   void setupPenaltyBinturong(bool homeTeam);
   void placeTakerBinturong(MatchPlayer& taker, PitchPoint spot);
   void completeRestartBinturong();
-// clang-format on
+  bool restartMustWaitBinturong(MatchPlayer* taker, MatchState restartState,
+                                bool userPass, bool walksUp);
+  bool penaltyRunUpPendingBinturong(const MatchPlayer& taker);
+  void takeRestartKickBinturong(MatchPlayer& taker,
+                                const std::optional<RestartLineUp>& linedUp,
+                                MatchState restartState, bool userPass);
+  // clang-format on

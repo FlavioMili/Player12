@@ -646,6 +646,31 @@ bool bounceOffFace(bool alongX, float plane, float low, float high, float top,
   return true;
 }
 
+/** Whether the line from p to q crosses a side net or the back net of a goal
+ * of half-width `halfWidth` and depth `depth` (each net grown by a
+ * footprint at its ends), in that goal's local metres. */
+bool crossesGoalNet(Vector2F p, Vector2F q, float halfWidth, float depth)
+{
+  constexpr float R = MatchTuning::Body::RADIUS_METRES;
+  const auto crossesAt =
+      [&p, &q](bool alongU, float wall, float low, float high)
+  {
+    const float pa = alongU ? p.x : p.y;
+    const float qa = alongU ? q.x : q.y;
+    if ((pa - wall) * (qa - wall) > 0.0F || pa == qa)
+    {
+      return false;
+    }
+    const float t = (wall - pa) / (qa - pa);
+    const float across =
+        alongU ? p.y + ((q.y - p.y) * t) : p.x + ((q.x - p.x) * t);
+    return across >= low - R && across <= high + R;
+  };
+  return crossesAt(false, -halfWidth, 0.0F, depth) ||
+         crossesAt(false, halfWidth, 0.0F, depth) ||
+         crossesAt(true, depth, -halfWidth, halfWidth);
+}
+
 /**
  * Where a player at `from` heads first to get to `to` (metres) without
  * walking into a goal frame (MatchEngineInternal::keepOutOfGoalFrames): out
@@ -675,27 +700,8 @@ PitchPoint routeRoundGoalFrames(const MatchPitch& pitch, PitchPoint from,
   const Vector2F b = local(to);
   const auto inside = [=](Vector2F at)
   { return at.x > 0.0F && at.x < DEPTH && std::abs(at.y) < W; };
-  // Whether the line from p to q crosses a side net or the back net (each
-  // grown by his footprint at its ends).
   const auto crossesNet = [=](Vector2F p, Vector2F q)
-  {
-    constexpr float R = MatchTuning::Body::RADIUS_METRES;
-    const auto crossesAt = [&](bool alongU, float wall, float low, float high)
-    {
-      const float pa = alongU ? p.x : p.y;
-      const float qa = alongU ? q.x : q.y;
-      if ((pa - wall) * (qa - wall) > 0.0F || pa == qa)
-      {
-        return false;
-      }
-      const float t = (wall - pa) / (qa - pa);
-      const float across =
-          alongU ? p.y + ((q.y - p.y) * t) : p.x + ((q.x - p.x) * t);
-      return across >= low - R && across <= high + R;
-    };
-    return crossesAt(false, -W, 0.0F, DEPTH) ||
-           crossesAt(false, W, 0.0F, DEPTH) || crossesAt(true, DEPTH, -W, W);
-  };
+  { return crossesGoalNet(p, q, W, DEPTH); };
   // In the goal: out through its mouth first.
   if (inside(a) && !inside(b) && crossesNet(a, b))
   {
@@ -2245,6 +2251,110 @@ void MatchEngine::placeTakerBinturong(MatchPlayer& taker, PitchPoint spot)
   }
 }
 
+bool MatchEngine::restartMustWaitBinturong(MatchPlayer* taker,
+                                           MatchState restartState,
+                                           bool userPass, bool walksUp)
+{
+  // Not until any sub coming on is on the pitch (touchline plan stage 5),
+  // nor while a player sent off is still on it (stage 6).
+  if (substitutionHoldsRestart() || sentOffStillOn())
+  {
+    return true;
+  }
+  // Not until the ball is back on the spot.
+  if (deadBall.active)
+  {
+    return true;
+  }
+  // A kick-off after a goal waits for everyone to be back (for a while).
+  if (restartState == MatchState::KICK_OFF && kickOffWalkIn &&
+      !kickOffReadyBinturong() &&
+      setPieceTimer > -MatchTuning::Timing::KICKOFF_WALK_IN_LIMIT_SECONDS)
+  {
+    return true;
+  }
+  // Any other restart waits for everyone to be ready and the taker to look
+  // up (unless his controller takes it at once); once he is lining it up,
+  // it goes on.
+  if (restartState != MatchState::KICK_OFF && !restartLineUp && !userPass &&
+      !restartReadyBinturong())
+  {
+    return true;
+  }
+  // A Binturong body's taker lines the ball up first: he moves until it is
+  // inside his comfort gap, out of his dead zone (restart lining-up).
+  if ((taker != nullptr) && active(*taker) &&
+      linesUpRestart(*taker, restartState) &&
+      !lineUpRestart(*taker, restartState, userPass))
+  {
+    return true;
+  }
+  // One who does not line it up (a throw-in, a keeper) walks to it: the
+  // restart waits until he is there.
+  if (walksUp && active(*taker) && restartState != MatchState::KICK_OFF &&
+      !linesUpRestart(*taker, restartState) &&
+      distance(taker->position, ball.position) >
+          MatchTuning::Player::RESTART_ARRIVED_METRES)
+  {
+    return true;
+  }
+  // A throw-in from behind the touchline: he stands where he lifted it, the
+  // ball over his head in front of him (for a while, then from where he is).
+  return walksUp && active(*taker) && restartState == MatchState::THROW_IN &&
+         !ballInPlayAtBinturong(ball.position) &&
+         restartReadiness.waitSeconds <
+             MatchTuning::DeadBall::THROW_IN_SET_LIMIT_SECONDS &&
+         distance(throwInHold(pitch, taker->position, deadBall.spot),
+                  ball.position) > MatchTuning::DeadBall::THROW_IN_SET_METRES;
+}
+
+bool MatchEngine::penaltyRunUpPendingBinturong(const MatchPlayer& taker)
+{
+  const double now = getSimulatedSeconds();
+  if (!penaltyStrikeAt.has_value())
+  {
+    penaltyStrikeAt =
+        now +
+        static_cast<double>(MatchTuning::KeeperDive::PENALTY_RUN_UP_SECONDS);
+    if (MatchPlayer* keeper = findGoalkeeper(!taker.isHomeTeam))
+    {
+      planPenaltyDiveBinturong(*keeper, *penaltyStrikeAt);
+    }
+    return true;
+  }
+  if (now < *penaltyStrikeAt)
+  {
+    return true;
+  }
+  penaltyStrikeAt.reset();
+  return false;
+}
+
+void MatchEngine::takeRestartKickBinturong(
+    MatchPlayer& taker, const std::optional<RestartLineUp>& linedUp,
+    MatchState restartState, bool userPass)
+{
+  if (linedUp ? linedUp->userAction != MatchInputAction::NONE : userPass)
+  {
+    const MatchInputAction action =
+        linedUp && linedUp->userAction != MatchInputAction::NONE
+            ? linedUp->userAction
+            : controlInput.action;
+    playControlledPass(taker, action);
+    controlInput.action = MatchInputAction::NONE;
+    controlActionRemaining = 0.0F;
+    ++controlledActions[taker.isHomeTeam ? 0 : 1];
+  }
+  else if (linedUp)
+  {
+    playRestart(taker, linedUp->play);
+  }
+  else
+  {
+    takeSetPiece(taker, restartState);
+  }
+}
+
 void MatchEngine::completeRestartBinturong()
 {
   // Restart setup functions own placement and waiting; this function owns the
@@ -2253,59 +2363,10 @@ void MatchEngine::completeRestartBinturong()
   const MatchState restartState = state;
   MatchPlayer* taker = restartTaker();
   const bool userPass = userRestartPassRequested();
-  // Not until any sub coming on is on the pitch (touchline plan stage 5),
-  // nor while a player sent off is still on it (stage 6).
-  if (substitutionHoldsRestart() || sentOffStillOn())
-  {
-    return;
-  }
-  // Not until the ball is back on the spot.
-  if (deadBall.active)
-  {
-    return;
-  }
-  // A kick-off after a goal waits for everyone to be back (for a while).
-  if (restartState == MatchState::KICK_OFF && kickOffWalkIn &&
-      !kickOffReadyBinturong() &&
-      setPieceTimer > -MatchTuning::Timing::KICKOFF_WALK_IN_LIMIT_SECONDS)
-  {
-    return;
-  }
-  // Any other restart waits for everyone to be ready and the taker to look
-  // up (unless his controller takes it at once); once he is lining it up,
-  // it goes on.
-  if (restartState != MatchState::KICK_OFF && !restartLineUp && !userPass &&
-      !restartReadyBinturong())
-  {
-    return;
-  }
-  // A Binturong body's taker lines the ball up first: he moves until it is
-  // inside his comfort gap, out of his dead zone (restart lining-up).
-  if ((taker != nullptr) && active(*taker) &&
-      linesUpRestart(*taker, restartState) &&
-      !lineUpRestart(*taker, restartState, userPass))
-  {
-    return;
-  }
-  // One who does not line it up (a throw-in, a keeper) walks to it: the
-  // restart waits until he is there.
+  // A Binturong body's taker walks up to a restart he does not line up.
   const bool walksUp =
       (taker != nullptr) && getBody(taker->isHomeTeam) == BodyId::BINTURONG;
-  if (walksUp && active(*taker) && restartState != MatchState::KICK_OFF &&
-      !linesUpRestart(*taker, restartState) &&
-      distance(taker->position, ball.position) >
-          MatchTuning::Player::RESTART_ARRIVED_METRES)
-  {
-    return;
-  }
-  // A throw-in from behind the touchline: he stands where he lifted it, the
-  // ball over his head in front of him (for a while, then from where he is).
-  if (walksUp && active(*taker) && restartState == MatchState::THROW_IN &&
-      !ballInPlayAtBinturong(ball.position) &&
-      restartReadiness.waitSeconds <
-          MatchTuning::DeadBall::THROW_IN_SET_LIMIT_SECONDS &&
-      distance(throwInHold(pitch, taker->position, deadBall.spot),
-               ball.position) > MatchTuning::DeadBall::THROW_IN_SET_METRES)
+  if (restartMustWaitBinturong(taker, restartState, userPass, walksUp))
   {
     return;
   }
@@ -2313,25 +2374,10 @@ void MatchEngine::completeRestartBinturong()
   // sets off, and the keeper makes his guess then, so he can push off before
   // the strike; the strike comes at the end of the run-up.
   if (restartState == MatchState::PENALTY && (taker != nullptr) &&
-      active(*taker) && getBody(!taker->isHomeTeam) == BodyId::BINTURONG)
+      active(*taker) && getBody(!taker->isHomeTeam) == BodyId::BINTURONG &&
+      penaltyRunUpPendingBinturong(*taker))
   {
-    const double now = getSimulatedSeconds();
-    if (!penaltyStrikeAt.has_value())
-    {
-      penaltyStrikeAt =
-          now +
-          static_cast<double>(MatchTuning::KeeperDive::PENALTY_RUN_UP_SECONDS);
-      if (MatchPlayer* keeper = findGoalkeeper(!taker->isHomeTeam))
-      {
-        planPenaltyDiveBinturong(*keeper, *penaltyStrikeAt);
-      }
-      return;
-    }
-    if (now < *penaltyStrikeAt)
-    {
-      return;
-    }
-    penaltyStrikeAt.reset();
+    return;
   }
   const std::optional<RestartLineUp> linedUp = restartLineUp;
   restartTakerIndex.reset();
@@ -2387,25 +2433,7 @@ void MatchEngine::completeRestartBinturong()
     setPieceBallInBox = false;
     setPieceBoxCleared = false;
   }
-  if (linedUp ? linedUp->userAction != MatchInputAction::NONE : userPass)
-  {
-    const MatchInputAction action =
-        linedUp && linedUp->userAction != MatchInputAction::NONE
-            ? linedUp->userAction
-            : controlInput.action;
-    playControlledPass(*taker, action);
-    controlInput.action = MatchInputAction::NONE;
-    controlActionRemaining = 0.0F;
-    ++controlledActions[taker->isHomeTeam ? 0 : 1];
-  }
-  else if (linedUp)
-  {
-    playRestart(*taker, linedUp->play);
-  }
-  else
-  {
-    takeSetPiece(*taker, restartState);
-  }
+  takeRestartKickBinturong(*taker, linedUp, restartState, userPass);
   // Thrown from behind the touchline: on its way in.
   if (restartState == MatchState::THROW_IN &&
       (getPossessionAttachment() == nullptr) &&

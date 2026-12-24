@@ -505,6 +505,44 @@ void Game::keepManagedSelectionEligible()
   }
 }
 
+std::optional<MatchSimulationInput> Game::prepareFixture(Match& match,
+                                                         bool managed)
+{
+  // A missed managed fixture is played by the assistant with an eligible
+  // squad; the manager's own selection is restored afterwards.
+  std::optional<Lineup> managed_selection;
+  if (managed)
+  {
+    if (auto team = gamedata->getTeam(managed_team_id))
+    {
+      managed_selection = team->get().getLineup();
+      fixMatchdaySquad(managed_team_id, match.getMatchType());
+    }
+  }
+  std::vector<std::pair<TeamID, Lineup>> unregistered_benched =
+      benchUnregistered(
+          *gamedata, match, managed_team_id, [this, &match](TeamID team_id)
+          { return registeredLineup(team_id, match.getMatchType()); });
+  const auto swaps = competitions.benchSuspendedPlayers(match);
+  std::optional<MatchSimulationInput> input =
+      match.prepareSimulation(*gamedata);
+  competitions.restoreLineups(swaps);
+  restoreLineups(*gamedata, unregistered_benched);
+  if (managed_selection)
+    gamedata->getTeam(managed_team_id)->get().getLineup() = *managed_selection;
+  if (!input) return input;
+  // Knockout ties are played to a winner (extra time, penalties), so form,
+  // the manager's record and the season statistics see the final result.
+  if (const auto rules = competitions.knockoutRules(calendar, match))
+    input->knockout = *rules;
+  if (managed)
+    prepareManagedInput(*input, match, managed_team_id, world.getInteractions(),
+                        medical);
+  // The manager's own matches always get the full engine.
+  if (!managed) input->model = MatchModel::FAST;
+  return input;
+}
+
 void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
 {
   // Inputs are captured in fixture order, simulated in parallel and applied
@@ -554,39 +592,8 @@ void Game::simulateMatches(std::vector<Match>& matches, bool include_managed)
         std::ranges::contains(batch_teams, match.getAwayTeamId()))
       flush();
 
-    // A missed managed fixture is played by the assistant with an eligible
-    // squad; the manager's own selection is restored afterwards.
-    std::optional<Lineup> managed_selection;
-    if (managed)
-    {
-      if (auto team = gamedata->getTeam(managed_team_id))
-      {
-        managed_selection = team->get().getLineup();
-        fixMatchdaySquad(managed_team_id, match.getMatchType());
-      }
-    }
-    std::vector<std::pair<TeamID, Lineup>> unregistered_benched =
-        benchUnregistered(
-            *gamedata, match, managed_team_id, [this, &match](TeamID team_id)
-            { return registeredLineup(team_id, match.getMatchType()); });
-    const auto swaps = competitions.benchSuspendedPlayers(match);
-    std::optional<MatchSimulationInput> input =
-        match.prepareSimulation(*gamedata);
-    competitions.restoreLineups(swaps);
-    restoreLineups(*gamedata, unregistered_benched);
-    if (managed_selection)
-      gamedata->getTeam(managed_team_id)->get().getLineup() =
-          *managed_selection;
+    std::optional<MatchSimulationInput> input = prepareFixture(match, managed);
     if (!input) continue;
-    // Knockout ties are played to a winner (extra time, penalties), so form,
-    // the manager's record and the season statistics see the final result.
-    if (const auto rules = competitions.knockoutRules(calendar, match))
-      input->knockout = *rules;
-    if (managed)
-      prepareManagedInput(*input, match, managed_team_id,
-                          world.getInteractions(), medical);
-    // The manager's own matches always get the full engine.
-    if (!managed) input->model = MatchModel::FAST;
     batch.push_back(&match);
     inputs.push_back(std::move(*input));
     batch_teams.push_back(match.getHomeTeamId());

@@ -1431,6 +1431,15 @@ void drawGroups(NationalTeams::Finals& entry,
       entry.groups[g].members.push_back(members[g]);
   }
 }
+
+/** The finals field as translatable nation names. */
+std::string fieldNames(const std::vector<Language>& nations)
+{
+  std::string names;
+  for (const Language nation : nations)
+    names += (names.empty() ? "@" : ", @") + International::teamNameKey(nation);
+  return names;
+}
 }  // namespace
 
 void NationalTeams::drawFinals(Finals& entry, const GameDateValue& today,
@@ -1498,9 +1507,7 @@ void NationalTeams::drawFinals(Finals& entry, const GameDateValue& today,
     for (const Group& group : entry.groups) scheduleGroup(group, days, true);
   }
 
-  std::string names;
-  for (const Language nation : qualified)
-    names += (names.empty() ? "@" : ", @") + International::teamNameKey(nation);
+  const std::string names = fieldNames(qualified);
   post(world, today, "INBOX_INTL_FINALS_DRAW_TITLE",
        "INBOX_INTL_FINALS_DRAW_BODY",
        {std::string("@") + International::competitionKey(entry.competition),
@@ -1600,6 +1607,16 @@ std::optional<std::vector<Language>> roundWinners(
   return winners;
 }
 
+/** Releases the nations that finished below the top two of their group. */
+void releaseEliminated(
+    const std::vector<std::vector<International::GroupRow>>& tables,
+    const auto& release)
+{
+  for (const auto& group_table : tables)
+    for (size_t i = 2; i < group_table.size(); ++i)
+      release(group_table[i].nation);
+}
+
 /** Morale of the two finalists. */
 void rewardFinalists(GameData& gamedata,
                      const std::vector<NationalTeams::Squad>& squads,
@@ -1621,6 +1638,28 @@ void rewardFinalists(GameData& gamedata,
 }
 }  // namespace
 
+void NationalTeams::crownFinalists(Finals& entry,
+                                   const std::vector<const Fixture*>& knockouts,
+                                   Language champion,
+                                   const GameDateValue& today,
+                                   WorldSimulation& world)
+{
+  const Fixture* final_match = *std::ranges::find_if(
+      knockouts, [](const Fixture* f) { return f->stage == Stage::Final; });
+  entry.winner = champion;
+  entry.runner_up = *entry.winner == final_match->home ? final_match->away
+                                                       : final_match->home;
+  releaseNation(squads, *entry.winner, today);
+  honours.push_back(
+      {entry.year, entry.competition, *entry.winner, *entry.runner_up});
+  rewardFinalists(*gamedata, squads, *entry.winner, *entry.runner_up);
+  post(world, today, "INBOX_INTL_WINNER_TITLE", "INBOX_INTL_WINNER_BODY",
+       {std::string("@") + International::competitionKey(entry.competition),
+        nationArg(*entry.winner), nationArg(*entry.runner_up)},
+       true);
+  if (finals_sink) finals_sink(entry, true);
+}
+
 void NationalTeams::progressFinals(Finals& entry, const GameDateValue& today,
                                    WorldSimulation& world)
 {
@@ -1630,7 +1669,7 @@ void NationalTeams::progressFinals(Finals& entry, const GameDateValue& today,
       std::ranges::any_of(matches, [](const Fixture* f) { return !f->played; }))
     return;
 
-  const auto release = [&](Language nation)
+  const auto release = [this, &today](Language nation)
   { releaseNation(squads, nation, today); };
   const std::vector<GameDateValue> knockout_days = knockoutDays(entry);
 
@@ -1646,9 +1685,7 @@ void NationalTeams::progressFinals(Finals& entry, const GameDateValue& today,
     // Group stage over: winners and runners-up cross over.
     std::vector<std::vector<International::GroupRow>> tables;
     for (const Group& group : entry.groups) tables.push_back(table(group));
-    for (const auto& group_table : tables)
-      for (size_t i = 2; i < group_table.size(); ++i)
-        release(group_table[i].nation);
+    releaseEliminated(tables, release);
     next = crossOver(tables);
     next_stage = stageFor(next.size());
   }
@@ -1661,20 +1698,7 @@ void NationalTeams::progressFinals(Finals& entry, const GameDateValue& today,
     const std::vector<Language>& winners = *found;
     if (latest == Stage::Final)
     {
-      const Fixture* final_match = *std::ranges::find_if(
-          knockouts, [](const Fixture* f) { return f->stage == Stage::Final; });
-      entry.winner = winners.front();
-      entry.runner_up = *entry.winner == final_match->home ? final_match->away
-                                                           : final_match->home;
-      release(*entry.winner);
-      honours.push_back(
-          {entry.year, entry.competition, *entry.winner, *entry.runner_up});
-      rewardFinalists(*gamedata, squads, *entry.winner, *entry.runner_up);
-      post(world, today, "INBOX_INTL_WINNER_TITLE", "INBOX_INTL_WINNER_BODY",
-           {std::string("@") + International::competitionKey(entry.competition),
-            nationArg(*entry.winner), nationArg(*entry.runner_up)},
-           true);
-      if (finals_sink) finals_sink(entry, true);
+      crownFinalists(entry, knockouts, winners.front(), today, world);
       return;
     }
     for (size_t i = 0; i + 1 < winners.size(); i += 2)

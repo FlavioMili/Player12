@@ -3949,6 +3949,9 @@ class MatchEngine
   /** The stretch up to a fallen body in the way, or all of it (the old
    * stretch: keeper's plane, out of play, the sweep). */
   std::optional<float> moveBallPart(float seconds);
+  /** The shot's part of a stretch (moveBallPart); false if it ended the
+   * ball's flight. */
+  bool playShotInFlight(float seconds);
   float homeFamiliarity = 1.0F;
   float awayFamiliarity = 1.0F;
   struct ShoutState
@@ -4849,6 +4852,9 @@ class MatchEngine
   [[nodiscard]] bool sentOffStillOn() const;
   void rebalanceShape(bool homeTeam, PitchPoint vacatedBase,
                       std::int8_t vacatedSlot);
+  /** The nearest outfielder further up than `ownDepth` to a vacated spot. */
+  MatchPlayer* nearestCoverAhead(bool homeTeam, float ownDepth,
+                                 PitchPoint vacatedBase);
   void ensureGoalkeeper(bool homeTeam);
   void beginStoppage();
   /** Extends the current restart delay (card, treatment, substitution). */
@@ -4866,6 +4872,23 @@ class MatchEngine
                          SubstitutionReason reason);
   /** Touchline plan stage 5, each step: the changes under way move on. */
   void updateSubstitutions(float dt);
+  /** Moves one change on; false once it is over and off the list. */
+  bool updateSubstitution(std::size_t index, float dt);
+  void dropSubstitution(std::size_t index);
+  /** The sub of a change that is not made goes back to his bench. */
+  void sitBackDown(bool home, const Player* incoming);
+  /** Another player takes the restart @p leaver was to take. */
+  void handOverRestart(const MatchPlayer& leaver);
+  /** Puts a body on its feet and still at @p at. */
+  void putBodyAt(MatchPlayer& body, PitchPoint at);
+  void substituteInTunnel(std::size_t index);
+  /** Sends the player off to the line; false when the change lapses. */
+  bool startLeaving(std::size_t index);
+  /** Swaps them once both are at the line; false when it was refused. */
+  bool changeOverAtLine(std::size_t index, float dt);
+  bool bringOn(std::size_t index, MatchPlayer* sub);
+  /** True once the sub is on the pitch and the change is off the list. */
+  bool finishEntering(std::size_t index);
   /** Whether a change under way holds up the restart. */
   [[nodiscard]] bool substitutionHoldsRestart() const;
   /** The change taking this slot's player off, if he is leaving now. */
@@ -4920,6 +4943,13 @@ class MatchEngine
   /** Touchline plan stage 2: everyone round the touchline for a step (to
    * and from their seats and spots, or knocked about). */
   void updateTouchline(float dt);
+  /** One touchline body's step: knocked about, on a walk, sent off, a
+   * server, an official, else the team's own (`ballAt`: the ball as the
+   * step began). */
+  void updateTouchlinePerson(std::size_t index, Vector2F ballAt, float dt);
+  /** A manager, sub or member of staff: in his area or dugout. */
+  void updateTeamArea(MatchPlayer& body, TouchlinePerson& person,
+                      Vector2F ballAt, float dt);
   /** A sub has gone on: off the touchline. */
   void leaveTouchline(const Player* player);
   /** Touchline plan stage 4: whether halves start with a walk-out and
@@ -4937,6 +4967,8 @@ class MatchEngine
   void startInTunnel();
   /** A step of the walk-out or walk-off. */
   void updateWalk(float dt);
+  /** The end of a walk step: on to the next phase when this one is done. */
+  void advanceWalkPhase();
   /** The walk-out is done: on to the kick-off as after a goal. */
   void finishWalkOut();
   /** For a touchline body during a walk: whether he waits where he is
@@ -4962,6 +4994,8 @@ class MatchEngine
    * (wound back to the moment of contact, the hit, wound forward), easing
    * of any overlap left, then today's separation for the other pairs. */
   void collidePlayers(float dt);
+  /** The run-ins of a step with a Binturong body in it (collidePlayers). */
+  void collideByMomentum(float dt);
   /** Collision plan step 3: judges one player's knock (its measures are
    * set): kept his feet and balance (a pause), a stumble, or a fall;
    * `remaining` is what is left of the step after the contact. */
@@ -5007,16 +5041,145 @@ class MatchEngine
   /** A keeper's claim, or a duel for a high ball (true when it was played).
    * A lone side under it on a Binturong body is left to headInSweep. */
   bool resolveAerialContest();
+  /** A goalkeeper in his own box claims or punches the high ball first (true
+   * when one did). */
+  bool contestKeeperClaim(float heightMetres);
+  /** Whether `player` is a keeper who may go to claim the high ball now. */
+  [[nodiscard]] bool mayClaimHighBall(const MatchPlayer& player,
+                                      float heightMetres) const;
+  /** Everyone contesting a high ball in the air, with their strengths. */
+  struct AerialCandidates
+  {
+    std::array<MatchPlayer*, 6> players{};
+    std::array<float, 6> strengths{};
+    std::size_t count = 0;
+    float totalStrength = 0.0F;
+    bool homeInvolved = false;
+    bool awayInvolved = false;
+  };
+  AerialCandidates collectAerialCandidates(float heightMetres);
+  /** Counts a contested aerial duel won by `winner`. */
+  void countAerialDuel(const AerialCandidates& contest,
+                       const MatchPlayer& winner);
+  /** A push or a hold against `winner` or by him (true when whistled). */
+  bool whistleAerialDuelFoul(const AerialCandidates& contest,
+                             MatchPlayer& winner);
   /** The unchallenged header (heading technique plan step 4): a Binturong
    * body meets a high ball where it passes through his head's reach, the
    * first on its path over the last stretch (true when one did). */
   bool headInSweep();
+  /** The ball's path over the last stretch and the step's timing, as
+   * headInSweep reads them. */
+  struct HeadStretch
+  {
+    Vector2F start{};
+    Vector2F end{};
+    Vector2F segment{};
+    float segmentSquared = 0.0F;
+    float startHeight = 0.0F;
+    float endHeight = 0.0F;
+    int substepsPerStep = 0;
+    float stepShare = 0.0F;
+    float secondsBefore = 0.0F;
+    float substepSeconds = 0.0F;
+  };
+  /** A player who could head it, where he was at this sub-step's end. */
+  struct HeadChaser
+  {
+    std::size_t slot = 0;
+    Vector2F position{};
+    float feet = 0.0F;
+  };
+  struct HeadChasers
+  {
+    std::array<HeadChaser, 32> list{};
+    std::size_t count = 0;
+  };
+  /** Where on the stretch a head meets it. */
+  struct HeadMeet
+  {
+    std::size_t slot = 0;
+    float along = 0.0F;
+    float gap = 0.0F;
+    HeadPart part = HeadPart::FOREHEAD;
+  };
+  /** The first head meet, and the playable ones for coordination. */
+  struct HeadMeets
+  {
+    std::optional<HeadMeet> first;
+    std::array<HeadMeet, 32> playable{};
+    std::size_t playableCount = 0;
+  };
+  /** Where on the stretch a keeper's hands meet it. */
+  struct KeeperMeet
+  {
+    std::size_t slot = 0;
+    Vector2F position{};
+    float feet = 0.0F;
+    KeeperReach reach;
+  };
+  [[nodiscard]] HeadStretch headStretch() const;
+  [[nodiscard]] HeadChasers collectHeadChasers(
+      const HeadStretch& stretch) const;
+  [[nodiscard]] std::optional<HeadMeet> headMeetNow(
+      const HeadStretch& stretch, const HeadChaser& header) const;
+  [[nodiscard]] bool headMeetsLater(const HeadStretch& stretch,
+                                    const HeadChaser& header,
+                                    float seconds) const;
+  [[nodiscard]] bool opponentHeadFirst(const HeadStretch& stretch,
+                                       const HeadChasers& chasers,
+                                       const MatchPlayer& player,
+                                       float seconds) const;
+  [[nodiscard]] HeadMeets firstHeadMeets(const HeadStretch& stretch,
+                                         const HeadChasers& chasers) const;
+  /** Whether he lets it come closer before heading it. */
+  [[nodiscard]] bool waitsToHead(const HeadStretch& stretch,
+                                 const HeadChasers& chasers,
+                                 const HeadChaser& header) const;
+  /** A team-mate better placed than the first takes it. */
+  void preferCoordinatedMeet(HeadMeets& meets) const;
+  [[nodiscard]] std::optional<KeeperMeet> firstKeeperMeet(
+      const HeadStretch& stretch, const HeadChasers& chasers,
+      const std::optional<HeadMeet>& first) const;
+  [[nodiscard]] std::optional<KeeperMeet> keeperMeetOnStretch(
+      const HeadStretch& stretch, const HeadChasers& chasers,
+      const std::optional<HeadMeet>& first, std::size_t slot) const;
+  [[nodiscard]] float keeperDuelStrength(const KeeperMeet& meet,
+                                         float height) const;
+  /** The keeper wins it: the ball travels to his hands (always true). */
+  bool keeperWinsMeet(const KeeperMeet& meet);
+  /** The keeper's hands first (true when he wins; else `first` is the head
+   * that beat him). */
+  bool keeperHandsDuel(const HeadStretch& stretch, const HeadChasers& chasers,
+                       const KeeperMeet& keeperMeet,
+                       std::optional<HeadMeet>& first);
+  /** A head first, the opposing keeper's hands close behind (true when the
+   * keeper wins). */
+  bool headerKeeperDuel(const HeadStretch& stretch, const HeadMeet& first,
+                        const KeeperMeet& keeperMeet);
+  /** A head's strength in a duel at `meetHeight`. */
+  [[nodiscard]] float headDuelStrength(const HeadChaser& header,
+                                       float meetHeight) const;
+  /** Opponents' heads within the close call contest `first`, which may
+   * change (false when nothing is to be played). */
+  bool contestHeadMeet(const HeadStretch& stretch, const HeadChasers& chasers,
+                       HeadMeet& first);
+  /** Plays the ball where the winning head meets it. */
+  bool playHeadMeet(const HeadStretch& stretch, const HeadChasers& chasers,
+                    const HeadMeet& first);
+  /** The duel around a header being played (true when a foul was given). */
+  bool countHeadDuel(const HeadChasers& chasers, MatchPlayer& player,
+                     float meetHeight);
   /** The part of his head of the last unchallenged header. */
   std::optional<HeadPart> lastHeadPart;
   /** Ends the header sequence under way once someone has the ball or play
    * has stopped (read at the start of each step). */
   void trackHeaderRun();
   void headBall(MatchPlayer& header);
+  /** Whistles a team-mate's offside ball met with the head (true if so). */
+  bool headerOffside(MatchPlayer& header, bool fromTeammate);
+  /** Plays a header in play the way `play` chose. */
+  void playHeader(MatchPlayer& header, const HeaderPlay& play);
   /** An Aardvark body: a defender's touch in front of his own goal that now
    * and then goes toward it instead (true when it did). A Binturong body
    * has no such roll: its own goals come from the contact. */
@@ -5090,6 +5253,48 @@ class MatchEngine
   void simulateStep(float dt);
   void updateTeamPhases();
   void updateMovement(float dt);
+  /** The intent a player waiting on the ball held before this step. */
+  struct HeldIntent
+  {
+    PitchPoint target{};
+    Vector2F run{};
+    bool asked = false;
+    float facing = 0.0F;
+  };
+  /** Parts of simulateStepBody, in the order it runs them. */
+  void openStep(float dt);
+  void ageStepTimers(float dt);
+  void updateGoalStoppage(float dt);
+  void updateHalfTime(float dt);
+  /** False when the step ends here (full time, or the walk out). */
+  bool updateStoppage(float dt);
+  void updateLivePlay(float dt);
+  void trackLivePossession(float dt);
+  /** Parts of updateShootout: a kick in the air. */
+  void updateShootoutPenalty(float dt, const MatchPlayer* keeper);
+  void flyShootoutKick(float dt, MatchPlayer* keeper);
+  bool shootoutInsideFrame(float lineX) const;
+  /** Parts of updateMovement. */
+  void resetJitterTracks();
+  std::array<HeldIntent, 32> captureHeldIntents(std::uint32_t waiting) const;
+  std::uint8_t tacticalPlanFlags() const;
+  void refreshTacticalPlan(float dt, std::uint8_t flags, bool scheduled,
+                           bool forced);
+  void rereadKeepers();
+  void noteWaitIntentChanges(std::uint32_t waiting,
+                             const std::array<HeldIntent, 32>& held,
+                             PitchPoint heldMeetPoint, float heldMeetPace);
+  void moveOpenPlayBatch(const std::array<std::uint8_t, 32>& batch,
+                         std::size_t batched, float dt, std::uint32_t waiting,
+                         const std::array<HeldIntent, 32>& held);
+  /** A fallen, stumbling or colliding player's move; false for the rest. */
+  bool moveDisrupted(MatchPlayer& player, float dt);
+  /** Parts of updateRestartMovement. */
+  void placeRestartPlayer(MatchPlayer& player, std::size_t slot,
+                          const MatchPlayer* taker, float dt);
+  void keepClearOfTaker(MatchPlayer& player) const;
+  /** The load profile a player's running counts towards, if any. */
+  LoadProfileStats* loadProfileOf(const MatchPlayer& player, bool observed);
   /** Movement jitter: the plan just refreshed (scheduled or forced). */
   void observePlanJitter(bool scheduled);
   /** Movement jitter: the bodies just moved. */
@@ -5099,6 +5304,12 @@ class MatchEngine
   /** Integrates the free ball in sub-steps, resolving contacts in each. */
   void updateBall(float dt);
   void resolvePossessionAndActions(float dt);
+  /** The controlled player's tackle; true if the carrier can't go on. */
+  bool tackleOnButton(MatchPlayer& player);
+  /** An AI challenge on the carrier; true if he can't go on. */
+  bool challengeCarrier(MatchPlayer& player, float dt);
+  /** What the carrier does with the ball once he may act. */
+  void actWithBall(MatchPlayer& player, bool controlled, bool forMeet);
   /** Moves the dribbled ball with its carrier; false if a heavy touch lost it.
    */
   bool updateDribble(MatchPlayer& carrier, float dt);
@@ -5139,6 +5350,137 @@ class MatchEngine
    * the ball is heading out of play, and only a Binturong body meeting it
    * while it is still on the pitch can play it first. */
   void resolveLooseBall(bool beforeLine);
+  /** What one sweep's parts share (resolveLooseBall). */
+  struct LooseBallSweep
+  {
+    bool beforeLine = false;
+    /** Who has a claim on the ball, and whether it is still in his reach. */
+    const MatchPlayer* touchOwner = nullptr;
+    float ownerGap = 0.0F;
+    bool ownerHasIt = false;
+    /** Above every head line: it can only meet bodies. */
+    bool bodiesOnly = false;
+    /** The ball's path over the stretch. */
+    Vector2F start{};
+    Vector2F end{};
+    Vector2F segment{};
+    float segmentSquared = 0.0F;
+    float startHeight = 0.0F;
+    float endHeight = 0.0F;
+    float ballSpeed = 0.0F;
+    /** How far through the step the stretch starts, for head reach. */
+    float stepShare = 0.0F;
+    /** The furthest a leg, and any part of a player, can meet the ball. */
+    float shotLegBound = 0.0F;
+    float maxReach = 0.0F;
+    const MatchPlayer* lastPlayedBy = nullptr;
+    std::optional<std::array<std::optional<ShotBodyHit>, 32>> bodyHits{};
+    /** Bit sets by player slot. */
+    std::uint32_t touchCandidates = 0;
+    std::uint32_t bodyOnlyIfDeclined = 0;
+    std::uint32_t behindReach = 0;
+    /** How many of looseBallContacts are written. */
+    std::size_t contactCount = 0;
+  };
+  /** How one player stands to the ball on a sweep. */
+  struct SweepPlayer
+  {
+    std::size_t slot = 0;
+    bool diving = false;
+    bool binturong = false;
+    float comingAt = 0.0F;
+    bool shotAsLoose = false;
+    bool shotIntoBody = false;
+  };
+  /** Where the ball passes him. */
+  struct SweepSpot
+  {
+    float along = 0.0F;
+    float gapX = 0.0F;
+    float gapY = 0.0F;
+    float gap = 0.0F;
+    float height = 0.0F;
+    bool hands = false;
+  };
+  /** One contact being played, in the order the ball met them. */
+  struct ContactPlay
+  {
+    std::size_t index;
+    const LooseBallContact& contact;
+    MatchPlayer& player;
+    bool hands;
+    /** An opponent at the owner's ball inside both reaches, with his feet. */
+    bool contest;
+    TouchMoment moment;
+  };
+  /** A shot meeting a player who goes to block it. */
+  struct ShotBlockPlay
+  {
+    bool hands = false;
+    bool offBody = false;
+    bool keeperBody = false;
+    bool wasOnTarget = false;
+    bool deflection = false;
+    float lockout = 0.0F;
+  };
+  /** True if a head met the ball first, or it left nothing to sweep. */
+  bool headTakesLooseBall(bool beforeLine, bool bodiesOnly, float endHeight,
+                          float lowestHead);
+  bool sweepHandsAllowed(const MatchPlayer& player) const;
+  bool headReachesLooseBall(const MatchPlayer& player, Vector2F toBall,
+                            float height, float stepShare);
+  bool headHasLooseBall(const LooseBallSweep& sweep, const MatchPlayer& player,
+                        std::size_t slot);
+  void gatherLooseBallContacts(LooseBallSweep& sweep);
+  void collectLooseBallContact(LooseBallSweep& sweep, std::size_t slot);
+  bool bodyMayMeetLooseBall(const LooseBallSweep& sweep,
+                            const MatchPlayer& player, const SweepPlayer& meet);
+  void noteBodyInPath(LooseBallSweep& sweep, const MatchPlayer& player,
+                      const SweepPlayer& meet);
+  bool mayPlayLooseBall(const LooseBallSweep& sweep, const MatchPlayer& player,
+                        const SweepPlayer& meet);
+  bool mayTryLooseBall(const LooseBallSweep& sweep, const MatchPlayer& player,
+                       const SweepPlayer& meet);
+  void measureLooseBallContact(LooseBallSweep& sweep, const MatchPlayer& player,
+                               const SweepPlayer& meet);
+  void addShotBodyContact(LooseBallSweep& sweep, const MatchPlayer& player,
+                          const SweepPlayer& meet);
+  void addTouchContact(LooseBallSweep& sweep, const MatchPlayer& player,
+                       const SweepPlayer& meet, const SweepSpot& spot);
+  /** His reach for it with feet, thigh or chest; none if he can't play it. */
+  std::optional<float> bodyTouchReach(LooseBallSweep& sweep,
+                                      const MatchPlayer& player,
+                                      const SweepPlayer& meet,
+                                      const SweepSpot& spot);
+  void gatherBodyContacts(LooseBallSweep& sweep);
+  void noteMissedTouchWaits(const LooseBallSweep& sweep);
+  void orderLooseBallContacts(const LooseBallSweep& sweep);
+  // These play one contact; true ends the sweep, false passes the ball on.
+  bool playLooseBallContact(LooseBallSweep& sweep, std::size_t index);
+  TouchMoment moveBallToContact(const LooseBallSweep& sweep,
+                                const LooseBallContact& contact,
+                                bool atContact);
+  void declineToBodyContact(LooseBallSweep& sweep, const ContactPlay& play);
+  void swingContestersAtNothing(const LooseBallSweep& sweep,
+                                const MatchPlayer& player);
+  bool playOwnersContact(LooseBallSweep& sweep, const ContactPlay& play);
+  bool meetLooseBallContact(LooseBallSweep& sweep, const ContactPlay& play);
+  bool missesTouchCommit(const LooseBallSweep& sweep, const ContactPlay& play);
+  bool playShotContact(const ContactPlay& play);
+  bool blockShotContact(const ContactPlay& play);
+  void noteKeeperBodyShot(MatchPlayer& player, const LooseBallContact& contact,
+                          bool wasOnTarget);
+  bool takeShotOffBlocker(const ContactPlay& play, const ShotBlockPlay& block);
+  bool playFreeContact(LooseBallSweep& sweep, const ContactPlay& play);
+  bool playClaimedContact(const LooseBallSweep& sweep, const ContactPlay& play,
+                          bool intended);
+  bool playTackleContact(const ContactPlay& play,
+                         const MatchPlayer* freeBallFrom,
+                         const MatchPlayer* unopposedFrom,
+                         MatchPlayer* blockOwner, bool blockCommitted);
+  bool clearCrossNearGoal(MatchPlayer& player);
+  bool playControlledContact(const LooseBallSweep& sweep,
+                             const ContactPlay& play, bool intended);
   void attemptTackle(MatchPlayer& carrier, MatchPlayer& defender, bool sliding);
   /** The carrier's turn: the brain chooses, the body carries it out. */
   void decideAction(MatchPlayer& carrier);
@@ -5147,6 +5489,19 @@ class MatchEngine
   /** Performs an external tactical change (live or replayed); false when it
    * is not allowed, in which case nothing changed. */
   bool executeCommand(const MatchCommandRecord& command);
+  /** One command type each, with executeCommand's contract. */
+  bool executeDrillTarget(const MatchCommandRecord& command);
+  bool executeForcedShot(const MatchCommandRecord& command);
+  bool executeStrikeStillBall(const MatchCommandRecord& command);
+  bool executeForcedPass(const MatchCommandRecord& command);
+  bool executeForcedHeader(const MatchCommandRecord& command);
+  bool executeForcedTackleIntent(const MatchCommandRecord& command);
+  bool executeKeepBall(const MatchCommandRecord& command);
+  bool executeFeedBall(const MatchCommandRecord& command);
+  bool executeTeamTalk(const MatchCommandRecord& command);
+  bool executeFormation(const MatchCommandRecord& command);
+  bool executeMoveToSlot(const MatchCommandRecord& command);
+  bool executeSubstitution(const MatchCommandRecord& command);
   /** Logs a live change that executed (truncating any pending replay). */
   bool recordCommand(const MatchCommandRecord& command);
   void applyDueCommands();

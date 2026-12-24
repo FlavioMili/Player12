@@ -385,6 +385,22 @@ bool settingsExist(const std::vector<Variable>& variables,
   return true;
 }
 
+/** Adds one run's metrics to the cell's outcome sums. */
+void addOutcomes(Cell& cell, const std::vector<DrillMetric>& metrics)
+{
+  for (const DrillMetric& metric : metrics)
+  {
+    for (std::size_t outcome = 0; outcome < OUTCOME_COUNT; ++outcome)
+    {
+      if (metric.name == OUTCOMES[outcome].metric)
+      {
+        cell.sum[outcome] += metric.value;
+        ++cell.count[outcome];
+      }
+    }
+  }
+}
+
 /** Runs the cells: a situation at a rating, with some settings changed. */
 struct CellRunner
 {
@@ -426,17 +442,7 @@ struct CellRunner
         }
       }
       ++cell.runs;
-      for (const DrillMetric& metric : drill.metrics())
-      {
-        for (std::size_t outcome = 0; outcome < OUTCOME_COUNT; ++outcome)
-        {
-          if (metric.name == OUTCOMES[outcome].metric)
-          {
-            cell.sum[outcome] += metric.value;
-            ++cell.count[outcome];
-          }
-        }
-      }
+      addOutcomes(cell, drill.metrics());
       if (++done % 20000 == 0)
       {
         std::cerr << std::format("  {} / {}\r", done, totalRuns);

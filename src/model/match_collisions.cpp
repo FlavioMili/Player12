@@ -730,131 +730,143 @@ void easeOverlaps(const std::array<Path, MOST_COLLIDERS>& paths,
     }
   }
 }
+
+/** Wound forward to the end of the step: the hit players only (everyone
+ * else's line ends where his body left him), each moved by `move`. */
+template <typename Move>
+void windForward(const std::array<Path, MOST_COLLIDERS>& paths,
+                 const Colliders& colliders, float dt, const Move& move)
+{
+  for (std::size_t index = 0; index < colliders.count; ++index)
+  {
+    if (!paths[index].hit)
+    {
+      continue;
+    }
+    MatchPlayer& player = *colliders.bodies[index];
+    const PitchPoint end = asPoint(pointOnLine(paths[index], dt));
+    player.position = move(player.position, end);
+    player.velocity = paths[index].velocity;
+  }
+}
 }  // namespace
 
 void MatchEngine::collidePlayers(float dt)
 {
-  using C = MatchTuning::Collision;
   lastCollisions.clear();
   if (const bool anyMomentum = bodyOf(true) == BodyId::BINTURONG ||
                                bodyOf(false) == BodyId::BINTURONG;
       anyMomentum && dt > 0.0F)
   {
-    const auto binturong = [this](bool homeTeam)
-    { return bodyOf(homeTeam) == BodyId::BINTURONG; };
-    const auto inDive = [this](const MatchPlayer& player)
-    { return keeperInDive(player); };
+    collideByMomentum(dt);
+  }
+  separatePlayers();
+}
 
-    Colliders colliders;
-    colliders.playerCount = std::min(players.size(), stepStartPositions.size());
-    for (std::size_t index = 0; index < colliders.playerCount; ++index)
+void MatchEngine::collideByMomentum(float dt)
+{
+  using C = MatchTuning::Collision;
+  const auto binturong = [this](bool homeTeam)
+  { return bodyOf(homeTeam) == BodyId::BINTURONG; };
+  const auto inDive = [this](const MatchPlayer& player)
+  { return keeperInDive(player); };
+
+  Colliders colliders;
+  colliders.playerCount = std::min(players.size(), stepStartPositions.size());
+  for (std::size_t index = 0; index < colliders.playerCount; ++index)
+  {
+    colliders.bodies[index] = &players[index];
+  }
+  colliders.count = colliders.playerCount;
+  addTouchlineColliders(colliders, players, touchlineBodies, touchlinePeople,
+                        touchlineStepStart.size(), pitch, binturong);
+  std::array<Path, MOST_COLLIDERS> paths{};
+  for (std::size_t index = 0; index < colliders.count; ++index)
+  {
+    const MatchPlayer& player = *colliders.bodies[index];
+    paths[index] =
+        colliders.onLine(index)
+            ? touchlinePath(player,
+                            touchlineStepStart[colliders.touchlineIndex[index]],
+                            dt)
+            : playerPath(player, stepStartPositions[index], pitch, dt,
+                         binturong, inDive);
+  }
+
+  // The first contact in what is left of the step, again and again (a
+  // player knocked on may meet a third), until the step is clear.
+  float now = 0.0F;
+  for (int contact = 0; contact < C::MAX_CONTACTS_PER_STEP; ++contact)
+  {
+    const Contact next = firstContact(paths, colliders, now, dt);
+    if (!next.time.has_value())
     {
-      colliders.bodies[index] = &players[index];
+      break;
     }
-    colliders.count = colliders.playerCount;
-    addTouchlineColliders(colliders, players, touchlineBodies, touchlinePeople,
-                          touchlineStepStart.size(), pitch, binturong);
-    std::array<Path, MOST_COLLIDERS> paths{};
-    for (std::size_t index = 0; index < colliders.count; ++index)
-    {
-      const MatchPlayer& player = *colliders.bodies[index];
-      paths[index] =
-          colliders.onLine(index)
-              ? touchlinePath(
-                    player, touchlineStepStart[colliders.touchlineIndex[index]],
-                    dt)
-              : playerPath(player, stepStartPositions[index], pitch, dt,
-                           binturong, inDive);
-    }
+    now = *next.time;
+    const Impact impact =
+        applyHit(paths[next.first], paths[next.second], next.first, now);
+    const Vector2F oneAt = impact.oneAt;
+    const Vector2F twoAt = impact.twoAt;
+    const std::array<Vector2F, 2>& jolts = impact.jolts;
 
-    // The first contact in what is left of the step, again and again (a
-    // player knocked on may meet a third), until the step is clear.
-    float now = 0.0F;
-    for (int contact = 0; contact < C::MAX_CONTACTS_PER_STEP; ++contact)
+    CollisionHit record;
+    record.step = stepCounter;
+    record.atSeconds = now;
+    record.where = asPoint(scaled(add(oneAt, twoAt), 0.5F));
+    const std::array<std::size_t, 2> indices{next.first, next.second};
+    const bool bothPlayers =
+        !colliders.onLine(next.first) && !colliders.onLine(next.second);
+    for (std::size_t side = 0; side < 2; ++side)
     {
-      const Contact next = firstContact(paths, colliders, now, dt);
-      if (!next.time.has_value())
-      {
-        break;
-      }
-      now = *next.time;
-      const Impact impact =
-          applyHit(paths[next.first], paths[next.second], next.first, now);
-      const Vector2F oneAt = impact.oneAt;
-      const Vector2F twoAt = impact.twoAt;
-      const std::array<Vector2F, 2>& jolts = impact.jolts;
-
-      CollisionHit record;
-      record.step = stepCounter;
-      record.atSeconds = now;
-      record.where = asPoint(scaled(add(oneAt, twoAt), 0.5F));
-      const std::array<std::size_t, 2> indices{next.first, next.second};
-      const bool bothPlayers =
-          !colliders.onLine(next.first) && !colliders.onLine(next.second);
-      for (std::size_t side = 0; side < 2; ++side)
-      {
-        MatchPlayer& player = *colliders.bodies[indices[side]];
-        CollisionSide& entry = record.sides[side];
-        noteSide(entry, player, jolts[side], paths[indices[side]].velocity);
-        if (paths[indices[side]].inverseMass == 0.0F)
-        {
-          continue;
-        }
-        const float jolt = length(jolts[side]);
-        entry.endsUp =
-            length(entry.after) /
-            std::max(directionTopSpeedBinturong(player, entry.after), EPSILON);
-        entry.sudden = jolt / std::max(hardestBrakingBinturong(player) *
-                                           C::SUDDEN_WINDOW_SECONDS,
-                                       EPSILON);
-        judgeKnock(player, entry, dt - now);
-        // The knock breakdowns are the players' own.
-        if (entry.outcome > 0 && bothPlayers)
-        {
-          const std::size_t otherSide = 1 - side;
-          const Vector2F before{.x = entry.after.x - entry.jolt.x,
-                                .y = entry.after.y - entry.jolt.y};
-          const Vector2F otherAfter = paths[indices[otherSide]].velocity;
-          const Vector2F otherBefore{.x = otherAfter.x - jolts[otherSide].x,
-                                     .y = otherAfter.y - jolts[otherSide].y};
-          ++stats.collisionKnocksBySituation[knockSituation(
-              indices[side], indices[otherSide], before, otherBefore,
-              scaled(add(oneAt, twoAt), 0.5F),
-              getSimulatedSeconds() + static_cast<double>(now))];
-          countKnockBreakdown(stats, player, players[indices[otherSide]],
-                              indices[side], indices[otherSide], before,
-                              otherBefore);
-        }
-      }
-      // Who ran into whom, and when: a re-hit is read against it.
-      for (std::size_t side = 0; side < 2 && bothPlayers; ++side)
-      {
-        players[indices[side]].lastContactSlot =
-            static_cast<std::int8_t>(indices[1 - side]);
-        players[indices[side]].lastContactAt =
-            getSimulatedSeconds() + static_cast<double>(now);
-      }
-      lastCollisions.push_back(record);
-      countHit(stats, jolts);
-    }
-
-    // Wound forward to the end of the step: the hit players only (everyone
-    // else's line ends where his body left him).
-    for (std::size_t index = 0; index < colliders.count; ++index)
-    {
-      if (!paths[index].hit)
+      MatchPlayer& player = *colliders.bodies[indices[side]];
+      CollisionSide& entry = record.sides[side];
+      noteSide(entry, player, jolts[side], paths[indices[side]].velocity);
+      if (paths[indices[side]].inverseMass == 0.0F)
       {
         continue;
       }
-      MatchPlayer& player = *colliders.bodies[index];
-      const PitchPoint end = asPoint(pointOnLine(paths[index], dt));
-      player.position = moveBody(player.position, end);
-      player.velocity = paths[index].velocity;
+      const float jolt = length(jolts[side]);
+      entry.endsUp =
+          length(entry.after) /
+          std::max(directionTopSpeedBinturong(player, entry.after), EPSILON);
+      entry.sudden = jolt / std::max(hardestBrakingBinturong(player) *
+                                         C::SUDDEN_WINDOW_SECONDS,
+                                     EPSILON);
+      judgeKnock(player, entry, dt - now);
+      // The knock breakdowns are the players' own.
+      if (entry.outcome > 0 && bothPlayers)
+      {
+        const std::size_t otherSide = 1 - side;
+        const Vector2F before{.x = entry.after.x - entry.jolt.x,
+                              .y = entry.after.y - entry.jolt.y};
+        const Vector2F otherAfter = paths[indices[otherSide]].velocity;
+        const Vector2F otherBefore{.x = otherAfter.x - jolts[otherSide].x,
+                                   .y = otherAfter.y - jolts[otherSide].y};
+        ++stats.collisionKnocksBySituation[knockSituation(
+            indices[side], indices[otherSide], before, otherBefore,
+            scaled(add(oneAt, twoAt), 0.5F),
+            getSimulatedSeconds() + static_cast<double>(now))];
+        countKnockBreakdown(stats, player, players[indices[otherSide]],
+                            indices[side], indices[otherSide], before,
+                            otherBefore);
+      }
     }
-
-    easeOverlaps(paths, colliders);
+    // Who ran into whom, and when: a re-hit is read against it.
+    for (std::size_t side = 0; side < 2 && bothPlayers; ++side)
+    {
+      players[indices[side]].lastContactSlot =
+          static_cast<std::int8_t>(indices[1 - side]);
+      players[indices[side]].lastContactAt =
+          getSimulatedSeconds() + static_cast<double>(now);
+    }
+    lastCollisions.push_back(record);
+    countHit(stats, jolts);
   }
-  separatePlayers();
+
+  windForward(paths, colliders, dt, [this](PitchPoint from, PitchPoint to)
+              { return moveBody(from, to); });
+  easeOverlaps(paths, colliders);
 }
 
 namespace

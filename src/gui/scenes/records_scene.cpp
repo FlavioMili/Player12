@@ -164,7 +164,7 @@ void RecordsScene::refresh()
   if (club_id == 0 && managed) club_id = managed->get().getId();
   if (league_id == 0 && managed) league_id = managed->get().getLeagueId();
   const auto gamedata = controller.getGameData();
-  const auto known = [&](PlayerID id)
+  const auto known = [&gamedata](PlayerID id)
   { return id != 0 && gamedata && gamedata->getPlayer(id) ? id : PlayerID{0}; };
 
   club_records.clear();

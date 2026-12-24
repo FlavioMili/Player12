@@ -679,7 +679,7 @@ SDL_Window* GUIView::getWindow() const { return window; }
 
 GameController& GUIView::getController() const { return controller; }
 
-void GUIView::paintInterface() const
+void GUIView::paintInterface()
 {
   // The SDL_Renderer backend scales only clip rectangles by the framebuffer
   // scale; vertex positions are in window coordinates. Without this, a
@@ -690,7 +690,7 @@ void GUIView::paintInterface() const
   interfaceUnpainted = false;
 }
 
-void GUIView::skipPainting() const
+void GUIView::skipPainting()
 {
   // Glyphs and icons first used in this frame are needed by later ones.
   if (ImVector<ImTextureData*>* textures = ImGui::GetDrawData()->Textures;
@@ -707,7 +707,7 @@ void GUIView::skipPainting() const
   interfaceUnpainted = true;
 }
 
-bool GUIView::captureScreenshot(std::string_view path) const
+bool GUIView::captureScreenshot(std::string_view path)
 {
   if ((renderer == nullptr) || path.empty())
   {

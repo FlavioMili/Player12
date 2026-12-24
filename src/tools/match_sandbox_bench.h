@@ -158,6 +158,13 @@ class BenchResults
   int repeats = 0;
   std::vector<std::string> tuningChanges;
 
+  BenchResults() = default;
+  BenchResults(const BenchResults&) = default;
+  BenchResults(BenchResults&&) noexcept = default;
+  BenchResults& operator=(const BenchResults&) = default;
+  BenchResults& operator=(BenchResults&&) noexcept = default;
+  ~BenchResults() = default;
+
   void add(BenchRow row);
   [[nodiscard]] const std::vector<BenchRow>& rows() const { return all; }
   /** The test's cell at a skill, by test id (so runs of different

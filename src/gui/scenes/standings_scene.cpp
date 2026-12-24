@@ -502,15 +502,7 @@ void StandingsScene::renderSeasonSelector()
         past_season.reset();
         refresh();
       }
-      for (const uint16_t season : past_seasons)
-      {
-        if (seasonOption(season, seasonLabel(season),
-                         past_season.has_value() && *past_season == season))
-        {
-          past_season = season;
-          refresh();
-        }
-      }
+      renderPastSeasonOptions();
       ImGui::EndCombo();
     }
   }
@@ -528,6 +520,19 @@ void StandingsScene::renderSeasonSelector()
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(Theme::palette().faint, "%s",
                        LOC("STANDINGS_TIEBREAK_HELP"));
+  }
+}
+
+void StandingsScene::renderPastSeasonOptions()
+{
+  for (const uint16_t season : past_seasons)
+  {
+    if (seasonOption(season, seasonLabel(season),
+                     past_season.has_value() && *past_season == season))
+    {
+      past_season = season;
+      refresh();
+    }
   }
 }
 

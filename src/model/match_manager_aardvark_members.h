@@ -13,6 +13,8 @@
 // clang-format off
   // --- Aardvark manager ------------------------------------------------------
   void runAiSubstitutionsForAardvark(bool homeTeam);
+  /** Takes off the injured at the first stoppage, replaced when possible. */
+  void replaceInjuredAardvark(bool homeTeam);
   /** Takes off the side's players the medical staff limited to an hour. */
   void runMedicalSubstitutionsAardvark(bool homeTeam);
   const Player* chooseReplacementAardvark(bool homeTeam, PlayerRole role, bool wantGoalkeeper) const;

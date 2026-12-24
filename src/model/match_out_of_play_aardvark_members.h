@@ -23,4 +23,7 @@
   void setupPenaltyAardvark(bool homeTeam);
   void placeTakerAardvark(MatchPlayer& taker, PitchPoint spot);
   void completeRestartAardvark();
-// clang-format on
+  void takeRestartKickAardvark(MatchPlayer& taker,
+                               const std::optional<RestartLineUp>& linedUp,
+                               MatchState restartState, bool userPass);
+  // clang-format on

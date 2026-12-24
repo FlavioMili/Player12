@@ -58,6 +58,8 @@ class StandingsScene : public ManagementScene
 
   void renderCompetitionSelector();
   void renderSeasonSelector();
+  /** The archived seasons in the season picker's combo box. */
+  void renderPastSeasonOptions();
   void renderHighlights();
   void renderTable(float width, float height);
   void renderStandingRow(size_t index, UI::ColumnMask mask, TeamID clubId,

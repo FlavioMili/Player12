@@ -362,7 +362,7 @@ bool State::applyCup()
     return false;
   }
   json& item = (*list)[static_cast<std::size_t>(cup)];
-  const auto text = [&](const char* path)
+  const auto text = [this](const char* path)
   {
     return std::ranges::find(cup_values, path, &EditorForm::Value::name)->text;
   };

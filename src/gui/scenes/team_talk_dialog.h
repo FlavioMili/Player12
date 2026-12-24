@@ -77,6 +77,11 @@ class TeamTalkDialog
 
   void renderOptions(GameController& controller);
   void renderResult() const;
+  void syncVisibility(bool embedded);
+  void renderHeading() const;
+  void offerDueTalk(GameController& controller, MatchEngine& engine, bool home);
+  void sendTalkModifiers(GameController& controller, MatchEngine& engine,
+                         TeamID managed, bool managedHome);
 
   TeamTalkMoment moment = TeamTalkMoment::PreMatch;
   int own_goals = 0;

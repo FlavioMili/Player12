@@ -168,7 +168,7 @@ const Player* injuryReplacement(const MatchPlayer& player,
 }
 }  // namespace
 
-void MatchEngine::runAiSubstitutionsForBinturong(bool homeTeam)
+void MatchEngine::replaceInjuredBinturong(bool homeTeam)
 {
   // Injured players leave at the first stoppage: replaced when possible, or
   // the team continues a player short.
@@ -187,8 +187,8 @@ void MatchEngine::runAiSubstitutionsForBinturong(bool homeTeam)
     // Treatment and the walk off hold up the restart.
     extendRestart(MatchTuning::Timing::INJURY_DELAY_SECONDS);
     const Player* replacement = injuryReplacement(
-        player, [&] { return canSubstitute(homeTeam); },
-        [&](PlayerRole role, bool keeper)
+        player, [this, homeTeam] { return canSubstitute(homeTeam); },
+        [this, homeTeam](PlayerRole role, bool keeper)
         { return chooseReplacementBinturong(homeTeam, role, keeper); });
     if ((replacement == nullptr) ||
         !performSubstitution(player, replacement, SubstitutionReason::INJURY))
@@ -196,6 +196,11 @@ void MatchEngine::runAiSubstitutionsForBinturong(bool homeTeam)
       removeFromPitch(player);
     }
   }
+}
+
+void MatchEngine::runAiSubstitutionsForBinturong(bool homeTeam)
+{
+  replaceInjuredBinturong(homeTeam);
 
   if (!medicalFlags.empty())
   {

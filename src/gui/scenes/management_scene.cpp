@@ -1385,6 +1385,75 @@ bool stepThroughHub(GUIView* view, NavSection shownSection, bool unemployed)
   Navigation::open(view, sections[static_cast<size_t>(next)]);
   return true;
 }
+/** Sidebar state shared by the hub items of one frame. */
+struct SidebarFrame
+{
+  GUIView* guiView;
+  GameController& controller;
+  bool unemployed;
+  bool collapsed;
+  const NavHub* currentHub;
+  size_t subCount;
+  const std::array<NavSection, MAX_HUB_SECTIONS>& subSections;
+  float itemHeight;
+  float subHeight;
+  const NavHub* hoveredHub;
+  ImVec2 hoveredAnchor;
+};
+
+/** Screens of the expanded hub, listed under its label. */
+template <typename NavCurrent>
+void renderSubSections(GUIView* guiView, GameController& controller,
+                       const std::array<NavSection, MAX_HUB_SECTIONS>& sections,
+                       size_t count, float height, const NavCurrent& navCurrent)
+{
+  for (size_t index = 0; index < count; ++index)
+  {
+    const NavSection section = sections[index];
+    if (subNavItem(LOC(labelKeyOf(section)), section == navCurrent(), height,
+                   sectionBadge(controller, section)) &&
+        section != navCurrent())
+    {
+      sidebarHasKeyboard() = true;
+      Navigation::open(guiView, section);
+    }
+  }
+}
+
+/** One hub button of the sidebar, followed by its screens when expanded. */
+template <typename NavCurrent>
+void renderHubItems(SidebarFrame& frame, const NavHub& hub,
+                    const NavCurrent& navCurrent)
+{
+  const NavSection first = firstOpenSection(hub, frame.unemployed);
+  if (first == NavSection::NONE) return;
+  std::array<NavSection, MAX_HUB_SECTIONS> sections{};
+  const size_t count = openSections(hub, frame.unemployed, sections);
+  size_t badge = 0U;
+  for (size_t index = 0; index < count; ++index)
+    badge += sectionBadge(frame.controller, sections[index]);
+  const bool current = frame.currentHub == &hub;
+  const bool expanded = current && frame.subCount > 0;
+  // Collapsed: hubs with several screens open a flyout on hover.
+  const bool flyout = frame.collapsed && count > 1;
+  if (navItem(LOC(hub.label_key), shortcutLabel(hub.action),
+              current && !expanded, hub.icon, frame.collapsed, frame.itemHeight,
+              badge, expanded, !flyout))
+  {
+    sidebarHasKeyboard() = true;
+    Navigation::open(frame.guiView, first);
+  }
+  if (flyout && ImGui::IsItemHovered())
+  {
+    frame.hoveredHub = &hub;
+    frame.hoveredAnchor =
+        ImVec2(ImGui::GetItemRectMax().x, ImGui::GetItemRectMin().y);
+  }
+  if (!expanded) return;
+  renderSubSections(frame.guiView, frame.controller, frame.subSections,
+                    frame.subCount, frame.subHeight, navCurrent);
+}
+
 }  // namespace
 
 void ManagementScene::renderSidebar(bool collapsed)
@@ -1456,54 +1525,18 @@ void ManagementScene::renderSidebar(bool collapsed)
 
   ImGui::Dummy(ImVec2(0.0f, Theme::Space::S * Theme::scale()));
   const float subHeight = itemHeight * SUB_ITEM_RATIO;
-  const NavHub* hoveredHub = nullptr;
-  ImVec2 hoveredAnchor;
-  for (const NavHub& hub : NAV_HUBS)
-  {
-    const NavSection first = firstOpenSection(hub, unemployed);
-    if (first == NavSection::NONE) continue;
-    std::array<NavSection, MAX_HUB_SECTIONS> sections{};
-    const size_t count = openSections(hub, unemployed, sections);
-    size_t badge = 0U;
-    for (size_t index = 0; index < count; ++index)
-      badge += sectionBadge(controller, sections[index]);
-    const bool current = currentHub == &hub;
-    const bool expanded = current && subCount > 0;
-    // Collapsed: hubs with several screens open a flyout on hover.
-    const bool flyout = collapsed && count > 1;
-    if (navItem(LOC(hub.label_key), shortcutLabel(hub.action),
-                current && !expanded, hub.icon, collapsed, itemHeight, badge,
-                expanded, !flyout))
-    {
-      sidebarHasKeyboard() = true;
-      Navigation::open(guiView, first);
-    }
-    if (flyout && ImGui::IsItemHovered())
-    {
-      hoveredHub = &hub;
-      hoveredAnchor =
-          ImVec2(ImGui::GetItemRectMax().x, ImGui::GetItemRectMin().y);
-    }
-    if (!expanded) continue;
-    for (size_t index = 0; index < subCount; ++index)
-    {
-      const NavSection section = subSections[index];
-      if (subNavItem(LOC(labelKeyOf(section)), section == navSection(),
-                     subHeight, sectionBadge(controller, section)) &&
-          section != navSection())
-      {
-        sidebarHasKeyboard() = true;
-        Navigation::open(guiView, section);
-      }
-    }
-  }
+  SidebarFrame frame{guiView,    controller, unemployed,  collapsed,
+                     currentHub, subCount,   subSections, itemHeight,
+                     subHeight,  nullptr,    ImVec2()};
+  const auto navCurrent = [this] { return navSection(); };
+  for (const NavHub& hub : NAV_HUBS) renderHubItems(frame, hub, navCurrent);
   sidebar_nav_overflow = ImGui::GetScrollMaxY() > 0.0f;
 
   ImGui::EndChild();
-  if (hoveredHub != nullptr)
+  if (frame.hoveredHub != nullptr)
   {
-    flyout_hub = static_cast<int>(hoveredHub - NAV_HUBS.data());
-    flyout_anchor = hoveredAnchor;
+    flyout_hub = static_cast<int>(frame.hoveredHub - NAV_HUBS.data());
+    flyout_anchor = frame.hoveredAnchor;
     flyout_grace = FLYOUT_GRACE_SECONDS;
   }
 
@@ -1601,6 +1634,29 @@ void ManagementScene::renderSidebarFlyout()
   if (hovered) flyout_grace = FLYOUT_GRACE_SECONDS;
   flyout_grace -= ImGui::GetIO().DeltaTime;
   if (chosen || flyout_grace <= 0.0f) flyout_hub = -1;
+}
+
+void ManagementScene::renderToast(float gap, float textY, float frameHeight,
+                                  float toastEdge)
+{
+  if (toast_seconds > 0.0f && !toast_message.empty())
+  {
+    const Theme::Palette& palette = Theme::palette();
+    const float alpha =
+        Theme::reducedMotion() ? 1.0f : std::min(1.0f, toast_seconds / 0.4f);
+    ImGui::SameLine(0.0f, gap);
+    ImGui::SetCursorPosY(textY);
+    const float toastRoom = toastEdge - ImGui::GetCursorPosX();
+    const ImVec4& tone = toast_is_error ? palette.negative : palette.positive;
+    const ImVec2 clipMin = ImGui::GetCursorScreenPos();
+    ImGui::PushClipRect(
+        clipMin,
+        ImVec2(clipMin.x + std::max(0.0f, toastRoom), clipMin.y + frameHeight),
+        true);
+    ImGui::TextColored(ImVec4(tone.x, tone.y, tone.z, alpha), "%s",
+                       toast_message.c_str());
+    ImGui::PopClipRect();
+  }
 }
 
 void ManagementScene::renderTopBar(float height)
@@ -1716,24 +1772,8 @@ void ManagementScene::renderTopBar(float height)
   // line) keeps the Play Match button inside the window when a toast shows.
   const float searchEndX = ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
 
-  if (toast_seconds > 0.0f && !toast_message.empty())
-  {
-    const float alpha =
-        Theme::reducedMotion() ? 1.0f : std::min(1.0f, toast_seconds / 0.4f);
-    ImGui::SameLine(0.0f, gap);
-    ImGui::SetCursorPosY(textY);
-    const float toastRoom = rightEdge - dateBlock - balanceBlock -
-                            continueBlock - gap - ImGui::GetCursorPosX();
-    const ImVec4& tone = toast_is_error ? palette.negative : palette.positive;
-    const ImVec2 clipMin = ImGui::GetCursorScreenPos();
-    ImGui::PushClipRect(
-        clipMin,
-        ImVec2(clipMin.x + std::max(0.0f, toastRoom), clipMin.y + frameHeight),
-        true);
-    ImGui::TextColored(ImVec4(tone.x, tone.y, tone.z, alpha), "%s",
-                       toast_message.c_str());
-    ImGui::PopClipRect();
-  }
+  renderToast(gap, textY, frameHeight,
+              rightEdge - dateBlock - balanceBlock - continueBlock - gap);
 
   const float clusterWidth = dateBlock + balanceWidth + continueBlock;
   ImGui::SameLine();

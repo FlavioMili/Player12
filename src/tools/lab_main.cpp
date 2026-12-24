@@ -1333,6 +1333,21 @@ void applyZoneComponent(SessionZone& zone, const ZoneComponent& choice)
   zone.body = *body;
 }
 
+/** Applies the choice to every zone of its name; true if there was one. */
+bool applyToNamedZones(SessionExercise& exercise, const ZoneComponent& choice)
+{
+  bool named = false;
+  for (SessionZone& zone : exercise.zones)
+  {
+    if (zone.name == choice.zone)
+    {
+      named = true;
+      applyZoneComponent(zone, choice);
+    }
+  }
+  return named;
+}
+
 void applyZoneComponents(SessionPlan& plan,
                          const std::vector<ZoneComponent>& zoneComponents)
 {
@@ -1341,14 +1356,7 @@ void applyZoneComponents(SessionPlan& plan,
     bool named = false;
     for (SessionExercise& exercise : plan.exercises)
     {
-      for (SessionZone& zone : exercise.zones)
-      {
-        if (zone.name == choice.zone)
-        {
-          named = true;
-          applyZoneComponent(zone, choice);
-        }
-      }
+      named = applyToNamedZones(exercise, choice) || named;
     }
     if (!named)
     {

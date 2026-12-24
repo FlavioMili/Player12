@@ -732,6 +732,8 @@ class GameController
   uint32_t calculateMaxPrice(PlayerID player_id, TeamID buyer_id,
                              const SquadNeeds& needs) const;
   void evaluateAndActForTeam(TeamID team_id);
+  /** Lists the weakest of a role's surplus; true when he is on the market. */
+  bool sellSurplus(TeamID team_id, PlayerRole role, int surplus_count);
   std::vector<PlayerID> findTargetsForRole(PlayerRole role, TeamID buyer_id,
                                            const SquadNeeds& needs) const;
   PlayerRole getRoleCategory(PlayerRole role) const;
@@ -1750,5 +1752,5 @@ class GameController
 
   /** Writes the autosaves. The last member: it is destroyed first, which waits
    * for a file being written while everything it reports to still exists. */
-  mutable SaveWriter save_writer;
+  SaveWriter save_writer;
 };

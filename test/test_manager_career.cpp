@@ -348,7 +348,7 @@ TEST(ManagerCareerMarket, TopFlightChangesMatchRealRates)
       top_flight.insert(top_flight.end(), clubs.begin(), clubs.end());
   }
   ASSERT_GE(top_flight.size(), 20u);
-  const auto strength = [&](TeamID team_id)
+  const auto strength = [&controller](TeamID team_id)
   {
     return 50.0f +
            0.3f * static_cast<float>(

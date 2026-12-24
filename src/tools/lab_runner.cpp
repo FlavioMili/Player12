@@ -1181,6 +1181,380 @@ void addGapMetrics(std::map<std::string, Estimate>& metrics,
     }
   }
 }
+
+/** The pressers' calls (press_*). */
+template <typename Column>
+void addPressMetrics(std::map<std::string, Estimate>& metrics,
+                     const Column& column)
+{
+  const auto press = [&column](int MatchSample::* member)
+  { return column([member](const MatchSample& s) { return s.*member; }); };
+  metrics["press_shadow_checks_per_match"] =
+      meanEstimate(press(&MatchSample::press_shadow_checks));
+  metrics["press_shadow_one_share"] =
+      ratioEstimate(press(&MatchSample::press_shadow_one),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_shadow_two_go_share"] =
+      ratioEstimate(press(&MatchSample::press_shadow_two_go),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_shadow_nobody_share"] =
+      ratioEstimate(press(&MatchSample::press_shadow_nobody),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_shadow_with_doubt_share"] =
+      ratioEstimate(press(&MatchSample::press_shadow_with_doubt),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_calls_per_match"] =
+      meanEstimate(press(&MatchSample::press_calls_made));
+  metrics["press_calls_right_share"] =
+      ratioEstimate(press(&MatchSample::press_calls_right),
+                    press(&MatchSample::press_calls_made));
+  constexpr double PRESS_MILLIS_PER_SECOND = 1000.0;
+  metrics["press_call_seconds"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return s.press_call_millis / PRESS_MILLIS_PER_SECOND; }),
+      press(&MatchSample::press_calls_made));
+  metrics["press_commits_carried_per_match"] =
+      meanEstimate(press(&MatchSample::press_commits_carried));
+  metrics["press_go_one_share"] =
+      ratioEstimate(press(&MatchSample::press_go_one),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_go_several_share"] =
+      ratioEstimate(press(&MatchSample::press_go_several),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_go_none_share"] =
+      ratioEstimate(press(&MatchSample::press_go_none),
+                    press(&MatchSample::press_shadow_checks));
+  metrics["press_first_switches_per_match"] =
+      meanEstimate(press(&MatchSample::press_first_switches));
+  {
+    // Step P6's diagnosis, as shares of the hand-offs.
+    const auto switches = press(&MatchSample::press_first_switches);
+    const std::array<const char*, 6> whyNames{
+        "press_switch_down_share",   "press_switch_stood_down_share",
+        "press_switch_beaten_share", "press_switch_tie_share",
+        "press_switch_real_share",   "press_switch_other_share"};
+    for (std::size_t why = 0; why < whyNames.size(); ++why)
+    {
+      metrics[whyNames.at(why)] = ratioEstimate(
+          column([why](const MatchSample& s)
+                 { return static_cast<double>(s.press_switch_why.at(why)); }),
+          switches);
+    }
+    const std::array<const char*, 3> heldNames{"press_switch_held_short_share",
+                                               "press_switch_held_mid_share",
+                                               "press_switch_held_long_share"};
+    for (std::size_t held = 0; held < heldNames.size(); ++held)
+    {
+      metrics[heldNames.at(held)] = ratioEstimate(
+          column([held](const MatchSample& s)
+                 { return static_cast<double>(s.press_switch_held.at(held)); }),
+          switches);
+    }
+    metrics["press_switch_back_share"] =
+        ratioEstimate(press(&MatchSample::press_switch_back), switches);
+    metrics["press_switch_via_gap_share"] =
+        ratioEstimate(press(&MatchSample::press_switch_via_gap), switches);
+  }
+  metrics["press_second_checks_per_match"] =
+      meanEstimate(press(&MatchSample::press_second_checks));
+  metrics["press_second_switches_per_match"] =
+      meanEstimate(press(&MatchSample::press_second_switches));
+  metrics["press_second_double_up_share"] =
+      ratioEstimate(press(&MatchSample::press_second_double_up),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_block_lane_share"] =
+      ratioEstimate(press(&MatchSample::press_second_block_lane),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_cover_share"] =
+      ratioEstimate(press(&MatchSample::press_second_cover),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_no_job_share"] =
+      ratioEstimate(press(&MatchSample::press_second_no_job),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_several_share"] =
+      ratioEstimate(press(&MatchSample::press_second_several),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_held_share"] =
+      ratioEstimate(press(&MatchSample::press_second_held),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_none_share"] =
+      ratioEstimate(press(&MatchSample::press_second_none),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_stood_down_share"] =
+      ratioEstimate(press(&MatchSample::press_second_stood_down),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_with_doubt_share"] =
+      ratioEstimate(press(&MatchSample::press_second_with_doubt),
+                    press(&MatchSample::press_second_checks));
+  metrics["press_second_is_nearest_share"] =
+      ratioEstimate(press(&MatchSample::press_second_is_nearest),
+                    press(&MatchSample::press_second_own_call));
+}
+
+/** Contact between players and what came of it. */
+template <typename Column>
+void addCollisionMetrics(std::map<std::string, Estimate>& metrics,
+                         const Column& column)
+{
+  metrics["collisions_per_match"] = meanEstimate(column(
+      [](const MatchSample& s) { return static_cast<double>(s.collisions); }));
+  metrics["collisions_jolt_two_per_match"] = meanEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.collisions_jolt_two); }));
+  metrics["collisions_jolt_four_per_match"] = meanEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.collisions_jolt_four); }));
+  metrics["collision_stumbles_per_match"] = meanEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.collision_stumbles); }));
+  metrics["collision_falls_per_match"] =
+      meanEstimate(column([](const MatchSample& s)
+                          { return static_cast<double>(s.collision_falls); }));
+  metrics["collision_slips_per_match"] =
+      meanEstimate(column([](const MatchSample& s)
+                          { return static_cast<double>(s.collision_slips); }));
+  const std::vector<double> knocks = column(
+      [](const MatchSample& s)
+      {
+        return static_cast<double>(s.collision_stumbles + s.collision_falls);
+      });
+  metrics["collision_knocks_by_ends_up_share"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.collision_knocks_by_ends_up); }),
+      knocks);
+  metrics["collision_knocks_small_jolt_share"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.collision_knocks_small_jolt); }),
+      knocks);
+  const auto perMatch = [&metrics, &column](const char* name, auto field)
+  {
+    metrics[name] =
+        meanEstimate(column([field](const MatchSample& s)
+                            { return static_cast<double>(s.*field); }));
+  };
+  perMatch("collision_big_hits_per_match", &MatchSample::collision_big_hits);
+  perMatch("touches_shielded_per_match", &MatchSample::touches_shielded);
+  perMatch("step_in_moves_per_match", &MatchSample::step_in_moves);
+  perMatch("calls_skipped_fallen_per_match",
+           &MatchSample::calls_skipped_fallen);
+  perMatch("press_calls_instant_per_match", &MatchSample::press_calls_instant);
+  perMatch("press_calls_goal_side_per_match",
+           &MatchSample::press_calls_goal_side);
+  perMatch("calls_slowed_stumbling_per_match",
+           &MatchSample::calls_slowed_stumbling);
+  perMatch("passes_loose_off_target_per_match",
+           &MatchSample::passes_loose_off_target);
+  perMatch("passes_loose_ran_past_per_match",
+           &MatchSample::passes_loose_ran_past);
+  {
+    const std::array<const char*, 3> names{"tackle_touch_control_per_match",
+                                           "tackle_touch_poke_per_match",
+                                           "tackle_touch_step_in_per_match"};
+    for (std::size_t technique = 0; technique < names.size(); ++technique)
+    {
+      metrics[names.at(technique)] = meanEstimate(column(
+          [technique](const MatchSample& s)
+          { return static_cast<double>(s.tackle_touches.at(technique)); }));
+    }
+  }
+  perMatch("collision_falls_losing_ball_per_match",
+           &MatchSample::collision_falls_losing_ball);
+  perMatch("collision_down_play_seconds_per_match",
+           &MatchSample::collision_down_play_seconds);
+  perMatch("collision_get_ups_for_ball_per_match",
+           &MatchSample::collision_get_ups_for_ball);
+  perMatch("collision_get_ups_in_stoppage_per_match",
+           &MatchSample::collision_get_ups_in_stoppage);
+  perMatch("collision_get_ups_gingerly_per_match",
+           &MatchSample::collision_get_ups_gingerly);
+  perMatch("collision_get_ups_fixed_per_match",
+           &MatchSample::collision_get_ups_fixed);
+  perMatch("collision_downs_fifteen_per_match",
+           &MatchSample::collision_downs_fifteen);
+  perMatch("collision_ball_off_fallen_per_match",
+           &MatchSample::collision_ball_off_fallen);
+  perMatch("give_way_slows_per_match", &MatchSample::give_way_slows);
+  perMatch("give_way_rounds_per_match", &MatchSample::give_way_rounds);
+  perMatch("give_way_holds_per_match", &MatchSample::give_way_holds);
+  for (std::size_t kind = 0; kind < 4; ++kind)
+  {
+    static constexpr std::array<const char*, 4> KINDS{"chase", "hold",
+                                                      "support", "recover"};
+    metrics[std::format("way_rounds_started_{}_per_match", KINDS[kind])] =
+        meanEstimate(column(
+            [kind](const MatchSample& s)
+            { return static_cast<double>(s.way_rounds_started[kind]); }));
+    metrics[std::format("way_round_refreshes_{}_per_match", KINDS[kind])] =
+        meanEstimate(column(
+            [kind](const MatchSample& s)
+            { return static_cast<double>(s.way_round_refreshes[kind]); }));
+  }
+  for (std::size_t index = 0; index < 8; ++index)
+  {
+    metrics[std::format("collision_knocks_situation_{}_share", index)] =
+        ratioEstimate(column(
+                          [index](const MatchSample& s)
+                          {
+                            return static_cast<double>(
+                                s.collision_knocks_by_situation[index]);
+                          }),
+                      knocks);
+  }
+  {
+    // Knocks with a loose-ball chaser in them: what the other was doing.
+    const std::vector<double> chaseKnocks = column(
+        [](const MatchSample& s)
+        {
+          double total = 0.0;
+          for (const int knockCount : s.collision_chase_knocks_with)
+          {
+            total += knockCount;
+          }
+          return total;
+        });
+    metrics["collision_chase_knocks_share"] =
+        ratioEstimate(chaseKnocks, knocks);
+    metrics["collision_chase_knocks_on_chaser_share"] = ratioEstimate(
+        column(
+            [](const MatchSample& s)
+            {
+              return static_cast<double>(s.collision_chase_knocks_on_chaser);
+            }),
+        chaseKnocks);
+    for (std::size_t index = 0; index <= PLAYER_INTENT_COUNT; ++index)
+    {
+      metrics[std::format("collision_chase_knocks_with_{}_share",
+                          index == PLAYER_INTENT_COUNT
+                              ? std::string_view("team_mate_chasing")
+                              : MatchEngineInternal::intentName(
+                                    static_cast<PlayerIntent>(index)))] =
+          ratioEstimate(column(
+                            [index](const MatchSample& s)
+                            {
+                              return static_cast<double>(
+                                  s.collision_chase_knocks_with[index]);
+                            }),
+                        chaseKnocks);
+    }
+  }
+  for (std::size_t index = 0; index < PLAYER_INTENT_COUNT; ++index)
+  {
+    metrics[std::format(
+        "collision_knocks_intent_{}_share",
+        MatchEngineInternal::intentName(static_cast<PlayerIntent>(index)))] =
+        ratioEstimate(column(
+                          [index](const MatchSample& s)
+                          {
+                            return static_cast<double>(
+                                s.collision_knocks_by_intent[index]);
+                          }),
+                      knocks);
+  }
+  metrics["collision_down_seconds_per_fall"] = ratioEstimate(
+      column([](const MatchSample& s) { return s.collision_down_seconds; }),
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.collision_falls); }));
+}
+
+/** Movement modes, braking, emptied players and movement jitter. */
+template <typename Column>
+void addMovementMetrics(std::map<std::string, Estimate>& metrics,
+                        const Column& column,
+                        const std::vector<double>& fullMatchPlayers)
+{
+  // Time and distance in each movement mode, by each player's own bands.
+  const std::vector<double> modeTime = column(
+      [](const MatchSample& s)
+      {
+        double total = 0.0;
+        for (const double seconds : s.mode_seconds)
+        {
+          total += seconds;
+        }
+        return total;
+      });
+  for (std::size_t mode = 0; mode < MOVEMENT_MODE_COUNT; ++mode)
+  {
+    const std::string name = movementModeName(static_cast<MovementMode>(mode));
+    metrics["mode_" + name + "_time_share"] = ratioEstimate(
+        column([mode](const MatchSample& s) { return s.mode_seconds[mode]; }),
+        modeTime);
+    metrics["mode_" + name + "_km"] =
+        ratioEstimate(column([mode](const MatchSample& s)
+                             { return s.mode_metres[mode] / 1000.0; }),
+                      fullMatchPlayers);
+  }
+  metrics["braking_energy_share"] = ratioEstimate(
+      column([](const MatchSample& s) { return s.full_match_braking_energy; }),
+      column([](const MatchSample& s) { return s.full_match_energy; }));
+  metrics["braking_anaerobic_share"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return s.full_match_braking_anaerobic; }),
+      column([](const MatchSample& s) { return s.full_match_anaerobic; }));
+  metrics["emptied_share"] = ratioEstimate(
+      column([](const MatchSample& s) { return s.emptied_players; }),
+      fullMatchPlayers);
+  metrics["empty_minute_mean"] = ratioEstimate(
+      column([](const MatchSample& s) { return s.empty_minute_sum; }),
+      column([](const MatchSample& s) { return s.emptied_players; }));
+  metrics["peak5_next_change"] = ratioEstimate(
+      column([](const MatchSample& s) { return s.peak_next_change_sum; }),
+      column([](const MatchSample& s) { return s.peak_next_players; }));
+  // Movement jitter: the plan's scheduled refreshes, summed over intents.
+  const auto planned = [&column](auto field)
+  {
+    return column(
+        [field](const MatchSample& s)
+        {
+          double sum = 0.0;
+          for (const auto& bucket : s.jitter.byIntent)
+          {
+            sum += static_cast<double>(bucket.*field);
+          }
+          return sum;
+        });
+  };
+  using Bucket = MovementJitterStats::ByIntent;
+  const std::vector<double> refreshes = planned(&Bucket::refreshes);
+  const std::vector<double> targetMoves = planned(&Bucket::moves);
+  const std::vector<double> switches = planned(&Bucket::switchesIn);
+  const std::vector<double> playerMinutes = column(
+      [](const MatchSample& s) { return s.jitter.playerSeconds / 60.0; });
+  metrics["jitter_target_move_m"] =
+      ratioEstimate(planned(&Bucket::targetMoveMetres), refreshes);
+  metrics["jitter_moving_share"] = ratioEstimate(targetMoves, refreshes);
+  metrics["jitter_reversal_share"] =
+      ratioEstimate(planned(&Bucket::reversals), targetMoves);
+  metrics["jitter_reversals_per_minute"] =
+      ratioEstimate(planned(&Bucket::reversals), playerMinutes);
+  metrics["jitter_switches_per_minute"] =
+      ratioEstimate(switches, playerMinutes);
+  metrics["jitter_flip_back_share"] =
+      ratioEstimate(planned(&Bucket::flipBacks), switches);
+  metrics["jitter_event_refreshes_per_minute"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.jitter.eventRefreshes); }),
+      playerMinutes);
+  metrics["jitter_event_target_move_m"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return s.jitter.eventTargetMoveMetres; }),
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.jitter.eventRefreshes); }));
+  metrics["jitter_run_efficiency"] = ratioEstimate(
+      column([](const MatchSample& s) { return s.jitter.netMetres; }),
+      column([](const MatchSample& s) { return s.jitter.pathMetres; }));
+  metrics["jitter_sharp_turn_share"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.jitter.sharpTurns); }),
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.jitter.turnSamples); }));
+  metrics["jitter_speed_reversals_per_running_minute"] = ratioEstimate(
+      column([](const MatchSample& s)
+             { return static_cast<double>(s.jitter.speedReversals); }),
+      column([](const MatchSample& s)
+             { return s.jitter.runningSeconds / 60.0; }));
+}
+
 }  // namespace
 
 std::map<std::string, Estimate> matchMetrics(
@@ -1724,108 +2098,7 @@ std::map<std::string, Estimate> matchMetrics(
   metrics["loose_wrong_slower_missed_share"] = ratioEstimate(
       column([](const MatchSample& s) { return s.loose_wrong_slower_missed; }),
       looseWrong);
-  const auto press = [&column](int MatchSample::* member)
-  { return column([member](const MatchSample& s) { return s.*member; }); };
-  metrics["press_shadow_checks_per_match"] =
-      meanEstimate(press(&MatchSample::press_shadow_checks));
-  metrics["press_shadow_one_share"] =
-      ratioEstimate(press(&MatchSample::press_shadow_one),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_shadow_two_go_share"] =
-      ratioEstimate(press(&MatchSample::press_shadow_two_go),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_shadow_nobody_share"] =
-      ratioEstimate(press(&MatchSample::press_shadow_nobody),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_shadow_with_doubt_share"] =
-      ratioEstimate(press(&MatchSample::press_shadow_with_doubt),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_calls_per_match"] =
-      meanEstimate(press(&MatchSample::press_calls_made));
-  metrics["press_calls_right_share"] =
-      ratioEstimate(press(&MatchSample::press_calls_right),
-                    press(&MatchSample::press_calls_made));
-  constexpr double PRESS_MILLIS_PER_SECOND = 1000.0;
-  metrics["press_call_seconds"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return s.press_call_millis / PRESS_MILLIS_PER_SECOND; }),
-      press(&MatchSample::press_calls_made));
-  metrics["press_commits_carried_per_match"] =
-      meanEstimate(press(&MatchSample::press_commits_carried));
-  metrics["press_go_one_share"] =
-      ratioEstimate(press(&MatchSample::press_go_one),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_go_several_share"] =
-      ratioEstimate(press(&MatchSample::press_go_several),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_go_none_share"] =
-      ratioEstimate(press(&MatchSample::press_go_none),
-                    press(&MatchSample::press_shadow_checks));
-  metrics["press_first_switches_per_match"] =
-      meanEstimate(press(&MatchSample::press_first_switches));
-  {
-    // Step P6's diagnosis, as shares of the hand-offs.
-    const auto switches = press(&MatchSample::press_first_switches);
-    const std::array<const char*, 6> whyNames{
-        "press_switch_down_share",   "press_switch_stood_down_share",
-        "press_switch_beaten_share", "press_switch_tie_share",
-        "press_switch_real_share",   "press_switch_other_share"};
-    for (std::size_t why = 0; why < whyNames.size(); ++why)
-    {
-      metrics[whyNames.at(why)] = ratioEstimate(
-          column([why](const MatchSample& s)
-                 { return static_cast<double>(s.press_switch_why.at(why)); }),
-          switches);
-    }
-    const std::array<const char*, 3> heldNames{"press_switch_held_short_share",
-                                               "press_switch_held_mid_share",
-                                               "press_switch_held_long_share"};
-    for (std::size_t held = 0; held < heldNames.size(); ++held)
-    {
-      metrics[heldNames.at(held)] = ratioEstimate(
-          column([held](const MatchSample& s)
-                 { return static_cast<double>(s.press_switch_held.at(held)); }),
-          switches);
-    }
-    metrics["press_switch_back_share"] =
-        ratioEstimate(press(&MatchSample::press_switch_back), switches);
-    metrics["press_switch_via_gap_share"] =
-        ratioEstimate(press(&MatchSample::press_switch_via_gap), switches);
-  }
-  metrics["press_second_checks_per_match"] =
-      meanEstimate(press(&MatchSample::press_second_checks));
-  metrics["press_second_switches_per_match"] =
-      meanEstimate(press(&MatchSample::press_second_switches));
-  metrics["press_second_double_up_share"] =
-      ratioEstimate(press(&MatchSample::press_second_double_up),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_block_lane_share"] =
-      ratioEstimate(press(&MatchSample::press_second_block_lane),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_cover_share"] =
-      ratioEstimate(press(&MatchSample::press_second_cover),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_no_job_share"] =
-      ratioEstimate(press(&MatchSample::press_second_no_job),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_several_share"] =
-      ratioEstimate(press(&MatchSample::press_second_several),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_held_share"] =
-      ratioEstimate(press(&MatchSample::press_second_held),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_none_share"] =
-      ratioEstimate(press(&MatchSample::press_second_none),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_stood_down_share"] =
-      ratioEstimate(press(&MatchSample::press_second_stood_down),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_with_doubt_share"] =
-      ratioEstimate(press(&MatchSample::press_second_with_doubt),
-                    press(&MatchSample::press_second_checks));
-  metrics["press_second_is_nearest_share"] =
-      ratioEstimate(press(&MatchSample::press_second_is_nearest),
-                    press(&MatchSample::press_second_own_call));
+  addPressMetrics(metrics, column);
   const std::vector<double> looseCalls =
       column([](const MatchSample& s) { return s.loose_calls_made; });
   metrics["loose_calls_per_match"] = meanEstimate(looseCalls);
@@ -1848,164 +2121,7 @@ std::map<std::string, Estimate> matchMetrics(
       perTeam([](const MatchSample& s) { return s.intents_clear; });
   metrics["intents_control_per_team"] =
       perTeam([](const MatchSample& s) { return s.intents_control; });
-  metrics["collisions_per_match"] = meanEstimate(column(
-      [](const MatchSample& s) { return static_cast<double>(s.collisions); }));
-  metrics["collisions_jolt_two_per_match"] = meanEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.collisions_jolt_two); }));
-  metrics["collisions_jolt_four_per_match"] = meanEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.collisions_jolt_four); }));
-  metrics["collision_stumbles_per_match"] = meanEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.collision_stumbles); }));
-  metrics["collision_falls_per_match"] =
-      meanEstimate(column([](const MatchSample& s)
-                          { return static_cast<double>(s.collision_falls); }));
-  metrics["collision_slips_per_match"] =
-      meanEstimate(column([](const MatchSample& s)
-                          { return static_cast<double>(s.collision_slips); }));
-  const std::vector<double> knocks = column(
-      [](const MatchSample& s)
-      {
-        return static_cast<double>(s.collision_stumbles + s.collision_falls);
-      });
-  metrics["collision_knocks_by_ends_up_share"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.collision_knocks_by_ends_up); }),
-      knocks);
-  metrics["collision_knocks_small_jolt_share"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.collision_knocks_small_jolt); }),
-      knocks);
-  const auto perMatch = [&](const char* name, auto field)
-  {
-    metrics[name] =
-        meanEstimate(column([field](const MatchSample& s)
-                            { return static_cast<double>(s.*field); }));
-  };
-  perMatch("collision_big_hits_per_match", &MatchSample::collision_big_hits);
-  perMatch("touches_shielded_per_match", &MatchSample::touches_shielded);
-  perMatch("step_in_moves_per_match", &MatchSample::step_in_moves);
-  perMatch("calls_skipped_fallen_per_match",
-           &MatchSample::calls_skipped_fallen);
-  perMatch("press_calls_instant_per_match", &MatchSample::press_calls_instant);
-  perMatch("press_calls_goal_side_per_match",
-           &MatchSample::press_calls_goal_side);
-  perMatch("calls_slowed_stumbling_per_match",
-           &MatchSample::calls_slowed_stumbling);
-  perMatch("passes_loose_off_target_per_match",
-           &MatchSample::passes_loose_off_target);
-  perMatch("passes_loose_ran_past_per_match",
-           &MatchSample::passes_loose_ran_past);
-  {
-    const std::array<const char*, 3> names{"tackle_touch_control_per_match",
-                                           "tackle_touch_poke_per_match",
-                                           "tackle_touch_step_in_per_match"};
-    for (std::size_t technique = 0; technique < names.size(); ++technique)
-    {
-      metrics[names.at(technique)] = meanEstimate(column(
-          [technique](const MatchSample& s)
-          { return static_cast<double>(s.tackle_touches.at(technique)); }));
-    }
-  }
-  perMatch("collision_falls_losing_ball_per_match",
-           &MatchSample::collision_falls_losing_ball);
-  perMatch("collision_down_play_seconds_per_match",
-           &MatchSample::collision_down_play_seconds);
-  perMatch("collision_get_ups_for_ball_per_match",
-           &MatchSample::collision_get_ups_for_ball);
-  perMatch("collision_get_ups_in_stoppage_per_match",
-           &MatchSample::collision_get_ups_in_stoppage);
-  perMatch("collision_get_ups_gingerly_per_match",
-           &MatchSample::collision_get_ups_gingerly);
-  perMatch("collision_get_ups_fixed_per_match",
-           &MatchSample::collision_get_ups_fixed);
-  perMatch("collision_downs_fifteen_per_match",
-           &MatchSample::collision_downs_fifteen);
-  perMatch("collision_ball_off_fallen_per_match",
-           &MatchSample::collision_ball_off_fallen);
-  perMatch("give_way_slows_per_match", &MatchSample::give_way_slows);
-  perMatch("give_way_rounds_per_match", &MatchSample::give_way_rounds);
-  perMatch("give_way_holds_per_match", &MatchSample::give_way_holds);
-  for (std::size_t kind = 0; kind < 4; ++kind)
-  {
-    static constexpr std::array<const char*, 4> KINDS{"chase", "hold",
-                                                      "support", "recover"};
-    metrics[std::format("way_rounds_started_{}_per_match", KINDS[kind])] =
-        meanEstimate(column(
-            [kind](const MatchSample& s)
-            { return static_cast<double>(s.way_rounds_started[kind]); }));
-    metrics[std::format("way_round_refreshes_{}_per_match", KINDS[kind])] =
-        meanEstimate(column(
-            [kind](const MatchSample& s)
-            { return static_cast<double>(s.way_round_refreshes[kind]); }));
-  }
-  for (std::size_t index = 0; index < 8; ++index)
-  {
-    metrics[std::format("collision_knocks_situation_{}_share", index)] =
-        ratioEstimate(column(
-                          [index](const MatchSample& s)
-                          {
-                            return static_cast<double>(
-                                s.collision_knocks_by_situation[index]);
-                          }),
-                      knocks);
-  }
-  {
-    // Knocks with a loose-ball chaser in them: what the other was doing.
-    const std::vector<double> chaseKnocks = column(
-        [](const MatchSample& s)
-        {
-          double total = 0.0;
-          for (const int knockCount : s.collision_chase_knocks_with)
-          {
-            total += knockCount;
-          }
-          return total;
-        });
-    metrics["collision_chase_knocks_share"] =
-        ratioEstimate(chaseKnocks, knocks);
-    metrics["collision_chase_knocks_on_chaser_share"] = ratioEstimate(
-        column(
-            [](const MatchSample& s)
-            {
-              return static_cast<double>(s.collision_chase_knocks_on_chaser);
-            }),
-        chaseKnocks);
-    for (std::size_t index = 0; index <= PLAYER_INTENT_COUNT; ++index)
-    {
-      metrics[std::format("collision_chase_knocks_with_{}_share",
-                          index == PLAYER_INTENT_COUNT
-                              ? std::string_view("team_mate_chasing")
-                              : MatchEngineInternal::intentName(
-                                    static_cast<PlayerIntent>(index)))] =
-          ratioEstimate(column(
-                            [index](const MatchSample& s)
-                            {
-                              return static_cast<double>(
-                                  s.collision_chase_knocks_with[index]);
-                            }),
-                        chaseKnocks);
-    }
-  }
-  for (std::size_t index = 0; index < PLAYER_INTENT_COUNT; ++index)
-  {
-    metrics[std::format(
-        "collision_knocks_intent_{}_share",
-        MatchEngineInternal::intentName(static_cast<PlayerIntent>(index)))] =
-        ratioEstimate(column(
-                          [index](const MatchSample& s)
-                          {
-                            return static_cast<double>(
-                                s.collision_knocks_by_intent[index]);
-                          }),
-                      knocks);
-  }
-  metrics["collision_down_seconds_per_fall"] = ratioEstimate(
-      column([](const MatchSample& s) { return s.collision_down_seconds; }),
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.collision_falls); }));
+  addCollisionMetrics(metrics, column);
   metrics["blocks_popped_share"] = ratioEstimate(
       column([](const MatchSample& s) { return s.blocks_popped; }), blocks);
   metrics["free_ball_tackle_success"] = ratioEstimate(
@@ -2060,97 +2176,7 @@ std::map<std::string, Estimate> matchMetrics(
   metrics["anaerobic_energy_share"] = ratioEstimate(
       column([](const MatchSample& s) { return s.full_match_anaerobic; }),
       column([](const MatchSample& s) { return s.full_match_energy; }));
-  // Time and distance in each movement mode, by each player's own bands.
-  const std::vector<double> modeTime = column(
-      [](const MatchSample& s)
-      {
-        double total = 0.0;
-        for (const double seconds : s.mode_seconds)
-        {
-          total += seconds;
-        }
-        return total;
-      });
-  for (std::size_t mode = 0; mode < MOVEMENT_MODE_COUNT; ++mode)
-  {
-    const std::string name = movementModeName(static_cast<MovementMode>(mode));
-    metrics["mode_" + name + "_time_share"] = ratioEstimate(
-        column([mode](const MatchSample& s) { return s.mode_seconds[mode]; }),
-        modeTime);
-    metrics["mode_" + name + "_km"] =
-        ratioEstimate(column([mode](const MatchSample& s)
-                             { return s.mode_metres[mode] / 1000.0; }),
-                      fullMatchPlayers);
-  }
-  metrics["braking_energy_share"] = ratioEstimate(
-      column([](const MatchSample& s) { return s.full_match_braking_energy; }),
-      column([](const MatchSample& s) { return s.full_match_energy; }));
-  metrics["braking_anaerobic_share"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return s.full_match_braking_anaerobic; }),
-      column([](const MatchSample& s) { return s.full_match_anaerobic; }));
-  metrics["emptied_share"] = ratioEstimate(
-      column([](const MatchSample& s) { return s.emptied_players; }),
-      fullMatchPlayers);
-  metrics["empty_minute_mean"] = ratioEstimate(
-      column([](const MatchSample& s) { return s.empty_minute_sum; }),
-      column([](const MatchSample& s) { return s.emptied_players; }));
-  metrics["peak5_next_change"] = ratioEstimate(
-      column([](const MatchSample& s) { return s.peak_next_change_sum; }),
-      column([](const MatchSample& s) { return s.peak_next_players; }));
-  // Movement jitter: the plan's scheduled refreshes, summed over intents.
-  const auto planned = [&](auto field)
-  {
-    return column(
-        [field](const MatchSample& s)
-        {
-          double sum = 0.0;
-          for (const auto& bucket : s.jitter.byIntent)
-          {
-            sum += static_cast<double>(bucket.*field);
-          }
-          return sum;
-        });
-  };
-  using Bucket = MovementJitterStats::ByIntent;
-  const std::vector<double> refreshes = planned(&Bucket::refreshes);
-  const std::vector<double> targetMoves = planned(&Bucket::moves);
-  const std::vector<double> switches = planned(&Bucket::switchesIn);
-  const std::vector<double> playerMinutes = column(
-      [](const MatchSample& s) { return s.jitter.playerSeconds / 60.0; });
-  metrics["jitter_target_move_m"] =
-      ratioEstimate(planned(&Bucket::targetMoveMetres), refreshes);
-  metrics["jitter_moving_share"] = ratioEstimate(targetMoves, refreshes);
-  metrics["jitter_reversal_share"] =
-      ratioEstimate(planned(&Bucket::reversals), targetMoves);
-  metrics["jitter_reversals_per_minute"] =
-      ratioEstimate(planned(&Bucket::reversals), playerMinutes);
-  metrics["jitter_switches_per_minute"] =
-      ratioEstimate(switches, playerMinutes);
-  metrics["jitter_flip_back_share"] =
-      ratioEstimate(planned(&Bucket::flipBacks), switches);
-  metrics["jitter_event_refreshes_per_minute"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.jitter.eventRefreshes); }),
-      playerMinutes);
-  metrics["jitter_event_target_move_m"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return s.jitter.eventTargetMoveMetres; }),
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.jitter.eventRefreshes); }));
-  metrics["jitter_run_efficiency"] = ratioEstimate(
-      column([](const MatchSample& s) { return s.jitter.netMetres; }),
-      column([](const MatchSample& s) { return s.jitter.pathMetres; }));
-  metrics["jitter_sharp_turn_share"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.jitter.sharpTurns); }),
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.jitter.turnSamples); }));
-  metrics["jitter_speed_reversals_per_running_minute"] = ratioEstimate(
-      column([](const MatchSample& s)
-             { return static_cast<double>(s.jitter.speedReversals); }),
-      column([](const MatchSample& s)
-             { return s.jitter.runningSeconds / 60.0; }));
+  addMovementMetrics(metrics, column, fullMatchPlayers);
   // Second-half vs first-half distance per minute of those players, pooled
   // over matches (distance / (half length x players)); bootstrap.
   metrics["second_half_distance_change"] = bootstrapEstimate(

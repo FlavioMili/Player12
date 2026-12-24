@@ -120,6 +120,61 @@ std::string describe(const MatchSimulationResult& result)
   return text;
 }
 
+/** The side's goals, own goals against it and sendings off in the events. */
+struct EventTally
+{
+  int scored = 0;
+  int conceded_own = 0;
+  int reds = 0;
+};
+
+EventTally tallyEvents(const MatchReport& report, bool home)
+{
+  EventTally tally;
+  for (const MatchReportEvent& event : report.events)
+  {
+    using enum MatchEventKind;
+    if (event.kind == GOAL && event.home == home) ++tally.scored;
+    if (event.kind == OWN_GOAL && event.home != home) ++tally.conceded_own;
+    if ((event.kind == RED_CARD || event.kind == SECOND_YELLOW) &&
+        event.home == home)
+      ++tally.reds;
+    EXPECT_TRUE(event.assist == 0 || event.assist != event.player);
+  }
+  return tally;
+}
+
+/** The side's players' lines must agree with its events and totals. */
+void expectLinesAgree(const MatchReport& report, TeamID team,
+                      const TeamMatchStats& stats, const EventTally& tally,
+                      std::uint32_t seed)
+{
+  int starters = 0;
+  int minutes = 0;
+  int line_goals = 0;
+  int line_reds = 0;
+  const int full = report.extra_time ? 120 : 90;
+  for (const PlayerMatchLine& line : report.players)
+  {
+    if (line.team_id != team) continue;
+    starters += line.started ? 1 : 0;
+    minutes += line.minutes;
+    line_goals += line.goals;
+    line_reds += line.red_cards;
+    EXPECT_LE(line.minutes, full) << seed;
+    EXPECT_GE(line.rating, 3.0F) << seed;
+    EXPECT_LE(line.rating, 10.0F) << seed;
+  }
+  EXPECT_EQ(starters, 11) << seed;
+  EXPECT_EQ(line_goals, tally.scored) << seed;
+  EXPECT_EQ(line_reds, tally.reds) << seed;
+  EXPECT_EQ(stats.red_cards, tally.reds) << seed;
+  EXPECT_LE(minutes, (11 * full) + 16) << seed;
+  EXPECT_GE(stats.shots, stats.shots_on_target) << seed;
+  EXPECT_GE(stats.shots_on_target, tally.scored) << seed;
+  EXPECT_GE(stats.passes_attempted, stats.passes_completed) << seed;
+}
+
 /** The score, the events, the players' lines and the totals must agree. */
 void expectConsistent(const MatchSimulationResult& result, std::uint32_t seed)
 {
@@ -128,46 +183,11 @@ void expectConsistent(const MatchSimulationResult& result, std::uint32_t seed)
   {
     const TeamID team = home ? HOME_ID : AWAY_ID;
     const TeamMatchStats& stats = home ? report.home_stats : report.away_stats;
-    int scored = 0;
-    int conceded_own = 0;
-    int reds = 0;
-    for (const MatchReportEvent& event : report.events)
-    {
-      using enum MatchEventKind;
-      if (event.kind == GOAL && event.home == home) ++scored;
-      if (event.kind == OWN_GOAL && event.home != home) ++conceded_own;
-      if ((event.kind == RED_CARD || event.kind == SECOND_YELLOW) &&
-          event.home == home)
-        ++reds;
-      EXPECT_TRUE(event.assist == 0 || event.assist != event.player);
-    }
-    EXPECT_EQ(scored + conceded_own,
+    const EventTally tally = tallyEvents(report, home);
+    EXPECT_EQ(tally.scored + tally.conceded_own,
               home ? result.home_goals : result.away_goals)
         << seed;
-    int starters = 0;
-    int minutes = 0;
-    int line_goals = 0;
-    int line_reds = 0;
-    const int full = report.extra_time ? 120 : 90;
-    for (const PlayerMatchLine& line : report.players)
-    {
-      if (line.team_id != team) continue;
-      starters += line.started ? 1 : 0;
-      minutes += line.minutes;
-      line_goals += line.goals;
-      line_reds += line.red_cards;
-      EXPECT_LE(line.minutes, full) << seed;
-      EXPECT_GE(line.rating, 3.0F) << seed;
-      EXPECT_LE(line.rating, 10.0F) << seed;
-    }
-    EXPECT_EQ(starters, 11) << seed;
-    EXPECT_EQ(line_goals, scored) << seed;
-    EXPECT_EQ(line_reds, reds) << seed;
-    EXPECT_EQ(stats.red_cards, reds) << seed;
-    EXPECT_LE(minutes, (11 * full) + 16) << seed;
-    EXPECT_GE(stats.shots, stats.shots_on_target) << seed;
-    EXPECT_GE(stats.shots_on_target, scored) << seed;
-    EXPECT_GE(stats.passes_attempted, stats.passes_completed) << seed;
+    expectLinesAgree(report, team, stats, tally, seed);
   }
   EXPECT_FLOAT_EQ(report.home_stats.possession + report.away_stats.possession,
                   100.0F)

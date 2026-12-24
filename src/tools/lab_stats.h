@@ -8,12 +8,18 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <functional>
 #include <limits>
+#include <numeric>
 #include <optional>
+#include <random>
 #include <span>
+#include <vector>
+
+#include "model/world_rng.h"
 
 /**
  * Statistics of the balance lab (fm_lab). Every estimate carries a 95%
@@ -84,10 +90,48 @@ Estimate medianEstimate(std::span<const double> values);
  * indices of one resample (the identity resample for the point estimate)
  * and returns NaN when undefined; such resamples are skipped.
  */
-Estimate bootstrapEstimate(
-    std::size_t units,
-    const std::function<double(std::span<const std::size_t>)>& statistic,
-    std::uint64_t seed, int resamples = 400);
+template <typename Statistic>
+Estimate bootstrapEstimate(std::size_t units, const Statistic& statistic,
+                           std::uint64_t seed, int resamples = 400)
+{
+  Estimate estimate;
+  estimate.n = units;
+  if (units == 0) return estimate;
+  std::vector<std::size_t> indices(units);
+  std::iota(indices.begin(), indices.end(), std::size_t{0});
+  estimate.value = statistic(indices);
+  if (!std::isfinite(estimate.value))
+  {
+    estimate.n = 0;
+    return estimate;
+  }
+  std::mt19937_64 rng(seed);
+  std::vector<double> draws;
+  draws.reserve(static_cast<std::size_t>(std::max(resamples, 0)));
+  for (int r = 0; r < resamples; ++r)
+  {
+    for (std::size_t& index : indices)
+      index = PortableRandom::below(rng, units);
+    const double value = statistic(indices);
+    if (std::isfinite(value)) draws.push_back(value);
+  }
+  if (draws.size() < 20)
+  {
+    estimate.low = estimate.value;
+    estimate.high = estimate.value;
+    return estimate;
+  }
+  std::ranges::sort(draws);
+  const auto at = [&draws](double q)
+  {
+    const auto index = static_cast<std::size_t>(
+        std::lround(q * static_cast<double>(draws.size() - 1)));
+    return draws[index];
+  };
+  estimate.low = at(0.025);
+  estimate.high = at(0.975);
+  return estimate;
+}
 
 /**
  * PASS when the point estimate lies in the band, WARN when it does not but

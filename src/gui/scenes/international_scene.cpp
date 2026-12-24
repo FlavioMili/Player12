@@ -520,6 +520,22 @@ void drawGroupRow(const Line& row)
   ImGui::Text("%u", row.points);
 }
 
+/** Draws the standings table of one group. */
+template <typename Block>
+void drawGroupTable(const Block& block)
+{
+  if (ImGui::BeginTable("group", 4,
+                        ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit))
+  {
+    ImGui::TableSetupColumn("nation", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("p");
+    ImGui::TableSetupColumn("gd");
+    ImGui::TableSetupColumn("pts");
+    for (const auto& row : block.rows) drawGroupRow(row);
+    ImGui::EndTable();
+  }
+}
+
 template <typename Line>
 void drawLeaderName(GUIView* view, const Line& line)
 {
@@ -534,6 +550,112 @@ void drawLeaderName(GUIView* view, const Line& line)
     UI::textFitted(line.name, ImGui::GetContentRegionAvail().x, palette.muted);
   }
 }
+
+/** Next unplayed fixture and matchdays already played in the league phase. */
+struct CalendarSummary
+{
+  uint8_t played_matchdays = 0;
+  std::optional<GameDateValue> next;
+};
+
+/** Fills the league-phase matchdays from the calendar. */
+template <typename Line, typename Season, typename TeamName>
+CalendarSummary fillFixtures(std::vector<std::vector<Line>>& by_matchday,
+                             const Game& game, const Season& season,
+                             LeagueID id, TeamID club, const TeamName& teamName)
+{
+  CalendarSummary summary;
+  by_matchday.assign(season.matches, {});
+  for (const auto& [date, matches] : game.getCalendar().getFullCalendar())
+  {
+    for (const Match& match : matches)
+    {
+      if (match.getMatchType() != MatchType::CONTINENTAL ||
+          match.getCompetitionId() != id)
+        continue;
+      if (!match.isPlayed() && !summary.next) summary.next = date;
+      if (Continental::roundOf(match.getStage()) !=
+              Continental::Round::LeaguePhase ||
+          match.getStage() == 0 || match.getStage() > season.matches)
+        continue;
+      if (match.isPlayed())
+        summary.played_matchdays =
+            std::max(summary.played_matchdays, match.getStage());
+      auto line = fixtureLine<Line>(match, date, club, teamName);
+      by_matchday[match.getStage() - 1].push_back(std::move(line));
+    }
+  }
+  return summary;
+}
+
+/** Appends the association coefficient rows of the continent. */
+template <typename Line, typename Order, typename AssociationName>
+void fillAssociations(std::vector<Line>& associations, const Order& order,
+                      const AssociationName& associationName)
+{
+  for (const auto& coefficient : order)
+    associations.emplace_back(
+        associationName(coefficient.association),
+        std::format("{:.2f}", coefficient.seasons.front()),
+        std::format("{:.2f}", coefficient.total()));
+}
+
+/** Sorts the national fixtures into upcoming and results lists; returns the
+ * date of the next one. */
+template <typename Line>
+std::string fillNationFixtures(const NationalTeams& nations,
+                               std::vector<Line>& upcoming,
+                               std::vector<Line>& results)
+{
+  std::vector<const International::Fixture*> future;
+  std::vector<const International::Fixture*> past;
+  for (const auto& fixture : nations.getFixtures())
+    (fixture.played ? past : future).push_back(&fixture);
+  std::ranges::sort(
+      future, [](const auto* a, const auto* b)
+      { return a->date < b->date || (a->date == b->date && a->id < b->id); });
+  std::ranges::sort(
+      past, [](const auto* a, const auto* b)
+      { return b->date < a->date || (a->date == b->date && a->id < b->id); });
+  for (size_t i = 0; i < future.size() && i < MAX_NATION_FIXTURES; ++i)
+    upcoming.push_back(nationFixtureLine<Line>(*future[i]));
+  for (size_t i = 0; i < past.size() && i < MAX_NATION_FIXTURES; ++i)
+    results.push_back(nationFixtureLine<Line>(*past[i]));
+  return future.empty() ? std::string(LOC("INTL_NONE"))
+                        : Format::date(future.front()->date);
+}
+
+/** One group of a finals tournament or qualifying round. */
+template <typename Block>
+Block nationGroupBlock(const NationalTeams& nations,
+                       const International::Group& group, size_t through)
+{
+  Block block;
+  block.title = formatLocalized("INTL_GROUP", {std::to_string(group.index)});
+  const auto rows = nations.table(group);
+  for (size_t i = 0; i < rows.size(); ++i)
+  {
+    const auto& row = rows[i];
+    block.rows.emplace_back(nationName(row.nation), row.played, row.won,
+                            row.drawn, row.lost, row.goalDifference(),
+                            row.points, i < through);
+  }
+  return block;
+}
+
+/** The latest national honour, or a dash when none has been won. */
+std::string championText(const NationalTeams& nations)
+{
+  return nations.getHonours().empty()
+             ? std::string(LOC("INTL_NONE"))
+             : formatLocalized(
+                   "INTL_CHAMPION_OF",
+                   {nationName(nations.getHonours().back().winner),
+                    LOC(International::competitionKey(
+                        nations.getHonours().back().competition)),
+                    std::to_string(nations.getHonours().back().year)});
+}
+
 }  // namespace
 
 InternationalScene::InternationalScene(GUIView* parent)
@@ -644,27 +766,10 @@ void InternationalScene::refreshContinental()
   }
 
   // Matchdays and the next fixture from the calendar.
-  fixtures_by_matchday.assign(season->matches, {});
-  std::optional<GameDateValue> next;
-  uint8_t played_matchdays = 0;
-  for (const auto& [date, matches] : game->getCalendar().getFullCalendar())
-  {
-    for (const Match& match : matches)
-    {
-      if (match.getMatchType() != MatchType::CONTINENTAL ||
-          match.getCompetitionId() != id)
-        continue;
-      if (!match.isPlayed() && !next) next = date;
-      if (Continental::roundOf(match.getStage()) !=
-              Continental::Round::LeaguePhase ||
-          match.getStage() == 0 || match.getStage() > season->matches)
-        continue;
-      if (match.isPlayed())
-        played_matchdays = std::max(played_matchdays, match.getStage());
-      auto line = fixtureLine<FixtureLine>(match, date, club, teamName);
-      fixtures_by_matchday[match.getStage() - 1].push_back(std::move(line));
-    }
-  }
+  const CalendarSummary calendar =
+      fillFixtures(fixtures_by_matchday, *game, *season, id, club, teamName);
+  const uint8_t played_matchdays = calendar.played_matchdays;
+  const std::optional<GameDateValue>& next = calendar.next;
   if (!matchday_chosen)
   {
     matchday = std::clamp<int>(played_matchdays + (next ? 1 : 0), 1,
@@ -694,15 +799,9 @@ void InternationalScene::refreshContinental()
   club_status =
       clubStatus(*season, table, club, direct_places + playoff_places);
 
-  if (const auto order = continental->associationRanking(rules->continent);
-      !order.empty())
-  {
-    for (const auto& coefficient : order)
-      associations.emplace_back(
-          associationName(coefficient.association),
-          std::format("{:.2f}", coefficient.seasons.front()),
-          std::format("{:.2f}", coefficient.total()));
-  }
+  fillAssociations(associations,
+                   continental->associationRanking(rules->continent),
+                   associationName);
 }
 
 void InternationalScene::refreshNational()
@@ -727,45 +826,16 @@ void InternationalScene::refreshNational()
     addCalledUp(called, *nations, squad, data, club, today);
   std::ranges::sort(called, {}, &CalledLine::name);
 
-  std::vector<const International::Fixture*> future;
-  std::vector<const International::Fixture*> past;
-  for (const auto& fixture : nations->getFixtures())
-    (fixture.played ? past : future).push_back(&fixture);
-  std::ranges::sort(
-      future, [](const auto* a, const auto* b)
-      { return a->date < b->date || (a->date == b->date && a->id < b->id); });
-  std::ranges::sort(
-      past, [](const auto* a, const auto* b)
-      { return b->date < a->date || (a->date == b->date && a->id < b->id); });
-  for (size_t i = 0; i < future.size() && i < MAX_NATION_FIXTURES; ++i)
-    upcoming.push_back(nationFixtureLine<NationFixture>(*future[i]));
-  for (size_t i = 0; i < past.size() && i < MAX_NATION_FIXTURES; ++i)
-    results.push_back(nationFixtureLine<NationFixture>(*past[i]));
-  next_international = future.empty() ? std::string(LOC("INTL_NONE"))
-                                      : Format::date(future.front()->date);
+  next_international = fillNationFixtures(*nations, upcoming, results);
 
   // A finals tournament that is drawn (or running) takes precedence over
   // the qualifying or nations-league groups.
   const NationalTeams::Finals* finals = shownFinals(*nations);
-  const auto groupRows = [&](const International::Group& group, size_t through)
-  {
-    GroupBlock block;
-    block.title = formatLocalized("INTL_GROUP", {std::to_string(group.index)});
-    const auto rows = nations->table(group);
-    for (size_t i = 0; i < rows.size(); ++i)
-    {
-      const auto& row = rows[i];
-      block.rows.emplace_back(nationName(row.nation), row.played, row.won,
-                              row.drawn, row.lost, row.goalDifference(),
-                              row.points, i < through);
-    }
-    return block;
-  };
   if (finals)
   {
     groups_title = LOC(International::competitionKey(finals->competition));
     for (const auto& group : finals->groups)
-      groups.push_back(groupRows(group, 2));
+      groups.push_back(nationGroupBlock<GroupBlock>(*nations, group, 2));
     addKnockoutLines(*nations, *finals, knockout_lines);
     if (finals->winner)
       knockout_lines.push_back(
@@ -778,17 +848,10 @@ void InternationalScene::refreshNational()
     const size_t through =
         competition == International::Competition::NationsLeague ? 1 : 2;
     for (const auto& group : nations->getGroups())
-      groups.push_back(groupRows(group, through));
+      groups.push_back(nationGroupBlock<GroupBlock>(*nations, group, through));
   }
   cycle = groups_title.empty() ? std::string(LOC("INTL_NONE")) : groups_title;
-  champion = nations->getHonours().empty()
-                 ? std::string(LOC("INTL_NONE"))
-                 : formatLocalized(
-                       "INTL_CHAMPION_OF",
-                       {nationName(nations->getHonours().back().winner),
-                        LOC(International::competitionKey(
-                            nations->getHonours().back().competition)),
-                        std::to_string(nations->getHonours().back().year)});
+  champion = championText(*nations);
 
   for (const auto& [player_id, record] : nations->capsLeaders(MAX_LEADERS))
   {
@@ -1214,17 +1277,7 @@ void InternationalScene::renderGroups(float width)
       ImGui::TableNextColumn();
       ImGui::PushID(static_cast<int>(g));
       UI::sectionLabel(block.title.c_str());
-      if (ImGui::BeginTable(
-              "group", 4,
-              ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit))
-      {
-        ImGui::TableSetupColumn("nation", ImGuiTableColumnFlags_WidthStretch);
-        ImGui::TableSetupColumn("p");
-        ImGui::TableSetupColumn("gd");
-        ImGui::TableSetupColumn("pts");
-        for (const GroupLine& row : block.rows) drawGroupRow(row);
-        ImGui::EndTable();
-      }
+      drawGroupTable(block);
       ImGui::PopID();
     }
     ImGui::EndTable();

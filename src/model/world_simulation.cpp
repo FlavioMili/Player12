@@ -1614,6 +1614,39 @@ float WorldSimulation::lineupStrength(TeamID team_id) const
   return count > 0 ? static_cast<float>(total / count) : 50.0f;
 }
 
+void WorldSimulation::reportManagedMatch(const Match& match,
+                                         std::uint32_t attendance,
+                                         TeamID managed_team_id,
+                                         float home_expected,
+                                         float away_expected)
+{
+  const GameDateValue& date = match.getDate();
+  const TeamID home_id = match.getHomeTeamId();
+  const TeamID away_id = match.getAwayTeamId();
+  const auto home_team = gamedata->getTeam(home_id);
+  const auto away_team = gamedata->getTeam(away_id);
+  const std::uint8_t home_goals = match.getHomeScore();
+  const std::uint8_t away_goals = match.getAwayScore();
+  const float home_points = pointsFor(home_goals, away_goals);
+  const float away_points = pointsFor(away_goals, home_goals);
+  const bool home = home_id == managed_team_id;
+  const std::uint8_t own = home ? home_goals : away_goals;
+  const std::uint8_t other = home ? away_goals : home_goals;
+  const char* body = matchResultBody(own, other);
+  // The manager saw the result on the match screen: filed as read.
+  post(date, InboxCategory::Match, "INBOX_MATCH_TITLE", body,
+       {home_team->get().getName(), std::to_string(home_goals),
+        std::to_string(away_goals), away_team->get().getName(),
+        std::to_string(attendance)},
+       std::nullopt, home ? away_id : home_id, true);
+  if (match.getMatchType() == MatchType::LEAGUE &&
+      board.team_id == managed_team_id)
+  {
+    recordBoardResult(board, home, {home_points, home_expected},
+                      {away_points, away_expected});
+  }
+}
+
 void WorldSimulation::onMatchPlayed(const Match& match, MatchReport& report,
                                     TeamID managed_team_id)
 {
@@ -1685,22 +1718,8 @@ void WorldSimulation::onMatchPlayed(const Match& match, MatchReport& report,
 
   if (home_id == managed_team_id || away_id == managed_team_id)
   {
-    const bool home = home_id == managed_team_id;
-    const std::uint8_t own = home ? home_goals : away_goals;
-    const std::uint8_t other = home ? away_goals : home_goals;
-    const char* body = matchResultBody(own, other);
-    // The manager saw the result on the match screen: filed as read.
-    post(date, InboxCategory::Match, "INBOX_MATCH_TITLE", body,
-         {home_team->get().getName(), std::to_string(home_goals),
-          std::to_string(away_goals), away_team->get().getName(),
-          std::to_string(report.attendance)},
-         std::nullopt, home ? away_id : home_id, true);
-    if (match.getMatchType() == MatchType::LEAGUE &&
-        board.team_id == managed_team_id)
-    {
-      recordBoardResult(board, home, {home_points, home_expected},
-                        {away_points, away_expected});
-    }
+    reportManagedMatch(match, report.attendance, managed_team_id, home_expected,
+                       away_expected);
   }
   interactions.onMatchPlayed(report, managed_team_id);
   if (const auto managed = gamedata->getTeam(managed_team_id))

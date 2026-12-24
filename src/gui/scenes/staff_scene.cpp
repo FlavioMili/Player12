@@ -206,6 +206,19 @@ std::optional<StaffID> leadCombo(
   ImGui::EndCombo();
   return chosen;
 }
+/** The coach in charge of the areas a role covers, else the best specialist. */
+const StaffMember* areaLead(GameController& controller, StaffRole role)
+{
+  for (std::size_t i = 0; i < COACHING_AREA_COUNT; ++i)
+  {
+    const auto area = static_cast<CoachingArea>(i);
+    if (area == CoachingArea::SetPieces ||
+        StaffCareers::naturalRole(area) != role)
+      continue;
+    if (const StaffMember* lead = controller.getCoachingLead(area)) return lead;
+  }
+  return nullptr;
+}
 }  // namespace
 
 StaffScene::StaffScene(GUIView* parent) : ManagementScene(parent) {}
@@ -256,22 +269,10 @@ void StaffScene::refresh()
 
   // Who covers each area (the coach in charge, else the best specialist,
   // else the assistant).
-  const auto areaLead = [&controller](StaffRole role) -> const StaffMember*
+  const auto holder = [&controller, &staff](StaffRole role) -> std::string
   {
-    for (std::size_t i = 0; i < COACHING_AREA_COUNT; ++i)
-    {
-      const auto area = static_cast<CoachingArea>(i);
-      if (area == CoachingArea::SetPieces ||
-          StaffCareers::naturalRole(area) != role)
-        continue;
-      if (const StaffMember* lead = controller.getCoachingLead(area))
-        return lead;
-    }
-    return nullptr;
-  };
-  const auto holder = [&](StaffRole role) -> std::string
-  {
-    if (const StaffMember* lead = areaLead(role)) return lead->name();
+    if (const StaffMember* lead = areaLead(controller, role))
+      return lead->name();
     for (const StaffMember* member : staff)
     {
       if (member->role == role) return member->name();

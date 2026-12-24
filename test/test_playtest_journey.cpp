@@ -654,10 +654,10 @@ void checkTables(const GameController& controller, const std::string& stage,
                  row.team_id, problem);
       }
     }
-    if ((won != lost || goalsFor != goalsAgainst ||
-         (maxPlayed - minPlayed) > 2) &&
-        result.table_errors++ < MAX_REPORTED)
+    if (won != lost || goalsFor != goalsAgainst || (maxPlayed - minPlayed) > 2)
     {
+      const bool listed = result.table_errors++ < MAX_REPORTED;
+      if (!listed) continue;
       ADD_FAILURE() << stage << ": " << league.getName()
                     << " table totals inconsistent (W " << won << " L " << lost
                     << " GF " << goalsFor << " GA " << goalsAgainst

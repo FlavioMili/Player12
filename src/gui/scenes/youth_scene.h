@@ -131,6 +131,8 @@ class YouthScene : public ManagementScene
   void renderBoardCard(float width);
   void renderLeagueCard(float width);
   void renderTable(const char* id, const std::vector<Row>& rows, ListKind kind);
+  /** A click on a row: its chart, or its details opened or closed. */
+  void selectRow(PlayerID player, bool isSelected, bool development);
   void renderDetail(const Row& row, ListKind kind);
   void renderChart(const Row& row, float width) const;
   void renderConfirm();

@@ -317,6 +317,25 @@ bool checkRelease(const Lineup& home, const Lineup& away,
   }
   return true;
 }
+
+/** Both kinds of delivery under each possession policy; false if the
+ * check could not be set up. */
+bool checkTakeovers(const Lineup& home, const Lineup& away,
+                    const StatsConfig& config, bool mirror, int& failures)
+{
+  for (bool delivery : {false, true})
+  {
+    for (auto policy : {PossessionId::AARDVARK, PossessionId::BINTURONG})
+    {
+      if (!checkTakeover(home, away, config, mirror, delivery, policy,
+                         failures))
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
 }  // namespace
 
 int main()
@@ -328,16 +347,9 @@ int main()
   int failures = 0;
   for (bool mirror : {false, true})
   {
-    for (bool delivery : {false, true})
+    if (!checkTakeovers(home, away, config, mirror, failures))
     {
-      for (auto policy : {PossessionId::AARDVARK, PossessionId::BINTURONG})
-      {
-        if (!checkTakeover(home, away, config, mirror, delivery, policy,
-                           failures))
-        {
-          return 2;
-        }
-      }
+      return 2;
     }
   }
   for (bool mirror : {false, true})

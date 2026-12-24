@@ -569,7 +569,7 @@ std::vector<PlayerAnalyticsRow> DataHub::buildPlayerAnalytics(
 {
   std::unordered_map<PlayerID, std::size_t> index_of;
   std::vector<PlayerAnalyticsRow> rows;
-  const auto rowFor = [&](PlayerID player) -> PlayerAnalyticsRow&
+  const auto rowFor = [&index_of, &rows](PlayerID player) -> PlayerAnalyticsRow&
   {
     const auto [found, inserted] = index_of.try_emplace(player, rows.size());
     if (inserted)

@@ -19,6 +19,98 @@
    */
   void integrateMovementsBinturong(const std::uint8_t* slots, std::size_t count,
                           float dt, bool walking);
+  // One step of integrateMovementsBinturong and its parts.
+  struct MovementLanesBinturong;
+  struct MoverBinturong;
+  struct LaneStepBinturong;
+  /** The ball's flight ahead into jumpPath, for timing jumps. */
+  void predictJumpPathBinturong(bool walking);
+  /** Whether a keeper goes down at a loose ball this step. */
+  bool goesDownBinturong(MatchPlayer& keeper, float dt);
+  /** A step of his jump; false while he cannot run (in the air, or going
+   * down at the ball). */
+  bool groundedForMoveBinturong(MatchPlayer& player, float dt, bool walking);
+  /** His targets and how he runs this step. */
+  void startMoverBinturong(MoverBinturong& mover);
+  /** On a route: its turn, where it points, the turn after, and the plant
+   * into a stop. */
+  void planRouteLineBinturong(MoverBinturong& mover);
+  /** Whether he is on a route or a meet, and his line. */
+  void planLineBinturong(MoverBinturong& mover);
+  /** The way to where he heads and the run beyond it. */
+  void measureRunBinturong(MoverBinturong& mover);
+  /** Dribbling a route, its turns beyond the meet. */
+  void cornersBeyondMeetBinturong(MoverBinturong& mover);
+  /** His run to his planned meet with the ball he dribbles. */
+  void planMeetBinturong(MoverBinturong& mover);
+  /** His run into his lane. */
+  void writeRunLaneBinturong(const MoverBinturong& mover,
+                             MovementLanesBinturong& lanes, std::size_t lane);
+  /** What his body can do into his lane. */
+  void writeAbilityLaneBinturong(const MoverBinturong& mover,
+                                 MovementLanesBinturong& lanes,
+                                 std::size_t lane);
+  /** How hard his brain has him run, into his lane. */
+  void writeStyleLaneBinturong(const MoverBinturong& mover,
+                               MovementLanesBinturong& lanes, std::size_t lane);
+  /** His body orientation and grip into his lane. */
+  void writeBodyLaneBinturong(const MoverBinturong& mover,
+                              MovementLanesBinturong& lanes, std::size_t lane);
+  /** Plans his run and, unless he stays put, gives him the next lane. */
+  void gatherMoverBinturong(MatchPlayer& player, float dt, bool walking,
+                            MovementLanesBinturong& lanes, std::size_t& moving);
+  /** His speeds, fatigue and how hard he runs. */
+  void laneEffortBinturong(MovementLanesBinturong& lanes,
+                           LaneStepBinturong& step, std::size_t lane,
+                           bool walking);
+  /** His speed cap and what his power allows. */
+  void laneLimitsBinturong(MovementLanesBinturong& lanes,
+                           LaneStepBinturong& step, std::size_t lane);
+  /** His line against his body, and his drive. */
+  void laneDirectionBinturong(MovementLanesBinturong& lanes,
+                              LaneStepBinturong& step, std::size_t lane);
+  /** The speed he closes on his target at. */
+  void laneClosingBinturong(MovementLanesBinturong& lanes,
+                            LaneStepBinturong& step, std::size_t lane);
+  /** His new velocity and position. */
+  void laneVelocityBinturong(MovementLanesBinturong& lanes,
+                             LaneStepBinturong& step, std::size_t lane,
+                             float dt);
+  /** His new facing. */
+  void laneFacingBinturong(MovementLanesBinturong& lanes,
+                           LaneStepBinturong& step, std::size_t lane, float dt);
+  // shotMeetsBodyBinturong and its parts.
+  struct BodySurfacesBinturong;
+  /** The stride and a keeper's ready hands for a new ball path. */
+  void rollShotLegsBinturong(const MatchPlayer& player, ShotLegs& legs,
+                             Vector2F facing, Point3F start, Point3F end);
+  /** His leg put across its line once he has reacted, as far out as now. */
+  void reactShotLegsBinturong(const MatchPlayer& player, ShotLegs& legs,
+                              Vector2F facing, Point3F start, Point3F end,
+                              double now, bool canPutLegOut);
+  /** A keeper's arms and hands among the surfaces, out as far as now. */
+  void takeKeeperHandsBinturong(const MatchPlayer& player,
+                                BodySurfacesBinturong& surfaces,
+                                ShotHands& hands, Vector2F facing, double now);
+  /** The normal where the path meets candidate `index`, and its body part. */
+  void shotSurfaceNormalBinturong(const MatchPlayer& player,
+                                  const BodySurfacesBinturong& surfaces,
+                                  std::size_t index, Point3F at, Point3F back,
+                                  ShotBodyHit& hit);
+  /** How the surface met moves, and a hand's reach. */
+  void shotSurfaceMotionBinturong(const MatchPlayer& player,
+                                  const BodySurfacesBinturong& surfaces,
+                                  const ShotLegs& legs, std::size_t index,
+                                  Point3F at, ShotBodyHit& hit);
+  /** A smother's ball within his arms is met by his midriff. */
+  void smotherReachedBallBinturong(MatchPlayer& keeper, const KeeperDive& dive,
+                                   const KeeperDivePose& pose, double now);
+  /** An opponent has the ball, out of his reach to smother. */
+  bool opponentKeepsBallBinturong(const MatchPlayer& keeper);
+  /** Whether an attacker gets his feet to the ball at `at` within
+   * `seconds`. */
+  bool attackerThereBinturong(const MatchPlayer& keeper, Vector2F at,
+                              float seconds);
   /** The controlled player's body following the stick (Play mode): physics
    * sub-steps, and his facing kept on `faceToward` while jockeying. */
   void moveControlledBinturong(MatchPlayer& player, Vector2F desired, float desiredSpeed,

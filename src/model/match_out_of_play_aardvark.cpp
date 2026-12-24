@@ -103,6 +103,20 @@ void countGoalKind(MatchStats& stats, const MatchPossessionState& possession,
     ++(homeTeam ? stats.homePenaltyGoals : stats.awayPenaltyGoals);
   }
 }
+
+/** Every goal is an attempt on target; a knock-down or a ball bundled in
+ * without a recorded shot (`unrecorded`) is logged as one here. */
+void countScoringAttempt(PlayerMatchStats& entry, MatchStats& stats,
+                         bool homeTeam, bool unrecorded)
+{
+  if (unrecorded)
+  {
+    ++entry.shots;
+    ++(homeTeam ? stats.homeShots : stats.awayShots);
+  }
+  ++entry.shotsOnTarget;
+  ++(homeTeam ? stats.homeOnTarget : stats.awayOnTarget);
+}
 }  // namespace
 
 bool MatchEngine::ballInPlayAtAardvark(PitchPoint at) const
@@ -209,16 +223,7 @@ void MatchEngine::scoreGoalAardvark(bool homeTeam)
                 (scorer != nullptr) && !ownGoal);
   if ((scorer != nullptr) && !ownGoal)
   {
-    // Every goal is an attempt on target; a knock-down or a ball bundled in
-    // without a recorded shot is logged as one here.
-    PlayerMatchStats& entry = statsOf(*scorer);
-    if (scorer != shooter)
-    {
-      ++entry.shots;
-      ++(homeTeam ? stats.homeShots : stats.awayShots);
-    }
-    ++entry.shotsOnTarget;
-    ++(homeTeam ? stats.homeOnTarget : stats.awayOnTarget);
+    countScoringAttempt(statsOf(*scorer), stats, homeTeam, scorer != shooter);
   }
   PlayerID assisterId = 0;
   if ((scorer != nullptr) && !ownGoal)
@@ -576,6 +581,31 @@ void MatchEngine::placeTakerAardvark(MatchPlayer& taker, PitchPoint spot)
   }
 }
 
+void MatchEngine::takeRestartKickAardvark(
+    MatchPlayer& taker, const std::optional<RestartLineUp>& linedUp,
+    MatchState restartState, bool userPass)
+{
+  if (linedUp ? linedUp->userAction != MatchInputAction::NONE : userPass)
+  {
+    const MatchInputAction action =
+        linedUp && linedUp->userAction != MatchInputAction::NONE
+            ? linedUp->userAction
+            : controlInput.action;
+    playControlledPass(taker, action);
+    controlInput.action = MatchInputAction::NONE;
+    controlActionRemaining = 0.0F;
+    ++controlledActions[taker.isHomeTeam ? 0 : 1];
+  }
+  else if (linedUp)
+  {
+    playRestart(taker, linedUp->play);
+  }
+  else
+  {
+    takeSetPiece(taker, restartState);
+  }
+}
+
 void MatchEngine::completeRestartAardvark()
 {
   // Restart setup functions own placement and waiting; this function owns the
@@ -645,25 +675,7 @@ void MatchEngine::completeRestartAardvark()
     setPieceBallInBox = false;
     setPieceBoxCleared = false;
   }
-  if (linedUp ? linedUp->userAction != MatchInputAction::NONE : userPass)
-  {
-    const MatchInputAction action =
-        linedUp && linedUp->userAction != MatchInputAction::NONE
-            ? linedUp->userAction
-            : controlInput.action;
-    playControlledPass(*taker, action);
-    controlInput.action = MatchInputAction::NONE;
-    controlActionRemaining = 0.0F;
-    ++controlledActions[taker->isHomeTeam ? 0 : 1];
-  }
-  else if (linedUp)
-  {
-    playRestart(*taker, linedUp->play);
-  }
-  else
-  {
-    takeSetPiece(*taker, restartState);
-  }
+  takeRestartKickAardvark(*taker, linedUp, restartState, userPass);
   if (state == restartState)
   {
     state = MatchState::PLAYING;

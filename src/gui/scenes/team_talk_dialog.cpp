@@ -205,7 +205,7 @@ void TeamTalkDialog::open(const GameController& controller, TeamTalkMoment when,
   open_requested = true;
 }
 
-bool TeamTalkDialog::render(GameController& controller, bool embedded)
+void TeamTalkDialog::syncVisibility(bool embedded)
 {
   if (open_requested)
   {
@@ -223,6 +223,37 @@ bool TeamTalkDialog::render(GameController& controller, bool embedded)
   {
     visible = ImGui::IsPopupOpen(POPUP_ID);
   }
+}
+
+void TeamTalkDialog::renderHeading() const
+{
+  const Theme::Palette& palette = Theme::palette();
+  {
+    Theme::ScopedText heading(Theme::Text::TITLE);
+    UI::textFitted(title, ImGui::GetContentRegionAvail().x, palette.text);
+  }
+  UI::textFitted(situation, ImGui::GetContentRegionAvail().x, palette.muted);
+  for (std::size_t index = 0; index < tags.size(); ++index)
+  {
+    if (index > 0)
+    {
+      ImGui::SameLine();
+    }
+    UI::badge(tags[index].c_str(), palette.accent);
+  }
+  ImGui::PushTextWrapPos(0.0F);
+  ImGui::TextColored(palette.muted, "%s", mood.c_str());
+  if (!leaders.empty())
+  {
+    ImGui::TextColored(palette.muted, "%s", leaders.c_str());
+  }
+  ImGui::PopTextWrapPos();
+  ImGui::Separator();
+}
+
+bool TeamTalkDialog::render(GameController& controller, bool embedded)
+{
+  syncVisibility(embedded);
   if (!visible)
   {
     return false;
@@ -247,28 +278,7 @@ bool TeamTalkDialog::render(GameController& controller, bool embedded)
     visible = false;
     return false;
   }
-  const Theme::Palette& palette = Theme::palette();
-  {
-    Theme::ScopedText heading(Theme::Text::TITLE);
-    UI::textFitted(title, ImGui::GetContentRegionAvail().x, palette.text);
-  }
-  UI::textFitted(situation, ImGui::GetContentRegionAvail().x, palette.muted);
-  for (std::size_t index = 0; index < tags.size(); ++index)
-  {
-    if (index > 0)
-    {
-      ImGui::SameLine();
-    }
-    UI::badge(tags[index].c_str(), palette.accent);
-  }
-  ImGui::PushTextWrapPos(0.0F);
-  ImGui::TextColored(palette.muted, "%s", mood.c_str());
-  if (!leaders.empty())
-  {
-    ImGui::TextColored(palette.muted, "%s", leaders.c_str());
-  }
-  ImGui::PopTextWrapPos();
-  ImGui::Separator();
+  renderHeading();
 
   const bool had_result = has_result;
   if (has_result)
@@ -418,22 +428,7 @@ void TeamTalkDialog::prepareForMatch(GameController& controller,
   if (team && (managed == home_id || managed == away_id) && !visible &&
       !open_requested && state != MatchState::FULL_TIME)
   {
-    const bool home = managed == home_id;
-    const int own = home ? engine.getHomeScore() : engine.getAwayScore();
-    const int other = home ? engine.getAwayScore() : engine.getHomeScore();
-    const std::optional<TeamTalkMoment> offered =
-        momentToOffer(pre_offered, half_offered, state, period, minute);
-    if (offered && (isolated || controller.canGiveTeamTalk(*offered)))
-    {
-      if (*offered == PreMatch)
-      {
-        open(controller, *offered);
-      }
-      else
-      {
-        open(controller, *offered, own, other);
-      }
-    }
+    offerDueTalk(controller, engine, managed == home_id);
   }
   // An unanswered talk lapses once play has moved on.
   if (const bool lapsed = talkLapsed(moment, state, period, minute);
@@ -446,19 +441,50 @@ void TeamTalkDialog::prepareForMatch(GameController& controller,
   // engine (each one resets its look-ahead).
   if (team && (managed == home_id || managed == away_id))
   {
-    for (int half = 1; half <= 2; ++half)
+    sendTalkModifiers(controller, engine, managed, managed == home_id);
+  }
+}
+
+void TeamTalkDialog::offerDueTalk(GameController& controller,
+                                  MatchEngine& engine, bool home)
+{
+  using enum TeamTalkMoment;
+  const MatchState state = engine.getState();
+  const int period = engine.getPeriod();
+  const float minute = engine.getMatchTimeMinutes();
+  const int own = home ? engine.getHomeScore() : engine.getAwayScore();
+  const int other = home ? engine.getAwayScore() : engine.getHomeScore();
+  const std::optional<TeamTalkMoment> offered =
+      momentToOffer(pre_offered, half_offered, state, period, minute);
+  if (offered && (isolated || controller.canGiveTeamTalk(*offered)))
+  {
+    if (*offered == PreMatch)
     {
-      const float modifier =
-          isolated ? isolatedModifier(local_modifiers, half)
-                   : controller.getTeamTalkModifier(managed, half);
-      float& applied = applied_talk[static_cast<std::size_t>(half - 1)];
-      if (modifier == applied)
-      {
-        continue;
-      }
-      applied = modifier;
-      engine.setTeamTalkModifier(managed == home_id, half, modifier);
+      open(controller, *offered);
     }
+    else
+    {
+      open(controller, *offered, own, other);
+    }
+  }
+}
+
+void TeamTalkDialog::sendTalkModifiers(GameController& controller,
+                                       MatchEngine& engine, TeamID managed,
+                                       bool managedHome)
+{
+  for (int half = 1; half <= 2; ++half)
+  {
+    const float modifier = isolated
+                               ? isolatedModifier(local_modifiers, half)
+                               : controller.getTeamTalkModifier(managed, half);
+    float& applied = applied_talk[static_cast<std::size_t>(half - 1)];
+    if (modifier == applied)
+    {
+      continue;
+    }
+    applied = modifier;
+    engine.setTeamTalkModifier(managedHome, half, modifier);
   }
 }
 

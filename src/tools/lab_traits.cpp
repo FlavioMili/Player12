@@ -189,11 +189,8 @@ std::string change(std::span<const Row> without, std::span<const Row> with,
   if (base <= 0.0) return "-";
   return std::format("{:+.0f}%{}", 100.0 * sum / base, mark);
 }
-}  // namespace
-
-TextTable traitTable(
-    const TraitOptions& options, const StatsConfig& config,
-    const std::function<void(std::size_t, std::size_t)>& progress)
+/** The traits asked for, or all of them. */
+std::vector<PlayerHabit> testedHabits(const TraitOptions& options)
 {
   std::vector<PlayerHabit> habits = options.habits;
   if (habits.empty())
@@ -201,6 +198,15 @@ TextTable traitTable(
     for (std::size_t index = 0; index < PLAYER_HABIT_COUNT; ++index)
       habits.push_back(static_cast<PlayerHabit>(index));
   }
+  return habits;
+}
+}  // namespace
+
+TextTable traitTable(
+    const TraitOptions& options, const StatsConfig& config,
+    const std::function<void(std::size_t, std::size_t)>& progress)
+{
+  const std::vector<PlayerHabit> habits = testedHabits(options);
   const auto matches = static_cast<std::size_t>(std::max(options.matches, 2));
   // Matches without a trait come first; the places of the wide players are
   // only comparable with those of the wide players, so they get their own.
@@ -224,7 +230,7 @@ TextTable traitTable(
     if (!reference) (home ? job.home : job.away).habits.add(habit);
     Watch watch(home, habit);
     observeMatch(job, config,
-                 [&](const MatchEngine& engine)
+                 [&watch, &rows, job_index](const MatchEngine& engine)
                  {
                    watch.look(engine);
                    if (engine.getState() == MatchState::FULL_TIME)
@@ -236,7 +242,8 @@ TextTable traitTable(
   for (std::size_t begin = 0; begin < rows.size(); begin += CHUNK)
   {
     const std::size_t size = std::min(CHUNK, rows.size() - begin);
-    pool.parallelFor(size, [&](std::size_t offset) { play(begin + offset); });
+    pool.parallelFor(
+        size, [&play, begin](std::size_t offset) { play(begin + offset); });
     if (progress) progress(begin + size, rows.size());
   }
 

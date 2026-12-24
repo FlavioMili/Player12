@@ -335,7 +335,8 @@ float MatchEngine::loftVerticalSpeedAardvark(float distanceMetres,
   // height reached over the target distance rises with the launch angle.
   constexpr float DT = MatchTuning::Timing::FIXED_STEP_SECONDS /
                        static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
-  const auto heightAt = [&](float vertical)
+  const auto heightAt =
+      [&horizontalSpeed, &startHeight, &distanceMetres](float vertical)
   {
     const FlightState flight{.horizontalSpeed = horizontalSpeed,
                              .verticalSpeed = vertical,

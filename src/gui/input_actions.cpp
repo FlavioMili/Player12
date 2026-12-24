@@ -585,14 +585,6 @@ void ActionRegistry::reloadFromSettings()
   ++revision_;
 }
 
-void ActionRegistry::forEach(
-    Category category,
-    const std::function<void(ActionId, const Action&)>& visit) const
-{
-  for (ActionId id = 0; id < actions.size(); ++id)
-    if (actions[id].def.category == category) visit(id, actions[id]);
-}
-
 void ActionRegistry::applyStored(ActionId id)
 {
   Action& entry = actions[id];

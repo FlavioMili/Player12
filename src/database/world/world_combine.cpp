@@ -520,6 +520,24 @@ void flagWeakMatches(const KindPass& pass, const Record& record,
   }
 }
 
+/** Flags a new entity against the base entities it may duplicate. */
+void flagDuplicates(const KindPass& pass, const Record& record,
+                    const std::string& key, const BaseIndex& index,
+                    const Document& combined,
+                    std::vector<PossibleDuplicate>& flagged)
+{
+  const auto [first, last] = index.known.equal_range(key);
+  if (first == last)
+  {
+    flagWeakMatches(pass, record, index, combined, flagged);
+    return;
+  }
+  for (auto it = first; it != last; ++it)
+  {
+    flagged.emplace_back(pass.kind, it->second, record.target, "ambiguous");
+  }
+}
+
 /** Decides the combined id of every incoming entity. It is matched with an
  * existing one only when the identity is strong and unambiguous (exactly one
  * candidate on each side). Anything else is added as a new entity, and flagged
@@ -581,17 +599,7 @@ void assignTargets(const KindPass& pass, IncomingRecords& arrivals,
       }
       index.used.insert(*id);
       record.target = *id;
-      if (candidates > 0)
-      {
-        for (auto it = first; it != last; ++it)
-        {
-          flagged.emplace_back(kind, it->second, *id, "ambiguous");
-        }
-      }
-      else
-      {
-        flagWeakMatches(pass, record, index, result.document, flagged);
-      }
+      flagDuplicates(pass, record, key, index, result.document, flagged);
     }
     if (!travel && record.old_id >= 0)
     {
