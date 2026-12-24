@@ -55,6 +55,18 @@ class HeadModel
                   SDL_GPUBuffer* figures,
                   const std::vector<Wearer>& wearers) const;
 
+  /** Uniform 1 of the motion shaders. */
+  struct Steps
+  {
+    FrameUniforms::Mat4 now{};
+    FrameUniforms::Mat4 before{};
+    std::array<float, 4> sheet{};
+  };
+  /** `oldFigures`: the same instances as they were a frame ago. */
+  void drawMotion(const Frame& frame, SDL_GPURenderPass* pass, Steps steps,
+                  SDL_GPUBuffer* figures, SDL_GPUBuffer* oldFigures,
+                  const std::vector<Wearer>& wearers) const;
+
  private:
   struct Range
   {
@@ -85,6 +97,7 @@ class HeadModel
   SDL_GPUGraphicsPipeline* solidPipeline = nullptr;
   SDL_GPUGraphicsPipeline* hairPipeline = nullptr;
   SDL_GPUGraphicsPipeline* shadowPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* motionPipeline = nullptr;
   SDL_GPUBuffer* cornerBuffer = nullptr;
   SDL_GPUBuffer* shapeBuffer = nullptr;
   SDL_GPUBuffer* indexBuffer = nullptr;

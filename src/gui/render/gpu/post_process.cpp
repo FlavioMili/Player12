@@ -80,11 +80,37 @@ class BroadcastPost final : public PostProcess
     smooth.fullscreen = context.outputFormat();
     edgePipeline = context.pipeline(smooth);
 
+    PipelineDesc enlarge = smooth;
+    enlarge.fragment = "post_upscale.frag";
+    upscalePipeline = context.pipeline(enlarge);
+
+    if (context.temporal())
+    {
+      PipelineDesc over = smooth;
+      over.fragment = "post_temporal.frag";
+      over.fragmentResources = {.samplers = 3, .uniformBuffers = 2};
+      over.fullscreen = historyFormat(context);
+      temporalPipeline = context.pipeline(over);
+      PipelineDesc way = over;
+      way.fragment = "post_travel.frag";
+      way.fragmentResources = {.samplers = 2, .uniformBuffers = 2};
+      way.fullscreen = HDR_FORMAT;
+      travelPipeline = context.pipeline(way);
+      PipelineDesc present = smooth;
+      present.fragment = "post_present.frag";
+      presentPipeline = context.pipeline(present);
+      if (temporalPipeline == nullptr || presentPipeline == nullptr ||
+          travelPipeline == nullptr)
+      {
+        return false;
+      }
+    }
+
     sampler = context.sampler(SDL_GPU_FILTER_LINEAR,
                               SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE);
     return downPipeline != nullptr && blurPipeline != nullptr &&
            compositePipeline != nullptr && edgePipeline != nullptr &&
-           sampler != nullptr;
+           upscalePipeline != nullptr && sampler != nullptr;
   }
 
   void release(const Context& context) override
@@ -92,6 +118,11 @@ class BroadcastPost final : public PostProcess
     releaseBloom(context);
     releaseGraded(context);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), edgePipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), upscalePipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), temporalPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), presentPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), travelPipeline);
+    releaseHistory(context);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), downPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), blurPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), compositePipeline);
@@ -153,26 +184,138 @@ class BroadcastPost final : public PostProcess
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
 
-    // 5. Smooth the edges left in the finished picture.
-    if (graded != nullptr)
+    // 5. Add it to what earlier frames drew, or, when it stands alone, smooth
+    // the edges left in it.
+    if (graded != nullptr && frame.temporal != nullptr && ensureHistory(frame))
     {
-      runPass(frame, edgePipeline, graded, output, {.step = style.display});
+      addToHistory(frame);
+      constexpr float CRISPNESS = 0.9F;
+      runPass(frame, presentPipeline, history[newest], output,
+              {.step = {style.display[0], style.display[1], CRISPNESS, 0.0F}});
+    }
+    else if (graded != nullptr)
+    {
+      if (smoothed != nullptr)
+      {
+        // The last pass alone converts to what the screen wants.
+        runPass(frame, edgePipeline, graded, smoothed, {});
+        runPass(frame, upscalePipeline, smoothed, output,
+                {.step = style.display});
+      }
+      else
+      {
+        runPass(frame, edgePipeline, graded, output, {.step = style.display});
+      }
     }
   }
 
  private:
+  /** Finer than the screen, so that small additions are not lost. */
+  static SDL_GPUTextureFormat historyFormat(const Context& context)
+  {
+    return context.outputFormat() == OUTPUT_FORMAT
+               ? SDL_GPU_TEXTUREFORMAT_R10G10B10A2_UNORM
+               : HDR_FORMAT;
+  }
+
+  bool ensureHistory(const Frame& frame)
+  {
+    if (history[0] != nullptr && historyW == frame.shownWidth &&
+        historyH == frame.shownHeight && travelW == frame.width &&
+        travelH == frame.height)
+    {
+      return true;
+    }
+    releaseHistory(frame.context);
+    historyW = frame.shownWidth;
+    historyH = frame.shownHeight;
+    for (SDL_GPUTexture*& picture : history)
+    {
+      picture = frame.context.target(
+          historyFormat(frame.context), historyW, historyH,
+          SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    }
+    travelW = frame.width;
+    travelH = frame.height;
+    travel = frame.context.target(
+        HDR_FORMAT, travelW, travelH,
+        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    freshHistory = true;
+    return history[0] != nullptr && history[1] != nullptr && travel != nullptr;
+  }
+
+  void releaseHistory(const Context& context)
+  {
+    for (SDL_GPUTexture*& picture : history)
+    {
+      if (picture != nullptr) SDL_ReleaseGPUTexture(context.device(), picture);
+      picture = nullptr;
+    }
+    if (travel != nullptr) SDL_ReleaseGPUTexture(context.device(), travel);
+    travel = nullptr;
+  }
+
+  /** Adds this frame to the picture so far. */
+  void addToHistory(const Frame& frame)
+  {
+    TemporalUniforms uniforms = *frame.temporal;
+    if (freshHistory) uniforms.jitter[2] = 1.0F;
+    freshHistory = false;
+    const std::size_t next = 1U - newest;
+    gather(frame, uniforms, travelPipeline, travel,
+           std::array{frame.depth, frame.motion});
+    gather(frame, uniforms, temporalPipeline, history[next],
+           std::array{graded, travel, history[newest]});
+    newest = next;
+  }
+
+  template <std::size_t N>
+  void gather(const Frame& frame, const TemporalUniforms& uniforms,
+              SDL_GPUGraphicsPipeline* pipeline, SDL_GPUTexture* into,
+              const std::array<SDL_GPUTexture*, N>& sources) const
+  {
+    SDL_GPUColorTargetInfo target{};
+    target.texture = into;
+    target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* pass =
+        SDL_BeginGPURenderPass(frame.commands, &target, 1, nullptr);
+    SDL_BindGPUGraphicsPipeline(pass, pipeline);
+    SDL_PushGPUFragmentUniformData(frame.commands, 1, &uniforms,
+                                   sizeof(uniforms));
+    std::array<SDL_GPUTextureSamplerBinding, N> bindings{};
+    for (std::size_t slot = 0; slot < N; ++slot)
+    {
+      bindings[slot] = {.texture = sources[slot], .sampler = sampler};
+    }
+    SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
+                                static_cast<Uint32>(N));
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+  }
+
   void ensureGraded(const Frame& frame)
   {
-    if (graded != nullptr && gradedW == frame.width && gradedH == frame.height)
+    const bool enlarged =
+        frame.temporal == nullptr &&
+        (frame.shownWidth != frame.width || frame.shownHeight != frame.height);
+    if (graded != nullptr && gradedW == frame.width &&
+        gradedH == frame.height && enlarged == (smoothed != nullptr))
     {
       return;
     }
     releaseGraded(frame.context);
     gradedW = frame.width;
     gradedH = frame.height;
-    graded = frame.context.target(
-        frame.context.outputFormat(), gradedW, gradedH,
-        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+    constexpr SDL_GPUTextureUsageFlags USAGE =
+        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    graded = frame.context.target(frame.context.outputFormat(), gradedW,
+                                  gradedH, USAGE);
+    if (enlarged)
+    {
+      smoothed = frame.context.target(frame.context.outputFormat(), gradedW,
+                                      gradedH, USAGE);
+    }
   }
 
   void releaseGraded(const Context& context)
@@ -181,6 +324,11 @@ class BroadcastPost final : public PostProcess
     {
       SDL_ReleaseGPUTexture(context.device(), graded);
       graded = nullptr;
+    }
+    if (smoothed != nullptr)
+    {
+      SDL_ReleaseGPUTexture(context.device(), smoothed);
+      smoothed = nullptr;
     }
   }
 
@@ -240,6 +388,22 @@ class BroadcastPost final : public PostProcess
   SDL_GPUGraphicsPipeline* edgePipeline = nullptr;
   /** The graded picture before its edges are smoothed. */
   SDL_GPUTexture* graded = nullptr;
+  /** After that, when it still has to be enlarged. */
+  SDL_GPUTexture* smoothed = nullptr;
+  SDL_GPUGraphicsPipeline* upscalePipeline = nullptr;
+  SDL_GPUGraphicsPipeline* temporalPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* presentPipeline = nullptr;
+  /** The picture so far; `newest` is read while the other is written. */
+  std::array<SDL_GPUTexture*, 2> history{};
+  std::size_t newest = 0;
+  bool freshHistory = true;
+  std::uint32_t historyW = 0;
+  std::uint32_t historyH = 0;
+  /** How far each drawn pixel has come since the last frame. */
+  SDL_GPUGraphicsPipeline* travelPipeline = nullptr;
+  SDL_GPUTexture* travel = nullptr;
+  std::uint32_t travelW = 0;
+  std::uint32_t travelH = 0;
   std::uint32_t gradedW = 0;
   std::uint32_t gradedH = 0;
   SDL_GPUSampler* sampler = nullptr;

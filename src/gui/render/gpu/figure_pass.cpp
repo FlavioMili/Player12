@@ -1350,6 +1350,19 @@ class FigurePass final : public Pass
     shadow.shadow = true;
     shadowPipeline = context.pipeline(shadow);
 
+    if (context.temporal())
+    {
+      PipelineDesc motion = desc;
+      motion.vertex = "figure_motion.vert";
+      motion.fragment = "motion.frag";
+      motion.vertexResources = {.storageBuffers = 2, .uniformBuffers = 2};
+      motion.fragmentResources = {.uniformBuffers = 0};
+      motion.motion = true;
+      motion.depthWrite = false;
+      motionPipeline = context.pipeline(motion);
+      if (motionPipeline == nullptr) return false;
+    }
+
     PipelineDesc disc;
     disc.vertex = "figure_shadow_disc.vert";
     disc.fragment = "figure_shadow_disc.frag";
@@ -1397,6 +1410,8 @@ class FigurePass final : public Pass
     SDL_ReleaseGPUGraphicsPipeline(context.device(), pipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), shadowPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), discPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), motionPipeline);
+    oldInstances.release(context);
     SDL_ReleaseGPUBuffer(context.device(), vertexBuffer);
     SDL_ReleaseGPUBuffer(context.device(), indexBuffer);
     SDL_ReleaseGPUTexture(context.device(), digitAtlas);
@@ -1409,6 +1424,7 @@ class FigurePass final : public Pass
   void upload(const Frame& frame, SDL_GPUCopyPass* copy) override
   {
     figList.clear();
+    seeds.clear();
     discList.clear();
     figList.reserve(frame.scene.figures.size() + 1U);
 
@@ -1496,6 +1512,7 @@ class FigurePass final : public Pass
         }
       }
       figList.push_back(inst);
+      seeds.push_back(f.seed);
 
       // Soft ground contact AO under each standing/running figure.
       const float lift = std::max(0.0F, f.pelvis.z - 0.90F * f.scale);
@@ -1540,6 +1557,7 @@ class FigurePass final : public Pass
     }
 
     instances.uploadOf(frame.context, copy, figList);
+    if (frame.temporal != nullptr) uploadOld(frame, copy);
     discs.uploadOf(frame.context, copy, discList);
   }
 
@@ -1564,6 +1582,19 @@ class FigurePass final : public Pass
     heads.draw(frame, pass, instances.get(), seenWearers);
   }
 
+  void drawMotion(const Frame& frame, SDL_GPURenderPass* pass) override
+  {
+    if (figList.empty() || frame.temporal == nullptr) return;
+    const HeadModel::Steps steps{
+        .now = frame.steadyView, .before = frame.temporal->before, .sheet = {}};
+    SDL_BindGPUGraphicsPipeline(pass, motionPipeline);
+    SDL_PushGPUVertexUniformData(frame.commands, 1, &steps, sizeof(steps));
+    SDL_GPUBuffer* old = oldInstances.get();
+    SDL_BindGPUVertexStorageBuffers(pass, 1, &old, 1);
+    drawAll(pass, false);
+    heads.drawMotion(frame, pass, steps, instances.get(), old, seenWearers);
+  }
+
   void drawTransparent(const Frame& /*frame*/, SDL_GPURenderPass* pass) override
   {
     if (discList.empty())
@@ -1577,6 +1608,47 @@ class FigurePass final : public Pass
   }
 
  private:
+  /** The same figures in the same order, bent as they were a frame ago. */
+  void uploadOld(const Frame& frame, SDL_GPUCopyPass* copy)
+  {
+    oldList = figList;
+    const auto whereOf = [](const FigureInstance& f)
+    {
+      const BoneMat& hips = f.bones[0];
+      return Vec3{.x = hips.r0[3], .y = hips.r1[3], .z = hips.r2[3]};
+    };
+    // Further than this in one frame is a jump, not a step.
+    constexpr float JUMP = 2.0F;
+    const auto restore = [&](std::size_t at,
+                             const std::vector<FigureInstance>& from,
+                             std::size_t place)
+    {
+      if (RenderMath::length(whereOf(figList[at]) - whereOf(from[place])) <
+          JUMP)
+      {
+        oldList[at].bones = from[place].bones;
+      }
+    };
+    const bool cut = frame.temporal->jitter[2] > 0.5F;
+    for (std::size_t at = 0; at < seeds.size() && !cut; ++at)
+    {
+      const auto found = std::ranges::find(lastSeeds, seeds[at]);
+      if (found != lastSeeds.end())
+      {
+        restore(at, lastList,
+                static_cast<std::size_t>(found - lastSeeds.begin()));
+      }
+    }
+    if (!cut && hasBall && lastHadBall)
+    {
+      restore(figList.size() - 1U, lastList, lastList.size() - 1U);
+    }
+    oldInstances.uploadOf(frame.context, copy, oldList);
+    lastList = figList;
+    lastSeeds = seeds;
+    lastHadBall = hasBall;
+  }
+
   void drawAll(SDL_GPURenderPass* pass, bool shadow) const
   {
     if (figList.empty())
@@ -1643,6 +1715,14 @@ class FigurePass final : public Pass
   StreamBuffer discs{SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ};
   std::vector<FigureInstance> figList;
   std::vector<ContactDisc> discList;
+  SDL_GPUGraphicsPipeline* motionPipeline = nullptr;
+  StreamBuffer oldInstances{SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ};
+  /** Who the instances are, and all of it a frame ago. */
+  std::vector<std::uint32_t> seeds;
+  std::vector<FigureInstance> oldList;
+  std::vector<FigureInstance> lastList;
+  std::vector<std::uint32_t> lastSeeds;
+  bool lastHadBall = false;
   std::uint32_t playerCount = 0;
   bool hasBall = false;
 };

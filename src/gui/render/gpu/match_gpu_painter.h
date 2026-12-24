@@ -28,7 +28,9 @@ struct MatchGraphics
 
   /** Picture size against the screen's own pixels, 0.5 .. 1. */
   float renderScale = 1.0F;
-  /** Samples per pixel for smooth edges: 1, 2 or 4. */
+  /** Build the picture over several frames, reusing what was drawn. */
+  bool temporal = true;
+  /** Without that: samples per pixel for smooth edges, 1, 2 or 4. */
   int edgeSamples = 4;
   int shadowSize = 2048;
   /** Floodlights that cast a shadow (of four). */

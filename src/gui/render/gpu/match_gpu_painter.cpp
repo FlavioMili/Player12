@@ -364,16 +364,19 @@ class Painter final : public IMatchScenePainter
       targetH = std::max(
           16U, static_cast<std::uint32_t>(std::lround(targetH * scale)));
     }
+    const std::uint32_t fullW = targetW;
+    const std::uint32_t fullH = targetH;
     const float share = std::clamp(context.graphics().renderScale, 0.4F, 1.0F);
     targetW = std::max(16U, static_cast<std::uint32_t>(std::lround(
                                 static_cast<float>(targetW) * share)));
     targetH = std::max(16U, static_cast<std::uint32_t>(std::lround(
                                 static_cast<float>(targetH) * share)));
-    if (!prepareTargets(targetW, targetH))
+    if (!prepareTargets(targetW, targetH, fullW, fullH))
     {
       return false;
     }
-    const FrameUniforms uniforms = uniformsOf(scene);
+    FrameUniforms uniforms = uniformsOf(scene);
+    if (context.temporal()) relateToLast(scene, uniforms);
     if (profileMode > 0)
     {
       paintProfiled(scene, uniforms);
@@ -394,7 +397,13 @@ class Painter final : public IMatchScenePainter
           .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
           .width = width,
           .height = height,
-          .headroom = headroom()};
+          .shownWidth = shownWidth,
+          .shownHeight = shownHeight,
+          .headroom = headroom(),
+          .temporal = context.temporal() ? &temporal : nullptr,
+          .depth = depthBuffer,
+          .motion = motion,
+          .steadyView = steadyView};
       SDL_PushGPUVertexUniformData(commands, 0, &uniforms, sizeof(uniforms));
       SDL_PushGPUFragmentUniformData(commands, 0, &uniforms, sizeof(uniforms));
 
@@ -450,7 +459,7 @@ class Painter final : public IMatchScenePainter
     const auto w = static_cast<float>(width);
     const auto h = static_cast<float>(height);
     uniforms.viewport = {w, h, 1.0F / w, 1.0F / h};
-    uniforms.quality = {context.graphics().turfRelief, 0.0F, 0.0F, 0.0F};
+    uniforms.quality = {context.graphics().turfRelief, 0.0F, 1.0F, 0.0F};
     // Lamps the settings leave without a shadow still give their light.
     if (uniforms.lightPosition[0][3] > 0.5F)
     {
@@ -463,6 +472,66 @@ class Painter final : public IMatchScenePainter
       }
     }
     return uniforms;
+  }
+
+  /** Shifts this frame by part of a pixel and works out where things were in
+   * the last one. */
+  void relateToLast(const MatchWorld& scene, FrameUniforms& uniforms)
+  {
+    const Mat4 steady{uniforms.viewProjection};
+    const Vec3 forward = scene.projection.forward;
+    constexpr float CUT_METRES = 4.0F;
+    constexpr float CUT_TURN = 0.95F;
+    const bool cut = !haveLast ||
+                     RenderMath::length(scene.eye - lastEye) > CUT_METRES ||
+                     RenderMath::dot(forward, lastForward) < CUT_TURN ||
+                     scene.geometryRevision != lastRevision;
+    temporal = {};
+    temporal.before = cut ? steady.m : lastView;
+    // Halton points spread evenly over the pixel; the smaller the picture,
+    // the more of them it takes to fill the screen.
+    const auto halton = [](std::uint32_t index, std::uint32_t base)
+    {
+      float result = 0.0F;
+      float part = 1.0F;
+      for (; index > 0U; index /= base)
+      {
+        part /= static_cast<float>(base);
+        result += part * static_cast<float>(index % base);
+      }
+      return result;
+    };
+    const float grow =
+        static_cast<float>(shownWidth) / static_cast<float>(width);
+    const auto points =
+        static_cast<std::uint32_t>(std::lround(8.0F * grow * grow));
+    ++frameNumber;
+    const std::uint32_t point = 1U + (frameNumber % std::max(points, 8U));
+    const float jx = halton(point, 2) - 0.5F;
+    const float jy = halton(point, 3) - 0.5F;
+    temporal.jitter = {jx, jy, cut ? 1.0F : 0.0F, 0.0F};
+    const auto fullW = static_cast<float>(shownWidth);
+    const auto fullH = static_cast<float>(shownHeight);
+    temporal.shown = {fullW, fullH, 1.0F / fullW, 1.0F / fullH};
+    Mat4 shifted = steady;
+    for (std::size_t column = 0; column < 4; ++column)
+    {
+      shifted.m[column] +=
+          steady.m[12U + column] * 2.0F * jx / static_cast<float>(width);
+      shifted.m[4U + column] -=
+          steady.m[12U + column] * 2.0F * jy / static_cast<float>(height);
+    }
+    uniforms.viewProjection = shifted.m;
+    uniforms.inverseViewProjection = inverse(shifted).m;
+    uniforms.quality[1] = static_cast<float>(1U + (frameNumber % 1024U));
+    uniforms.quality[2] = 1.0F / grow;
+
+    haveLast = true;
+    steadyView = steady.m;
+    lastView = steady.m;
+    lastEye = scene.eye;
+    lastForward = forward;
+    lastRevision = scene.geometryRevision;
   }
 
   bool tryCopyStaticSunShadow(const Frame& frame, SDL_GPUCopyPass* copy) const
@@ -580,7 +649,8 @@ class Painter final : public IMatchScenePainter
     depthTarget.texture = depthBuffer;
     depthTarget.clear_depth = 1.0F;
     depthTarget.load_op = SDL_GPU_LOADOP_CLEAR;
-    depthTarget.store_op = SDL_GPU_STOREOP_DONT_CARE;
+    depthTarget.store_op =
+        context.temporal() ? SDL_GPU_STOREOP_STORE : SDL_GPU_STOREOP_DONT_CARE;
     SDL_GPURenderPass* pass =
         SDL_BeginGPURenderPass(frame.commands, &target, 1, &depthTarget);
     for (const auto& layer : passes)
@@ -592,17 +662,45 @@ class Painter final : public IMatchScenePainter
       layer->drawTransparent(frame, pass);
     }
     SDL_EndGPURenderPass(pass);
+    drawMotion(frame);
   }
 
-  bool prepareTargets(std::uint32_t newWidth, std::uint32_t newHeight)
+  void drawMotion(const Frame& frame) const
   {
-    if (shown != nullptr && newWidth == width && newHeight == height)
+    if (motion == nullptr) return;
+    SDL_GPUColorTargetInfo target{};
+    target.texture = motion;
+    target.load_op = SDL_GPU_LOADOP_CLEAR;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    // Where nothing moves on its own; no real step is that long.
+    target.clear_color = {.r = -10.0F, .g = 0.0F, .b = 0.0F, .a = 0.0F};
+    SDL_GPUDepthStencilTargetInfo depth{};
+    depth.texture = depthBuffer;
+    depth.load_op = SDL_GPU_LOADOP_LOAD;
+    depth.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* pass =
+        SDL_BeginGPURenderPass(frame.commands, &target, 1, &depth);
+    for (const auto& layer : passes)
+    {
+      layer->drawMotion(frame, pass);
+    }
+    SDL_EndGPURenderPass(pass);
+  }
+
+  bool prepareTargets(std::uint32_t newWidth, std::uint32_t newHeight,
+                      std::uint32_t fullWidth, std::uint32_t fullHeight)
+  {
+    if (shown != nullptr && newWidth == width && newHeight == height &&
+        fullWidth == shownWidth && fullHeight == shownHeight)
     {
       return true;
     }
     releaseTargets();
+    haveLast = false;
     width = newWidth;
     height = newHeight;
+    shownWidth = fullWidth;
+    shownHeight = fullHeight;
     constexpr SDL_GPUTextureUsageFlags DRAWN_AND_READ =
         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
     const SDL_GPUTextureFormat hdrFmt = context.hdrFormat();
@@ -613,11 +711,19 @@ class Painter final : public IMatchScenePainter
                          SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, context.samples());
     }
     resolved = context.target(hdrFmt, width, height, DRAWN_AND_READ);
-    depthBuffer = context.target(DEPTH_FORMAT, width, height,
-                                 SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
-                                 context.samples());
-    output =
-        context.target(context.outputFormat(), width, height, DRAWN_AND_READ);
+    depthBuffer = context.target(
+        DEPTH_FORMAT, width, height,
+        context.temporal() ? SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                                 SDL_GPU_TEXTUREUSAGE_SAMPLER
+                           : SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
+        context.samples());
+    output = context.target(context.outputFormat(), shownWidth, shownHeight,
+                            DRAWN_AND_READ);
+    if (context.temporal())
+    {
+      motion = context.target(MOTION_FORMAT, width, height, DRAWN_AND_READ);
+      if (motion == nullptr) return false;
+    }
     if (resolved == nullptr || depthBuffer == nullptr || output == nullptr)
     {
       return false;
@@ -633,9 +739,9 @@ class Painter final : public IMatchScenePainter
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,
                           SDL_TEXTUREACCESS_STATIC);
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,
-                          static_cast<Sint64>(width));
+                          static_cast<Sint64>(shownWidth));
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_HEIGHT_NUMBER,
-                          static_cast<Sint64>(height));
+                          static_cast<Sint64>(shownHeight));
     SDL_SetPointerProperty(props, SDL_PROP_TEXTURE_CREATE_GPU_TEXTURE_POINTER,
                            output);
     shown = SDL_CreateTextureWithProperties(renderer, props);
@@ -658,7 +764,7 @@ class Painter final : public IMatchScenePainter
       shown = nullptr;
     }
     for (SDL_GPUTexture** texture :
-         {&multisampled, &resolved, &depthBuffer, &output})
+         {&multisampled, &resolved, &depthBuffer, &output, &motion})
     {
       if (*texture != nullptr)
       {
@@ -681,7 +787,13 @@ class Painter final : public IMatchScenePainter
           .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
           .width = width,
           .height = height,
-          .headroom = headroom()};
+          .shownWidth = shownWidth,
+          .shownHeight = shownHeight,
+          .headroom = headroom(),
+          .temporal = context.temporal() ? &temporal : nullptr,
+          .depth = depthBuffer,
+          .motion = motion,
+          .steadyView = steadyView};
       SDL_PushGPUVertexUniformData(cmd, 0, &uniforms, sizeof(uniforms));
       SDL_PushGPUFragmentUniformData(cmd, 0, &uniforms, sizeof(uniforms));
       const auto t0 = std::chrono::steady_clock::now();
@@ -748,6 +860,7 @@ class Painter final : public IMatchScenePainter
                 }
               }
               SDL_EndGPURenderPass(pass);
+              if (last) drawMotion(f);
             });
         profPasses[idx] += dt;
         tPicture += dt;
@@ -811,6 +924,18 @@ class Painter final : public IMatchScenePainter
   SDL_Texture* shown = nullptr;
   std::uint32_t width = 0;
   std::uint32_t height = 0;
+  std::uint32_t shownWidth = 0;
+  std::uint32_t shownHeight = 0;
+
+  TemporalUniforms temporal;
+  bool haveLast = false;
+  std::uint32_t frameNumber = 0;
+  FrameUniforms::Mat4 lastView{};
+  Vec3 lastEye;
+  Vec3 lastForward;
+  std::uint32_t lastRevision = 0;
+  FrameUniforms::Mat4 steadyView{};
+  SDL_GPUTexture* motion = nullptr;
 };
 }  // namespace
 }  // namespace MatchGpu
@@ -820,7 +945,9 @@ MatchGraphics MatchGraphics::of(Detail detail, float renderScale)
   MatchGraphics graphics;
   if (detail == Detail::MEDIUM)
   {
-    graphics = {.edgeSamples = 2,
+    // Piecing the picture together costs more than these levels save by it.
+    graphics = {.temporal = false,
+                .edgeSamples = 2,
                 .shadowSize = 1024,
                 .shadowLamps = 2,
                 .grassBlades = 200.0F,
@@ -828,7 +955,8 @@ MatchGraphics MatchGraphics::of(Detail detail, float renderScale)
   }
   else if (detail == Detail::LOW)
   {
-    graphics = {.edgeSamples = 1,
+    graphics = {.temporal = false,
+                .edgeSamples = 1,
                 .shadowSize = 1024,
                 .shadowLamps = 1,
                 .grassBlades = 0.0F,

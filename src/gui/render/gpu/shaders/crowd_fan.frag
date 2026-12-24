@@ -67,7 +67,11 @@ void main()
   if (inArms || inScarf) cover = 1.0;
   // How much of one person a pixel spans: small printed detail fades with it.
   float detail = 1.0 - smoothstep(0.10, 0.28, fwidth(uv.y) * 2.0);
-  if (cover < 0.08)
+  // Pictures built over many frames get soft edges from changing samples.
+  float needed = frame.quality.y > 0.5
+                     ? 0.04 + 0.92 * fract(hash12(gl_FragCoord.xy) + frame.quality.y * 0.618034)
+                     : 0.08;
+  if (cover < needed)
   {
     discard;
   }

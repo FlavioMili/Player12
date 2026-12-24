@@ -125,7 +125,7 @@ float wearBlob(vec2 p, vec2 centre, vec2 radii, float wobble)
 void main()
 {
   vec2 p = world.xy;
-  float pxWidth = max(max(fwidth(p.x), fwidth(p.y)), 0.0015);
+  float pxWidth = max(max(fwidth(p.x), fwidth(p.y)) * frame.quality.z, 0.0015);
   vec3 toEye = normalize(frame.eye.xyz - world);
   vec2 toEyeXY = normalize(frame.eye.xy - p + vec2(1e-5));
   float camDist = length(frame.eye.xyz - world);

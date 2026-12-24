@@ -76,7 +76,17 @@ Context::Context(SDL_GPUDevice* gpuDevice, const MatchGraphics& wanted)
   // MSAA smooths pitch lines, players and crowd edges; FM_GPU_MSAA=1|2|4
   // overrides the player's setting.
   int requestedMsaa = quality.edgeSamples;
-  if (const char* msaaEnv = std::getenv("FM_GPU_MSAA"); msaaEnv != nullptr)
+  const char* overTimeEnv = std::getenv("FM_GPU_TEMPORAL");
+  overTime =
+      (overTimeEnv != nullptr ? std::atoi(overTimeEnv) != 0
+                              : quality.temporal) &&
+      SDL_GPUTextureSupportsFormat(gpu, DEPTH_FORMAT, SDL_GPU_TEXTURETYPE_2D,
+                                   SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+                                       SDL_GPU_TEXTUREUSAGE_SAMPLER);
+  // Edges then get their samples over time.
+  if (overTime) requestedMsaa = 1;
+  if (const char* msaaEnv = std::getenv("FM_GPU_MSAA");
+      msaaEnv != nullptr && !overTime)
   {
     requestedMsaa = std::atoi(msaaEnv);
   }
@@ -190,7 +200,9 @@ SDL_GPUGraphicsPipeline* Context::pipeline(const PipelineDesc& desc) const
   {
     const bool fullscreen = desc.fullscreen != SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUColorTargetDescription color{};
-    color.format = fullscreen ? desc.fullscreen : colorFormat;
+    color.format = fullscreen    ? desc.fullscreen
+                   : desc.motion ? MOTION_FORMAT
+                                 : colorFormat;
     if (desc.blend != Blend::OPAQUE_DEPTH)
     {
       auto& blend = color.blend_state;
@@ -390,6 +402,11 @@ SDL_GPUSampler* Context::sampler(SDL_GPUFilter filter,
   info.address_mode_v = address;
   info.address_mode_w = address;
   info.max_lod = 1000.0F;
+  // Detail for the picture as shown, not for the smaller one drawn.
+  if (overTime && anisotropic)
+  {
+    info.mip_lod_bias = std::log2(std::clamp(quality.renderScale, 0.4F, 1.0F));
+  }
   info.enable_anisotropy = anisotropic;
   info.max_anisotropy = anisotropic ? 4.0F : 1.0F;
   info.enable_compare = shadowCompare;

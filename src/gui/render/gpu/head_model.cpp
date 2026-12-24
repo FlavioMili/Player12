@@ -218,6 +218,20 @@ bool HeadModel::create(const Context& context)
   shadow.shadow = true;
   shadowPipeline = context.pipeline(shadow);
 
+  if (context.temporal())
+  {
+    PipelineDesc motion = solid;
+    motion.vertex = "head_motion.vert";
+    motion.fragment = "motion.frag";
+    motion.vertexResources = {.storageBuffers = 3, .uniformBuffers = 2};
+    motion.fragmentResources = {.uniformBuffers = 0};
+    motion.cull = SDL_GPU_CULLMODE_NONE;
+    motion.motion = true;
+    motion.depthWrite = false;
+    motionPipeline = context.pipeline(motion);
+    if (motionPipeline == nullptr) return false;
+  }
+
   loaded = skinSheet != nullptr && hairSheet != nullptr &&
            sheetSampler != nullptr && solidPipeline != nullptr &&
            hairPipeline != nullptr && shadowPipeline != nullptr;
@@ -230,6 +244,7 @@ void HeadModel::release(const Context& context)
   SDL_ReleaseGPUGraphicsPipeline(device, solidPipeline);
   SDL_ReleaseGPUGraphicsPipeline(device, hairPipeline);
   SDL_ReleaseGPUGraphicsPipeline(device, shadowPipeline);
+  SDL_ReleaseGPUGraphicsPipeline(device, motionPipeline);
   SDL_ReleaseGPUBuffer(device, cornerBuffer);
   SDL_ReleaseGPUBuffer(device, shapeBuffer);
   SDL_ReleaseGPUBuffer(device, indexBuffer);
@@ -338,6 +353,31 @@ void HeadModel::drawShadow(const Frame& frame, SDL_GPURenderPass* pass,
   for (const Wearer& wearer : wearers)
   {
     drawRange(pass, ranges[0], wearer.instance);
+    if (wearer.head.hair >= 0)
+    {
+      drawRange(pass,
+                ranges[2U + brows + static_cast<std::size_t>(wearer.head.hair)],
+                wearer.instance);
+    }
+  }
+}
+
+void HeadModel::drawMotion(const Frame& frame, SDL_GPURenderPass* pass,
+                           Steps steps, SDL_GPUBuffer* figures,
+                           SDL_GPUBuffer* oldFigures,
+                           const std::vector<Wearer>& wearers) const
+{
+  if (!loaded || motionPipeline == nullptr || wearers.empty()) return;
+  SDL_BindGPUGraphicsPipeline(pass, motionPipeline);
+  bind(pass, figures);
+  SDL_BindGPUVertexStorageBuffers(pass, 2, &oldFigures, 1);
+  steps.sheet = look.sheet;
+  SDL_PushGPUVertexUniformData(frame.commands, 1, &steps, sizeof(steps));
+  for (const Wearer& wearer : wearers)
+  {
+    drawRange(pass, ranges[0], wearer.instance);
+    drawRange(pass, ranges[1], wearer.instance);
+    drawRange(pass, ranges[2U + wearer.head.brow], wearer.instance);
     if (wearer.head.hair >= 0)
     {
       drawRange(pass,

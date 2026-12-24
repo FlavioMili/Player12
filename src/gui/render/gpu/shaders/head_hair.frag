@@ -16,8 +16,8 @@ void main()
   float soft = max(fwidth(cover), isHair ? 0.35 : 0.80);
   cover = clamp((cover - 0.45) / soft + 0.5, 0.0, 1.0);
   // Soft edges: only a share of the samples; which ones changes by pixel.
-  float order = hash12(gl_FragCoord.xy);
-  int filled = int(cover * float(samples) + mix(0.25, 0.75, order));
+  float order = fract(hash12(gl_FragCoord.xy) + frame.quality.y * 0.618034);
+  int filled = int(cover * float(samples) + (frame.quality.y > 0.5 ? order : mix(0.25, 0.75, order)));
   if (filled <= 0) discard;
   int first = int(order * 97.0) % samples;
   int mask = 0;

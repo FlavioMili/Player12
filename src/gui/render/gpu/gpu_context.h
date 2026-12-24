@@ -62,7 +62,8 @@ struct FrameUniforms
   Vec4 weather{};
   /** Target size in pixels and its inverse. */
   Vec4 viewport{};
-  /** x 0 plain .. 1 detailed turf. */
+  /** x 0 plain .. 1 detailed turf, y number of the frame while the picture is
+   * built over several (else 0). */
   Vec4 quality{};
 };
 
@@ -164,6 +165,8 @@ struct PipelineDesc
   bool depthWrite = true;
   /** Fragment alpha is edge coverage: soft cut-outs without sorting. */
   bool alphaToCoverage = false;
+  /** Into the motion picture instead. */
+  bool motion = false;
   /** Into the shadow maps instead of the picture. */
   bool shadow = false;
   /** A full-screen pass into this format, no depth, one sample. */
@@ -178,6 +181,8 @@ class Context
   [[nodiscard]] const MatchGraphics& graphics() const { return quality; }
 
   [[nodiscard]] SDL_GPUDevice* device() const { return gpu; }
+  /** Pictures build on one another instead of standing alone. */
+  [[nodiscard]] bool temporal() const { return overTime; }
   [[nodiscard]] SDL_GPUSampleCount samples() const { return sampleCount; }
   [[nodiscard]] SDL_GPUTextureFormat hdrFormat() const { return colorFormat; }
   /** Format of the finished picture: float when it is shown in HDR. */
@@ -232,6 +237,7 @@ class Context
   SDL_GPUSampleCount sampleCount = SDL_GPU_SAMPLECOUNT_1;
   SDL_GPUTextureFormat colorFormat = HDR_FORMAT;
   bool hdrOutput = false;
+  bool overTime = false;
   MatchGraphics quality;
   std::uint32_t shadowResolution = SHADOW_SIZE;
   SDL_GPUTextureFormat shadowFormat = DEPTH_FORMAT;
@@ -266,6 +272,23 @@ class StreamBuffer
   std::uint32_t capacity = 0;
 };
 
+/** Of players and ball: their way across the screen since the last frame. */
+inline constexpr SDL_GPUTextureFormat MOTION_FORMAT =
+    SDL_GPU_TEXTUREFORMAT_R16G16_FLOAT;
+
+/** How this picture relates to the last one; mirrors `Temporal` in
+ * shaders/post_temporal.frag. */
+struct TemporalUniforms
+{
+  using Vec4 = std::array<float, 4>;
+  /** World to the last picture. */
+  FrameUniforms::Mat4 before{};
+  /** xy offset of this frame in its own pixels, z 1 to start afresh. */
+  Vec4 jitter{};
+  /** Shown size in pixels and its inverse. */
+  Vec4 shown{};
+};
+
 /** What a pass gets each frame. */
 struct Frame
 {
@@ -275,10 +298,19 @@ struct Frame
   SDL_GPUCommandBuffer* commands;
   /** Fragment sampler slot 0 of every lit pass (sampler2DArrayShadow). */
   SDL_GPUTextureSamplerBinding shadowMap;
+  /** The picture as it is drawn, and as it is shown (at least as large). */
   std::uint32_t width;
   std::uint32_t height;
+  std::uint32_t shownWidth;
+  std::uint32_t shownHeight;
   /** Brightest highlight over paper white: 1 on a normal screen. */
   float headroom = 1.0F;
+  /** Set when the picture is built over several frames. */
+  const TemporalUniforms* temporal = nullptr;
+  SDL_GPUTexture* depth = nullptr;
+  SDL_GPUTexture* motion = nullptr;
+  /** The view without this frame's shift. */
+  FrameUniforms::Mat4 steadyView{};
 };
 
 /** One layer of the picture. The painter calls the methods in this order. */
@@ -307,6 +339,10 @@ class Pass
   {
   }
   virtual void drawOpaque(const Frame& /*frame*/, SDL_GPURenderPass* /*pass*/)
+  {
+  }
+  /** Moving things again, writing MOTION_FORMAT over the finished depth. */
+  virtual void drawMotion(const Frame& /*frame*/, SDL_GPURenderPass* /*pass*/)
   {
   }
   /** After everything opaque, sky included. */
