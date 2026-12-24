@@ -335,6 +335,26 @@ void FixtureRepository::saveMatchReports(
   sqlite3_finalize(stmt);
 }
 
+void FixtureRepository::trimMatchReports(uint16_t first_season) const
+{
+  // Rows are replaced, not updated: SQLite only gives the space of a shorter
+  // row back to later ones when the old row is deleted.
+  sqlite3_stmt* stmt = db_conn->prepareStatement(
+      std::string("WITH own(id) AS (SELECT team_id FROM ManagerStints UNION "
+                  "SELECT club_id FROM ManagerProfile) "
+                  "INSERT OR REPLACE INTO MatchReports (") +
+      REPORT_COLUMNS +
+      ") SELECT game_date, home_team_id, away_team_id, season, match_type, "
+      "competition_id, stage, home_goals, away_goals, extra_time, "
+      "home_penalties, away_penalties, attendance, stats, events, '[]' "
+      "FROM MatchReports WHERE season < ? AND players <> '[]' "
+      "AND home_team_id NOT IN (SELECT id FROM own) "
+      "AND away_team_id NOT IN (SELECT id FROM own);");
+  sqlite3_bind_int(stmt, 1, first_season);
+  db_conn->executeStep(stmt);
+  sqlite3_finalize(stmt);
+}
+
 std::optional<MatchReport> FixtureRepository::loadMatchReport(
     const GameDateValue& date, TeamID home_id, TeamID away_id) const
 {

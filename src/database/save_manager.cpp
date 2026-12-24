@@ -507,7 +507,12 @@ SaveInspection SaveManager::inspect(const fs::path& file, SaveCheck check)
 
 std::shared_ptr<DatabaseConnection> SaveManager::createWorkingCopy()
 {
-  return std::make_shared<DatabaseConnection>(":memory:");
+  auto working = std::make_shared<DatabaseConnection>(":memory:");
+  // For new careers: three match reports fit on such a page, only one on the
+  // default 4 KB. A loaded save keeps the page size it was made with.
+  sqlite3_exec(working->getRaw(), "PRAGMA page_size = 8192;", nullptr, nullptr,
+               nullptr);
+  return working;
 }
 
 std::shared_ptr<DatabaseConnection> SaveManager::openWorkingCopy(

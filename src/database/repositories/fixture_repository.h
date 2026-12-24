@@ -59,6 +59,14 @@ class FixtureRepository
   /** @brief Inserts or replaces match reports (keyed by date and teams). */
   void saveMatchReports(const std::vector<MatchReport>& reports) const;
 
+  /**
+   * @brief Drops the player lines of reports from before @p first_season,
+   * except for the clubs the manager has worked for. They are most of a save
+   * and nothing else needs them: season totals, awards and records are stored
+   * on their own. Score, events and team statistics stay.
+   */
+  void trimMatchReports(uint16_t first_season) const;
+
   /** @brief Loads the report of one fixture, if it was stored. */
   std::optional<MatchReport> loadMatchReport(const GameDateValue& date,
                                              TeamID home_id,

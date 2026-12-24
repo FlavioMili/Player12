@@ -914,6 +914,49 @@ TEST_F(CompetitionPersistenceTest, MatchReportRoundTrips)
   EXPECT_FALSE(repository.loadMatchReport(report.date, 102, 101).has_value());
 }
 
+TEST_F(CompetitionPersistenceTest, OldReportsKeepPlayersOnlyForManagedClubs)
+{
+  // A club the manager has left; he is out of work now.
+  ASSERT_EQ(sqlite3_exec(db_conn->getRaw(),
+                         "INSERT INTO ManagerStints VALUES (1, 101, 'Old Club',"
+                         " 1, 20250701, 20260601, 0, 38, 20, 9, 9, 0);",
+                         nullptr, nullptr, nullptr),
+            SQLITE_OK);
+  const FixtureRepository repository(db_conn);
+  const auto report = [](uint16_t season, TeamID home, TeamID away)
+  {
+    MatchReport made;
+    made.date = GameDateValue(static_cast<uint16_t>(2024 + season), 9, 13);
+    made.season = season;
+    made.home_team_id = home;
+    made.away_team_id = away;
+    made.home_goals = 1;
+    made.home_stats.shots = 9;
+    made.events = {{23, 0, MatchEventKind::GOAL, true, 5001, 0}};
+    made.players = {{5001, home, true, 90, 1, 0, 0, 0, 7.8F}};
+    return made;
+  };
+  const std::vector reports{report(1, 101, 102), report(1, 103, 104),
+                            report(1, 104, 101), report(2, 103, 104)};
+  repository.saveMatchReports(reports);
+  repository.trimMatchReports(2);
+
+  const auto stored = [&](const MatchReport& item)
+  {
+    return repository.loadMatchReport(item.date, item.home_team_id,
+                                      item.away_team_id);
+  };
+  EXPECT_EQ(stored(reports[0])->players.size(), 1U);
+  EXPECT_EQ(stored(reports[2])->players.size(), 1U);
+  EXPECT_EQ(stored(reports[3])->players.size(), 1U);
+  const auto trimmed = stored(reports[1]);
+  ASSERT_TRUE(trimmed.has_value());
+  EXPECT_TRUE(trimmed->players.empty());
+  EXPECT_EQ(trimmed->home_goals, 1);
+  EXPECT_EQ(trimmed->home_stats.shots, 9);
+  EXPECT_EQ(trimmed->events.size(), 1U);
+}
+
 TEST_F(CompetitionPersistenceTest, HistoryAndPlayerStatsRoundTrip)
 {
   CompetitionRepository repository(db_conn);

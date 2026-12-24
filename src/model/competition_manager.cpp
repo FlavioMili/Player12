@@ -98,7 +98,11 @@ void CompetitionManager::save() const
   std::vector<MatchReport> reports;
   reports.reserve(pending_reports.size());
   for (const auto& [key, report] : pending_reports) reports.push_back(report);
-  FixtureRepository(db_conn).saveMatchReports(reports);
+  const FixtureRepository fixtures(db_conn);
+  fixtures.saveMatchReports(reports);
+  // This season's and the last one's reports stay complete.
+  if (current_season > 2 && reports_trimmed_in != current_season)
+    fixtures.trimMatchReports(static_cast<uint16_t>(current_season - 1));
 
   CompetitionRepository repository(db_conn);
   if (history_dirty) repository.saveSeasonHistory(season_history);
@@ -120,6 +124,7 @@ void CompetitionManager::onSaved()
 {
   pending_reports.clear();
   history_dirty = false;
+  reports_trimmed_in = current_season;
   // The key starts with the season.
   player_stats.erase(player_stats.begin(),
                      player_stats.lower_bound(PlayerSeasonKey{
