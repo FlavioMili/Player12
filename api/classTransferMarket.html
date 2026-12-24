@@ -411,6 +411,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a0463b81409b5fca9fa264ec106331078"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a02d16a7fc23036608e6a17e8edc785ed" id="r_a02d16a7fc23036608e6a17e8edc785ed"><td class="memItemLeft" align="right" valign="top">std::map&lt; <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>, std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a02d16a7fc23036608e6a17e8edc785ed">loan_board</a></td></tr>
 <tr class="separator:a02d16a7fc23036608e6a17e8edc785ed"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7f3e5b08dc8b7dadc180301eba750037" id="r_a7f3e5b08dc8b7dadc180301eba750037"><td class="memItemLeft" align="right" valign="top">std::optional&lt; std::uint64_t &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a7f3e5b08dc8b7dadc180301eba750037">removals_seen</a></td></tr>
+<tr class="separator:a7f3e5b08dc8b7dadc180301eba750037"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a793fe382a4977860955b9b31c40d6c0e" id="r_a793fe382a4977860955b9b31c40d6c0e"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structIncomingOffer.html">IncomingOffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a793fe382a4977860955b9b31c40d6c0e">incoming</a></td></tr>
 <tr class="separator:a793fe382a4977860955b9b31c40d6c0e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8ce4d4aaf750476ba9eecab22f9d6a1c" id="r_a8ce4d4aaf750476ba9eecab22f9d6a1c"><td class="memItemLeft" align="right" valign="top">std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, <a class="el" href="structNegotiation.html">Negotiation</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a8ce4d4aaf750476ba9eecab22f9d6a1c">negotiations</a></td></tr>
@@ -4898,6 +4900,29 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a7f3e5b08dc8b7dadc180301eba750037" name="a7f3e5b08dc8b7dadc180301eba750037"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7f3e5b08dc8b7dadc180301eba750037">&#9670;&#160;</a></span>removals_seen</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::optional&lt;std::uint64_t&gt; TransferMarket::removals_seen</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Players removed from the world when <a class="el" href="classTransferMarket.html#ad69f29e191c39197a9a1c2eb62237a04">forgetRemovedPlayers()</a> last ran. </p>
 
 </div>
 </div>

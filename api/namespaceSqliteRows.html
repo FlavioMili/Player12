@@ -118,9 +118,14 @@ Functions</h2></td></tr>
 <tr class="separator:a238336a79a3b5f801c4858631339c767"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afe92df5fbcd52e5dc059c6c1fcb6ca6e" id="r_afe92df5fbcd52e5dc059c6c1fcb6ca6e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceSqliteRows.html#afe92df5fbcd52e5dc059c6c1fcb6ca6e">clearTable</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;db, const char *<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>)</td></tr>
 <tr class="separator:afe92df5fbcd52e5dc059c6c1fcb6ca6e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a494110b8f013f05c7689f2b552618ab6" id="r_a494110b8f013f05c7689f2b552618ab6"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceSqliteRows.html#a494110b8f013f05c7689f2b552618ab6">countRows</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;db, const char *<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>)</td></tr>
+<tr class="separator:a494110b8f013f05c7689f2b552618ab6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a62e4fec66ca93c01d9d02407c5aa80a8" id="r_a62e4fec66ca93c01d9d02407c5aa80a8"><td class="memTemplParams" colspan="2">template&lt;typename Range , typename Bind , typename Print &gt; </td></tr>
+<tr class="memitem:a62e4fec66ca93c01d9d02407c5aa80a8"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespaceSqliteRows.html#a62e4fec66ca93c01d9d02407c5aa80a8">syncTable</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;db, const std::string &amp;<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>, std::initializer_list&lt; const char * &gt; <a class="el" href="world__combine_8cpp.html#aa97499ee2d1b88d53a6da452d4e5029a">keys</a>, std::initializer_list&lt; const char * &gt; values, const Range &amp;items, Bind bind, Print print)</td></tr>
+<tr class="separator:a62e4fec66ca93c01d9d02407c5aa80a8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>Small helpers for the state tables that are rewritten on every save (DELETE + INSERT inside the caller's transaction). </p>
+<div class="textblock"><p>Small helpers for the state tables written on every save, inside the caller's transaction: rewritten (clearTable + insertAll) or, for tables with a primary key, brought up to date (syncTable). </p>
 </div><h2 class="groupheader">Function Documentation</h2>
 <a id="a035050642a7ea3894d0d62f606a8b415" name="a035050642a7ea3894d0d62f606a8b415"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a035050642a7ea3894d0d62f606a8b415">&#9670;&#160;</a></span>bindText()</h2>
@@ -303,6 +308,43 @@ template&lt;typename T &gt; </div>
 
 </div>
 </div>
+<a id="a494110b8f013f05c7689f2b552618ab6" name="a494110b8f013f05c7689f2b552618ab6"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a494110b8f013f05c7689f2b552618ab6">&#9670;&#160;</a></span>countRows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::int64_t SqliteRows::countRows </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;&#160;</td>
+          <td class="paramname"><em>db</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const char *&#160;</td>
+          <td class="paramname"><em>table</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Number of rows of a table. </p>
+
+</div>
+</div>
 <a id="a8f1014f3f6bbf67ed7aba0f52173c4d4" name="a8f1014f3f6bbf67ed7aba0f52173c4d4"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8f1014f3f6bbf67ed7aba0f52173c4d4">&#9670;&#160;</a></span>forEach()</h2>
 
@@ -380,6 +422,68 @@ template&lt;typename Range , typename Bind &gt; </div>
       </table>
 </div><div class="memdoc">
 <p>Inserts every item of <code>items</code> with one prepared statement. </p>
+
+</div>
+</div>
+<a id="a62e4fec66ca93c01d9d02407c5aa80a8" name="a62e4fec66ca93c01d9d02407c5aa80a8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a62e4fec66ca93c01d9d02407c5aa80a8">&#9670;&#160;</a></span>syncTable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<div class="memtemplate">
+template&lt;typename Range , typename Bind , typename Print &gt; </div>
+      <table class="memname">
+        <tr>
+          <td class="memname">void SqliteRows::syncTable </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;&#160;</td>
+          <td class="paramname"><em>db</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>table</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::initializer_list&lt; const char * &gt;&#160;</td>
+          <td class="paramname"><em>keys</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::initializer_list&lt; const char * &gt;&#160;</td>
+          <td class="paramname"><em>values</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const Range &amp;&#160;</td>
+          <td class="paramname"><em>items</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Bind&#160;</td>
+          <td class="paramname"><em>bind</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">Print&#160;</td>
+          <td class="paramname"><em>print</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Makes a table hold exactly <code>items</code>, writing only the rows that differ.</p>
+<p><code>keys</code> are the columns of the primary key ("rowid" for a table without one, given numbers of the caller's own) and <code>values</code> the others; <code>bind</code> binds the keys first, then the values, both in the order given. Every item needs a key of its own. <code>print</code> gives an item's key as a number and the fingerprint of its values: items stored like that already are not looked up. </p>
 
 </div>
 </div>

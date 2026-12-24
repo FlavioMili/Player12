@@ -89,7 +89,7 @@ var searchData=
   ['assign_5fowner_86',['ASSIGN_OWNER',['../match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da0c46571cbeaf150d89de09b61587205d',1,'match_possession.h']]],
   ['assign_5frestart_5fowner_87',['ASSIGN_RESTART_OWNER',['../match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da5c77978f66fe71e0f6305c33e3f01f99',1,'match_possession.h']]],
   ['assign_5fscenario_5fowner_88',['ASSIGN_SCENARIO_OWNER',['../match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171daeaa64e81763fde0da3642022c260a779',1,'match_possession.h']]],
-  ['assistant_89',['assistant',['../match__state_8h.html#ad8bd13f3505fa0c51fa91772688cca41ac1af95e2b7f8a385263807fc8bdd66c5',1,'ASSISTANT:&#160;match_state.h'],['../delegation_8h.html#a33c5c1175960e90e8f401760896dfd1aa9b1363da9503dbd4142c0274a88e8d4b',1,'Assistant:&#160;delegation.h']]],
+  ['assistant_89',['assistant',['../delegation_8h.html#a33c5c1175960e90e8f401760896dfd1aa9b1363da9503dbd4142c0274a88e8d4b',1,'Assistant:&#160;delegation.h'],['../match__state_8h.html#ad8bd13f3505fa0c51fa91772688cca41ac1af95e2b7f8a385263807fc8bdd66c5',1,'ASSISTANT:&#160;match_state.h']]],
   ['assistant_5freferee_90',['ASSISTANT_REFEREE',['../match__state_8h.html#ad8bd13f3505fa0c51fa91772688cca41abcd8b877e169cb52912ca5e615888a70',1,'match_state.h']]],
   ['assistantmanager_91',['AssistantManager',['../staff_8h.html#abc021cbda2f5ab03ec42c7ace8d1e02aa0e38beb841a31279afb4d3fc09f4aa95',1,'staff.h']]],
   ['assistantruns_92',['AssistantRuns',['../delegation_8h.html#a20d680c92164e028e47ca160fc44ec21a310b08e4397b382ac228a6cd4c3cd9d8',1,'delegation.h']]],

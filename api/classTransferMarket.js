@@ -144,6 +144,7 @@ var classTransferMarket =
     [ "player_flags", "classTransferMarket.html#a0463b81409b5fca9fa264ec106331078", null ],
     [ "pre_contracts", "classTransferMarket.html#a0a74cea6f5ad68db701147de83c41a74", null ],
     [ "records", "classTransferMarket.html#a98a060033f3e3a234f87c0260fe98f9c", null ],
+    [ "removals_seen", "classTransferMarket.html#a7f3e5b08dc8b7dadc180301eba750037", null ],
     [ "signing_check", "classTransferMarket.html#ac98c6ca6b4cff5b8060053c14d2bf8ee", null ],
     [ "world", "classTransferMarket.html#a5c65878b921e45e4c2ecc56b6d25c256", null ]
 ];

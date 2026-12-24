@@ -712,8 +712,10 @@ var namespaces_dup =
       [ "column", "namespaceSqliteRows.html#ac13cf5065908ede8c0a47c290f499ebb", null ],
       [ "columnFloat", "namespaceSqliteRows.html#a6252dfeef4a57c499b4107be9d55415d", null ],
       [ "columnText", "namespaceSqliteRows.html#a99f81aff00c0df308f8dccdb75477dfe", null ],
+      [ "countRows", "namespaceSqliteRows.html#a494110b8f013f05c7689f2b552618ab6", null ],
       [ "forEach", "namespaceSqliteRows.html#a8f1014f3f6bbf67ed7aba0f52173c4d4", null ],
-      [ "insertAll", "namespaceSqliteRows.html#a238336a79a3b5f801c4858631339c767", null ]
+      [ "insertAll", "namespaceSqliteRows.html#a238336a79a3b5f801c4858631339c767", null ],
+      [ "syncTable", "namespaceSqliteRows.html#a62e4fec66ca93c01d9d02407c5aa80a8", null ]
     ] ],
     [ "SquadNumbers", "namespaceSquadNumbers.html", "namespaceSquadNumbers" ],
     [ "SquadPlanner", "namespaceSquadPlanner.html", [

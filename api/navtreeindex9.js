@@ -1,5 +1,7 @@
 var NAVTREEINDEX9 =
 {
+"classGameController.html#a6faf0112a05e29047b892977789baf69":[31,0,195,189],
+"classGameController.html#a70574080700ddb6fbf7d6e00a7e851f6":[31,0,195,51],
 "classGameController.html#a7089a7f1a1a23afb47242d531389cf99":[31,0,195,100],
 "classGameController.html#a70b7a39c2e22e3951241fd0e3da74124":[31,0,195,375],
 "classGameController.html#a70c0a49ee834179ed5d0b5f872b39902":[31,0,195,421],
@@ -247,7 +249,5 @@ var NAVTREEINDEX9 =
 "classGameController.html#af21818cfac935bc21c19ef2147d631cd":[31,0,195,245],
 "classGameController.html#af2191fb1511d9a44101ffe3690bf56b4":[31,0,195,489],
 "classGameController.html#af36331c442673ba972a5a154b5be5426":[31,0,195,471],
-"classGameController.html#af36ab36ecd197152a21227c7c92cb0f7":[31,0,195,31],
-"classGameController.html#af48b9c249da4136df4e08434bf6db905":[31,0,195,351],
-"classGameController.html#af49c67478339774c2f1b4543066109bb":[31,0,195,54]
+"classGameController.html#af36ab36ecd197152a21227c7c92cb0f7":[31,0,195,31]
 };

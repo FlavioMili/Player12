@@ -1,9 +1,9 @@
 var searchData=
 [
   ['valid_0',['valid',['../structLab_1_1Estimate.html#ac823801a2651c11ef509f30663c09b80',1,'Lab::Estimate']]],
-  ['validate_1',['validate',['../namespaceWorld.html#a3a8d7b32f5374a87c31334f9ad690e0a',1,'World::validate()'],['../namespaceEditorValidation.html#a93cca6fcc4188cc2fe249ebcd643a1be',1,'EditorValidation::validate()']]],
+  ['validate_1',['validate',['../namespaceEditorValidation.html#a93cca6fcc4188cc2fe249ebcd643a1be',1,'EditorValidation::validate()'],['../namespaceWorld.html#a3a8d7b32f5374a87c31334f9ad690e0a',1,'World::validate()']]],
   ['validatesquad_2',['validateSquad',['../classNationalTeams.html#ac5151ff4fd413e2043fadbbaa04c7d30',1,'NationalTeams']]],
-  ['value_3',['value',['../classAudio_1_1Drift.html#a8c3f486d6ead0126d535ef70c2e0d1e3',1,'Audio::Drift::value()'],['../structDecisionFrame_1_1Term.html#a587f8a250e49acc911d04e800d877ebe',1,'DecisionFrame::Term::value()'],['../classGameXgTable.html#a922dcf0b9e3d4bf22246f048c795ecf6',1,'GameXgTable::value()'],['../classGameXgLegTable.html#add9817bcd1ebbd62ff812f97c464c3ed',1,'GameXgLegTable::value()']]],
+  ['value_3',['value',['../classAudio_1_1Drift.html#a8c3f486d6ead0126d535ef70c2e0d1e3',1,'Audio::Drift::value()'],['../classRowFingerprint.html#a2932cebf45c6ca33f5679cb4a15e897c',1,'RowFingerprint::value()'],['../structDecisionFrame_1_1Term.html#a587f8a250e49acc911d04e800d877ebe',1,'DecisionFrame::Term::value()'],['../classGameXgTable.html#a922dcf0b9e3d4bf22246f048c795ecf6',1,'GameXgTable::value()'],['../classGameXgLegTable.html#add9817bcd1ebbd62ff812f97c464c3ed',1,'GameXgLegTable::value()']]],
   ['valuefor_4',['valueFor',['../classPlayer.html#a8cf9a2b5a4234117cb7b24fb19ae3d31',1,'Player']]],
   ['valueforsale_5',['valueForSale',['../namespaceTransferNegotiation.html#a8a233136ebdb9390a69c1c67dfae696e',1,'TransferNegotiation']]],
   ['valuemultiplier_6',['valuemultiplier',['../classAwardSystem.html#a6cb4bb66ca3e491e2189ce500123058e',1,'AwardSystem::valueMultiplier()'],['../namespaceAwards.html#a8c6e45b4899bb56848e4e535868d90d3',1,'Awards::valueMultiplier()']]],

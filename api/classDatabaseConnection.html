@@ -133,6 +133,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a9eac51ecaa4f88176c7e5415458e0bfa"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a82d4f570fef33dae395858befb72ef83" id="r_a82d4f570fef33dae395858befb72ef83"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDatabaseConnection.html#a82d4f570fef33dae395858befb72ef83">executeStep</a> (sqlite3_stmt *<a class="el" href="runtime__editor_8cpp.html#a38b7f9e3afdf0f12a85d9abb3cd1e195">stmt</a>) const</td></tr>
 <tr class="separator:a82d4f570fef33dae395858befb72ef83"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a39a864a411a1814f799c050d4a003566" id="r_a39a864a411a1814f799c050d4a003566"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classSavedRows.html">SavedRows</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDatabaseConnection.html#a39a864a411a1814f799c050d4a003566">savedRows</a> (const std::string &amp;<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>) const</td></tr>
+<tr class="separator:a39a864a411a1814f799c050d4a003566"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
@@ -143,6 +145,8 @@ Private Member Functions</h2></td></tr>
 Private Attributes</h2></td></tr>
 <tr class="memitem:af2323d23579756a6f98ebb794b815201" id="r_af2323d23579756a6f98ebb794b815201"><td class="memItemLeft" align="right" valign="top">std::unique_ptr&lt; sqlite3, decltype(&amp;sqlite3_close)&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDatabaseConnection.html#af2323d23579756a6f98ebb794b815201">db</a></td></tr>
 <tr class="separator:af2323d23579756a6f98ebb794b815201"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aab1428c572cae211827e7e14f7ba02f1" id="r_aab1428c572cae211827e7e14f7ba02f1"><td class="memItemLeft" align="right" valign="top">std::map&lt; std::string, <a class="el" href="classSavedRows.html">SavedRows</a>, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classDatabaseConnection.html#aab1428c572cae211827e7e14f7ba02f1">saved_rows</a></td></tr>
+<tr class="separator:aab1428c572cae211827e7e14f7ba02f1"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Manages the SQLite database connection and transaction lifecycle. </p>
@@ -373,6 +377,33 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a39a864a411a1814f799c050d4a003566" name="a39a864a411a1814f799c050d4a003566"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a39a864a411a1814f799c050d4a003566">&#9670;&#160;</a></span>savedRows()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classSavedRows.html">SavedRows</a> &amp; DatabaseConnection::savedRows </td>
+          <td>(</td>
+          <td class="paramtype">const std::string &amp;&#160;</td>
+          <td class="paramname"><em>table</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>What the last save left in a table; forgotten on a rollback. </p>
+
+</div>
+</div>
 <h2 class="groupheader">Member Data Documentation</h2>
 <a id="af2323d23579756a6f98ebb794b815201" name="af2323d23579756a6f98ebb794b815201"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af2323d23579756a6f98ebb794b815201">&#9670;&#160;</a></span>db</h2>
@@ -396,6 +427,28 @@ Private Attributes</h2></td></tr>
 <b>Initial value:</b><div class="fragment"><div class="line">{<span class="keyword">nullptr</span>,</div>
 <div class="line">                                                        &amp;sqlite3_close}</div>
 </div><!-- fragment -->
+</div>
+</div>
+<a id="aab1428c572cae211827e7e14f7ba02f1" name="aab1428c572cae211827e7e14f7ba02f1"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aab1428c572cae211827e7e14f7ba02f1">&#9670;&#160;</a></span>saved_rows</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::map&lt;std::string, <a class="el" href="classSavedRows.html">SavedRows</a>, std::less&lt;&gt; &gt; DatabaseConnection::saved_rows</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">mutable</span><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
 </div>
 </div>
 <hr/>The documentation for this class was generated from the following files:<ul>

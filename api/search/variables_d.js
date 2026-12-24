@@ -36,7 +36,7 @@ var searchData=
   ['manual_5fskip_33',['manual_skip',['../classMatchPlayController.html#a0b00f8b87d66035cd1e94b43e12d472c',1,'MatchPlayController']]],
   ['manualsubstitutionstep_34',['manualSubstitutionStep',['../classMatchEngine.html#a0342bfa852ca0695606096b8da5d1445',1,'MatchEngine']]],
   ['map_35',['map',['../classShotMapScene.html#a1495a12c9dc4c66f25ff8d7126959e2f',1,'ShotMapScene']]],
-  ['margin_36',['margin',['../structManagerScene_1_1SeasonRow.html#ad2e6cffb29cc3bdc4ac3dfc48dadad8d',1,'ManagerScene::SeasonRow::margin'],['../structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab45e93ee0485d6890ebbe702e4910738',1,'BrainFlow::OffBallRecord::MeetPoint::margin'],['../structMatchRender3DTuning_1_1Hud.html#afcb2b806ac591a8625deb0b132f832f6',1,'MatchRender3DTuning::Hud::MARGIN']]],
+  ['margin_36',['margin',['../structMatchRender3DTuning_1_1Hud.html#afcb2b806ac591a8625deb0b132f832f6',1,'MatchRender3DTuning::Hud::MARGIN'],['../structManagerScene_1_1SeasonRow.html#ad2e6cffb29cc3bdc4ac3dfc48dadad8d',1,'ManagerScene::SeasonRow::margin'],['../structBrainFlow_1_1OffBallRecord_1_1MeetPoint.html#ab45e93ee0485d6890ebbe702e4910738',1,'BrainFlow::OffBallRecord::MeetPoint::margin']]],
   ['mark_37',['mark',['../structCounterTactic.html#a447dadf442dce125721998488bd63db5',1,'CounterTactic']]],
   ['mark_5frefresh_5fsteps_38',['MARK_REFRESH_STEPS',['../structMatchTuning_1_1Shape.html#a20919075521b3f21d791e31431c12564',1,'MatchTuning::Shape']]],
   ['markassignments_39',['markAssignments',['../classMatchEngine.html#aef88720e09cf8902efdebb9cd2b5ea4f',1,'MatchEngine']]],

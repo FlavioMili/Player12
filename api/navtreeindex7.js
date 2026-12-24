@@ -1,5 +1,7 @@
 var NAVTREEINDEX7 =
 {
+"classFileDialog.html#a222e21de3c8311871c1339f2040920dc":[31,0,182,5],
+"classFileDialog.html#a29ca3b05d0f7ec4553ac621bfb473d33":[31,0,182,4],
 "classFileDialog.html#a43b18e7f6756c0c57fde047f9ef5f34e":[31,0,182,2],
 "classFileDialog.html#a526041976fc7e332ad2f7baa8a200fb3":[31,0,182,7],
 "classFileDialog.html#a993418d795deaaa901bab9090db6e942":[31,0,182,12],
@@ -247,7 +249,5 @@ var NAVTREEINDEX7 =
 "classGame.html#aae66a3f565896abfe7a086b1ec0f5360":[31,0,194,81],
 "classGame.html#aaf1b982dca4d3b65b0ff11986ff666f0":[31,0,194,10],
 "classGame.html#ab2bc3bafc1d13a5784dbbd7af0e96f8c":[31,0,194,32],
-"classGame.html#ab324eb1227850dbd1e171f7c77c8f35a":[31,0,194,46],
-"classGame.html#abb23a7165d9a303f6c646448af3a1a29":[31,0,194,30],
-"classGame.html#abe55c7e8223c3be5e495c215d4841170":[31,0,194,9]
+"classGame.html#ab324eb1227850dbd1e171f7c77c8f35a":[31,0,194,46]
 };

@@ -188,6 +188,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:abdce766cedfc66499b204310a27b6533" id="r_abdce766cedfc66499b204310a27b6533"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#abdce766cedfc66499b204310a27b6533">setStats</a> (const std::map&lt; std::string, float &gt; &amp;new_stats)</td></tr>
 <tr class="memdesc:abdce766cedfc66499b204310a27b6533"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the player's stats map.  <br /></td></tr>
 <tr class="separator:abdce766cedfc66499b204310a27b6533"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8d8e7d26935408519b6087e1674f55b0" id="r_a8d8e7d26935408519b6087e1674f55b0"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a8d8e7d26935408519b6087e1674f55b0">coreAttribute</a> (std::size_t <a class="el" href="runtime__editor_8cpp.html#a750b5d744c39a06bfb13e6eb010e35d0">index</a>, float fallback) const</td></tr>
+<tr class="separator:a8d8e7d26935408519b6087e1674f55b0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:add1e4ad4d5a7c6e91447dab4b7972c42" id="r_add1e4ad4d5a7c6e91447dab4b7972c42"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#add1e4ad4d5a7c6e91447dab4b7972c42">attribute</a> (std::string_view <a class="el" href="world__combine_8cpp.html#a9b45b3e13bd9167aab02e17e08916231">name</a>, float fallback) const</td></tr>
+<tr class="separator:add1e4ad4d5a7c6e91447dab4b7972c42"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6e12b3575e64a3fb25b7bd6c8f1a0624" id="r_a6e12b3575e64a3fb25b7bd6c8f1a0624"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a6e12b3575e64a3fb25b7bd6c8f1a0624">agePlayer</a> ()</td></tr>
 <tr class="memdesc:a6e12b3575e64a3fb25b7bd6c8f1a0624"><td class="mdescLeft">&#160;</td><td class="mdescRight">Increases the player's age by 1 and applies yearly ageing.  <br /></td></tr>
 <tr class="separator:a6e12b3575e64a3fb25b7bd6c8f1a0624"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -260,6 +264,8 @@ Static Public Member Functions</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pub-static-attribs" name="pub-static-attribs"></a>
 Static Public Attributes</h2></td></tr>
+<tr class="memitem:ac64bf267f30a0f5bd48af3af37e1058d" id="r_ac64bf267f30a0f5bd48af3af37e1058d"><td class="memItemLeft" align="right" valign="top">static constexpr std::array&lt; std::string_view, 9 &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#ac64bf267f30a0f5bd48af3af37e1058d">CORE_ATTRIBUTES</a></td></tr>
+<tr class="separator:ac64bf267f30a0f5bd48af3af37e1058d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6a03feb2828425b51680d0ca5cf52816" id="r_a6a03feb2828425b51680d0ca5cf52816"><td class="memItemLeft" align="right" valign="top">static constexpr uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a6a03feb2828425b51680d0ca5cf52816">TRANSFER_LISTED_BIT</a> = 0x01U</td></tr>
 <tr class="memdesc:a6a03feb2828425b51680d0ca5cf52816"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bitmask bit for transfer-listed status.  <br /></td></tr>
 <tr class="separator:a6a03feb2828425b51680d0ca5cf52816"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -288,6 +294,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a75028124b9b958e268765ea7a4aa138a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ac26ddf23420b8e58fa17064f01037542" id="r_ac26ddf23420b8e58fa17064f01037542"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classPlayer_1_1OverallCache.html">OverallCache</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#ac26ddf23420b8e58fa17064f01037542">_cached_overall</a></td></tr>
 <tr class="separator:ac26ddf23420b8e58fa17064f01037542"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a88b4896749fc731ecb6659938b00a1f7" id="r_a88b4896749fc731ecb6659938b00a1f7"><td class="memItemLeft" align="right" valign="top">std::array&lt; float, CORE_ATTRIBUTES.size()&gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a88b4896749fc731ecb6659938b00a1f7">_core</a> {}</td></tr>
+<tr class="separator:a88b4896749fc731ecb6659938b00a1f7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a71057df9bb971e2d00f6f09b6adcea8e" id="r_a71057df9bb971e2d00f6f09b6adcea8e"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a71057df9bb971e2d00f6f09b6adcea8e">_first_name</a></td></tr>
 <tr class="separator:a71057df9bb971e2d00f6f09b6adcea8e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0576f8dee6a1fca292ded0d4deafe181" id="r_a0576f8dee6a1fca292ded0d4deafe181"><td class="memItemLeft" align="right" valign="top">std::string&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classPlayer.html#a0576f8dee6a1fca292ded0d4deafe181">_last_name</a></td></tr>
@@ -478,6 +486,72 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="add1e4ad4d5a7c6e91447dab4b7972c42" name="add1e4ad4d5a7c6e91447dab4b7972c42"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#add1e4ad4d5a7c6e91447dab4b7972c42">&#9670;&#160;</a></span>attribute()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">float Player::attribute </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view&#160;</td>
+          <td class="paramname"><em>name</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>fallback</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>An attribute by name; <code>fallback</code> when he lacks it. </p>
+
+</div>
+</div>
+<a id="a8d8e7d26935408519b6087e1674f55b0" name="a8d8e7d26935408519b6087e1674f55b0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8d8e7d26935408519b6087e1674f55b0">&#9670;&#160;</a></span>coreAttribute()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">float Player::coreAttribute </td>
+          <td>(</td>
+          <td class="paramtype">std::size_t&#160;</td>
+          <td class="paramname"><em>index</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>fallback</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>An attribute without a search by name, for code run for every player; <code>fallback</code> when he lacks it. </p>
+
+</div>
+</div>
 <a id="ae3fa301a69ab6f455999f18d6966e9ec" name="ae3fa301a69ab6f455999f18d6966e9ec"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae3fa301a69ab6f455999f18d6966e9ec">&#9670;&#160;</a></span>forgetRatings()</h2>
 
@@ -500,7 +574,7 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
-<p>The attributes changed: neither the overall nor the value holds. </p>
+<p>To call after a change of the attributes: neither the overall nor the value holds any more. </p>
 
 </div>
 </div>
@@ -1537,6 +1611,29 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a88b4896749fc731ecb6659938b00a1f7" name="a88b4896749fc731ecb6659938b00a1f7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a88b4896749fc731ecb6659938b00a1f7">&#9670;&#160;</a></span>_core</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::array&lt;float, CORE_ATTRIBUTES.size()&gt; Player::_core {}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Copies of CORE_ATTRIBUTES, not a number when missing. </p>
+
+</div>
+</div>
 <a id="a8ce21ee2a123447ccaafc359d771284e" name="a8ce21ee2a123447ccaafc359d771284e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8ce21ee2a123447ccaafc359d771284e">&#9670;&#160;</a></span>_dynamics</h2>
 
@@ -1954,6 +2051,32 @@ Private Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Bitmask bit for players of a youth academy (U18 or trialist). </p>
+
+</div>
+</div>
+<a id="ac64bf267f30a0f5bd48af3af37e1058d" name="ac64bf267f30a0f5bd48af3af37e1058d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac64bf267f30a0f5bd48af3af37e1058d">&#9670;&#160;</a></span>CORE_ATTRIBUTES</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::array&lt;std::string_view, 9&gt; Player::CORE_ATTRIBUTES</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<b>Initial value:</b><div class="fragment"><div class="line">= {</div>
+<div class="line">      <span class="stringliteral">&quot;Pace&quot;</span>,        <span class="stringliteral">&quot;Shooting&quot;</span>, <span class="stringliteral">&quot;Passing&quot;</span>, <span class="stringliteral">&quot;Dribbling&quot;</span>,  <span class="stringliteral">&quot;Defending&quot;</span>,</div>
+<div class="line">      <span class="stringliteral">&quot;Physicality&quot;</span>, <span class="stringliteral">&quot;Stamina&quot;</span>,  <span class="stringliteral">&quot;Vision&quot;</span>,  <span class="stringliteral">&quot;Goalkeeping&quot;</span>}</div>
+</div><!-- fragment --><p>The attributes every player has, in the order of <a class="el" href="classPlayer.html#a8d8e7d26935408519b6087e1674f55b0">coreAttribute()</a>. </p>
 
 </div>
 </div>

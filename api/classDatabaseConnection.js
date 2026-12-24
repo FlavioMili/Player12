@@ -10,5 +10,7 @@ var classDatabaseConnection =
     [ "loadSQLFiles", "classDatabaseConnection.html#ad7f9a09e8d63929b39c7c2535a57d2df", null ],
     [ "prepareStatement", "classDatabaseConnection.html#a9eac51ecaa4f88176c7e5415458e0bfa", null ],
     [ "rollbackTransaction", "classDatabaseConnection.html#abcc5289400bc8338f23bae045a92a071", null ],
-    [ "db", "classDatabaseConnection.html#af2323d23579756a6f98ebb794b815201", null ]
+    [ "savedRows", "classDatabaseConnection.html#a39a864a411a1814f799c050d4a003566", null ],
+    [ "db", "classDatabaseConnection.html#af2323d23579756a6f98ebb794b815201", null ],
+    [ "saved_rows", "classDatabaseConnection.html#aab1428c572cae211827e7e14f7ba02f1", null ]
 ];

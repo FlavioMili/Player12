@@ -23,6 +23,7 @@ var classSquadRegistration =
     [ "onSaved", "classSquadRegistration.html#a5f711e48aad2f0ae139f66487391e434", null ],
     [ "onSeasonEnd", "classSquadRegistration.html#a9c3494774c1e033552b7470026123904", null ],
     [ "originOf", "classSquadRegistration.html#af95c7758f5ae329400db72a869497496", null ],
+    [ "originOf", "classSquadRegistration.html#afb337659ecfe4442c9c7f67ef3d3e465", null ],
     [ "overview", "classSquadRegistration.html#a2b55ca5d47398c29f2fde3976282614f", null ],
     [ "postSubmitted", "classSquadRegistration.html#a3961d818735bcb6097870a9e9b7dc730", null ],
     [ "prune", "classSquadRegistration.html#a044a72492c9bb849218a16935becdac0", null ],

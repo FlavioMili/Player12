@@ -137,6 +137,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a5aef97e2c13088d98350eaf79aa43102"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af95c7758f5ae329400db72a869497496" id="r_af95c7758f5ae329400db72a869497496"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structPlayerOrigin.html">PlayerOrigin</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSquadRegistration.html#af95c7758f5ae329400db72a869497496">originOf</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>) const</td></tr>
 <tr class="separator:af95c7758f5ae329400db72a869497496"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afb337659ecfe4442c9c7f67ef3d3e465" id="r_afb337659ecfe4442c9c7f67ef3d3e465"><td class="memItemLeft" align="right" valign="top">const <a class="el" href="structPlayerOrigin.html">PlayerOrigin</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSquadRegistration.html#afb337659ecfe4442c9c7f67ef3d3e465">originOf</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="structPlayerOrigin.html">PlayerOrigin</a> &amp;drawn) const</td></tr>
+<tr class="separator:afb337659ecfe4442c9c7f67ef3d3e465"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae899799910f241b635035b82f5c8355f" id="r_ae899799910f241b635035b82f5c8355f"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structRegistrationCandidate.html">RegistrationCandidate</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSquadRegistration.html#ae899799910f241b635035b82f5c8355f">assess</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team, <a class="el" href="squad__registration_8h.html#a1bb3df3515af1425b04556b677cd1f56">RegistrationScope</a> scope) const</td></tr>
 <tr class="separator:ae899799910f241b635035b82f5c8355f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2e015f4a8b8903a99b728ecd2335a6e5" id="r_a2e015f4a8b8903a99b728ecd2335a6e5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSquadRegistration.html#a2e015f4a8b8903a99b728ecd2335a6e5">mayPlay</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="types_8h.html#a06be3d3918a8700cf086896e9f03e885">MatchType</a> type) const</td></tr>
@@ -869,10 +871,13 @@ Private Attributes</h2></td></tr>
 </div>
 </div>
 <a id="af95c7758f5ae329400db72a869497496" name="af95c7758f5ae329400db72a869497496"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#af95c7758f5ae329400db72a869497496">&#9670;&#160;</a></span>originOf()</h2>
+<h2 class="memtitle"><span class="permalink"><a href="#af95c7758f5ae329400db72a869497496">&#9670;&#160;</a></span>originOf() <span class="overload">[1/2]</span></h2>
 
 <div class="memitem">
 <div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="structPlayerOrigin.html">PlayerOrigin</a> SquadRegistration::originOf </td>
@@ -882,8 +887,42 @@ Private Attributes</h2></td></tr>
           <td> const</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 <p>Stored training record, or the one the player would be given. </p>
+
+</div>
+</div>
+<a id="afb337659ecfe4442c9c7f67ef3d3e465" name="afb337659ecfe4442c9c7f67ef3d3e465"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afb337659ecfe4442c9c7f67ef3d3e465">&#9670;&#160;</a></span>originOf() <span class="overload">[2/2]</span></h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">const <a class="el" href="structPlayerOrigin.html">PlayerOrigin</a> &amp; SquadRegistration::originOf </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classPlayer.html">Player</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structPlayerOrigin.html">PlayerOrigin</a> &amp;&#160;</td>
+          <td class="paramname"><em>drawn</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>The same without a copy; <code>drawn</code> holds a record that is not stored. </p>
 
 </div>
 </div>

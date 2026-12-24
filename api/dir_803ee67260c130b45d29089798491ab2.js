@@ -16,6 +16,7 @@ var dir_803ee67260c130b45d29089798491ab2 =
     [ "save_manager.h", "save__manager_8h.html", "save__manager_8h" ],
     [ "save_writer.cpp", "save__writer_8cpp.html", null ],
     [ "save_writer.h", "save__writer_8h.html", "save__writer_8h" ],
+    [ "saved_rows.h", "saved__rows_8h.html", "saved__rows_8h" ],
     [ "sqlite_rows.h", "sqlite__rows_8h.html", "sqlite__rows_8h" ],
     [ "SQLLoader.cpp", "SQLLoader_8cpp.html", null ],
     [ "SQLLoader.h", "SQLLoader_8h.html", "SQLLoader_8h" ],

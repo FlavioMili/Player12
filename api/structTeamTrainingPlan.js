@@ -2,6 +2,7 @@ var structTeamTrainingPlan =
 [
     [ "auto_congestion", "structTeamTrainingPlan.html#a56476726c4bd900cc3d316501cb366fa", null ],
     [ "familiarity", "structTeamTrainingPlan.html#acc6e23ada5bd9de0bf7010c44c3c7d9a", null ],
+    [ "injury_prevention", "structTeamTrainingPlan.html#a8f59f5767ed5c0f0f4b4e6dab1552d60", null ],
     [ "intensity", "structTeamTrainingPlan.html#aa8fab3a00fd205fb60434e85f8dcd7ab", null ],
     [ "last_match_day", "structTeamTrainingPlan.html#ae9443ef3f7a21d96aadd6d76018dfbe0", null ],
     [ "last_week_load", "structTeamTrainingPlan.html#a18f7852a5949b9304f3c9badd85e0fde", null ],

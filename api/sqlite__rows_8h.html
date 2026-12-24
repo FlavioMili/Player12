@@ -100,8 +100,14 @@ $(document).ready(function(){initNavTree('sqlite__rows_8h.html',''); initResizab
 </div><!--header-->
 <div class="contents">
 <div class="textblock"><code>#include &lt;sqlite3.h&gt;</code><br />
+<code>#include &lt;cstdint&gt;</code><br />
+<code>#include &lt;initializer_list&gt;</code><br />
+<code>#include &lt;iterator&gt;</code><br />
+<code>#include &lt;ranges&gt;</code><br />
 <code>#include &lt;string&gt;</code><br />
+<code>#include &lt;vector&gt;</code><br />
 <code>#include &quot;<a class="el" href="database__connection_8h_source.html">database/database_connection.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="saved__rows_8h_source.html">database/saved_rows.h</a>&quot;</code><br />
 </div>
 <p><a href="sqlite__rows_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -129,6 +135,11 @@ Functions</h2></td></tr>
 <tr class="separator:a238336a79a3b5f801c4858631339c767"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:afe92df5fbcd52e5dc059c6c1fcb6ca6e" id="r_afe92df5fbcd52e5dc059c6c1fcb6ca6e"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceSqliteRows.html#afe92df5fbcd52e5dc059c6c1fcb6ca6e">SqliteRows::clearTable</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;db, const char *<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>)</td></tr>
 <tr class="separator:afe92df5fbcd52e5dc059c6c1fcb6ca6e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a494110b8f013f05c7689f2b552618ab6" id="r_a494110b8f013f05c7689f2b552618ab6"><td class="memItemLeft" align="right" valign="top">std::int64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceSqliteRows.html#a494110b8f013f05c7689f2b552618ab6">SqliteRows::countRows</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;db, const char *<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>)</td></tr>
+<tr class="separator:a494110b8f013f05c7689f2b552618ab6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a62e4fec66ca93c01d9d02407c5aa80a8" id="r_a62e4fec66ca93c01d9d02407c5aa80a8"><td class="memTemplParams" colspan="2">template&lt;typename Range , typename Bind , typename Print &gt; </td></tr>
+<tr class="memitem:a62e4fec66ca93c01d9d02407c5aa80a8"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespaceSqliteRows.html#a62e4fec66ca93c01d9d02407c5aa80a8">SqliteRows::syncTable</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;db, const std::string &amp;<a class="el" href="runtime__editor__validation_8cpp.html#ad564231dd7871e9b096e7b5115e30136">table</a>, std::initializer_list&lt; const char * &gt; <a class="el" href="world__combine_8cpp.html#aa97499ee2d1b88d53a6da452d4e5029a">keys</a>, std::initializer_list&lt; const char * &gt; values, const Range &amp;items, Bind bind, Print print)</td></tr>
+<tr class="separator:a62e4fec66ca93c01d9d02407c5aa80a8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 </div><!-- contents -->
 </div><!-- doc-content -->

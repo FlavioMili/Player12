@@ -5,6 +5,8 @@ var classPlayer =
     [ "Player", "classPlayer.html#a435ec014d4b6b6bf5c5cd281ff51742c", null ],
     [ "advanceContractYear", "classPlayer.html#af23b45a1706279bae92aa8573a109417", null ],
     [ "agePlayer", "classPlayer.html#a6e12b3575e64a3fb25b7bd6c8f1a0624", null ],
+    [ "attribute", "classPlayer.html#add1e4ad4d5a7c6e91447dab4b7972c42", null ],
+    [ "coreAttribute", "classPlayer.html#a8d8e7d26935408519b6087e1674f55b0", null ],
     [ "forgetRatings", "classPlayer.html#ae3fa301a69ab6f455999f18d6966e9ec", null ],
     [ "getAge", "classPlayer.html#a6ad697015ffc539b7a7a6a63b9bba079", null ],
     [ "getContractYears", "classPlayer.html#aa190fb7a569262f9f3490b1bc59c29ee", null ],
@@ -54,6 +56,7 @@ var classPlayer =
     [ "_cached_market_value", "classPlayer.html#a75028124b9b958e268765ea7a4aa138a", null ],
     [ "_cached_overall", "classPlayer.html#ac26ddf23420b8e58fa17064f01037542", null ],
     [ "_contract_years", "classPlayer.html#ac6645056500a8798bf3502ccf234d837", null ],
+    [ "_core", "classPlayer.html#a88b4896749fc731ecb6659938b00a1f7", null ],
     [ "_dynamics", "classPlayer.html#a8ce21ee2a123447ccaafc359d771284e", null ],
     [ "_first_name", "classPlayer.html#a71057df9bb971e2d00f6f09b6adcea8e", null ],
     [ "_foot", "classPlayer.html#a8f57f0b7dadaebd55cd7a99807a6da4f", null ],
@@ -73,5 +76,6 @@ var classPlayer =
     [ "_transfer_status", "classPlayer.html#a1d21f3f93d72c942bd35324ebbdf9b4e", null ],
     [ "_wage", "classPlayer.html#aaa7f507f293fb96b9bac21fd49d82854", null ],
     [ "ACADEMY_BIT", "classPlayer.html#af6483b0ca78577d71f631d3f1fde974d", null ],
+    [ "CORE_ATTRIBUTES", "classPlayer.html#ac64bf267f30a0f5bd48af3af37e1058d", null ],
     [ "TRANSFER_LISTED_BIT", "classPlayer.html#a6a03feb2828425b51680d0ca5cf52816", null ]
 ];

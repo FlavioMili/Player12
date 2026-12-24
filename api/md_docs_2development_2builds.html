@@ -130,6 +130,7 @@ Dependency updates</h1>
 <li>Build, run the full tests, inspect dependency licenses, and record the exact hashes and results in task evidence.</li>
 </ol>
 <p>Pinned graphics/input revisions are currently SDL3 3.4.16 (<code>fa2c02bb...</code>), SDL3_ttf 3.2.2 (<code>a1ce3670...</code>), Dear ImGui <code>e8602501...</code>, and ImGui Test Engine <code>cf4b9749...</code>. The inspected Test Engine license is v1.04 (SHA-256 <code>8d01df5085b3d7c055999188bfc743354b00658be309819eb0415239820b1835</code>); its free-license terms cover this OSI-licensed public project, but must be rechecked on update. The default is to build these pinned SDL sources. <code>FM_USE_SYSTEM_SDL=ON</code> is an explicit convenience option and accepts only those exact SDL package versions.</p>
+<p><code>FM_ENABLE_LTO=ON</code> optimises across source files when linking (about 5% less work in a simulated season with GCC 16). It is off by default because linking takes longer; the Linux release package turns it on, test builds do not.</p>
 <p>Leak detection remains enabled in sanitizer tests. The GUI executable has a narrow LeakSanitizer suppression for allocations reported from <code>libSDL3.so</code>; there is no project-wide <code>detect_leaks=0</code>. The <code>core</code>/<code>leak-check</code> CTest labels run without GUI linkage or that SDL-library suppression. </p>
 </div></div><!-- contents -->
 </div><!-- PageDoc -->

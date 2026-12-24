@@ -192,6 +192,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a9e2f2e4a406a0fd0ef40ef215332ea91" id="r_a9e2f2e4a406a0fd0ef40ef215332ea91"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#a9e2f2e4a406a0fd0ef40ef215332ea91">clearRemovedPlayerIds</a> ()</td></tr>
 <tr class="memdesc:a9e2f2e4a406a0fd0ef40ef215332ea91"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets removed players once their deletion is persisted.  <br /></td></tr>
 <tr class="separator:a9e2f2e4a406a0fd0ef40ef215332ea91"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acd2f96bfcc11559853feace94050778c" id="r_acd2f96bfcc11559853feace94050778c"><td class="memItemLeft" align="right" valign="top">std::uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#acd2f96bfcc11559853feace94050778c">getRemovalCount</a> () const</td></tr>
+<tr class="separator:acd2f96bfcc11559853feace94050778c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a12e63f317ca759f865c5905e8529e5c7" id="r_a12e63f317ca759f865c5905e8529e5c7"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classStaffRoster.html">StaffRoster</a> &amp;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#a12e63f317ca759f865c5905e8529e5c7">getStaff</a> ()</td></tr>
 <tr class="memdesc:a12e63f317ca759f865c5905e8529e5c7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Coaches, medics and scouts of every club plus the staff market.  <br /></td></tr>
 <tr class="separator:a12e63f317ca759f865c5905e8529e5c7"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -257,6 +259,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a347f6de955771d7630ff2d8ea1c96078"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2d9e6fe85c00a9ceb292801deef5738d" id="r_a2d9e6fe85c00a9ceb292801deef5738d"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#a2d9e6fe85c00a9ceb292801deef5738d">removed_player_ids</a></td></tr>
 <tr class="separator:a2d9e6fe85c00a9ceb292801deef5738d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab4bba88527e27877cda8ac25a9cc3503" id="r_ab4bba88527e27877cda8ac25a9cc3503"><td class="memItemLeft" align="right" valign="top">std::uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#ab4bba88527e27877cda8ac25a9cc3503">removal_count</a> = 0</td></tr>
+<tr class="separator:ab4bba88527e27877cda8ac25a9cc3503"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7fe624bf36262367c002b561d6315ad7" id="r_a7fe624bf36262367c002b561d6315ad7"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classStaffRoster.html">StaffRoster</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#a7fe624bf36262367c002b561d6315ad7">staff</a></td></tr>
 <tr class="separator:a7fe624bf36262367c002b561d6315ad7"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af65f59d724e08491da49db362c6ea0c1" id="r_af65f59d724e08491da49db362c6ea0c1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classTrainingRegistry.html">TrainingRegistry</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameData.html#af65f59d724e08491da49db362c6ea0c1">training</a></td></tr>
@@ -726,6 +730,32 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="acd2f96bfcc11559853feace94050778c" name="acd2f96bfcc11559853feace94050778c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acd2f96bfcc11559853feace94050778c">&#9670;&#160;</a></span>getRemovalCount()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t GameData::getRemovalCount </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Players removed since this world was opened. </p>
 
 </div>
 </div>
@@ -1577,6 +1607,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> GameData::next_player_id = 1</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab4bba88527e27877cda8ac25a9cc3503" name="ab4bba88527e27877cda8ac25a9cc3503"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab4bba88527e27877cda8ac25a9cc3503">&#9670;&#160;</a></span>removal_count</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t GameData::removal_count = 0</td>
         </tr>
       </table>
   </td>
