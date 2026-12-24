@@ -1111,15 +1111,14 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
   return playerSlice;
 }
 
-/** The match ball: a unit sphere skinned to bone 0. */
+/** The ball as its shadow sees it; the picture has a perfect one, ball.vert. */
 MeshSlice buildBall(std::vector<SkinVertex>& verts,
                     std::vector<std::uint16_t>& indices)
 {
   MeshSlice ballSlice{};
-  // --- 6. GEODESIC MATCH FOOTBALL (unit sphere, skinned to bone 0) ---
   ballSlice.firstIndex = static_cast<std::uint32_t>(indices.size());
-  constexpr int STACKS = 24;
-  constexpr int SECTORS = 40;
+  constexpr int STACKS = 12;
+  constexpr int SECTORS = 20;
   const float pi = std::numbers::pi_v<float>;
   appendLoft(
       verts, indices, static_cast<std::size_t>(STACKS + 1), SECTORS,
@@ -1374,6 +1373,28 @@ class FigurePass final : public Pass
       if (motionPipeline == nullptr) return false;
     }
 
+    PipelineDesc ball;
+    ball.vertex = "ball.vert";
+    ball.fragment = "ball.frag";
+    ball.vertexResources = {.storageBuffers = 1, .uniformBuffers = 1};
+    ball.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
+    ball.cull = SDL_GPU_CULLMODE_NONE;
+    ballPipeline = context.pipeline(ball);
+    PipelineDesc rim = ball;
+    rim.fragment = "ball_rim.frag";
+    rim.blend = Blend::ALPHA;
+    ballRimPipeline = context.pipeline(rim);
+    if (context.temporal())
+    {
+      PipelineDesc moved = ball;
+      moved.fragment = "ball_motion.frag";
+      moved.fragmentResources = {.uniformBuffers = 2};
+      moved.motion = true;
+      moved.depthWrite = false;
+      ballMotionPipeline = context.pipeline(moved);
+      if (ballMotionPipeline == nullptr) return false;
+    }
+
     PipelineDesc disc;
     disc.vertex = "figure_shadow_disc.vert";
     disc.fragment = "figure_shadow_disc.frag";
@@ -1411,7 +1432,8 @@ class FigurePass final : public Pass
                         SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE, true, false);
 
     return pipeline != nullptr && shadowPipeline != nullptr &&
-           discPipeline != nullptr && vertexBuffer != nullptr &&
+           discPipeline != nullptr && ballPipeline != nullptr &&
+           ballRimPipeline != nullptr && vertexBuffer != nullptr &&
            indexBuffer != nullptr && digitAtlas != nullptr &&
            digitSampler != nullptr;
   }
@@ -1422,6 +1444,9 @@ class FigurePass final : public Pass
     SDL_ReleaseGPUGraphicsPipeline(context.device(), shadowPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), discPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), motionPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), ballPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), ballRimPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), ballMotionPipeline);
     oldInstances.release(context);
     SDL_ReleaseGPUBuffer(context.device(), vertexBuffer);
     SDL_ReleaseGPUBuffer(context.device(), indexBuffer);
@@ -1590,6 +1615,7 @@ class FigurePass final : public Pass
     SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
                                 static_cast<Uint32>(bindings.size()));
     drawAll(pass, false);
+    drawBall(frame, pass, ballPipeline);
     heads.draw(frame, pass, instances.get(), seenWearers);
   }
 
@@ -1603,22 +1629,55 @@ class FigurePass final : public Pass
     SDL_GPUBuffer* old = oldInstances.get();
     SDL_BindGPUVertexStorageBuffers(pass, 1, &old, 1);
     drawAll(pass, false);
+    if (hasBall)
+    {
+      const BallSteps ballSteps{.now = steps.now,
+                                .before = steps.before,
+                                .bone = oldList.back().bones[0]};
+      SDL_BindGPUGraphicsPipeline(pass, ballMotionPipeline);
+      SDL_PushGPUFragmentUniformData(frame.commands, 1, &ballSteps,
+                                     sizeof(ballSteps));
+      SDL_GPUBuffer* now = instances.get();
+      SDL_BindGPUVertexStorageBuffers(pass, 0, &now, 1);
+      SDL_DrawGPUPrimitives(pass, 6, 1, 0, playerCount);
+    }
     heads.drawMotion(frame, pass, steps, instances.get(), old, seenWearers);
   }
 
-  void drawTransparent(const Frame& /*frame*/, SDL_GPURenderPass* pass) override
+  void drawTransparent(const Frame& frame, SDL_GPURenderPass* pass) override
   {
-    if (discList.empty())
+    if (!discList.empty())
     {
-      return;
+      SDL_BindGPUGraphicsPipeline(pass, discPipeline);
+      SDL_GPUBuffer* buf = discs.get();
+      SDL_BindGPUVertexStorageBuffers(pass, 0, &buf, 1);
+      SDL_DrawGPUPrimitives(pass, 6, static_cast<Uint32>(discList.size()), 0,
+                            0);
     }
-    SDL_BindGPUGraphicsPipeline(pass, discPipeline);
-    SDL_GPUBuffer* buf = discs.get();
-    SDL_BindGPUVertexStorageBuffers(pass, 0, &buf, 1);
-    SDL_DrawGPUPrimitives(pass, 6, static_cast<Uint32>(discList.size()), 0, 0);
+    drawBall(frame, pass, ballRimPipeline);
   }
 
  private:
+  /** Of ball_motion.frag. */
+  struct BallSteps
+  {
+    decltype(HeadModel::Steps::now) now{};
+    decltype(HeadModel::Steps::before) before{};
+    BoneMat bone{};
+  };
+
+  void drawBall(const Frame& frame, SDL_GPURenderPass* pass,
+                SDL_GPUGraphicsPipeline* look) const
+  {
+    if (!hasBall) return;
+    SDL_BindGPUGraphicsPipeline(pass, look);
+    SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
+    SDL_BindGPUFragmentSamplers(pass, 0, &frame.shadowMap, 1);
+    SDL_GPUBuffer* all = instances.get();
+    SDL_BindGPUVertexStorageBuffers(pass, 0, &all, 1);
+    SDL_DrawGPUPrimitives(pass, 6, 1, 0, playerCount);
+  }
+
   /** The same figures in the same order, bent as they were a frame ago. */
   void uploadOld(const Frame& frame, SDL_GPUCopyPass* copy)
   {
@@ -1696,7 +1755,7 @@ class FigurePass final : public Pass
       }
       first += levelCounts[level];
     }
-    if (hasBall)
+    if (hasBall && shadow)
     {
       SDL_DrawGPUIndexedPrimitives(pass, ballSlice.indexCount, 1U,
                                    ballSlice.firstIndex, 0, playerCount);
@@ -1707,6 +1766,9 @@ class FigurePass final : public Pass
   SDL_GPUGraphicsPipeline* pipeline = nullptr;
   SDL_GPUGraphicsPipeline* shadowPipeline = nullptr;
   SDL_GPUGraphicsPipeline* discPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* ballPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* ballRimPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* ballMotionPipeline = nullptr;
   SDL_GPUBuffer* vertexBuffer = nullptr;
   SDL_GPUBuffer* indexBuffer = nullptr;
   SDL_GPUTexture* digitAtlas = nullptr;

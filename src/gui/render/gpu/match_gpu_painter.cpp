@@ -367,14 +367,31 @@ class Painter final : public IMatchScenePainter
       targetH = std::max(
           16U, static_cast<std::uint32_t>(std::lround(targetH * scale)));
     }
-    const std::uint32_t fullW = targetW;
-    const std::uint32_t fullH = targetH;
+    const std::uint32_t screenW = targetW;
+    const std::uint32_t screenH = targetH;
     const float share =
         std::clamp(context.graphics().renderScale * paceShare(), 0.4F, 1.0F);
     targetW = std::max(16U, static_cast<std::uint32_t>(std::lround(
                                 static_cast<float>(targetW) * share)));
     targetH = std::max(16U, static_cast<std::uint32_t>(std::lround(
                                 static_cast<float>(targetH) * share)));
+    // Building the picture over time costs by the pixel shown. On a dense
+    // screen fewer than all look the same, but never fewer than are drawn at
+    // the size chosen, whatever the pace.
+    std::uint32_t fullW = screenW;
+    std::uint32_t fullH = screenH;
+    constexpr double DENSE_PIXELS = 2304.0 * 1440.0;
+    const double screenPixels = static_cast<double>(screenW) * screenH;
+    if (context.temporal() && !nativeResolution && screenPixels > DENSE_PIXELS)
+    {
+      const double shrink = std::clamp(
+          std::sqrt(DENSE_PIXELS / screenPixels),
+          std::clamp(static_cast<double>(context.graphics().renderScale), 0.4,
+                     1.0),
+          1.0);
+      fullW = static_cast<std::uint32_t>(std::lround(screenW * shrink));
+      fullH = static_cast<std::uint32_t>(std::lround(screenH * shrink));
+    }
     if (!prepareTargets(targetW, targetH, fullW, fullH))
     {
       return false;

@@ -141,6 +141,8 @@ class BroadcastPost final : public PostProcess
     PostStyle style = DEFAULT_STYLE;
     style.lens[0] = 50.0F;
     style.lens[1] = 0.0F;
+    // Pictures built over several frames are made crisp at the very end.
+    if (frame.temporal != nullptr) style.lens[3] = 0.0F;
     const bool linear = frame.context.outputFormat() != OUTPUT_FORMAT;
     style.display = {std::max(frame.headroom, 1.0F), linear ? 1.0F : 0.0F, 0.0F,
                      0.0F};

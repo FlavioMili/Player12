@@ -25,29 +25,32 @@ namespace
 /** Tunable pitch look (linear colours and strengths; ready for style files). */
 struct PitchStyle
 {
-  // Authentic broadcast European stadium emerald ryegrass (rich vibrant green
-  // without chartreuse yellow OR milky mint-blue cast at broadcast distance).
-  std::array<float, 4> grassDark{0.0270F, 0.0560F, 0.0125F, 1.0F};
-  std::array<float, 4> grassLight{0.0470F, 0.0860F, 0.0190F, 1.0F};
-  std::array<float, 4> surroundGrass{0.0210F, 0.0440F, 0.0110F, 1.0F};
+  // The calm, rather dark green of a watered pitch on television.
+  std::array<float, 4> grassDark{0.0310F, 0.0560F, 0.0125F, 1.0F};
+  std::array<float, 4> grassLight{0.0540F, 0.0890F, 0.0185F, 1.0F};
+  std::array<float, 4> surroundGrass{0.0290F, 0.0520F, 0.0120F, 1.0F};
   std::array<float, 4> trackColor{0.017F, 0.021F, 0.027F, 1.0F};
   std::array<float, 4> wearSoil{0.042F, 0.028F, 0.013F, 1.0F};
   std::array<float, 4> wearStraw{0.068F, 0.062F, 0.022F, 1.0F};
   std::array<float, 4> chalkColor{0.82F, 0.84F, 0.81F, 1.0F};
-  /** x: cross-stripe strength, y: view anisotropy, z: blade normal strength,
-   * w: wear strength. */
-  std::array<float, 4> detail{0.18F, 0.25F, 0.78F, 0.96F};
+  /** x: how much the tone varies over the pitch, y: view anisotropy, z: blade
+   * normal strength, w: wear strength. */
+  std::array<float, 4> detail{0.13F, 0.08F, 0.70F, 0.80F};
   /** x: dry roughness, y: wet roughness, z: dry spec, w: wet spec. */
   std::array<float, 4> surface{0.85F, 0.19F, 0.026F, 0.062F};
-  /** x: tuft slope, y: tufts shading each other, z: lean of mown grass,
+  /** x: tuft slope, y: dark between tufts, z: lean of mown grass,
    * w: light through the blades towards the sun. */
-  std::array<float, 4> relief{0.62F, 0.46F, 0.15F, 0.55F};
-  /** x: colour patches, y: mower passes, z: divots, w: unused. */
-  std::array<float, 4> ground{1.0F, 0.13F, 0.85F, 0.0F};
+  std::array<float, 4> relief{0.40F, 0.26F, 0.05F, 0.45F};
 };
 
 constexpr PitchStyle DEFAULT_STYLE{};
 constexpr std::uint32_t DETAIL_SIZE = 1024;
+/** The ground map: from MAP_FROM metres outside the corner on, see pitch.frag.
+ */
+constexpr std::uint32_t MAP_WIDTH = 1170;
+constexpr std::uint32_t MAP_HEIGHT = 800;
+constexpr float MAP_FROM = -6.0F;
+constexpr float MAP_METRES = 0.1F;
 
 /** Mirrors `Blades` in shaders/pitch_blades.vert. */
 struct BladeUniforms
@@ -288,6 +291,83 @@ std::vector<std::byte> bakeTurfRelief()
   return rgba;
 }
 
+/** Wear round a spot: 1 in the middle, 0 beyond the radii. */
+float wornAt(float x, float y, float radiusX, float radiusY, float wobble)
+{
+  const float off = std::hypot(x / radiusX, y / radiusY) + wobble;
+  const float t = std::clamp((off - 0.18F) / 0.87F, 0.0F, 1.0F);
+  return 1.0F - (t * t * (3.0F - (2.0F * t)));
+}
+
+/**
+ * Everything about the ground too large to repeat, once for the whole pitch:
+ * R = tone, G = mown stripes (0 dark, 1 light), B = wear, A = damp and hue
+ */
+std::vector<std::byte> bakeGroundMap()
+{
+  using Pitch = MatchTuning::Pitch;
+  constexpr float LENGTH = Pitch::MATCH_LENGTH_METRES;
+  constexpr float WIDTH = Pitch::MATCH_WIDTH_METRES;
+  constexpr float STRIPES = 18.0F;
+  // Half the width over which the grass turns from one stripe to the next.
+  constexpr float TURN_METRES = 0.16F;
+  constexpr float NOISE_METRES = 128.0F;
+  std::vector<std::byte> rgba(static_cast<std::size_t>(MAP_WIDTH) * MAP_HEIGHT *
+                              4U);
+  const auto toByte = [](float value)
+  {
+    return static_cast<std::byte>(
+        std::clamp(static_cast<int>(std::lround(value * 255.0F)), 0, 255));
+  };
+  std::size_t at = 0;
+  for (std::uint32_t row = 0; row < MAP_HEIGHT; ++row)
+  {
+    const float y = MAP_FROM + ((static_cast<float>(row) + 0.5F) * MAP_METRES);
+    for (std::uint32_t column = 0; column < MAP_WIDTH; ++column)
+    {
+      const float x =
+          MAP_FROM + ((static_cast<float>(column) + 0.5F) * MAP_METRES);
+      const float u = (x - MAP_FROM) / NOISE_METRES;
+      const float v = (y - MAP_FROM) / NOISE_METRES;
+      const float wide = tileNoise(u, v, 9U, 61U);
+      const float patch = tileNoise(u, v, 34U, 67U);
+      const float small = tileNoise(u, v, 150U, 71U);
+      const float damp = (wide * 0.45F) + (patch * 0.35F) + (small * 0.20F);
+
+      const float stripe = x * STRIPES / LENGTH;
+      const float half = LENGTH / STRIPES * 0.5F;
+      const float toEdge =
+          half -
+          (std::abs(stripe - std::floor(stripe) - 0.5F) * LENGTH / STRIPES);
+      const float full = std::min(toEdge / TURN_METRES, 1.0F) * 0.5F;
+      const bool light = static_cast<int>(std::floor(stripe)) % 2 != 0;
+      const float mown = light ? 0.5F + full : 0.5F - full;
+
+      // Three passes of the mower make a stripe; none cuts quite like the next.
+      const auto cut =
+          static_cast<std::uint32_t>(std::floor((stripe + 4.0F) * 3.0F));
+      const float tone = 0.5F + ((wide - 0.5F) * 0.45F) +
+                         ((patch - 0.5F) * 0.30F) + ((small - 0.5F) * 0.20F) +
+                         ((unitHash(cut, 5U, 73U) - 0.5F) * 0.25F);
+
+      const float fromGoal = std::min(x, LENGTH - x);
+      const float fromMiddle = std::abs(y - (WIDTH * 0.5F));
+      const float wobble = ((small - 0.5F) * 0.55F) + ((patch - 0.5F) * 0.38F);
+      const float wear = std::max(
+          {wornAt(fromGoal - 1.6F, fromMiddle, 2.2F, 3.6F, wobble) * 0.70F,
+           wornAt(fromGoal - 5.5F, fromMiddle, 2.2F, 4.8F, wobble) * 0.28F,
+           wornAt(fromGoal - 11.0F, fromMiddle, 1.2F, 1.1F, wobble) * 0.50F,
+           wornAt(x - (LENGTH * 0.5F), fromMiddle, 1.6F, 1.3F, wobble) *
+               0.35F});
+      rgba[at++] = toByte(tone);
+      rgba[at++] = toByte(mown);
+      rgba[at++] = toByte(wear);
+      rgba[at++] = toByte(damp);
+    }
+  }
+  return rgba;
+}
+
 /** The ground: fibrous 3D-feel mowed turf, organic chalk lines, wear & snow. */
 class PitchPass final : public Pass
 {
@@ -298,7 +378,7 @@ class PitchPass final : public Pass
         {.vertex = "pitch.vert",
          .fragment = "pitch.frag",
          .vertexResources = {},
-         .fragmentResources = {.samplers = 3, .uniformBuffers = 2},
+         .fragmentResources = {.samplers = 4, .uniformBuffers = 2},
          .vertexBuffers = {},
          .vertexAttributes = {},
          .primitive = SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP,
@@ -307,7 +387,7 @@ class PitchPass final : public Pass
         {.vertex = "pitch_blades.vert",
          .fragment = "pitch.frag",
          .vertexResources = {.uniformBuffers = 2},
-         .fragmentResources = {.samplers = 3, .uniformBuffers = 2},
+         .fragmentResources = {.samplers = 4, .uniformBuffers = 2},
          .vertexBuffers = {},
          .vertexAttributes = {},
          .primitive = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
@@ -318,11 +398,18 @@ class PitchPass final : public Pass
     reliefTexture =
         context.texture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, DETAIL_SIZE,
                         DETAIL_SIZE, bakeTurfRelief(), true);
+    groundTexture =
+        context.texture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM, MAP_WIDTH,
+                        MAP_HEIGHT, bakeGroundMap(), true);
+    groundSampler =
+        context.sampler(SDL_GPU_FILTER_LINEAR,
+                        SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE, true, false);
     detailSampler = context.sampler(
         SDL_GPU_FILTER_LINEAR, SDL_GPU_SAMPLERADDRESSMODE_REPEAT, true, false);
     return pipeline != nullptr && bladePipeline != nullptr &&
            detailTexture != nullptr && reliefTexture != nullptr &&
-           detailSampler != nullptr;
+           detailSampler != nullptr && groundTexture != nullptr &&
+           groundSampler != nullptr;
   }
 
   void release(const Context& context) override
@@ -331,17 +418,20 @@ class PitchPass final : public Pass
     SDL_ReleaseGPUGraphicsPipeline(context.device(), bladePipeline);
     SDL_ReleaseGPUTexture(context.device(), detailTexture);
     SDL_ReleaseGPUTexture(context.device(), reliefTexture);
+    SDL_ReleaseGPUTexture(context.device(), groundTexture);
     SDL_ReleaseGPUSampler(context.device(), detailSampler);
+    SDL_ReleaseGPUSampler(context.device(), groundSampler);
   }
 
   void drawOpaque(const Frame& frame, SDL_GPURenderPass* pass) override
   {
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
-    const std::array<SDL_GPUTextureSamplerBinding, 3> bindings{{
+    const std::array<SDL_GPUTextureSamplerBinding, 4> bindings{{
         frame.shadowMap,
         {.texture = detailTexture, .sampler = detailSampler},
         {.texture = reliefTexture, .sampler = detailSampler},
+        {.texture = groundTexture, .sampler = groundSampler},
     }};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
                                 static_cast<Uint32>(bindings.size()));
@@ -388,6 +478,8 @@ class PitchPass final : public Pass
   SDL_GPUTexture* detailTexture = nullptr;
   SDL_GPUTexture* reliefTexture = nullptr;
   SDL_GPUSampler* detailSampler = nullptr;
+  SDL_GPUTexture* groundTexture = nullptr;
+  SDL_GPUSampler* groundSampler = nullptr;
 };
 }  // namespace
 

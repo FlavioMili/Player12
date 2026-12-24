@@ -7,7 +7,7 @@ layout(set = 2, binding = 1) uniform sampler2D digitAtlas;
 
 layout(set = 3, binding = 1, std140) uniform FigureStyle
 {
-  vec4 roughness;  // x kit, y skin, z boot, w ball
+  vec4 roughness;  // x kit, y skin, z boot
   vec4 detail;     // x fabric fold, y print contrast, z contact shadow, w skin wrap
 } style;
 
@@ -43,25 +43,6 @@ float sampleSquadNumber(vec2 backUv, int num, vec2 dx, vec2 dy)
   }
   float u = (backUv.x - 0.5) * 2.0;
   return textureGrad(digitAtlas, vec2((float(ones) + u) * 0.1, 1.0 - backUv.y), dx, dy).r;
-}
-
-// Analytical truncated-icosahedron match-ball panels in local sphere space.
-float icosaPatch(vec3 p)
-{
-  const float phi = 1.61803399;
-  vec3 dirs[6] = vec3[](
-      normalize(vec3(0.0, 1.0, phi)),
-      normalize(vec3(0.0, -1.0, phi)),
-      normalize(vec3(1.0, phi, 0.0)),
-      normalize(vec3(-1.0, phi, 0.0)),
-      normalize(vec3(phi, 0.0, 1.0)),
-      normalize(vec3(phi, 0.0, -1.0)));
-  float m = 0.0;
-  for (int i = 0; i < 6; ++i)
-  {
-    m = max(m, abs(dot(p, dirs[i])));
-  }
-  return m;
 }
 
 // Normal of a surface raised by `height` metres (screen-space surface
@@ -361,23 +342,6 @@ void main()
       rough = mix(style.roughness.y, style.roughness.x, inSleeve);
       spec = mix(0.022, 0.018, inSleeve);
     }
-  }
-  else if (region == 10)  // Thermally-bonded geodesic match football
-  {
-    vec3 p = normalize(localRef);
-    float patchVal = icosaPatch(p);
-    float fw = max(fwidth(patchVal), 0.004);
-    float pentagon = smoothstep(0.905 - fw, 0.915 + fw, patchVal);
-    float ring = smoothstep(0.885 - fw, 0.895, patchVal) * (1.0 - smoothstep(0.902, 0.912 + fw, patchVal));
-    float seam = smoothstep(0.790 - fw, 0.798, patchVal) * (1.0 - smoothstep(0.802, 0.812 + fw, patchVal));
-    float winterBall = smoothstep(0.25, 0.65, frame.weather.y);
-    vec3 baseCol = mix(colA.rgb, vec3(0.96, 0.34, 0.025), winterBall);
-    vec3 patchCol = mix(colB.rgb, vec3(0.035, 0.055, 0.14), winterBall);
-    albedo = mix(baseCol, patchCol, pentagon * 0.92);
-    albedo = mix(albedo, colC.rgb, ring * 0.85);
-    albedo *= mix(1.0, 0.56, seam);
-    rough = style.roughness.w * mix(1.0, 0.55, wetness);
-    spec = mix(0.055, 0.095, wetness);
   }
 
   if (skinMask > 0.5 && closeUp > 0.01 && region != 4)

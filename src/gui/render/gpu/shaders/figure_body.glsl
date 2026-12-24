@@ -1,4 +1,4 @@
-// A footballer or the ball, bent by his joints. With MOTION: only how far
+// A footballer, bent by his joints. With MOTION: only how far
 // each spot moved since the last picture.
 
 #include "figure_data.glsl"
@@ -142,12 +142,6 @@ void main()
     cB = f.skin.rgb;
     cC = f.hands.rgb;
     m = vec4(mix(f.trim.rgb, f.shirt.rgb, f.print.a), max(f.trim.a, f.shorts.a));
-  }
-  else if (region == 10)  // Geodesic match football
-  {
-    cA = f.shirt.rgb;
-    cB = f.trim.rgb;
-    cC = f.print.rgb;
   }
 
   colA = vec4(cA, inSkin.w);
