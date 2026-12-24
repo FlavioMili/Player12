@@ -1,5 +1,14 @@
 var NAVTREEINDEX60 =
 {
+"namespaceTacticsTuning.html#adfcb79cb7c87647ed40c3028c559a6ce":[29,0,118,15],
+"namespaceTacticsTuning.html#ae2a50142a4d44e6c6a7aced0104de55e":[29,0,118,28],
+"namespaceTacticsTuning.html#ae2b80c003595e9bc5632aad02f65ba5d":[29,0,118,10],
+"namespaceTacticsTuning.html#ae74c6da3e5bb8fcddd344ab531ea86d1":[29,0,118,21],
+"namespaceTacticsTuning.html#af929e05d878cb819d0e72718b78d2579":[29,0,118,22],
+"namespaceTextEncoding.html":[29,0,119],
+"namespaceTextEncoding.html#a8b1fd4aef7db4d9edc253a00a8f6eea8":[29,0,119,2],
+"namespaceTextEncoding.html#a8d7d4d4b25e1af0729d71a73fd8ce3eb":[29,0,119,1],
+"namespaceTextEncoding.html#adeb678830925a90868fd7399d551ea6e":[29,0,119,0],
 "namespaceTheme.html":[29,0,120],
 "namespaceTheme.html#a239ccaa2156cf7fbac641a84621c975d":[29,0,120,21],
 "namespaceTheme.html#a2b830ac2ada6d7cff407bb6d1820e5dc":[29,0,120,19],
@@ -240,14 +249,5 @@ var NAVTREEINDEX60 =
 "namespaceTrueView.html#a1a6b6445c7e4de815a8cef51ccf3a69cacb4b3abaf5c568cb3ed08db320c4d0b5":[29,0,130,7,2],
 "namespaceTrueView.html#a1a6b6445c7e4de815a8cef51ccf3a69cad384867d0ddb27c72321604a8f2dd68d":[29,0,130,7,7],
 "namespaceTrueView.html#a2a2b2457c3db9ad49931b9013e3deb05":[29,0,130,6],
-"namespaceTrueView.html#a2a2b2457c3db9ad49931b9013e3deb05a6a656275b77dd69c1cc1f49c58859151":[29,0,130,6,0],
-"namespaceTrueView.html#a2a2b2457c3db9ad49931b9013e3deb05aba7de5bc6888294e5884b024a4c894f1":[29,0,130,6,1],
-"namespaceTrueView.html#a329f1f1a0c550e2e9ec83873113e6775":[29,0,130,8],
-"namespaceTrueView.html#a385e34c2bee59ec4c95f83f89e4d0980":[29,0,130,11],
-"namespaceTrueView.html#a90d19b418056d6387b85448955ef91e1":[29,0,130,12],
-"namespaceTrueView.html#adf7bf68979dd77f02d2938770ae389fe":[29,0,130,9],
-"namespaceTrueView.html#af77eb63f38602ca7b4416757fafe808b":[29,0,130,10],
-"namespaceUI.html":[29,0,131],
-"namespaceUI.html#a00b3a6224891324e07718e9971dd691b":[29,0,131,56],
-"namespaceUI.html#a07525fc13aa127e0fa0a281faee3b4de":[29,0,131,30]
+"namespaceTrueView.html#a2a2b2457c3db9ad49931b9013e3deb05a6a656275b77dd69c1cc1f49c58859151":[29,0,130,6,0]
 };

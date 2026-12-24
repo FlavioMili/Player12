@@ -248,6 +248,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a7aa38ef6fc86ca5795acbfe197f53ccb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acf4afae32b601d8f4f9df3368b9001ee" id="r_acf4afae32b601d8f4f9df3368b9001ee"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#acf4afae32b601d8f4f9df3368b9001ee">reportMatchRenderTimings</a> ()</td></tr>
 <tr class="separator:acf4afae32b601d8f4f9df3368b9001ee"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a7299e11448241061b1b0f2f8bf1acedb" id="r_a7299e11448241061b1b0f2f8bf1acedb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a7299e11448241061b1b0f2f8bf1acedb">renderFrameRate</a> () const</td></tr>
+<tr class="separator:a7299e11448241061b1b0f2f8bf1acedb"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae1e016229cb81f9ac2fef0a811b8f058" id="r_ae1e016229cb81f9ac2fef0a811b8f058"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#ae1e016229cb81f9ac2fef0a811b8f058">recordHistory</a> ()</td></tr>
 <tr class="separator:ae1e016229cb81f9ac2fef0a811b8f058"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7e525473cca5a2272288c71e65d703bb" id="r_a7e525473cca5a2272288c71e65d703bb"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a7e525473cca5a2272288c71e65d703bb">applyPendingSceneChanges</a> ()</td></tr>
@@ -303,6 +305,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a7705639d8c89a9cadf594f6f6439e7ad"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a357741a2455c86473bacdafd68f3e7b9" id="r_a357741a2455c86473bacdafd68f3e7b9"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classFramePacing.html">FramePacing</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a357741a2455c86473bacdafd68f3e7b9">frame_pacing</a></td></tr>
 <tr class="separator:a357741a2455c86473bacdafd68f3e7b9"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:afc88e4b5f4e31d88763b26918cf6618c" id="r_afc88e4b5f4e31d88763b26918cf6618c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classFrameCounter.html">FrameCounter</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#afc88e4b5f4e31d88763b26918cf6618c">frame_counter</a></td></tr>
+<tr class="separator:afc88e4b5f4e31d88763b26918cf6618c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a295b0d82742d1e6d5a332459c7cc9ee0" id="r_a295b0d82742d1e6d5a332459c7cc9ee0"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classGUIView.html#a5599174075b54d4caad80c213daedad0">PendingAction</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a295b0d82742d1e6d5a332459c7cc9ee0">pendingAction</a> = <a class="el" href="classGUIView.html#a5599174075b54d4caad80c213daedad0ab50339a10e1de285ac99d4c3990b8693">PendingAction::NONE</a></td></tr>
 <tr class="separator:a295b0d82742d1e6d5a332459c7cc9ee0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aad7c197e9593027bfa285e436e222690" id="r_aad7c197e9593027bfa285e436e222690"><td class="memItemLeft" align="right" valign="top">std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#aad7c197e9593027bfa285e436e222690">pendingScene</a></td></tr>
@@ -1334,6 +1338,32 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a7299e11448241061b1b0f2f8bf1acedb" name="a7299e11448241061b1b0f2f8bf1acedb"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7299e11448241061b1b0f2f8bf1acedb">&#9670;&#160;</a></span>renderFrameRate()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::renderFrameRate </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Frame rate in the corner of the window, when switched on in the settings. </p>
+
+</div>
+</div>
 <a id="aa9e3231e3d1fd6c36129751a56a20109" name="aa9e3231e3d1fd6c36129751a56a20109"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa9e3231e3d1fd6c36129751a56a20109">&#9670;&#160;</a></span>replaceOverlays()</h2>
 
@@ -1763,6 +1793,28 @@ Friends</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::unique_ptr&lt;<a class="el" href="classRuntimeEditorDialog.html">RuntimeEditorDialog</a>&gt; GUIView::editor_dialog</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="afc88e4b5f4e31d88763b26918cf6618c" name="afc88e4b5f4e31d88763b26918cf6618c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#afc88e4b5f4e31d88763b26918cf6618c">&#9670;&#160;</a></span>frame_counter</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classFrameCounter.html">FrameCounter</a> GUIView::frame_counter</td>
         </tr>
       </table>
   </td>

@@ -1,5 +1,14 @@
 var NAVTREEINDEX47 =
 {
+"match__insights__view_8h.html":[32,0,1,4,1,48],
+"match__insights__view_8h_source.html":[32,0,1,4,1,48],
+"match__kit__colors_8cpp.html":[32,0,1,4,0,3],
+"match__kit__colors_8cpp.html#a134c5144d6c371880c0e32600073b593":[32,0,1,4,0,3,4],
+"match__kit__colors_8cpp.html#a2f95a11a3c5b45883751d496cf6ea0b0":[32,0,1,4,0,3,1],
+"match__kit__colors_8cpp.html#a352be325f9655a08c1bc761b602cf882":[32,0,1,4,0,3,0],
+"match__kit__colors_8cpp.html#a777df80e3b370ff26966441d18a202eb":[32,0,1,4,0,3,2],
+"match__kit__colors_8cpp.html#ae8aaa7cd972e686f19420976a594cf86":[32,0,1,4,0,3,3],
+"match__kit__colors_8cpp.html#ae8cb7829ff7fc7afaa50bda1cad82316":[32,0,1,4,0,3,6],
 "match__kit__colors_8cpp.html#af8c8c7395a66f175656e6ab39c9adb8d":[32,0,1,4,0,3,5],
 "match__kit__colors_8h.html":[32,0,1,4,0,4],
 "match__kit__colors_8h.html#a134c5144d6c371880c0e32600073b593":[32,0,1,4,0,4,8],
@@ -240,14 +249,5 @@ var NAVTREEINDEX47 =
 "match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da0c46571cbeaf150d89de09b61587205d":[32,0,1,5,134,5,0],
 "match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da126614f8bdef5ec7d5b27ab073bdb518":[32,0,1,5,134,5,73],
 "match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da13a8ae0c2b0e2fad0407446bafe4f477":[32,0,1,5,134,5,76],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1568edf4a35f9e1c3ad631d25a3e7cc2":[32,0,1,5,134,5,45],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1588484a98aca5d032d63fe0ba5e4c70":[32,0,1,5,134,5,35],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da18db2ab1fca003b9578a3b3fe3d3257f":[32,0,1,5,134,5,68],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da190c7e663ebaf3a4d6d04fb2e1891e61":[32,0,1,5,134,5,3],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1b7fcb6083396c74a6e0b01d1568ab6d":[32,0,1,5,134,5,17],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1e0dbf0c6a3ec3a8f90f274281634fba":[32,0,1,5,134,5,65],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1fb44ae7423d3b00b4fdffd8fd558b11":[32,0,1,5,134,5,49],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da2320a264630cfe0e1d4ab9bca625c8ec":[32,0,1,5,134,5,62],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da2d62a7ca13d4d6285a0806b8a0a8b139":[32,0,1,5,134,5,46],
-"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da2dd0a8534cbc3f8b8e90ad93d18e1d38":[32,0,1,5,134,5,4]
+"match__possession_8h.html#ab6201f5c903b3901ca43081d4cf1171da1568edf4a35f9e1c3ad631d25a3e7cc2":[32,0,1,5,134,5,45]
 };

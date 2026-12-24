@@ -1,5 +1,14 @@
 var NAVTREEINDEX64 =
 {
+"player__face_8h.html#ab1b1d7433d6db582b33003c607889872a0e9498bd18e441969b23cb70819abc3c":[32,0,1,5,185,3,1],
+"player__face_8h.html#ab1b1d7433d6db582b33003c607889872a10bd1dee675e8760dd257d4379fc5009":[32,0,1,5,185,3,2],
+"player__face_8h.html#ab1b1d7433d6db582b33003c607889872ab6bd418b8879851e86bcaccd553b74db":[32,0,1,5,185,3,0],
+"player__face_8h_source.html":[32,0,1,5,185],
+"player__habits_8cpp.html":[32,0,1,5,186],
+"player__habits_8cpp.html#a02d0aa69deac4fa5c3ab40ad248f418d":[32,0,1,5,186,4],
+"player__habits_8cpp.html#a172e2d87cd15479f0dc1301ab003bf64":[32,0,1,5,186,2],
+"player__habits_8cpp.html#a1875c322aa91992e292db52ce7b6b8ce":[32,0,1,5,186,20],
+"player__habits_8cpp.html#a26cfe8b88b75be797a71b56a8dd1d34b":[32,0,1,5,186,18],
 "player__habits_8cpp.html#a38a342ed1f9026586737a2d60bd843c5":[32,0,1,5,186,0],
 "player__habits_8cpp.html#a3f1fcf6b83e171522862ec0dd625449e":[32,0,1,5,186,11],
 "player__habits_8cpp.html#a5b14a29b578b4df2ad21e7cbcc4efd13":[32,0,1,5,186,15],
@@ -240,14 +249,5 @@ var NAVTREEINDEX64 =
 "reserves__scene_8h_source.html":[32,0,1,4,1,91],
 "role__utils_8cpp.html":[32,0,1,5,192],
 "role__utils_8h.html":[32,0,1,5,193],
-"role__utils_8h_source.html":[32,0,1,5,193],
-"roles_8h.html":[32,0,1,3,16],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42c":[32,0,1,3,16,0],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca1455d5a38ecb5b9ab813b37088529644":[32,0,1,3,16,0,5],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca2622e9b348f05f74e3e4bb9b7d213dc8":[32,0,1,3,16,0,10],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca3fe3de84275c2edcd95efff999764322":[32,0,1,3,16,0,18],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca5c6dc3d436504b7a65191cafe28212ee":[32,0,1,3,16,0,16],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca618441d41cce47dbcfd9bed6e5ff64e6":[32,0,1,3,16,0,17],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca6899ac1e53fe3c89f80335ef502c5f8d":[32,0,1,3,16,0,11],
-"roles_8h.html#a25049a19fe6ffc37f4035732b370b42ca6cded71718ef1f5848d9b43c29aeceef":[32,0,1,3,16,0,4]
+"role__utils_8h_source.html":[32,0,1,5,193]
 };

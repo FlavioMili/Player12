@@ -1,5 +1,15 @@
 var NAVTREEINDEX126 =
 {
+"youth__academy_8h.html#a6844e7625060098bb556f52498b4c961":[32,0,1,5,253,58],
+"youth__academy_8h.html#a6f6bcd7266f78353563599cbb8e45371":[32,0,1,5,253,50],
+"youth__academy_8h.html#a70b1b7ca26acb7227a8bd89870d71890":[32,0,1,5,253,18],
+"youth__academy_8h.html#a70b1b7ca26acb7227a8bd89870d71890a322a963c30a874062b170b8094de61ed":[32,0,1,5,253,18,2],
+"youth__academy_8h.html#a70b1b7ca26acb7227a8bd89870d71890a7324e3727807d95037eb19d304fd91ec":[32,0,1,5,253,18,0],
+"youth__academy_8h.html#a70b1b7ca26acb7227a8bd89870d71890a7d2b88f5977b8a31c6193b4c81a43daf":[32,0,1,5,253,18,3],
+"youth__academy_8h.html#a70b1b7ca26acb7227a8bd89870d71890ab1897515d548a960afe49ecf66a29021":[32,0,1,5,253,18,1],
+"youth__academy_8h.html#a7c3b29cb79873dcbeca84853ff0026cf":[32,0,1,5,253,28],
+"youth__academy_8h.html#a7fa19d19cd740518915a30166f5cc8e3":[32,0,1,5,253,46],
+"youth__academy_8h.html#a83274e466ee3b53e21dba7768f9843d0":[32,0,1,5,253,43],
 "youth__academy_8h.html#a85d37a62590aec562187e1f8d678ad11":[32,0,1,5,253,55],
 "youth__academy_8h.html#a8ff8771b09db43a30861322bd07552a0":[32,0,1,5,253,60],
 "youth__academy_8h.html#a964134eac40348e716c6e10e08f034b3":[32,0,1,5,253,21],

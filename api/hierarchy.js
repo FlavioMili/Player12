@@ -342,6 +342,7 @@ var hierarchy =
     [ "MatchEngine::ForcedPass", "structMatchEngine_1_1ForcedPass.html", null ],
     [ "Lab::FormationSlot", "structLab_1_1FormationSlot.html", null ],
     [ "MatchRules::FoulContext", "structMatchRules_1_1FoulContext.html", null ],
+    [ "FrameCounter", "classFrameCounter.html", null ],
     [ "FramePacing", "classFramePacing.html", null ],
     [ "MatchEngineInternal::FrameSpot", "structMatchEngineInternal_1_1FrameSpot.html", null ],
     [ "MatchRender3DTuning::Free", "structMatchRender3DTuning_1_1Free.html", null ],

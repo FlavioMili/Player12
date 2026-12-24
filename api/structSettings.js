@@ -27,6 +27,7 @@ var structSettings =
     [ "resolution_width", "structSettings.html#a948b4620ef3e361e96ee44d71442f6f6", null ],
     [ "screen_tips", "structSettings.html#a0be4f5400ba0826c0a713f4d9099acab", null ],
     [ "screen_tips_seen", "structSettings.html#ad25daed28a49a092ba14c35eb77482c1", null ],
+    [ "show_fps", "structSettings.html#a8a0a93423fb282d6cdffaa57b4a18105", null ],
     [ "text_scale", "structSettings.html#ab1a3d105a0c1257bea6bb438c363e474", null ],
     [ "theme_preset", "structSettings.html#adad06b5c9d3650e326547f1664ef2de3", null ],
     [ "ui_scale", "structSettings.html#ae326cbda850ea354c784ac5d957f7743", null ],

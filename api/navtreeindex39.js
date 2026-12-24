@@ -1,5 +1,14 @@
 var NAVTREEINDEX39 =
 {
+"input__actions_8h.html#ad1d07e35e8df3a6225e8c7cd35b3abbb":[32,0,1,4,16,18],
+"input__actions_8h.html#ad2720bfff73a0a826fc61359ab9821d1":[32,0,1,4,16,45],
+"input__actions_8h.html#ad2aea8ea6608406803ffa204d226e09e":[32,0,1,4,16,28],
+"input__actions_8h.html#adade2295996bf8f1d388a6b14b8d3bd2":[32,0,1,4,16,38],
+"input__actions_8h.html#ae21bcac01afd70fd8b52042f4269524a":[32,0,1,4,16,5],
+"input__actions_8h.html#aeb8863b0766cae49d6e8f66c974d0f92":[32,0,1,4,16,22],
+"input__actions_8h.html#af3e6eedf5e18f805589bd64b9b300236":[32,0,1,4,16,61],
+"input__actions_8h.html#af45c8bc98df68dd6a599bd4f68cf8dfa":[32,0,1,4,16,52],
+"input__actions_8h.html#af66fca3fd5d5c64f40e5c04c390d6043":[32,0,1,4,16,53],
 "input__actions_8h.html#afd3f3d3599f21485a784646b65047399":[32,0,1,4,16,40],
 "input__actions_8h_source.html":[32,0,1,4,16],
 "interactions_8cpp.html":[32,0,1,5,49],
@@ -240,14 +249,5 @@ var NAVTREEINDEX39 =
 "lab__stats_8cpp.html#a6a28ca2a93f796f29ed6d3a780525071":[32,0,1,6,9,1],
 "lab__stats_8cpp.html#a6fad31e96727cded38e20fd491a0849b":[32,0,1,6,9,6],
 "lab__stats_8cpp.html#a834569cff10372fb0fee0154bd910599":[32,0,1,6,9,2],
-"lab__stats_8h.html":[32,0,1,6,10],
-"lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cd":[32,0,1,6,10,2],
-"lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda4059b0251f66a18cb56f544728796875":[32,0,1,6,10,2,3],
-"lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda56525ae64d370c0b448ac0d60710ef17":[32,0,1,6,10,2,1],
-"lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda7a86c759c50630583bb127814b9a78db":[32,0,1,6,10,2,4],
-"lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cdab9b57aae83585e17ede4570dcede353c":[32,0,1,6,10,2,0],
-"lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cdaceaa0734f0b3c738120c67344d8f3ec1":[32,0,1,6,10,2,2],
-"lab__stats_8h.html#a31cb50dc9742822bfce5e518aa69c974":[32,0,1,6,10,8],
-"lab__stats_8h.html#a41dd56fb4f528baf0b688db7f592440d":[32,0,1,6,10,6],
-"lab__stats_8h.html#a51901315efabbcc3f1e29d2ae7607664":[32,0,1,6,10,3]
+"lab__stats_8h.html":[32,0,1,6,10]
 };

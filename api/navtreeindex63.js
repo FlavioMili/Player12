@@ -1,5 +1,14 @@
 var NAVTREEINDEX63 =
 {
+"nationality_8h.html#aa8c152c6683eec8f64befe37d4c6fcdd":[32,0,1,3,12,7],
+"nationality_8h.html#ad7849777327f28e88e5f31ab2b219f90":[32,0,1,3,12,6],
+"nationality_8h_source.html":[32,0,1,3,12],
+"nav__history_8cpp.html":[32,0,1,4,17],
+"nav__history_8h.html":[32,0,1,4,18],
+"nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875d":[32,0,1,4,18,2],
+"nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da156253748c473e922440d93397271317":[32,0,1,4,18,2,9],
+"nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da1ac2894e8fa43e28ed02733ca0b6931a":[32,0,1,4,18,2,7],
+"nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da2d723f4ce4734614e9a08dc5f66986dd":[32,0,1,4,18,2,21],
 "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da30dfe6d17d4d5c2ea075423c30632b60":[32,0,1,4,18,2,19],
 "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da341cef59ba8a3f96ce3b26a3969eac36":[32,0,1,4,18,2,5],
 "nav__history_8h.html#a0b03b54aa57b04c56e6486b1dcaa875da3e1e73642fbd1f289be5a4f8c6ad7646":[32,0,1,4,18,2,10],
@@ -240,14 +249,5 @@ var NAVTREEINDEX63 =
 "player__face_8h.html#a8d22c3a9b3cfc99c87ae290b94a448b6aa0346c10a0e7eb154272f6eca82b7f16":[32,0,1,5,185,2,3],
 "player__face_8h.html#a8d22c3a9b3cfc99c87ae290b94a448b6aeabc6d245a964e670fc1b73ad3bb84a2":[32,0,1,5,185,2,0],
 "player__face_8h.html#aa206a35cdc961ee1118c87ab53aeb6eb":[32,0,1,5,185,6],
-"player__face_8h.html#ab1b1d7433d6db582b33003c607889872":[32,0,1,5,185,3],
-"player__face_8h.html#ab1b1d7433d6db582b33003c607889872a0e9498bd18e441969b23cb70819abc3c":[32,0,1,5,185,3,1],
-"player__face_8h.html#ab1b1d7433d6db582b33003c607889872a10bd1dee675e8760dd257d4379fc5009":[32,0,1,5,185,3,2],
-"player__face_8h.html#ab1b1d7433d6db582b33003c607889872ab6bd418b8879851e86bcaccd553b74db":[32,0,1,5,185,3,0],
-"player__face_8h_source.html":[32,0,1,5,185],
-"player__habits_8cpp.html":[32,0,1,5,186],
-"player__habits_8cpp.html#a02d0aa69deac4fa5c3ab40ad248f418d":[32,0,1,5,186,4],
-"player__habits_8cpp.html#a172e2d87cd15479f0dc1301ab003bf64":[32,0,1,5,186,2],
-"player__habits_8cpp.html#a1875c322aa91992e292db52ce7b6b8ce":[32,0,1,5,186,20],
-"player__habits_8cpp.html#a26cfe8b88b75be797a71b56a8dd1d34b":[32,0,1,5,186,18]
+"player__face_8h.html#ab1b1d7433d6db582b33003c607889872":[32,0,1,5,185,3]
 };

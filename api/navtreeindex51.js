@@ -1,5 +1,14 @@
 var NAVTREEINDEX51 =
 {
+"match__stadium__3d_8cpp.html#a3afb5edb1e3ee526dc11b72bce420f18":[32,0,1,4,0,18,22],
+"match__stadium__3d_8cpp.html#a3b09c357f468960c22a249e4f1c006ed":[32,0,1,4,0,18,29],
+"match__stadium__3d_8cpp.html#a3e34a76c96486a568d6dec0beed35405":[32,0,1,4,0,18,19],
+"match__stadium__3d_8cpp.html#a3fbbd8a3959e76a2bc3455d3bade52dc":[32,0,1,4,0,18,5],
+"match__stadium__3d_8cpp.html#a428772406a47cfcc05a47bb811c8133e":[32,0,1,4,0,18,32],
+"match__stadium__3d_8cpp.html#a4a95d806375a3b288ef98efb0a6ce53e":[32,0,1,4,0,18,0],
+"match__stadium__3d_8cpp.html#a4c0014c5a8829dd393c3ff059bf0ce10":[32,0,1,4,0,18,3],
+"match__stadium__3d_8cpp.html#a4fda5735a5886deee8532013b6aa47c1":[32,0,1,4,0,18,8],
+"match__stadium__3d_8cpp.html#a5051b27db15b60ce3bbe4e989b4c2243":[32,0,1,4,0,18,36],
 "match__stadium__3d_8cpp.html#a550c4543a672bb0ed9d383e2e62f358f":[32,0,1,4,0,18,10],
 "match__stadium__3d_8cpp.html#a6317d4c5138b0b51f7bded876820a58b":[32,0,1,4,0,18,2],
 "match__stadium__3d_8cpp.html#a69b22ebd4f711c3916413bd21efc222b":[32,0,1,4,0,18,27],
@@ -240,14 +249,5 @@ var NAVTREEINDEX51 =
 "md_CONTRIBUTORS.html#autotoc_md20":[2,0],
 "md_docs_2ARCHITECTURE.html":[4],
 "md_docs_2ARCHITECTURE.html#autotoc_md27":[4,0],
-"md_docs_2ARCHITECTURE.html#autotoc_md28":[4,1],
-"md_docs_2ARCHITECTURE.html#autotoc_md29":[4,2],
-"md_docs_2ARCHITECTURE.html#autotoc_md30":[4,3],
-"md_docs_2ARCHITECTURE.html#autotoc_md31":[4,4],
-"md_docs_2ARCHITECTURE.html#autotoc_md32":[4,5],
-"md_docs_2ARCHITECTURE.html#autotoc_md33":[4,6],
-"md_docs_2ARCHITECTURE.html#autotoc_md34":[4,7],
-"md_docs_2contributing_2player-cameo.html":[28],
-"md_docs_2contributing_2player-cameo.html#autotoc_md196":[28,0],
-"md_docs_2contributing_2player-cameo.html#autotoc_md197":[28,1]
+"md_docs_2ARCHITECTURE.html#autotoc_md28":[4,1]
 };

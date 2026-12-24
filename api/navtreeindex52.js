@@ -1,5 +1,14 @@
 var NAVTREEINDEX52 =
 {
+"md_docs_2ARCHITECTURE.html#autotoc_md29":[4,2],
+"md_docs_2ARCHITECTURE.html#autotoc_md30":[4,3],
+"md_docs_2ARCHITECTURE.html#autotoc_md31":[4,4],
+"md_docs_2ARCHITECTURE.html#autotoc_md32":[4,5],
+"md_docs_2ARCHITECTURE.html#autotoc_md33":[4,6],
+"md_docs_2ARCHITECTURE.html#autotoc_md34":[4,7],
+"md_docs_2contributing_2player-cameo.html":[28],
+"md_docs_2contributing_2player-cameo.html#autotoc_md196":[28,0],
+"md_docs_2contributing_2player-cameo.html#autotoc_md197":[28,1],
 "md_docs_2contributing_2player-cameo.html#autotoc_md198":[28,2],
 "md_docs_2contributing_2player-cameo.html#autotoc_md199":[28,3],
 "md_docs_2development_2builds.html":[5],
@@ -240,14 +249,5 @@ var NAVTREEINDEX52 =
 "migrations_8h.html#a76afd0a8aa1ed3e45e6bafde69266122":[32,0,1,2,0,1,17],
 "migrations_8h.html#a8e02b739b993cb05678f19be63b552a0":[32,0,1,2,0,1,12],
 "migrations_8h.html#a950cfe9240ac648503668b359374c91a":[32,0,1,2,0,1,13],
-"migrations_8h.html#a98ca4e379e3030f4e80c1abae06f6d05":[32,0,1,2,0,1,9],
-"migrations_8h.html#accee6659f6c4f3f5ebdfe0ba69d6069d":[32,0,1,2,0,1,18],
-"migrations_8h.html#acdc24ad81e1e80934ed5c6f2a3133f26":[32,0,1,2,0,1,11],
-"migrations_8h.html#ae106c16984a45cb20b8cf1ec6c465856":[32,0,1,2,0,1,8],
-"migrations_8h.html#ae4088eca8201795e8b310329cedaa6ef":[32,0,1,2,0,1,16],
-"migrations_8h.html#aea7161dadcd3cdc3f538dd94ef49b8e5":[32,0,1,2,0,1,15],
-"migrations_8h_source.html":[32,0,1,2,0,1],
-"namespaceAudio.html":[29,0,0],
-"namespaceAudio.html#a487b51da03c90ee106e7a2e808780429":[29,0,0,14],
-"namespaceAudio.html#a4fe60065452186578f34cfc88953f976":[29,0,0,15]
+"migrations_8h.html#a98ca4e379e3030f4e80c1abae06f6d05":[32,0,1,2,0,1,9]
 };

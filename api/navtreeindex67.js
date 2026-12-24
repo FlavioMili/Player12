@@ -1,5 +1,14 @@
 var NAVTREEINDEX67 =
 {
+"staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda8abd002ea36128383f3269de7e74039b":[32,0,1,5,217,6,0],
+"staff_8h.html#aae09d0ac82ac02c9f14da22f734754fda8d3df9cdae154164f8126d8cad2f9f19":[32,0,1,5,217,6,8],
+"staff_8h.html#aae09d0ac82ac02c9f14da22f734754fdaea6ae742110e9f5b90f8c9e13e894a36":[32,0,1,5,217,6,10],
+"staff_8h.html#aae09d0ac82ac02c9f14da22f734754fdafb08a52d95d398c12b24d6c075d43051":[32,0,1,5,217,6,1],
+"staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96":[32,0,1,5,217,5],
+"staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a09e66c45bd28f44dbb0b13f9984e163e":[32,0,1,5,217,5,0],
+"staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a4905ac9d6a22bdfc1ae096094ce6248d":[32,0,1,5,217,5,7],
+"staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a508d0751b4cf128f2e89e842e89c2d30":[32,0,1,5,217,5,6],
+"staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a5fdc392497df040d7becce28583ce58f":[32,0,1,5,217,5,1],
 "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a74c643bacfd4bda946ab07380bb088ce":[32,0,1,5,217,5,4],
 "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96a8abd002ea36128383f3269de7e74039b":[32,0,1,5,217,5,2],
 "staff_8h.html#aaf3b9bccf346227bd10192e418ddfe96aea6ae742110e9f5b90f8c9e13e894a36":[32,0,1,5,217,5,5],
@@ -240,14 +249,5 @@ var NAVTREEINDEX67 =
 "structAgendaEvent.html#adf965320f3ff8bc81a4db34b42111b8b":[31,0,59,0],
 "structAgendaEvent.html#aeaaf7c045596e602dd603693f57f1846":[31,0,59,2],
 "structAgendaEvent.html#aebdd99450a90fd66a30395d2da879bf1":[31,0,59,4],
-"structAgendaEvent.html#af0196cfe25cd80ef30c1f8cb6daa0f8b":[31,0,59,3],
-"structAiManager.html":[31,0,60],
-"structAiManager.html#a0eb7f4772b35b3e3a7a037b2b88cc11d":[31,0,60,6],
-"structAiManager.html#a1ea5bd50ee7f17bc6b25f12499c30e40":[31,0,60,13],
-"structAiManager.html#a1edd661d180fbc7c186a8e00f0fe19e9":[31,0,60,0],
-"structAiManager.html#a5c484ab27164c701c6b1e65b9bf8b297":[31,0,60,5],
-"structAiManager.html#a67174254202ed94c961bebe1bd708539":[31,0,60,7],
-"structAiManager.html#a714d4130fae8bc90a34ec50c9b0d063d":[31,0,60,2],
-"structAiManager.html#a7cda8fae1dd9c4ecb0376ebb69042f93":[31,0,60,1],
-"structAiManager.html#aa5d84fd5ad179844b0d9e0a23905ea81":[31,0,60,11]
+"structAgendaEvent.html#af0196cfe25cd80ef30c1f8cb6daa0f8b":[31,0,59,3]
 };

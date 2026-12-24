@@ -1,5 +1,14 @@
 var NAVTREEINDEX54 =
 {
+"namespaceClubStature.html#a39896d89e063068712e28c894efe73b3":[29,0,13,2],
+"namespaceClubStature.html#a5caceb8ce39ced15560c72f365781eb0":[29,0,13,7],
+"namespaceClubStature.html#a66e7b5ad4a4b1d763a83e71acf3d73c6":[29,0,13,4],
+"namespaceClubStature.html#a7ee9674f1287ae1ec33ff726883c01cb":[29,0,13,10],
+"namespaceClubStature.html#a821bd91f10e69ed79ebb0da7b0c4a6e1":[29,0,13,5],
+"namespaceClubStature.html#a9d3cb84dff1dcdee3c23d207c924d50e":[29,0,13,6],
+"namespaceClubStature.html#aaa42002582b3cd346780199e7f031f44":[29,0,13,8],
+"namespaceClubStature.html#aaeaab33c63319f850aa2e011cabd6324":[29,0,13,1],
+"namespaceClubStature.html#ab974d305fc3ebfdbdfb79be757ccc941":[29,0,13,3],
 "namespaceCompetitionView.html":[29,0,15],
 "namespaceCompetitionView.html#a4b6d0726d6e1ef6797edf0fa7a04cce4":[29,0,15,4],
 "namespaceCompetitionView.html#a78cfaa5c0f665fd9952435a96cc08e31":[29,0,15,10],
@@ -240,14 +249,5 @@ var NAVTREEINDEX54 =
 "namespaceInboxDilemmaCard.html#a5179326032dbb67ee7212c0bbe313533":[29,0,38,1],
 "namespaceInjuryModel.html":[29,0,39],
 "namespaceInjuryModel.html#a329d76c3e0e901abcd7a57ac7e2f283f":[29,0,39,5],
-"namespaceInjuryModel.html#a41cedf5d873385f7dc5d2d6a58a22f45":[29,0,39,6],
-"namespaceInjuryModel.html#a5b78f53d9cb20d503e14fb24d7845777":[29,0,39,2],
-"namespaceInjuryModel.html#a69e1e1e15034c696ceb9db4383d897b9":[29,0,39,4],
-"namespaceInjuryModel.html#a7d1a6ab89ccb30d2d3dcc5a6368bbae4":[29,0,39,3],
-"namespaceInjuryModel.html#ac7923dceed003799a65f65df903310c9":[29,0,39,0],
-"namespaceInjuryModel.html#ad46ab695b2ea76a4a057ba3eb82eef06":[29,0,39,1],
-"namespaceInput.html":[29,0,40],
-"namespaceInput.html#a1cc8c0b16c489f2a2d3abdbcfd7f0545":[29,0,40,12],
-"namespaceInput.html#a26f274c701761d6285fde4b9312b619b":[29,0,40,7],
-"namespaceInput.html#a26f274c701761d6285fde4b9312b619ba6a216efc529825c60a4a4c0bc99ad77f":[29,0,40,7,3]
+"namespaceInjuryModel.html#a41cedf5d873385f7dc5d2d6a58a22f45":[29,0,39,6]
 };

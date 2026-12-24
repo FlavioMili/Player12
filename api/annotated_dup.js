@@ -468,6 +468,7 @@ var annotated_dup =
     [ "FixturesScene", "classFixturesScene.html", "classFixturesScene" ],
     [ "FlightState", "structFlightState.html", "structFlightState" ],
     [ "FollowedPlayer", "structFollowedPlayer.html", "structFollowedPlayer" ],
+    [ "FrameCounter", "classFrameCounter.html", "classFrameCounter" ],
     [ "FramePacing", "classFramePacing.html", "classFramePacing" ],
     [ "FriendlySlot", "structFriendlySlot.html", "structFriendlySlot" ],
     [ "FriendlySuggestion", "structFriendlySuggestion.html", "structFriendlySuggestion" ],
