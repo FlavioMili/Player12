@@ -2450,6 +2450,7 @@ KeeperBlends keeperBlendTargets(const auto& state,
                                 const AnimationSlot& slot, Vec3 root)
 {
   using K = Tuning::Keeper;
+  using enum GoalkeeperState;
   KeeperBlends target;
   if (player.isGoalkeeper && player.onPitch)
   {
@@ -2459,15 +2460,13 @@ KeeperBlends keeperBlendTargets(const auto& state,
     const float ballDistance = std::hypot(toBall.x, toBall.y);
     // Facing a shot, or just after it, without having to dive.
     const bool facingShot =
-        !slot.dive.active && (keeperState == GoalkeeperState::DIVE ||
-                              keeperState == GoalkeeperState::RECOVER);
-    if (player.possessesBall && keeperState == GoalkeeperState::HOLD)
+        !slot.dive.active && (keeperState == DIVE || keeperState == RECOVER);
+    if (player.possessesBall && keeperState == HOLD)
     {
       // Ball in his hands (not at his feet for a goal kick or a dribble).
       target.hold = 1.0F;
     }
-    else if (state.livePlay &&
-             (keeperState == GoalkeeperState::SET_POSITION || facingShot) &&
+    else if (state.livePlay && (keeperState == SET_POSITION || facingShot) &&
              ballDistance < K::SET_DISTANCE)
     {
       target.set = 1.0F;

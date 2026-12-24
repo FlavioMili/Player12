@@ -903,7 +903,7 @@ TEST(MatchRenderer3DRig, KeeperDivesLowLandsAndGetsUp)
     PlayerRig::KeeperDiveInput input{
         .launch = true, .down = true, .side = -1.0F, .ballHeight = ballHeight};
     float lastHip = PlayerRig::DIVE_STANDING_HIP;
-    for (float time = 0.0F; time < 1.5F; time += FRAME)
+    for (int frame = 0; frame < 90; ++frame)
     {
       PlayerRig::updateKeeperDive(dive, input, FRAME);
       input.launch = false;
@@ -917,7 +917,7 @@ TEST(MatchRenderer3DRig, KeeperDivesLowLandsAndGetsUp)
       EXPECT_GT(hip - LEG * std::cos(roll), -0.05F);
       EXPECT_LE(roll, 0.0F);
       lastHip = hip;
-      if (time > 0.6F)
+      if (frame > 36)
       {
         // Down on the grass, not hanging in the air.
         EXPECT_NEAR(hip, PlayerRig::DIVE_LYING_HIP, 1e-3F);
@@ -927,7 +927,7 @@ TEST(MatchRenderer3DRig, KeeperDivesLowLandsAndGetsUp)
     // The engine has him up again: he rises smoothly, then it is over.
     input.down = false;
     float lastWeight = 1.0F;
-    for (float time = 0.0F; time < 0.7F; time += FRAME)
+    for (int frame = 0; frame < 42; ++frame)
     {
       PlayerRig::updateKeeperDive(dive, input, FRAME);
       const float weight = PlayerRig::keeperDiveWeight(dive);

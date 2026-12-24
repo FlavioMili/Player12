@@ -445,7 +445,7 @@ inline void updateKeeperDive(KeeperDive& dive, const KeeperDiveInput& input,
     if (!input.launch) return;
     const float high = std::clamp(input.ballHeight / HIGH_BALL, 0.0f, 1.0f);
     dive = {.active = true,
-            .flightSeconds = LOW_FLIGHT + (HIGH_FLIGHT - LOW_FLIGHT) * high,
+            .flightSeconds = std::lerp(LOW_FLIGHT, HIGH_FLIGHT, high),
             .side = input.side};
   }
   dive.seconds += simSeconds;
