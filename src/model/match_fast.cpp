@@ -17,6 +17,7 @@
 #include <utility>
 #include <vector>
 
+#include "model/lineup.h"
 #include "model/match_engine_internal.h"
 #include "model/match_events.h"
 #include "model/match_rules.h"
@@ -24,10 +25,12 @@
 #include "model/match_tuning.h"
 #include "model/medical_centre.h"
 #include "model/player.h"
+#include "model/player_habits.h"
 #include "model/world_rng.h"
 
 namespace
 {
+using MatchEngineInternal::coversGroupOf;
 using MatchEngineInternal::isAttackingRole;
 using MatchEngineInternal::isDefensiveRole;
 using MatchEngineInternal::roleGroup;
@@ -444,6 +447,8 @@ struct Man
   SkillTable skills{};
   float goalkeeping = 0.0F;
   Zone zone = Zone::MIDFIELD;
+  /** Position his place in the side asks for. */
+  PlayerRole slot = PlayerRole::UNKNOWN;
   PlayerMatchStats stats;
   /** Condition lost per minute. */
   float drain = 0.0F;
@@ -501,7 +506,8 @@ class FastMatchModel
 
  private:
   void setUp(Side& side, const Lineup& lineup);
-  Man makeMan(const Player& player, Zone zone, bool home, bool starter);
+  Man makeMan(const Player& player, Zone zone, PlayerRole slot, bool home,
+              bool starter);
   void refreshLines(Side& side) const;
   void refreshRates();
   void checkContext();
@@ -558,17 +564,18 @@ class FastMatchModel
   float delay = 0.0F;
 };
 
-Man FastMatchModel::makeMan(const Player& player, Zone zone, bool homeSide,
-                            bool starter)
+Man FastMatchModel::makeMan(const Player& player, Zone zone, PlayerRole slot,
+                            bool homeSide, bool starter)
 {
   Man man;
   man.player = &player;
   man.skills = skillsOf(player);
   man.goalkeeping = stretched(player, "Goalkeeping") - MIDDLE;
   man.zone = zone;
+  man.slot = slot;
   man.stats.playerId = player.getId();
   man.stats.isHomeTeam = homeSide;
-  man.stats.role = player.getRole();
+  man.stats.role = HabitModel::playedRole(player, slot);
   man.stats.started = starter;
   man.stats.substitutedOn = !starter;
   man.stats.condition = std::clamp(player.getDynamics().condition / 100.0F,
@@ -606,11 +613,13 @@ void FastMatchModel::setUp(Side& side, const Lineup& lineup)
 {
   side.home = &side == &home;
   if (const Player* keeper = lineup.getGoalkeeper())
-    side.men.push_back(makeMan(*keeper, Zone::KEEPER, side.home, true));
+    side.men.push_back(
+        makeMan(*keeper, Zone::KEEPER, PlayerRole::GK, side.home, true));
   for (const Lineup::PositionedPlayer& slot : lineup.getOutfieldPlayers())
     if (slot.player)
-      side.men.push_back(
-          makeMan(*slot.player, zoneAt(slot.position), side.home, true));
+      side.men.push_back(makeMan(*slot.player, zoneAt(slot.position),
+                                 Lineup::roleAt(slot.position), side.home,
+                                 true));
   for (const Player* reserve : lineup.getReserves())
     if (reserve) side.bench.push_back(reserve);
   for (const Man& man : side.men) side.startCondition += man.stats.condition;
@@ -879,7 +888,7 @@ void FastMatchModel::injure(Side& side, Man& man)
   delay += MatchTuning::Stoppage::MINUTES_PER_INJURY;
   const auto index = static_cast<std::size_t>(&man - side.men.data());
   const bool keeper = man.zone == Zone::KEEPER;
-  const PlayerRole role = man.player->getRole();
+  const PlayerRole role = man.stats.role;
   if (side.changes < allowedChanges() &&
       (replace(side, index, role, keeper) ||
        (keeper && replace(side, index, role, false))))
@@ -941,7 +950,7 @@ bool FastMatchModel::replace(Side& side, std::size_t index, PlayerRole wanted,
   for (const Player* candidate : side.bench)
   {
     if ((candidate->getRole() == PlayerRole::GK) != keeper) continue;
-    const double fit = roleGroup(candidate->getRole()) == roleGroup(wanted)
+    const double fit = coversGroupOf(*candidate, wanted)
                            ? static_cast<double>(SubTuning::ROLE_FIT_BONUS)
                            : 0.0;
     const double score =
@@ -955,7 +964,8 @@ bool FastMatchModel::replace(Side& side, std::size_t index, PlayerRole wanted,
   }
   if (!best) return false;
   std::erase(side.bench, best);
-  Man on = makeMan(*best, side.men[index].zone, side.home, false);
+  Man on = makeMan(*best, side.men[index].zone, side.men[index].slot, side.home,
+                   false);
   side.men[index].on = false;
   side.men[index].stats.substitutedOff = true;
   side.men.push_back(std::move(on));
@@ -981,7 +991,7 @@ void FastMatchModel::medicalChanges(Side& side)
             limit->second, static_cast<int>(man.stats.minutesPlayed)))
       continue;
     if (side.changes >= allowedChanges()) return;
-    replace(side, index, man.player->getRole(), false);
+    replace(side, index, man.stats.role, false);
   }
 }
 
@@ -1014,7 +1024,7 @@ void FastMatchModel::makeChanges(Side& side, const Side& other)
   {
     const Man& man = side.men[index];
     if (!man.on || man.zone == Zone::KEEPER) continue;
-    const PlayerRole role = man.player->getRole();
+    const PlayerRole role = man.stats.role;
     const bool attacker = isAttackingRole(role);
     const float spent = 1.0F - man.stats.condition;
     Need need{.index = index, .score = 0.0F, .wanted = role};

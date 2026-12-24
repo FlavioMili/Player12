@@ -20,7 +20,7 @@ numbers follow [Semantic Versioning](https://semver.org/).
   staff, staff contracts are negotiated and clubs poach each other's staff;
   scouts take briefs, cover continental competitions and work through a
   staged shortlist (#94).
-- Teach players new positions and traits; traits shape how they play and
+- Teach players new positions and traits; both shape how they play, and traits
   appear on profiles and in scouting reports (#89).
 - Squad registration: leagues and continental cups can limit squad size,
   home-grown, club-trained and foreign players, with a registration screen,

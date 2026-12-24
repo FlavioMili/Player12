@@ -135,6 +135,7 @@ void MatchEngine::initializePlayersBinturong(const Lineup& lineup,
 
     MatchPlayer matchPlayer = placedPlayer(player, isHomeTeam, position);
     loadAttributesBinturong(matchPlayer, player);
+    refreshPlayedRole(matchPlayer);
     matchPlayer.statsIndex = addPlayerStats(matchPlayer, true);
     destination.push_back(matchPlayer);
   };
@@ -157,6 +158,12 @@ void MatchEngine::initializePlayersBinturong(const Lineup& lineup,
       players.back().formationSlot = static_cast<std::int8_t>(formation.size());
     }
     formation.push_back(positioned.position);
+    if (players.size() > before)
+    {
+      // Known only now that his slot is.
+      refreshPlayedRole(players.back());
+      statsOf(players.back()).role = players.back().role;
+    }
   }
 }
 

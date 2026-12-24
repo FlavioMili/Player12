@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <map>
@@ -284,6 +285,44 @@ TEST(PlayerHabits, TaughtPositionRaisesTheSlotRating)
   EXPECT_FLOAT_EQ(MatchdaySquad::slotScore(player, RB, config),
                   MatchdaySquad::slotScore(player, CM, config));
   EXPECT_TRUE(player.getSkillset().knows(RB));
+}
+
+TEST(PlayerHabits, TaughtPositionIsPlayedInTheMatch)
+{
+  using enum PlayerRole;
+  const StatsConfig config = matchConfig();
+  std::vector<std::unique_ptr<Player>> pool;
+  const Team away = makeTeam(2, HabitSet{}, pool);
+  const Player keeper = makePlayer(501, GK);
+  constexpr Vector2F RIGHT_BACK{.x = 0.18f, .y = 0.88f};
+  // The role a midfielder at right-back plays like.
+  const auto role_with = [&](float familiarity)
+  {
+    Player convert = makePlayer(500, CM);
+    convert.mutableSkillset().familiarity[id(RB)] = familiarity;
+    Lineup lineup;
+    lineup.setGoalkeeper(&keeper);
+    lineup.addOutfieldPlayer(&convert, RIGHT_BACK);
+    const MatchEngine engine(lineup, away.getLineup(), Strategy{}, Strategy{},
+                             config, 7);
+    const auto found =
+        std::ranges::find(engine.getPlayers(), &convert, &MatchPlayer::player);
+    if (found == engine.getPlayers().end()) return UNKNOWN;
+    // His rating is judged by the same role.
+    EXPECT_EQ(engine.findPlayerStats(500)->role, found->role);
+    return found->role;
+  };
+  EXPECT_EQ(role_with(0.0f), CM);
+  // Still learning: he keeps playing like a midfielder.
+  EXPECT_EQ(role_with(99.0f), CM);
+  EXPECT_EQ(role_with(PlayerSkillset::FULL_FAMILIARITY), RB);
+
+  // Elsewhere he is the midfielder he always was.
+  Player player = makePlayer(1, CM);
+  player.mutableSkillset().familiarity[id(RB)] =
+      PlayerSkillset::FULL_FAMILIARITY;
+  EXPECT_EQ(HabitModel::playedRole(player, RB), RB);
+  EXPECT_EQ(HabitModel::playedRole(player, LB), CM);
 }
 
 TEST(PlayerHabits, EffectsAreBoundedAndNoneWithoutHabits)

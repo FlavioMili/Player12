@@ -77,7 +77,7 @@ NeedLimits needLimits(float minute)
 Need substitutionNeed(MatchPlayer& player, float minute, float fatigueThreshold,
                       int goalDifference)
 {
-  const PlayerRole role = player.player->getRole();
+  const PlayerRole role = player.role;
   Need need{.player = &player,
             .score = 0.0F,
             .reason = SubstitutionReason::FATIGUE,
@@ -149,7 +149,7 @@ PlayerRole wantedRoleFor(const Need& need)
   {
     return PlayerRole::CB;
   }
-  return need.player->player->getRole();
+  return need.player->role;
 }
 
 /** Like for like; an injured keeper with no keeper on the bench gets anyone. */
@@ -159,11 +159,10 @@ const Player* injuryReplacement(const MatchPlayer& player,
                                 const Choose& choose)
 {
   const Player* replacement =
-      canChange() ? choose(player.player->getRole(), player.isGoalkeeper)
-                  : nullptr;
+      canChange() ? choose(player.role, player.isGoalkeeper) : nullptr;
   if ((replacement == nullptr) && player.isGoalkeeper && canChange())
   {
-    replacement = choose(player.player->getRole(), false);
+    replacement = choose(player.role, false);
   }
   return replacement;
 }
@@ -282,8 +281,8 @@ void MatchEngine::runMedicalSubstitutionsBinturong(bool homeTeam)
       return;
     }
     // Like for like, as for a tired player.
-    if (const Player* replacement = chooseReplacementBinturong(
-            homeTeam, player.player->getRole(), false))
+    if (const Player* replacement =
+            chooseReplacementBinturong(homeTeam, player.role, false))
     {
       performSubstitution(player, replacement, SubstitutionReason::FATIGUE);
     }
@@ -308,7 +307,7 @@ const Player* MatchEngine::chooseReplacementBinturong(bool homeTeam,
     {
       continue;
     }
-    const float fit = roleGroup(candidate->getRole()) == roleGroup(role)
+    const float fit = coversGroupOf(*candidate, role)
                           ? MatchTuning::Substitution::ROLE_FIT_BONUS
                           : 0.0F;
     const float score =

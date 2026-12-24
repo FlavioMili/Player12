@@ -794,7 +794,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
   const auto runPriority = [&](const MatchPlayer& candidate)
   {
     float rolePriority = MatchTuning::Shape::MIDFIELDER_RUN_PRIORITY;
-    switch (candidate.player->getRole())
+    switch (candidate.role)
     {
       case PlayerRole::ST:
         rolePriority = MatchTuning::Shape::STRIKER_RUN_PRIORITY;
@@ -886,7 +886,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
         {
           continue;
         }
-        const bool striker = candidate.player->getRole() == PlayerRole::ST;
+        const bool striker = candidate.role == PlayerRole::ST;
         if (striker && strikers >= MatchTuning::Shape::MAX_STRIKER_RUNNERS)
         {
           continue;
@@ -898,7 +898,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
           runners[slot] = &candidate;
         }
       }
-      if (runners[slot] && runners[slot]->player->getRole() == PlayerRole::ST)
+      if (runners[slot] && runners[slot]->role == PlayerRole::ST)
       {
         ++strikers;
       }
@@ -911,7 +911,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
 
   const auto runChannel = [this](const MatchPlayer& runner)
   {
-    const PlayerRole role = runner.player->getRole();
+    const PlayerRole role = runner.role;
     if (role == PlayerRole::LW)
     {
       return MatchTuning::Shape::LEFT_INSIDE_FORWARD_CHANNEL;
@@ -982,7 +982,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
       {
         continue;
       }
-      const PlayerRole role = candidate.player->getRole();
+      const PlayerRole role = candidate.role;
       const bool wide = role == PlayerRole::LM || role == PlayerRole::RM ||
                         role == PlayerRole::LW || role == PlayerRole::RW;
       const bool farSide =
@@ -1073,7 +1073,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
         continue;
       }
 
-      const PlayerRole role = candidate.player->getRole();
+      const PlayerRole role = candidate.role;
       const bool eligibleSupportRole =
           role == PlayerRole::CDM || role == PlayerRole::CM ||
           role == PlayerRole::CAM || role == PlayerRole::LM ||
@@ -1251,7 +1251,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
         ScoreBreakdown score;
         score.total = runPriority(candidate);
         float rolePriority = MatchTuning::Shape::MIDFIELDER_RUN_PRIORITY;
-        switch (candidate.player->getRole())
+        switch (candidate.role)
         {
           case PlayerRole::ST:
             rolePriority = MatchTuning::Shape::STRIKER_RUN_PRIORITY;
@@ -1454,7 +1454,7 @@ void MatchEngine::refreshTacticalTargetsBinturong(float dt, bool planHome)
                     (MatchTuning::Shape::SUPPORT_BASE_ADVANCE +
                      sliders.offensiveBias *
                          MatchTuning::Shape::SUPPORT_OFFENSIVE_ADVANCE));
-      const PlayerRole role = player.player->getRole();
+      const PlayerRole role = player.role;
       const bool forward = role == PlayerRole::ST || role == PlayerRole::LW ||
                            role == PlayerRole::RW || role == PlayerRole::CAM;
       const auto& runners = player.isHomeTeam ? homeRunners : awayRunners;
@@ -2789,7 +2789,7 @@ PitchPoint MatchEngine::carryTargetBinturong(const MatchPlayer& player) const
   // A wide forward cutting inside heads for the box; otherwise wide
   // players keep their lane to reach the byline and cross.
   using S = MatchTuning::Shape;
-  const PlayerRole role = player.player->getRole();
+  const PlayerRole role = player.role;
   const bool wideLane =
       (role == PlayerRole::LM || role == PlayerRole::RM ||
        role == PlayerRole::LW || role == PlayerRole::RW ||
@@ -2826,7 +2826,7 @@ PitchPoint MatchEngine::carryTargetBinturong(const MatchPlayer& player) const
 bool MatchEngine::cutsInsideBinturong(const MatchPlayer& player) const
 {
   using S = MatchTuning::Shape;
-  const PlayerRole role = player.player->getRole();
+  const PlayerRole role = player.role;
   const bool wideForward = role == PlayerRole::LM || role == PlayerRole::RM ||
                            role == PlayerRole::LW || role == PlayerRole::RW;
   const float depth = player.isHomeTeam
@@ -4236,9 +4236,8 @@ MatchEngine::PassOption MatchEngine::evaluatePassOptionBinturong(
                   nearestOpponentDistance(passer)) /
                      MatchTuning::Decision::PRESSURE_RADIUS_METRES,
                  0.0F, 1.0F);
-  const PlayerRole role = (receiver.player != nullptr)
-                              ? receiver.player->getRole()
-                              : PlayerRole::CM;
+  const PlayerRole role =
+      (receiver.player != nullptr) ? receiver.role : PlayerRole::CM;
   const bool forwardRole = role == PlayerRole::ST || role == PlayerRole::LW ||
                            role == PlayerRole::RW || role == PlayerRole::CAM;
   const float passerToGoal =
@@ -5204,7 +5203,7 @@ MatchEngine::SetPieceAttackers MatchEngine::arrangeSetPieceAttackBinturong(
   const auto boxThreat = [](const MatchPlayer* candidate)
   {
     float roleBias = 0.0F;
-    switch (candidate->player->getRole())
+    switch (candidate->role)
     {
       case PlayerRole::ST:
         roleBias = 0.12F;

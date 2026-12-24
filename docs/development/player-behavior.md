@@ -55,7 +55,10 @@ zero without habits, so a player without habits behaves exactly as before.
 Their sizes are estimates, not calibrated.
 
 A taught position changes selection and suitability (`PlayerSkillset::fitWith`),
-not his attributes. Habits are drawn once from `RngDomain::Habits`, keyed by
+not his attributes. Once fully taught, he also plays like it: runs, support,
+shots and like-for-like substitutions read `MatchPlayer::role`, which is his
+slot's position if he knows it and his natural one otherwise
+(`HabitModel::playedRole`). `fm_lab traits` measures what each habit changes. Habits are drawn once from `RngDomain::Habits`, keyed by
 player, and stored in the `PlayerHabits` table.
 
 Home advantage boosts selected cached attributes and also affects execution

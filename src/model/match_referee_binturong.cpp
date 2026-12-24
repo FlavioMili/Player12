@@ -205,7 +205,7 @@ bool MatchEngine::judgeOffsideBinturong(const MatchPlayer& passer,
                  isOffside(receiver, passer.isHomeTeam, defenderLine);
   if (offsideCalled() && !offside && state == PLAYING &&
       option.progression > 0.0F &&
-      (receiver.isMakingRun || isAttackingRole(receiver.player->getRole())))
+      (receiver.isMakingRun || isAttackingRole(receiver.role)))
   {
     // A runner level with the line at the moment of the pass has often
     // timed his run a fraction early: the tighter, the likelier.

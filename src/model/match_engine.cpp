@@ -188,6 +188,23 @@ void MatchEngine::setMatchContext(const MatchContext& context)
   ++inputRevision;
 }
 
+void MatchEngine::refreshPlayedRole(MatchPlayer& matchPlayer) const
+{
+  if (matchPlayer.player == nullptr)
+  {
+    matchPlayer.role = PlayerRole::UNKNOWN;
+    return;
+  }
+  const auto& formation = formations[matchPlayer.isHomeTeam ? 0 : 1];
+  const int slot = matchPlayer.formationSlot;
+  matchPlayer.role =
+      slot >= 0 && static_cast<std::size_t>(slot) < formation.size()
+          ? HabitModel::playedRole(
+                *matchPlayer.player,
+                Lineup::roleAt(formation[static_cast<std::size_t>(slot)]))
+          : matchPlayer.player->getRole();
+}
+
 std::size_t MatchEngine::addPlayerStats(const MatchPlayer& matchPlayer,
                                         bool started)
 {
@@ -195,8 +212,7 @@ std::size_t MatchEngine::addPlayerStats(const MatchPlayer& matchPlayer,
   entry.playerId =
       (matchPlayer.player != nullptr) ? matchPlayer.player->getId() : 0;
   entry.isHomeTeam = matchPlayer.isHomeTeam;
-  entry.role = (matchPlayer.player != nullptr) ? matchPlayer.player->getRole()
-                                               : PlayerRole::UNKNOWN;
+  entry.role = matchPlayer.role;
   entry.started = started;
   entry.substitutedOn = !started;
   entry.condition = matchPlayer.stamina;
@@ -2904,7 +2920,7 @@ RoleProfile MatchEngine::roleProfileOf(const MatchPlayer& player) const
   if (!player.habits.empty() && player.player != nullptr)
   {
     using enum PlayerRole;
-    const PlayerRole natural = player.player->getRole();
+    const PlayerRole natural = player.role;
     HabitEffects::apply(
         profile, player.habits,
         {.metres_to_goal = pitch.toGoalLine(player.position, player.isHomeTeam),
@@ -10029,6 +10045,7 @@ void MatchEngine::rebalanceShape(bool homeTeam, PitchPoint vacatedBase,
     {
       cover->basePosition = vacatedBase;
       cover->formationSlot = vacatedSlot;
+      refreshPlayedRole(*cover);
     }
   }
   for (auto& player : players)

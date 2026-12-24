@@ -233,6 +233,10 @@ void draw(Player& player, std::uint64_t world_seed);
 /** Fit (0-1) of a natural position for a slot asking for another. */
 float naturalFit(PlayerRole actual, PlayerRole slot);
 
+/** The position he plays like in a slot asking for @p slot: that one once he
+ * was fully taught it, otherwise his natural one. */
+PlayerRole playedRole(const Player& player, PlayerRole slot);
+
 /** Coaching quality (0-1) that matters for a target. */
 float coachingFor(const StaffEffects& effects, SkillTrainingKind kind,
                   std::uint8_t target);

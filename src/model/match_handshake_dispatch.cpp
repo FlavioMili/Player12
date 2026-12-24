@@ -64,6 +64,7 @@ void MatchEngine::loadAttributes(MatchPlayer& matchPlayer,
       break;
   }
   deriveStats(matchPlayer);
+  refreshPlayedRole(matchPlayer);
 }
 
 void MatchEngine::initializePlayers(const Lineup& lineup, bool isHomeTeam)
@@ -164,12 +165,19 @@ void MatchEngine::placeFormation(bool homeTeam)
   switch (handshakeId)
   {
     case HandshakeId::AARDVARK:
+      placeFormationAardvark(homeTeam);
       break;
     case HandshakeId::BINTURONG:
       placeFormationBinturong(homeTeam);
-      return;
+      break;
   }
-  placeFormationAardvark(homeTeam);
+  for (MatchPlayer& player : players)
+  {
+    if (player.isHomeTeam == homeTeam)
+    {
+      refreshPlayedRole(player);
+    }
+  }
 }
 
 float MatchEngine::drawRefereeStrictness() const
