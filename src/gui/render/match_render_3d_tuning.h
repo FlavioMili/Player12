@@ -557,6 +557,8 @@ struct MatchRender3DTuning final
     static constexpr float TIRE_RATE = 0.16F;
     static constexpr float REST_RATE = 0.05F;
     static constexpr float SPRINT_SPEED = 7.0F;
+    /** How long the body takes from what it did into a kick or a tackle. */
+    static constexpr float EASE_SECONDS = 0.11F;
   };
 
   /**
@@ -614,6 +616,11 @@ struct MatchRender3DTuning final
     static constexpr float SPRINT_LIFT = 0.32F;
     /** A planted foot this far off its gait spot is put down again. */
     static constexpr float MAX_DRIFT = 0.55F;
+    /** A boot moved further than this at once, beyond its swing (times the
+     * ground the body covers), takes this long to get there. */
+    static constexpr float CATCH_UP_METRES = 0.10F;
+    static constexpr float SWING_SPEED = 4.0F;
+    static constexpr float CATCH_UP_SECONDS = 0.15F;
     /** Standing: a foot steps once the body is this far off it. */
     static constexpr float IDLE_STEP_METRES = 0.22F;
     static constexpr float IDLE_STEP_SECONDS = 0.22F;

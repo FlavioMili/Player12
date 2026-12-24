@@ -138,6 +138,27 @@ enum class PlayerLod : std::uint8_t
   NEAR,
 };
 
+/**
+ * Joint angles of one frame, blended from the run cycle and the overlays
+ * (kick, keeper stances, celebrations). Index 0 is the player's left side.
+ */
+struct Pose
+{
+  float lean = 0.0F;
+  /** Shoulders turned against the hips (radians, positive = left). */
+  float twist = 0.0F;
+  float turnRoll = 0.0F;
+  float bodyRoll = 0.0F;
+  float hipDrop = 0.0F;
+  float lift = 0.0F;
+  std::array<float, 2> thigh{};
+  std::array<float, 2> knee{};
+  std::array<float, 2> legSpread{};
+  std::array<float, 2> armSwing{};
+  std::array<float, 2> armSpread{};
+  std::array<float, 2> elbow{};
+};
+
 /** Per-snapshot-slot animation memory. */
 struct AnimationSlot
 {
@@ -159,6 +180,12 @@ struct AnimationSlot
   Vec3 moveDirection{.x = 1.0F, .y = 0.0F, .z = 0.0F};
   /** Planted or swinging feet (index 0 is the left foot). */
   std::array<PlayerRig::FootState, 2> feet{};
+  /** The feet as drawn: a boot the gait puts elsewhere at once travels there
+   * in a quick step (what is left of the way, and seconds since). */
+  std::array<Vec3, 2> drawnFeet{};
+  std::array<Vec3, 2> footLag{};
+  std::array<Vec3, 2> wantedFeet{};
+  std::array<float, 2> footLagSeconds{1.0F, 1.0F};
   /** Gait of the last update: stance share and stance length (m). */
   float duty = 0.5F;
   float stanceLength = 0.0F;
@@ -185,30 +212,20 @@ struct AnimationSlot
   float holdBlend = 0.0F;
   float diveBlend = 0.0F;
   PlayerRig::KeeperDive dive;
+  /** What was drawn last, so that a new action starts from there: the action,
+   * its age, when that was, the pose and the ankles (from the pelvis). */
+  PlayerRig::Event shownEvent = PlayerRig::Event::NONE;
+  float shownEventSeconds = 0.0F;
+  float shownAt = -1.0F;
+  Pose shownPose;
+  std::array<Vec3, 2> shownAnkle{};
+  /** Seconds since the action began, and what is left over from before it. */
+  float easeSeconds = 1.0F;
+  Pose easePose;
+  std::array<Vec3, 2> easeAnkle{};
   /** Printed on the back: shirt number and upper-case surname. */
   int number = 0;
   std::string backName;
-};
-
-/**
- * Joint angles of one frame, blended from the run cycle and the overlays
- * (kick, keeper stances, celebrations). Index 0 is the player's left side.
- */
-struct Pose
-{
-  float lean = 0.0F;
-  /** Shoulders turned against the hips (radians, positive = left). */
-  float twist = 0.0F;
-  float turnRoll = 0.0F;
-  float bodyRoll = 0.0F;
-  float hipDrop = 0.0F;
-  float lift = 0.0F;
-  std::array<float, 2> thigh{};
-  std::array<float, 2> knee{};
-  std::array<float, 2> legSpread{};
-  std::array<float, 2> armSwing{};
-  std::array<float, 2> armSpread{};
-  std::array<float, 2> elbow{};
 };
 
 Pose mixPose(const Pose& from, const Pose& to, float t)
@@ -2494,12 +2511,48 @@ KeeperBlends keeperBlendTargets(const auto& state,
   return target;
 }
 
+/** Spreads a boot's jump to a new spot over a quick, low step. */
+void catchUpFoot(AnimationSlot& slot, std::size_t leg, bool known,
+                 float covered, float simSeconds, float liftHeight)
+{
+  using R = Tuning::Rig;
+  const Vec3 wanted = slot.feet[leg].position;
+  float& age = slot.footLagSeconds[leg];
+  age += simSeconds;
+  const auto share = [&]
+  { return std::clamp(age / R::CATCH_UP_SECONDS, 0.0F, 1.0F); };
+  const auto drawn = [&]
+  {
+    const float done = share();
+    return wanted + (slot.footLag[leg] * (1.0F - PlayerRig::smoothStep(done))) +
+           (UP *
+            (liftHeight * 0.5F * std::sin(std::numbers::pi_v<float> * done)));
+  };
+  Vec3 now = share() < 1.0F ? drawn() : wanted;
+  // A swinging boot outruns the body, but not by more than this.
+  const float stride = R::CATCH_UP_METRES + (R::SWING_SPEED * covered);
+  if (!known)
+  {
+    age = R::CATCH_UP_SECONDS;
+    now = wanted;
+  }
+  else if (PlayerRig::flatDistance(wanted, slot.wantedFeet[leg]) > stride)
+  {
+    slot.footLag[leg] = slot.drawnFeet[leg] - wanted;
+    age = 0.0F;
+    now = slot.drawnFeet[leg];
+  }
+  slot.drawnFeet[leg] = now;
+  slot.wantedFeet[leg] = wanted;
+}
+
 /**
  * Foot planting: the boots stay where they were put down while the body
  * passes over them, and standing players only shuffle when they drift.
  */
 void plantFeet(AnimationSlot& slot, Vec3 root, float yaw, float scale,
-               float groundSpeed, float cycleMetres, float simSeconds)
+               float groundSpeed, float cycleMetres, float covered,
+               float simSeconds)
 {
   using P = Tuning::Player;
   using R = Tuning::Rig;
@@ -2530,7 +2583,9 @@ void plantFeet(AnimationSlot& slot, Vec3 root, float yaw, float scale,
     stride.stepDuration = R::IDLE_STEP_SECONDS;
     stride.otherStepping = slot.feet[1 - leg].stepSeconds > 0.0F;
     stride.deltaSeconds = simSeconds;
+    const bool known = slot.feet[leg].valid;
     PlayerRig::stepFoot(slot.feet[leg], stride);
+    catchUpFoot(slot, leg, known, covered, simSeconds, stride.liftHeight);
   }
   slot.stanceLength = duty * cycleMetres;
   slot.duty = duty;
@@ -2611,7 +2666,8 @@ void MatchRenderer3D::State::updateMotion(const MatchRenderPlayer& player,
           ? PlayerRig::keeperDiveWeight(slot.dive)
           : slot.diveBlend + ((target.dive - slot.diveBlend) * blend);
 
-  plantFeet(slot, root, yaw, scale, groundSpeed, cycleMetres, simSeconds);
+  plantFeet(slot, root, yaw, scale, groundSpeed, cycleMetres, distance,
+            simSeconds);
 }
 
 int MatchRenderer3D::State::shirtNumberFor(const MatchRenderPlayer& player)
@@ -2744,7 +2800,7 @@ Pose runPose(const AnimationSlot& slot, const MatchRenderPlayer& player,
   {
     const float outward = index == 0 ? 1.0F : -1.0F;
     const float legForward = std::clamp(
-        RenderMath::dot(slot.feet[index].position - root, forward) / halfStance,
+        RenderMath::dot(slot.drawnFeet[index] - root, forward) / halfStance,
         -1.0F, 1.0F);
     pose.armSwing[index] = -motion * gait.arm * legForward;
     pose.armSpread[index] = outward * 0.08F;
@@ -2789,10 +2845,9 @@ Pose livingPose(Pose pose, const AnimationSlot& slot, float motion, Vec3 root,
   pose.twist += still * L::SWAY_TWIST *
                 std::sin((seconds * L::SWAY_RATE * 0.7F) + (own * 1.7F));
   const float reach = std::max(slot.stanceLength * 0.5F, 0.1F);
-  const float left =
-      RenderMath::dot(slot.feet[0].position - root, forward) / reach;
+  const float left = RenderMath::dot(slot.drawnFeet[0] - root, forward) / reach;
   const float right =
-      RenderMath::dot(slot.feet[1].position - root, forward) / reach;
+      RenderMath::dot(slot.drawnFeet[1] - root, forward) / reach;
   pose.twist +=
       motion * L::STRIDE_TWIST * std::clamp((left - right) * 0.5F, -1.0F, 1.0F);
   for (std::size_t index = 0; index < 2; ++index)
@@ -3097,11 +3152,11 @@ float reachablePelvisHeight(float pelvisHeight, const AnimationSlot& slot,
     }
     const Vec3 hip =
         root + flatSide * ((index == 0 ? 1.0F : -1.0F) * P::HIP_SPREAD * scale);
-    if (RenderMath::dot(foot.position - hip, forward) <= 0.0F)
+    if (RenderMath::dot(slot.drawnFeet[index] - hip, forward) <= 0.0F)
     {
       continue;
     }
-    const float flat = PlayerRig::flatDistance(foot.position, hip);
+    const float flat = PlayerRig::flatDistance(slot.drawnFeet[index], hip);
     const float highest =
         ankleHeight +
         std::sqrt(std::max((reach * reach) - (flat * flat), 0.0F));
@@ -3161,8 +3216,9 @@ LegTargets legTargets(const AnimationSlot& slot, const Pose& pose,
     const float sideSign = index == 0 ? 1.0F : -1.0F;
     legs.hip[index] = pelvis + frame.side * (sideSign * P::HIP_SPREAD * scale);
     const PlayerRig::FootState& foot = slot.feet[index];
-    Vec3 target = foot.position + UP * ankleHeight;
-    legs.planted[index] = foot.inStance && pose.lift <= 0.01F;
+    Vec3 target = slot.drawnFeet[index] + UP * ankleHeight;
+    legs.planted[index] = foot.inStance && pose.lift <= 0.01F &&
+                          slot.footLagSeconds[index] >= R::CATCH_UP_SECONDS;
     if (pose.lift > 0.0F)
     {
       // Feet tuck under the body in the air.
@@ -3254,6 +3310,58 @@ void applyActionLeg(LegTargets& legs, const AnimationSlot& slot,
   {
     legs.ankle[leg] = RenderMath::lerp(legs.ankle[leg], target, weight);
     legs.planted[leg] = false;
+  }
+}
+
+/**
+ * Strikes begin at the moment the ball has gone, often far from where the
+ * leg was. Notes that jump when an action begins; true on that frame.
+ */
+bool actionBegan(AnimationSlot& slot, float now, float frameSeconds)
+{
+  // Out of the picture for a while: nothing to carry on from.
+  constexpr float MAX_GAP_SECONDS = 0.15F;
+  const bool seen = slot.shownAt >= 0.0F && now >= slot.shownAt &&
+                    now - slot.shownAt < MAX_GAP_SECONDS;
+  const bool began = seen && slot.event != PlayerRig::Event::NONE &&
+                     (slot.event != slot.shownEvent ||
+                      slot.eventSeconds < slot.shownEventSeconds);
+  slot.easeSeconds = began ? 0.0F : slot.easeSeconds + frameSeconds;
+  if (!seen)
+  {
+    slot.easeSeconds = Tuning::Life::EASE_SECONDS;
+  }
+  slot.shownEvent = slot.event;
+  slot.shownEventSeconds = slot.eventSeconds;
+  slot.shownAt = now;
+  return began;
+}
+
+/** 1 when an action begins, 0 once the body has caught up with it. */
+float easeWeight(const AnimationSlot& slot)
+{
+  return 1.0F -
+         PlayerRig::smoothStep(slot.easeSeconds / Tuning::Life::EASE_SECONDS);
+}
+
+/** Lets the feet travel to where a new action wants them. */
+void easeLegs(LegTargets& legs, AnimationSlot& slot, bool began, Vec3 pelvis,
+              float lowest)
+{
+  const float weight = easeWeight(slot);
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    Vec3& ankle = legs.ankle[index];
+    if (began)
+    {
+      slot.easeAnkle[index] = slot.shownAnkle[index] - (ankle - pelvis);
+    }
+    if (weight > 0.0F)
+    {
+      ankle = ankle + (slot.easeAnkle[index] * weight);
+      ankle.z = std::max(ankle.z, lowest);
+    }
+    slot.shownAnkle[index] = ankle - pelvis;
   }
 }
 
@@ -3884,6 +3992,14 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
     pose = mixPose(pose, reactionPose(pose, mood, hop), celebrationWeight);
   }
 
+  const bool began = actionBegan(slot, elapsedSeconds, frameSeconds);
+  if (began)
+  {
+    slot.easePose = slot.shownPose;
+  }
+  pose = mixPose(pose, slot.easePose, easeWeight(slot));
+  slot.shownPose = pose;
+
   // --- skeleton -----------------------------------------------------------
   // Running drops the pelvis while a foot is down and floats it in flight;
   // walking vaults over the stance leg.
@@ -3923,6 +4039,7 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   {
     applyActionLeg(legs, slot, eventWeight, pelvis, scale);
   }
+  easeLegs(legs, slot, began, pelvis, R::ANKLE_HEIGHT * scale);
 
   // --- legs ---------------------------------------------------------------
   const FigureBuild build{.kit = kit,
