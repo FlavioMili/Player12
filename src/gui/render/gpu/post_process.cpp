@@ -6,55 +6,201 @@
 //  See the LICENSE file in the project root.
 // -----------------------------------------------------------------------------
 
+#include <SDL3/SDL_gpu.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstdint>
+
 #include "gui/render/gpu/gpu_passes.h"
 
 namespace MatchGpu
 {
 namespace
 {
-/** The camera and broadcast look: exposure, tone, colour. */
+/** Tunable broadcast camera grading, bloom & DoF (ready for style packs). */
+struct PostStyle
+{
+  /** x: day exposure, y: night exposure, z: bloom threshold, w: bloom knee. */
+  std::array<float, 4> exposure{0.96F, 1.14F, 1.15F, 0.55F};
+  /** x: day bloom, y: night bloom, z: vignette strength, w: saturation. */
+  std::array<float, 4> look{0.07F, 0.22F, 0.14F, 1.06F};
+  /** x: focus distance (m), y: dof strength (0 on wide broadcast), z: contrast,
+   * w: sharpen strength. */
+  std::array<float, 4> lens{50.0F, 0.0F, 1.04F, 0.14F};
+  /** Day tint (rgb) & night tint (w unused). */
+  std::array<float, 4> dayGrade{1.02F, 1.00F, 0.96F, 1.0F};
+  std::array<float, 4> nightGrade{0.98F, 1.00F, 1.04F, 1.0F};
+};
+
+struct BlurUniforms
+{
+  /** xy texel step direction, z threshold, w knee. */
+  std::array<float, 4> step{};
+};
+
+constexpr PostStyle DEFAULT_STYLE{};
+
+/** Broadcast post-processing: HDR bloom, replay depth-of-field, ACES grading.
+ */
 class BroadcastPost final : public PostProcess
 {
  public:
   bool create(const Context& context) override
   {
-    PipelineDesc desc;
-    desc.vertex = "fullscreen.vert";
-    desc.fragment = "post.frag";
-    desc.vertexResources = {.uniformBuffers = 0};
-    desc.fragmentResources = {.samplers = 1, .uniformBuffers = 0};
-    desc.cull = SDL_GPU_CULLMODE_NONE;
-    desc.fullscreen = OUTPUT_FORMAT;
-    pipeline = context.pipeline(desc);
+    PipelineDesc down;
+    down.vertex = "fullscreen.vert";
+    down.fragment = "post_bloom_down.frag";
+    down.vertexResources = {.uniformBuffers = 0};
+    down.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
+    down.cull = SDL_GPU_CULLMODE_NONE;
+    down.fullscreen = HDR_FORMAT;
+    downPipeline = context.pipeline(down);
+
+    PipelineDesc blur = down;
+    blur.fragment = "post_bloom_blur.frag";
+    blurPipeline = context.pipeline(blur);
+
+    PipelineDesc comp;
+    comp.vertex = "fullscreen.vert";
+    comp.fragment = "post.frag";
+    comp.vertexResources = {.uniformBuffers = 0};
+    comp.fragmentResources = {.samplers = 2, .uniformBuffers = 2};
+    comp.cull = SDL_GPU_CULLMODE_NONE;
+    comp.fullscreen = OUTPUT_FORMAT;
+    compositePipeline = context.pipeline(comp);
+
     sampler = context.sampler(SDL_GPU_FILTER_LINEAR,
                               SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE);
-    return pipeline != nullptr && sampler != nullptr;
+    return downPipeline != nullptr && blurPipeline != nullptr &&
+           compositePipeline != nullptr && sampler != nullptr;
   }
+
   void release(const Context& context) override
   {
-    SDL_ReleaseGPUGraphicsPipeline(context.device(), pipeline);
+    releaseBloom(context);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), downPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), blurPipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), compositePipeline);
     SDL_ReleaseGPUSampler(context.device(), sampler);
   }
+
   void run(const Frame& frame, SDL_GPUTexture* hdr,
            SDL_GPUTexture* output) override
   {
+    const std::uint32_t bw = std::max(frame.width / 4U, 16U);
+    const std::uint32_t bh = std::max(frame.height / 4U, 16U);
+    ensureBloomTargets(frame.context, bw, bh);
+
+    PostStyle style = DEFAULT_STYLE;
+    const float focusDist =
+        RenderMath::length(frame.scene.target - frame.scene.eye);
+    // Engage subtle shallow depth-of-field only on close-up replay views,
+    // keeping wide TV broadcast shots tack-sharp across pitch and crowd.
+    const float closeFactor =
+        std::clamp((26.0F - focusDist) / 14.0F, 0.0F, 1.0F);
+    style.lens[0] = focusDist;
+    style.lens[1] = closeFactor * 0.72F;
+
+    if (bloomA != nullptr && bloomB != nullptr)
+    {
+      // 1. Bright-pass 1/4-res downsample.
+      const BlurUniforms downUni{
+          .step = {1.0F / static_cast<float>(frame.width),
+                   1.0F / static_cast<float>(frame.height), style.exposure[2],
+                   style.exposure[3]}};
+      runPass(frame, downPipeline, hdr, bloomA, downUni);
+
+      // 2. Horizontal separable Gaussian blur.
+      const BlurUniforms blurH{
+          .step = {1.35F / static_cast<float>(bw), 0.0F, 0.0F, 0.0F}};
+      runPass(frame, blurPipeline, bloomA, bloomB, blurH);
+
+      // 3. Vertical separable Gaussian blur.
+      const BlurUniforms blurV{
+          .step = {0.0F, 1.35F / static_cast<float>(bh), 0.0F, 0.0F}};
+      runPass(frame, blurPipeline, bloomB, bloomA, blurV);
+    }
+
+    // 4. Final composite: replay DoF, bloom blend, ACES tone map, grade,
+    // dither.
     SDL_GPUColorTargetInfo target{};
     target.texture = output;
     target.load_op = SDL_GPU_LOADOP_DONT_CARE;
     target.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass* pass =
         SDL_BeginGPURenderPass(frame.commands, &target, 1, nullptr);
-    SDL_BindGPUGraphicsPipeline(pass, pipeline);
-    const SDL_GPUTextureSamplerBinding picture{.texture = hdr,
-                                               .sampler = sampler};
-    SDL_BindGPUFragmentSamplers(pass, 0, &picture, 1);
+    SDL_BindGPUGraphicsPipeline(pass, compositePipeline);
+    SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
+    const std::array<SDL_GPUTextureSamplerBinding, 2> bindings{{
+        {.texture = hdr, .sampler = sampler},
+        {.texture = bloomA != nullptr ? bloomA : hdr, .sampler = sampler},
+    }};
+    SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
+                                static_cast<Uint32>(bindings.size()));
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
   }
 
  private:
-  SDL_GPUGraphicsPipeline* pipeline = nullptr;
+  void runPass(const Frame& frame, SDL_GPUGraphicsPipeline* pipe,
+               SDL_GPUTexture* src, SDL_GPUTexture* dst,
+               const BlurUniforms& uni) const
+  {
+    SDL_GPUColorTargetInfo target{};
+    target.texture = dst;
+    target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+    target.store_op = SDL_GPU_STOREOP_STORE;
+    SDL_GPURenderPass* pass =
+        SDL_BeginGPURenderPass(frame.commands, &target, 1, nullptr);
+    SDL_BindGPUGraphicsPipeline(pass, pipe);
+    SDL_PushGPUFragmentUniformData(frame.commands, 1, &uni, sizeof(uni));
+    const SDL_GPUTextureSamplerBinding srcBind{.texture = src,
+                                               .sampler = sampler};
+    SDL_BindGPUFragmentSamplers(pass, 0, &srcBind, 1);
+    SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
+    SDL_EndGPURenderPass(pass);
+  }
+
+  void ensureBloomTargets(const Context& context, std::uint32_t w,
+                          std::uint32_t h)
+  {
+    if (bloomA != nullptr && bloomW == w && bloomH == h)
+    {
+      return;
+    }
+    releaseBloom(context);
+    bloomW = w;
+    bloomH = h;
+    constexpr SDL_GPUTextureUsageFlags USAGE =
+        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    bloomA = context.target(HDR_FORMAT, w, h, USAGE);
+    bloomB = context.target(HDR_FORMAT, w, h, USAGE);
+  }
+
+  void releaseBloom(const Context& context)
+  {
+    if (bloomA != nullptr)
+    {
+      SDL_ReleaseGPUTexture(context.device(), bloomA);
+      bloomA = nullptr;
+    }
+    if (bloomB != nullptr)
+    {
+      SDL_ReleaseGPUTexture(context.device(), bloomB);
+      bloomB = nullptr;
+    }
+  }
+
+  SDL_GPUGraphicsPipeline* downPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* blurPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* compositePipeline = nullptr;
   SDL_GPUSampler* sampler = nullptr;
+  SDL_GPUTexture* bloomA = nullptr;
+  SDL_GPUTexture* bloomB = nullptr;
+  std::uint32_t bloomW = 0;
+  std::uint32_t bloomH = 0;
 };
 }  // namespace
 
