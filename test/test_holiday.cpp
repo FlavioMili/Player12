@@ -344,6 +344,36 @@ TEST(Holiday, NoSackingJustBelowTheDismissalThresholds)
   }
 }
 
+TEST(Holiday, AutosavesWaitForEachOtherAndTheLastDayIsSaved)
+{
+  const SlotCleanup slot{uniqueSlot(6)};
+  auto controller = makeCareer(slot.slot);
+  controller->setAutosavePolicy({AutosaveFrequency::Daily, 0});
+  const int before = controller->getSaveStatus().successful_saves;
+  HolidayPlan until = plan(HolidayMode::UntilDate);
+  until.until = SeasonCalendar::addDays(controller->getCurrentDate(), 14);
+  until.preferences.stop_big_bid = false;
+  until.preferences.stop_injury_crisis = false;
+  until.preferences.stop_key_injury = false;
+  until.preferences.stop_sacking_warning = false;
+  const int days = controller->goOnHoliday(until);
+  ASSERT_GT(days, 7);
+  controller->waitForAutosave();
+  const auto status = controller->getSaveStatus();
+  EXPECT_TRUE(status.ok);
+  EXPECT_TRUE(status.autosave);
+  EXPECT_EQ(status.game_date, controller->getCurrentDate().toString());
+  EXPECT_GE(status.successful_saves, before + 1);
+  EXPECT_LT(status.successful_saves, before + days)
+      << "days that take milliseconds are not saved one by one";
+
+  // A day played on its own is saved at once.
+  controller->advanceDay();
+  controller->waitForAutosave();
+  EXPECT_EQ(controller->getSaveStatus().game_date,
+            controller->getCurrentDate().toString());
+}
+
 TEST(Holiday, AutosavesKeepTheManagersOwnDuties)
 {
   const SlotCleanup slot{uniqueSlot(4)};
@@ -360,6 +390,7 @@ TEST(Holiday, AutosavesKeepTheManagersOwnDuties)
   EXPECT_EQ(controller->goOnHoliday(until), 3);
   EXPECT_FALSE(controller->getAssistantFixesLineup());
   // The last holiday day was autosaved while the assistant stood in.
+  controller->waitForAutosave();
   EXPECT_EQ(controller->getSaveStatus().game_date,
             controller->getCurrentDate().toString());
   GameController reloaded;

@@ -71,6 +71,29 @@ void saveWithDelegation(Game& game, const DelegationPolicy& holder)
   delegation = on_holiday;
 }
 
+double millisecondsSince(std::chrono::steady_clock::time_point start)
+{
+  return std::chrono::duration<double, std::milli>(
+             std::chrono::steady_clock::now() - start)
+      .count();
+}
+
+/** Adds what writing the file took to the timings of a save. */
+void addFileTimings(SaveTimings& timings, const SaveTimings& file)
+{
+  timings.snapshot_ms = file.snapshot_ms;
+  timings.verify_ms = file.verify_ms;
+  timings.sync_ms = file.sync_ms;
+}
+
+SaveError ioError(const std::exception& exception)
+{
+  SaveError error;
+  error.kind = SaveErrorKind::Io;
+  error.detail = exception.what();
+  return error;
+}
+
 struct RoleCounts
 {
   int gk = 0;
@@ -546,7 +569,7 @@ try
   game->getTransfers().seedReleaseClauses();
   purgeStaleListings();
   startSession(slot, 0);
-  persistLocked(false);
+  persistLocked();
   last_initialization_milliseconds =
       std::chrono::duration<float, std::milli>(
           std::chrono::steady_clock::now() - startedAt)
@@ -567,6 +590,7 @@ bool GameController::loadGame(int slot)
   const auto startedAt = std::chrono::steady_clock::now();
   const std::filesystem::path path = RuntimePaths::savePath(slot);
   last_load_error.reset();
+  save_writer.wait();
   // Checked read-only first: a damaged, unfinished or newer save is
   // refused without being modified.
   const SaveInspection inspection = SaveManager::inspect(path, SaveCheck::Full);
@@ -876,6 +900,7 @@ int GameController::advanceToNextManagedFixture(int max_days)
       return ContinueStop::Decision;
     return std::nullopt;
   };
+  const RunOfDays run(*this);
   while (targetDate && game->getCurrentDate() < *targetDate)
   {
     if (const auto ended = liveDay())
@@ -884,6 +909,7 @@ int GameController::advanceToNextManagedFixture(int max_days)
       break;
     }
   }
+  endRunOfDays();
   last_continue_stop = targetDate ? stop : ContinueStop::None;
   return advancedDays;
 }
@@ -1142,78 +1168,147 @@ std::vector<DisciplinaryRecord> GameController::getSuspendedPlayers(
 bool GameController::saveGame()
 {
   const std::scoped_lock runtime_lock(runtime_mutex);
-  return persistLocked(false);
+  return persistLocked();
 }
 
-bool GameController::persistLocked(bool autosave)
+GameController::SaveStatusInfo GameController::flushForSave(bool autosave)
 {
-  if (!editor_session.expired()) return false;
-  if (!game || current_slot < 0) return false;
-  using Clock = std::chrono::steady_clock;
-  const auto started = Clock::now();
+  const auto started = std::chrono::steady_clock::now();
   SaveStatusInfo status;
   status.autosave = autosave;
   status.game_date = game->getCurrentDate().toString();
+  if (delegation_after_holiday)
+  {
+    saveWithDelegation(*game, *delegation_after_holiday);
+  }
+  else
+  {
+    game->saveGame();
+  }
+  status.timings.flush_ms = millisecondsSince(started);
+  const auto playtime = std::chrono::duration_cast<std::chrono::seconds>(
+      std::chrono::steady_clock::now() - session_started);
+  SaveManager::stampMetadata(*db_conn, gamedata->getWorldSeed(),
+                             game->getCurrentDate(),
+                             playtime_before_session + playtime.count());
+  return status;
+}
+
+bool GameController::persistLocked()
+{
+  if (!editor_session.expired()) return false;
+  if (!game || current_slot < 0) return false;
+  // An autosave still being written must not replace this newer save.
+  save_writer.wait();
+  const auto started = std::chrono::steady_clock::now();
+  SaveStatusInfo status;
+  status.game_date = game->getCurrentDate().toString();
+  std::optional<SaveError> error;
   try
   {
-    if (delegation_after_holiday)
-    {
-      saveWithDelegation(*game, *delegation_after_holiday);
-    }
-    else
-    {
-      game->saveGame();
-    }
-    status.timings.flush_ms =
-        std::chrono::duration<double, std::milli>(Clock::now() - started)
-            .count();
-    const auto playtime = std::chrono::duration_cast<std::chrono::seconds>(
-        Clock::now() - session_started);
-    SaveManager::stampMetadata(*db_conn, gamedata->getWorldSeed(),
-                               game->getCurrentDate(),
-                               playtime_before_session + playtime.count());
-    const SaveTimings file =
+    status = flushForSave(false);
+    addFileTimings(
+        status.timings,
         SaveManager::persist(*db_conn, RuntimePaths::savePath(current_slot),
-                             autosave_policy.backups);
-    status.timings.snapshot_ms = file.snapshot_ms;
-    status.timings.verify_ms = file.verify_ms;
-    status.timings.sync_ms = file.sync_ms;
+                             autosave_policy.backups));
   }
   catch (const SaveFailure& failure)
   {
-    status.ok = false;
-    status.error = failure.error;
+    error = failure.error;
   }
   catch (const std::exception& exception)
   {
-    status.ok = false;
-    status.error.kind = SaveErrorKind::Io;
-    status.error.detail = exception.what();
+    error = ioError(exception);
   }
-  status.timings.total_ms =
-      std::chrono::duration<double, std::milli>(Clock::now() - started).count();
-  if (status.ok)
+  status.timings.total_ms = millisecondsSince(started);
+  if (!error)
   {
     // Any save restarts the autosave interval.
     last_autosave_date = game->getCurrentDate();
     last_autosave_season = game->getCurrentSeason();
-    Logger::info(std::format(
-        "{} slot {} in {:.1f} ms (flush {:.1f}, snapshot {:.1f}, verify "
-        "{:.1f}, sync {:.1f})",
-        autosave ? "Autosaved" : "Saved", current_slot, status.timings.total_ms,
-        status.timings.flush_ms, status.timings.snapshot_ms,
-        status.timings.verify_ms, status.timings.sync_ms));
+    autosave_failed = false;
+    autosave_waiting = false;
+  }
+  return publishSaveStatus(std::move(status), error, current_slot);
+}
+
+void GameController::autosaveLocked()
+{
+  if (!editor_session.expired()) return;
+  if (!game || current_slot < 0) return;
+  const auto started = std::chrono::steady_clock::now();
+  last_autosave_started = started;
+  autosave_waiting = false;
+  SaveStatusInfo status;
+  status.autosave = true;
+  status.game_date = game->getCurrentDate().toString();
+  const int slot = current_slot;
+  try
+  {
+    status = flushForSave(true);
+    const auto copying = std::chrono::steady_clock::now();
+    auto snapshot = SaveManager::snapshot(*db_conn);
+    status.timings.copy_ms = millisecondsSince(copying);
+    // The previous autosave reports first; this one replaces its outcome.
+    save_writer.wait();
+    autosave_failed = false;
+    date_before_autosave = last_autosave_date;
+    season_before_autosave = last_autosave_season;
+    save_writer.start(
+        std::move(snapshot), RuntimePaths::savePath(slot),
+        autosave_policy.backups,
+        [this, status, slot, started](const SaveTimings& file,
+                                      const std::optional<SaveError>& error)
+        {
+          SaveStatusInfo written = status;
+          addFileTimings(written.timings, file);
+          written.timings.total_ms = millisecondsSince(started);
+          if (error) autosave_failed = true;
+          publishSaveStatus(std::move(written), error, slot);
+        });
+    last_autosave_date = game->getCurrentDate();
+    last_autosave_season = game->getCurrentSeason();
+  }
+  catch (const SaveFailure& failure)
+  {
+    status.timings.total_ms = millisecondsSince(started);
+    publishSaveStatus(std::move(status), failure.error, slot);
+  }
+  catch (const std::exception& exception)
+  {
+    status.timings.total_ms = millisecondsSince(started);
+    publishSaveStatus(std::move(status), ioError(exception), slot);
+  }
+}
+
+bool GameController::publishSaveStatus(SaveStatusInfo status,
+                                       const std::optional<SaveError>& error,
+                                       int slot)
+{
+  status.ok = !error;
+  if (error)
+  {
+    status.error = *error;
+    Logger::error(std::format("Saving slot {} failed ({}): {}", slot,
+                              status.error.langKey(), status.error.detail));
   }
   else
   {
-    Logger::error(std::format("Saving slot {} failed ({}): {}", current_slot,
-                              status.error.langKey(), status.error.detail));
+    const SaveTimings& timings = status.timings;
+    Logger::info(std::format(
+        "{} slot {} in {:.1f} ms (flush {:.1f}, copy {:.1f}, snapshot {:.1f}, "
+        "verify {:.1f}, sync {:.1f})",
+        status.autosave ? "Autosaved" : "Saved", slot, timings.total_ms,
+        timings.flush_ms, timings.copy_ms, timings.snapshot_ms,
+        timings.verify_ms, timings.sync_ms));
   }
   const std::scoped_lock lock(save_status_mutex);
   status.successful_saves = save_status.successful_saves + (status.ok ? 1 : 0);
   save_status = std::move(status);
   return save_status.ok;
 }
+
+void GameController::waitForAutosave() const { save_writer.wait(); }
 
 GameController::SaveStatusInfo GameController::getSaveStatus() const
 {
@@ -1223,6 +1318,11 @@ GameController::SaveStatusInfo GameController::getSaveStatus() const
 
 void GameController::startSession(int slot, std::int64_t playtime_seconds)
 {
+  // The previous career's last autosave must not report into this session.
+  save_writer.wait();
+  autosave_failed = false;
+  autosave_waiting = false;
+  last_autosave_started = {};
   current_slot = slot;
   playtime_before_session = playtime_seconds;
   session_started = std::chrono::steady_clock::now();
@@ -1234,6 +1334,12 @@ void GameController::startSession(int slot, std::int64_t playtime_seconds)
 
 void GameController::maybeAutosave()
 {
+  if (autosave_failed.exchange(false))
+  {
+    // It is still due: the interval counts from the last save that worked.
+    last_autosave_date = date_before_autosave;
+    last_autosave_season = season_before_autosave;
+  }
   const GameDateValue today = game->getCurrentDate();
   bool managed_match_yesterday = false;
   if (autosave_policy.frequency == AutosaveFrequency::Matchday)
@@ -1252,16 +1358,31 @@ void GameController::maybeAutosave()
           });
     }
   }
-  if (SaveManager::isAutosaveDue(
+  if (!autosave_waiting &&
+      !SaveManager::isAutosaveDue(
           autosave_policy.frequency, last_autosave_date, last_autosave_season,
           today, game->getCurrentSeason(), managed_match_yesterday))
-    persistLocked(true);
+    return;
+  if (living_days && std::chrono::steady_clock::now() - last_autosave_started <
+                         AUTOSAVE_PAUSE_IN_RUN)
+  {
+    autosave_waiting = true;
+    return;
+  }
+  autosaveLocked();
+}
+
+void GameController::endRunOfDays()
+{
+  living_days = false;
+  if (autosave_waiting) autosaveLocked();
 }
 
 void GameController::setAutosavePolicy(const AutosavePolicy& policy)
 {
   autosave_policy = policy;
   autosave_policy.backups = std::clamp(policy.backups, 0, 9);
+  if (policy.frequency == AutosaveFrequency::Off) autosave_waiting = false;
 }
 
 AutosavePolicy GameController::getAutosavePolicy() const
@@ -1277,12 +1398,14 @@ std::optional<int> GameController::getCurrentSlot() const
 
 std::vector<SaveBackup> GameController::getSaveBackups(int slot) const
 {
+  save_writer.wait();
   return SaveManager::listBackups(RuntimePaths::savePath(slot));
 }
 
 bool GameController::restoreBackup(int slot,
                                    const std::filesystem::path& backup)
 {
+  save_writer.wait();
   try
   {
     SaveManager::restoreBackup(RuntimePaths::savePath(slot), backup);
@@ -1299,6 +1422,7 @@ bool GameController::restoreBackup(int slot,
 bool GameController::deleteSave(int slot) const
 {
   if (game && slot == current_slot) return false;
+  save_writer.wait();
   SaveManager::deleteSave(RuntimePaths::savePath(slot));
   return true;
 }
@@ -1306,6 +1430,7 @@ bool GameController::deleteSave(int slot) const
 GameController::SaveSlotMetadata GameController::getSaveSlotMetadata(
     int slot) const
 {
+  save_writer.wait();
   SaveSlotMetadata metadata;
   const std::filesystem::path path = RuntimePaths::savePath(slot);
   const SaveInspection inspection =
@@ -3708,6 +3833,7 @@ int GameController::advanceWhileUnemployed(int max_days)
       return ContinueStop::Decision;
     return std::nullopt;
   };
+  const RunOfDays run(*this);
   while (days < max_days && isUnemployed())
   {
     if (const auto ended = liveDay())
@@ -3716,6 +3842,7 @@ int GameController::advanceWhileUnemployed(int max_days)
       break;
     }
   }
+  endRunOfDays();
   last_continue_stop = stop;
   return days;
 }
@@ -4687,6 +4814,7 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
     if (stop) describeStop(*stop, day, *gamedata, summary);
     return stop;
   };
+  const RunOfDays run(*this);
   while (!target || game->getCurrentDate() < *target)
   {
     if (const auto stop = liveDay())
@@ -4718,5 +4846,6 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
     summary.expenses = finance.expenses;
   }
   holiday_summary = std::move(summary);
+  endRunOfDays();
   return advanced;
 }

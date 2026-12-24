@@ -126,6 +126,7 @@ struct SaveBackup
 struct SaveTimings
 {
   double flush_ms = 0;     ///< In-memory state written to the working DB.
+  double copy_ms = 0;      ///< Copy in memory for a background save.
   double snapshot_ms = 0;  ///< Online backup to the temporary file.
   double verify_ms = 0;    ///< quick_check of the temporary file.
   double sync_ms = 0;      ///< fsync, backup rotation and rename.
@@ -190,6 +191,14 @@ class SaveManager
 
   /** A new, empty in-memory working database. */
   static std::shared_ptr<DatabaseConnection> createWorkingCopy();
+
+  /**
+   * An independent copy of @p working in memory. It can be persisted on
+   * another thread while the career goes on.
+   * @throws SaveFailure when it cannot be copied.
+   */
+  static std::shared_ptr<DatabaseConnection> snapshot(
+      const DatabaseConnection& working);
 
   /**
    * Writes the provenance of this save into save_meta of @p working,

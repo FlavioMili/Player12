@@ -108,6 +108,49 @@ TEST(PlayerTest, GetOverall)
   EXPECT_DOUBLE_EQ(overall, 85.0);
 }
 
+TEST(PlayerTest, RememberedOverallFollowsTheAttributes)
+{
+  StatsConfig edited;  // Revision 0: worked out on every call.
+  edited.role_focus["Striker"] = {{"Speed", "Shooting"}, {0.3, 0.7}};
+  StatsConfig final_weights = edited;
+  final_weights.revision = 1'000'001;
+
+  Player p(1, 10, "Striker", "Man", PlayerRole::ST, Language::EN, 1000, 1, 33,
+           3, 180, Foot::Right, {{"Speed", 71.3f}, {"Shooting", 64.9f}});
+  const auto expectCurrent = [&](const char* after)
+  {
+    for (int query = 0; query < 2; ++query)
+      EXPECT_EQ(p.getOverall(final_weights), p.getOverall(edited)) << after;
+  };
+  expectCurrent("creation");
+  double last = p.getOverall(final_weights);
+  const auto expectChanged = [&](const char* after)
+  {
+    expectCurrent(after);
+    EXPECT_NE(p.getOverall(final_weights), last) << after;
+    last = p.getOverall(final_weights);
+  };
+  p.train({"Shooting"}, 0.4f);
+  expectChanged("training");
+  p.agePlayer();
+  expectChanged("a birthday");
+  p.setStats({{"Speed", 50.0f}, {"Shooting", 60.0f}});
+  expectChanged("new attributes");
+
+  // A copy keeps the rating but not the changes made to the original.
+  const Player copy = p;
+  p.train({"Speed"}, 5.0f);
+  EXPECT_EQ(copy.getOverall(final_weights), last);
+  expectChanged("training after a copy");
+
+  // Other weights are another rating.
+  StatsConfig other = edited;
+  other.role_focus["Striker"].weights = {0.7, 0.3};
+  other.revision = 1'000'002;
+  EXPECT_NE(p.getOverall(other), last);
+  EXPECT_EQ(p.getOverall(final_weights), last);
+}
+
 TEST(PlayerTest, Train)
 {
   std::map<std::string, float> stats = {{"Speed", 50.0f}};

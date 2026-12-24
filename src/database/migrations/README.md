@@ -65,6 +65,13 @@ Commit points (`GameController::saveGame()` / autosave):
       hard-linked (copied if links are unsupported) to `.bak.1`;
    4. atomic `rename(<slot>.tmp, <slot>)`, then `fsync` of the directory.
 
+An autosave does step 3 on a thread of its own (`SaveWriter`), from a copy of
+the working database made in memory (`SaveManager::snapshot()`), so the
+simulation does not wait for the disk. Files are written one at a time and in
+order; saving by hand, loading, listing, restoring or deleting saves and
+closing the career first wait for the file being written. A failed autosave is
+reported when it happens and tried again after the next simulated day.
+
 A failure at any step (disk full, read-only folder, I/O error, crash) leaves
 the previous slot file intact; a crash can only leave a stale `.tmp`, which
 the next save removes. A slot file is never copied by hand while a `-wal`

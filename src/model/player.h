@@ -340,6 +340,55 @@ class Player
   };
   MarketValueCache _cached_market_value;
 
+  /**
+   * The overall last worked out and the StatsConfig revision it is for (0:
+   * none). Concurrent const queries may fill it: they all belong to one world
+   * and therefore store the same rating.
+   */
+  class OverallCache
+  {
+   public:
+    OverallCache() = default;
+    ~OverallCache() = default;
+    OverallCache(const OverallCache& other) noexcept { *this = other; }
+    OverallCache& operator=(const OverallCache& other) noexcept
+    {
+      const std::uint64_t source = other.revision.load();
+      value.store(other.value.load());
+      revision.store(source);
+      return *this;
+    }
+    OverallCache(OverallCache&& other) noexcept : OverallCache(other) {}
+    OverallCache& operator=(OverallCache&& other) noexcept
+    {
+      *this = other;
+      return *this;
+    }
+    bool holds(std::uint64_t config_revision) const noexcept
+    {
+      return config_revision != 0 &&
+             revision.load(std::memory_order_acquire) == config_revision;
+    }
+    double load() const noexcept
+    {
+      return value.load(std::memory_order_relaxed);
+    }
+    void store(double overall, std::uint64_t config_revision) const noexcept
+    {
+      value.store(overall, std::memory_order_relaxed);
+      revision.store(config_revision, std::memory_order_release);
+    }
+    void clear() noexcept { revision.store(0); }
+
+   private:
+    mutable std::atomic<double> value{0.0};
+    mutable std::atomic<std::uint64_t> revision{0};
+  };
+  OverallCache _cached_overall;
+  /** The attributes changed: neither the overall nor the value holds. */
+  void forgetRatings();
+  double workOutOverall(const StatsConfig& stats_config) const;
+
   // strings (non-POD, heap allocated, alignment not a problem)
   std::string _first_name;
   std::string _last_name;

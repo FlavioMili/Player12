@@ -36,7 +36,11 @@
 #include "imgui.h"
 #include "settings_manager.h"
 
-GUIView::GUIView(GameController& controller_ref) : controller(controller_ref) {}
+GUIView::GUIView(GameController& controller_ref) : controller(controller_ref)
+{
+  const char* only = std::getenv("FM_PAINT_CAPTURES_ONLY");
+  paintsOnlyCaptures = only != nullptr && std::string_view(only) == "1";
+}
 
 GUIView::~GUIView()
 {
@@ -364,13 +368,13 @@ void GUIView::render()
   }
 
   ImGui::Render();
-  // The SDL_Renderer backend scales only clip rectangles by the framebuffer
-  // scale; vertex positions are in window coordinates. Without this, a
-  // HiDPI output (e.g. Wayland scale 2) shows the UI in the top-left quarter.
+  if (paintsOnlyCaptures && !backdropPending && !screenshotPending)
   {
-    const ScopedRenderScale scale(renderer,
-                                  ImGui::GetIO().DisplayFramebufferScale);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+    skipPainting();
+  }
+  else
+  {
+    paintInterface();
   }
 
   if (backdropPending)
@@ -626,11 +630,43 @@ SDL_Window* GUIView::getWindow() const { return window; }
 
 GameController& GUIView::getController() const { return controller; }
 
+void GUIView::paintInterface() const
+{
+  // The SDL_Renderer backend scales only clip rectangles by the framebuffer
+  // scale; vertex positions are in window coordinates. Without this, a
+  // HiDPI output (e.g. Wayland scale 2) shows the UI in the top-left quarter.
+  const ScopedRenderScale scale(renderer,
+                                ImGui::GetIO().DisplayFramebufferScale);
+  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+  interfaceUnpainted = false;
+}
+
+void GUIView::skipPainting() const
+{
+  // Glyphs and icons first used in this frame are needed by later ones.
+  if (ImVector<ImTextureData*>* textures = ImGui::GetDrawData()->Textures;
+      textures != nullptr)
+  {
+    for (ImTextureData* texture : *textures)
+    {
+      if (texture->Status != ImTextureStatus_OK)
+      {
+        ImGui_ImplSDLRenderer3_UpdateTexture(texture);
+      }
+    }
+  }
+  interfaceUnpainted = true;
+}
+
 bool GUIView::captureScreenshot(std::string_view path) const
 {
   if ((renderer == nullptr) || path.empty())
   {
     return false;
+  }
+  if (interfaceUnpainted && ImGui::GetDrawData() != nullptr)
+  {
+    paintInterface();
   }
   // A bare file name has no folder to create; a failure to create one is
   // reported by the save below instead of throwing out of the frame.

@@ -314,6 +314,7 @@ TEST(ShowcaseCaptures, ReadmeScreens)
             ScoutAssignError::None);
 
   GUIView view(controller);
+  view.setPaintsOnlyCaptures(false);  // Reads the renderer itself.
   ASSERT_TRUE(Bridge::initialize(view));
   view.refreshTheme();
   resize(view, WIDTH, HEIGHT);
@@ -530,6 +531,7 @@ TEST(ShowcaseCaptures, WorldScreens)
 
   GameController controller;
   GUIView view(controller);
+  view.setPaintsOnlyCaptures(false);  // Reads the renderer itself.
   ASSERT_TRUE(Bridge::initialize(view));
   view.refreshTheme();
   resize(view, WORLD_WIDTH, WORLD_HEIGHT);

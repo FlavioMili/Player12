@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <string>
 #include <vector>
@@ -51,4 +52,11 @@ struct StatsConfig
       role_focus; /*!< Mapping of role names to their RoleFocus. */
   std::vector<std::string>
       possible_stats; /*!< List of all possible statistics. */
+
+  /**
+   * Not 0: the weights are final and no other configuration has this number,
+   * so players remember the overall worked out with them. A configuration
+   * that is still being edited keeps 0.
+   */
+  std::uint64_t revision = 0;
 };

@@ -11,6 +11,7 @@
 #include <format>
 #include <fstream>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 #include <stdexcept>
 #include <utility>
@@ -35,8 +36,10 @@ class SqlLoaderError : public std::runtime_error
 
 void SQLLoader::loadQueriesFromFile()
 {
-  std::string content = readFile(AssetPaths::queries());
-  parseQueries(content);
+  // Every connection asks for them, also while others read them: once is
+  // enough.
+  static std::once_flag loaded;
+  std::call_once(loaded, [] { parseQueries(readFile(AssetPaths::queries())); });
 }
 
 std::string SQLLoader::loadSchemaFromFile()

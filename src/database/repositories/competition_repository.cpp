@@ -136,10 +136,23 @@ void CompetitionRepository::savePlayerSeasonStats(
     const PlayerSeasonTable& table) const
 {
   if (table.empty()) return;
+  // Lines that did not change since the last save are only looked up.
   sqlite3_stmt* stmt = db_conn->prepareStatement(
-      std::string("INSERT OR REPLACE INTO PlayerSeasonStats (") +
-      PLAYER_STATS_COLUMNS +
-      ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
+      std::string("INSERT INTO PlayerSeasonStats (") + PLAYER_STATS_COLUMNS +
+      ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
+      "ON CONFLICT(season, player_id, team_id, competition_type) DO UPDATE SET "
+      "appearances = excluded.appearances, starts = excluded.starts, "
+      "minutes = excluded.minutes, goals = excluded.goals, "
+      "assists = excluded.assists, yellow_cards = excluded.yellow_cards, "
+      "red_cards = excluded.red_cards, rating_total = excluded.rating_total, "
+      "rated_matches = excluded.rated_matches "
+      "WHERE appearances <> excluded.appearances OR starts <> excluded.starts "
+      "OR minutes <> excluded.minutes OR goals <> excluded.goals "
+      "OR assists <> excluded.assists "
+      "OR yellow_cards <> excluded.yellow_cards "
+      "OR red_cards <> excluded.red_cards "
+      "OR rating_total <> excluded.rating_total "
+      "OR rated_matches <> excluded.rated_matches;");
   for (const auto& [key, stats] : table)
   {
     sqlite3_bind_int(stmt, 1, stats.season);

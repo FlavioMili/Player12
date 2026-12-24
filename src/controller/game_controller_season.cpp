@@ -77,7 +77,9 @@ int GameController::advanceToNextEvent(int max_days)
     if (hasFixtureAhead(getTeamFixtures(managed), today)) return Fixture;
     return None;
   };
+  const RunOfDays run(*this);
   while (stop == ContinueStop::None) stop = liveDay();
+  endRunOfDays();
   last_continue_stop = stop;
   return days;
 }

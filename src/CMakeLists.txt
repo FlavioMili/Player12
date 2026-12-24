@@ -93,6 +93,8 @@ set(FM_CORE_SOURCES
     database/migrations/registry.cpp
     database/save_manager.h
     database/save_manager.cpp
+    database/save_writer.h
+    database/save_writer.cpp
     database/sqlite_rows.h
 
     global/background_task.h

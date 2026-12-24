@@ -70,7 +70,11 @@ bool isPhysicalStat(std::string_view stat)
   return stat == "Pace" || stat == "Physicality" || stat == "Stamina";
 }
 
-float statValue(const Player& player, const char* stat, float fallback)
+// Looked up for every player every day: a text literal would be copied into a
+// new key each time.
+const std::string STAMINA = "Stamina";
+
+float statValue(const Player& player, const std::string& stat, float fallback)
 {
   const auto found = player.getStats().find(stat);
   return found == player.getStats().end() ? fallback : found->second;
@@ -589,7 +593,7 @@ void WorldSimulation::processDaily(const GameDateValue& date,
 
     // Residual fatigue decays exponentially (48 h time constant, slower for
     // veterans, faster for high stamina). [S/P]
-    const float stamina = statValue(player, "Stamina", 60.0f);
+    const float stamina = statValue(player, STAMINA, 60.0f);
     const float tau =
         Fitness::FATIGUE_TIME_CONSTANT_HOURS *
         (1.0f + 0.02f * static_cast<float>(std::max(0, player.getAge() - 26))) *
@@ -1549,7 +1553,7 @@ bool WorldSimulation::applyMatchConsequences(
   if (dynamics.last_match_day == ordinal) return false;
 
   const auto minutes = static_cast<float>(consequence.minutes_played);
-  const float stamina = statValue(player, "Stamina", 60.0f);
+  const float stamina = statValue(player, STAMINA, 60.0f);
   const double workload_multiplier = TrainingSystem::recordMatchLoad(
       *gamedata, player, consequence.minutes_played);
   if (consequence.end_condition >= 0.0f)

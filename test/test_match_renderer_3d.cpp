@@ -1097,13 +1097,34 @@ class MatchRenderer3DSceneTest : public ::testing::Test
 namespace
 {
 /**
+ * Ends a frame without painting it: most frames only let a camera settle or
+ * are timed, and painting them in software would take nearly all of the test.
+ * The game's part is done in full, down to the draw lists and the textures.
+ */
+void finishFrame()
+{
+  ImGui::Render();
+  if (ImVector<ImTextureData*>* textures = ImGui::GetDrawData()->Textures)
+    for (ImTextureData* texture : *textures)
+      if (texture->Status != ImTextureStatus_OK)
+        ImGui_ImplSDLRenderer3_UpdateTexture(texture);
+}
+
+/** Paints the frame finished last. */
+void paintFrame(SDL_Renderer* renderer)
+{
+  SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
+  SDL_RenderClear(renderer);
+  ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+}
+
+/**
  * Renders @p frames frames straight through @p target while the match runs,
  * and returns the median render time in milliseconds.
  */
-float renderDirect(MatchEngine& engine, SDL_Renderer* renderer,
-                   float frameSeconds, IMatchRenderer& target,
-                   const MatchRenderOptions& options, int frames,
-                   const std::vector<MatchEvent>* events)
+float renderDirect(MatchEngine& engine, float frameSeconds,
+                   IMatchRenderer& target, const MatchRenderOptions& options,
+                   int frames, const std::vector<MatchEvent>* events)
 {
   std::vector<float> timings;
   timings.reserve(static_cast<std::size_t>(frames));
@@ -1140,10 +1161,7 @@ float renderDirect(MatchEngine& engine, SDL_Renderer* renderer,
                           .count());
     ImGui::End();
     ImGui::PopStyleVar();
-    ImGui::Render();
-    SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
-    SDL_RenderClear(renderer);
-    ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+    finishFrame();
   }
   std::ranges::sort(timings);
   return timings[timings.size() / 2];
@@ -1202,10 +1220,7 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
       ImGui::NewFrame();
       scene.update(seconds);
       scene.render();
-      ImGui::Render();
-      SDL_SetRenderDrawColor(renderer, 30, 30, 30, 255);
-      SDL_RenderClear(renderer);
-      ImGui_ImplSDLRenderer3_RenderDrawData(ImGui::GetDrawData(), renderer);
+      finishFrame();
     };
     const auto press = [&](SDL_Keycode key)
     {
@@ -1221,6 +1236,7 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
     {
       const auto path = RuntimePaths::capturePath(name.c_str());
       std::filesystem::remove(path);
+      paintFrame(renderer);
       SDL_Surface* surface = SDL_RenderReadPixels(renderer, nullptr);
       ASSERT_NE(surface, nullptr);
       EXPECT_TRUE(SDL_SaveBMP(surface, path.string().c_str()))
@@ -1595,8 +1611,8 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
                             const MatchRenderOptions& options, int frames,
                             const std::vector<MatchEvent>* events)
     {
-      return renderDirect(*scene.engine, renderer, FRAME_SECONDS, target,
-                          options, frames, events);
+      return renderDirect(*scene.engine, FRAME_SECONDS, target, options, frames,
+                          events);
     };
     MatchRenderer3D dayRenderer;
     MatchRenderOptions dayOptions;

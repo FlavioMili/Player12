@@ -396,9 +396,11 @@ TEST(RuntimeEditorCareer, EditingPausesUnemployedAdvancementAndResumesAutosave)
   ASSERT_TRUE(controller.saveGame());
   EXPECT_EQ(controller.advanceWhileUnemployed(1), 1);
   EXPECT_NE(controller.getCurrentDate(), before);
+  controller.waitForAutosave();
   EXPECT_TRUE(controller.getSaveStatus().ok);
   EXPECT_TRUE(controller.getSaveStatus().autosave);
   controller.advanceDay();
+  controller.waitForAutosave();
   EXPECT_TRUE(controller.getSaveStatus().ok);
   EXPECT_TRUE(controller.getSaveStatus().autosave);
 }

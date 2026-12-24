@@ -324,6 +324,21 @@ void copyDatabase(const fs::path& source_path, const fs::path& target)
   syncFile(target.parent_path(), true);
 }
 
+/** Copies all of @p source into a new in-memory database. */
+std::shared_ptr<DatabaseConnection> copyToMemory(sqlite3* source,
+                                                 std::string_view what)
+{
+  auto copy = SaveManager::createWorkingCopy();
+  sqlite3_backup* backup =
+      sqlite3_backup_init(copy->getRaw(), "main", source, "main");
+  if (!backup)
+    throw sqliteFailure(copy->getRaw(), sqlite3_errcode(copy->getRaw()), what);
+  const int step = sqlite3_backup_step(backup, -1);
+  sqlite3_backup_finish(backup);
+  if (step != SQLITE_DONE) throw sqliteFailure(source, step, what);
+  return copy;
+}
+
 std::string columnText(sqlite3_stmt* stmt, int column)
 {
   const auto* text =
@@ -501,16 +516,13 @@ std::shared_ptr<DatabaseConnection> SaveManager::openWorkingCopy(
   Handle source;
   if (const int rc = source.open(file, SQLITE_OPEN_READONLY); rc != SQLITE_OK)
     throw sqliteFailure(source.get(), rc, "open save");
-  auto working = createWorkingCopy();
-  sqlite3_backup* backup =
-      sqlite3_backup_init(working->getRaw(), "main", source.get(), "main");
-  if (!backup)
-    throw sqliteFailure(working->getRaw(), sqlite3_errcode(working->getRaw()),
-                        "read save");
-  const int step = sqlite3_backup_step(backup, -1);
-  sqlite3_backup_finish(backup);
-  if (step != SQLITE_DONE) throw sqliteFailure(source.get(), step, "read save");
-  return working;
+  return copyToMemory(source.get(), "read save");
+}
+
+std::shared_ptr<DatabaseConnection> SaveManager::snapshot(
+    const DatabaseConnection& working)
+{
+  return copyToMemory(working.getRaw(), "copy career");
 }
 
 void SaveManager::stampMetadata(const DatabaseConnection& working,
