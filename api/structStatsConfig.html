@@ -127,6 +127,8 @@ Public Attributes</h2></td></tr>
 <tr class="separator:aacc01257d51aa54ba4cecab55ffb4d0d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a603dd779e502f6562e2aa4e185e76a35" id="r_a603dd779e502f6562e2aa4e185e76a35"><td class="memItemLeft" align="right" valign="top">std::vector&lt; std::string &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStatsConfig.html#a603dd779e502f6562e2aa4e185e76a35">possible_stats</a></td></tr>
 <tr class="separator:a603dd779e502f6562e2aa4e185e76a35"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ac914fd1559103926ef46f5c8eb28b188" id="r_ac914fd1559103926ef46f5c8eb28b188"><td class="memItemLeft" align="right" valign="top">std::uint64_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structStatsConfig.html#ac914fd1559103926ef46f5c8eb28b188">revision</a> = 0</td></tr>
+<tr class="separator:ac914fd1559103926ef46f5c8eb28b188"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Configuration mapping roles to their focus areas and listing all possible stats. </p>
@@ -299,6 +301,21 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>List of all possible statistics. </p>
+
+</div>
+</div>
+<a id="ac914fd1559103926ef46f5c8eb28b188" name="ac914fd1559103926ef46f5c8eb28b188"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac914fd1559103926ef46f5c8eb28b188">&#9670;&#160;</a></span>revision</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::uint64_t StatsConfig::revision = 0</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Not 0: the weights are final and no other configuration has this number, so players remember the overall worked out with them. A configuration that is still being edited keeps 0. </p>
 
 </div>
 </div>

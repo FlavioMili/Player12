@@ -7,5 +7,6 @@ var structStatsConfig =
     [ "operator=", "structStatsConfig.html#a53dd2b2d37f80c6b45b5e1e4af80331a", null ],
     [ "operator=", "structStatsConfig.html#ade0c248f4f7762c8d0345a1fdfdccb55", null ],
     [ "possible_stats", "structStatsConfig.html#a603dd779e502f6562e2aa4e185e76a35", null ],
+    [ "revision", "structStatsConfig.html#ac914fd1559103926ef46f5c8eb28b188", null ],
     [ "role_focus", "structStatsConfig.html#aacc01257d51aa54ba4cecab55ffb4d0d", null ]
 ];

@@ -779,6 +779,7 @@ var annotated_dup =
     [ "SaveManager", "classSaveManager.html", "classSaveManager" ],
     [ "SaveMetadata", "structSaveMetadata.html", "structSaveMetadata" ],
     [ "SaveTimings", "structSaveTimings.html", "structSaveTimings" ],
+    [ "SaveWriter", "classSaveWriter.html", "classSaveWriter" ],
     [ "ScenarioDecision", "structScenarioDecision.html", "structScenarioDecision" ],
     [ "ScopedRenderScale", "classScopedRenderScale.html", "classScopedRenderScale" ],
     [ "ScoreBreakdown", "structScoreBreakdown.html", "structScoreBreakdown" ],

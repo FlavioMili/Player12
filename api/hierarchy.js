@@ -778,6 +778,7 @@ var hierarchy =
     [ "MatchPlayController::Options", "structMatchPlayController_1_1Options.html", null ],
     [ "WorldEditorScene::Options", "structWorldEditorScene_1_1Options.html", null ],
     [ "Audio::Svf::Output", "structAudio_1_1Svf_1_1Output.html", null ],
+    [ "Player::OverallCache", "classPlayer_1_1OverallCache.html", null ],
     [ "MatchTrueView::OverlayBodies", "structMatchTrueView_1_1OverlayBodies.html", null ],
     [ "RuntimeEditor::Page", "structRuntimeEditor_1_1Page.html", null ],
     [ "TrueView::Painter", "structTrueView_1_1Painter.html", null ],
@@ -983,6 +984,7 @@ var hierarchy =
     [ "YouthScene::Row", "structYouthScene_1_1Row.html", null ],
     [ "MatchTuning::Rules", "structMatchTuning_1_1Rules.html", null ],
     [ "MatchEngine::RunAtTrack", "structMatchEngine_1_1RunAtTrack.html", null ],
+    [ "GameController::RunOfDays", "classGameController_1_1RunOfDays.html", null ],
     [ "std::runtime_error", null, [
       [ "DatabaseException", "classDatabaseException.html", [
         [ "Migrations::FutureVersionError", "classMigrations_1_1FutureVersionError.html", null ],
@@ -1005,6 +1007,7 @@ var hierarchy =
     [ "GameController::SaveSlotMetadata", "structGameController_1_1SaveSlotMetadata.html", null ],
     [ "GameController::SaveStatusInfo", "structGameController_1_1SaveStatusInfo.html", null ],
     [ "SaveTimings", "structSaveTimings.html", null ],
+    [ "SaveWriter", "classSaveWriter.html", null ],
     [ "ScenarioDecision", "structScenarioDecision.html", null ],
     [ "Theme::ScopedPalette", "classTheme_1_1ScopedPalette.html", null ],
     [ "ScopedRenderScale", "classScopedRenderScale.html", null ],

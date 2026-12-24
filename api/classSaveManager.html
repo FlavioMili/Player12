@@ -126,6 +126,8 @@ Static Public Member Functions</h2></td></tr>
 <tr class="separator:a4b44dfb353d4db1b4f4be538793f1958"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3977deee681ab3775034cca6a1b42385" id="r_a3977deee681ab3775034cca6a1b42385"><td class="memItemLeft" align="right" valign="top">static std::shared_ptr&lt; <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSaveManager.html#a3977deee681ab3775034cca6a1b42385">createWorkingCopy</a> ()</td></tr>
 <tr class="separator:a3977deee681ab3775034cca6a1b42385"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a3583c41bb098e364cac15b546a20d8b3" id="r_a3583c41bb098e364cac15b546a20d8b3"><td class="memItemLeft" align="right" valign="top">static std::shared_ptr&lt; <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSaveManager.html#a3583c41bb098e364cac15b546a20d8b3">snapshot</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;working)</td></tr>
+<tr class="separator:a3583c41bb098e364cac15b546a20d8b3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aed75221f3d3ce81d3d4ee47b95ce33d3" id="r_aed75221f3d3ce81d3d4ee47b95ce33d3"><td class="memItemLeft" align="right" valign="top">static void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSaveManager.html#aed75221f3d3ce81d3d4ee47b95ce33d3">stampMetadata</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;working, std::uint64_t world_seed, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;game_date, std::int64_t playtime_seconds)</td></tr>
 <tr class="separator:aed75221f3d3ce81d3d4ee47b95ce33d3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2218aae2de305fe7186e90a9999d77fd" id="r_a2218aae2de305fe7186e90a9999d77fd"><td class="memItemLeft" align="right" valign="top">static <a class="el" href="structSaveTimings.html">SaveTimings</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSaveManager.html#a2218aae2de305fe7186e90a9999d77fd">persist</a> (const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;working, const std::filesystem::path &amp;file, int backups)</td></tr>
@@ -689,6 +691,38 @@ Static Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Test hook, called at every FaultPoint (nullptr to disable). </p>
+
+</div>
+</div>
+<a id="a3583c41bb098e364cac15b546a20d8b3" name="a3583c41bb098e364cac15b546a20d8b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3583c41bb098e364cac15b546a20d8b3">&#9670;&#160;</a></span>snapshot()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::shared_ptr&lt; <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &gt; SaveManager::snapshot </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &amp;&#160;</td>
+          <td class="paramname"><em>working</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>An independent copy of <code>working</code> in memory. It can be persisted on another thread while the career goes on. </p><dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname"><a class="el" href="classSaveFailure.html">SaveFailure</a></td><td>when it cannot be copied. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>

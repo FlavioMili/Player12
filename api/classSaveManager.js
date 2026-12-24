@@ -21,6 +21,7 @@ var classSaveManager =
     [ "preserveBeforeMigration", "classSaveManager.html#a03c4b1b97bbbac6f338fa88f93918b78", null ],
     [ "restoreBackup", "classSaveManager.html#a4a320db55d062961dfd759320c8ec8a1", null ],
     [ "setFaultHook", "classSaveManager.html#af1d6f01e6a2fae700434cea8878b5d10", null ],
+    [ "snapshot", "classSaveManager.html#a3583c41bb098e364cac15b546a20d8b3", null ],
     [ "stampMetadata", "classSaveManager.html#aed75221f3d3ce81d3d4ee47b95ce33d3", null ],
     [ "tempPath", "classSaveManager.html#abe3df53cec6ea65f0d9856a058b3ade3", null ]
 ];

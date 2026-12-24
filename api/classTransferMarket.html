@@ -379,6 +379,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:aeae963f9960866cac339cfe941e1302b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8aa13d2bdce9fc9e63262f7a890f5f7f" id="r_a8aa13d2bdce9fc9e63262f7a890f5f7f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a8aa13d2bdce9fc9e63262f7a890f5f7f">settleLoanClause</a> (const <a class="el" href="structLoanDeal.html">LoanDeal</a> &amp;loan, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id, bool charge)</td></tr>
 <tr class="separator:a8aa13d2bdce9fc9e63262f7a890f5f7f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a3d0cecd9afcbc0cc46235cab60a923ae" id="r_a3d0cecd9afcbc0cc46235cab60a923ae"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a3d0cecd9afcbc0cc46235cab60a923ae">updateLoanBoard</a> (<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> player_id, bool listed)</td></tr>
+<tr class="separator:a3d0cecd9afcbc0cc46235cab60a923ae"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-static-methods" name="pri-static-methods"></a>
 Static Private Member Functions</h2></td></tr>
@@ -407,6 +409,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:a0a74cea6f5ad68db701147de83c41a74"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0463b81409b5fca9fa264ec106331078" id="r_a0463b81409b5fca9fa264ec106331078"><td class="memItemLeft" align="right" valign="top">std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, <a class="el" href="structPlayerMarketFlags.html">PlayerMarketFlags</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a0463b81409b5fca9fa264ec106331078">player_flags</a></td></tr>
 <tr class="separator:a0463b81409b5fca9fa264ec106331078"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a02d16a7fc23036608e6a17e8edc785ed" id="r_a02d16a7fc23036608e6a17e8edc785ed"><td class="memItemLeft" align="right" valign="top">std::map&lt; <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>, std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt; &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a02d16a7fc23036608e6a17e8edc785ed">loan_board</a></td></tr>
+<tr class="separator:a02d16a7fc23036608e6a17e8edc785ed"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a793fe382a4977860955b9b31c40d6c0e" id="r_a793fe382a4977860955b9b31c40d6c0e"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="structIncomingOffer.html">IncomingOffer</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a793fe382a4977860955b9b31c40d6c0e">incoming</a></td></tr>
 <tr class="separator:a793fe382a4977860955b9b31c40d6c0e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8ce4d4aaf750476ba9eecab22f9d6a1c" id="r_a8ce4d4aaf750476ba9eecab22f9d6a1c"><td class="memItemLeft" align="right" valign="top">std::unordered_map&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>, <a class="el" href="structNegotiation.html">Negotiation</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classTransferMarket.html#a8ce4d4aaf750476ba9eecab22f9d6a1c">negotiations</a></td></tr>
@@ -4362,6 +4366,43 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a3d0cecd9afcbc0cc46235cab60a923ae" name="a3d0cecd9afcbc0cc46235cab60a923ae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a3d0cecd9afcbc0cc46235cab60a923ae">&#9670;&#160;</a></span>updateLoanBoard()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void TransferMarket::updateLoanBoard </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>player_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>listed</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Keeps loan_board in step with a player's loan_listed flag. </p>
+
+</div>
+</div>
 <a id="acff18474bc83ae7f2cae5e457867ac09" name="acff18474bc83ae7f2cae5e457867ac09"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#acff18474bc83ae7f2cae5e457867ac09">&#9670;&#160;</a></span>wageRoom()</h2>
 
@@ -4569,6 +4610,29 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a02d16a7fc23036608e6a17e8edc785ed" name="a02d16a7fc23036608e6a17e8edc785ed"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a02d16a7fc23036608e6a17e8edc785ed">&#9670;&#160;</a></span>loan_board</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::map&lt;<a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>, std::vector&lt;<a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&gt; &gt; TransferMarket::loan_board</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The loan-listed players of player_flags by position group: every club looks through them for each of its needs. </p>
 
 </div>
 </div>

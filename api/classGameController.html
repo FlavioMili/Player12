@@ -101,6 +101,7 @@ $(document).ready(function(){initNavTree('classGameController.html',''); initRes
 <a href="#pub-static-attribs">Static Public Attributes</a> &#124;
 <a href="#pri-methods">Private Member Functions</a> &#124;
 <a href="#pri-attribs">Private Attributes</a> &#124;
+<a href="#pri-static-attribs">Static Private Attributes</a> &#124;
 <a href="classGameController-members.html">List of all members</a>  </div>
   <div class="headertitle"><div class="title">GameController Class Reference</div></div>
 </div><!--header-->
@@ -149,6 +150,8 @@ Classes</h2></td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1PotentialEstimate.html">PotentialEstimate</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1ReserveOverview.html">ReserveOverview</a></td></tr>
+<tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:"><td class="memItemLeft" align="right" valign="top">class &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController_1_1RunOfDays.html">RunOfDays</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:"><td class="memItemLeft" align="right" valign="top">struct &#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="structGameController_1_1SaveSlotMetadata.html">SaveSlotMetadata</a></td></tr>
 <tr class="separator:"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -391,6 +394,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:aa9be158f421cbd91b8958b68ca544414"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aed5d025bedb5c9533cf797aa6da149ef" id="r_aed5d025bedb5c9533cf797aa6da149ef"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1SaveStatusInfo.html">SaveStatusInfo</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aed5d025bedb5c9533cf797aa6da149ef">getSaveStatus</a> () const</td></tr>
 <tr class="separator:aed5d025bedb5c9533cf797aa6da149ef"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:acb91b6f4c159a03269b215877f74093d" id="r_acb91b6f4c159a03269b215877f74093d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#acb91b6f4c159a03269b215877f74093d">waitForAutosave</a> () const</td></tr>
+<tr class="separator:acb91b6f4c159a03269b215877f74093d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a05cd4606dbbcbac6ea4d3ea4292368a8" id="r_a05cd4606dbbcbac6ea4d3ea4292368a8"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1SaveSlotMetadata.html">SaveSlotMetadata</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a05cd4606dbbcbac6ea4d3ea4292368a8">getSaveSlotMetadata</a> (int <a class="el" href="match__changes_8cpp.html#ae7de6760ec2050a769e141af66352389">slot</a>) const</td></tr>
 <tr class="memdesc:a05cd4606dbbcbac6ea4d3ea4292368a8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets metadata for a save slot.  <br /></td></tr>
 <tr class="separator:a05cd4606dbbcbac6ea4d3ea4292368a8"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -1043,10 +1048,18 @@ Static Public Attributes</h2></td></tr>
 Private Member Functions</h2></td></tr>
 <tr class="memitem:a67d1d7ee2a43bb9bb7c39f1018b2a60b" id="r_a67d1d7ee2a43bb9bb7c39f1018b2a60b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a67d1d7ee2a43bb9bb7c39f1018b2a60b">replaceEditorDatabase</a> (std::shared_ptr&lt; <a class="el" href="classDatabaseConnection.html">DatabaseConnection</a> &gt; connection)</td></tr>
 <tr class="separator:a67d1d7ee2a43bb9bb7c39f1018b2a60b"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:ad5266c8778adf9c775a797c0da9ddb03" id="r_ad5266c8778adf9c775a797c0da9ddb03"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ad5266c8778adf9c775a797c0da9ddb03">persistLocked</a> (bool autosave)</td></tr>
-<tr class="separator:ad5266c8778adf9c775a797c0da9ddb03"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a0b749cf32a95559a52b50153d6ac659a" id="r_a0b749cf32a95559a52b50153d6ac659a"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1SaveStatusInfo.html">SaveStatusInfo</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a0b749cf32a95559a52b50153d6ac659a">flushForSave</a> (bool autosave)</td></tr>
+<tr class="separator:a0b749cf32a95559a52b50153d6ac659a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a302c077540bdfa27f796663bd33daa12" id="r_a302c077540bdfa27f796663bd33daa12"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a302c077540bdfa27f796663bd33daa12">persistLocked</a> ()</td></tr>
+<tr class="separator:a302c077540bdfa27f796663bd33daa12"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2c8d791719fee7befa6ca879d6c4fa86" id="r_a2c8d791719fee7befa6ca879d6c4fa86"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a2c8d791719fee7befa6ca879d6c4fa86">autosaveLocked</a> ()</td></tr>
+<tr class="separator:a2c8d791719fee7befa6ca879d6c4fa86"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a62dca8fcdb28fe7f6fac78b9aa82003d" id="r_a62dca8fcdb28fe7f6fac78b9aa82003d"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a62dca8fcdb28fe7f6fac78b9aa82003d">publishSaveStatus</a> (<a class="el" href="structGameController_1_1SaveStatusInfo.html">SaveStatusInfo</a> status, const std::optional&lt; <a class="el" href="structSaveError.html">SaveError</a> &gt; &amp;error, int <a class="el" href="match__changes_8cpp.html#ae7de6760ec2050a769e141af66352389">slot</a>)</td></tr>
+<tr class="separator:a62dca8fcdb28fe7f6fac78b9aa82003d"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aba50ae0d9c18ce774e2a2657f95ad58c" id="r_aba50ae0d9c18ce774e2a2657f95ad58c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aba50ae0d9c18ce774e2a2657f95ad58c">maybeAutosave</a> ()</td></tr>
 <tr class="separator:aba50ae0d9c18ce774e2a2657f95ad58c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a84be5475ea35f99baff0206e37557d0b" id="r_a84be5475ea35f99baff0206e37557d0b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a84be5475ea35f99baff0206e37557d0b">endRunOfDays</a> ()</td></tr>
+<tr class="separator:a84be5475ea35f99baff0206e37557d0b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae01842924d842ec49e8b743354bfac79" id="r_ae01842924d842ec49e8b743354bfac79"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ae01842924d842ec49e8b743354bfac79">startSession</a> (int <a class="el" href="match__changes_8cpp.html#ae7de6760ec2050a769e141af66352389">slot</a>, std::int64_t playtime_seconds)</td></tr>
 <tr class="separator:ae01842924d842ec49e8b743354bfac79"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2ec19e2f870b7fa235ad7b2cb56cec36" id="r_a2ec19e2f870b7fa235ad7b2cb56cec36"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a2ec19e2f870b7fa235ad7b2cb56cec36">simulateDay</a> ()</td></tr>
@@ -1152,12 +1165,33 @@ Private Attributes</h2></td></tr>
 <tr class="separator:ac7521d00c036ea4d37594c23595e22e9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a62668eef2da77964a67770c9e1b5f2e1" id="r_a62668eef2da77964a67770c9e1b5f2e1"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameController_1_1SaveStatusInfo.html">SaveStatusInfo</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a62668eef2da77964a67770c9e1b5f2e1">save_status</a></td></tr>
 <tr class="separator:a62668eef2da77964a67770c9e1b5f2e1"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a568d36fbe8d3728eebfb6fb42971830e" id="r_a568d36fbe8d3728eebfb6fb42971830e"><td class="memItemLeft" align="right" valign="top">std::atomic&lt; bool &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a568d36fbe8d3728eebfb6fb42971830e">autosave_failed</a> {false}</td></tr>
+<tr class="separator:a568d36fbe8d3728eebfb6fb42971830e"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2409576de78b9e3971882eb6205a70b0" id="r_a2409576de78b9e3971882eb6205a70b0"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structGameDateValue.html">GameDateValue</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a2409576de78b9e3971882eb6205a70b0">date_before_autosave</a></td></tr>
+<tr class="separator:a2409576de78b9e3971882eb6205a70b0"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa5a8f0d8494d6543c41a71392cf4c196" id="r_aa5a8f0d8494d6543c41a71392cf4c196"><td class="memItemLeft" align="right" valign="top">int&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aa5a8f0d8494d6543c41a71392cf4c196">season_before_autosave</a> = 0</td></tr>
+<tr class="separator:aa5a8f0d8494d6543c41a71392cf4c196"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a39b446583524baee5a4f094661d34503" id="r_a39b446583524baee5a4f094661d34503"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a39b446583524baee5a4f094661d34503">living_days</a> = false</td></tr>
+<tr class="memdesc:a39b446583524baee5a4f094661d34503"><td class="mdescLeft">&#160;</td><td class="mdescRight">Several days are being lived in one go.  <br /></td></tr>
+<tr class="separator:a39b446583524baee5a4f094661d34503"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab92140660598c3f8943c648ba7daad95" id="r_ab92140660598c3f8943c648ba7daad95"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#ab92140660598c3f8943c648ba7daad95">autosave_waiting</a> = false</td></tr>
+<tr class="memdesc:ab92140660598c3f8943c648ba7daad95"><td class="mdescLeft">&#160;</td><td class="mdescRight">Due, but put off within the run.  <br /></td></tr>
+<tr class="separator:ab92140660598c3f8943c648ba7daad95"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a42f8440e8afa8f86b9553b030081397b" id="r_a42f8440e8afa8f86b9553b030081397b"><td class="memItemLeft" align="right" valign="top">std::chrono::steady_clock::time_point&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a42f8440e8afa8f86b9553b030081397b">last_autosave_started</a></td></tr>
+<tr class="separator:a42f8440e8afa8f86b9553b030081397b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a775573b018c67270b0daa6ec185dd500" id="r_a775573b018c67270b0daa6ec185dd500"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a775573b018c67270b0daa6ec185dd500">viewed_opposition</a></td></tr>
 <tr class="separator:a775573b018c67270b0daa6ec185dd500"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa7afd6f07a29915958b1aa3e987c6f7b" id="r_aa7afd6f07a29915958b1aa3e987c6f7b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#aa7afd6f07a29915958b1aa3e987c6f7b">assistant_acting</a> = false</td></tr>
 <tr class="separator:aa7afd6f07a29915958b1aa3e987c6f7b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a2bebd2087867089f9db1db6e7377edef" id="r_a2bebd2087867089f9db1db6e7377edef"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="delegation_8h.html#a9698d62a1cfeb35d789bc6c5742a0dde">Duty</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a2bebd2087867089f9db1db6e7377edef">reclaimed_duty</a></td></tr>
 <tr class="separator:a2bebd2087867089f9db1db6e7377edef"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:af2191fb1511d9a44101ffe3690bf56b4" id="r_af2191fb1511d9a44101ffe3690bf56b4"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classSaveWriter.html">SaveWriter</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#af2191fb1511d9a44101ffe3690bf56b4">save_writer</a></td></tr>
+<tr class="separator:af2191fb1511d9a44101ffe3690bf56b4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+</table><table class="memberdecls">
+<tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-static-attribs" name="pri-static-attribs"></a>
+Static Private Attributes</h2></td></tr>
+<tr class="memitem:a56f64162c49e9168f8cf6bce17764760" id="r_a56f64162c49e9168f8cf6bce17764760"><td class="memItemLeft" align="right" valign="top">static constexpr std::chrono::seconds&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a56f64162c49e9168f8cf6bce17764760">AUTOSAVE_PAUSE_IN_RUN</a> {10}</td></tr>
+<tr class="separator:a56f64162c49e9168f8cf6bce17764760"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <a name="details" id="details"></a><h2 class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Manages the core game logic, interacting with teams, leagues, and players. </p>
@@ -1941,6 +1975,32 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Designates every duty from the current XI (the automatic choices). </p>
+
+</div>
+</div>
+<a id="a2c8d791719fee7befa6ca879d6c4fa86" name="a2c8d791719fee7befa6ca879d6c4fa86"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2c8d791719fee7befa6ca879d6c4fa86">&#9670;&#160;</a></span>autosaveLocked()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GameController::autosaveLocked </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Like <a class="el" href="classGameController.html#a302c077540bdfa27f796663bd33daa12">persistLocked()</a>, but the file is written and checked in the background from a copy. Caller must hold runtime_mutex. </p>
 
 </div>
 </div>
@@ -2847,6 +2907,32 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a84be5475ea35f99baff0206e37557d0b" name="a84be5475ea35f99baff0206e37557d0b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a84be5475ea35f99baff0206e37557d0b">&#9670;&#160;</a></span>endRunOfDays()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GameController::endRunOfDays </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Writes the autosave put off during the run, if any. </p>
+
+</div>
+</div>
 <a id="aa5b9e6f6e11944152f6439403465fe10" name="aa5b9e6f6e11944152f6439403465fe10"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa5b9e6f6e11944152f6439403465fe10">&#9670;&#160;</a></span>enrolLicenceCourse()</h2>
 
@@ -3059,6 +3145,38 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a0b749cf32a95559a52b50153d6ac659a" name="a0b749cf32a95559a52b50153d6ac659a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a0b749cf32a95559a52b50153d6ac659a">&#9670;&#160;</a></span>flushForSave()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameController_1_1SaveStatusInfo.html">GameController::SaveStatusInfo</a> GameController::flushForSave </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>autosave</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Writes the game's state and the save's metadata to the working database. </p><dl class="exception"><dt>Exceptions</dt><dd>
+  <table class="exception">
+    <tr><td class="paramname"><a class="el" href="classSaveFailure.html">SaveFailure</a></td><td>or any exception of the feature that failed. </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
@@ -6200,7 +6318,7 @@ Private Attributes</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
-<p>Latest save result; safe to poll from the <a class="el" href="namespaceUI.html" title="Small vector icons drawn with ImDrawList (no icon font needed).">UI</a> thread during Continue. </p>
+<p>Result of the latest finished save; safe to poll from the <a class="el" href="namespaceUI.html" title="Small vector icons drawn with ImDrawList (no icon font needed).">UI</a> thread during Continue. An autosave appears here once its file is written. </p>
 
 </div>
 </div>
@@ -8524,8 +8642,8 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="ad5266c8778adf9c775a797c0da9ddb03" name="ad5266c8778adf9c775a797c0da9ddb03"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#ad5266c8778adf9c775a797c0da9ddb03">&#9670;&#160;</a></span>persistLocked()</h2>
+<a id="a302c077540bdfa27f796663bd33daa12" name="a302c077540bdfa27f796663bd33daa12"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a302c077540bdfa27f796663bd33daa12">&#9670;&#160;</a></span>persistLocked()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -8536,8 +8654,7 @@ Private Attributes</h2></td></tr>
         <tr>
           <td class="memname">bool GameController::persistLocked </td>
           <td>(</td>
-          <td class="paramtype">bool&#160;</td>
-          <td class="paramname"><em>autosave</em></td><td>)</td>
+          <td class="paramname"></td><td>)</td>
           <td></td>
         </tr>
       </table>
@@ -8547,7 +8664,7 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
-<p>Flushes the game and atomically replaces the slot file. Caller must hold runtime_mutex, including autosaves during advancement. </p>
+<p>Flushes the game and atomically replaces the slot file. Caller must hold runtime_mutex. </p>
 
 </div>
 </div>
@@ -8794,6 +8911,49 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Offers terms to anybody: a candidate, a member of another club (his compensation is paid on signing) or an own member (<code>years</code> are then the total seasons, up to 5). Accepted terms are signed at once. </p>
+
+</div>
+</div>
+<a id="a62dca8fcdb28fe7f6fac78b9aa82003d" name="a62dca8fcdb28fe7f6fac78b9aa82003d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a62dca8fcdb28fe7f6fac78b9aa82003d">&#9670;&#160;</a></span>publishSaveStatus()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::publishSaveStatus </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structGameController_1_1SaveStatusInfo.html">SaveStatusInfo</a>&#160;</td>
+          <td class="paramname"><em>status</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::optional&lt; <a class="el" href="structSaveError.html">SaveError</a> &gt; &amp;&#160;</td>
+          <td class="paramname"><em>error</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int&#160;</td>
+          <td class="paramname"><em>slot</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Logs and stores the outcome of a save; called on any thread. </p>
 
 </div>
 </div>
@@ -10750,6 +10910,24 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="acb91b6f4c159a03269b215877f74093d" name="acb91b6f4c159a03269b215877f74093d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acb91b6f4c159a03269b215877f74093d">&#9670;&#160;</a></span>waitForAutosave()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GameController::waitForAutosave </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Returns once no autosave is being written; its outcome is then in <a class="el" href="classGameController.html#aed5d025bedb5c9533cf797aa6da149ef">getSaveStatus()</a>. </p>
+
+</div>
+</div>
 <a id="afcf3b3f6678cdc08c32d9288522285ed" name="afcf3b3f6678cdc08c32d9288522285ed"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#afcf3b3f6678cdc08c32d9288522285ed">&#9670;&#160;</a></span>wasOppositionReportViewed()</h2>
 
@@ -10792,6 +10970,52 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a568d36fbe8d3728eebfb6fb42971830e" name="a568d36fbe8d3728eebfb6fb42971830e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a568d36fbe8d3728eebfb6fb42971830e">&#9670;&#160;</a></span>autosave_failed</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::atomic&lt;bool&gt; GameController::autosave_failed {false}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The writer of autosaves reports a failure here; the next simulated day then counts the interval from the save before it. </p>
+
+</div>
+</div>
+<a id="a56f64162c49e9168f8cf6bce17764760" name="a56f64162c49e9168f8cf6bce17764760"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a56f64162c49e9168f8cf6bce17764760">&#9670;&#160;</a></span>AUTOSAVE_PAUSE_IN_RUN</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">constexpr std::chrono::seconds GameController::AUTOSAVE_PAUSE_IN_RUN {10}</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">static</span><span class="mlabel">constexpr</span><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Days lived in one go take milliseconds: autosaves wait until this much real time has passed since the last one, or until the run ends. </p>
+
+</div>
+</div>
 <a id="ab7bb683525bf030b11f4dd49804ba186" name="ab7bb683525bf030b11f4dd49804ba186"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab7bb683525bf030b11f4dd49804ba186">&#9670;&#160;</a></span>autosave_policy</h2>
 
@@ -10811,6 +11035,30 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab92140660598c3f8943c648ba7daad95" name="ab92140660598c3f8943c648ba7daad95"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab92140660598c3f8943c648ba7daad95">&#9670;&#160;</a></span>autosave_waiting</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::autosave_waiting = false</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Due, but put off within the run. </p>
 
 </div>
 </div>
@@ -10891,6 +11139,28 @@ Private Attributes</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">int GameController::current_slot = -1</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a2409576de78b9e3971882eb6205a70b0" name="a2409576de78b9e3971882eb6205a70b0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2409576de78b9e3971882eb6205a70b0">&#9670;&#160;</a></span>date_before_autosave</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="structGameDateValue.html">GameDateValue</a> GameController::date_before_autosave</td>
         </tr>
       </table>
   </td>
@@ -11145,6 +11415,28 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a42f8440e8afa8f86b9553b030081397b" name="a42f8440e8afa8f86b9553b030081397b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a42f8440e8afa8f86b9553b030081397b">&#9670;&#160;</a></span>last_autosave_started</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::steady_clock::time_point GameController::last_autosave_started</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a9fd8a5eaa414f3c5e31f34727b6b2d27" name="a9fd8a5eaa414f3c5e31f34727b6b2d27"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a9fd8a5eaa414f3c5e31f34727b6b2d27">&#9670;&#160;</a></span>last_continue_stop</h2>
 
@@ -11208,6 +11500,30 @@ Private Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a39b446583524baee5a4f094661d34503" name="a39b446583524baee5a4f094661d34503"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a39b446583524baee5a4f094661d34503">&#9670;&#160;</a></span>living_days</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::living_days = false</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Several days are being lived in one go. </p>
 
 </div>
 </div>
@@ -11338,6 +11654,51 @@ Private Attributes</h2></td></tr>
   </td>
   <td class="mlabels-right">
 <span class="mlabels"><span class="mlabel">mutable</span><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="af2191fb1511d9a44101ffe3690bf56b4" name="af2191fb1511d9a44101ffe3690bf56b4"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#af2191fb1511d9a44101ffe3690bf56b4">&#9670;&#160;</a></span>save_writer</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classSaveWriter.html">SaveWriter</a> GameController::save_writer</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">mutable</span><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Writes the autosaves. The last member: it is destroyed first, which waits for a file being written while everything it reports to still exists. </p>
+
+</div>
+</div>
+<a id="aa5a8f0d8494d6543c41a71392cf4c196" name="aa5a8f0d8494d6543c41a71392cf4c196"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa5a8f0d8494d6543c41a71392cf4c196">&#9670;&#160;</a></span>season_before_autosave</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">int GameController::season_before_autosave = 0</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">

@@ -27,6 +27,7 @@ var game__controller_8h =
     [ "GameController::BoardOptionView", "structGameController_1_1BoardOptionView.html", "structGameController_1_1BoardOptionView" ],
     [ "GameController::BoardDeskView", "structGameController_1_1BoardDeskView.html", "structGameController_1_1BoardDeskView" ],
     [ "GameController::EditorSession", "structGameController_1_1EditorSession.html", "structGameController_1_1EditorSession" ],
+    [ "GameController::RunOfDays", "classGameController_1_1RunOfDays.html", "classGameController_1_1RunOfDays" ],
     [ "ContinueStop", "game__controller_8h.html#ad15177988324ea1c00c33b595ab4c1d9", [
       [ "None", "game__controller_8h.html#ad15177988324ea1c00c33b595ab4c1d9a6adf97f83acf6453d4a6a4b1070f3754", null ],
       [ "Fixture", "game__controller_8h.html#ad15177988324ea1c00c33b595ab4c1d9abfc1041d408b88953eacd86820332d8c", null ],

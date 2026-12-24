@@ -1,9 +1,11 @@
 var classPlayer =
 [
     [ "MarketValueCache", "structPlayer_1_1MarketValueCache.html", "structPlayer_1_1MarketValueCache" ],
+    [ "OverallCache", "classPlayer_1_1OverallCache.html", "classPlayer_1_1OverallCache" ],
     [ "Player", "classPlayer.html#a435ec014d4b6b6bf5c5cd281ff51742c", null ],
     [ "advanceContractYear", "classPlayer.html#af23b45a1706279bae92aa8573a109417", null ],
     [ "agePlayer", "classPlayer.html#a6e12b3575e64a3fb25b7bd6c8f1a0624", null ],
+    [ "forgetRatings", "classPlayer.html#ae3fa301a69ab6f455999f18d6966e9ec", null ],
     [ "getAge", "classPlayer.html#a6ad697015ffc539b7a7a6a63b9bba079", null ],
     [ "getContractYears", "classPlayer.html#aa190fb7a569262f9f3490b1bc59c29ee", null ],
     [ "getDynamics", "classPlayer.html#abc3b257c20992fe39eee660634877e1a", null ],
@@ -47,8 +49,10 @@ var classPlayer =
     [ "train", "classPlayer.html#aa6495b9b58366a9bfff6ae0c1174a8fe", null ],
     [ "updateMarketValue", "classPlayer.html#a56423aa8e7b773a080a0477f40e63230", null ],
     [ "valueFor", "classPlayer.html#a8cf9a2b5a4234117cb7b24fb19ae3d31", null ],
+    [ "workOutOverall", "classPlayer.html#ad5c7c01ff78c8b4401bf0fcdc798cb7b", null ],
     [ "_age", "classPlayer.html#a96afedde0e2f0672eda0f5df82abbf23", null ],
     [ "_cached_market_value", "classPlayer.html#a75028124b9b958e268765ea7a4aa138a", null ],
+    [ "_cached_overall", "classPlayer.html#ac26ddf23420b8e58fa17064f01037542", null ],
     [ "_contract_years", "classPlayer.html#ac6645056500a8798bf3502ccf234d837", null ],
     [ "_dynamics", "classPlayer.html#a8ce21ee2a123447ccaafc359d771284e", null ],
     [ "_first_name", "classPlayer.html#a71057df9bb971e2d00f6f09b6adcea8e", null ],

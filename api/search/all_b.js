@@ -147,7 +147,7 @@ var searchData=
   ['base_5fwin_5fchance_144',['BASE_WIN_CHANCE',['../structMatchTuning_1_1Defending.html#a16c4c6a85527402513b202de123ce686',1,'MatchTuning::Defending']]],
   ['baseattribute_145',['BaseAttribute',['../match__derived__stats_8h.html#ae42178eb08665e5044f49811374c7086',1,'match_derived_stats.h']]],
   ['basedemand_146',['baseDemand',['../namespaceClubEconomy.html#acb1593a6da3b9ea777622a464fb91a00',1,'ClubEconomy']]],
-  ['baseline_147',['baseline',['../structTransferObligation.html#aeab6d764e3613a26f4d68f14b4ca4191',1,'TransferObligation::baseline'],['../structMatchTuning_1_1Rating.html#a864f2295765e6a559a0dda3a43078a02',1,'MatchTuning::Rating::BASELINE'],['../structPromise.html#ab0c98994870edb3ce396e855070c30e9',1,'Promise::baseline']]],
+  ['baseline_147',['baseline',['../structPromise.html#ab0c98994870edb3ce396e855070c30e9',1,'Promise::baseline'],['../structTransferObligation.html#aeab6d764e3613a26f4d68f14b4ca4191',1,'TransferObligation::baseline'],['../structMatchTuning_1_1Rating.html#a864f2295765e6a559a0dda3a43078a02',1,'MatchTuning::Rating::BASELINE']]],
   ['baselineknowledge_148',['baselineKnowledge',['../classScoutingSystem.html#a48545984b65ac7dc736a350d636d15e8',1,'ScoutingSystem']]],
   ['baseposition_149',['basePosition',['../structMatchPlayer.html#ad2524759d4c838729d3c616900454e48',1,'MatchPlayer']]],
   ['basis_150',['basis',['../structWorld_1_1Conflict.html#a36a9adc50a149aa4332e0b4c94fe40fb',1,'World::Conflict::basis'],['../structWorld_1_1PossibleDuplicate.html#a39d1c645b3b212e2d7b47b7a9255e885',1,'World::PossibleDuplicate::basis'],['../structWorld_1_1AutoMerge.html#a3c9b3d7e7fcd8ca0b5f5bd2cf2da808a',1,'World::AutoMerge::basis'],['../classDrillScene.html#aef6b6b9ad5411f7159d59be8f4fee2a7',1,'DrillScene::basis']]],

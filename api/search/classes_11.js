@@ -31,7 +31,7 @@ var searchData=
   ['relation_28',['Relation',['../structRuntimeEditor_1_1Relation.html',1,'RuntimeEditor']]],
   ['releasedialog_29',['ReleaseDialog',['../structTransferMarketScene_1_1ReleaseDialog.html',1,'TransferMarketScene']]],
   ['removeimpact_30',['RemoveImpact',['../structWorld_1_1RemoveImpact.html',1,'World']]],
-  ['replay_31',['replay',['../structRecordings_1_1Replay.html',1,'Recordings::Replay'],['../structZoneRecordings_1_1Replay.html',1,'ZoneRecordings::Replay']]],
+  ['replay_31',['replay',['../structZoneRecordings_1_1Replay.html',1,'ZoneRecordings::Replay'],['../structRecordings_1_1Replay.html',1,'Recordings::Replay']]],
   ['reply_32',['Reply',['../structPlayerAgent_1_1Reply.html',1,'PlayerAgent']]],
   ['report_33',['Report',['../structNextActionFacts_1_1Report.html',1,'NextActionFacts']]],
   ['reportline_34',['ReportLine',['../structScoutingScene_1_1ReportLine.html',1,'ScoutingScene']]],
@@ -62,10 +62,11 @@ var searchData=
   ['roundblock_59',['RoundBlock',['../structInternationalScene_1_1RoundBlock.html',1,'InternationalScene']]],
   ['roundline_60',['RoundLine',['../structOfferNegotiationDialog_1_1RoundLine.html',1,'OfferNegotiationDialog']]],
   ['route_61',['Route',['../structWorld_1_1Route.html',1,'World']]],
-  ['row_62',['row',['../structReservesScene_1_1Row.html',1,'ReservesScene::Row'],['../structYouthScene_1_1Row.html',1,'YouthScene::Row'],['../structTimelineScene_1_1Row.html',1,'TimelineScene::Row'],['../structSquadPlannerScene_1_1Row.html',1,'SquadPlannerScene::Row'],['../structRuntimeEditor_1_1Row.html',1,'RuntimeEditor::Row'],['../structRegistrationScene_1_1Row.html',1,'RegistrationScene::Row'],['../structNextStepsCard_1_1Row.html',1,'NextStepsCard::Row'],['../structNewsScene_1_1Row.html',1,'NewsScene::Row'],['../structDrawCeremonyDialog_1_1Row.html',1,'DrawCeremonyDialog::Row'],['../structCallUpScene_1_1Row.html',1,'CallUpScene::Row']]],
+  ['row_62',['row',['../structRuntimeEditor_1_1Row.html',1,'RuntimeEditor::Row'],['../structYouthScene_1_1Row.html',1,'YouthScene::Row'],['../structTimelineScene_1_1Row.html',1,'TimelineScene::Row'],['../structSquadPlannerScene_1_1Row.html',1,'SquadPlannerScene::Row'],['../structReservesScene_1_1Row.html',1,'ReservesScene::Row'],['../structRegistrationScene_1_1Row.html',1,'RegistrationScene::Row'],['../structNextStepsCard_1_1Row.html',1,'NextStepsCard::Row'],['../structNewsScene_1_1Row.html',1,'NewsScene::Row'],['../structDrawCeremonyDialog_1_1Row.html',1,'DrawCeremonyDialog::Row'],['../structCallUpScene_1_1Row.html',1,'CallUpScene::Row']]],
   ['rules_63',['Rules',['../structMatchTuning_1_1Rules.html',1,'MatchTuning']]],
   ['runattrack_64',['RunAtTrack',['../structMatchEngine_1_1RunAtTrack.html',1,'MatchEngine']]],
-  ['runtimeeditordialog_65',['RuntimeEditorDialog',['../classRuntimeEditorDialog.html',1,'']]],
-  ['runtimepaths_66',['RuntimePaths',['../classRuntimePaths.html',1,'']]],
-  ['runview_67',['RunView',['../structGameXgLegSweep_1_1RunView.html',1,'GameXgLegSweep']]]
+  ['runofdays_65',['RunOfDays',['../classGameController_1_1RunOfDays.html',1,'GameController']]],
+  ['runtimeeditordialog_66',['RuntimeEditorDialog',['../classRuntimeEditorDialog.html',1,'']]],
+  ['runtimepaths_67',['RuntimePaths',['../classRuntimePaths.html',1,'']]],
+  ['runview_68',['RunView',['../structGameXgLegSweep_1_1RunView.html',1,'GameXgLegSweep']]]
 ];

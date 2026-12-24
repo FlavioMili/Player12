@@ -4,6 +4,7 @@ var player_8h =
     [ "PlayerDynamics", "structPlayerDynamics.html", "structPlayerDynamics" ],
     [ "Player", "classPlayer.html", "classPlayer" ],
     [ "Player::MarketValueCache", "structPlayer_1_1MarketValueCache.html", "structPlayer_1_1MarketValueCache" ],
+    [ "Player::OverallCache", "classPlayer_1_1OverallCache.html", "classPlayer_1_1OverallCache" ],
     [ "Foot", "player_8h.html#a90d971d916b1bc2289928592b8d5354f", [
       [ "Left", "player_8h.html#a90d971d916b1bc2289928592b8d5354fa945d5e233cf7d6240f6b783b36a374ff", null ],
       [ "Right", "player_8h.html#a90d971d916b1bc2289928592b8d5354fa92b09c7c48c520c3c55e497875da437c", null ],
