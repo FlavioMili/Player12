@@ -71,13 +71,6 @@ jobs:
             libgles2-mesa-dev libegl1-mesa-dev libdbus-1-dev libibus-1.0-dev \
             libudev-dev libwayland-dev libdecor-0-dev liburing-dev
 
-      - name: Cache FetchContent sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/_deps/*-src
-          key: fetchcontent-sources-v2-${{ github.repository }}-linux-${{ hashFiles('CMakeLists.txt') }}
-
       - name: Restore ccache
         id: ccache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -100,7 +93,10 @@ jobs:
             $FM_PACKAGE_OPTIONS
 
       - name: Build
-        run: cmake --build build --parallel 4 ${{ !inputs.run-tests && '--target FootballManagement fm_lab' || '' }}
+        run: |
+          ccache --zero-stats
+          cmake --build build --parallel 4 ${{ !inputs.run-tests && '--target FootballManagement fm_lab' || '' }}
+          ccache --show-stats
 
       # Saved before the tests, so a failing run still speeds up the next one.
       - name: Save ccache
@@ -115,6 +111,14 @@ jobs:
         run: >
           ctest --test-dir build --output-on-failure --parallel 4
           --timeout 900 -L "unit|scenario" -LE "$CTEST_LABEL_EXCLUDE"
+
+      - name: List the slowest tests
+        if: always() && inputs.run-tests
+        run: >
+          grep -hoE "\[ +OK \] .*\([0-9]+ ms\)"
+          build/Testing/Temporary/LastTest.log
+          | sed -E "s/.*OK \] (.*) \(([0-9]+) ms\)/\2 ms \1/"
+          | sort -rn | awk "NR <= 40" || true
 
       - name: Smoke test normal install
         env:
@@ -213,13 +217,6 @@ jobs:
           echo "LLVM_PREFIX=$LLVM_PREFIX" >> "$GITHUB_ENV"
           "$LLVM_PREFIX/bin/clang++" --version
           ls "$LLVM_PREFIX/lib/c++"
-
-      - name: Cache FetchContent sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/_deps/*-src
-          key: fetchcontent-sources-v2-${{ github.repository }}-macos-${{ hashFiles('CMakeLists.txt') }}
 
       - name: Restore ccache
         id: ccache
@@ -322,13 +319,6 @@ jobs:
           version=$(packaging/release_version.sh "$INPUT_VERSION")
           echo "Building version $version"
           echo "FM_VERSION=$version" >> "$GITHUB_ENV"
-
-      - name: Cache FetchContent sources
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/_deps/*-src
-          key: fetchcontent-sources-v2-${{ github.repository }}-windows-${{ hashFiles('CMakeLists.txt') }}
 
       # Ninja with Visual Studio's own clang-cl: unlike the Visual Studio
       # generator it accepts a compiler launcher (ccache) and compiles the

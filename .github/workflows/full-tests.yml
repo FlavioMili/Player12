@@ -53,13 +53,6 @@ jobs:
       # This job builds exactly what the Linux package job builds, so it reads
       # that job's caches (main's, or this pull request's previous run) and
       # saves none of its own: caches are limited to 10 GB per repository.
-      - name: Restore FetchContent sources
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            build/_deps/*-src
-          key: fetchcontent-sources-v2-${{ github.repository }}-linux-${{ hashFiles('CMakeLists.txt') }}
-
       - name: Restore ccache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:

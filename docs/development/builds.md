@@ -66,8 +66,8 @@ system includes and vendored dependency targets are not modified.
 4. Build, run the full tests, inspect dependency licenses, and record the exact
    hashes and results in task evidence.
 
-Pinned graphics/input revisions are currently SDL3 3.4.16
-(`fa2c02bb...`), SDL3_ttf 3.2.2 (`a1ce3670...`), Dear ImGui
+Pinned graphics/input revisions are currently SDL3 3.4.22
+(release archive), SDL3_ttf 3.2.2 (`a1ce3670...`), Dear ImGui
 `e8602501...`, and ImGui Test Engine `cf4b9749...`. The inspected Test Engine
 license is v1.04 (SHA-256 `8d01df5085b3d7c055999188bfc743354b00658be309819eb0415239820b1835`);
 its free-license terms cover this OSI-licensed public project, but must be

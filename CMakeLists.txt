@@ -146,12 +146,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(spdlog)
 
-# nlohmann_json
+# nlohmann_json: the release's header archive (0.1 MB). The repository is
+# 190 MB, mostly test data, in every build folder and CI cache.
 FetchContent_Declare(
   json
-  GIT_REPOSITORY https://github.com/nlohmann/json.git
-  GIT_TAG        v3.11.3
-  GIT_SHALLOW    TRUE
+  URL      https://github.com/nlohmann/json/releases/download/v3.11.3/json.tar.xz
+  URL_HASH SHA256=d6c65aca6b1ed68e7a182f4757257b107ae403032760ed6ef121c9d55e81757d
+  DOWNLOAD_EXTRACT_TIMESTAMP FALSE
   SYSTEM
 )
 FetchContent_MakeAvailable(json)
@@ -163,7 +164,8 @@ if(NOT SQLite3_FOUND)
   FetchContent_Declare(
     sqlite3
     GIT_REPOSITORY https://github.com/sjinks/sqlite3-cmake.git
-    GIT_TAG        v3.45.1
+    GIT_TAG        v3.50.2
+    GIT_SHALLOW    TRUE
     SYSTEM
   )
   FetchContent_MakeAvailable(sqlite3)
@@ -181,16 +183,16 @@ endif()
 # Pinned source builds are the reproducible default. Distro packages are an
 # explicit opt-in and must report the exact compatible versions.
 if(FM_USE_SYSTEM_SDL)
-  find_package(SDL3 3.4.16 EXACT REQUIRED)
+  find_package(SDL3 3.4.22 EXACT REQUIRED)
   find_package(SDL3_ttf 3.2.2 EXACT REQUIRED)
 else()
   set(SDL_TESTS OFF CACHE BOOL "" FORCE)
   set(SDL_EXAMPLES OFF CACHE BOOL "" FORCE)
   FetchContent_Declare(
     SDL3
-    GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
-    GIT_TAG        fa2c02bb6e21974a89ea9824bc53c9932abe5f9c # release-3.4.16
-    GIT_SHALLOW    TRUE
+    URL      https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22.tar.gz
+    URL_HASH SHA256=60311d7eb782ba4db8dcf29c01c25e04071973a464a31dd96016dcdbe3ec9427
+    DOWNLOAD_EXTRACT_TIMESTAMP FALSE
     SYSTEM
   )
   FetchContent_MakeAvailable(SDL3)
@@ -220,10 +222,12 @@ else()
 endif()
 
 # --- ImGui ---
+# This commit is not a release; its archive (2 MB) leaves out the history.
 FetchContent_Declare(
   imgui
-  GIT_REPOSITORY https://github.com/ocornut/imgui.git
-  GIT_TAG        e8602501bb900fc7c965e65b88fef30b2c80aff1
+  URL      https://github.com/ocornut/imgui/archive/e8602501bb900fc7c965e65b88fef30b2c80aff1.tar.gz
+  URL_HASH SHA256=21a66f7342903fc93863e590865266c1e2368f189d6f1e5b5b9d8b5d576a5a35
+  DOWNLOAD_EXTRACT_TIMESTAMP FALSE
   SYSTEM
 )
 FetchContent_MakeAvailable(imgui)
