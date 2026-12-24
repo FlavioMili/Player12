@@ -315,6 +315,7 @@ struct PlayerOnScreen
   ImVec2 headTop;
   ImVec2 feet;
   float depth = 0.0F;
+  float feetDepth = 0.0F;
 };
 
 /** Skin tones from light to dark; the darker half gets darker hair. */
@@ -688,6 +689,8 @@ struct MatchRenderer3D::State
   std::unique_ptr<IMatchScenePainter> painter;
   /** What the painter gets; its figures are filled while posing. */
   MatchWorld scene;
+  /** Figures are being posed for the painter, not drawn in software. */
+  bool collecting = false;
   /** The figure being posed (null: nobody is collecting them). */
   MatchFigure* figure = nullptr;
 
@@ -758,6 +761,8 @@ struct MatchRenderer3D::State
    * is open there); 0 without goals. */
   float mouthHalf = 0.0F;
   void drawShadows(const MatchRenderSnapshot& snapshot, float alpha);
+  /** The marks on the grass that are no shadows, over a painted picture. */
+  void drawPlayerCues(const MatchRenderSnapshot& snapshot, float alpha);
   void drawStadium();
   /** Crowd and pitch geometry go through chunked reservations (16-bit
    * indices); release before any other draw-list call. */
@@ -1448,8 +1453,30 @@ void drawMastShadows(auto& state, const std::array<Vec3, 4>& lights, Vec3 root,
   }
 }
 
-/** The pulsing ring under the player with the ball, if it is all in view. */
-void drawPossessionRing(auto& state, Vec3 root)
+/** Whether a footballer in front of a spot on the grass hides it. */
+bool hiddenByPlayer(const auto& state, const ScreenPoint& spot)
+{
+  return std::ranges::any_of(
+      state.playersOnScreen,
+      [&](const PlayerOnScreen& entry)
+      {
+        if (entry.feetDepth <= 0.0F || entry.feetDepth >= spot.depth)
+        {
+          return false;
+        }
+        const float halfWidth = Tuning::Shadow::RING_BODY_HALF_WIDTH *
+                                state.projection.focalPixels / entry.feetDepth;
+        return std::abs(spot.x - entry.feet.x) < halfWidth &&
+               spot.y > entry.headTop.y && spot.y < entry.feet.y;
+      });
+}
+
+/**
+ * The pulsing ring under the player with the ball, if it is all in view. Over
+ * a finished picture (the figures are already there) it stops where a body
+ * stands in front of it.
+ */
+void drawPossessionRing(auto& state, Vec3 root, bool overPicture)
 {
   using Sh = Tuning::Shadow;
   state.releaseBatch();
@@ -1459,26 +1486,86 @@ void drawPossessionRing(auto& state, Vec3 root)
                    ? 0.0F
                    : Sh::RING_PULSE * std::sin(state.elapsedSeconds *
                                                Sh::RING_PULSE_SPEED)));
+  std::array<ScreenPoint, Sh::RING_SEGMENTS> places{};
   std::array<ImVec2, Sh::RING_SEGMENTS> ring{};
   for (std::size_t index = 0; index < ring.size(); ++index)
   {
     const float angle =
         TWO_PI * static_cast<float>(index) / static_cast<float>(ring.size());
-    ScreenPoint point;
     if (!state.projection.project(root + Vec3{.x = std::cos(angle) * radius,
                                               .y = std::sin(angle) * radius,
                                               .z = 0.0F},
-                                  point))
+                                  places[index]))
     {
       return;
     }
-    ring[index] = toImVec(point);
+    ring[index] = toImVec(places[index]);
   }
-  state.drawList->AddPolyline(
-      ring.data(), static_cast<int>(ring.size()), Sh::RING_COLOR,
-      ImDrawFlags_Closed, Sh::RING_THICKNESS * ImGui::GetStyle().FontScaleDpi);
+  const float thickness = Sh::RING_THICKNESS * ImGui::GetStyle().FontScaleDpi;
+  if (!overPicture)
+  {
+    state.drawList->AddPolyline(ring.data(), static_cast<int>(ring.size()),
+                                Sh::RING_COLOR, ImDrawFlags_Closed, thickness);
+    return;
+  }
+  for (std::size_t index = 0; index < ring.size(); ++index)
+  {
+    const std::size_t next = (index + 1U) % ring.size();
+    if (!hiddenByPlayer(state, places[index]) &&
+        !hiddenByPlayer(state, places[next]))
+    {
+      state.drawList->AddLine(ring[index], ring[next], Sh::RING_COLOR,
+                              thickness);
+    }
+  }
+}
+
+/** Where a player's place on the grass is seen; false when it is not. */
+bool playerOnGrass(const auto& state, const MatchRenderPlayer& player,
+                   float alpha, Vec3& root, float& pixelHeight)
+{
+  if (player.hidden)
+  {
+    return false;
+  }
+  root = state.worldOf(lerpRenderPosition(player.previousPosition,
+                                          player.currentPosition, alpha));
+  ScreenPoint screen;
+  if (!state.projection.project(root, screen))
+  {
+    return false;
+  }
+  pixelHeight =
+      playerHeightMetres(player) * state.projection.focalPixels / screen.depth;
+  return true;
 }
 }  // namespace
+
+void MatchRenderer3D::State::drawPlayerCues(const MatchRenderSnapshot& snapshot,
+                                            float alpha)
+{
+  if (hideFigures)
+  {
+    return;
+  }
+  for (const MatchRenderPlayer& player : snapshot.players)
+  {
+    Vec3 root;
+    float pixelHeight = 0.0F;
+    if (!playerOnGrass(*this, player, alpha, root, pixelHeight))
+    {
+      continue;
+    }
+    if (pixelHeight < Tuning::Player::MARKER_MAX_PIXELS)
+    {
+      drawFarMarker(*this, player, root, pixelHeight);
+    }
+    if (player.possessesBall)
+    {
+      drawPossessionRing(*this, root, true);
+    }
+  }
+}
 
 void MatchRenderer3D::State::drawShadows(const MatchRenderSnapshot& snapshot,
                                          float alpha)
@@ -1508,20 +1595,13 @@ void MatchRenderer3D::State::drawShadows(const MatchRenderSnapshot& snapshot,
     {
       break;
     }
-    if (player.hidden)
-    {
-      continue;
-    }
-    const Vec3 root = worldOf(lerpRenderPosition(
-        player.previousPosition, player.currentPosition, alpha));
-    ScreenPoint screen;
-    if (!projection.project(root, screen))
+    Vec3 root;
+    float pixelHeight = 0.0F;
+    if (!playerOnGrass(*this, player, alpha, root, pixelHeight))
     {
       continue;
     }
     // Far away, a soft disc in the shirt colour keeps the teams readable.
-    const float pixelHeight =
-        playerHeightMetres(player) * projection.focalPixels / screen.depth;
     if (pixelHeight < Tuning::Player::MARKER_MAX_PIXELS)
     {
       drawFarMarker(*this, player, root, pixelHeight);
@@ -1541,7 +1621,7 @@ void MatchRenderer3D::State::drawShadows(const MatchRenderSnapshot& snapshot,
                     Sh::CONTACT_COLOR);
     if (player.possessesBall)
     {
-      drawPossessionRing(*this, root);
+      drawPossessionRing(*this, root, false);
     }
   }
 
@@ -2764,6 +2844,54 @@ bool figureOffScreen(const ScreenPoint& anchor,
          anchor.y > rect.y + rect.height + P::CULL_MARGIN_PIXELS;
 }
 
+/** Whether anything within `reach` metres of a point can be in the view. */
+bool mayReachView(const RenderMath::Projection& projection, Vec3 centre,
+                  float reach)
+{
+  const Vec3 offset = centre - projection.eye;
+  const float depth = RenderMath::dot(offset, projection.forward);
+  if (depth < -reach)
+  {
+    return false;
+  }
+  const auto beside = [&](float off, float halfPixels)
+  {
+    const float slope = halfPixels / projection.focalPixels;
+    return std::abs(off) - (depth * slope) >
+           reach * std::sqrt(1.0F + (slope * slope));
+  };
+  return !beside(RenderMath::dot(offset, projection.side),
+                 projection.rect.width * 0.5F) &&
+         !beside(RenderMath::dot(offset, projection.up),
+                 projection.rect.height * 0.5F);
+}
+
+/** Where a person's hips are on screen, and whether to pose him at all. */
+struct FigurePlace
+{
+  ScreenPoint anchor;
+  bool onScreen = false;
+  /** On screen, or (for the painter) close enough to cast a shadow into it. */
+  bool wanted = false;
+};
+
+FigurePlace placeFigure(const auto& state, Vec3 hips)
+{
+  const RenderMath::Projection& projection = state.projection;
+  FigurePlace place;
+  const bool ahead = projection.project(hips, place.anchor);
+  place.onScreen = ahead && !figureOffScreen(place.anchor, projection.rect);
+  place.wanted =
+      place.onScreen ||
+      (state.collecting &&
+       mayReachView(projection, hips, Tuning::Player::SHADOW_REACH_METRES));
+  if (!ahead)
+  {
+    place.anchor.depth = projection.nearPlane;
+  }
+  return place;
+}
+
 PlayerLod figureLod(float pixelHeight)
 {
   if (pixelHeight < Tuning::Rig::FAR_PIXELS)
@@ -3377,6 +3505,8 @@ struct FigureBuild
   PlayerLod lod = PlayerLod::NEAR;
   bool keeper = false;
   bool detailed = false;
+  /** Seen himself, not only his shadow. */
+  bool onScreen = true;
 };
 
 struct LegJoints
@@ -3856,7 +3986,7 @@ void addPlayerHead(auto& state, const FigureBuild& build,
 {
   using P = Tuning::Player;
   const RenderMath::Projection& projection = state.projection;
-  if (ScreenPoint head; projection.project(headCentre, head))
+  if (ScreenPoint head; build.onScreen && projection.project(headCentre, head))
   {
     const float headPx =
         P::HEAD_RADIUS * build.scale * projection.focalPixels / head.depth;
@@ -3865,7 +3995,8 @@ void addPlayerHead(auto& state, const FigureBuild& build,
     state.playersOnScreen.push_back({.player = &player,
                                      .headTop = {head.x, head.y - headPx},
                                      .feet = toImVec(feet),
-                                     .depth = head.depth});
+                                     .depth = head.depth,
+                                     .feetDepth = feet.depth});
     if (state.figure != nullptr)
     {
       return;
@@ -3913,15 +4044,12 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
       player.previousFeetHeightMetres +
           ((player.currentFeetHeightMetres - player.previousFeetHeightMetres) *
            alpha));
-  ScreenPoint anchor;
-  if (!projection.project(root + UP * P::HIP_HEIGHT, anchor))
+  const FigurePlace place = placeFigure(*this, root + UP * P::HIP_HEIGHT);
+  if (!place.wanted)
   {
     return;
   }
-  if (figureOffScreen(anchor, projection.rect))
-  {
-    return;
-  }
+  const ScreenPoint& anchor = place.anchor;
 
   // Out of the sun (a stand's shadow by day) only the sky lights him.
   const LightRig sceneLight = light;
@@ -3973,7 +4101,7 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   const float motion =
       std::clamp(slot.gaitSpeed / Tuning::Gait::WALK.speed, 0.0F, 1.0F);
   Pose pose = runPose(slot, player, gait, motion, root, forward);
-  if (painter != nullptr && !reducedMotion)
+  if (collecting && !reducedMotion)
   {
     pose = livingPose(pose, slot, motion, root, forward, elapsedSeconds);
   }
@@ -4050,8 +4178,9 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
                           .objectDepth = objectDepth,
                           .lod = lod,
                           .keeper = keeper,
-                          .detailed = detailed};
-  if (painter != nullptr)
+                          .detailed = detailed,
+                          .onScreen = place.onScreen};
+  if (collecting)
   {
     figure = &scene.figures.emplace_back();
   }
@@ -5165,6 +5294,67 @@ TouchlineClothes touchlineClothes(TouchlineRole role, const KitColors& kit,
   }
   return {.top = top, .legs = legs};
 }
+
+/** Someone down after a knock, on his side as a fallen player lies. The
+ * figure's root, forward (towards the head) and scale are known. */
+void layDown(MatchFigure& figure)
+{
+  using P = Tuning::Player;
+  using R = Tuning::Rig;
+  const float scale = figure.scale;
+  const Pose pose = lyingPose(Pose{});
+  const Vec3 along = figure.forward;
+  const BodyFrame body{
+      .up = along, .forward = RenderMath::cross(along, UP), .side = UP * -1.0F};
+  figure.up = body.up;
+  figure.forward = body.forward;
+  figure.side = body.side;
+  figure.torsoUp = body.up;
+  figure.torsoForward = body.forward;
+  figure.torsoSide = body.side;
+  figure.speed = 0.0F;
+  figure.seated = false;
+  figure.pelvis = figure.root + UP * ((P::HIP_HEIGHT + pose.lift) * scale);
+  figure.waist =
+      figure.pelvis + along * ((P::TORSO_BASE - P::HIP_HEIGHT) * scale);
+  figure.chest = figure.waist + along * (P::TORSO_LENGTH * scale);
+  figure.headCentre = figure.chest + along * (P::NECK_LENGTH * scale);
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float sideSign = index == 0 ? 1.0F : -1.0F;
+    const Vec3 hip =
+        figure.pelvis + body.side * (sideSign * P::HIP_SPREAD * scale);
+    Vec3 ankle = hip +
+                 limbDirection(body, pose.thigh[index], pose.legSpread[index]) *
+                     (P::THIGH_LENGTH * scale) +
+                 limbDirection(body, pose.thigh[index] + pose.knee[index],
+                               pose.legSpread[index]) *
+                     (P::SHIN_LENGTH * scale);
+    // Never through the grass.
+    ankle.z = std::max(ankle.z, R::ANKLE_HEIGHT * scale);
+    const PlayerRig::TwoBone leg =
+        PlayerRig::solveTwoBone(hip, ankle, P::THIGH_LENGTH * scale,
+                                P::SHIN_LENGTH * scale, body.forward);
+    figure.hip[index] = hip;
+    figure.knee[index] = leg.middle;
+    figure.ankle[index] = leg.end;
+    figure.footForward[index] = body.forward;
+    const Vec3 shoulder =
+        figure.chest - along * (P::SHOULDER_DROP * scale) +
+        body.side * (sideSign * P::SHOULDER_SPREAD * scale * figure.bulk);
+    figure.shoulder[index] = shoulder;
+    figure.elbow[index] = shoulder + limbDirection(body, pose.armSwing[index],
+                                                   pose.armSpread[index]) *
+                                         (P::UPPER_ARM_LENGTH * scale);
+    figure.wrist[index] =
+        figure.elbow[index] +
+        limbDirection(body, pose.armSwing[index] + pose.elbow[index],
+                      pose.armSpread[index]) *
+            (P::FOREARM_LENGTH * scale);
+  }
+  figure.lookAt = figure.headCentre + body.forward;
+  aimHead(figure, {});
+}
 }  // namespace
 
 void MatchRenderer3D::State::addTouchlinePerson(
@@ -5178,15 +5368,12 @@ void MatchRenderer3D::State::addTouchlinePerson(
   }
   const Vec3 root = worldOf(lerpRenderPosition(person.previousPosition,
                                                person.currentPosition, alpha));
-  ScreenPoint anchor;
-  if (!projection.project(root + UP * P::HIP_HEIGHT, anchor))
+  const FigurePlace place = placeFigure(*this, root + UP * P::HIP_HEIGHT);
+  if (!place.wanted)
   {
     return;
   }
-  if (figureOffScreen(anchor, projection.rect))
-  {
-    return;
-  }
+  const ScreenPoint& anchor = place.anchor;
   const float scale = person.heightMetres / P::REFERENCE_HEIGHT_METRES;
   const float pixelHeight =
       person.heightMetres * projection.focalPixels / anchor.depth;
@@ -5205,9 +5392,41 @@ void MatchRenderer3D::State::addTouchlinePerson(
   const Vec3 forward{.x = std::cos(yaw), .y = std::sin(yaw), .z = 0.0F};
   const Vec3 side{.x = -forward.y, .y = forward.x, .z = 0.0F};
 
+  if (collecting)
+  {
+    // Simply dressed: the painter has no print or strip to add.
+    figure = &scene.figures.emplace_back();
+    figure->root = root;
+    figure->forward = forward;
+    figure->side = side;
+    figure->torsoForward = forward;
+    figure->torsoSide = side;
+    figure->scale = scale;
+    figure->bulk = look.bulk;
+    figure->speed = person.speedMetresPerSecond;
+    figure->shirt = top;
+    figure->trim = top;
+    figure->shorts = legs;
+    figure->socks = legs;
+    figure->skin = look.skin;
+    figure->hair = look.hair;
+    figure->boots = T::SHOE_COLOR;
+    figure->hands = look.skin;
+    figure->hairStyle = static_cast<int>(look.hairStyle);
+    figure->beard = look.beard;
+    figure->touchline = true;
+    figure->seated = person.seated;
+    figure->seed = look.seed;
+  }
   // Down after a knock: a body lying along the ground, head at one end.
   if (person.fallen && person.getUpShare < 0.5F)
   {
+    if (figure != nullptr)
+    {
+      layDown(*figure);
+      figure = nullptr;
+      return;
+    }
     const float length = person.heightMetres - (2.0F * P::HEAD_RADIUS * scale);
     const Vec3 feet = root - forward * (0.5F * length) + UP * T::LYING_HEIGHT;
     const Vec3 neck = root + forward * (0.5F * length) + UP * T::LYING_HEIGHT;
@@ -5240,32 +5459,6 @@ void MatchRenderer3D::State::addTouchlinePerson(
     return;
   }
 
-  if (painter != nullptr)
-  {
-    // Simply dressed: the painter has no print or strip to add.
-    figure = &scene.figures.emplace_back();
-    figure->root = root;
-    figure->forward = forward;
-    figure->side = side;
-    figure->torsoForward = forward;
-    figure->torsoSide = side;
-    figure->scale = scale;
-    figure->bulk = look.bulk;
-    figure->speed = person.speedMetresPerSecond;
-    figure->shirt = top;
-    figure->trim = top;
-    figure->shorts = legs;
-    figure->socks = legs;
-    figure->skin = look.skin;
-    figure->hair = look.hair;
-    figure->boots = T::SHOE_COLOR;
-    figure->hands = look.skin;
-    figure->hairStyle = static_cast<int>(look.hairStyle);
-    figure->beard = look.beard;
-    figure->touchline = true;
-    figure->seated = person.seated;
-    figure->seed = look.seed;
-  }
   // Seated on the bench, or on his feet (a simple stride while he walks).
   const bool seated = person.seated;
   const float hipHeight = (seated ? T::SEAT_HEIGHT : P::HIP_HEIGHT) * scale;
@@ -5304,6 +5497,7 @@ void MatchRenderer3D::State::addTouchlinePerson(
                  : PlayerRig::solveTwoBone(hip, ankle, P::THIGH_LENGTH * scale,
                                            P::SHIN_LENGTH * scale, forward)
                        .middle;
+      continue;
     }
     if (seated)
     {
@@ -5323,10 +5517,13 @@ void MatchRenderer3D::State::addTouchlinePerson(
                objectDepth, lod);
   }
   const Vec3 shoulders = pelvis + UP * (T::TORSO_LENGTH * scale);
-  orientedBox(pelvis + UP * (0.5F * T::TORSO_LENGTH * scale),
-              forward * (T::TORSO_DEPTH * scale),
-              side * (T::TORSO_HALF * scale),
-              UP * (0.5F * T::TORSO_LENGTH * scale), top, objectDepth);
+  if (figure == nullptr)
+  {
+    orientedBox(pelvis + UP * (0.5F * T::TORSO_LENGTH * scale),
+                forward * (T::TORSO_DEPTH * scale),
+                side * (T::TORSO_HALF * scale),
+                UP * (0.5F * T::TORSO_LENGTH * scale), top, objectDepth);
+  }
   for (const float which : {-1.0F, 1.0F})
   {
     const Vec3 shoulder =
@@ -5347,6 +5544,7 @@ void MatchRenderer3D::State::addTouchlinePerson(
                                   P::FOREARM_LENGTH * scale,
                                   side * (which * 0.6F) - forward * 0.4F)
               .middle;
+      continue;
     }
     addSegment(shoulder, hand, T::ARM_HALF * scale, T::ARM_HALF * scale * 0.75F,
                top, forward, objectDepth, lod);
@@ -5363,6 +5561,7 @@ void MatchRenderer3D::State::addTouchlinePerson(
     aimHead(*figure, headTurnTo(ballWorld, headCentre, figure->torsoUp,
                                 figure->torsoForward, figure->torsoSide));
     figure = nullptr;
+    return;
   }
   ScreenPoint head;
   if (!projection.project(headCentre, head))
@@ -5481,10 +5680,7 @@ void MatchRenderer3D::State::addBall(const MatchRenderSnapshot& snapshot,
     const float angle = std::min(distance / B::RADIUS, B::SPIN_MAX_PER_FRAME);
     for (Vec3& own : scene.ballAxes)
     {
-      own = RenderMath::normalize(
-          own * std::cos(angle) +
-          RenderMath::cross(axis, own) * std::sin(angle) +
-          axis * (RenderMath::dot(axis, own) * (1.0F - std::cos(angle))));
+      own = RenderMath::normalize(turned(own, axis, angle));
     }
   }
   if (ScreenPoint ahead;
@@ -5994,11 +6190,14 @@ void applyFrameSettings(RendererState& s, const MatchRenderSnapshot& snapshot,
                         const MatchRenderOptions& options)
 {
   // Resolve time of day from explicit override, Daylight flag, or kick-off.
+  // Only the painter knows a sunset; the software view has day and night.
+  const bool painted =
+      s.painter != nullptr && snapshot.pitchSurface != PitchSurface::TRAINING;
   MatchTimeOfDay tod = options.timeOfDay;
   if (tod == MatchTimeOfDay::AUTO)
   {
-    if (options.kickoffMinutes >= 16 * 60 &&
-        options.kickoffMinutes < 18 * 60 + 30)
+    if (painted && options.kickoffMinutes >= Tuning::Day::SUNSET_FROM_MINUTES &&
+        options.kickoffMinutes < Tuning::Day::SUNSET_UNTIL_MINUTES)
     {
       tod = MatchTimeOfDay::SUNSET;
     }
@@ -6247,6 +6446,7 @@ bool paintElsewhere(RendererState& s, const MatchRenderSnapshot& snapshot,
   s.playersOnScreen.clear();
   scene.figures.clear();
   scene.ballVisible = false;
+  s.collecting = true;
   addPlayerFigures(s, snapshot, alpha);
   for (std::size_t index = 0; index < snapshot.touchline.size(); ++index)
   {
@@ -6256,6 +6456,7 @@ bool paintElsewhere(RendererState& s, const MatchRenderSnapshot& snapshot,
   {
     s.addBall(snapshot, alpha);
   }
+  s.collecting = false;
   if (s.painter->paint(scene, viewport, *s.drawList))
   {
     return true;
@@ -6271,6 +6472,8 @@ void MatchRenderer3D::setPainter(
 {
   state->painter = std::move(scenePainter);
 }
+
+bool MatchRenderer3D::hasPainter() const { return state->painter != nullptr; }
 
 void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
                              const MatchRenderOptions& options,
@@ -6345,6 +6548,14 @@ void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
       {viewport.x + viewport.width, viewport.y + viewport.height}, true);
   if (paintElsewhere(s, snapshot, viewport, alpha))
   {
+    // The picture has its own shadows; the marks on the grass go on top.
+    s.drawPlayerCues(snapshot, alpha);
+#ifdef DEBUG
+    if (options.showAiDebug)
+    {
+      drawAiTargets(s, snapshot, alpha);
+    }
+#endif
     s.drawLabelsAndHover(options);
     s.drawScoreBug(snapshot, options);
     s.drawGoalSting(snapshot);

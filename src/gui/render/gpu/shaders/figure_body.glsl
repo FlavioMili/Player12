@@ -9,23 +9,7 @@ layout(set = 0, binding = 1, std430) readonly buffer OldFigures
 {
   FigureInstance oldFigures[];
 };
-layout(set = 1, binding = 1, std140, row_major) uniform Steps
-{
-  mat4 now;     // world to this picture, without its shift
-  mat4 before;  // and to the last one
-  vec4 sheet;   // z corners, w people of the detailed heads
-} steps;
-layout(location = 0) out vec3 seenNow;
-layout(location = 1) out vec3 seenBefore;
-
-// Same place as in the picture; a hair nearer, to win against itself.
-void placeMotion(vec3 world, vec3 old)
-{
-  seenNow = (steps.now * vec4(world, 1.0)).xyw;
-  seenBefore = (steps.before * vec4(old, 1.0)).xyw;
-  gl_Position = frame.viewProjection * vec4(world, 1.0);
-  gl_Position.z -= 2e-6 * gl_Position.w;
-}
+#include "motion.glsl"
 #endif
 
 layout(location = 0) in vec3 inPos;
@@ -142,10 +126,7 @@ void main()
     cA = f.shorts.rgb;
     cB = f.skin.rgb;
     cC = f.socks.rgb;
-    // Pack trim luminance/hue via colB.a and colC.a? No, pass trim cleanly!
-    // Wait: we have colA, colB, colC; for legs we pack trim in meta.xyz?
-    // Even cleaner: socks = cC, skin = cB, shorts = cA; sock top stripe uses
-    // f.trim via a subtle harmonic or pack trim in meta.xyz for legs!
+    // Legs carry the trim colour in meta.xyz and shorts.a in meta.w.
     m = vec4(f.trim.rgb, f.shorts.a);
   }
   else if (region == 7)  // Sleek football cleat

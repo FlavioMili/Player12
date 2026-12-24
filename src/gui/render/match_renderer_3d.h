@@ -40,6 +40,9 @@ class MatchRenderer3D final : public IMatchRenderer
   /** Paints matches with this instead of in software (null: in software).
    * Training grounds are always drawn in software. */
   void setPainter(std::unique_ptr<IMatchScenePainter> scenePainter);
+  /** Matches are painted elsewhere: false in software, also once a painter
+   * failed and was dropped. */
+  [[nodiscard]] bool hasPainter() const;
   bool projectPitch(PitchPoint pitch, float heightMetres, float& screenX,
                     float& screenY) const override;
 

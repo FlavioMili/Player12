@@ -24,6 +24,7 @@
 #include "gui/gui_scene.h"
 #include "gui/render/imatch_renderer.h"
 #include "gui/render/match_play_overlay.h"
+#include "gui/render/match_renderer_3d.h"
 #include "gui/scenes/match_analysis_panel.h"
 #include "gui/scenes/match_play_controller.h"
 #include "gui/scenes/match_play_prediction.h"
@@ -178,7 +179,9 @@ class MatchScene : public GUIScene
   /** Seconds the "skipping to the next highlight" note stays visible. */
   float skip_indicator_seconds = 0.0F;
   std::unique_ptr<IMatchRenderer> renderer_2d;
-  std::unique_ptr<IMatchRenderer> renderer_3d;
+  std::unique_ptr<MatchRenderer3D> renderer_3d;
+  /** The graphics card view is set up once a match, when 3D is first drawn. */
+  bool gpu_painter_tried = false;
   MatchViewMode view_mode = MatchViewMode::PITCH_2D;
   MatchCameraMode camera_mode = MatchCameraMode::BROADCAST;
   bool show_player_names = false;
@@ -402,6 +405,9 @@ class MatchScene : public GUIScene
   /** View and assistant choices behind the Options button. */
   void renderOptionsPopup(ImVec2 topRight);
   void renderFreeCameraOptions();
+  /** Time of day and weather, as far as the active 3D view can show them. */
+  void renderSkyOptions();
+  void prepareGpuPainter();
   void renderPitch(ImVec2 size);
   void renderStatistics(ImVec2 size);
   void renderEvents(ImVec2 size);

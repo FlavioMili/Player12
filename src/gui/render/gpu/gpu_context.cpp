@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <system_error>
 
 #include "global/logger.h"
 #include "global/paths.h"
@@ -50,10 +51,71 @@ SheetPixels readSheet(const char* file)
 
 namespace
 {
+/** FM_GPU_SHADER_DIR, else the shaders installed with the game's assets, else
+ * those of the build tree. */
 std::string shaderDirectory()
 {
-  const char* configured = std::getenv("FM_GPU_SHADER_DIR");
-  return configured != nullptr ? configured : FM_GPU_SHADER_DIR;
+  if (const char* configured = std::getenv("FM_GPU_SHADER_DIR");
+      configured != nullptr)
+  {
+    return configured;
+  }
+  std::string installed = AssetPaths::file("assets/shaders");
+  std::error_code error;
+  return std::filesystem::is_directory(installed, error) ? installed
+                                                         : FM_GPU_SHADER_DIR;
+}
+
+/** One kind of compiled shader a graphics driver may take. */
+struct ShaderFiles
+{
+  SDL_GPUShaderFormat format;
+  const char* ext;
+  const char* entry;
+};
+
+constexpr std::array<ShaderFiles, 4> SHADER_FILES{{
+    {SDL_GPU_SHADERFORMAT_SPIRV, ".spv", "main"},
+    {SDL_GPU_SHADERFORMAT_MSL, ".metal", "main0"},
+    {SDL_GPU_SHADERFORMAT_DXIL, ".dxil", "main"},
+    {SDL_GPU_SHADERFORMAT_DXBC, ".dxbc", "main"},
+}};
+
+/** The first kind among `formats` whose files are there; null if none is. */
+const ShaderFiles* shaderFilesFor(SDL_GPUShaderFormat formats)
+{
+  const std::string probe = shaderDirectory() + "/depth.frag";
+  for (const ShaderFiles& files : SHADER_FILES)
+  {
+    std::error_code error;
+    if ((formats & files.format) != 0U &&
+        std::filesystem::exists(probe + files.ext, error))
+    {
+      return &files;
+    }
+  }
+  return nullptr;
+}
+
+/** A staging buffer holding `data`; null when there is no memory for it. */
+SDL_GPUTransferBuffer* stagingOf(SDL_GPUDevice* gpu,
+                                 std::span<const std::byte> data)
+{
+  const SDL_GPUTransferBufferCreateInfo info{
+      .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+      .size = static_cast<Uint32>(data.size()),
+      .props = 0};
+  SDL_GPUTransferBuffer* made = SDL_CreateGPUTransferBuffer(gpu, &info);
+  if (made == nullptr) return nullptr;
+  void* mapped = SDL_MapGPUTransferBuffer(gpu, made, false);
+  if (mapped == nullptr)
+  {
+    SDL_ReleaseGPUTransferBuffer(gpu, made);
+    return nullptr;
+  }
+  std::memcpy(mapped, data.data(), data.size());
+  SDL_UnmapGPUTransferBuffer(gpu, made);
+  return made;
 }
 
 void warn(const std::string& what)
@@ -147,31 +209,12 @@ Context::Context(SDL_GPUDevice* gpuDevice, const MatchGraphics& wanted)
     shadowFormat = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
   }
 
-  // Portable shader format negotiation across Vulkan, Metal and Direct3D 12.
-  const SDL_GPUShaderFormat supported = SDL_GetGPUShaderFormats(gpu);
-  const std::string dir = shaderDirectory();
-  struct BackendChoice
+  if (const ShaderFiles* files = shaderFilesFor(SDL_GetGPUShaderFormats(gpu));
+      files != nullptr)
   {
-    SDL_GPUShaderFormat format;
-    const char* ext;
-    const char* entry;
-  };
-  constexpr std::array<BackendChoice, 4> CHOICES{{
-      {SDL_GPU_SHADERFORMAT_SPIRV, ".spv", "main"},
-      {SDL_GPU_SHADERFORMAT_MSL, ".metal", "main0"},
-      {SDL_GPU_SHADERFORMAT_DXIL, ".dxil", "main"},
-      {SDL_GPU_SHADERFORMAT_DXBC, ".dxbc", "main"},
-  }};
-  for (const BackendChoice& choice : CHOICES)
-  {
-    if ((supported & choice.format) != 0U &&
-        std::filesystem::exists(dir + "/depth.frag" + choice.ext))
-    {
-      activeShaderFormat = choice.format;
-      shaderExt = choice.ext;
-      shaderEntry = choice.entry;
-      break;
-    }
+    activeShaderFormat = files->format;
+    shaderExt = files->ext;
+    shaderEntry = files->entry;
   }
 }
 
@@ -308,18 +351,17 @@ SDL_GPUBuffer* Context::buffer(SDL_GPUBufferUsageFlags usage,
   const auto size = static_cast<Uint32>(data.size());
   const SDL_GPUBufferCreateInfo info{.usage = usage, .size = size, .props = 0};
   SDL_GPUBuffer* made = SDL_CreateGPUBuffer(gpu, &info);
-  const SDL_GPUTransferBufferCreateInfo staging{
-      .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = size, .props = 0};
-  SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(gpu, &staging);
-  if (made == nullptr || transfer == nullptr)
+  SDL_GPUTransferBuffer* transfer =
+      made != nullptr ? stagingOf(gpu, data) : nullptr;
+  SDL_GPUCommandBuffer* commands =
+      transfer != nullptr ? SDL_AcquireGPUCommandBuffer(gpu) : nullptr;
+  if (commands == nullptr)
   {
     warn("buffer");
+    SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+    SDL_ReleaseGPUBuffer(gpu, made);
     return nullptr;
   }
-  std::memcpy(SDL_MapGPUTransferBuffer(gpu, transfer, false), data.data(),
-              size);
-  SDL_UnmapGPUTransferBuffer(gpu, transfer);
-  SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(gpu);
   SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
   const SDL_GPUTransferBufferLocation from{.transfer_buffer = transfer,
                                            .offset = 0};
@@ -388,20 +430,17 @@ SDL_GPUTexture* Context::texture(SDL_GPUTextureFormat format,
   }
   info.sample_count = SDL_GPU_SAMPLECOUNT_1;
   SDL_GPUTexture* made = SDL_CreateGPUTexture(gpu, &info);
-  const SDL_GPUTransferBufferCreateInfo staging{
-      .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
-      .size = static_cast<Uint32>(data.size()),
-      .props = 0};
-  SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(gpu, &staging);
-  if (made == nullptr || transfer == nullptr)
+  SDL_GPUTransferBuffer* transfer =
+      made != nullptr ? stagingOf(gpu, data) : nullptr;
+  SDL_GPUCommandBuffer* commands =
+      transfer != nullptr ? SDL_AcquireGPUCommandBuffer(gpu) : nullptr;
+  if (commands == nullptr)
   {
     warn("texture");
+    SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+    SDL_ReleaseGPUTexture(gpu, made);
     return nullptr;
   }
-  std::memcpy(SDL_MapGPUTransferBuffer(gpu, transfer, false), data.data(),
-              data.size());
-  SDL_UnmapGPUTransferBuffer(gpu, transfer);
-  SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(gpu);
   SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
   for (std::uint32_t layer = 0; layer < layers; ++layer)
   {
@@ -471,8 +510,17 @@ void StreamBuffer::upload(const Context& context, SDL_GPUCopyPass* copy,
         .props = 0};
     transfer = SDL_CreateGPUTransferBuffer(context.device(), &staging);
   }
-  std::memcpy(SDL_MapGPUTransferBuffer(context.device(), transfer, true),
-              data.data(), size);
+  void* mapped =
+      gpuBuffer != nullptr && transfer != nullptr
+          ? SDL_MapGPUTransferBuffer(context.device(), transfer, true)
+          : nullptr;
+  if (mapped == nullptr)
+  {
+    warn("stream buffer");
+    release(context);
+    return;
+  }
+  std::memcpy(mapped, data.data(), size);
   SDL_UnmapGPUTransferBuffer(context.device(), transfer);
   const SDL_GPUTransferBufferLocation from{.transfer_buffer = transfer,
                                            .offset = 0};
@@ -482,14 +530,65 @@ void StreamBuffer::upload(const Context& context, SDL_GPUCopyPass* copy,
 
 void StreamBuffer::release(const Context& context)
 {
-  if (gpuBuffer != nullptr)
-  {
-    SDL_ReleaseGPUBuffer(context.device(), gpuBuffer);
-    SDL_ReleaseGPUTransferBuffer(context.device(), transfer);
-  }
+  SDL_ReleaseGPUBuffer(context.device(), gpuBuffer);
+  SDL_ReleaseGPUTransferBuffer(context.device(), transfer);
   gpuBuffer = nullptr;
   transfer = nullptr;
   capacity = 0;
+}
+
+SDL_Renderer* makeRenderer(SDL_Window* window, bool hdr)
+{
+  constexpr SDL_GPUShaderFormat ALL =
+      SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_MSL |
+      SDL_GPU_SHADERFORMAT_DXIL | SDL_GPU_SHADERFORMAT_DXBC;
+  if (shaderFilesFor(ALL) == nullptr)
+  {
+    Logger::info("GPU match view: no shaders in " + shaderDirectory());
+    return nullptr;
+  }
+  const SDL_PropertiesID props = SDL_CreateProperties();
+  SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING,
+                        SDL_GPU_RENDERER);
+  SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER,
+                         window);
+  if (hdr)
+  {
+    SDL_SetNumberProperty(props,
+                          SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
+                          SDL_COLORSPACE_SRGB_LINEAR);
+  }
+  // SDL then picks a driver that takes the shaders at hand: Vulkan rather than
+  // Direct3D on Windows when they are SPIR-V.
+  const auto offer = [props](const char* property, SDL_GPUShaderFormat format)
+  {
+    SDL_SetBooleanProperty(props, property, shaderFilesFor(format) != nullptr);
+  };
+  offer(SDL_PROP_RENDERER_CREATE_GPU_SHADERS_SPIRV_BOOLEAN,
+        SDL_GPU_SHADERFORMAT_SPIRV);
+  offer(SDL_PROP_RENDERER_CREATE_GPU_SHADERS_DXIL_BOOLEAN,
+        SDL_GPU_SHADERFORMAT_DXIL);
+  offer(SDL_PROP_RENDERER_CREATE_GPU_SHADERS_MSL_BOOLEAN,
+        SDL_GPU_SHADERFORMAT_MSL);
+  SDL_Renderer* made = SDL_CreateRendererWithProperties(props);
+  SDL_DestroyProperties(props);
+  if (made == nullptr)
+  {
+    warn("renderer");
+    return nullptr;
+  }
+  SDL_GPUDevice* device = SDL_GetGPURendererDevice(made);
+  if (device == nullptr ||
+      shaderFilesFor(SDL_GetGPUShaderFormats(device)) == nullptr)
+  {
+    Logger::info("GPU match view: no shaders for this graphics driver");
+    SDL_DestroyRenderer(made);
+    return nullptr;
+  }
+  // No finished pictures waiting in line: each one more is a frame of delay
+  // between the stick and the pitch.
+  SDL_SetGPUAllowedFramesInFlight(device, 1);
+  return made;
 }
 
 std::array<float, 4> linearColor(ImU32 color)

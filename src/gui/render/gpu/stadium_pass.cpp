@@ -507,11 +507,12 @@ class StadiumPass final : public Pass
   void upload(const Frame& frame, SDL_GPUCopyPass* /*copy*/) override
   {
     if (frame.scene.geometry == nullptr ||
-        (opaqueBuffer != nullptr &&
-         frame.scene.geometryRevision == builtRevision))
+        frame.scene.geometryRevision == builtRevision)
     {
       return;
     }
+    // One try for each stadium: without memory a new one every frame would
+    // only stall the match.
     rebuild(frame.context, *frame.scene.geometry);
     builtRevision = frame.scene.geometryRevision;
   }
@@ -570,27 +571,14 @@ class StadiumPass final : public Pass
     const SDL_GPUBufferBinding vbinding{.buffer = opaqueBuffer, .offset = 0};
     SDL_BindGPUVertexBuffers(pass, 0, &vbinding, 1);
 
-    using S = MatchRender3DTuning::Stands;
-    constexpr float LENGTH = MatchTuning::Pitch::MATCH_LENGTH_METRES;
-    constexpr float WIDTH = MatchTuning::Pitch::MATCH_WIDTH_METRES;
-    const Vec3 eye = frame.scene.eye;
     const Frustum frustum =
         Frustum::fromViewProjection(frame.uniforms.viewProjection);
-    const auto visibleSide = [&](Stadium3D::Side side)
-    {
-      using enum Stadium3D::Side;
-      if (side == SOUTH && eye.y < -S::SIDE_FRONT) return false;
-      if (side == NORTH && eye.y > WIDTH + S::SIDE_FRONT) return false;
-      if (side == WEST && eye.x < -S::END_FRONT) return false;
-      if (side == EAST && eye.x > LENGTH + S::END_FRONT) return false;
-      return true;
-    };
 
     // Per-section 3D frustum culling: skip every stand section, tower, board
     // run, or goal that lies completely outside the camera frustum.
     for (const DrawBatch& b : batches)
     {
-      if (b.count > 0U && visibleSide(b.side) &&
+      if (b.count > 0U && standFacesEye(b.side, frame.scene.eye) &&
           frustum.intersectsBox(b.aabbMin, b.aabbMax))
       {
         SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);

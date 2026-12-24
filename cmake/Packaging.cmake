@@ -88,6 +88,14 @@ install(DIRECTORY assets
   PATTERN "imgui.ini" EXCLUDE
   PATTERN "config/settings.json" EXCLUDE
   PATTERN ".DS_Store" EXCLUDE)
+# Shaders of the GPU match view, compiled by src/CMakeLists.txt when glslc is
+# there. Without them the game draws matches in software.
+if(GLSLC_EXECUTABLE)
+  install(DIRECTORY "${PROJECT_BINARY_DIR}/shaders"
+    DESTINATION "${FM_DATA_DESTINATION}/assets"
+    COMPONENT ${FM_COMPONENT}
+    FILES_MATCHING PATTERN "*.spv")
+endif()
 
 # -----------------------------------------------------------------------------
 # Licenses: the game's own plus every third-party component linked in.

@@ -193,6 +193,9 @@ bool HeadModel::create(const Context& context)
   shadow.cull = SDL_GPU_CULLMODE_NONE;
   shadow.shadow = true;
   shadowPipeline = context.pipeline(shadow);
+  shadow.fragment = "head_hair_shadow.frag";
+  shadow.fragmentResources = {.samplers = 1, .uniformBuffers = 1};
+  hairShadowPipeline = context.pipeline(shadow);
 
   if (context.temporal())
   {
@@ -205,12 +208,19 @@ bool HeadModel::create(const Context& context)
     motion.motion = true;
     motion.depthWrite = false;
     motionPipeline = context.pipeline(motion);
-    if (motionPipeline == nullptr) return false;
+    motion.fragment = "head_hair_motion.frag";
+    motion.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
+    hairMotionPipeline = context.pipeline(motion);
+    if (motionPipeline == nullptr || hairMotionPipeline == nullptr)
+    {
+      return false;
+    }
   }
 
   loaded = skinSheet != nullptr && hairSheet != nullptr &&
            sheetSampler != nullptr && solidPipeline != nullptr &&
-           hairPipeline != nullptr && shadowPipeline != nullptr;
+           hairPipeline != nullptr && shadowPipeline != nullptr &&
+           hairShadowPipeline != nullptr;
   return loaded;
 }
 
@@ -221,6 +231,8 @@ void HeadModel::release(const Context& context)
   SDL_ReleaseGPUGraphicsPipeline(device, hairPipeline);
   SDL_ReleaseGPUGraphicsPipeline(device, shadowPipeline);
   SDL_ReleaseGPUGraphicsPipeline(device, motionPipeline);
+  SDL_ReleaseGPUGraphicsPipeline(device, hairShadowPipeline);
+  SDL_ReleaseGPUGraphicsPipeline(device, hairMotionPipeline);
   SDL_ReleaseGPUBuffer(device, cornerBuffer);
   SDL_ReleaseGPUBuffer(device, shapeBuffer);
   SDL_ReleaseGPUBuffer(device, indexBuffer);
@@ -281,6 +293,21 @@ void HeadModel::drawRange(SDL_GPURenderPass* pass, const Range& range,
   SDL_DrawGPUIndexedPrimitives(pass, range.count, 1, range.first, 0, instance);
 }
 
+void HeadModel::bindHairSheet(SDL_GPURenderPass* pass) const
+{
+  const SDL_GPUTextureSamplerBinding binding{.texture = hairSheet,
+                                             .sampler = sheetSampler};
+  SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+}
+
+void HeadModel::drawHaircut(SDL_GPURenderPass* pass, const Wearer& wearer) const
+{
+  if (wearer.head.hair < 0) return;
+  drawRange(pass,
+            ranges[2U + brows + static_cast<std::size_t>(wearer.head.hair)],
+            wearer.instance);
+}
+
 void HeadModel::draw(const Frame& frame, SDL_GPURenderPass* pass,
                      SDL_GPUBuffer* figures,
                      const std::vector<Wearer>& wearers) const
@@ -309,12 +336,7 @@ void HeadModel::draw(const Frame& frame, SDL_GPURenderPass* pass,
   {
     drawRange(pass, ranges[1], wearer.instance);
     drawRange(pass, ranges[2U + wearer.head.brow], wearer.instance);
-    if (wearer.head.hair >= 0)
-    {
-      drawRange(pass,
-                ranges[2U + brows + static_cast<std::size_t>(wearer.head.hair)],
-                wearer.instance);
-    }
+    drawHaircut(pass, wearer);
   }
 }
 
@@ -329,12 +351,13 @@ void HeadModel::drawShadow(const Frame& frame, SDL_GPURenderPass* pass,
   for (const Wearer& wearer : wearers)
   {
     drawRange(pass, ranges[0], wearer.instance);
-    if (wearer.head.hair >= 0)
-    {
-      drawRange(pass,
-                ranges[2U + brows + static_cast<std::size_t>(wearer.head.hair)],
-                wearer.instance);
-    }
+  }
+  SDL_BindGPUGraphicsPipeline(pass, hairShadowPipeline);
+  bind(pass, figures);
+  bindHairSheet(pass);
+  for (const Wearer& wearer : wearers)
+  {
+    drawHaircut(pass, wearer);
   }
 }
 
@@ -352,14 +375,17 @@ void HeadModel::drawMotion(const Frame& frame, SDL_GPURenderPass* pass,
   for (const Wearer& wearer : wearers)
   {
     drawRange(pass, ranges[0], wearer.instance);
+  }
+  SDL_BindGPUGraphicsPipeline(pass, hairMotionPipeline);
+  bind(pass, figures);
+  SDL_BindGPUVertexStorageBuffers(pass, 2, &oldFigures, 1);
+  bindHairSheet(pass);
+  SDL_PushGPUFragmentUniformData(frame.commands, 1, &look, sizeof(look));
+  for (const Wearer& wearer : wearers)
+  {
     drawRange(pass, ranges[1], wearer.instance);
     drawRange(pass, ranges[2U + wearer.head.brow], wearer.instance);
-    if (wearer.head.hair >= 0)
-    {
-      drawRange(pass,
-                ranges[2U + brows + static_cast<std::size_t>(wearer.head.hair)],
-                wearer.instance);
-    }
+    drawHaircut(pass, wearer);
   }
 }
 }  // namespace MatchGpu

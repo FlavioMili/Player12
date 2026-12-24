@@ -63,7 +63,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            gcc-14 g++-14 ninja-build ccache pkg-config file \
+            gcc-14 g++-14 ninja-build ccache pkg-config file glslc \
             libasound2-dev libpulse-dev libaudio-dev libjack-dev libsndio-dev \
             libpipewire-0.3-dev libx11-dev libxext-dev libxrandr-dev \
             libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
@@ -158,6 +158,7 @@ jobs:
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/extract"
           pkg=$(find "$RUNNER_TEMP/extract" -mindepth 1 -maxdepth 1 -type d)
           ldd "$pkg/bin/Player12"
+          test -s "$pkg/share/footballmanagement/assets/shaders/depth.frag.spv"
           packaging/smoke_test.sh "$pkg" "$pkg/bin/Player12" \
             "$XDG_DATA_HOME/FlavioMili/FootballManagement"
 
@@ -326,6 +327,14 @@ jobs:
       - name: Install ccache
         run: choco install ccache --no-progress -y
 
+      # Compiles the shaders of the GPU match view; the runner has MSYS2.
+      - name: Install glslc
+        shell: pwsh
+        run: |
+          C:\msys64\usr\bin\pacman.exe -Sy --noconfirm --needed mingw-w64-x86_64-shaderc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          C:\msys64\mingw64\bin\glslc.exe --version
+
       - name: Set up the MSVC environment
         shell: pwsh
         run: |
@@ -361,6 +370,7 @@ jobs:
           -DCMAKE_C_COMPILER_LAUNCHER=ccache
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DBUILD_TESTING=OFF
+          -DGLSLC_EXECUTABLE=C:/msys64/mingw64/bin/glslc.exe
           "-DFM_VERSION=$env:FM_VERSION"
           $env:FM_PACKAGE_OPTIONS.Split(" ")
 
@@ -393,6 +403,7 @@ jobs:
           pkg=$(find "$extract" -mindepth 1 -maxdepth 1 -type d)
           test -s "$pkg/Player12.exe"
           test -s "$pkg/assets/db/schema.sql"
+          test -s "$pkg/assets/shaders/depth.frag.spv"
           test -s "$pkg/assets/config/stats_config.json"
           test -s "$pkg/README.txt"
           test -s "$pkg/licenses/LICENSE"

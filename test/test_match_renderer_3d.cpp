@@ -37,6 +37,7 @@
 #include "gui/render/match_render_math.h"
 #include "gui/render/match_renderer_2d.h"
 #include "gui/render/match_renderer_3d.h"
+#include "gui/render/match_scene_painter.h"
 #include "gui/render/match_stadium_3d.h"
 #include "gui/scenes/match_scene.h"
 #include "gui/widgets/theme.h"
@@ -1191,6 +1192,23 @@ void paintFrame(SDL_Renderer* renderer)
  * Renders @p frames frames straight through @p target while the match runs,
  * and returns the median render time in milliseconds.
  */
+/** Notes the world it is asked to paint; `works` false: it fails. */
+class NotingPainter final : public IMatchScenePainter
+{
+ public:
+  NotingPainter(MatchWorld& noted, bool paints) : seen(noted), works(paints) {}
+  bool paint(const MatchWorld& scene, const MatchViewport& /*viewport*/,
+             ImDrawList& /*drawList*/) override
+  {
+    seen = scene;
+    return works;
+  }
+
+ private:
+  MatchWorld& seen;
+  bool works;
+};
+
 float renderDirect(MatchEngine& engine, float frameSeconds,
                    IMatchRenderer& target, const MatchRenderOptions& options,
                    int frames, const std::vector<MatchEvent>* events)
@@ -1696,6 +1714,26 @@ TEST_F(MatchRenderer3DSceneTest, SwitchesViewsAndCapturesFrames)
     dayOptions.cameraMode = MatchCameraMode::PLAYER_FOLLOW;
     direct(dayRenderer, dayOptions, 90, nullptr);
     capture("match_3d_day_follow.bmp");
+
+    // A painter set after software frames takes over; one that fails is gone.
+    // An 18:00 kick-off is an evening for it, and a night in software.
+    {
+      MatchWorld seen;
+      MatchRenderer3D painted;
+      MatchRenderOptions evening;
+      evening.frameSeconds = FRAME_SECONDS;
+      evening.kickoffMinutes = 18 * 60;
+      direct(painted, evening, 1, nullptr);
+      EXPECT_FALSE(painted.hasPainter());
+      painted.setPainter(std::make_unique<NotingPainter>(seen, true));
+      direct(painted, evening, 2, nullptr);
+      EXPECT_TRUE(painted.hasPainter());
+      EXPECT_EQ(seen.timeOfDay, MatchTimeOfDay::SUNSET);
+      EXPECT_FALSE(seen.figures.empty());
+      painted.setPainter(std::make_unique<NotingPainter>(seen, false));
+      direct(painted, evening, 1, nullptr);
+      EXPECT_FALSE(painted.hasPainter());
+    }
 
     // Night and day at 720p and at 2560x1440 with the HiDPI scale of 2,
     // broadcast and follow cameras, straight through the renderer.

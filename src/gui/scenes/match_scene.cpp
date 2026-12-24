@@ -34,7 +34,6 @@
 #include "gui/render/gpu/match_gpu_painter.h"
 #include "gui/render/match_kit_colors.h"
 #include "gui/render/match_renderer_2d.h"
-#include "gui/render/match_renderer_3d.h"
 #include "gui/scenes/lineup_scene.h"
 #include "gui/scenes/main_game_scene.h"
 #include "gui/scenes/match_report_scene.h"
@@ -150,6 +149,13 @@ std::string cameraHelpText()
 /** Kick-offs from 10:00 to 17:29 are played in daylight. */
 constexpr int DAY_LOOK_FROM_MINUTES = 10 * 60;
 constexpr int DAY_LOOK_UNTIL_MINUTES = (17 * 60) + 30;
+
+/** Day kick-offs (10:00 to 17:29) are shown in daylight. */
+bool kicksOffInDaylight(int kickoffMinutes)
+{
+  return kickoffMinutes >= DAY_LOOK_FROM_MINUTES &&
+         kickoffMinutes < DAY_LOOK_UNTIL_MINUTES;
+}
 
 /** Share of the focus view the shouts chip may take across. */
 constexpr float FOCUS_SHOUTS_WIDTH_SHARE = 0.33F;
@@ -1113,24 +1119,14 @@ void MatchScene::onEnter()
         fixture_type = fixture->getMatchType();
         fixture_when =
             Format::matchDay(fixture->getDate(), fixture->getKickoff());
-        // Day kick-offs (10:00 to 17:29) are shown in daylight.
         kickoff_minutes = fixture->getKickoff();
-        day_look = kickoff_minutes >= DAY_LOOK_FROM_MINUTES &&
-                   kickoff_minutes < DAY_LOOK_UNTIL_MINUTES;
+        day_look = kicksOffInDaylight(kickoff_minutes);
       }
     }
 
     renderer_2d = std::make_unique<MatchRenderer2D>();
-    auto broadcast = std::make_unique<MatchRenderer3D>();
-    const Settings& chosen = SettingsManager::instance()->get();
-    MatchGraphics graphics = MatchGraphics::of(
-        static_cast<MatchGraphics::Detail>(chosen.match_detail),
-        static_cast<float>(chosen.match_resolution) / 100.0F);
-    graphics.steadyFps =
-        std::min(static_cast<float>(std::max(chosen.fps_limit, 1)), 60.0F);
-    broadcast->setPainter(
-        makeGpuMatchPainter(guiView->getRenderer(), graphics));
-    renderer_3d = std::move(broadcast);
+    renderer_3d = std::make_unique<MatchRenderer3D>();
+    gpu_painter_tried = false;
     if (const auto view = configuredMatchView())
     {
       lastChoices().viewMode = *view;
@@ -2532,6 +2528,64 @@ void MatchScene::renderViewControls()
   }
 }
 
+void MatchScene::renderSkyOptions()
+{
+  struct TimeChoice
+  {
+    MatchTimeOfDay time;
+    const char* label;
+    bool needsPainter;
+  };
+  using enum MatchTimeOfDay;
+  constexpr std::array<TimeChoice, 5> TIMES{{
+      {AUTO, "MATCH_TIME_AUTO", false},
+      {AFTERNOON, "MATCH_TIME_AFTERNOON", false},
+      {SUNSET, "MATCH_TIME_SUNSET", true},
+      {OVERCAST, "MATCH_TIME_OVERCAST", true},
+      {NIGHT, "MATCH_TIME_NIGHT", false},
+  }};
+  // The software view knows only day and night, and has no weather.
+  const bool painted = renderer_3d && renderer_3d->hasPainter();
+  const bool plainDay =
+      !painted && (time_of_day == SUNSET || time_of_day == OVERCAST);
+  const MatchTimeOfDay shown = plainDay ? AFTERNOON : time_of_day;
+  const auto current = std::ranges::find(TIMES, shown, &TimeChoice::time);
+  ImGui::SetNextItemWidth(scaled(140.0F));
+  if (ImGui::BeginCombo(LOC("MATCH_TIME_LABEL"),
+                        current != TIMES.end() ? LOC(current->label) : ""))
+  {
+    for (const TimeChoice& choice : TIMES)
+    {
+      if (choice.needsPainter && !painted)
+      {
+        continue;
+      }
+      if (ImGui::Selectable(LOC(choice.label), choice.time == shown))
+      {
+        time_of_day = choice.time;
+        day_look = choice.time == AUTO ? kicksOffInDaylight(kickoff_minutes)
+                                       : choice.time != NIGHT;
+      }
+    }
+    ImGui::EndCombo();
+  }
+  if (!painted)
+  {
+    return;
+  }
+  const std::array<const char*, 4> weatherLabels{
+      LOC("MATCH_WEATHER_CLEAR"), LOC("MATCH_WEATHER_RAIN"),
+      LOC("MATCH_WEATHER_STORM"), LOC("MATCH_WEATHER_SNOW")};
+  int weatherIdx = static_cast<int>(match_weather);
+  ImGui::SetNextItemWidth(scaled(140.0F));
+  if (ImGui::Combo(LOC("MATCH_WEATHER_LABEL"), &weatherIdx,
+                   weatherLabels.data(),
+                   static_cast<int>(weatherLabels.size())))
+  {
+    match_weather = static_cast<MatchWeather>(weatherIdx);
+  }
+}
+
 void MatchScene::renderOptionsPopup(ImVec2 topRight)
 {
   // Opens leftwards from its button, which sits near the right edge.
@@ -2549,36 +2603,7 @@ void MatchScene::renderOptionsPopup(ImVec2 topRight)
   if (view_mode == MatchViewMode::BROADCAST_3D)
   {
     ImGui::Checkbox(LOC("MATCH_SHOW_NAMES"), &show_player_names);
-    const std::array<const char*, 5> timeLabels{
-        LOC("MATCH_TIME_AUTO"), LOC("MATCH_TIME_AFTERNOON"),
-        LOC("MATCH_TIME_SUNSET"), LOC("MATCH_TIME_OVERCAST"),
-        LOC("MATCH_TIME_NIGHT")};
-    int timeIdx = static_cast<int>(time_of_day);
-    ImGui::SetNextItemWidth(scaled(140.0F));
-    if (ImGui::Combo(LOC("MATCH_TIME_LABEL"), &timeIdx, timeLabels.data(),
-                     static_cast<int>(timeLabels.size())))
-    {
-      time_of_day = static_cast<MatchTimeOfDay>(timeIdx);
-      if (time_of_day == MatchTimeOfDay::NIGHT)
-      {
-        day_look = false;
-      }
-      else if (time_of_day != MatchTimeOfDay::AUTO)
-      {
-        day_look = true;
-      }
-    }
-    const std::array<const char*, 4> weatherLabels{
-        LOC("MATCH_WEATHER_CLEAR"), LOC("MATCH_WEATHER_RAIN"),
-        LOC("MATCH_WEATHER_STORM"), LOC("MATCH_WEATHER_SNOW")};
-    int weatherIdx = static_cast<int>(match_weather);
-    ImGui::SetNextItemWidth(scaled(140.0F));
-    if (ImGui::Combo(LOC("MATCH_WEATHER_LABEL"), &weatherIdx,
-                     weatherLabels.data(),
-                     static_cast<int>(weatherLabels.size())))
-    {
-      match_weather = static_cast<MatchWeather>(weatherIdx);
-    }
+    renderSkyOptions();
     if (camera_mode == MatchCameraMode::FREE)
     {
       renderFreeCameraOptions();
@@ -2716,6 +2741,23 @@ void MatchScene::renderFocusShouts(ImVec2 origin, ImVec2 size)
   ImGui::EndChild();
 }
 
+void MatchScene::prepareGpuPainter()
+{
+  if (gpu_painter_tried || !renderer_3d)
+  {
+    return;
+  }
+  gpu_painter_tried = true;
+  const Settings& chosen = SettingsManager::instance()->get();
+  MatchGraphics graphics =
+      MatchGraphics::of(static_cast<MatchGraphics::Detail>(chosen.match_detail),
+                        static_cast<float>(chosen.match_resolution) / 100.0F);
+  graphics.steadyFps =
+      std::min(static_cast<float>(std::max(chosen.fps_limit, 1)), 60.0F);
+  renderer_3d->setPainter(
+      makeGpuMatchPainter(guiView->getRenderer(), graphics));
+}
+
 void MatchScene::renderPitch(ImVec2 size)
 {
   // Both views consume the same snapshot through the renderer interface.
@@ -2762,6 +2804,7 @@ void MatchScene::renderPitch(ImVec2 size)
                 .y = viewOrigin.y,
                 .width = size.x,
                 .height = size.y};
+    prepareGpuPainter();
     renderer = renderer_3d.get();
     renderOptions.cameraMode = camera_mode;
     renderOptions.showPlayerNames = show_player_names;

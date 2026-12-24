@@ -84,6 +84,9 @@ class HeadModel
   };
   bool read(const Context& context);
   void bind(SDL_GPURenderPass* pass, SDL_GPUBuffer* figures) const;
+  void bindHairSheet(SDL_GPURenderPass* pass) const;
+  /** The haircut of one head, if it wears any. */
+  void drawHaircut(SDL_GPURenderPass* pass, const Wearer& wearer) const;
   static void drawRange(SDL_GPURenderPass* pass, const Range& range,
                         std::uint32_t instance);
 
@@ -98,6 +101,9 @@ class HeadModel
   SDL_GPUGraphicsPipeline* hairPipeline = nullptr;
   SDL_GPUGraphicsPipeline* shadowPipeline = nullptr;
   SDL_GPUGraphicsPipeline* motionPipeline = nullptr;
+  /** The cards of hair, brows and lashes, cut out as in the picture. */
+  SDL_GPUGraphicsPipeline* hairShadowPipeline = nullptr;
+  SDL_GPUGraphicsPipeline* hairMotionPipeline = nullptr;
   SDL_GPUBuffer* cornerBuffer = nullptr;
   SDL_GPUBuffer* shapeBuffer = nullptr;
   SDL_GPUBuffer* indexBuffer = nullptr;

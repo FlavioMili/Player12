@@ -21,6 +21,15 @@ verified. Other C++23 compilers require their own clean validation.
   dimensions live in `match_dimensions.h` so that editing `match_tuning.h`
   rebuilds the match code only.
 
+## Shaders
+
+The GPU match view needs `glslc` (from shaderc) when configuring; without it
+the game still builds, packages and draws matches in software. Compiled
+shaders go to `shaders/` in the build tree and are installed as
+`assets/shaders`. The game looks in `FM_GPU_SHADER_DIR`, then in its installed
+assets, then in the build tree. They are SPIR-V, so the GPU view needs Vulkan;
+macOS packages use the software view.
+
 ## Presets
 
 Run from the source root:

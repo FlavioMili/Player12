@@ -449,6 +449,9 @@ struct MatchRender3DTuning final
     static constexpr float MAX_CYCLES_PER_FRAME = 0.3F;
     static constexpr float TELEPORT_METRES = 12.0F;
     static constexpr float CULL_MARGIN_PIXELS = 80.0F;
+    /** The furthest a shadow falls from a person (m): a tall player jumping
+     * in the low evening sun of the painted view. */
+    static constexpr float SHADOW_REACH_METRES = 9.0F;
     /** Below this projected height a team-coloured disc marks the feet. */
     static constexpr float MARKER_MAX_PIXELS = 34.0F;
     static constexpr float MARKER_RADIUS = 0.42F;
@@ -774,6 +777,8 @@ struct MatchRender3DTuning final
     /** Soft edge added around each blade (metres). */
     static constexpr float PENUMBRA = 0.2F;
     static constexpr float RING_RADIUS = 0.62F;
+    /** Half the width (m) of a body that hides the ring behind it. */
+    static constexpr float RING_BODY_HALF_WIDTH = 0.26F;
     static constexpr int RING_SEGMENTS = 20;
     static constexpr float RING_THICKNESS = 2.2F;
     static constexpr float RING_PULSE = 0.08F;
@@ -800,6 +805,9 @@ struct MatchRender3DTuning final
   {
     static constexpr int DAY_FROM_MINUTES = 10 * 60;
     static constexpr int DAY_UNTIL_MINUTES = (17 * 60) + 30;
+    /** Kick-offs the painted view shows in the evening sun. */
+    static constexpr int SUNSET_FROM_MINUTES = 16 * 60;
+    static constexpr int SUNSET_UNTIL_MINUTES = (18 * 60) + 30;
     static constexpr float AMBIENT = 0.58F;
     static constexpr float DIFFUSE = 0.62F;
     static constexpr float SKY = 0.1F;

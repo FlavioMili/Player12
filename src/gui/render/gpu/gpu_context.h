@@ -375,6 +375,9 @@ struct ShadowUniforms
   std::array<std::uint32_t, 3> pad{};
 };
 
+/** See makeGpuMatchRenderer(). */
+SDL_Renderer* makeRenderer(SDL_Window* window, bool hdr);
+
 /** sRGB `IM_COL32` to linear floats (alpha 1). */
 std::array<float, 4> linearColor(ImU32 color);
 }  // namespace MatchGpu

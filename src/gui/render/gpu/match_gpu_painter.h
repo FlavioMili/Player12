@@ -13,6 +13,7 @@
 #include "gui/render/match_scene_painter.h"
 
 struct SDL_Renderer;
+struct SDL_Window;
 
 /** How much work the graphics card may spend on a match. */
 struct MatchGraphics
@@ -45,6 +46,13 @@ struct MatchGraphics
   /** Multiplies the size at which a figure earns its finer models. */
   float figureDetail = 1.0F;
 };
+
+/**
+ * A renderer for `window` whose graphics card can draw matches: its driver
+ * takes the shaders that came with the game. Null otherwise; the window is
+ * then free for any other renderer. `hdr` asks for linear light output.
+ */
+SDL_Renderer* makeGpuMatchRenderer(SDL_Window* window, bool hdr = false);
 
 /**
  * Paints matches on the graphics card, on the device of an SDL "gpu"

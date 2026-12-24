@@ -677,7 +677,8 @@ add_library(fm_ui STATIC ${FM_UI_SOURCES})
 add_library(core_lib ALIAS fm_ui)
 
 # Shaders of the GPU match view (Vulkan). Without glslc the game still builds
-# and draws the match in software.
+# and draws the match in software. cmake/Packaging.cmake installs them next to
+# the assets; this build-tree path is the fallback for development.
 set(FM_GPU_SHADER_DIR ${CMAKE_BINARY_DIR}/shaders)
 target_compile_definitions(fm_ui PRIVATE
   FM_GPU_SHADER_DIR="${FM_GPU_SHADER_DIR}")

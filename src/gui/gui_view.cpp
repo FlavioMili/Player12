@@ -26,6 +26,7 @@
 #include "global/runtime_paths.h"
 #include "gui/gui_scene.h"
 #include "gui/input_actions.h"
+#include "gui/render/gpu/match_gpu_painter.h"
 #include "gui/render_scale.h"
 #include "gui/scenes/main_game_scene.h"
 #include "gui/scenes/main_menu_scene.h"
@@ -119,19 +120,10 @@ bool GUIView::initialize()
     if (const char* hdr = SDL_getenv("FM_GPU_HDR");
         hdr != nullptr && std::string_view(hdr) == "1")
     {
-      const SDL_PropertiesID props = SDL_CreateProperties();
-      SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING,
-                            SDL_GPU_RENDERER);
-      SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER,
-                             window);
-      SDL_SetNumberProperty(props,
-                            SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
-                            SDL_COLORSPACE_SRGB_LINEAR);
-      renderer = SDL_CreateRendererWithProperties(props);
-      SDL_DestroyProperties(props);
+      renderer = makeGpuMatchRenderer(window, true);
       if (renderer == nullptr)
       {
-        Logger::warn(std::string("No HDR output: ") + SDL_GetError());
+        Logger::warn("No HDR output");
       }
       else
       {
@@ -143,7 +135,7 @@ bool GUIView::initialize()
     }
     if (renderer == nullptr)
     {
-      renderer = SDL_CreateGPURenderer(nullptr, window);
+      renderer = makeGpuMatchRenderer(window);
     }
   }
   if (renderer == nullptr)
@@ -154,13 +146,6 @@ bool GUIView::initialize()
   {
     std::cerr << "Failed to create renderer: " << SDL_GetError() << '\n';
     return false;
-  }
-  if (SDL_GPUDevice* device = SDL_GetGPURendererDevice(renderer);
-      device != nullptr)
-  {
-    // No finished pictures waiting in line: each one more is a frame of delay
-    // between the stick and the pitch.
-    SDL_SetGPUAllowedFramesInFlight(device, 1);
   }
   const char* rendererName = SDL_GetRendererName(renderer);
   Logger::info(std::string("SDL renderer driver: ") +

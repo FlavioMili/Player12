@@ -1056,6 +1056,11 @@ MatchGraphics MatchGraphics::of(Detail detail, float renderScale)
   return graphics;
 }
 
+SDL_Renderer* makeGpuMatchRenderer(SDL_Window* window, bool hdr)
+{
+  return MatchGpu::makeRenderer(window, hdr);
+}
+
 std::unique_ptr<IMatchScenePainter> makeGpuMatchPainter(
     SDL_Renderer* renderer, const MatchGraphics& graphics)
 {

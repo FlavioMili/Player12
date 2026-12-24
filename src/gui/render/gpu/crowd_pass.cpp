@@ -17,8 +17,6 @@
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
-#include "gui/render/match_render_3d_tuning.h"
-#include "model/match_tuning.h"
 
 namespace MatchGpu
 {
@@ -209,10 +207,12 @@ class CrowdPass final : public Pass
   void upload(const Frame& frame, SDL_GPUCopyPass* /*copy*/) override
   {
     if (frame.scene.geometry == nullptr ||
-        (fanBuffer != nullptr && frame.scene.geometryRevision == builtRevision))
+        frame.scene.geometryRevision == builtRevision)
     {
       return;
     }
+    // One try for each stadium: without memory a new one every frame would
+    // only stall the match.
     rebuild(frame.context, *frame.scene.geometry);
     builtRevision = frame.scene.geometryRevision;
   }
@@ -232,20 +232,12 @@ class CrowdPass final : public Pass
     SDL_PushGPUVertexUniformData(frame.commands, 1, &style, sizeof(style));
     SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
 
-    using S = MatchRender3DTuning::Stands;
-    constexpr float LENGTH = MatchTuning::Pitch::MATCH_LENGTH_METRES;
-    constexpr float WIDTH = MatchTuning::Pitch::MATCH_WIDTH_METRES;
-    const Vec3 eye = frame.scene.eye;
     const Frustum frustum =
         Frustum::fromViewProjection(frame.uniforms.viewProjection);
     const auto visible = [&](const CrowdSectionBatch& b)
     {
-      using enum Stadium3D::Side;
-      if (b.side == SOUTH && eye.y < -S::SIDE_FRONT) return false;
-      if (b.side == NORTH && eye.y > WIDTH + S::SIDE_FRONT) return false;
-      if (b.side == WEST && eye.x < -S::END_FRONT) return false;
-      if (b.side == EAST && eye.x > LENGTH + S::END_FRONT) return false;
-      return frustum.intersectsBox(b.aabbMin, b.aabbMax);
+      return standFacesEye(b.side, frame.scene.eye) &&
+             frustum.intersectsBox(b.aabbMin, b.aabbMax);
     };
 
     if (fanBuffer != nullptr)
