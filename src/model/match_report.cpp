@@ -340,25 +340,31 @@ std::string MatchReport::eventsToJson() const
 std::string MatchReport::playersToJson() const
 {
   // Written directly: a season holds a few hundred thousand of these lines.
+  // playersFromJson() fills in what is left out: no goals, cards or assists,
+  // and a place in the starting eleven.
   std::string text = "[";
   const auto add = [&text](std::string_view name, int value)
   {
     text += name;
     TextEncoding::appendInt(text, value);
   };
+  const auto addCount = [&add](std::string_view name, int value)
+  {
+    if (value != 0) add(name, value);
+  };
   for (const PlayerMatchLine& line : players)
   {
     if (text.size() > 1) text += ',';
-    add(R"({"a":)", line.assists);
-    add(R"(,"g":)", line.goals);
-    add(R"(,"min":)", line.minutes);
-    text += std::format(R"(,"p":{})", line.player_id);
-    add(R"(,"r":)", line.red_cards);
+    text += std::format(R"({{"p":{})", line.player_id);
+    add(R"(,"t":)", line.team_id);
+    addCount(R"(,"min":)", line.minutes);
     text += R"(,"rt":)";
     TextEncoding::appendShortest(text, line.rating);
-    text += line.started ? R"(,"s":true)" : R"(,"s":false)";
-    add(R"(,"t":)", line.team_id);
-    add(R"(,"y":)", line.yellow_cards);
+    if (!line.started) text += R"(,"s":false)";
+    addCount(R"(,"g":)", line.goals);
+    addCount(R"(,"a":)", line.assists);
+    addCount(R"(,"y":)", line.yellow_cards);
+    addCount(R"(,"r":)", line.red_cards);
     text += '}';
   }
   text += ']';

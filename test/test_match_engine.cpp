@@ -23,6 +23,7 @@
 #include <print>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include "global/runtime_paths.h"
@@ -30,6 +31,7 @@
 #include "model/match_commentary.h"
 #include "model/match_engine.h"
 #include "model/match_report.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/team.h"
 
@@ -3768,6 +3770,42 @@ TEST(PlayModeTest, PlayedMatchIsRecordedInTheReport)
   MatchReport reloaded;
   reloaded.statsFromJson(plain.statsToJson());
   EXPECT_FALSE(reloaded.played_home.has_value());
+}
+
+TEST(MatchReportTest, PlayerLinesLeaveOutZerosAndLoadUnchanged)
+{
+  const auto line = [](const PlayerMatchLine& item)
+  {
+    return std::tuple(item.player_id, item.team_id, item.started, item.minutes,
+                      item.goals, item.assists, item.yellow_cards,
+                      item.red_cards, item.rating);
+  };
+  MatchReport report;
+  report.players = {
+      {.player_id = 70'000, .team_id = 4, .minutes = 90, .rating = 6.7123456F},
+      {.player_id = 8, .team_id = 5, .started = false},
+      {.player_id = 9,
+       .team_id = 5,
+       .started = false,
+       .minutes = 31,
+       .goals = 2,
+       .assists = 1,
+       .yellow_cards = 2,
+       .red_cards = 1,
+       .rating = 9.5F}};
+  const std::string text = report.playersToJson();
+  EXPECT_EQ(text.find(R"("g":0)"), std::string::npos);
+  MatchReport loaded;
+  loaded.playersFromJson(text);
+  ASSERT_EQ(loaded.players.size(), report.players.size());
+  for (std::size_t index = 0; index < report.players.size(); ++index)
+    EXPECT_EQ(line(loaded.players[index]), line(report.players[index]));
+
+  // Saves from before wrote every field.
+  loaded.playersFromJson(
+      R"([{"a":0,"g":0,"min":0,"p":8,"r":0,"rt":0.0,"s":false,"t":5,"y":0}])");
+  ASSERT_EQ(loaded.players.size(), 1U);
+  EXPECT_EQ(line(loaded.players[0]), line(report.players[1]));
 }
 
 TEST(MatchEngineTest, MedicalMinuteLimitTakesThePlayerOffAroundTheHour)

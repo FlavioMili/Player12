@@ -147,4 +147,6 @@ class CompetitionManager
    * processing (extra time when the aggregate is level). */
   std::vector<FixtureKey> pending_deciders;
   bool history_dirty = false;
+  /** Season in which old reports were last trimmed (0: not since loading). */
+  uint16_t reports_trimmed_in = 0;
 };
