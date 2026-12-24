@@ -73,6 +73,8 @@ class MainMenuScene : public GUIScene
    * @return The SceneID (MAIN_MENU).
    */
   [[nodiscard]] SceneID getID() const override;
+  /** Still unless a career is loading. */
+  [[nodiscard]] bool isStill() const override { return loading_slot == 0; }
 
  private:
   friend class GameFlowTest_GUIFlowLifecycle_Test;

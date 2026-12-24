@@ -207,6 +207,7 @@ void GUIView::run(const SceneFactory& firstScene)
     {
       SDL_DelayPrecise(frameBudget - elapsed);
     }
+    restWhileStill();
   }
 
   // Release scenes before the caller saves controller state. A scene may own
@@ -287,6 +288,12 @@ void GUIView::handleEvents()
   while (SDL_PollEvent(&event))
   {
     ImGui_ImplSDL3_ProcessEvent(&event);
+    // Connected controllers report these all the time, also when untouched.
+    if (event.type != SDL_EVENT_JOYSTICK_UPDATE_COMPLETE &&
+        event.type != SDL_EVENT_GAMEPAD_UPDATE_COMPLETE)
+    {
+      frame_pacing.active(SDL_GetTicksNS());
+    }
     if (event.type == SDL_EVENT_QUIT)
     {
       running = false;
@@ -322,6 +329,28 @@ void GUIView::handleEvents()
     {
       activeScene->handleEvent(event);
     }
+  }
+}
+
+void GUIView::restWhileStill()
+{
+  const GUIScene* scene = getActiveScene();
+  // A held button repeats without sending new events.
+  if (!running || pendingScene != nullptr || scene == nullptr ||
+      !scene->isStill() || backdropPending || screenshotPending ||
+      ImGui::IsAnyMouseDown())
+  {
+    frame_pacing.active(SDL_GetTicksNS());
+    return;
+  }
+  const bool minimized =
+      (SDL_GetWindowFlags(window) & SDL_WINDOW_MINIMIZED) != 0;
+  if (const std::int32_t rest =
+          frame_pacing.restMs(SDL_GetTicksNS(), minimized);
+      rest > 0)
+  {
+    // Leaves the event in the queue for handleEvents().
+    SDL_WaitEventTimeout(nullptr, rest);
   }
 }
 

@@ -1765,6 +1765,13 @@ void ManagementScene::renderTopBar(float height)
       ImVec2(barMin.x, barMax.y - 1.0f), barMax, Theme::toU32(palette.border));
 }
 
+bool ManagementScene::isStill() const
+{
+  const MainGameScene* hub = careerHub(guiView);
+  return hub == nullptr ||
+         (!hub->isContinuing() && hub->continueFadeOut() <= 0.0F);
+}
+
 void ManagementScene::pollSaveStatus()
 {
   const GameController::SaveStatusInfo status =

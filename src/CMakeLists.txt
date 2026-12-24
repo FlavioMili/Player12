@@ -457,6 +457,8 @@ set(FM_UI_SOURCES
     gui/nav_history.cpp
     gui/input_actions.h
     gui/input_actions.cpp
+    gui/frame_pacing.h
+    gui/frame_pacing.cpp
     gui/swipe_gesture.h
     gui/swipe_gesture.cpp
     gui/render_scale.h

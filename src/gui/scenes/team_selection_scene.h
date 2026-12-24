@@ -58,6 +58,7 @@ class TeamSelectionScene : public GUIScene
    * @return The SceneID (TEAM_SELECTION).
    */
   [[nodiscard]] SceneID getID() const override;
+  [[nodiscard]] bool isStill() const override { return true; }
 
  private:
   friend class GameFlowTest_GUIFlowLifecycle_Test;

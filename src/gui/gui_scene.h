@@ -136,6 +136,13 @@ class GUIScene
   virtual SceneID getID() const = 0;
 
   /**
+   * @brief True while the screen only changes through input, so the frame
+   * loop may slow down when there is none (see FramePacing). Off unless a
+   * scene says so: matches, animations and background work need every frame.
+   */
+  [[nodiscard]] virtual bool isStill() const { return false; }
+
+  /**
    * @brief How to open this screen again from the navigation history, or
    * nothing for scenes outside it (menus, team selection, the live match).
    */

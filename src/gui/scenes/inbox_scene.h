@@ -47,6 +47,11 @@ class InboxScene : public ManagementScene
 
   void update(float deltaTime) override;
   [[nodiscard]] SceneID getID() const override { return SceneID::INBOX; }
+  /** The draw ceremony reveals its ties one by one. */
+  [[nodiscard]] bool isStill() const override
+  {
+    return !draw_dialog.isOpen() && ManagementScene::isStill();
+  }
 
  protected:
   void renderContent() override;

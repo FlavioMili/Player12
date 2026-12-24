@@ -47,6 +47,7 @@ class AboutScene : public GUIScene
   }
   void render() override;
   [[nodiscard]] SceneID getID() const override { return SceneID::ABOUT; }
+  [[nodiscard]] bool isStill() const override { return true; }
 
  private:
   void renderBuild();
