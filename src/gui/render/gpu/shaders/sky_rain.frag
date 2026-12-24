@@ -16,5 +16,5 @@ void main()
   vec3 dropCol = mix(vec3(0.76, 0.84, 0.96), vec3(0.78, 0.83, 0.89), frame.params.x);
   dropCol = mix(dropCol, vec3(1.0, 0.82, 0.65), frame.weather.x * 0.60);
   dropCol += vec3(0.55, 0.68, 0.95) * flash;
-  outColor = vec4(dropCol, clamp(alpha, 0.0, 0.45));
+  outColor = vec4(packLight(dropCol), clamp(alpha, 0.0, 0.45));
 }

@@ -24,7 +24,7 @@ vec3 acesFilmic(vec3 x)
 
 void main()
 {
-  vec3 center = texture(picture, uv).rgb;
+  vec3 center = unpackLight(texture(picture, uv).rgb);
   vec3 hdr = any(isnan(center)) || any(isinf(center)) ? vec3(0.0) : max(center, vec3(0.0));
   vec2 px = frame.viewport.zw;
 
@@ -32,8 +32,8 @@ void main()
   {
     // Tack-sharp isotropic broadcast clarity using 2 bilinear half-texel taps
     // across all camera distances (eliminates ghosting & 12-tap DoF cost).
-    vec3 before = texture(picture, uv - px * 0.5).rgb;
-    vec3 after = texture(picture, uv + px * 0.5).rgb;
+    vec3 before = unpackLight(texture(picture, uv - px * 0.5).rgb);
+    vec3 after = unpackLight(texture(picture, uv + px * 0.5).rgb);
     vec3 sharp = hdr + (hdr - 0.5 * (before + after)) * (style.lens.w * 1.35);
     // Never beyond the neighbourhood: overshoot turns small bright faces into
     // white specks with dark, coloured rims.

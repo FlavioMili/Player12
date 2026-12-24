@@ -38,7 +38,7 @@ void main()
     float mist = style.air.y * (0.24 + precipHaze * 0.72) * lampsOn;
     float alpha = clamp(radial * shafts * lengthFade * mist, 0.0, 0.22);
     if (alpha < 0.001) discard;
-    outColor = vec4(beamCol, alpha);
+    outColor = vec4(packLight(beamCol), alpha);
     return;
   }
 
@@ -52,5 +52,5 @@ void main()
                       0.0, 0.85);
   if (alpha < 0.001) discard;
   vec3 haloCol = mix(vec3(0.98, 0.97, 0.92), vec3(1.0, 0.92, 0.78), sunset * 0.45);
-  outColor = vec4(haloCol, alpha);
+  outColor = vec4(packLight(haloCol), alpha);
 }

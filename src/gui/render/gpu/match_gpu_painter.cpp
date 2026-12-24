@@ -264,6 +264,14 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
   uniforms.weather = {0.0F, snow, outLightning, overcast};
 }
 
+/** The fog colour as packLight() in frame.glsl stores it. */
+std::array<float, 3> packedFog(const FrameUniforms& uniforms)
+{
+  const auto& fog = uniforms.fog;
+  const float scale = 1.0F / (1.0F + std::max({fog[0], fog[1], fog[2]}));
+  return {fog[0] * scale, fog[1] * scale, fog[2] * scale};
+}
+
 class Painter final : public IMatchScenePainter
 {
  public:
@@ -335,10 +343,10 @@ class Painter final : public IMatchScenePainter
         std::max(viewport.width * std::max(density.x, 1.0F), 16.0F));
     auto targetH = static_cast<std::uint32_t>(
         std::max(viewport.height * std::max(density.y, 1.0F), 16.0F));
-    // Cap internal 3D render target to ~1920x1200 (2.3M px) on HiDPI / 4K
-    // displays so integrated GPUs sustain high FPS while ImGui UI stays native
-    // resolution. Set FM_GPU_NATIVE_RES=1 to render at full native pixels.
-    constexpr double MAX_RENDER_PIXELS = 1920.0 * 1200.0;
+    // Every pixel of the display up to 2880x1800: a smaller picture stretched
+    // over a HiDPI screen shows its pixels. Beyond that (4K) it is scaled;
+    // FM_GPU_NATIVE_RES=1 lifts the cap.
+    constexpr double MAX_RENDER_PIXELS = 2880.0 * 1800.0;
     const double pixels = static_cast<double>(targetW) * targetH;
     if (!nativeResolution && pixels > MAX_RENDER_PIXELS)
     {
@@ -512,13 +520,12 @@ class Painter final : public IMatchScenePainter
 
   void drawPicture(const Frame& frame)
   {
+    const std::array<float, 3> packed = packedFog(frame.uniforms);
     SDL_GPUColorTargetInfo target{};
     target.load_op = SDL_GPU_LOADOP_CLEAR;
     // Alpha is depth: nothing drawn is far away.
-    target.clear_color = {.r = frame.uniforms.fog[0],
-                          .g = frame.uniforms.fog[1],
-                          .b = frame.uniforms.fog[2],
-                          .a = 1000.0F};
+    target.clear_color = {
+        .r = packed[0], .g = packed[1], .b = packed[2], .a = 1000.0F};
     if (context.samples() == SDL_GPU_SAMPLECOUNT_1)
     {
       target.texture = resolved;
@@ -660,13 +667,12 @@ class Painter final : public IMatchScenePainter
         const double dt = runTimed(
             [&](const Frame& f)
             {
+              const std::array<float, 3> packed = packedFog(f.uniforms);
               SDL_GPUColorTargetInfo target{};
               target.load_op =
                   first ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
-              target.clear_color = {.r = f.uniforms.fog[0],
-                                    .g = f.uniforms.fog[1],
-                                    .b = f.uniforms.fog[2],
-                                    .a = 1000.0F};
+              target.clear_color = {
+                  .r = packed[0], .g = packed[1], .b = packed[2], .a = 1000.0F};
               if (context.samples() == SDL_GPU_SAMPLECOUNT_1)
               {
                 target.texture = resolved;

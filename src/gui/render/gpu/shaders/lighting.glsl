@@ -110,4 +110,4 @@ vec3 applyFog(vec3 color, vec3 world)
 }
 
 // What an opaque fragment writes: colour, and its depth for the lens effects.
-vec4 opaqueOutput(vec3 color, vec3 world) { return vec4(applyFog(color, world), viewDepth(world)); }
+vec4 opaqueOutput(vec3 color, vec3 world) { return vec4(packLight(applyFog(color, world)), viewDepth(world)); }

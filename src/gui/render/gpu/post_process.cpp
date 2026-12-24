@@ -71,15 +71,24 @@ class BroadcastPost final : public PostProcess
     comp.fullscreen = OUTPUT_FORMAT;
     compositePipeline = context.pipeline(comp);
 
+    PipelineDesc smooth = down;
+    smooth.fragment = "post_edges.frag";
+    smooth.fragmentResources = {.samplers = 1, .uniformBuffers = 1};
+    smooth.fullscreen = OUTPUT_FORMAT;
+    edgePipeline = context.pipeline(smooth);
+
     sampler = context.sampler(SDL_GPU_FILTER_LINEAR,
                               SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE);
     return downPipeline != nullptr && blurPipeline != nullptr &&
-           compositePipeline != nullptr && sampler != nullptr;
+           compositePipeline != nullptr && edgePipeline != nullptr &&
+           sampler != nullptr;
   }
 
   void release(const Context& context) override
   {
     releaseBloom(context);
+    releaseGraded(context);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), edgePipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), downPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), blurPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), compositePipeline);
@@ -120,7 +129,9 @@ class BroadcastPost final : public PostProcess
     // 4. Final composite: replay DoF, bloom blend, ACES tone map, grade,
     // dither.
     SDL_GPUColorTargetInfo target{};
-    target.texture = output;
+    ensureGraded(frame);
+    // Without the extra picture the edges stay as they are.
+    target.texture = graded != nullptr ? graded : output;
     target.load_op = SDL_GPU_LOADOP_DONT_CARE;
     target.store_op = SDL_GPU_STOREOP_STORE;
     SDL_GPURenderPass* pass =
@@ -135,9 +146,38 @@ class BroadcastPost final : public PostProcess
                                 static_cast<Uint32>(bindings.size()));
     SDL_DrawGPUPrimitives(pass, 3, 1, 0, 0);
     SDL_EndGPURenderPass(pass);
+
+    // 5. Smooth the edges left in the finished picture.
+    if (graded != nullptr)
+    {
+      runPass(frame, edgePipeline, graded, output, {});
+    }
   }
 
  private:
+  void ensureGraded(const Frame& frame)
+  {
+    if (graded != nullptr && gradedW == frame.width && gradedH == frame.height)
+    {
+      return;
+    }
+    releaseGraded(frame.context);
+    gradedW = frame.width;
+    gradedH = frame.height;
+    graded = frame.context.target(
+        OUTPUT_FORMAT, gradedW, gradedH,
+        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
+  }
+
+  void releaseGraded(const Context& context)
+  {
+    if (graded != nullptr)
+    {
+      SDL_ReleaseGPUTexture(context.device(), graded);
+      graded = nullptr;
+    }
+  }
+
   void runPass(const Frame& frame, SDL_GPUGraphicsPipeline* pipe,
                SDL_GPUTexture* src, SDL_GPUTexture* dst,
                const BlurUniforms& uni) const
@@ -191,6 +231,11 @@ class BroadcastPost final : public PostProcess
   SDL_GPUGraphicsPipeline* downPipeline = nullptr;
   SDL_GPUGraphicsPipeline* blurPipeline = nullptr;
   SDL_GPUGraphicsPipeline* compositePipeline = nullptr;
+  SDL_GPUGraphicsPipeline* edgePipeline = nullptr;
+  /** The graded picture before its edges are smoothed. */
+  SDL_GPUTexture* graded = nullptr;
+  std::uint32_t gradedW = 0;
+  std::uint32_t gradedH = 0;
   SDL_GPUSampler* sampler = nullptr;
   SDL_GPUTexture* bloomA = nullptr;
   SDL_GPUTexture* bloomB = nullptr;

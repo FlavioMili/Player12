@@ -37,7 +37,7 @@ void main()
     float alpha = mix(cord * net.params.y * 0.72, farAvg * net.params.y * 0.72, fade);
     if (alpha < 0.02) discard;
     vec3 lit = shade(meta.rgb, n, world, 0.72, 0.04);
-    outColor = vec4(applyFog(lit, world), alpha);
+    outColor = vec4(packLight(applyFog(lit, world)), alpha);
     return;
   }
 
@@ -45,11 +45,11 @@ void main()
   {
     float fresnel = pow(1.0 - max(dot(n, toEye), 0.0), 3.0);
     vec3 lit = shade(meta.rgb, n, world, 0.12, 0.12);
-    outColor = vec4(applyFog(lit, world), clamp(0.22 + fresnel * 0.45, 0.18, 0.72));
+    outColor = vec4(packLight(applyFog(lit, world)), clamp(0.22 + fresnel * 0.45, 0.18, 0.72));
     return;
   }
 
   // Waving corner flag cloth
   vec3 lit = shade(meta.rgb, n, world, 0.74, 0.03);
-  outColor = vec4(applyFog(lit, world), 1.0);
+  outColor = vec4(packLight(applyFog(lit, world)), 1.0);
 }

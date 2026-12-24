@@ -59,8 +59,9 @@ void main()
 
   bool inArms = cheer > 0.25 && y > 0.46 && y < 0.94 && abs(x) > 0.46 && abs(x) < 0.66;
   bool inScarf = hasScarf && cheer > 0.32 && y > 0.84 && y < 0.96 && abs(x) < 0.88;
-  bool inHead = headCover >= 0.5;
-  bool inNeck = !inHead && torsoCover < 0.5 && neckCover >= 0.5;
+  // An edge pixel belongs to the part that covers most of it.
+  bool inHead = headCover > 0.0 && headCover >= max(torsoCover, neckCover);
+  bool inNeck = !inHead && neckCover > torsoCover;
 
   float cover = max(max(torsoCover, headCover), neckCover);
   if (inArms || inScarf) cover = 1.0;
@@ -215,5 +216,5 @@ void main()
   }
 
   // Alpha is coverage here, not depth.
-  outColor = vec4(applyFog(lit, world), cover);
+  outColor = vec4(packLight(applyFog(lit, world)), cover);
 }

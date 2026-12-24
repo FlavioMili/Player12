@@ -232,5 +232,5 @@ void main()
   }
 
   // Write large depth in alpha so post-process knows this pixel is sky.
-  outColor = vec4(sky, 900.0);
+  outColor = vec4(packLight(sky), 900.0);
 }

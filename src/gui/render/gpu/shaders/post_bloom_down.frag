@@ -23,7 +23,7 @@ vec3 softExtract(vec3 c, float thresh, float knee)
 vec3 sanitize(vec3 c)
 {
   if (any(isnan(c)) || any(isinf(c))) return vec3(0.0);
-  return clamp(c, vec3(0.0), vec3(24.0));
+  return clamp(unpackLight(c), vec3(0.0), vec3(24.0));
 }
 
 void main()

@@ -23,6 +23,18 @@ layout(set = UNIFORM_SET, binding = 0, std140, row_major) uniform Frame
   vec4 viewport;       // width, height, 1/width, 1/height
 } frame;
 
+// Light is stored compressed to 0..1, so that MSAA averages what will be seen:
+// one very bright sample must not decide a whole edge pixel.
+vec3 packLight(vec3 c)
+{
+  c = max(c, vec3(0.0));
+  return c / (1.0 + max(c.r, max(c.g, c.b)));
+}
+vec3 unpackLight(vec3 c)
+{
+  return c / (1.0 - min(max(c.r, max(c.g, c.b)), 0.97));
+}
+
 float viewDepth(vec3 world) { return dot(world - frame.eye.xyz, frame.forward.xyz); }
 
 float hash12(vec2 p)
