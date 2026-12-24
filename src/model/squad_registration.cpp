@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <unordered_map>
 #include <utility>

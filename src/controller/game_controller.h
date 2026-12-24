@@ -23,7 +23,6 @@
 #include "database/datagenerator.h"
 #include "database/save_manager.h"
 #include "database/save_writer.h"
-#include "database/world/world_document.h"
 #include "global/stats_config.h"
 #include "model/board_requests.h"
 #include "model/competition.h"
@@ -47,6 +46,11 @@
 #include "model/transfer_listing.h"
 #include "model/world_rng.h"
 #include "model/youth_academy.h"
+
+namespace World
+{
+class Document;
+}
 
 class MatchEngine;
 

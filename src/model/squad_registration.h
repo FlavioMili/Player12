@@ -14,7 +14,7 @@
 #include <functional>
 #include <map>
 #include <memory>
-#include <nlohmann/json.hpp>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <set>
 #include <span>
@@ -291,8 +291,13 @@ class SquadRegistration
   /** Rules a club plays under; without limits when there are none. */
   [[nodiscard]] const RegistrationRules& rulesFor(
       TeamID team, RegistrationScope scope) const;
-  /** Stored training record, or the one the player would be given, which is
-   * put into @p drawn. */
+  /** Stored training record, or the one the player would be given. */
+  [[nodiscard]] PlayerOrigin originOf(const Player& player) const
+  {
+    PlayerOrigin drawn;
+    return originOf(player, drawn);
+  }
+  /** The same without a copy; @p drawn holds a record that is not stored. */
   [[nodiscard]] const PlayerOrigin& originOf(const Player& player,
                                              PlayerOrigin& drawn) const;
   /** How the rules of @p scope see @p player at @p team. */
