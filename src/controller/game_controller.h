@@ -1659,6 +1659,29 @@ class GameController
   bool publishSaveStatus(SaveStatusInfo status,
                          const std::optional<SaveError>& error, int slot);
   void maybeAutosave();
+  /** Days lived in one go take milliseconds: autosaves wait until this much
+   * real time has passed since the last one, or until the run ends. */
+  static constexpr std::chrono::seconds AUTOSAVE_PAUSE_IN_RUN{10};
+  bool living_days = false;       ///< Several days are being lived in one go.
+  bool autosave_waiting = false;  ///< Due, but put off within the run.
+  std::chrono::steady_clock::time_point last_autosave_started;
+  /** Marks a run of days, also when it is left by an exception. */
+  class RunOfDays
+  {
+   public:
+    explicit RunOfDays(GameController& owner) : controller(owner)
+    {
+      controller.living_days = true;
+    }
+    ~RunOfDays() { controller.living_days = false; }
+    RunOfDays(const RunOfDays&) = delete;
+    RunOfDays& operator=(const RunOfDays&) = delete;
+
+   private:
+    GameController& controller;
+  };
+  /** Writes the autosave put off during the run, if any. */
+  void endRunOfDays();
   void startSession(int slot, std::int64_t playtime_seconds);
   /** One day of simulation plus the AI transfer activity that follows. */
   void simulateDay();

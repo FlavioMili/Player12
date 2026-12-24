@@ -900,6 +900,7 @@ int GameController::advanceToNextManagedFixture(int max_days)
       return ContinueStop::Decision;
     return std::nullopt;
   };
+  const RunOfDays run(*this);
   while (targetDate && game->getCurrentDate() < *targetDate)
   {
     if (const auto ended = liveDay())
@@ -908,6 +909,7 @@ int GameController::advanceToNextManagedFixture(int max_days)
       break;
     }
   }
+  endRunOfDays();
   last_continue_stop = targetDate ? stop : ContinueStop::None;
   return advancedDays;
 }
@@ -1225,6 +1227,7 @@ bool GameController::persistLocked()
     last_autosave_date = game->getCurrentDate();
     last_autosave_season = game->getCurrentSeason();
     autosave_failed = false;
+    autosave_waiting = false;
   }
   return publishSaveStatus(std::move(status), error, current_slot);
 }
@@ -1234,6 +1237,8 @@ void GameController::autosaveLocked()
   if (!editor_session.expired()) return;
   if (!game || current_slot < 0) return;
   const auto started = std::chrono::steady_clock::now();
+  last_autosave_started = started;
+  autosave_waiting = false;
   SaveStatusInfo status;
   status.autosave = true;
   status.game_date = game->getCurrentDate().toString();
@@ -1316,6 +1321,8 @@ void GameController::startSession(int slot, std::int64_t playtime_seconds)
   // The previous career's last autosave must not report into this session.
   save_writer.wait();
   autosave_failed = false;
+  autosave_waiting = false;
+  last_autosave_started = {};
   current_slot = slot;
   playtime_before_session = playtime_seconds;
   session_started = std::chrono::steady_clock::now();
@@ -1351,16 +1358,31 @@ void GameController::maybeAutosave()
           });
     }
   }
-  if (SaveManager::isAutosaveDue(
+  if (!autosave_waiting &&
+      !SaveManager::isAutosaveDue(
           autosave_policy.frequency, last_autosave_date, last_autosave_season,
           today, game->getCurrentSeason(), managed_match_yesterday))
-    autosaveLocked();
+    return;
+  if (living_days && std::chrono::steady_clock::now() - last_autosave_started <
+                         AUTOSAVE_PAUSE_IN_RUN)
+  {
+    autosave_waiting = true;
+    return;
+  }
+  autosaveLocked();
+}
+
+void GameController::endRunOfDays()
+{
+  living_days = false;
+  if (autosave_waiting) autosaveLocked();
 }
 
 void GameController::setAutosavePolicy(const AutosavePolicy& policy)
 {
   autosave_policy = policy;
   autosave_policy.backups = std::clamp(policy.backups, 0, 9);
+  if (policy.frequency == AutosaveFrequency::Off) autosave_waiting = false;
 }
 
 AutosavePolicy GameController::getAutosavePolicy() const
@@ -3811,6 +3833,7 @@ int GameController::advanceWhileUnemployed(int max_days)
       return ContinueStop::Decision;
     return std::nullopt;
   };
+  const RunOfDays run(*this);
   while (days < max_days && isUnemployed())
   {
     if (const auto ended = liveDay())
@@ -3819,6 +3842,7 @@ int GameController::advanceWhileUnemployed(int max_days)
       break;
     }
   }
+  endRunOfDays();
   last_continue_stop = stop;
   return days;
 }
@@ -4790,6 +4814,7 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
     if (stop) describeStop(*stop, day, *gamedata, summary);
     return stop;
   };
+  const RunOfDays run(*this);
   while (!target || game->getCurrentDate() < *target)
   {
     if (const auto stop = liveDay())
@@ -4821,5 +4846,6 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
     summary.expenses = finance.expenses;
   }
   holiday_summary = std::move(summary);
+  endRunOfDays();
   return advanced;
 }

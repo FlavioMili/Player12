@@ -159,6 +159,8 @@ background result.
   newer saves without touching them. Autosave runs at the end of a simulated
   day on the Continue worker: the state is copied in memory and `SaveWriter`
   (`src/database/save_writer.*`) writes and checks the file on its own thread.
+  When several days are lived in one go, autosaves are at least 10 seconds
+  apart and one that was put off is written when the run ends.
 - **Migrations** (`src/database/migrations/`): numbered, idempotent upgrades
   recorded in `schema_migrations` and `save_meta`; new tables come from
   re-running `schema.sql`. The full protocol is in
