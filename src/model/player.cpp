@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <map>
 #include <string>
 #include <utility>
@@ -42,6 +43,7 @@ Player::Player(PlayerID new_id, TeamID new_team_id,
   _transfer_status = (_status & TRANSFER_LISTED_BIT)
                          ? TransferStatus::Listed
                          : TransferStatus::NotListed;
+  forgetRatings();
 }
 
 uint32_t Player::getId() const { return _id; }
@@ -110,6 +112,23 @@ void Player::forgetRatings()
 {
   _cached_overall.clear();
   _cached_market_value.store(0);
+  for (std::size_t index = 0; index < CORE_ATTRIBUTES.size(); ++index)
+  {
+    const auto found = _stats.find(std::string(CORE_ATTRIBUTES[index]));
+    _core[index] = found == _stats.end()
+                       ? std::numeric_limits<float>::quiet_NaN()
+                       : found->second;
+  }
+}
+
+float Player::attribute(std::string_view name, float fallback) const
+{
+  if (const auto core = std::ranges::find(CORE_ATTRIBUTES, name);
+      core != CORE_ATTRIBUTES.end())
+    return coreAttribute(
+        static_cast<std::size_t>(core - CORE_ATTRIBUTES.begin()), fallback);
+  const auto found = _stats.find(std::string(name));
+  return found == _stats.end() ? fallback : found->second;
 }
 
 double Player::getOverall(const StatsConfig& stats_config) const
@@ -200,7 +219,6 @@ float yearlyChange(StatGroup group, int age, PlayerRole role)
 void Player::agePlayer()
 {
   ++_age;
-  forgetRatings();
 
   // Professional players look after themselves: 0.8x-1.2x decline. [P]
   const float care =
@@ -213,6 +231,7 @@ void Player::agePlayer()
         std::clamp(value * (1.0f + change), static_cast<float>(MIN_STAT_VAL),
                    static_cast<float>(MAX_STAT_VAL));
   }
+  forgetRatings();
 }
 
 void Player::train(const std::vector<std::string>& focus_stats, float amount)

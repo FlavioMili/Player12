@@ -649,6 +649,8 @@ class TransferMarket
   /** The loan-listed players of player_flags by position group: every club
    * looks through them for each of its needs. */
   std::map<PlayerRole, std::vector<PlayerID>> loan_board;
+  /** Players removed from the world when forgetRemovedPlayers() last ran. */
+  std::optional<std::uint64_t> removals_seen;
   /** Keeps loan_board in step with a player's loan_listed flag. */
   void updateLoanBoard(PlayerID player_id, bool listed);
   std::vector<IncomingOffer> incoming;

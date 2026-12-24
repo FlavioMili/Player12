@@ -10,8 +10,12 @@
 
 #include <sqlite3.h>
 
+#include <functional>
+#include <map>
 #include <memory>
 #include <string>
+
+#include "database/saved_rows.h"
 
 /**
  * @class DatabaseConnection
@@ -59,8 +63,16 @@ class DatabaseConnection
   sqlite3_stmt* prepareStatement(const std::string& sql) const;
   void executeStep(sqlite3_stmt* stmt) const;
 
+  /** What the last save left in a table; forgotten on a rollback. */
+  SavedRows& savedRows(const std::string& table) const
+  {
+    return saved_rows[table];
+  }
+
  private:
   std::unique_ptr<sqlite3, decltype(&sqlite3_close)> db{nullptr,
                                                         &sqlite3_close};
   void loadSQLFiles() const;
+
+  mutable std::map<std::string, SavedRows, std::less<>> saved_rows;
 };

@@ -70,15 +70,8 @@ bool isPhysicalStat(std::string_view stat)
   return stat == "Pace" || stat == "Physicality" || stat == "Stamina";
 }
 
-// Looked up for every player every day: a text literal would be copied into a
-// new key each time.
-const std::string STAMINA = "Stamina";
-
-float statValue(const Player& player, const std::string& stat, float fallback)
-{
-  const auto found = player.getStats().find(stat);
-  return found == player.getStats().end() ? fallback : found->second;
-}
+constexpr std::size_t STAMINA = 6;
+static_assert(Player::CORE_ATTRIBUTES[STAMINA] == "Stamina");
 
 // Hazard multiplier shared by match and training injuries.
 double injuryMultiplier(const Player& player, std::int32_t ordinal)
@@ -593,7 +586,7 @@ void WorldSimulation::processDaily(const GameDateValue& date,
 
     // Residual fatigue decays exponentially (48 h time constant, slower for
     // veterans, faster for high stamina). [S/P]
-    const float stamina = statValue(player, STAMINA, 60.0f);
+    const float stamina = player.coreAttribute(STAMINA, 60.0f);
     const float tau =
         Fitness::FATIGUE_TIME_CONSTANT_HOURS *
         (1.0f + 0.02f * static_cast<float>(std::max(0, player.getAge() - 26))) *
@@ -635,9 +628,12 @@ void WorldSimulation::processDaily(const GameDateValue& date,
         Fitness::TRAINING_HOURS_PER_DAY * exposure *
         injuryMultiplier(player, ordinal) *
         (injury_risk_provider ? injury_risk_provider(player_id, date) : 1.0);
-    if (WorldRng::hashUniform(seed, RngDomain::TrainingInjury,
-                              static_cast<std::uint64_t>(ordinal),
-                              player_id) < 1.0 - std::exp(-hazard))
+    // 1 - exp(-hazard) never exceeds the hazard: the exponential is worked
+    // out only for the few players near an injury.
+    if (const double draw = WorldRng::hashUniform(
+            seed, RngDomain::TrainingInjury,
+            static_cast<std::uint64_t>(ordinal), player_id);
+        draw < hazard + 1e-9 && draw < 1.0 - std::exp(-hazard))
       injure(player, date, ordinal, false, managed_team_id);
   }
 }
@@ -1553,7 +1549,7 @@ bool WorldSimulation::applyMatchConsequences(
   if (dynamics.last_match_day == ordinal) return false;
 
   const auto minutes = static_cast<float>(consequence.minutes_played);
-  const float stamina = statValue(player, STAMINA, 60.0f);
+  const float stamina = player.coreAttribute(STAMINA, 60.0f);
   const double workload_multiplier = TrainingSystem::recordMatchLoad(
       *gamedata, player, consequence.minutes_played);
   if (consequence.end_condition >= 0.0f)

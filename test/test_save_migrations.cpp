@@ -23,6 +23,7 @@
 #include <future>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -38,8 +39,11 @@
 #include "database/repositories/competition_repository.h"
 #include "database/repositories/fixture_repository.h"
 #include "database/repositories/player_repository.h"
+#include "database/repositories/training_repository.h"
 #include "database/repositories/world_state_repository.h"
 #include "database/save_manager.h"
+#include "database/saved_rows.h"
+#include "database/sqlite_rows.h"
 #include "global/global.h"
 #include "global/logger.h"
 #include "global/runtime_paths.h"
@@ -50,6 +54,7 @@
 #include "model/match.h"
 #include "model/player.h"
 #include "model/season_history.h"
+#include "model/training.h"
 #include "model/world_rng.h"
 #include "model/youth_academy.h"
 
@@ -1511,6 +1516,163 @@ TEST(SaveWrites, CalendarWritesOnlyChangedFixtures)
   ASSERT_NE(stored, nullptr);
   EXPECT_TRUE(stored->isPlayed());
   EXPECT_EQ(stored->getHomeScore(), 2);
+}
+
+TEST(SaveWrites, SyncedTablesHoldExactlyTheItems)
+{
+  Logger::init();
+  const DatabaseConnection connection(":memory:");
+  sqlite3* db = connection.getRaw();
+  sqlite3_exec(db,
+               "CREATE TABLE Totals (team INTEGER NOT NULL, player INTEGER NOT "
+               "NULL, name TEXT NOT NULL, goals INTEGER NOT NULL, "
+               "PRIMARY KEY(team, player));"
+               "CREATE TABLE Writes (n INTEGER);"
+               "CREATE TRIGGER added AFTER INSERT ON Totals BEGIN INSERT INTO "
+               "Writes VALUES (1); END;"
+               "CREATE TRIGGER changed AFTER UPDATE ON Totals BEGIN INSERT "
+               "INTO Writes VALUES (1); END;",
+               nullptr, nullptr, nullptr);
+  using Line = std::pair<std::string, int>;
+  std::map<std::pair<int, int>, Line> totals = {
+      {{1, 10}, {"Rossi", 3}}, {{1, 11}, {"Bianchi", 0}}, {{2, 10}, {"", 1}}};
+  const auto save = [&]
+  {
+    sqlite3_exec(db, "DELETE FROM Writes;", nullptr, nullptr, nullptr);
+    SqliteRows::syncTable(
+        connection, "Totals", {"team", "player"}, {"name", "goals"}, totals,
+        [](sqlite3_stmt* row, const auto& item)
+        {
+          sqlite3_bind_int(row, 1, item.first.first);
+          sqlite3_bind_int(row, 2, item.first.second);
+          SqliteRows::bindText(row, 3, item.second.first);
+          sqlite3_bind_int(row, 4, item.second.second);
+        },
+        [](const auto& item)
+        {
+          const auto& [team, player] = item.first;
+          return std::pair{static_cast<std::uint64_t>(team * 100 + player),
+                           RowFingerprint()
+                               .add(item.second.first)
+                               .add(item.second.second)
+                               .value()};
+        });
+    std::map<std::pair<int, int>, Line> stored;
+    SqliteRows::forEach(
+        connection, "SELECT team, player, name, goals FROM Totals;",
+        [&stored](sqlite3_stmt* row)
+        {
+          stored[{SqliteRows::column<int>(row, 0),
+                  SqliteRows::column<int>(row, 1)}] = {
+              SqliteRows::columnText(row, 2), SqliteRows::column<int>(row, 3)};
+        });
+    EXPECT_EQ(stored, totals);
+    return queryInt(db, "SELECT COUNT(*) FROM Writes;");
+  };
+  EXPECT_EQ(save(), 3);
+  EXPECT_EQ(save(), 0) << "nothing changed";
+  totals[{1, 11}].second = 1;
+  totals[{3, 12}] = {"Verdi", 2};
+  EXPECT_EQ(save(), 2) << "one changed and one new line";
+  totals.erase({1, 10});
+  save();
+  // As many lines as before, but not the same ones.
+  totals.erase({3, 12});
+  totals[{3, 13}] = {"Neri", 0};
+  save();
+  totals.clear();
+  save();
+}
+
+TEST(SaveWrites, SavedRowsKnowWhatTheLastSaveLeft)
+{
+  SavedRows rows;
+  std::vector<std::uint64_t> removed;
+  const auto remove = [&removed](std::uint64_t key) { removed.push_back(key); };
+  EXPECT_FALSE(rows.begin());
+  EXPECT_FALSE(rows.same(1, 10));
+  EXPECT_FALSE(rows.same(2, 20));
+  rows.finish(remove);
+  EXPECT_TRUE(rows.begin());
+  EXPECT_TRUE(rows.same(1, 10));
+  EXPECT_FALSE(rows.same(3, 30));
+  rows.finish(remove);
+  EXPECT_EQ(removed, std::vector<std::uint64_t>{2});
+
+  // A save that is broken off leaves nothing to rely on.
+  EXPECT_TRUE(rows.begin());
+  EXPECT_FALSE(rows.same(1, 11));
+  EXPECT_FALSE(rows.begin());
+  EXPECT_FALSE(rows.same(1, 11));
+}
+
+TEST(SaveWrites, PlayersKeepEveryChangeBetweenSaves)
+{
+  Logger::init();
+  auto connection = std::make_shared<DatabaseConnection>(":memory:");
+  Migrations::migrate(*connection);
+  const PlayerRepository repository(connection);
+  Player first(1, 5, "Marco", "Rossi", PlayerRole::ST, Language::IT, 1'000, 0,
+               24, 3, 180, Foot::Right, {{"Pace", 70.0f}, {"Vision", 61.5f}});
+  const Player second(2, 5, "Luca", "Neri", PlayerRole::CB, Language::IT, 900,
+                      0, 28, 2, 188, Foot::Left, {{"Pace", 55.0f}});
+  const std::vector<std::reference_wrapper<const Player>> squad = {first,
+                                                                   second};
+  const auto saveAndLoad = [&]
+  {
+    repository.updatePlayers(squad);
+    std::map<PlayerID, Player> loaded;
+    for (Player& player : repository.loadAllPlayers())
+      loaded.emplace(player.getId(), player);
+    return loaded;
+  };
+  EXPECT_EQ(saveAndLoad().size(), 2U);
+
+  // Only the condition moved.
+  first.mutableDynamics().condition = 81.5f;
+  auto stored = saveAndLoad();
+  EXPECT_FLOAT_EQ(stored.at(1).getDynamics().condition, 81.5f);
+  EXPECT_EQ(stored.at(1).getLastName(), "Rossi");
+  EXPECT_EQ(stored.at(1).getStats(), first.getStats());
+
+  first.train({"Vision"}, 1.25f);
+  first.setWage(2'000);
+  stored = saveAndLoad();
+  EXPECT_FLOAT_EQ(stored.at(1).getStats().at("Vision"), 62.75f);
+  EXPECT_EQ(stored.at(1).getWage(), 2'000U);
+
+  // Written on its own in between, then back to what the last save held.
+  first.setTeamId(9);
+  repository.updatePlayer(first);
+  first.setTeamId(5);
+  EXPECT_EQ(saveAndLoad().at(1).getTeamId(), 5);
+
+  // A row that vanished is inserted again.
+  repository.deletePlayer(2);
+  EXPECT_EQ(saveAndLoad().size(), 2U);
+}
+
+TEST(SaveWrites, TrainingIsWrittenAgainAfterARollback)
+{
+  Logger::init();
+  auto connection = std::make_shared<DatabaseConnection>(":memory:");
+  Migrations::migrate(*connection);
+  const TrainingRepository repository(connection);
+  TrainingRegistry registry;
+  registry.player(11).acute = 0.5f;
+  registry.player(12).acute = 0.7f;
+  repository.replaceAll(registry);
+
+  registry.player(11).acute = 0.9f;
+  connection->beginTransaction();
+  repository.replaceAll(registry);
+  connection->rollbackTransaction();
+  EXPECT_FLOAT_EQ(repository.loadPlayers().at(11).acute, 0.5f);
+  repository.replaceAll(registry);
+  const auto stored = repository.loadPlayers();
+  ASSERT_EQ(stored.size(), 2U);
+  EXPECT_FLOAT_EQ(stored.at(11).acute, 0.9f);
+  EXPECT_FLOAT_EQ(stored.at(12).acute, 0.7f);
 }
 
 TEST(SaveWrites, SeasonStatisticsWriteOnlyChangedLines)

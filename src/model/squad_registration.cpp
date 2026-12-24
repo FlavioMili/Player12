@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <format>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -629,10 +630,13 @@ PlayerOrigin SquadRegistration::drawOrigin(const Player& player) const
   return origin;
 }
 
-PlayerOrigin SquadRegistration::originOf(const Player& player) const
+const PlayerOrigin& SquadRegistration::originOf(const Player& player,
+                                                PlayerOrigin& drawn) const
 {
-  const auto found = origins.find(player.getId());
-  return found != origins.end() ? found->second : drawOrigin(player);
+  if (const auto found = origins.find(player.getId()); found != origins.end())
+    return found->second;
+  drawn = drawOrigin(player);
+  return drawn;
 }
 
 void SquadRegistration::completeOrigins()
@@ -726,8 +730,9 @@ RegistrationCandidate SquadRegistration::assess(const Player& player,
                                                 TeamID team,
                                                 RegistrationScope scope) const
 {
+  PlayerOrigin drawn;
   RegistrationCandidate result =
-      statusOf(player, originOf(player), team, leagueOf(*gamedata, team),
+      statusOf(player, originOf(player, drawn), team, leagueOf(*gamedata, team),
                rulesFor(team, scope));
   result.strength = player.getOverall(gamedata->getStatsConfig());
   if (player.getDynamics().injury_days > LONG_INJURY_DAYS)
@@ -747,8 +752,9 @@ bool SquadRegistration::mayPlay(const Player& player, MatchType type) const
       !submitted || submitted->phase == RegistrationPhase::Open ||
       submitted->has(player.getId(), RegistrationList::REGISTERED))
     return true;
-  return !statusOf(player, originOf(player), team, leagueOf(*gamedata, team),
-                   rulesFor(team, scope))
+  PlayerOrigin drawn;
+  return !statusOf(player, originOf(player, drawn), team,
+                   leagueOf(*gamedata, team), rulesFor(team, scope))
               .needs_place;
 }
 
@@ -757,8 +763,9 @@ bool SquadRegistration::hasRoomFor(TeamID team, const Player& player) const
   const RegistrationRules& rules = rulesFor(team, RegistrationScope::League);
   if (!rules.limited()) return true;
   const LeagueID league = leagueOf(*gamedata, team);
+  PlayerOrigin drawn;
   const RegistrationCandidate signing =
-      statusOf(player, originOf(player), team, league, rules);
+      statusOf(player, originOf(player, drawn), team, league, rules);
   const bool foreign = rules.foreign_limit.has_value() && signing.foreign;
   const bool untrained = rules.homegrown_min > 0 && !signing.homegrown;
   if (!signing.needs_place || (!foreign && !untrained)) return true;
@@ -768,7 +775,7 @@ bool SquadRegistration::hasRoomFor(TeamID team, const Player& player) const
   {
     const Player& member = gamedata->getPlayer(player_id)->get();
     const RegistrationCandidate status =
-        statusOf(member, originOf(member), team, league, rules);
+        statusOf(member, originOf(member, drawn), team, league, rules);
     if (!status.needs_place) continue;
     if (status.foreign) ++foreigners;
     if (!status.homegrown) ++others;

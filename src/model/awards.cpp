@@ -1085,32 +1085,46 @@ void AwardSystem::load(const std::shared_ptr<DatabaseConnection>& db_conn)
 
 namespace
 {
+// The tally tables have no key of their own: the row number stands for it.
+std::int64_t rowOf(int scope, const AwardPlayerTally& tally)
+{
+  return (std::int64_t{scope} << 48) | (std::int64_t{tally.league_id} << 32) |
+         std::int64_t{tally.player_id};
+}
+
+std::int64_t rowOf(int scope, const AwardClubTally& club)
+{
+  return (std::int64_t{scope} << 16) | club.team_id;
+}
+
 void bindPlayerTally(sqlite3_stmt* row, int scope,
                      const AwardPlayerTally& tally)
 {
-  sqlite3_bind_int(row, 1, scope);
-  sqlite3_bind_int(row, 2, static_cast<int>(tally.league_id));
-  sqlite3_bind_int64(row, 3, tally.player_id);
-  sqlite3_bind_int(row, 4, tally.team_id);
-  sqlite3_bind_int(row, 5, tally.appearances);
-  sqlite3_bind_int(row, 6, tally.minutes);
-  sqlite3_bind_int(row, 7, tally.goals);
-  sqlite3_bind_int(row, 8, tally.assists);
-  sqlite3_bind_int(row, 9, tally.clean_sheets);
-  sqlite3_bind_double(row, 10, static_cast<double>(tally.rating_total));
-  sqlite3_bind_int(row, 11, tally.rated);
+  sqlite3_bind_int64(row, 1, rowOf(scope, tally));
+  sqlite3_bind_int(row, 2, scope);
+  sqlite3_bind_int(row, 3, static_cast<int>(tally.league_id));
+  sqlite3_bind_int64(row, 4, tally.player_id);
+  sqlite3_bind_int(row, 5, tally.team_id);
+  sqlite3_bind_int(row, 6, tally.appearances);
+  sqlite3_bind_int(row, 7, tally.minutes);
+  sqlite3_bind_int(row, 8, tally.goals);
+  sqlite3_bind_int(row, 9, tally.assists);
+  sqlite3_bind_int(row, 10, tally.clean_sheets);
+  sqlite3_bind_double(row, 11, static_cast<double>(tally.rating_total));
+  sqlite3_bind_int(row, 12, tally.rated);
 }
 
 void bindClubTally(sqlite3_stmt* row, int scope, const AwardClubTally& club)
 {
-  sqlite3_bind_int(row, 1, scope);
-  sqlite3_bind_int(row, 2, club.team_id);
-  sqlite3_bind_int(row, 3, static_cast<int>(club.league_id));
-  sqlite3_bind_int(row, 4, club.matches);
-  sqlite3_bind_double(row, 5, static_cast<double>(club.points));
-  sqlite3_bind_double(row, 6, static_cast<double>(club.expected_points));
-  sqlite3_bind_int(row, 7, club.goals_for);
-  sqlite3_bind_int(row, 8, club.goals_against);
+  sqlite3_bind_int64(row, 1, rowOf(scope, club));
+  sqlite3_bind_int(row, 2, scope);
+  sqlite3_bind_int(row, 3, club.team_id);
+  sqlite3_bind_int(row, 4, static_cast<int>(club.league_id));
+  sqlite3_bind_int(row, 5, club.matches);
+  sqlite3_bind_double(row, 6, static_cast<double>(club.points));
+  sqlite3_bind_double(row, 7, static_cast<double>(club.expected_points));
+  sqlite3_bind_int(row, 8, club.goals_for);
+  sqlite3_bind_int(row, 9, club.goals_against);
 }
 }  // namespace
 
@@ -1118,8 +1132,7 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
 {
   using namespace SqliteRows;
   const DatabaseConnection& db = *db_conn;
-  for (const char* table :
-       {"AwardHistory", "AwardTallies", "AwardClubTallies", "AwardGoals"})
+  for (const char* table : {"AwardHistory", "AwardGoals"})
     clearTable(db, table);
   insertAll(db,
             "INSERT INTO AwardHistory (season_year, month, league_id, type, "
@@ -1145,28 +1158,57 @@ void AwardSystem::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
                            ? record.date.toString()
                            : std::string());
             });
-  const auto savePlayers = [&](const PlayerTallies& tallies, int scope)
-  {
-    insertAll(db,
-              "INSERT INTO AwardTallies (scope, league_id, player_id, team_id, "
-              "appearances, minutes, goals, assists, clean_sheets, "
-              "rating_total, rated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
-              tallies, [scope](sqlite3_stmt* row, const auto& entry)
-              { bindPlayerTally(row, scope, entry.second); });
-  };
-  savePlayers(month_players, 0);
-  savePlayers(season_players, 1);
-  const auto saveClubs = [&](const ClubTallies& tallies, int scope)
-  {
-    insertAll(db,
-              "INSERT INTO AwardClubTallies (scope, team_id, league_id, "
-              "matches, points, expected_points, goals_for, goals_against) "
-              "VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
-              tallies, [scope](sqlite3_stmt* row, const auto& entry)
-              { bindClubTally(row, scope, entry.second); });
-  };
-  saveClubs(month_clubs, 0);
-  saveClubs(season_clubs, 1);
+  // Both scopes share a table, so they are written together.
+  std::vector<std::pair<int, const AwardPlayerTally*>> players;
+  players.reserve(month_players.size() + season_players.size());
+  for (const auto& [key, tally] : month_players)
+    players.emplace_back(0, &tally);
+  for (const auto& [key, tally] : season_players)
+    players.emplace_back(1, &tally);
+  syncTable(
+      db, "AwardTallies", {"rowid"},
+      {"scope", "league_id", "player_id", "team_id", "appearances", "minutes",
+       "goals", "assists", "clean_sheets", "rating_total", "rated"},
+      players, [](sqlite3_stmt* row, const auto& entry)
+      { bindPlayerTally(row, entry.first, *entry.second); },
+      [](const auto& entry)
+      {
+        const AwardPlayerTally& tally = *entry.second;
+        return std::pair{static_cast<std::uint64_t>(rowOf(entry.first, tally)),
+                         RowFingerprint()
+                             .add(tally.team_id)
+                             .add(tally.appearances)
+                             .add(tally.minutes)
+                             .add(tally.goals)
+                             .add(tally.assists)
+                             .add(tally.clean_sheets)
+                             .add(tally.rating_total)
+                             .add(tally.rated)
+                             .value()};
+      });
+  std::vector<std::pair<int, const AwardClubTally*>> clubs;
+  clubs.reserve(month_clubs.size() + season_clubs.size());
+  for (const auto& [team_id, club] : month_clubs) clubs.emplace_back(0, &club);
+  for (const auto& [team_id, club] : season_clubs) clubs.emplace_back(1, &club);
+  syncTable(
+      db, "AwardClubTallies", {"rowid"},
+      {"scope", "team_id", "league_id", "matches", "points", "expected_points",
+       "goals_for", "goals_against"},
+      clubs, [](sqlite3_stmt* row, const auto& entry)
+      { bindClubTally(row, entry.first, *entry.second); },
+      [](const auto& entry)
+      {
+        const AwardClubTally& club = *entry.second;
+        return std::pair{static_cast<std::uint64_t>(rowOf(entry.first, club)),
+                         RowFingerprint()
+                             .add(club.league_id)
+                             .add(club.matches)
+                             .add(club.points)
+                             .add(club.expected_points)
+                             .add(club.goals_for)
+                             .add(club.goals_against)
+                             .value()};
+      });
   insertAll(
       db,
       "INSERT INTO AwardGoals (league_id, match_date, player_id, "

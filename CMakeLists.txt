@@ -65,6 +65,7 @@ option(BUILD_UI_AUTOMATION "Build UI automation support" OFF)
 option(FM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(FM_ENABLE_CLANG_TIDY "Run clang-tidy while compiling project targets" OFF)
 option(FM_ENABLE_NATIVE_OPTIMIZATIONS "Tune local profiling builds for this CPU" OFF)
+option(FM_ENABLE_LTO "Optimise the game across source files when linking (slower builds)" OFF)
 option(FM_COPY_COMPILE_COMMANDS "Copy compile_commands.json into the source tree" OFF)
 option(FM_USE_SYSTEM_SDL "Use exact-version system SDL packages instead of pinned sources" OFF)
 

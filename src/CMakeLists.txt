@@ -94,6 +94,7 @@ set(FM_CORE_SOURCES
     database/save_manager.h
     database/save_manager.cpp
     database/save_writer.h
+    database/saved_rows.h
     database/save_writer.cpp
     database/sqlite_rows.h
 
@@ -374,6 +375,15 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang" AND
 endif()
 
 find_package(Threads REQUIRED)
+
+# About 5% less work in a simulated season (GCC 16). Meant for release
+# packages: every program linking these libraries takes longer to link.
+if(FM_ENABLE_LTO)
+  include(CheckIPOSupported)
+  check_ipo_supported(LANGUAGES CXX)
+  set(CMAKE_INTERPROCEDURAL_OPTIMIZATION ON)
+endif()
+
 add_library(fm_core STATIC ${FM_CORE_SOURCES})
 
 target_include_directories(fm_core PUBLIC

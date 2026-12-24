@@ -168,6 +168,8 @@ struct TeamTrainingPlan
 
   // Transient, rebuilt every day.
   TrainingDay today;
+  /** The staff's effect on training injuries, looked up once a day. */
+  float injury_prevention = 1.0f;
 };
 
 /**

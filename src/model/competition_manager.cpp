@@ -102,7 +102,12 @@ void CompetitionManager::save() const
 
   CompetitionRepository repository(db_conn);
   if (history_dirty) repository.saveSeasonHistory(season_history);
-  repository.savePlayerSeasonStats(player_stats);
+  // Only matches change the statistics: the lines of those not saved yet.
+  PlayerSeasonTable changed;
+  for (const MatchReport& report : reports)
+    SeasonStats::accumulate(changed, report);
+  for (auto& [key, stats] : changed) stats = player_stats.at(key);
+  repository.savePlayerSeasonStats(changed);
   repository.saveDiscipline(discipline.records());
   continental.save(*db_conn);
 
@@ -115,8 +120,10 @@ void CompetitionManager::onSaved()
 {
   pending_reports.clear();
   history_dirty = false;
-  std::erase_if(player_stats, [this](const auto& entry)
-                { return entry.second.season < current_season; });
+  // The key starts with the season.
+  player_stats.erase(player_stats.begin(),
+                     player_stats.lower_bound(PlayerSeasonKey{
+                         current_season, 0, 0, MatchType::LEAGUE}));
 }
 
 void CompetitionManager::recordResult(const Match& match, MatchReport report)

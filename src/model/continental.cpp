@@ -66,58 +66,74 @@ GameDateValue plusDays(const GameDateValue& date, int days)
 
 // ---------------- Swiss draw ----------------
 
+/** Who meets whom so far. Flat arrays: the search asks allowed() millions of
+ * times. */
 struct DrawState
 {
   size_t pots = 0;
   size_t pot_size = 0;
-  std::vector<uint32_t> association;               // By team index (pot-major).
-  std::vector<std::vector<uint8_t>> met;           // met[a][b]
-  std::vector<std::map<uint32_t, uint8_t>> faced;  // Opponents per association.
-  // host[p][q][i] = j: team i of pot p hosts team j of pot q.
-  std::vector<std::vector<std::vector<int>>> host;
-  std::vector<std::vector<std::vector<uint8_t>>> taken;
+  size_t teams = 0;
+  size_t associations = 0;
+  std::vector<size_t> association;  // By team index (pot-major), from 0.
+  std::vector<uint8_t> met;         // met[a * teams + b]
+  // Opponents per association: faced[team * associations + association].
+  std::vector<uint8_t> faced;
+  // host[slot(p, q, i)] = j: team i of pot p hosts team j of pot q.
+  std::vector<int> host;
+  std::vector<uint8_t> taken;  // taken[slot(p, q, j)]
   uint8_t limit = 2;
   bool allow_own = false;
+
+  DrawState(const std::vector<Continental::DrawTeam>& ordered, size_t pot_count,
+            size_t teams_per_pot)
+      : pots(pot_count),
+        pot_size(teams_per_pot),
+        teams(ordered.size()),
+        met(teams * teams, 0),
+        host(pots * pots * pot_size, -1),
+        taken(pots * pots * pot_size, 0)
+  {
+    std::map<uint32_t, size_t> numbers;
+    for (const Continental::DrawTeam& team : ordered)
+      association.push_back(
+          numbers.try_emplace(team.association, numbers.size()).first->second);
+    associations = numbers.size();
+    faced.assign(teams * associations, 0);
+  }
 
   size_t index(size_t pot, size_t member) const
   {
     return pot * pot_size + member;
   }
+  size_t slot(size_t p, size_t q, size_t member) const
+  {
+    return (p * pots + q) * pot_size + member;
+  }
 
   bool allowed(size_t p, size_t q, size_t i, size_t j) const
   {
-    if (taken[p][q][j]) return false;
+    if (taken[slot(p, q, j)]) return false;
     const size_t a = index(p, i);
     const size_t b = index(q, j);
-    if (a == b || met[a][b]) return false;
+    if (a == b || met[a * teams + b]) return false;
     if (association[a] == association[b] && !allow_own) return false;
-    if (limit != NO_ASSOCIATION_LIMIT)
-    {
-      const auto count = [&](size_t team, uint32_t other)
-      {
-        const auto it = faced[team].find(other);
-        return it == faced[team].end() ? 0 : it->second;
-      };
-      if (count(a, association[b]) >= limit ||
-          count(b, association[a]) >= limit)
-        return false;
-    }
-    return true;
+    return limit == NO_ASSOCIATION_LIMIT ||
+           (faced[a * associations + association[b]] < limit &&
+            faced[b * associations + association[a]] < limit);
   }
 
   void place(size_t p, size_t q, size_t i, size_t j, bool on)
   {
     const size_t a = index(p, i);
     const size_t b = index(q, j);
-    host[p][q][i] = on ? static_cast<int>(j) : -1;
-    taken[p][q][j] = on ? 1 : 0;
-    met[a][b] = on ? 1 : 0;
-    met[b][a] = on ? 1 : 0;
-    const int delta = on ? 1 : -1;
-    faced[a][association[b]] =
-        static_cast<uint8_t>(faced[a][association[b]] + delta);
-    faced[b][association[a]] =
-        static_cast<uint8_t>(faced[b][association[a]] + delta);
+    host[slot(p, q, i)] = on ? static_cast<int>(j) : -1;
+    taken[slot(p, q, j)] = on ? 1 : 0;
+    met[a * teams + b] = on ? 1 : 0;
+    met[b * teams + a] = on ? 1 : 0;
+    const auto count = [on](uint8_t& opponents)
+    { opponents = static_cast<uint8_t>(opponents + (on ? 1 : -1)); };
+    count(faced[a * associations + association[b]]);
+    count(faced[b * associations + association[a]]);
   }
 };
 
@@ -197,11 +213,10 @@ bool searchPairings(DrawState& state, const std::vector<DrawSlot>& slots,
       return false;
     }
     const DrawSlot& slot = slots[depth];
-    if (state.host[slot.p][slot.q][slot.i] >= 0)
+    if (const int placed = state.host[state.slot(slot.p, slot.q, slot.i)];
+        placed >= 0)
     {
-      state.place(slot.p, slot.q, slot.i,
-                  static_cast<size_t>(state.host[slot.p][slot.q][slot.i]),
-                  false);
+      state.place(slot.p, slot.q, slot.i, static_cast<size_t>(placed), false);
     }
     if (tryPlacePairing(state, slot, candidates[depth], cursor[depth]))
     {
@@ -820,19 +835,9 @@ std::optional<DrawState> solveDraw(
   {
     for (size_t attempt = 0; attempt < DRAW_ATTEMPTS; ++attempt)
     {
-      DrawState state;
-      state.pots = pots;
-      state.pot_size = pot_size;
+      DrawState state(ordered, pots, pot_size);
       state.limit = level.limit;
       state.allow_own = level.allow_own;
-      for (const Continental::DrawTeam& team : ordered)
-        state.association.push_back(team.association);
-      state.met.assign(ordered.size(), std::vector<uint8_t>(ordered.size(), 0));
-      state.faced.assign(ordered.size(), {});
-      state.host.assign(pots, std::vector<std::vector<int>>(
-                                  pots, std::vector<int>(pot_size, -1)));
-      state.taken.assign(pots, std::vector<std::vector<uint8_t>>(
-                                   pots, std::vector<uint8_t>(pot_size, 0)));
       if (searchPairings(state, slots, rng)) return state;
     }
   }
@@ -875,7 +880,8 @@ std::vector<Continental::LeagueFixture> Continental::drawLeaguePhase(
       for (size_t i = 0; i < pot_size; ++i)
         edges.emplace_back(
             solved->index(p, i),
-            solved->index(q, static_cast<size_t>(solved->host[p][q][i])));
+            solved->index(
+                q, static_cast<size_t>(solved->host[solved->slot(p, q, i)])));
   const std::vector<uint8_t> matchdays =
       assignMatchdays(ordered.size(), edges, size_t{2} * pots, rng);
   fixtures.reserve(edges.size());

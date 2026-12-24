@@ -933,10 +933,13 @@ bool TransferMarket::loanWithinLimits(PlayerID player_id, TeamID parent,
   };
   for (const auto& [id, loan] : active_loans)
   {
-    if (loan.parent == parent && loan.borrower == borrower) ++between;
+    const bool leaves = loan.parent == parent;
+    const bool joins = loan.borrower == borrower;
+    if (!leaves && !joins) continue;
+    if (leaves && joins) ++between;
     if (!counts(id)) continue;
-    if (loan.parent == parent) ++out;
-    if (loan.borrower == borrower) ++in;
+    if (leaves) ++out;
+    if (joins) ++in;
   }
   if (between >= L::MAX_BETWEEN_CLUBS) return false;
   if (!counts(player_id)) return true;
@@ -1066,7 +1069,11 @@ bool TransferMarket::lastSeasonMove(TeamID club_id, bool promoted) const
 void TransferMarket::onDayAdvanced(const GameDateValue& date,
                                    TeamID managed_team_id)
 {
-  forgetRemovedPlayers();
+  if (removals_seen != gamedata->getRemovalCount())
+  {
+    forgetRemovedPlayers();
+    removals_seen = gamedata->getRemovalCount();
+  }
   const bool week_end = dayOrdinal(date) % 7 == 0;
   if (week_end) payLoanWageShares(date);
   processLoanEnds(date, managed_team_id);
@@ -1485,16 +1492,22 @@ std::optional<TransferMarket::AiNeed> TransferMarket::assessNeed(
   // players overall.
   PlayerRole thinnest = PlayerRole::UNKNOWN;
   std::ptrdiff_t thinnest_margin = std::numeric_limits<std::ptrdiff_t>::max();
+  // Loanees count; players leaving on a pre-contract do not.
+  std::vector<std::pair<PlayerRole, double>> available;
+  available.reserve(ranked.size());
+  for (const auto& [overall, player_id] : ranked)
+  {
+    if (const auto player = gamedata->getPlayer(player_id);
+        player && !pre_contracts.contains(player_id))
+      available.emplace_back(positionGroup(player->get().getRole()), overall);
+  }
+  std::vector<double> overalls;
   for (const Group& group : GROUPS)
   {
-    std::vector<double> overalls;
-    for (const auto& [overall, player_id] : ranked)
+    overalls.clear();
+    for (const auto& [position, overall] : available)
     {
-      // Loanees count; players leaving on a pre-contract do not.
-      const auto player = gamedata->getPlayer(player_id);
-      if (player && positionGroup(player->get().getRole()) == group.group &&
-          !pre_contracts.contains(player_id))
-        overalls.push_back(overall);
+      if (position == group.group) overalls.push_back(overall);
     }
     if (overalls.size() < group.depth)
       return AiNeed{group.group, team_level - M::SHORTAGE_LEVEL_MARGIN};

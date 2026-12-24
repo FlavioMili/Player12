@@ -106,6 +106,7 @@ void DatabaseConnection::commitTransaction() const
 
 void DatabaseConnection::rollbackTransaction() const
 {
+  saved_rows.clear();
   char* err_msg = nullptr;
   if (sqlite3_exec(db.get(), "ROLLBACK;", nullptr, nullptr, &err_msg) !=
       SQLITE_OK)

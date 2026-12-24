@@ -153,6 +153,41 @@ bool samePlan(const StoredPlan& row, const TeamTrainingPlan& plan,
          row.last_match_day == plan.last_match_day;
 }
 
+std::unordered_map<PlayerID, StoredPlayer> readStoredPlayers(
+    const DatabaseConnection& db)
+{
+  std::unordered_map<PlayerID, StoredPlayer> stored_players;
+  sqlite3_stmt* select = db.prepareStatement(
+      "SELECT player_id, focus, acute, chronic, pending, trend, history FROM "
+      "PlayerTraining;");
+  while (sqlite3_step(select) == SQLITE_ROW)
+  {
+    StoredPlayer row;
+    row.focus = sqlite3_column_int(select, 1);
+    row.acute = sqlite3_column_double(select, 2);
+    row.chronic = sqlite3_column_double(select, 3);
+    row.pending = sqlite3_column_double(select, 4);
+    row.trend = sqlite3_column_double(select, 5);
+    row.history = columnText(select, 6);
+    stored_players.try_emplace(
+        static_cast<PlayerID>(sqlite3_column_int64(select, 0)), std::move(row));
+  }
+  sqlite3_finalize(select);
+  return stored_players;
+}
+
+std::uint64_t fingerprint(const PlayerTrainingState& state)
+{
+  RowFingerprint print;
+  print.add(std::to_underlying(state.focus))
+      .add(state.acute)
+      .add(state.chronic)
+      .add(state.pending)
+      .add(state.trend);
+  for (const float overall : state.history) print.add(overall);
+  return print.value();
+}
+
 /** True when the stored row already holds @p state. */
 bool samePlayer(const StoredPlayer& row, const PlayerTrainingState& state,
                 const std::string& history)
@@ -232,8 +267,8 @@ TrainingRepository::loadPlayers() const
 
 void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
 {
-  // Rows are compared with what is stored: only changed, new and removed
-  // plans and players are written.
+  // Only changed, new and removed plans and players are written. The first
+  // save compares with the stored rows, later ones with what it left there.
   std::unordered_map<TeamID, StoredPlan> stored_plans;
   sqlite3_stmt* select = db_conn->prepareStatement(
       "SELECT team_id, preset, intensity, auto_congestion, schedule, "
@@ -298,30 +333,16 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
   }
   sqlite3_finalize(remove_plan);
 
+  SavedRows& saved = db_conn->savedRows("PlayerTraining");
   std::unordered_map<PlayerID, StoredPlayer> stored_players;
-  stored_players.reserve(registry.players().size());
-  select = db_conn->prepareStatement(
-      "SELECT player_id, focus, acute, chronic, pending, trend, history FROM "
-      "PlayerTraining;");
-  while (sqlite3_step(select) == SQLITE_ROW)
-  {
-    StoredPlayer row;
-    row.focus = sqlite3_column_int(select, 1);
-    row.acute = sqlite3_column_double(select, 2);
-    row.chronic = sqlite3_column_double(select, 3);
-    row.pending = sqlite3_column_double(select, 4);
-    row.trend = sqlite3_column_double(select, 5);
-    row.history = columnText(select, 6);
-    stored_players.try_emplace(
-        static_cast<PlayerID>(sqlite3_column_int64(select, 0)), std::move(row));
-  }
-  sqlite3_finalize(select);
+  if (!saved.begin()) stored_players = readStoredPlayers(*db_conn);
 
   sqlite3_stmt* player_stmt = db_conn->prepareStatement(
       "INSERT OR REPLACE INTO PlayerTraining (player_id, focus, acute, "
       "chronic, pending, trend, history) VALUES (?, ?, ?, ?, ?, ?, ?);");
   for (const auto& [player_id, state] : registry.players())
   {
+    if (saved.same(player_id, fingerprint(state))) continue;
     const std::string history = encodeHistory(state.history);
     if (const auto found = stored_players.find(player_id);
         found != stored_players.end())
@@ -344,12 +365,17 @@ void TrainingRepository::replaceAll(const TrainingRegistry& registry) const
   sqlite3_finalize(player_stmt);
   sqlite3_stmt* remove_player = db_conn->prepareStatement(
       "DELETE FROM PlayerTraining WHERE player_id = ?;");
-  for (const auto& [player_id, row] : stored_players)
+  const auto removePlayer = [&](PlayerID player_id)
   {
-    if (row.seen) continue;
     sqlite3_bind_int64(remove_player, 1, player_id);
     db_conn->executeStep(remove_player);
     sqlite3_reset(remove_player);
+  };
+  for (const auto& [player_id, row] : stored_players)
+  {
+    if (!row.seen) removePlayer(player_id);
   }
+  saved.finish([&removePlayer](std::uint64_t key)
+               { removePlayer(static_cast<PlayerID>(key)); });
   sqlite3_finalize(remove_player);
 }
