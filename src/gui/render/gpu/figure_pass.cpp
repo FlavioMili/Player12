@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
+#include "gui/render/gpu/head_model.h"
 #include "gui/render/gpu/print_font.h"
 #include "gui/render/match_kit_colors.h"
 
@@ -129,12 +130,12 @@ struct FigureInstance
   std::array<float, 4> skin{};    // rgb linear skin, a beard (0/1)
   std::array<float, 4> hair{};    // rgb linear hair, a seed (0..1)
   std::array<float, 4> boots{};   // rgb linear boots, a isBall (0/1)
-  std::array<float, 4> hands{};   // rgb linear hands/gloves, a pad
+  std::array<float, 4> hands{};   // rgb linear hands/gloves, a whose head
   std::array<float, 4> print{};   // rgb linear squad print, a two-tone shirt
   /** x, y where the eyes point (metres on the face), z lids 0 open .. 1 shut,
    * w mouth 0 shut .. 1 panting. */
   std::array<float, 4> face{};
-  /** x -1 crushed .. 1 beaming. */
+  /** x -1 crushed .. 1 beaming, y skin photo of the detailed head. */
   std::array<float, 4> mood{};
 };
 
@@ -457,7 +458,7 @@ struct FigureDetail
   /** Curve segments between two modelled rings. */
   int steps;
   bool fingers;
-  /** Rings and corners of the head. */
+  /** Rings and corners of the plain head. */
   int headRings;
   int headSectors;
   /** Used for figures at least this tall on screen (pixels). */
@@ -469,8 +470,8 @@ constexpr std::array<FigureDetail, 3> FIGURE_DETAILS{{
     {.roundness = 1.6F,
      .steps = 3,
      .fingers = true,
-     .headRings = 72,
-     .headSectors = 72,
+     .headRings = 30,
+     .headSectors = 30,
      .minPixels = 300.0F},
     {.roundness = 0.9F,
      .steps = 1,
@@ -485,6 +486,9 @@ constexpr std::array<FigureDetail, 3> FIGURE_DETAILS{{
      .headSectors = 11,
      .minPixels = 0.0F},
 }};
+
+/** The nearest levels wear the heads of HeadModel when it is there. */
+constexpr std::size_t DETAILED_HEAD_LEVELS = 2;
 
 /** Outline of the head at one height (bind metres). */
 struct HeadRing
@@ -699,7 +703,7 @@ void appendHead(std::vector<SkinVertex>& verts,
  */
 MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
                          std::vector<std::uint16_t>& indices,
-                         const FigureDetail& detail)
+                         const FigureDetail& detail, bool slimNeck)
 {
   MeshSlice playerSlice{};
   playerSlice.firstIndex = static_cast<std::uint32_t>(indices.size());
@@ -763,7 +767,14 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
          float rx = sp.rx;
          float ry = sp.ry;
          float yOff = sp.yOff;
-         const float z = sp.z;
+         float z = sp.z;
+         if (slimNeck && sp.region == REG_NECK)
+         {
+           // Stays inside the neck of the detailed head.
+           rx *= 0.72F;
+           ry *= 0.72F;
+           z = std::min(z, 1.552F + (0.05F * (z - 1.552F)));
+         }
 
          // Subtle athletic glute contour on shorts posterior (-Y).
          if (sp.region == REG_SHORTS && r >= 1U && r <= 3U && sa < 0.0F)
@@ -812,9 +823,6 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
                  .localRef = ref,
                  .vCoord = vCoord};
        });
-
-  // --- 2. HEAD, EARS AND HAIR ---
-  appendHead(verts, indices, detail);
 
   // --- 3. CONTINUOUS LEFT & RIGHT LEGS: SHORTS LEG -> THIGH -> SEAMLESS KNEE
   //        -> FOLDED SOCK -> MUSCULAR CALF -> SLIM ANKLE (ZERO knee pinch!) ---
@@ -1353,12 +1361,19 @@ class FigurePass final : public Pass
     disc.depthWrite = false;
     discPipeline = context.pipeline(disc);
 
+    heads.create(context);
     std::vector<SkinVertex> verts;
     std::vector<std::uint16_t> indices;
     for (std::size_t level = 0; level < FIGURE_DETAILS.size(); ++level)
     {
+      const bool detailed = heads.ready() && level < DETAILED_HEAD_LEVELS;
       playerSlices[level] =
-          buildCharacter(verts, indices, FIGURE_DETAILS[level]);
+          buildCharacter(verts, indices, FIGURE_DETAILS[level], detailed);
+      headSlices[level].firstIndex = static_cast<std::uint32_t>(indices.size());
+      appendHead(verts, indices, FIGURE_DETAILS[level]);
+      headSlices[level].indexCount =
+          static_cast<std::uint32_t>(indices.size()) -
+          headSlices[level].firstIndex;
     }
     ballSlice = buildBall(verts, indices);
     vertexBuffer = context.bufferOf(SDL_GPU_BUFFERUSAGE_VERTEX, verts);
@@ -1386,6 +1401,7 @@ class FigurePass final : public Pass
     SDL_ReleaseGPUBuffer(context.device(), indexBuffer);
     SDL_ReleaseGPUTexture(context.device(), digitAtlas);
     SDL_ReleaseGPUSampler(context.device(), digitSampler);
+    heads.release(context);
     instances.release(context);
     discs.release(context);
   }
@@ -1416,6 +1432,17 @@ class FigurePass final : public Pass
       while (pixels * share < FIGURE_DETAILS[level].minPixels) ++level;
       ++levelCounts[level];
     }
+
+    detailedHeads = 0;
+    for (std::size_t level = 0; heads.ready() && level < DETAILED_HEAD_LEVELS;
+         ++level)
+    {
+      detailedHeads += levelCounts[level];
+    }
+    wearers.clear();
+    seenWearers.clear();
+    const Frustum view =
+        Frustum::fromViewProjection(frame.uniforms.viewProjection);
 
     for (const MatchFigure* figure : byDistance)
     {
@@ -1452,6 +1479,22 @@ class FigurePass final : public Pass
       inst.print = {print[0], print[1], print[2],
                     !f.touchline && readsAsSkin(f.shirt, f.trim) ? 1.0F : 0.0F};
       expressionOf(f, frame.scene, inst);
+      if (figList.size() < detailedHeads)
+      {
+        const HeadModel::Choice head = heads.choose(f);
+        inst.hands[3] = static_cast<float>(head.person);
+        inst.mood[1] = static_cast<float>(head.photo);
+        const HeadModel::Wearer wearer{
+            .instance = static_cast<std::uint32_t>(figList.size()),
+            .head = head};
+        wearers.push_back(wearer);
+        constexpr float ROOM = 0.35F;
+        const Vec3 around{.x = ROOM, .y = ROOM, .z = ROOM};
+        if (view.intersectsBox(f.headCentre - around, f.headCentre + around))
+        {
+          seenWearers.push_back(wearer);
+        }
+      }
       figList.push_back(inst);
 
       // Soft ground contact AO under each standing/running figure.
@@ -1500,10 +1543,11 @@ class FigurePass final : public Pass
     discs.uploadOf(frame.context, copy, discList);
   }
 
-  void drawShadow(const Frame& /*frame*/, SDL_GPURenderPass* pass) override
+  void drawShadow(const Frame& frame, SDL_GPURenderPass* pass) override
   {
     SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
     drawAll(pass, true);
+    heads.drawShadow(frame, pass, instances.get(), wearers);
   }
 
   void drawOpaque(const Frame& frame, SDL_GPURenderPass* pass) override
@@ -1517,6 +1561,7 @@ class FigurePass final : public Pass
     SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
                                 static_cast<Uint32>(bindings.size()));
     drawAll(pass, false);
+    heads.draw(frame, pass, instances.get(), seenWearers);
   }
 
   void drawTransparent(const Frame& /*frame*/, SDL_GPURenderPass* pass) override
@@ -1544,20 +1589,27 @@ class FigurePass final : public Pass
     SDL_BindGPUIndexBuffer(pass, &ibind, SDL_GPU_INDEXELEMENTSIZE_16BIT);
     SDL_GPUBuffer* storage = instances.get();
     SDL_BindGPUVertexStorageBuffers(pass, 0, &storage, 1);
+    const auto drawSlice = [pass](const MeshSlice& slice, std::uint32_t count,
+                                  std::uint32_t firstFigure)
+    {
+      if (count > 0U)
+      {
+        SDL_DrawGPUIndexedPrimitives(pass, slice.indexCount, count,
+                                     slice.firstIndex, 0, firstFigure);
+      }
+    };
     if (shadow)
     {
-      const MeshSlice& plain = playerSlices.back();
-      SDL_DrawGPUIndexedPrimitives(pass, plain.indexCount, playerCount,
-                                   plain.firstIndex, 0, 0);
+      drawSlice(playerSlices.back(), playerCount, 0U);
+      drawSlice(headSlices.back(), playerCount - detailedHeads, detailedHeads);
     }
     std::uint32_t first = 0;
     for (std::size_t level = 0; level < playerSlices.size() && !shadow; ++level)
     {
-      if (levelCounts[level] > 0U)
+      drawSlice(playerSlices[level], levelCounts[level], first);
+      if (first >= detailedHeads)
       {
-        SDL_DrawGPUIndexedPrimitives(pass, playerSlices[level].indexCount,
-                                     levelCounts[level],
-                                     playerSlices[level].firstIndex, 0, first);
+        drawSlice(headSlices[level], levelCounts[level], first);
       }
       first += levelCounts[level];
     }
@@ -1579,6 +1631,12 @@ class FigurePass final : public Pass
   std::array<MeshSlice, FIGURE_DETAILS.size()> playerSlices{};
   /** Figures drawn at each level, in the order of the instances. */
   std::array<std::uint32_t, FIGURE_DETAILS.size()> levelCounts{};
+  std::array<MeshSlice, FIGURE_DETAILS.size()> headSlices{};
+  HeadModel heads;
+  /** The first so many instances wear detailed heads. */
+  std::uint32_t detailedHeads = 0;
+  std::vector<HeadModel::Wearer> wearers;
+  std::vector<HeadModel::Wearer> seenWearers;
   std::vector<const MatchFigure*> byDistance;
   MeshSlice ballSlice{};
   StreamBuffer instances{SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ};

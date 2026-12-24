@@ -3,33 +3,7 @@
 #extension GL_GOOGLE_include_directive : require
 #include "frame.glsl"
 
-struct BoneMat
-{
-  vec4 r0;
-  vec4 r1;
-  vec4 r2;
-};
-
-struct FigureInstance
-{
-  BoneMat bones[13];
-  vec4 shirt;   // rgb shirt, a squadNumber
-  vec4 trim;    // rgb trim, a goalkeeper
-  vec4 shorts;  // rgb shorts, a touchline
-  vec4 socks;   // rgb socks, a hairStyle
-  vec4 skin;    // rgb skin, a beard
-  vec4 hair;    // rgb hair, a seed
-  vec4 boots;   // rgb boots, a isBall
-  vec4 hands;   // rgb hands/gloves, a pad
-  vec4 print;   // rgb print, a two-tone shirt
-  vec4 face;    // xy gaze (metres), z lids shut, w mouth open
-  vec4 mood;    // x -1 crushed .. 1 beaming
-};
-
-layout(set = 0, binding = 0, std430) readonly buffer Figures
-{
-  FigureInstance figures[];
-};
+#include "figure_data.glsl"
 
 #ifdef SHADOW
 layout(set = 1, binding = 1) uniform Which { uint light; } which;
@@ -49,19 +23,7 @@ layout(location = 4) out vec4 colA;  // rgb primary, a regionId
 layout(location = 5) out vec4 colB;  // rgb secondary, a param0
 layout(location = 6) out vec4 colC;  // rgb accent/print, a param1
 layout(location = 8) flat out int part;  // regions never blend
-layout(location = 9) flat out vec4 life;  // xy gaze, z lids shut, w mouth open
 layout(location = 7) out vec4 meta;  // x number/hairStyle, y gk/beard, z touchline/seed, w seed
-
-vec3 applyBonePos(BoneMat m, vec3 p)
-{
-  vec4 p4 = vec4(p, 1.0);
-  return vec3(dot(m.r0, p4), dot(m.r1, p4), dot(m.r2, p4));
-}
-
-vec3 applyBoneDir(BoneMat m, vec3 n)
-{
-  return vec3(dot(m.r0.xyz, n), dot(m.r1.xyz, n), dot(m.r2.xyz, n));
-}
 
 float sq(float v) { return v * v; }
 
@@ -93,38 +55,6 @@ float hairLift(vec3 p, float aboveLine, int style, float seed)
   return mix(-0.0045, thick + rough * locks, grown);
 }
 
-// No two faces alike: breadth, jaw, nose, chin and brow from the player's own
-// number; then the mouth opens and its corners follow the mood.
-vec3 ownFace(vec3 p, float seed, float open, float joy, bool isEar)
-{
-  vec4 own = fract(vec4(seed) * vec4(17.13, 41.77, 73.31, 97.61)) * 2.0 - 1.0;
-  float side = abs(p.x);
-  float jaw = 1.0 - smoothstep(1.600, 1.665, p.z);
-  float face = smoothstep(0.03, 0.08, p.y);
-  if (!isEar)
-  {
-    float nose = exp(-0.5 * sq(side / 0.012)) * smoothstep(1.640, 1.654, p.z) *
-                 (1.0 - smoothstep(1.660, 1.705, p.z)) * face;
-    p.y += nose * (0.0032 * own.z);
-    p.x *= 1.0 + 0.16 * own.w * nose;
-    p.y += 0.0040 * own.x * face * (1.0 - smoothstep(1.592, 1.612, p.z));  // chin
-    p.y += 0.0020 * own.y * face * exp(-0.5 * sq((p.z - 1.711) / 0.006));  // brow
-
-    float lower = face * (1.0 - smoothstep(1.6236, 1.6254, p.z));
-    p.z -= lower * open * 0.0105 * (1.0 - smoothstep(0.012, 0.050, side));
-    p.y -= lower * open * 0.0030;
-    float corner = exp(-0.5 * (sq((side - 0.023) / 0.009) + sq((p.z - 1.6250) / 0.007))) * face;
-    p.z += corner * joy * 0.0042;
-    p.x += sign(p.x) * corner * max(joy, 0.0) * 0.0035;
-    float cheek = exp(-0.5 * (sq((side - 0.038) / 0.012) + sq((p.z - 1.660) / 0.011))) * face;
-    p.y += cheek * max(joy, 0.0) * 0.0030;
-    p.x *= 1.0 + jaw * (0.050 * own.x + 0.030 * own.w);
-  }
-  p.x *= 1.0 + 0.030 * own.y;
-  p.z = 1.69 + (p.z - 1.69) * (1.0 + 0.030 * own.z * jaw);
-  return p;
-}
-
 void main()
 {
   FigureInstance f = figures[gl_InstanceIndex];
@@ -132,12 +62,9 @@ void main()
   int region = int(inSkin.w + 0.5);
   part = region;
 
-  life = f.face;
-  if (region == 4 || region == 5)
+  if (region == 5)
   {
-    bool isEar = inUv.y > 0.9;
-    if (region == 5) bindPos += inNormal * hairLift(bindPos, inUv.y, int(f.socks.a + 0.5), f.hair.a);
-    bindPos = ownFace(bindPos, f.hair.a, f.face.w, f.mood.x, isEar);
+    bindPos += inNormal * hairLift(bindPos, inUv.y, int(f.socks.a + 0.5), f.hair.a);
   }
 
   // Smooth 2-bone linear blend skinning (zero joint cracks or pinches!).

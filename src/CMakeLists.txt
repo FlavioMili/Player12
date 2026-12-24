@@ -488,6 +488,8 @@ set(FM_UI_SOURCES
     gui/render/gpu/match_gpu_painter.cpp
     gui/render/gpu/pitch_pass.cpp
     gui/render/gpu/figure_pass.cpp
+    gui/render/gpu/head_model.h
+    gui/render/gpu/head_model.cpp
     gui/render/gpu/stadium_pass.cpp
     gui/render/gpu/crowd_pass.cpp
     gui/render/gpu/sky_pass.cpp
