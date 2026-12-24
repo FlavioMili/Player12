@@ -272,8 +272,11 @@ SDL_GPUGraphicsPipeline* Context::pipeline(const PipelineDesc& desc) const
     info.depth_stencil_state.enable_depth_test = desc.depthTest && !fullscreen;
     info.depth_stencil_state.enable_depth_write =
         desc.depthWrite && !fullscreen;
-    info.target_info.color_target_descriptions = &color;
-    info.target_info.num_color_targets = desc.shadow ? 0 : 1;
+    std::array<SDL_GPUColorTargetDescription, 2> targets{color, color};
+    targets[1].format = desc.fullscreenSecond;
+    const bool two = desc.fullscreenSecond != SDL_GPU_TEXTUREFORMAT_INVALID;
+    info.target_info.color_target_descriptions = targets.data();
+    info.target_info.num_color_targets = desc.shadow ? 0 : (two ? 2 : 1);
     info.target_info.has_depth_stencil_target = !fullscreen;
     info.target_info.depth_stencil_format =
         fullscreen ? SDL_GPU_TEXTUREFORMAT_INVALID

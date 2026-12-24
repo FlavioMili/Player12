@@ -484,6 +484,7 @@ set(FM_UI_SOURCES
     gui/render/gpu/gpu_context.h
     gui/render/gpu/gpu_context.cpp
     gui/render/gpu/gpu_passes.h
+    gui/render/gpu/frame_pace.h
     gui/render/gpu/match_gpu_painter.h
     gui/render/gpu/match_gpu_painter.cpp
     gui/render/gpu/pitch_pass.cpp

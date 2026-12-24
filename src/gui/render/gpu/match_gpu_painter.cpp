@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "global/logger.h"
+#include "gui/render/gpu/frame_pace.h"
 #include "gui/render/gpu/gpu_passes.h"
 
 namespace MatchGpu
@@ -277,7 +278,9 @@ class Painter final : public IMatchScenePainter
  public:
   Painter(SDL_Renderer* sdlRenderer, SDL_GPUDevice* device,
           const MatchGraphics& graphics)
-      : renderer(sdlRenderer), context(device, graphics)
+      : renderer(sdlRenderer),
+        context(device, graphics),
+        pace(graphics.steadyFps)
   {
     const char* profEnv = std::getenv("FM_GPU_PROFILE");
     profileMode = profEnv != nullptr ? std::atoi(profEnv) : 0;
@@ -366,7 +369,8 @@ class Painter final : public IMatchScenePainter
     }
     const std::uint32_t fullW = targetW;
     const std::uint32_t fullH = targetH;
-    const float share = std::clamp(context.graphics().renderScale, 0.4F, 1.0F);
+    const float share =
+        std::clamp(context.graphics().renderScale * paceShare(), 0.4F, 1.0F);
     targetW = std::max(16U, static_cast<std::uint32_t>(std::lround(
                                 static_cast<float>(targetW) * share)));
     targetH = std::max(16U, static_cast<std::uint32_t>(std::lround(
@@ -427,6 +431,27 @@ class Painter final : public IMatchScenePainter
   }
 
  private:
+  /** How much of the wanted size keeps the match smooth at the moment. */
+  float paceShare()
+  {
+    if (!context.temporal() || context.graphics().steadyFps <= 0.0F)
+    {
+      return 1.0F;
+    }
+    const Uint64 now = SDL_GetTicksNS();
+    const Uint64 passed = lastPaint == 0U ? 0U : now - lastPaint;
+    lastPaint = now;
+    const float share = pace.next(static_cast<float>(passed) * 1e-9F);
+    if (share != lastShare)
+    {
+      Logger::debug("GPU match view: drawing " +
+                    std::to_string(std::lround(share * 100.0F)) +
+                    "% of the wanted size");
+      lastShare = share;
+    }
+    return share;
+  }
+
   /** How much brighter than paper white the screen can go now. */
   float headroom() const
   {
@@ -695,8 +720,36 @@ class Painter final : public IMatchScenePainter
     {
       return true;
     }
-    releaseTargets();
-    haveLast = false;
+    // Another size of the drawn picture alone goes on with what is shown.
+    const bool sameScreen = shown != nullptr && fullWidth == shownWidth &&
+                            fullHeight == shownHeight;
+    if (sameScreen)
+    {
+      // Letting textures go in the middle of a match can spoil a frame (the
+      // memory of others is moved), so every size used keeps its own.
+      keptDrawn.push_back(
+          {width, height, multisampled, resolved, depthBuffer, motion});
+      multisampled = resolved = depthBuffer = motion = nullptr;
+      const auto kept = std::ranges::find_if(
+          keptDrawn, [&](const Drawn& set)
+          { return set.width == newWidth && set.height == newHeight; });
+      if (kept != keptDrawn.end())
+      {
+        width = newWidth;
+        height = newHeight;
+        multisampled = kept->multisampled;
+        resolved = kept->resolved;
+        depthBuffer = kept->depth;
+        motion = kept->motion;
+        keptDrawn.erase(kept);
+        return true;
+      }
+    }
+    else
+    {
+      releaseTargets();
+      haveLast = false;
+    }
     width = newWidth;
     height = newHeight;
     shownWidth = fullWidth;
@@ -717,8 +770,11 @@ class Painter final : public IMatchScenePainter
                                  SDL_GPU_TEXTUREUSAGE_SAMPLER
                            : SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
         context.samples());
-    output = context.target(context.outputFormat(), shownWidth, shownHeight,
-                            DRAWN_AND_READ);
+    if (!sameScreen)
+    {
+      output = context.target(context.outputFormat(), shownWidth, shownHeight,
+                              DRAWN_AND_READ);
+    }
     if (context.temporal())
     {
       motion = context.target(MOTION_FORMAT, width, height, DRAWN_AND_READ);
@@ -728,6 +784,7 @@ class Painter final : public IMatchScenePainter
     {
       return false;
     }
+    if (sameScreen) return true;
     const SDL_PropertiesID props = SDL_CreateProperties();
     const bool hdr = context.outputFormat() != OUTPUT_FORMAT;
     SDL_SetNumberProperty(
@@ -763,15 +820,42 @@ class Painter final : public IMatchScenePainter
       SDL_DestroyTexture(shown);
       shown = nullptr;
     }
-    for (SDL_GPUTexture** texture :
-         {&multisampled, &resolved, &depthBuffer, &output, &motion})
+    if (output != nullptr)
     {
-      if (*texture != nullptr)
+      SDL_ReleaseGPUTexture(context.device(), output);
+      output = nullptr;
+    }
+    releaseDrawn();
+  }
+
+  /** The textures one size of the drawn picture needs. */
+  struct Drawn
+  {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    SDL_GPUTexture* multisampled = nullptr;
+    SDL_GPUTexture* resolved = nullptr;
+    SDL_GPUTexture* depth = nullptr;
+    SDL_GPUTexture* motion = nullptr;
+  };
+
+  void releaseDrawn()
+  {
+    keptDrawn.push_back(
+        {width, height, multisampled, resolved, depthBuffer, motion});
+    multisampled = resolved = depthBuffer = motion = nullptr;
+    for (const Drawn& set : keptDrawn)
+    {
+      for (SDL_GPUTexture* texture :
+           {set.multisampled, set.resolved, set.depth, set.motion})
       {
-        SDL_ReleaseGPUTexture(context.device(), *texture);
-        *texture = nullptr;
+        if (texture != nullptr)
+        {
+          SDL_ReleaseGPUTexture(context.device(), texture);
+        }
       }
     }
+    keptDrawn.clear();
   }
 
   void paintProfiled(const MatchWorld& scene, const FrameUniforms& uniforms)
@@ -903,6 +987,9 @@ class Painter final : public IMatchScenePainter
 
   SDL_Renderer* renderer;
   Context context;
+  FramePace pace;
+  Uint64 lastPaint = 0;
+  float lastShare = 1.0F;
   int profileMode = 0;
   bool nativeResolution = false;
   std::array<double, 4> profAccum{};
@@ -936,6 +1023,8 @@ class Painter final : public IMatchScenePainter
   std::uint32_t lastRevision = 0;
   FrameUniforms::Mat4 steadyView{};
   SDL_GPUTexture* motion = nullptr;
+  /** Of the other sizes used on this screen. */
+  std::vector<Drawn> keptDrawn;
 };
 }  // namespace
 }  // namespace MatchGpu

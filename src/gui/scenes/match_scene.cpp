@@ -1123,11 +1123,13 @@ void MatchScene::onEnter()
     renderer_2d = std::make_unique<MatchRenderer2D>();
     auto broadcast = std::make_unique<MatchRenderer3D>();
     const Settings& chosen = SettingsManager::instance()->get();
-    broadcast->setPainter(makeGpuMatchPainter(
-        guiView->getRenderer(),
-        MatchGraphics::of(
-            static_cast<MatchGraphics::Detail>(chosen.match_detail),
-            static_cast<float>(chosen.match_resolution) / 100.0F)));
+    MatchGraphics graphics = MatchGraphics::of(
+        static_cast<MatchGraphics::Detail>(chosen.match_detail),
+        static_cast<float>(chosen.match_resolution) / 100.0F);
+    graphics.steadyFps =
+        std::min(static_cast<float>(std::max(chosen.fps_limit, 1)), 60.0F);
+    broadcast->setPainter(
+        makeGpuMatchPainter(guiView->getRenderer(), graphics));
     renderer_3d = std::move(broadcast);
     if (const auto view = configuredMatchView())
     {

@@ -14,14 +14,28 @@ layout(set = 3, binding = 1, std140, row_major) uniform Temporal
   mat4 before;      // world to the last picture
   vec4 jitter;      // xy offset of this frame in its pixels, z 1 start afresh
   vec4 shown;       // full size and its inverse
+  vec4 display;     // x highlight headroom, y linear output, z crispness
 } temporal;
 
 layout(location = 0) in vec2 uv;
-layout(location = 0) out vec4 outColor;
+layout(location = 0) out vec4 outColor;   // the picture so far
+layout(location = 1) out vec4 outScreen;  // the same crisped for the screen
+
+void show(vec3 c)
+{
+  c += (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+  if (temporal.display.y > 0.5)
+  {
+    c = max(c, vec3(0.0));
+    c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  }
+  outScreen = vec4(c, 1.0);
+}
 
 // Smooth (Catmull-Rom) reading of the history in five taps.
-// Alpha is that of the middle tap.
-vec4 smoothHistory(vec2 at)
+// Alpha is that of the middle tap. Also what lies around it, and the least and
+// the most of that.
+vec4 smoothHistory(vec2 at, out vec3 around, out vec3 low, out vec3 high)
 {
   vec2 p = at * temporal.shown.xy;
   vec2 centre = floor(p - 0.5) + 0.5;
@@ -40,11 +54,14 @@ vec4 smoothHistory(vec2 at)
   float d = w3.x * w12.y;
   float e = w12.x * w3.y;
   vec4 middle = textureLod(history, t12, 0.0);
-  vec3 sum = textureLod(history, vec2(t12.x, t0.y), 0.0).rgb * a +
-             textureLod(history, vec2(t0.x, t12.y), 0.0).rgb * b +
-             middle.rgb * c +
-             textureLod(history, vec2(t3.x, t12.y), 0.0).rgb * d +
-             textureLod(history, vec2(t12.x, t3.y), 0.0).rgb * e;
+  vec3 north = textureLod(history, vec2(t12.x, t0.y), 0.0).rgb;
+  vec3 west = textureLod(history, vec2(t0.x, t12.y), 0.0).rgb;
+  vec3 east = textureLod(history, vec2(t3.x, t12.y), 0.0).rgb;
+  vec3 south = textureLod(history, vec2(t12.x, t3.y), 0.0).rgb;
+  vec3 sum = north * a + west * b + middle.rgb * c + east * d + south * e;
+  around = 0.25 * (north + west + east + south);
+  low = min(min(north, south), min(west, east));
+  high = max(max(north, south), max(west, east));
   return vec4(max(sum / (a + b + c + d + e), vec3(0.0)), middle.a);
 }
 
@@ -83,15 +100,20 @@ void main()
       any(greaterThan(from, vec2(1.0))))
   {
     outColor = vec4(now, moving);
+    show(now);
     return;
   }
 
   // Alpha remembers who covered a pixel: grass a player has just left has no
   // past worth keeping.
-  vec4 past = smoothHistory(from);
+  vec3 around;
+  vec3 low;
+  vec3 high;
+  vec4 past = smoothHistory(from, around, low, high);
   if (past.a > 0.5 && moving < 0.5)
   {
     outColor = vec4(now, moving);
+    show(now);
     return;
   }
 
@@ -110,5 +132,10 @@ void main()
   // The quicker it moves, the sooner the past is wrong about it.
   float pace = clamp(length(way.xy * temporal.shown.xy) / 6.0, 0.0, 1.0);
   share = mix(share, max(share, mix(0.07, 0.16, pace)), moving);
-  outColor = vec4(mix(kept, now, share), moving);
+  vec3 result = mix(kept, now, share);
+  outColor = vec4(result, moving);
+  // Never beyond what lies around: no halos, no sparkling specks. Lashes and
+  // hair of the players would sparkle all the same.
+  float crispness = temporal.display.z * (moving > 0.5 ? 0.35 : 1.0);
+  show(clamp(result + (result - around) * crispness, min(low, result), max(high, result)));
 }

@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
 
@@ -90,17 +91,15 @@ class BroadcastPost final : public PostProcess
       over.fragment = "post_temporal.frag";
       over.fragmentResources = {.samplers = 3, .uniformBuffers = 2};
       over.fullscreen = historyFormat(context);
+      over.fullscreenSecond = context.outputFormat();
       temporalPipeline = context.pipeline(over);
       PipelineDesc way = over;
+      way.fullscreenSecond = SDL_GPU_TEXTUREFORMAT_INVALID;
       way.fragment = "post_travel.frag";
       way.fragmentResources = {.samplers = 2, .uniformBuffers = 2};
       way.fullscreen = HDR_FORMAT;
       travelPipeline = context.pipeline(way);
-      PipelineDesc present = smooth;
-      present.fragment = "post_present.frag";
-      presentPipeline = context.pipeline(present);
-      if (temporalPipeline == nullptr || presentPipeline == nullptr ||
-          travelPipeline == nullptr)
+      if (temporalPipeline == nullptr || travelPipeline == nullptr)
       {
         return false;
       }
@@ -120,9 +119,11 @@ class BroadcastPost final : public PostProcess
     SDL_ReleaseGPUGraphicsPipeline(context.device(), edgePipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), upscalePipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), temporalPipeline);
-    SDL_ReleaseGPUGraphicsPipeline(context.device(), presentPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), travelPipeline);
     releaseHistory(context);
+    releaseKept(context);
+    if (travel != nullptr) SDL_ReleaseGPUTexture(context.device(), travel);
+    travel = nullptr;
     SDL_ReleaseGPUGraphicsPipeline(context.device(), downPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), blurPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), compositePipeline);
@@ -132,6 +133,7 @@ class BroadcastPost final : public PostProcess
   void run(const Frame& frame, SDL_GPUTexture* hdr,
            SDL_GPUTexture* output) override
   {
+    keepSizes(frame);
     const std::uint32_t bw = std::max(frame.width / 4U, 16U);
     const std::uint32_t bh = std::max(frame.height / 4U, 16U);
     ensureBloomTargets(frame.context, bw, bh);
@@ -188,10 +190,9 @@ class BroadcastPost final : public PostProcess
     // the edges left in it.
     if (graded != nullptr && frame.temporal != nullptr && ensureHistory(frame))
     {
-      addToHistory(frame);
-      constexpr float CRISPNESS = 0.9F;
-      runPass(frame, presentPipeline, history[newest], output,
-              {.step = {style.display[0], style.display[1], CRISPNESS, 0.0F}});
+      constexpr float CRISPNESS = 0.7F;
+      addToHistory(frame, output,
+                   {style.display[0], style.display[1], CRISPNESS, 0.0F});
     }
     else if (graded != nullptr)
     {
@@ -218,14 +219,84 @@ class BroadcastPost final : public PostProcess
                : HDR_FORMAT;
   }
 
+  /** The textures that follow the size of the drawn picture. */
+  struct Sized
+  {
+    std::uint32_t width = 0;
+    std::uint32_t height = 0;
+    SDL_GPUTexture* graded = nullptr;
+    SDL_GPUTexture* travel = nullptr;
+    SDL_GPUTexture* bloomA = nullptr;
+    SDL_GPUTexture* bloomB = nullptr;
+  };
+
+  /** While pictures build on each other, puts the textures of the last size
+   * aside and takes up those of this one: see Painter::prepareTargets(). */
+  void keepSizes(const Frame& frame)
+  {
+    if (frame.temporal == nullptr) return;
+    if (historyW != frame.shownWidth || historyH != frame.shownHeight)
+    {
+      releaseKept(frame.context);
+      return;
+    }
+    if (graded == nullptr ||
+        (gradedW == frame.width && gradedH == frame.height))
+    {
+      return;
+    }
+    kept.push_back({gradedW, gradedH, graded, travel, bloomA, bloomB});
+    graded = travel = bloomA = bloomB = nullptr;
+    const auto found = std::ranges::find_if(
+        kept, [&](const Sized& set)
+        { return set.width == frame.width && set.height == frame.height; });
+    if (found == kept.end()) return;
+    gradedW = travelW = frame.width;
+    gradedH = travelH = frame.height;
+    bloomW = std::max(frame.width / 4U, 16U);
+    bloomH = std::max(frame.height / 4U, 16U);
+    graded = found->graded;
+    travel = found->travel;
+    bloomA = found->bloomA;
+    bloomB = found->bloomB;
+    kept.erase(found);
+  }
+
+  void releaseKept(const Context& context)
+  {
+    for (const Sized& set : kept)
+    {
+      for (SDL_GPUTexture* texture :
+           {set.graded, set.travel, set.bloomA, set.bloomB})
+      {
+        if (texture != nullptr)
+        {
+          SDL_ReleaseGPUTexture(context.device(), texture);
+        }
+      }
+    }
+    kept.clear();
+  }
+
   bool ensureHistory(const Frame& frame)
   {
-    if (history[0] != nullptr && historyW == frame.shownWidth &&
-        historyH == frame.shownHeight && travelW == frame.width &&
-        travelH == frame.height)
+    const bool sameScreen = history[0] != nullptr &&
+                            historyW == frame.shownWidth &&
+                            historyH == frame.shownHeight;
+    if (travel == nullptr || !sameScreen || travelW != frame.width ||
+        travelH != frame.height)
     {
-      return true;
+      if (travel != nullptr)
+      {
+        SDL_ReleaseGPUTexture(frame.context.device(), travel);
+      }
+      travelW = frame.width;
+      travelH = frame.height;
+      travel = frame.context.target(
+          HDR_FORMAT, travelW, travelH,
+          SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     }
+    if (sameScreen) return travel != nullptr;
     releaseHistory(frame.context);
     historyW = frame.shownWidth;
     historyH = frame.shownHeight;
@@ -235,11 +306,6 @@ class BroadcastPost final : public PostProcess
           historyFormat(frame.context), historyW, historyH,
           SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     }
-    travelW = frame.width;
-    travelH = frame.height;
-    travel = frame.context.target(
-        HDR_FORMAT, travelW, travelH,
-        SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
     freshHistory = true;
     return history[0] != nullptr && history[1] != nullptr && travel != nullptr;
   }
@@ -251,35 +317,40 @@ class BroadcastPost final : public PostProcess
       if (picture != nullptr) SDL_ReleaseGPUTexture(context.device(), picture);
       picture = nullptr;
     }
-    if (travel != nullptr) SDL_ReleaseGPUTexture(context.device(), travel);
-    travel = nullptr;
   }
 
-  /** Adds this frame to the picture so far. */
-  void addToHistory(const Frame& frame)
+  /** Adds this frame to the picture so far and shows that. */
+  void addToHistory(const Frame& frame, SDL_GPUTexture* output,
+                    const TemporalUniforms::Vec4& display)
   {
     TemporalUniforms uniforms = *frame.temporal;
+    uniforms.display = display;
     if (freshHistory) uniforms.jitter[2] = 1.0F;
     freshHistory = false;
     const std::size_t next = 1U - newest;
     gather(frame, uniforms, travelPipeline, travel,
-           std::array{frame.depth, frame.motion});
+           std::array{frame.depth, frame.motion}, nullptr);
     gather(frame, uniforms, temporalPipeline, history[next],
-           std::array{graded, travel, history[newest]});
+           std::array{graded, travel, history[newest]}, output);
     newest = next;
   }
 
   template <std::size_t N>
   void gather(const Frame& frame, const TemporalUniforms& uniforms,
               SDL_GPUGraphicsPipeline* pipeline, SDL_GPUTexture* into,
-              const std::array<SDL_GPUTexture*, N>& sources) const
+              const std::array<SDL_GPUTexture*, N>& sources,
+              SDL_GPUTexture* andInto) const
   {
-    SDL_GPUColorTargetInfo target{};
-    target.texture = into;
-    target.load_op = SDL_GPU_LOADOP_DONT_CARE;
-    target.store_op = SDL_GPU_STOREOP_STORE;
-    SDL_GPURenderPass* pass =
-        SDL_BeginGPURenderPass(frame.commands, &target, 1, nullptr);
+    std::array<SDL_GPUColorTargetInfo, 2> targets{};
+    targets[0].texture = into;
+    targets[1].texture = andInto;
+    for (SDL_GPUColorTargetInfo& target : targets)
+    {
+      target.load_op = SDL_GPU_LOADOP_DONT_CARE;
+      target.store_op = SDL_GPU_STOREOP_STORE;
+    }
+    SDL_GPURenderPass* pass = SDL_BeginGPURenderPass(
+        frame.commands, targets.data(), andInto != nullptr ? 2U : 1U, nullptr);
     SDL_BindGPUGraphicsPipeline(pass, pipeline);
     SDL_PushGPUFragmentUniformData(frame.commands, 1, &uniforms,
                                    sizeof(uniforms));
@@ -392,7 +463,6 @@ class BroadcastPost final : public PostProcess
   SDL_GPUTexture* smoothed = nullptr;
   SDL_GPUGraphicsPipeline* upscalePipeline = nullptr;
   SDL_GPUGraphicsPipeline* temporalPipeline = nullptr;
-  SDL_GPUGraphicsPipeline* presentPipeline = nullptr;
   /** The picture so far; `newest` is read while the other is written. */
   std::array<SDL_GPUTexture*, 2> history{};
   std::size_t newest = 0;
@@ -402,6 +472,7 @@ class BroadcastPost final : public PostProcess
   /** How far each drawn pixel has come since the last frame. */
   SDL_GPUGraphicsPipeline* travelPipeline = nullptr;
   SDL_GPUTexture* travel = nullptr;
+  std::vector<Sized> kept;
   std::uint32_t travelW = 0;
   std::uint32_t travelH = 0;
   std::uint32_t gradedW = 0;

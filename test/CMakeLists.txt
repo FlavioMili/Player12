@@ -433,6 +433,11 @@ add_executable(match_play_prediction_tests test_match_play_prediction.cpp)
 target_link_libraries(match_play_prediction_tests PRIVATE GTest::gtest_main fm_ui)
 fm_discover(match_play_prediction_tests PREFIX "play_prediction::" LABELS "unit")
 
+# The size of the match picture follows the time its frames take.
+add_executable(match_frame_pace_tests test_match_frame_pace.cpp)
+target_link_libraries(match_frame_pace_tests PRIVATE GTest::gtest_main fm_ui)
+fm_discover(match_frame_pace_tests PREFIX "frame_pace::" LABELS "unit")
+
 # Planning, holiday, awards and records screens through the real GUIView
 # (screenshots in the runtime captures folder).
 add_executable(career_ui_tests test_career_ui.cpp)

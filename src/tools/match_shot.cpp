@@ -15,6 +15,7 @@
 // (0..68), Z up, in metres. "--at ball" or "--at keeper" looks there.
 // --portrait N films the face of the Nth figure in view, --near metres away
 // and --turn radians round to his left.
+// --steady FPS lets the picture shrink while frames take longer than that.
 // --detail 0..2 and --scale 0.5..1 are the player's quality settings.
 // --frames writes OUT_00.bmp, OUT_01.bmp, ... S seconds apart.
 
@@ -329,12 +330,13 @@ int main(int count, char** values)
     MatchRenderer3D view;
     if (!options.contains("software"))
     {
-      auto painter = makeGpuMatchPainter(
-          renderer,
-          MatchGraphics::of(
-              static_cast<MatchGraphics::Detail>(std::clamp(
-                  std::atoi(valueOr(options, "detail", "2").c_str()), 0, 2)),
-              std::strtof(valueOr(options, "scale", "1").c_str(), nullptr)));
+      MatchGraphics graphics = MatchGraphics::of(
+          static_cast<MatchGraphics::Detail>(std::clamp(
+              std::atoi(valueOr(options, "detail", "2").c_str()), 0, 2)),
+          std::strtof(valueOr(options, "scale", "1").c_str(), nullptr));
+      graphics.steadyFps =
+          std::strtof(valueOr(options, "steady", "0").c_str(), nullptr);
+      auto painter = makeGpuMatchPainter(renderer, graphics);
       if (painter == nullptr)
       {
         std::cerr << "the GPU view did not start (see the log above)\n";

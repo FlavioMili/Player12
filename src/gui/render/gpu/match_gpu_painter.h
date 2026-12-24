@@ -30,6 +30,9 @@ struct MatchGraphics
   float renderScale = 1.0F;
   /** Build the picture over several frames, reusing what was drawn. */
   bool temporal = true;
+  /** Then draw fewer pixels whenever fewer frames a second than this are
+   * reached; 0 always draws `renderScale`. */
+  float steadyFps = 0.0F;
   /** Without that: samples per pixel for smooth edges, 1, 2 or 4. */
   int edgeSamples = 4;
   int shadowSize = 2048;

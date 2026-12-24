@@ -171,6 +171,8 @@ struct PipelineDesc
   bool shadow = false;
   /** A full-screen pass into this format, no depth, one sample. */
   SDL_GPUTextureFormat fullscreen = SDL_GPU_TEXTUREFORMAT_INVALID;
+  /** And into a second picture of this one at the same time. */
+  SDL_GPUTextureFormat fullscreenSecond = SDL_GPU_TEXTUREFORMAT_INVALID;
 };
 
 /** The pixels of a picture among the game's assets; empty if there is none. */
@@ -299,6 +301,8 @@ struct TemporalUniforms
   Vec4 jitter{};
   /** Shown size in pixels and its inverse. */
   Vec4 shown{};
+  /** x highlight headroom, y 1 for linear output, z crispness. */
+  Vec4 display{};
 };
 
 /** What a pass gets each frame. */

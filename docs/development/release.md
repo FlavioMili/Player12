@@ -199,7 +199,7 @@ version) and a scalable icon. Licence files go to
 Windows zips: the repository's `LICENSE` file and README, and `third_party/`
 notices for fmt, spdlog, nlohmann/json, Dear ImGui, SDL3, SDL3_ttf,
 FreeType, HarfBuzz, PlutoSVG/PlutoVG, SQLite (public domain) and the Roboto
-font (Apache-2.0). The player heads come from MakeHuman (CC0). The game's source code is licensed under the GNU GPL v3;
+font (Apache-2.0). The player heads and spectators come from MakeHuman (CC0). The game's source code is licensed under the GNU GPL v3;
 include the repository's `LICENSE` with every release. Check the notices before
 tagging.
 

@@ -35,7 +35,7 @@ constexpr std::array<Credits::Component, 14> COMPONENTS = {{
     {"SDL3", "zlib License", "SDL3.txt", false},
     {"SDL_ttf", "zlib License", "SDL3_ttf.txt", false},
     {"FreeType", "FreeType License (FTL)", "FreeType.txt", false},
-    {"MakeHuman (player heads)", "CC0 1.0", "MakeHuman.txt", false},
+    {"MakeHuman (people)", "CC0 1.0", "MakeHuman.txt", false},
     {"HarfBuzz", "MIT License (Old MIT)", "HarfBuzz.txt", false},
     {"PlutoSVG", "MIT License", "PlutoSVG.txt", false},
     {"PlutoVG", "MIT License", "PlutoVG.txt", false},
