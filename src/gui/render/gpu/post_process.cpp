@@ -23,12 +23,11 @@ namespace
 struct PostStyle
 {
   /** x: day exposure, y: night exposure, z: bloom threshold, w: bloom knee. */
-  std::array<float, 4> exposure{0.96F, 1.14F, 1.15F, 0.55F};
+  std::array<float, 4> exposure{0.98F, 1.18F, 1.05F, 0.50F};
   /** x: day bloom, y: night bloom, z: vignette strength, w: saturation. */
-  std::array<float, 4> look{0.07F, 0.22F, 0.14F, 1.06F};
-  /** x: focus distance (m), y: dof strength (0 on wide broadcast), z: contrast,
-   * w: sharpen strength. */
-  std::array<float, 4> lens{50.0F, 0.0F, 1.04F, 0.14F};
+  std::array<float, 4> look{0.09F, 0.25F, 0.15F, 1.09F};
+  /** x: focus distance (m), y: dof strength, z: contrast, w: sharpen. */
+  std::array<float, 4> lens{50.0F, 0.0F, 1.06F, 0.15F};
   /** Day tint (rgb) & night tint (w unused). */
   std::array<float, 4> dayGrade{1.02F, 1.00F, 0.96F, 1.0F};
   std::array<float, 4> nightGrade{0.98F, 1.00F, 1.04F, 1.0F};
@@ -55,7 +54,7 @@ class BroadcastPost final : public PostProcess
     down.vertexResources = {.uniformBuffers = 0};
     down.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
     down.cull = SDL_GPU_CULLMODE_NONE;
-    down.fullscreen = HDR_FORMAT;
+    down.fullscreen = context.hdrFormat();
     downPipeline = context.pipeline(down);
 
     PipelineDesc blur = down;
@@ -94,14 +93,8 @@ class BroadcastPost final : public PostProcess
     ensureBloomTargets(frame.context, bw, bh);
 
     PostStyle style = DEFAULT_STYLE;
-    const float focusDist =
-        RenderMath::length(frame.scene.target - frame.scene.eye);
-    // Engage subtle shallow depth-of-field only on close-up replay views,
-    // keeping wide TV broadcast shots tack-sharp across pitch and crowd.
-    const float closeFactor =
-        std::clamp((26.0F - focusDist) / 14.0F, 0.0F, 1.0F);
-    style.lens[0] = focusDist;
-    style.lens[1] = closeFactor * 0.72F;
+    style.lens[0] = 50.0F;
+    style.lens[1] = 0.0F;
 
     if (bloomA != nullptr && bloomB != nullptr)
     {
@@ -175,8 +168,9 @@ class BroadcastPost final : public PostProcess
     bloomH = h;
     constexpr SDL_GPUTextureUsageFlags USAGE =
         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
-    bloomA = context.target(HDR_FORMAT, w, h, USAGE);
-    bloomB = context.target(HDR_FORMAT, w, h, USAGE);
+    const SDL_GPUTextureFormat hdrFmt = context.hdrFormat();
+    bloomA = context.target(hdrFmt, w, h, USAGE);
+    bloomB = context.target(hdrFmt, w, h, USAGE);
   }
 
   void releaseBloom(const Context& context)

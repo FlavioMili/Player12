@@ -159,25 +159,26 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
 
   if (tod == MatchTimeOfDay::SUNSET)
   {
-    // Dramatic golden-hour sun (~16 deg elevation) casts primary shadows; the
-    // three warming floodlights act as fast analytical fill lights.
+    // Realistic golden-hour broadcast lighting: warm low sun (~16 deg) paired
+    // with cool twilight-blue sky ambient so shadows stay crisp & dimensional
+    // instead of turning monochrome orange-brown.
     const Vec3 toSun =
         RenderMath::normalize({.x = 0.70F, .y = 0.64F, .z = 0.28F});
     uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
-    uniforms.lightColor[0] = {3.85F * (1.0F - overcast * 0.48F),
-                              2.25F * (1.0F - overcast * 0.40F),
-                              0.95F * (1.0F - overcast * 0.35F), 1.0F};
+    uniforms.lightColor[0] = {3.65F * (1.0F - overcast * 0.48F),
+                              2.35F * (1.0F - overcast * 0.40F),
+                              1.18F * (1.0F - overcast * 0.35F), 1.0F};
     uniforms.lightViewProjection[0] =
         (orthographic(116.0F, 94.0F, 45.0F, 385.0F) *
          RenderMath::lookAt(PITCH_CENTRE + toSun * 215.0F, PITCH_CENTRE, UP))
             .m;
-    setMast(1, 0, {0.62F, 0.66F, 0.72F}, false);
-    setMast(2, 1, {0.62F, 0.66F, 0.72F}, false);
-    setMast(3, 2, {0.52F, 0.56F, 0.62F}, false);
-    uniforms.skyAmbient = {0.44F, 0.32F, 0.40F, 0.0F};
-    uniforms.groundAmbient = {0.16F, 0.14F, 0.08F, 0.0F};
-    uniforms.fog = {0.42F, 0.22F, 0.18F,
-                    0.00095F + rain * 0.0008F + snow * 0.0010F};
+    setMast(1, 0, {0.66F, 0.72F, 0.80F}, false);
+    setMast(2, 1, {0.66F, 0.72F, 0.80F}, false);
+    setMast(3, 2, {0.56F, 0.62F, 0.70F}, false);
+    uniforms.skyAmbient = {0.24F, 0.34F, 0.56F, 0.0F};
+    uniforms.groundAmbient = {0.11F, 0.14F, 0.10F, 0.0F};
+    uniforms.fog = {0.32F, 0.26F, 0.30F,
+                    0.00080F + rain * 0.0008F + snow * 0.0010F};
     uniforms.params[0] = 0.62F;
     uniforms.params[2] = 4.0F;
     uniforms.weather = {1.0F, snow, outLightning, overcast};
@@ -271,6 +272,8 @@ class Painter final : public IMatchScenePainter
   {
     const char* profEnv = std::getenv("FM_GPU_PROFILE");
     profileMode = profEnv != nullptr ? std::atoi(profEnv) : 0;
+    const char* nativeEnv = std::getenv("FM_GPU_NATIVE_RES");
+    nativeResolution = nativeEnv != nullptr && std::atoi(nativeEnv) != 0;
     // Front-to-back opaque ordering exploits hardware Early-Z across every GPU:
     // players -> opaque stadium bowl -> crowd -> pitch (skips grass hidden
     // behind stands & players) -> sky dome last (z = 1.0).
@@ -328,11 +331,24 @@ class Painter final : public IMatchScenePainter
              ImDrawList& drawList) override
   {
     const ImVec2 density = ImGui::GetIO().DisplayFramebufferScale;
-    if (!prepareTargets(
-            static_cast<std::uint32_t>(
-                std::max(viewport.width * std::max(density.x, 1.0F), 16.0F)),
-            static_cast<std::uint32_t>(
-                std::max(viewport.height * std::max(density.y, 1.0F), 16.0F))))
+    auto targetW = static_cast<std::uint32_t>(
+        std::max(viewport.width * std::max(density.x, 1.0F), 16.0F));
+    auto targetH = static_cast<std::uint32_t>(
+        std::max(viewport.height * std::max(density.y, 1.0F), 16.0F));
+    // Cap internal 3D render target to ~1920x1200 (2.3M px) on HiDPI / 4K
+    // displays so integrated GPUs sustain high FPS while ImGui UI stays native
+    // resolution. Set FM_GPU_NATIVE_RES=1 to render at full native pixels.
+    constexpr double MAX_RENDER_PIXELS = 1920.0 * 1200.0;
+    const double pixels = static_cast<double>(targetW) * targetH;
+    if (!nativeResolution && pixels > MAX_RENDER_PIXELS)
+    {
+      const double scale = std::sqrt(MAX_RENDER_PIXELS / pixels);
+      targetW = std::max(
+          16U, static_cast<std::uint32_t>(std::lround(targetW * scale)));
+      targetH = std::max(
+          16U, static_cast<std::uint32_t>(std::lround(targetH * scale)));
+    }
+    if (!prepareTargets(targetW, targetH))
     {
       return false;
     }
@@ -543,13 +559,14 @@ class Painter final : public IMatchScenePainter
     height = newHeight;
     constexpr SDL_GPUTextureUsageFlags DRAWN_AND_READ =
         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    const SDL_GPUTextureFormat hdrFmt = context.hdrFormat();
     if (context.samples() != SDL_GPU_SAMPLECOUNT_1)
     {
       multisampled =
-          context.target(HDR_FORMAT, width, height,
+          context.target(hdrFmt, width, height,
                          SDL_GPU_TEXTUREUSAGE_COLOR_TARGET, context.samples());
     }
-    resolved = context.target(HDR_FORMAT, width, height, DRAWN_AND_READ);
+    resolved = context.target(hdrFmt, width, height, DRAWN_AND_READ);
     depthBuffer = context.target(DEPTH_FORMAT, width, height,
                                  SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
                                  context.samples());
@@ -722,6 +739,7 @@ class Painter final : public IMatchScenePainter
   SDL_Renderer* renderer;
   Context context;
   int profileMode = 0;
+  bool nativeResolution = false;
   std::array<double, 4> profAccum{};
   std::array<double, 5> profPasses{};
   int profFrames = 0;

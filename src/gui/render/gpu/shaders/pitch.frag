@@ -60,19 +60,16 @@ float dashedAxisSeg(float perp, float along, float len, float dashLen)
 
 float pitchMarkings(vec2 p, float pxWidth)
 {
-  // Fast reject far outside the playing area & technical zones.
   if (p.x < -1.5 || p.x > PITCH_L + 1.5 || p.y < -4.0 || p.y > PITCH_W + 1.5)
   {
     return 0.0;
   }
   vec2 q = vec2(min(p.x, PITCH_L - p.x), abs(p.y - HALF_W));
 
-  // Outer pitch boundary + halfway line (cheap axis-aligned bounds).
   float d = min(vSegDist(q, 0.0, 0.0, HALF_W), hSegDist(q, HALF_W, 0.0, HALF_L));
   d = min(d, vSegDist(q, HALF_L, 0.0, HALF_W));
   float spots = 0.0;
 
-  // Centre circle & spot: only evaluate within bounding box around midfield.
   if (abs(p.x - HALF_L) < 10.2 && q.y < 10.2)
   {
     float cDist = length(p - vec2(HALF_L, HALF_W));
@@ -80,7 +77,6 @@ float pitchMarkings(vec2 p, float pxWidth)
     spots = aaLine(cDist, 0.22, pxWidth);
   }
 
-  // Penalty area, goal area, penalty spot & D-arc: only evaluate near ends.
   if (q.x < 21.0 && q.y < 21.2)
   {
     d = min(d, hSegDist(q, 20.16, 0.0, 16.5));
@@ -126,28 +122,39 @@ float wearBlob(vec2 p, vec2 centre, vec2 radii, float wobble)
 void main()
 {
   vec2 p = world.xy;
-  // Continuous pixel footprint in metres (computed before any branches).
   float pxWidth = max(max(fwidth(p.x), fwidth(p.y)), 0.0015);
   vec3 toEye = normalize(frame.eye.xyz - world);
   vec2 toEyeXY = normalize(frame.eye.xy - p + vec2(1e-5));
   float camDist = length(frame.eye.xyz - world);
 
-  // Anisotropic sampling only on fine/mid blade detail; low-frequency mottling
-  // (broad/macro) uses explicit textureLod to bypass expensive anisotropic taps.
-  vec4 fine = texture(grassDetail, p * 1.15);
-  vec4 mid = texture(grassDetail, p * 0.24 + vec2(0.37, 0.61));
-  vec4 broad = textureLod(grassDetail, p * 0.085 + vec2(0.67, 0.29), 2.0);
-  vec4 macro = textureLod(grassDetail, p * 0.032 + vec2(0.19, 0.73), 3.0);
-  float nearDetail = 1.0 - smoothstep(14.0, 92.0, camDist);
-  float midDetail = 1.0 - smoothstep(38.0, 145.0, camDist);
+  // Multi-scale real-blade turf samples (rotated mid layer eliminates tiling!).
+  vec4 fine = texture(grassDetail, p * 0.56);
+  vec2 rotP = vec2(p.x * 0.80 - p.y * 0.60, p.x * 0.60 + p.y * 0.80);
+  vec4 mid = texture(grassDetail, rotP * 0.21 + vec2(0.37, 0.61));
+  vec4 broad = textureLod(grassDetail, p * 0.064 + vec2(0.67, 0.29), 2.0);
+  vec4 macro = textureLod(grassDetail, p * 0.024 + vec2(0.19, 0.73), 3.0);
+  float nearDetail = 1.0 - smoothstep(14.0, 88.0, camDist);
+  float closeBlade = 1.0 - smoothstep(4.0, 28.0, camDist);
+  float midDetail = 1.0 - smoothstep(40.0, 150.0, camDist);
 
-  // Pitch boundary, trimmed turf apron (to boards), and stadium track surround.
+  // Two-layer parallax grass-blade shell up close creates genuine 3D grass pile
+  // depth (sunlit upper blades standing proud above dark inter-blade root beds).
+  float bladeH = mix(fine.b, mid.b, 0.28);
+  vec2 bladeN = fine.rg * 0.72 + mid.rg * 0.28;
+  if (closeBlade > 0.02)
+  {
+    vec2 viewRay = -toEye.xy / max(toEye.z, 0.28);
+    vec4 topBlades = texture(grassDetail, (p + viewRay * 0.032) * 0.68 + vec2(0.29, 0.53));
+    float upperMask = smoothstep(0.36, 0.88, topBlades.b);
+    bladeH = mix(bladeH, max(bladeH * 0.68, topBlades.b * 1.08), closeBlade * 0.85);
+    bladeN = mix(bladeN, topBlades.rg, upperMask * closeBlade * 0.60);
+  }
+
   float inPitch = smoothstep(-0.08, 0.08, p.x) * (1.0 - smoothstep(PITCH_L - 0.08, PITCH_L + 0.08, p.x)) *
                   smoothstep(-0.08, 0.08, p.y) * (1.0 - smoothstep(PITCH_W - 0.08, PITCH_W + 0.08, p.y));
   float inApron = smoothstep(-5.0, -4.6, p.x) * (1.0 - smoothstep(PITCH_L + 4.6, PITCH_L + 5.0, p.x)) *
                   smoothstep(-4.8, -4.4, p.y) * (1.0 - smoothstep(PITCH_W + 4.4, PITCH_W + 4.8, p.y));
 
-  // Dark stadium synthetic track / concrete surround outside the boards.
   vec2 slab = abs(fract(p * 0.22) - 0.5);
   float seam = 1.0 - smoothstep(0.475, 0.496, max(slab.x, slab.y));
   vec3 trackAlbedo = style.trackColor.rgb * (0.86 + 0.20 * mid.a) * mix(0.86, 1.0, seam);
@@ -156,65 +163,67 @@ void main()
   float wear = 0.0;
   float chalk = 0.0;
   float mowMix = 0.5;
-  float dirX = 1.0;
+  float smoothDirX = 0.0;
   float playCorridor = 0.0;
   float boardDist = min(min(abs(p.y + 4.5), abs(p.y - (PITCH_W + 4.5))),
                         min(abs(p.x + 5.0), abs(p.x - (PITCH_L + 5.0))));
 
-  // Skip mowing stripes, wear blobs and chalk markings outside the turf apron.
   if (inApron > 0.001)
   {
-    // 18 mowed stripes along X + subtle cross-mow along Y with organic feathering
-    // and faint mower-roller wheel seams along each band edge.
-    float edgeJitter = (mid.b - 0.5) * 0.018;
+    // 18 mowed stripes along X + subtle cross-mow along Y with organic feathered
+    // boundaries and continuous smoothDirX (ZERO artificial stripe border line!).
+    float edgeJitter = (mid.b - 0.5) * 0.032 + (fine.b - 0.5) * 0.012 * nearDetail;
     float sx = p.x / (PITCH_L / 18.0) + edgeJitter;
-    float fx = max(fwidth(sx), 0.012);
+    float fx = max(fwidth(sx), 0.018);
     float fracX = fract(sx);
-    float sEdgeX = smoothstep(0.0, fx * 2.1, fracX) - smoothstep(1.0 - fx * 2.1, 1.0, fracX);
-    dirX = mod(floor(sx), 2.0) * 2.0 - 1.0;
-    float bandX = mix(0.5, dirX > 0.0 ? 1.0 : 0.0, sEdgeX);
-    float mowerTrack = 1.0 - smoothstep(0.0, 0.035, min(fracX, 1.0 - fracX));
+    float sEdgeX = smoothstep(0.0, fx * 3.4, fracX) - smoothstep(1.0 - fx * 3.4, 1.0, fracX);
+    float rawDirX = mod(floor(sx), 2.0) * 2.0 - 1.0;
+    float bandX = mix(0.5, rawDirX > 0.0 ? 1.0 : 0.0, sEdgeX);
+    smoothDirX = bandX * 2.0 - 1.0;
 
-    float sy = p.y / (PITCH_W / 12.0) + (broad.b - 0.5) * 0.015;
-    float fy = max(fwidth(sy), 0.012);
+    float sy = p.y / (PITCH_W / 12.0) + (broad.b - 0.5) * 0.026;
+    float fy = max(fwidth(sy), 0.018);
     float fracY = fract(sy);
-    float sEdgeY = smoothstep(0.0, fy * 2.1, fracY) - smoothstep(1.0 - fy * 2.1, 1.0, fracY);
-    float dirY = mod(floor(sy), 2.0) * 2.0 - 1.0;
-    float bandY = mix(0.5, dirY > 0.0 ? 1.0 : 0.0, sEdgeY);
+    float sEdgeY = smoothstep(0.0, fy * 3.4, fracY) - smoothstep(1.0 - fy * 3.4, 1.0, fracY);
+    float rawDirY = mod(floor(sy), 2.0) * 2.0 - 1.0;
+    float bandY = mix(0.5, rawDirY > 0.0 ? 1.0 : 0.0, sEdgeY);
 
-    float viewShift = clamp(toEyeXY.y * dirX * style.detail.y, -0.24, 0.24);
+    float viewShift = clamp(toEyeXY.y * smoothDirX * style.detail.y, -0.22, 0.22);
     mowMix = clamp(bandX + (bandY - 0.5) * style.detail.x + viewShift, 0.0, 1.0);
 
     vec3 pitchAlbedo = mix(style.grassDark.rgb, style.grassLight.rgb, mowMix);
 
-    // Subtle colour hue shift across the lawn (richer deep emerald vs sun-warmed olive patches).
-    vec3 lushShift = vec3(-0.004, 0.007, -0.001) * (macro.a - 0.5) * 1.4;
-    vec3 warmShift = vec3(0.008, 0.004, -0.003) * (broad.a - 0.5) * 1.2;
+    // Rich botanical hue variety across the pitch (cool lush emerald pockets vs
+    // subtle sun-kissed olive ryegrass patches).
+    vec3 lushShift = vec3(-0.003, 0.006, 0.002) * (macro.a - 0.5) * 1.6;
+    vec3 warmShift = vec3(0.006, 0.004, -0.002) * (broad.a - 0.5) * 1.3;
     pitchAlbedo += lushShift + warmShift;
 
-    // Multi-scale organic turf grain that stays tangible even on wide TV cameras.
-    float variation = (macro.a - 0.5) * 0.24 +
-                      (broad.a - 0.5) * 0.18 +
-                      (mid.a - 0.5) * 0.24 * midDetail +
-                      (fine.b - 0.5) * 0.46 * nearDetail;
-    pitchAlbedo *= (1.0 + variation);
-    pitchAlbedo *= (1.0 - mowerTrack * 0.018 * midDetail);
+    // Deep inter-blade root cavity AO + crisp individual sunlit grass blade tops.
+    float rootAo = mix(1.0, mix(0.44, 1.30, smoothstep(0.12, 0.86, bladeH)), nearDetail * 0.90);
+    float broadcastGrain = mix(1.0, 0.86 + 0.28 * mid.b, midDetail * 0.72);
+    float variation = (macro.a - 0.5) * 0.24 + (broad.a - 0.5) * 0.18;
+    pitchAlbedo *= (1.0 + variation) * rootAo * broadcastGrain;
 
-    // Subtle sunlit warm chlorophyll tips on plush grass blades + faint match-play
-    // corridor darkening through central midfield and wings.
-    pitchAlbedo += vec3(0.010, 0.008, -0.002) * clamp(fine.b - 0.50, 0.0, 0.50) * nearDetail;
+    // Sunlit ryegrass chlorophyll tips & sparse dry-thatch micro-blades up close.
+    float tipGlow = smoothstep(0.60, 0.94, bladeH) * nearDetail;
+    pitchAlbedo += vec3(0.008, 0.012, 0.001) * tipGlow;
+    float thatch = smoothstep(0.86, 0.98, fine.b * 0.55 + mid.b * 0.45) * closeBlade;
+    pitchAlbedo = mix(pitchAlbedo, style.wearStraw.rgb * 0.65, thatch * 0.22);
+
+    // Subtle match-play cleat scuffing through central midfield & wing channels.
     playCorridor = exp(-pow((p.y - HALF_W) / 14.0, 2.0)) *
                    smoothstep(10.0, 28.0, p.x) * (1.0 - smoothstep(77.0, 95.0, p.x));
-    float turfScuff = playCorridor * smoothstep(0.45, 0.78, broad.b * 0.6 + mid.b * 0.4);
-    pitchAlbedo = mix(pitchAlbedo, pitchAlbedo * vec3(0.95, 0.90, 0.80), turfScuff * 0.28);
+    float turfScuff = playCorridor * smoothstep(0.44, 0.78, broad.b * 0.55 + mid.b * 0.45);
+    pitchAlbedo = mix(pitchAlbedo, pitchAlbedo * vec3(0.95, 0.89, 0.78), turfScuff * 0.30);
 
     vec3 apronAlbedo = style.surroundGrass.rgb *
-                       (0.92 + (macro.a - 0.5) * 0.20 + (broad.a - 0.5) * 0.14 +
-                        (fine.b - 0.5) * 0.26 * nearDetail);
+                       (0.90 + (macro.a - 0.5) * 0.22 + (broad.a - 0.5) * 0.16) *
+                       mix(1.0, mix(0.56, 1.22, bladeH), nearDetail * 0.78);
 
     albedo = mix(trackAlbedo, mix(apronAlbedo, pitchAlbedo, inPitch), inApron);
 
-    // Organic patchy match wear: bounded early-reject skips 85% of the field.
+    // Organic patchy match wear in goalmouths, penalty spots, centre spot & touchlines.
     vec2 q = vec2(min(p.x, PITCH_L - p.x), abs(p.y - HALF_W));
     bool nearWear = (q.x < 13.5 && q.y < 8.5) ||
                     (abs(p.x - HALF_L) < 3.6 && q.y < 3.2) ||
@@ -224,9 +233,9 @@ void main()
       float wobble = (mid.b - 0.5) * 0.55 + (macro.a - 0.5) * 0.38;
       if (q.x < 13.5 && q.y < 8.5)
       {
-        wear = max(wear, wearBlob(q, vec2(1.85, 0.0), vec2(2.4, 3.6), wobble) * 0.90);
-        wear = max(wear, wearBlob(q, vec2(5.5, 0.0), vec2(2.2, 4.8), wobble) * 0.34);
-        wear = max(wear, wearBlob(q, vec2(11.0, 0.0), vec2(1.35, 1.2), wobble) * 0.70);
+        wear = max(wear, wearBlob(q, vec2(1.85, 0.0), vec2(2.4, 3.6), wobble) * 0.92);
+        wear = max(wear, wearBlob(q, vec2(5.5, 0.0), vec2(2.2, 4.8), wobble) * 0.36);
+        wear = max(wear, wearBlob(q, vec2(11.0, 0.0), vec2(1.35, 1.2), wobble) * 0.72);
       }
       if (abs(p.x - HALF_L) < 3.6 && q.y < 3.2)
       {
@@ -240,26 +249,29 @@ void main()
       {
         wear = max(wear, wearBlob(p, vec2(p.x, PITCH_W + 0.85), vec2(4.0, 0.6), wobble) * 0.44);
       }
-      // Tuft break-up: isolated clumps of grass survive inside worn soil patches.
-      float tuftBreak = smoothstep(0.26, 0.76, fine.b * 0.65 + mid.b * 0.35);
-      wear = clamp(wear * (1.15 - 0.52 * tuftBreak) * style.detail.w * inApron, 0.0, 1.0);
+      float tuftBreak = smoothstep(0.24, 0.78, bladeH * 0.65 + mid.b * 0.35);
+      wear = clamp(wear * (1.16 - 0.54 * tuftBreak) * style.detail.w * inApron, 0.0, 1.0);
       vec3 wearCol = mix(style.wearStraw.rgb, style.wearSoil.rgb, smoothstep(0.24, 0.72, wear));
-      albedo = mix(albedo, wearCol, wear * 0.84);
+      albedo = mix(albedo, wearCol, wear * 0.85);
     }
 
-    // Painted chalk markings with realistic grass blade breakthrough & subtle scuff wear.
-    float lineMask = pitchMarkings(p, pxWidth) * inApron;
-    float chalkBreak = mix(0.92, 0.68 + 0.32 * smoothstep(0.22, 0.65, fine.b), nearDetail);
-    chalkBreak *= (1.0 - wear * 0.32);
+    // Organic spray-painted chalk lines: visible fibrous grass-blade jagged
+    // edges & green grass tufts poking through paint up close!
+    vec2 bladeJitter = (bladeN - 0.5) * (0.055 * closeBlade) + (mid.rg - 0.5) * (0.020 * nearDetail);
+    float lineMask = pitchMarkings(p + bladeJitter, pxWidth) * inApron;
+    float bladePoke = smoothstep(0.20, 0.78, bladeH);
+    float chalkBreak = mix(0.92, 0.40 + 0.60 * bladePoke, nearDetail);
+    chalkBreak *= (1.0 - wear * 0.42);
     chalk = lineMask * chalkBreak;
-    albedo = mix(albedo, style.chalkColor.rgb, chalk * 0.92);
+    vec3 paintedChalk = style.chalkColor.rgb * mix(1.0, 0.76 + 0.28 * bladeH, closeBlade);
+    albedo = mix(albedo, paintedChalk, chalk * 0.90);
   }
 
-  // Ambient occlusion right along the perimeter board line.
-  albedo *= mix(0.74, 1.0, smoothstep(0.0, 1.15, boardDist));
+  // Ground ambient occlusion right along perimeter LED boards.
+  albedo *= mix(0.72, 1.0, smoothstep(0.0, 1.20, boardDist));
 
   // Winter snow accumulation: crisp heavy drifts along outer track & touchlines,
-  // wind-swept patchy frost across the pitch so rich emerald mowed turf & lines shine through.
+  // wind-swept patchy frost across the pitch so rich emerald turf & lines shine.
   float snow = clamp(frame.weather.y, 0.0, 1.0);
   float snowMask = 0.0;
   if (snow > 0.01)
@@ -267,29 +279,24 @@ void main()
     float driftNoise = macro.a * 0.42 + broad.a * 0.34 + mid.b * 0.24;
     float edgeDrift = 1.0 - smoothstep(0.0, 5.5, boardDist);
     float pitchDust = smoothstep(0.56 - snow * 0.16, 0.86 - snow * 0.08, driftNoise);
-    // Keep heavily trodden central corridor & goalmouth mostly cleared of thick snow.
     pitchDust *= (1.0 - playCorridor * 0.42 - wear * 0.42);
-    // Fine grass blades poke through thin pitch frost so it reads as real snowy turf.
-    float bladePoke = mix(0.88, 0.65 + 0.35 * fine.b, nearDetail);
+    float bladePoke = mix(0.88, 0.62 + 0.38 * bladeH, nearDetail);
     float apronCover = smoothstep(0.32 - snow * 0.15, 0.72 - snow * 0.10, driftNoise + edgeDrift * 0.25);
     float trackCover = smoothstep(0.20 - snow * 0.12, 0.58 - snow * 0.10, driftNoise + 0.16);
     snowMask = mix(trackCover, mix(apronCover, pitchDust * 0.64 * bladePoke + edgeDrift * 0.24, inPitch), inApron);
-    // Keep touchlines & penalty lines swept clean for match readability.
     snowMask *= (1.0 - chalk * 0.70);
     snowMask = clamp(snowMask * snow, 0.0, 0.88);
-    vec3 snowCol = vec3(0.68, 0.74, 0.82) * (0.94 + 0.10 * fine.b);
+    vec3 snowCol = vec3(0.68, 0.74, 0.82) * (0.94 + 0.10 * bladeH);
     albedo = mix(albedo, snowCol, snowMask);
   }
 
-  // Perturbed blade/tuft normal (maintains directional mowing lean + micro-blade relief).
-  vec2 nXY = (fine.rg * 2.0 - 1.0) * 0.70 + (mid.rg * 2.0 - 1.0) * 0.30;
-  float nScale = style.detail.z * mix(0.22, 1.0, nearDetail) * mix(0.32, 1.0, inApron) *
-                 (1.0 - chalk * 0.40) * (1.0 - snowMask * 0.55);
-  // Subtle directional blade tilt from mowing stripes so grazing light catches bands naturally.
-  vec2 mowTilt = vec2(0.0, dirX * 0.075 * inPitch * (1.0 - snowMask));
+  // Perturbed blade/tuft normal with continuous smoothDirX mowing lean.
+  vec2 nXY = (bladeN * 2.0 - 1.0);
+  float nScale = style.detail.z * mix(0.24, 1.0, nearDetail) * mix(0.32, 1.0, inApron) *
+                 (1.0 - chalk * 0.35) * (1.0 - snowMask * 0.55);
+  vec2 mowTilt = vec2(0.0, smoothDirX * 0.070 * inPitch * (1.0 - snowMask));
   vec3 normal = normalize(vec3(nXY * nScale + mowTilt, 1.0));
 
-  // Wetness & rain: darker damp turf, broken micro-glisten and scattered puddles.
   float wetness = clamp(frame.params.y, 0.0, 1.0) * (1.0 - snowMask * 0.75);
   float rain = clamp(frame.params.w, 0.0, 1.0);
   float puddle = smoothstep(0.56, 0.82, broad.a * 0.50 + mid.a * 0.35 + macro.a * 0.15) * wetness * 0.78;
@@ -297,7 +304,7 @@ void main()
 
   float roughness = mix(style.surface.x, mix(0.32, style.surface.y, puddle), wetness * 0.72 + puddle * 0.28);
   roughness = mix(roughness, 0.92, clamp(wear * 0.55 * (1.0 - wetness), 0.0, 0.55));
-  roughness = mix(roughness, 0.78, chalk * (1.0 - wetness * 0.45));
+  roughness = mix(roughness, 0.80, chalk * (1.0 - wetness * 0.45));
   roughness = mix(roughness, 0.88, snowMask);
   roughness = mix(0.72 * (1.0 - wetness * 0.42), roughness, inApron);
   float spec = mix(style.surface.z, style.surface.w, wetness * 0.55 + puddle * 0.45);
@@ -317,43 +324,33 @@ void main()
   float primaryVis = 1.0;
   vec3 lit = shadeEx(albedo, normal, world, roughness, spec, true, primaryVis);
 
-  // Physical grass blade grazing velvet sheen (subsurface chlorophyll scatter
-  // at low view angles so the turf feels alive and fibrous instead of painted).
-  float grassMask = inApron * (1.0 - chalk * 0.85) * (1.0 - wear * 0.75) * (1.0 - snowMask * 0.85);
+  // Physical grass-blade grazing velvet sheen (cool silvery-emerald blade glint
+  // at shallow broadcast view angles).
+  float grassMask = inApron * (1.0 - chalk * 0.82) * (1.0 - wear * 0.75) * (1.0 - snowMask * 0.85);
   if (grassMask > 0.01)
   {
     float nv = clamp(dot(normal, toEye), 0.0, 1.0);
-    float grazing = pow(1.0 - nv, 2.75);
-    vec3 sheenLight = frame.skyAmbient.rgb * 0.55;
+    float grazing = pow(1.0 - nv, 2.65);
+    vec3 sheenLight = frame.skyAmbient.rgb * 0.52;
     if (frame.lightPosition[0].w < 0.5)
     {
-      // Reuse primaryVis computed in shadeEx (avoids duplicate shadow map taps).
-      vec3 sunDir = frame.lightPosition[0].xyz;
-      float backScatter = pow(clamp(dot(-toEye, sunDir) * 0.5 + 0.5, 0.0, 1.0), 2.5);
-      sheenLight += frame.lightColor[0].rgb * (0.14 + 0.34 * backScatter) * primaryVis;
+      sheenLight += frame.lightColor[0].rgb * (0.28 * primaryVis);
     }
     else
     {
-      sheenLight += frame.lightColor[0].rgb * 0.24;
+      sheenLight += vec3(0.28, 0.32, 0.38);
     }
-    vec3 bladeSheenCol = vec3(0.095, 0.145, 0.028) * (0.82 + 0.36 * mowMix);
-    lit += bladeSheenCol * sheenLight * grazing * grassMask * (0.48 + 0.35 * fine.b);
+    vec3 bladeTint = mix(vec3(0.036, 0.088, 0.018), vec3(0.054, 0.116, 0.024), mowMix);
+    float tipCatch = 0.65 + 0.55 * bladeH;
+    lit += bladeTint * sheenLight * (grazing * tipCatch * grassMask * (1.0 - wetness * 0.40) * 0.72);
   }
 
-  // Subtle ice-crystal sparkle on snow-covered patches up close.
-  if (snowMask > 0.15 && nearDetail > 0.1)
+  // Subtle perimeter LED board light bounce onto the adjacent turf apron at night/dusk.
+  float lampsOn = clamp(max(1.0 - frame.params.x, frame.weather.x * 0.55), 0.0, 1.0);
+  if (lampsOn > 0.15 && boardDist < 3.0)
   {
-    float sparkle = pow(clamp(fine.b, 0.0, 1.0), 14.0) * snowMask * nearDetail;
-    lit += (frame.skyAmbient.rgb + frame.lightColor[0].rgb * 0.25) * sparkle * 0.45;
-  }
-
-  // Smooth floodlight falloff well outside the playing surface when darker.
-  float nightAmt = clamp(1.0 - frame.params.x, 0.0, 1.0);
-  if (nightAmt > 0.05)
-  {
-    vec2 outside = max(vec2(0.0), abs(p - vec2(HALF_L, HALF_W)) - vec2(HALF_L + 8.0, HALF_W + 8.0));
-    float outerFade = exp(-dot(outside, outside) * 0.0009);
-    lit *= mix(1.0, mix(0.42, 1.0, outerFade), nightAmt);
+    float spill = exp(-boardDist * 1.15) * lampsOn;
+    lit += vec3(0.032, 0.036, 0.044) * spill;
   }
 
   color = opaqueOutput(lit, world);

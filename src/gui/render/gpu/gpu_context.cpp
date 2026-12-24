@@ -57,12 +57,24 @@ const std::array<float, 256>& srgbLinearLut()
 
 Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
 {
-  const auto supportsMsaa = [gpuDevice](SDL_GPUSampleCount count)
+  // Prefer compact 32-bit float HDR (R11G11B10_UFLOAT) over 64-bit RGBA16F:
+  // halves color & MSAA resolve bandwidth across Vulkan, Metal and D3D12.
+  constexpr SDL_GPUTextureUsageFlags HDR_USAGE =
+      SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  if (SDL_GPUTextureSupportsFormat(gpu, HDR_COMPACT_FORMAT,
+                                   SDL_GPU_TEXTURETYPE_2D, HDR_USAGE))
   {
-    return SDL_GPUTextureSupportsSampleCount(gpuDevice, HDR_FORMAT, count) &&
-           SDL_GPUTextureSupportsSampleCount(gpuDevice, DEPTH_FORMAT, count);
+    colorFormat = HDR_COMPACT_FORMAT;
+  }
+
+  const auto supportsMsaa = [gpuDevice, fmt = colorFormat](SDL_GPUSampleCount c)
+  {
+    return SDL_GPUTextureSupportsSampleCount(gpuDevice, fmt, c) &&
+           SDL_GPUTextureSupportsSampleCount(gpuDevice, DEPTH_FORMAT, c);
   };
-  int requestedMsaa = 4;
+  // Default 2x MSAA delivers crisp lines at half the MSAA memory footprint of
+  // 4x on integrated/mobile/HiDPI GPUs (overridable via FM_GPU_MSAA=1|2|4).
+  int requestedMsaa = 2;
   if (const char* msaaEnv = std::getenv("FM_GPU_MSAA"); msaaEnv != nullptr)
   {
     requestedMsaa = std::atoi(msaaEnv);
@@ -176,7 +188,7 @@ SDL_GPUGraphicsPipeline* Context::pipeline(const PipelineDesc& desc) const
   {
     const bool fullscreen = desc.fullscreen != SDL_GPU_TEXTUREFORMAT_INVALID;
     SDL_GPUColorTargetDescription color{};
-    color.format = fullscreen ? desc.fullscreen : HDR_FORMAT;
+    color.format = fullscreen ? desc.fullscreen : colorFormat;
     if (desc.blend != Blend::OPAQUE_DEPTH)
     {
       auto& blend = color.blend_state;

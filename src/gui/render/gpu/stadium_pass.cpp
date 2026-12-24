@@ -32,12 +32,19 @@ using RenderMath::Vec3;
 struct StadiumStyle
 {
   std::array<float, 4> concreteTint{0.072F, 0.078F, 0.090F, 1.0F};
-  std::array<float, 4> roofUnderTint{0.042F, 0.048F, 0.058F, 1.0F};
+  std::array<float, 4> roofUnderTint{0.044F, 0.050F, 0.062F, 1.0F};
   std::array<float, 4> roofTopTint{0.095F, 0.105F, 0.122F, 1.0F};
-  std::array<float, 4> windowNightGlow{0.92F, 0.64F, 0.30F, 1.0F};
+  std::array<float, 4> windowNightGlow{1.05F, 0.72F, 0.34F, 1.0F};
   /** x: night LED board boost, y: night floodlight lamp intensity,
    * z: stair stripe contrast, w: net twine opacity. */
-  std::array<float, 4> strengths{0.78F, 9.2F, 0.55F, 0.74F};
+  std::array<float, 4> strengths{0.82F, 9.6F, 0.55F, 0.74F};
+  /** Club primary & trim linear colours for Tier-2 LED ribbon, banners,
+   * Jumbotrons & roof trim, with w carrying reducedMotion (1 = freeze) and
+   * crowd tension. */
+  std::array<float, 4> clubPrimary{0.10F, 0.24F, 0.62F, 0.0F};
+  std::array<float, 4> clubTrim{0.82F, 0.66F, 0.14F, 0.0F};
+  std::array<float, 4> awayPrimary{0.68F, 0.12F, 0.14F, 0.0F};
+  std::array<float, 4> awayTrim{0.86F, 0.86F, 0.86F, 0.0F};
 };
 
 constexpr StadiumStyle DEFAULT_STYLE{};
@@ -55,6 +62,7 @@ constexpr float MAT_AD_BOARD = 9.0F;
 constexpr float MAT_ROOF_STRIP = 10.0F;
 constexpr float MAT_FASCIA = 11.0F;
 constexpr float MAT_SCREEN = 12.0F;
+constexpr float MAT_TIER_LED = 13.0F;
 
 constexpr std::uint32_t BOARD_ATLAS_W = 1024;
 constexpr std::uint32_t BOARD_ROW_H = 64;
@@ -584,8 +592,16 @@ class StadiumPass final : public Pass
   void drawOpaque(const Frame& frame, SDL_GPURenderPass* pass) override
   {
     if (opaqueBuffer == nullptr || batches.empty()) return;
+    StadiumStyle active = style;
+    active.clubPrimary = linearColor(frame.scene.kits.home.shirt);
+    active.clubPrimary[3] = frame.scene.reducedMotion ? 1.0F : 0.0F;
+    active.clubTrim = linearColor(frame.scene.kits.home.trim);
+    active.clubTrim[3] =
+        std::max(frame.scene.crowdTension, frame.scene.crowdCelebration);
+    active.awayPrimary = linearColor(frame.scene.kits.away.shirt);
+    active.awayTrim = linearColor(frame.scene.kits.away.trim);
     SDL_BindGPUGraphicsPipeline(pass, opaquePipeline);
-    SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
+    SDL_PushGPUFragmentUniformData(frame.commands, 1, &active, sizeof(active));
     const std::array<SDL_GPUTextureSamplerBinding, 2> bindings{{
         frame.shadowMap,
         {.texture = boardAtlas, .sampler = boardSampler},
@@ -853,6 +869,53 @@ class StadiumPass final : public Pass
         }
         else if (!isMast && local == 3U)
         {
+          // Continuous bold Tier-2 glowing stadium LED ribbon board spanning
+          // the upper concourse balcony fascia (z = 13.48 .. 14.52, cleanly
+          // above the z = 13.40 executive skybox glazing across all 4 stands!).
+          const Vec3 inward = RenderMath::normalize(face.normal);
+          const Vec3 off = inward * 0.14F;
+          const Vec3 ribbonDrop{.x = 0.0F, .y = 0.0F, .z = -1.02F};
+          const Vec3 ribbonLift{.x = 0.0F, .y = 0.0F, .z = 0.04F};
+          const float span =
+              RenderMath::length(face.corners[2] - face.corners[3]);
+          const std::array<float, 4> ledCol{1.0F, 1.0F, 1.0F, MAT_TIER_LED};
+          pushQuad(verts,
+                   {face.corners[3] + off + ribbonDrop,
+                    face.corners[2] + off + ribbonDrop,
+                    face.corners[2] + off + ribbonLift,
+                    face.corners[3] + off + ribbonLift},
+                   inward,
+                   {{{0.0F, 0.0F}, {span, 0.0F}, {span, 1.0F}, {0.0F, 1.0F}}},
+                   {ledCol, ledCol, ledCol, ledCol});
+
+          // Supporter club banners draped along the lower concourse ledge
+          // (z = 10.55 .. 11.45, right below the skybox glass) for authentic
+          // European matchday stadium character!
+          if (!isCornerSection && span > 4.0F)
+          {
+            const Vec3 bOff = inward * 0.12F;
+            const Vec3 bBot{.x = 0.0F, .y = 0.0F, .z = 0.06F};
+            const Vec3 bTop{.x = 0.0F, .y = 0.0F, .z = 0.94F};
+            // Encode home (0) vs away (1) banner end in alpha? Use color tint:
+            // flag channel via colorMat.r > 0.5 for away end.
+            const bool isAwaySide = section.side == Stadium3D::Side::EAST;
+            const std::array<float, 4> banCol{isAwaySide ? 1.0F : 0.0F, 1.0F,
+                                              1.0F, MAT_BANNER};
+            const Vec3 pL =
+                RenderMath::lerp(face.corners[0], face.corners[1], 0.08F);
+            const Vec3 pR =
+                RenderMath::lerp(face.corners[0], face.corners[1], 0.92F);
+            pushQuad(verts,
+                     {pL + bOff + bBot, pR + bOff + bBot, pR + bOff + bTop,
+                      pL + bOff + bTop},
+                     inward,
+                     {{{0.0F, 0.0F},
+                       {span * 0.84F, 0.0F},
+                       {span * 0.84F, 1.0F},
+                       {0.0F, 1.0F}}},
+                     {banCol, banCol, banCol, banCol});
+          }
+
           // Slim metallic safety handrail along the upper-tier concourse edge.
           const Vec3 railUp{.x = 0.0F, .y = 0.0F, .z = 0.85F};
           pushBeam(verts, face.corners[3] + railUp, face.corners[2] + railUp,
@@ -886,8 +949,13 @@ class StadiumPass final : public Pass
         const float v0 = (row + 0.03F) / static_cast<float>(BOARD_ROWS);
         const float v1 = (row + 0.97F) / static_cast<float>(BOARD_ROWS);
         const std::array<float, 4> adCol{1.0F, 1.0F, 1.0F, MAT_AD_BOARD};
+        // Ensure sponsor text always reads left-to-right from the pitch side!
+        const bool flipU = RenderMath::dot(RenderMath::cross(board.right, up),
+                                           board.normal) < 0.0F;
+        const float uL = flipU ? 1.0F : 0.0F;
+        const float uR = flipU ? 0.0F : 1.0F;
         pushQuad(verts, {b0, b1, b2, b3}, board.normal,
-                 {{{0.0F, v1}, {1.0F, v1}, {1.0F, v0}, {0.0F, v0}}},
+                 {{{uL, v1}, {uR, v1}, {uR, v0}, {uL, v0}}},
                  {adCol, adCol, adCol, adCol});
         const Vec3 depth = board.normal * -0.18F;
         const std::array<float, 4> backCol{0.032F, 0.035F, 0.042F,

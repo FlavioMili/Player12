@@ -25,6 +25,8 @@ namespace MatchGpu
 {
 inline constexpr SDL_GPUTextureFormat HDR_FORMAT =
     SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+inline constexpr SDL_GPUTextureFormat HDR_COMPACT_FORMAT =
+    SDL_GPU_TEXTUREFORMAT_R11G11B10_UFLOAT;
 inline constexpr SDL_GPUTextureFormat DEPTH_FORMAT =
     SDL_GPU_TEXTUREFORMAT_D32_FLOAT;
 inline constexpr SDL_GPUTextureFormat OUTPUT_FORMAT =
@@ -170,6 +172,7 @@ class Context
 
   [[nodiscard]] SDL_GPUDevice* device() const { return gpu; }
   [[nodiscard]] SDL_GPUSampleCount samples() const { return sampleCount; }
+  [[nodiscard]] SDL_GPUTextureFormat hdrFormat() const { return colorFormat; }
   [[nodiscard]] std::uint32_t shadowSize() const { return shadowResolution; }
   [[nodiscard]] SDL_GPUTextureFormat shadowDepthFormat() const
   {
@@ -214,6 +217,7 @@ class Context
                         const ShaderResources& resources) const;
   SDL_GPUDevice* gpu;
   SDL_GPUSampleCount sampleCount = SDL_GPU_SAMPLECOUNT_1;
+  SDL_GPUTextureFormat colorFormat = HDR_FORMAT;
   std::uint32_t shadowResolution = SHADOW_SIZE;
   SDL_GPUTextureFormat shadowFormat = DEPTH_FORMAT;
   SDL_GPUShaderFormat activeShaderFormat = SDL_GPU_SHADERFORMAT_INVALID;

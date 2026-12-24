@@ -24,44 +24,18 @@ vec3 acesFilmic(vec3 x)
 
 void main()
 {
-  vec4 center = texture(picture, uv);
-  vec3 hdr = any(isnan(center.rgb)) || any(isinf(center.rgb)) ? vec3(0.0) : max(center.rgb, vec3(0.0));
-  float depth = center.a;
+  vec3 center = texture(picture, uv).rgb;
+  vec3 hdr = any(isnan(center)) || any(isinf(center)) ? vec3(0.0) : max(center, vec3(0.0));
   vec2 px = frame.viewport.zw;
 
-  // Creamy broadcast telephoto depth-of-field on close-up replay cameras.
-  float dof = style.lens.y;
-  if (dof > 0.01)
+  if (style.lens.w > 0.001)
   {
-    float coc = clamp(abs(depth - style.lens.x) / max(style.lens.x * 0.85, 5.0), 0.0, 1.0) * dof;
-    if (coc > 0.03)
-    {
-      float r = coc * 5.6;
-      const vec2 OFF[12] = vec2[](
-          vec2(1.0, 0.0), vec2(-1.0, 0.0), vec2(0.0, 1.0), vec2(0.0, -1.0),
-          vec2(0.707, 0.707), vec2(-0.707, 0.707), vec2(0.707, -0.707), vec2(-0.707, -0.707),
-          vec2(0.5, 0.0), vec2(-0.5, 0.0), vec2(0.0, 0.5), vec2(0.0, -0.5));
-      vec3 acc = hdr;
-      float wSum = 1.0;
-      for (int i = 0; i < 12; ++i)
-      {
-        vec4 tap = texture(picture, uv + OFF[i] * px * r);
-        vec3 tapRgb = any(isnan(tap.rgb)) || any(isinf(tap.rgb)) ? hdr : max(tap.rgb, vec3(0.0));
-        float w = tap.a >= depth - 2.0 ? 1.0 : 0.20;
-        acc += tapRgb * w;
-        wSum += w;
-      }
-      hdr = acc / wSum;
-    }
-  }
-  else if (style.lens.w > 0.001)
-  {
-    // Subtle isotropic broadcast clarity using 2 bilinear half-texel taps
-    // (covers all 4 neighbors at half the full-res HDR bandwidth).
+    // Tack-sharp isotropic broadcast clarity using 2 bilinear half-texel taps
+    // across all camera distances (eliminates ghosting & 12-tap DoF cost).
     vec3 blur = 0.5 * (
         texture(picture, uv + px * 0.5).rgb +
         texture(picture, uv - px * 0.5).rgb);
-    hdr = max(vec3(0.0), hdr + (hdr - blur) * (style.lens.w * 1.45));
+    hdr = max(vec3(0.0), hdr + (hdr - blur) * (style.lens.w * 1.35));
   }
 
   float day = clamp(frame.params.x, 0.0, 1.0);
@@ -82,7 +56,7 @@ void main()
   expScale *= (1.0 + lightning * 0.10);
 
   vec3 grade = mix(style.nightGrade.rgb, style.dayGrade.rgb, day);
-  grade = mix(grade, vec3(1.07, 0.96, 0.86), sunset * 0.75);
+  grade = mix(grade, vec3(1.03, 0.99, 0.95), sunset * 0.70);
   grade = mix(grade, vec3(0.94, 0.98, 1.06), overcast * 0.45 * (1.0 - sunset));
   grade = mix(grade, vec3(0.95, 0.99, 1.06), snow * 0.55 * (1.0 - sunset));
   grade = mix(grade, vec3(0.94, 0.98, 1.10), lightning * 0.35);

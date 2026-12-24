@@ -82,8 +82,31 @@ vec3 shade(vec3 albedo, vec3 normal, vec3 world, float roughness, float specular
 
 vec3 applyFog(vec3 color, vec3 world)
 {
-  float distance_ = length(world - frame.eye.xyz);
-  return mix(frame.fog.rgb, color, exp(-distance_ * frame.fog.w));
+  vec3 toWorld = world - frame.eye.xyz;
+  float distance_ = length(toWorld);
+  vec3 viewDir = toWorld / max(distance_, 1e-4);
+
+  // Height-aware atmospheric perspective + stadium air light in-scattering so
+  // the bowl feels deep, electric and cinematic across all times of day.
+  float heightScale = exp(-max(world.z, 0.0) * 0.018);
+  float density = frame.fog.w * (0.72 + 0.52 * heightScale);
+  float fogAmt = 1.0 - exp(-distance_ * density);
+
+  vec3 fogCol = frame.fog.rgb;
+  // Golden-hour solar in-scattering warms the air when looking toward the setting sun.
+  if (frame.weather.x > 0.1 && frame.lightPosition[0].w < 0.5)
+  {
+    float sunAlign = max(dot(viewDir, frame.lightPosition[0].xyz), 0.0);
+    fogCol += vec3(0.55, 0.24, 0.08) * (pow(sunAlign, 4.0) * frame.weather.x * 0.85);
+  }
+  // Subtle luminous stadium floodlight mist inside the bowl at night/dusk.
+  float nightMist = clamp(1.0 - frame.params.x, 0.0, 1.0);
+  if (nightMist > 0.15)
+  {
+    float bowlGlow = exp(-max(world.z - 14.0, 0.0) * 0.04);
+    fogCol += vec3(0.025, 0.036, 0.058) * (nightMist * bowlGlow * (0.55 + frame.params.w * 0.9 + frame.weather.y * 0.8));
+  }
+  return mix(color, fogCol, clamp(fogAmt, 0.0, 0.88));
 }
 
 // What an opaque fragment writes: colour, and its depth for the lens effects.

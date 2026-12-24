@@ -3360,6 +3360,7 @@ void addPlayerLegs(auto& state, const FigureBuild& build,
       state.figure->knee[index] = joints[index].knee;
       state.figure->ankle[index] = joints[index].ankle;
       state.figure->footForward[index] = footForward;
+      continue;
     }
     addPlayerLeg(state, build, joints[index], footForward, shinHint);
   }
@@ -3368,6 +3369,10 @@ void addPlayerLegs(auto& state, const FigureBuild& build,
 void addPlayerHips(auto& state, const FigureBuild& build, Vec3 hips, Vec3 waist,
                    const BodyFrame& frame)
 {
+  if (state.figure != nullptr)
+  {
+    return;
+  }
   using P = Tuning::Player;
   const float bulk = build.bulk;
   const float scale = build.scale;
@@ -3444,6 +3449,10 @@ void addBoxTorso(auto& state, const FigureBuild& build, const TorsoFrame& frame)
 void addPlayerTorso(auto& state, const FigureBuild& build,
                     const TorsoFrame& frame)
 {
+  if (state.figure != nullptr)
+  {
+    return;
+  }
   if (build.lod == PlayerLod::NEAR)
   {
     addRoundedTorso(state, build, frame);
@@ -3600,6 +3609,7 @@ void addPlayerArm(auto& state, const FigureBuild& build,
     state.figure->shoulder[index] = shoulder;
     state.figure->elbow[index] = elbow;
     state.figure->wrist[index] = wrist;
+    return;
   }
   // Short sleeves (keepers wear long ones).
   const Vec3 cuff = RenderMath::lerp(shoulder, elbow, P::SLEEVE_SHARE);
@@ -3655,6 +3665,18 @@ void addPlayerHead(auto& state, const FigureBuild& build,
   const RenderMath::Projection& projection = state.projection;
   if (ScreenPoint head; projection.project(headCentre, head))
   {
+    const float headPx =
+        P::HEAD_RADIUS * build.scale * projection.focalPixels / head.depth;
+    ScreenPoint feet;
+    projection.project(root, feet);
+    state.playersOnScreen.push_back({.player = &player,
+                                     .headTop = {head.x, head.y - headPx},
+                                     .feet = toImVec(feet),
+                                     .depth = head.depth});
+    if (state.figure != nullptr)
+    {
+      return;
+    }
     Primitive primitive;
     primitive.firstPoint = static_cast<std::uint32_t>(state.points.size());
     primitive.pointCount = 2;
@@ -3669,8 +3691,7 @@ void addPlayerHead(auto& state, const FigureBuild& build,
         (static_cast<std::uint32_t>(
              std::clamp((facing * 0.5F) + 0.5F, 0.0F, 1.0F) * 255.0F)
          << HEAD_FACING_SHIFT);
-    primitive.size =
-        P::HEAD_RADIUS * build.scale * projection.focalPixels / head.depth;
+    primitive.size = headPx;
     state.points.push_back(toImVec(head));
     // Second point: where the face looks on screen (shading and hair side).
     ScreenPoint facePoint;
@@ -3683,14 +3704,6 @@ void addPlayerHead(auto& state, const FigureBuild& build,
          .localDepth = head.depth,
          .primitive = static_cast<std::uint32_t>(state.primitives.size())});
     state.primitives.push_back(primitive);
-
-    ScreenPoint feet;
-    projection.project(root, feet);
-    state.playersOnScreen.push_back(
-        {.player = &player,
-         .headTop = {head.x, head.y - primitive.size},
-         .feet = toImVec(feet),
-         .depth = head.depth});
   }
 }
 }  // namespace
@@ -3863,17 +3876,20 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   addPlayerHips(*this, build, hips, waist,
                 {.up = bodyUp, .forward = forward, .side = bodySide});
   addPlayerTorso(*this, build, torso);
-  if (detailed)
+  if (figure == nullptr)
   {
-    orientedBox(chest, torsoForward * (P::COLLAR_HALF_SIZE * scale),
-                torsoSide * (P::COLLAR_HALF_SIZE * scale),
-                torsoUp * (P::COLLAR_HALF_HEIGHT * scale), kit.trim,
-                objectDepth);
-  }
-  if (lod != PlayerLod::FAR)
-  {
-    addBackPrint(slot, kitIndex, waist, torsoUp, torsoForward, torsoSide, scale,
-                 objectDepth);
+    if (detailed)
+    {
+      orientedBox(chest, torsoForward * (P::COLLAR_HALF_SIZE * scale),
+                  torsoSide * (P::COLLAR_HALF_SIZE * scale),
+                  torsoUp * (P::COLLAR_HALF_HEIGHT * scale), kit.trim,
+                  objectDepth);
+    }
+    if (lod != PlayerLod::FAR)
+    {
+      addBackPrint(slot, kitIndex, waist, torsoUp, torsoForward, torsoSide,
+                   scale, objectDepth);
+    }
   }
 
   // --- arms -----------------------------------------------------------------
@@ -3891,7 +3907,7 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   }
 
   // --- neck and head ---------------------------------------------------------
-  if (lod == PlayerLod::NEAR)
+  if (figure == nullptr && lod == PlayerLod::NEAR)
   {
     addSegment(chest - torsoUp * (0.02F * scale),
                headCentre - torsoUp * (P::HEAD_RADIUS * 0.6F * scale),

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
@@ -24,23 +25,24 @@ namespace
 /** Tunable pitch look (linear colours and strengths; ready for style files). */
 struct PitchStyle
 {
-  // Natural European ryegrass palette (rich olive-emerald, less neon).
-  std::array<float, 4> grassDark{0.037F, 0.074F, 0.014F, 1.0F};
-  std::array<float, 4> grassLight{0.056F, 0.104F, 0.020F, 1.0F};
-  std::array<float, 4> surroundGrass{0.028F, 0.058F, 0.012F, 1.0F};
-  std::array<float, 4> trackColor{0.022F, 0.026F, 0.032F, 1.0F};
-  std::array<float, 4> wearSoil{0.048F, 0.034F, 0.015F, 1.0F};
-  std::array<float, 4> wearStraw{0.082F, 0.072F, 0.024F, 1.0F};
-  std::array<float, 4> chalkColor{0.78F, 0.80F, 0.77F, 1.0F};
+  // Authentic broadcast European stadium emerald ryegrass (rich vibrant green
+  // without chartreuse yellow OR milky mint-blue cast at broadcast distance).
+  std::array<float, 4> grassDark{0.0185F, 0.0590F, 0.0110F, 1.0F};
+  std::array<float, 4> grassLight{0.0320F, 0.0870F, 0.0155F, 1.0F};
+  std::array<float, 4> surroundGrass{0.0145F, 0.0460F, 0.0100F, 1.0F};
+  std::array<float, 4> trackColor{0.017F, 0.021F, 0.027F, 1.0F};
+  std::array<float, 4> wearSoil{0.042F, 0.028F, 0.013F, 1.0F};
+  std::array<float, 4> wearStraw{0.068F, 0.062F, 0.022F, 1.0F};
+  std::array<float, 4> chalkColor{0.82F, 0.84F, 0.81F, 1.0F};
   /** x: cross-stripe strength, y: view anisotropy, z: blade normal strength,
    * w: wear strength. */
-  std::array<float, 4> detail{0.24F, 0.26F, 0.50F, 0.92F};
+  std::array<float, 4> detail{0.18F, 0.25F, 0.78F, 0.96F};
   /** x: dry roughness, y: wet roughness, z: dry spec, w: wet spec. */
-  std::array<float, 4> surface{0.86F, 0.22F, 0.024F, 0.056F};
+  std::array<float, 4> surface{0.85F, 0.19F, 0.026F, 0.062F};
 };
 
 constexpr PitchStyle DEFAULT_STYLE{};
-constexpr std::uint32_t DETAIL_SIZE = 512;
+constexpr std::uint32_t DETAIL_SIZE = 1024;
 
 std::uint32_t hash2d(std::uint32_t x, std::uint32_t y, std::uint32_t seed)
 {
@@ -75,40 +77,98 @@ float tileNoise(float u, float v, std::uint32_t period, std::uint32_t seed)
   return std::lerp(std::lerp(a, b, sx), std::lerp(c, d, sx), sy);
 }
 
-/** Bakes a seamless turf detail map (RG normal XY, B blade height/AO, A macro
- * clump) so the fragment shader needs zero expensive procedural fbm loops. */
+/**
+ * Bakes a 1024x1024 seamless multi-scale fibrous stadium grass atlas by
+ * rasterizing 42,000 real curved, tapered ryegrass blades over organic root
+ * shadow soil pockets so both close-up views and broadcast mip levels read as
+ * crisp living grass blades instead of flat felt or static noise:
+ * R, G = directional grass-blade surface normal XY
+ * B    = blade height & deep inter-blade root cavity AO
+ * A    = organic multi-scale turf clump / moisture mottling
+ */
 std::vector<std::byte> bakeGrassDetail()
 {
-  std::vector<float> height(static_cast<std::size_t>(DETAIL_SIZE) *
-                            DETAIL_SIZE);
-  std::vector<float> clump(height.size());
+  const std::size_t count = static_cast<std::size_t>(DETAIL_SIZE) * DETAIL_SIZE;
+  std::vector<float> height(count, 0.0F);
+  std::vector<float> clump(count, 0.0F);
+
+  // 1. Organic root bed & multi-scale turf clump base (carves deep soil shadow
+  //    pockets that survive mipmapping cleanly at broadcast distances).
   for (std::uint32_t y = 0; y < DETAIL_SIZE; ++y)
   {
     const float v = static_cast<float>(y) / static_cast<float>(DETAIL_SIZE);
     for (std::uint32_t x = 0; x < DETAIL_SIZE; ++x)
     {
       const float u = static_cast<float>(x) / static_cast<float>(DETAIL_SIZE);
-      const float coarse = tileNoise(u, v, 6U, 11U);
-      const float mid = tileNoise(u, v, 20U, 23U);
-      const float tuft = tileNoise(u, v, 64U, 41U);
-      // Directional blade streaks + crisp micro-tufts for believable close
-      // turf.
-      const float streak =
-          (0.60F * unitHash(x, y / 3U, 97U)) + (0.40F * unitHash(x, y, 73U));
-      const float sharpBlade = streak * streak;
+      const float coarse = tileNoise(u, v, 8U, 11U);
+      const float mid = tileNoise(u, v, 24U, 23U);
+      const float tuft = tileNoise(u, v, 72U, 41U);
       const std::size_t idx = (static_cast<std::size_t>(y) * DETAIL_SIZE) + x;
-      height[idx] = (coarse * 0.14F) + (mid * 0.22F) + (tuft * 0.24F) +
-                    (sharpBlade * 0.40F);
-      clump[idx] = (coarse * 0.58F) + (mid * 0.30F) + (tuft * 0.12F);
+      height[idx] = 0.05F + (tuft * 0.20F) + (mid * 0.08F);
+      clump[idx] = (coarse * 0.50F) + (mid * 0.34F) + (tuft * 0.16F);
     }
   }
-  std::vector<std::byte> rgba(height.size() * 4U);
+
+  // 2. Rasterize 42,000 layered, slightly curved, tapered individual grass
+  //    blades with toroidal wrap-around so tiling is 100% seamless.
+  constexpr int N = static_cast<int>(DETAIL_SIZE);
+  constexpr std::uint32_t BLADE_COUNT = 42000U;
+  const float twoPi = 2.0F * std::numbers::pi_v<float>;
+  for (std::uint32_t i = 0; i < BLADE_COUNT; ++i)
+  {
+    const float bx = unitHash(i, 1U, 101U) * static_cast<float>(N);
+    const float by = unitHash(i, 2U, 211U) * static_cast<float>(N);
+    // Slight directional bias mixed with full 360-degree organic splay.
+    const float angle = unitHash(i, 3U, 307U) * twoPi;
+    const float len = 10.0F + unitHash(i, 4U, 409U) * 16.0F;
+    const float halfWBase = 1.25F + unitHash(i, 5U, 503U) * 1.35F;
+    const float curve = (unitHash(i, 6U, 607U) - 0.5F) * 4.5F;
+    const float peakH = 0.62F + unitHash(i, 7U, 709U) * 0.38F;
+    const float dx = std::cos(angle);
+    const float dy = std::sin(angle);
+    const float px = -dy;
+    const float py = dx;
+
+    const int steps = static_cast<int>(std::ceil(len));
+    for (int s = 0; s <= steps; ++s)
+    {
+      const float t = static_cast<float>(s) / static_cast<float>(steps);
+      // Taper blade width smoothly to a fine sunlit tip.
+      const float halfW = halfWBase * (1.0F - t * 0.78F);
+      const float bend = curve * t * t;
+      const float cx = bx + dx * (t * len) + px * bend;
+      const float cy = by + dy * (t * len) + py * bend;
+      // Dark root base -> arched bright blade body -> sharp sunlit tip.
+      const float hAlong = peakH * (0.20F + 0.80F * std::pow(t, 0.72F));
+      const int rad = static_cast<int>(std::ceil(halfW));
+      for (int oy = -rad; oy <= rad; ++oy)
+      {
+        for (int ox = -rad; ox <= rad; ++ox)
+        {
+          const float ix = std::floor(cx) + static_cast<float>(ox);
+          const float iy = std::floor(cy) + static_cast<float>(oy);
+          const float distPerp = std::abs((ix - cx) * px + (iy - cy) * py);
+          if (distPerp > halfW) continue;
+          const float ridge = 1.0F - (distPerp / (halfW + 0.001F));
+          const float val = hAlong * (0.68F + 0.32F * ridge);
+          const int wx = ((static_cast<int>(ix) % N) + N) % N;
+          const int wy = ((static_cast<int>(iy) % N) + N) % N;
+          const std::size_t idx = (static_cast<std::size_t>(wy) * DETAIL_SIZE) +
+                                  static_cast<std::size_t>(wx);
+          if (val > height[idx])
+          {
+            height[idx] = val;
+          }
+        }
+      }
+    }
+  }
+
+  std::vector<std::byte> rgba(count * 4U);
   const auto sampleH = [&](int x, int y)
   {
-    const auto wx = static_cast<std::uint32_t>(
-        (x + static_cast<int>(DETAIL_SIZE)) % static_cast<int>(DETAIL_SIZE));
-    const auto wy = static_cast<std::uint32_t>(
-        (y + static_cast<int>(DETAIL_SIZE)) % static_cast<int>(DETAIL_SIZE));
+    const auto wx = static_cast<std::uint32_t>((x + N) % N);
+    const auto wy = static_cast<std::uint32_t>((y + N) % N);
     return height[(static_cast<std::size_t>(wy) * DETAIL_SIZE) + wx];
   };
   const auto toByte = [](float value)
@@ -122,8 +182,8 @@ std::vector<std::byte> bakeGrassDetail()
     {
       const int ix = static_cast<int>(x);
       const int iy = static_cast<int>(y);
-      const float dx = (sampleH(ix + 1, iy) - sampleH(ix - 1, iy)) * 3.0F;
-      const float dy = (sampleH(ix, iy + 1) - sampleH(ix, iy - 1)) * 3.0F;
+      const float dx = (sampleH(ix + 1, iy) - sampleH(ix - 1, iy)) * 3.8F;
+      const float dy = (sampleH(ix, iy + 1) - sampleH(ix, iy - 1)) * 3.8F;
       const std::size_t idx = (static_cast<std::size_t>(y) * DETAIL_SIZE) + x;
       rgba[(idx * 4U) + 0U] = toByte(0.5F - (dx * 0.5F));
       rgba[(idx * 4U) + 1U] = toByte(0.5F - (dy * 0.5F));
@@ -134,7 +194,7 @@ std::vector<std::byte> bakeGrassDetail()
   return rgba;
 }
 
-/** The ground: realistic mowed turf, markings, wear, surround and wetness. */
+/** The ground: fibrous 3D-feel mowed turf, organic chalk lines, wear & snow. */
 class PitchPass final : public Pass
 {
  public:

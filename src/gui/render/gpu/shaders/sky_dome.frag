@@ -104,39 +104,40 @@ void main()
   vec3 sky;
   if (sunset > 0.25)
   {
-    // Dramatic golden-hour Rayleigh/Mie dome: deep cobalt-indigo zenith ->
-    // vivid rose-magenta mid-sky -> rich burnt-orange/amber horizon (never bleached).
-    vec3 zen = mix(vec3(0.014, 0.030, 0.145), vec3(0.07, 0.08, 0.13), overcast * 0.7);
-    vec3 midSky = mix(vec3(0.36, 0.10, 0.21), vec3(0.20, 0.13, 0.17), overcast * 0.65);
-    vec3 antiHor = mix(vec3(0.34, 0.14, 0.20), vec3(0.20, 0.16, 0.19), overcast * 0.6);
-    vec3 sunHor = mix(vec3(1.12, 0.31, 0.055), vec3(0.55, 0.25, 0.13), overcast * 0.65);
-    vec3 hor = mix(antiHor, sunHor, pow(sunAzMatch, 2.0));
+    // Photographic golden-hour Rayleigh/Mie sunset dome: deep sapphire twilight
+    // zenith -> soft atmospheric slate-lavender mid-sky -> glowing apricot-gold
+    // solar horizon (natural broadcast sky, never neon magenta).
+    vec3 zen = mix(vec3(0.024, 0.072, 0.225), vec3(0.08, 0.10, 0.16), overcast * 0.7);
+    vec3 midSky = mix(vec3(0.24, 0.22, 0.34), vec3(0.18, 0.17, 0.22), overcast * 0.65);
+    vec3 antiHor = mix(vec3(0.22, 0.24, 0.38), vec3(0.19, 0.20, 0.25), overcast * 0.6);
+    vec3 sunHor = mix(vec3(1.08, 0.48, 0.15), vec3(0.56, 0.32, 0.18), overcast * 0.65);
+    vec3 hor = mix(antiHor, sunHor, pow(sunAzMatch, 1.8));
 
-    float lowBand = pow(elev, 0.44);
-    sky = mix(hor, midSky, smoothstep(0.0, 0.36, lowBand));
-    sky = mix(sky, zen, smoothstep(0.24, 0.88, lowBand));
+    float lowBand = pow(elev, 0.46);
+    sky = mix(hor, midSky, smoothstep(0.0, 0.34, lowBand));
+    sky = mix(sky, zen, smoothstep(0.22, 0.86, lowBand));
 
-    // Tight, glowing setting sun orb + focused burnt-gold Mie aureole.
+    // Focused setting sun disc + warm apricot-gold Mie scattering aureole.
     float clearSun = 1.0 - overcast * 0.72;
-    vec3 mieGlow = vec3(1.10, 0.36, 0.07) * pow(mu, 8.0) * 0.38 +
-                   vec3(1.65, 0.74, 0.20) * pow(mu, 42.0) * 0.72 +
-                   vec3(2.80, 1.95, 0.95) * pow(mu, 320.0) * 2.4;
+    vec3 mieGlow = vec3(0.95, 0.44, 0.14) * pow(mu, 7.0) * 0.34 +
+                   vec3(1.55, 0.84, 0.32) * pow(mu, 48.0) * 0.68 +
+                   vec3(2.80, 2.15, 1.25) * pow(mu, 360.0) * 2.2;
     sky += mieGlow * clearSun;
 
-    // Wispy high cirrus bands catching vivid coral-gold sunset streaks.
-    vec3 cirrusCol = mix(vec3(0.68, 0.22, 0.28), vec3(1.38, 0.56, 0.16), pow(sunAzMatch, 1.6));
-    sky = mix(sky, cirrusCol, cirrusMask * 0.50);
+    // Wispy high cirrus bands catching warm peach-gold sunset light.
+    vec3 cirrusCol = mix(vec3(0.46, 0.36, 0.46), vec3(1.22, 0.68, 0.30), pow(sunAzMatch, 1.5));
+    sky = mix(sky, cirrusCol, cirrusMask * 0.44);
 
-    // High-contrast sculpted stratocumulus: deep violet-plum shadow cores
-    // with blazing molten-orange sunlit edges & undersides.
-    float sunsetCloudMask = smoothstep(0.38 - coverBias * 0.7, 0.72 - coverBias * 0.5, cloudDensity) *
+    // Sculpted evening stratocumulus: cool slate-indigo shadow cores with warm
+    // golden-peach sunlit rims.
+    float sunsetCloudMask = smoothstep(0.40 - coverBias * 0.7, 0.74 - coverBias * 0.5, cloudDensity) *
                             smoothstep(0.02, 0.18, elev);
-    vec3 cloudShadow = mix(vec3(0.065, 0.045, 0.11), vec3(0.09, 0.07, 0.12), overcast);
-    vec3 cloudFlame = mix(vec3(0.88, 0.24, 0.11), vec3(1.70, 0.62, 0.14),
-                          clamp(pow(mu, 2.4) * 0.75 + cloudLitFactor * 0.55, 0.0, 1.0));
-    float rimLit = smoothstep(0.22, 0.82, cloudLitFactor) * (0.22 + 0.78 * pow(sunAzMatch, 1.5));
+    vec3 cloudShadow = mix(vec3(0.085, 0.095, 0.165), vec3(0.10, 0.11, 0.15), overcast);
+    vec3 cloudFlame = mix(vec3(0.76, 0.40, 0.24), vec3(1.48, 0.78, 0.30),
+                          clamp(pow(mu, 2.2) * 0.70 + cloudLitFactor * 0.55, 0.0, 1.0));
+    float rimLit = smoothstep(0.24, 0.82, cloudLitFactor) * (0.20 + 0.80 * pow(sunAzMatch, 1.5));
     vec3 sunsetCloud = mix(cloudShadow, cloudFlame, clamp(rimLit, 0.0, 1.0));
-    sky = mix(sky, sunsetCloud, sunsetCloudMask * mix(0.82, 0.94, overcast));
+    sky = mix(sky, sunsetCloud, sunsetCloudMask * mix(0.78, 0.92, overcast));
   }
   else if (day > 0.25)
   {
