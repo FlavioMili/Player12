@@ -117,12 +117,12 @@ void main()
     }
     bool isHair = headPos.y > (wearsHat ? -0.14 : -0.04) ||
                   (headPos.y > -0.36 && abs(headPos.x) > 0.64);
-    albedo = isHair ? hairCol : headCol.rgb * 0.48;
+    albedo = isHair ? hairCol : headCol.rgb * 0.27;
     albedo *= 0.74 + 0.26 * (1.0 - headPos.x * headPos.x);
   }
   else if (inNeck)
   {
-    albedo = headCol.rgb * 0.34;
+    albedo = headCol.rgb * 0.20;
   }
   else
   {
