@@ -335,8 +335,9 @@ class MatchScene : public GUIScene
   /** Zoomed 2D viewport following the ball and the active footballer. */
   [[nodiscard]] MatchViewport playViewport2D(const MatchViewport& fitted,
                                              ImVec2 viewMin, ImVec2 viewMax);
-  /** Play / Take control / Hand back / Menu buttons (one row). */
-  void renderPlayButtons();
+  /** Play / Take control / Hand back / Menu buttons; an overlay sized by its
+   * content keeps them on @p oneLine. */
+  void renderPlayButtons(bool oneLine);
   void renderPlayConfirm();
   void renderPlayMenu();
   /** Keyboard and gamepad layout, as text rows. */
@@ -384,7 +385,15 @@ class MatchScene : public GUIScene
   void renderSandboxPanel(ImVec2 size);
   /** A sandbox match showing its true view (Sandbox::true_view). */
   [[nodiscard]] bool sandboxTrueView() const;
+  /** The view's own controls, against the right edge of the toolbar. */
   void renderViewControls();
+  [[nodiscard]] float viewControlsWidth() const;
+  /** The speeds fold into a list when the toolbar is short of room. */
+  [[nodiscard]] bool speedNeedsList() const;
+  [[nodiscard]] bool settingsAvailable() const;
+  /** View and assistant choices behind the Options button. */
+  void renderOptionsPopup(ImVec2 topRight);
+  void renderFreeCameraOptions();
   void renderPitch(ImVec2 size);
   void renderStatistics(ImVec2 size);
   void renderEvents(ImVec2 size);

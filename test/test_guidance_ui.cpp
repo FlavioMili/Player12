@@ -197,6 +197,17 @@ bool matchControlHoverable(GUIView& view, const char* label)
   return found;
 }
 
+/** The statistics beside the pitch end inside the window (the shouts bar
+ * once pushed them out of it). */
+bool sidePanelInsideWindow()
+{
+  for (const ImGuiWindow* window : GImGui->Windows)
+    if (window->Active &&
+        std::string_view(window->Name).contains("/##match_statistics"))
+      return window->Rect().Max.x <= ImGui::GetIO().DisplaySize.x;
+  return false;
+}
+
 /** The analysis panel is the window under its own centre (still on top). */
 bool analysisPanelOnTop(GUIView& view)
 {
@@ -421,6 +432,7 @@ TEST(GuidanceUiTest, HalfTimeAnalysisOpensAtTheBreak)
   MatchEngine* engine = MatchBridge::engine(*scene);
   ASSERT_NE(engine, nullptr);
   EXPECT_FALSE(MatchBridge::analysisOpen(*scene));
+  EXPECT_TRUE(sidePanelInsideWindow()) << "1280x720";
   for (int step = 0;
        step < 200000 && engine->getState() != MatchState::HALF_TIME; ++step)
     engine->update(0.05f);

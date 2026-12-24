@@ -340,12 +340,7 @@ TEST(RuntimeEditorCareer, RejectsDeletionsRecreatedByRuntimeLoaders)
   controller.newGame(92, 20250702);
   controller.selectManagedTeam(
       controller.getGameData()->getTeamsVector().front().get().getId());
-  ASSERT_EQ(sqlite3_exec(controller.getDbConn()->getRaw(),
-                         "CREATE TABLE CustomData(id INTEGER PRIMARY KEY); "
-                         "INSERT INTO CustomData VALUES(1)",
-                         nullptr, nullptr, nullptr),
-            SQLITE_OK);
-  auto session = controller.beginEditor();
+  const auto session = controller.beginEditor();
   const auto profile = read(session->database->getRaw(), "ManagerProfile");
   ASSERT_EQ(profile.rows.size(), 1U);
   auto deletion = update(profile, 0, {});
@@ -356,9 +351,23 @@ TEST(RuntimeEditorCareer, RejectsDeletionsRecreatedByRuntimeLoaders)
   EXPECT_EQ(controller.getEditorRevision(), 0U);
   EXPECT_EQ(
       read(controller.getDbConn()->getRaw(), "ManagerProfile").rows.size(), 1U);
+}
 
+TEST(RuntimeEditorCareer, DeletesRowsNoRuntimeLoaderRecreates)
+{
+  GameController controller;
+  controller.newGame(9470, 20250702);
+  controller.selectManagedTeam(
+      controller.getGameData()->getTeamsVector().front().get().getId());
+  ASSERT_EQ(sqlite3_exec(controller.getDbConn()->getRaw(),
+                         "CREATE TABLE CustomData(id INTEGER PRIMARY KEY); "
+                         "INSERT INTO CustomData VALUES(1)",
+                         nullptr, nullptr, nullptr),
+            SQLITE_OK);
+  auto session = controller.beginEditor();
+  std::string error;
   const auto custom = read(session->database->getRaw(), "CustomData");
-  deletion = update(custom, 0, {});
+  auto deletion = update(custom, 0, {});
   deletion.operation = Operation::Delete;
   const Change replacement{"CustomData",
                            custom.schema,

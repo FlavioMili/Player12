@@ -136,9 +136,13 @@ field.
 | M | Mute or unmute the match sound |
 | Alt+Enter | Toggle a full-screen window (match screen only; elsewhere use *Settings > Fullscreen*) |
 
-Speed (1x, 2x, 4x, 8x, 16x, 30x), *Highlights*, *Quick result*, *Finish
-match*, substitutions, tactics and the assistant options are buttons in the
-match toolbar. At 1x one second of match time takes one real second. With
+The match toolbar has the match itself on the left (*Pause*, *Quick result*,
+speed from 1x to 30x, *Highlights*, substitutions, tactics, analysis, *Take
+control*, and *Finish match* at the end) and the view on the right (camera,
+2D/3D, *Pitch focus*). On a narrower window the speeds fold into a list. The
+*Options* button holds the side panels, player names, daylight, the 2D
+pressure map, the free camera's extras and what the assistant may do for you.
+At 1x one second of match time takes one real second. With
 *Highlights* on, the game skips instantly to the next key moment and plays
 that moment at the chosen speed. With *Settings > Pause at half-time* on,
 your match stops at half-time (and at the breaks around extra time and

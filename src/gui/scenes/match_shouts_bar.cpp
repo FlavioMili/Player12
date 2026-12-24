@@ -113,6 +113,8 @@ void render(const TouchlineContext& context, float width)
   const float strength = context.engine.getShoutStrength(context.home);
   const float spacing = gap();
 
+  const float lineEnd = ImGui::GetCursorScreenPos().x + width;
+
   ImGui::PushID("match_shouts");
   ImGui::AlignTextToFramePadding();
   ImGui::TextColored(palette.muted, "%s", LOC("MATCH_SHOUTS"));
@@ -123,12 +125,10 @@ void render(const TouchlineContext& context, float width)
     const MatchChanges::ShoutInfo& info = MatchChanges::SHOUTS[index];
     const char* label = LOC(info.labelKey);
     const float button = buttonWidth(label);
-    ImGui::SameLine(0.0f, spacing);
-    // Wrap onto a new line when the button does not fit the space left on the
-    // current one. This measures the real remaining width, so the bar can
-    // never be laid out past the panel (which clipped the last buttons).
-    if (std::min(ImGui::GetContentRegionAvail().x, width) < button)
-      ImGui::NewLine();
+    // Wrap where the bar ends, not at the window's edge: with a panel beside
+    // the pitch the bar would push that panel out of the window.
+    if (ImGui::GetItemRectMax().x + spacing + button <= lineEnd)
+      ImGui::SameLine(0.0f, spacing);
     ImGui::PushID(static_cast<int>(index));
     const bool inForce = active && *active == info.shout;
     if (UI::toggleButton(label, inForce, ImVec2(button, 0.0f),
