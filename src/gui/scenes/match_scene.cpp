@@ -31,6 +31,7 @@
 #include "gui/gui_view.h"
 #include "gui/input_actions.h"
 #include "gui/player_ui.h"
+#include "gui/render/gpu/match_gpu_painter.h"
 #include "gui/render/match_kit_colors.h"
 #include "gui/render/match_renderer_2d.h"
 #include "gui/render/match_renderer_3d.h"
@@ -1120,7 +1121,9 @@ void MatchScene::onEnter()
     }
 
     renderer_2d = std::make_unique<MatchRenderer2D>();
-    renderer_3d = std::make_unique<MatchRenderer3D>();
+    auto broadcast = std::make_unique<MatchRenderer3D>();
+    broadcast->setPainter(makeGpuMatchPainter(guiView->getRenderer()));
+    renderer_3d = std::move(broadcast);
     if (const auto view = configuredMatchView())
     {
       lastChoices().viewMode = *view;

@@ -480,6 +480,18 @@ set(FM_UI_SOURCES
     gui/render/match_render_math.h
     gui/render/match_renderer_3d.h
     gui/render/match_renderer_3d.cpp
+    gui/render/match_scene_painter.h
+    gui/render/gpu/gpu_context.h
+    gui/render/gpu/gpu_context.cpp
+    gui/render/gpu/gpu_passes.h
+    gui/render/gpu/match_gpu_painter.h
+    gui/render/gpu/match_gpu_painter.cpp
+    gui/render/gpu/pitch_pass.cpp
+    gui/render/gpu/figure_pass.cpp
+    gui/render/gpu/stadium_pass.cpp
+    gui/render/gpu/crowd_pass.cpp
+    gui/render/gpu/sky_pass.cpp
+    gui/render/gpu/post_process.cpp
     gui/render/match_stadium_3d.h
     gui/render/match_stadium_3d.cpp
     gui/render/match_play_overlay.h
@@ -658,6 +670,30 @@ set(FM_UI_SOURCES
 
 add_library(fm_ui STATIC ${FM_UI_SOURCES})
 add_library(core_lib ALIAS fm_ui)
+
+# Shaders of the GPU match view (Vulkan). Without glslc the game still builds
+# and draws the match in software.
+set(FM_GPU_SHADER_DIR ${CMAKE_BINARY_DIR}/shaders)
+target_compile_definitions(fm_ui PRIVATE
+  FM_GPU_SHADER_DIR="${FM_GPU_SHADER_DIR}")
+find_program(GLSLC_EXECUTABLE glslc)
+if(GLSLC_EXECUTABLE)
+  file(GLOB FM_GPU_SHADERS CONFIGURE_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/gui/render/gpu/shaders/*.vert
+    ${CMAKE_CURRENT_SOURCE_DIR}/gui/render/gpu/shaders/*.frag)
+  file(MAKE_DIRECTORY ${FM_GPU_SHADER_DIR})
+  foreach(shader ${FM_GPU_SHADERS})
+    get_filename_component(name ${shader} NAME)
+    set(compiled ${FM_GPU_SHADER_DIR}/${name}.spv)
+    add_custom_command(OUTPUT ${compiled}
+      COMMAND ${GLSLC_EXECUTABLE} -O --target-env=vulkan1.0 -MD
+        -MF ${compiled}.d -MT ${compiled} ${shader} -o ${compiled}
+      DEPENDS ${shader} DEPFILE ${compiled}.d VERBATIM)
+    list(APPEND FM_GPU_COMPILED ${compiled})
+  endforeach()
+  add_custom_target(gpu_shaders DEPENDS ${FM_GPU_COMPILED})
+  add_dependencies(fm_ui gpu_shaders)
+endif()
 
 if(BUILD_UI_AUTOMATION)
   set(IMGUI_TEST_ENGINE_SOURCES
@@ -933,3 +969,8 @@ add_executable(recording_boundary_check EXCLUDE_FROM_ALL
     tools/match_sandbox_zone_recording.cpp)
 target_link_libraries(recording_boundary_check PRIVATE fm_drills)
 target_compile_options(recording_boundary_check PRIVATE ${FM_WARNING_FLAGS})
+
+# Renders single frames of a match to pictures, without a window.
+add_executable(match_shot EXCLUDE_FROM_ALL tools/match_shot.cpp)
+target_link_libraries(match_shot PRIVATE fm_ui)
+target_compile_options(match_shot PRIVATE ${FM_WARNING_FLAGS})

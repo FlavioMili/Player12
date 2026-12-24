@@ -1,0 +1,351 @@
+// -----------------------------------------------------------------------------
+//  Football Management Project
+//  Copyright (c) 2025 - 2026 Flavio Milinanni. All Rights Reserved.
+//
+//  This file is part of the Football Management Project.
+//  See the LICENSE file in the project root.
+// -----------------------------------------------------------------------------
+
+#include "gui/render/gpu/gpu_context.h"
+
+#include <SDL3/SDL.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+
+#include "global/logger.h"
+
+namespace MatchGpu
+{
+namespace
+{
+std::string shaderDirectory()
+{
+  const char* configured = std::getenv("FM_GPU_SHADER_DIR");
+  return configured != nullptr ? configured : FM_GPU_SHADER_DIR;
+}
+
+void warn(const std::string& what)
+{
+  Logger::warn("GPU match view: " + what + ": " + SDL_GetError());
+}
+}  // namespace
+
+Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
+{
+  if (SDL_GPUTextureSupportsSampleCount(gpu, HDR_FORMAT,
+                                        SDL_GPU_SAMPLECOUNT_4) &&
+      SDL_GPUTextureSupportsSampleCount(gpu, DEPTH_FORMAT,
+                                        SDL_GPU_SAMPLECOUNT_4))
+  {
+    sampleCount = SDL_GPU_SAMPLECOUNT_4;
+  }
+}
+
+SDL_GPUShader* Context::shader(const std::string& name,
+                               SDL_GPUShaderStage stage,
+                               const ShaderResources& resources) const
+{
+  std::ifstream file(shaderDirectory() + "/" + name + ".spv", std::ios::binary);
+  const std::vector<char> code{std::istreambuf_iterator<char>(file), {}};
+  if (code.empty())
+  {
+    Logger::warn("GPU match view: no shader " + name);
+    return nullptr;
+  }
+  SDL_GPUShaderCreateInfo info{};
+  info.code_size = code.size();
+  info.code = reinterpret_cast<const Uint8*>(code.data());
+  info.entrypoint = "main";
+  info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+  info.stage = stage;
+  info.num_samplers = resources.samplers;
+  info.num_storage_textures = resources.storageTextures;
+  info.num_storage_buffers = resources.storageBuffers;
+  info.num_uniform_buffers = resources.uniformBuffers;
+  SDL_GPUShader* made = SDL_CreateGPUShader(gpu, &info);
+  if (made == nullptr)
+  {
+    warn("shader " + name);
+  }
+  return made;
+}
+
+SDL_GPUGraphicsPipeline* Context::pipeline(const PipelineDesc& desc) const
+{
+  SDL_GPUShader* vertex =
+      shader(desc.vertex, SDL_GPU_SHADERSTAGE_VERTEX, desc.vertexResources);
+  // SDL always wants a fragment shader; depth-only passes use an empty one.
+  SDL_GPUShader* fragment =
+      desc.fragment.empty()
+          ? shader("depth.frag", SDL_GPU_SHADERSTAGE_FRAGMENT,
+                   {.uniformBuffers = 0})
+          : shader(desc.fragment, SDL_GPU_SHADERSTAGE_FRAGMENT,
+                   desc.fragmentResources);
+  SDL_GPUGraphicsPipeline* made = nullptr;
+  if (vertex != nullptr && fragment != nullptr)
+  {
+    const bool fullscreen = desc.fullscreen != SDL_GPU_TEXTUREFORMAT_INVALID;
+    SDL_GPUColorTargetDescription color{};
+    color.format = fullscreen ? desc.fullscreen : HDR_FORMAT;
+    if (desc.blend != Blend::OPAQUE_DEPTH)
+    {
+      auto& blend = color.blend_state;
+      blend.enable_blend = true;
+      blend.color_blend_op = SDL_GPU_BLENDOP_ADD;
+      blend.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
+      blend.src_color_blendfactor = SDL_GPU_BLENDFACTOR_SRC_ALPHA;
+      blend.dst_color_blendfactor =
+          desc.blend == Blend::ALPHA ? SDL_GPU_BLENDFACTOR_ONE_MINUS_SRC_ALPHA
+                                     : SDL_GPU_BLENDFACTOR_ONE;
+      blend.src_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ZERO;
+      blend.dst_alpha_blendfactor = SDL_GPU_BLENDFACTOR_ONE;
+    }
+    SDL_GPUGraphicsPipelineCreateInfo info{};
+    info.vertex_shader = vertex;
+    info.fragment_shader = fragment;
+    info.vertex_input_state.vertex_buffer_descriptions =
+        desc.vertexBuffers.data();
+    info.vertex_input_state.num_vertex_buffers =
+        static_cast<Uint32>(desc.vertexBuffers.size());
+    info.vertex_input_state.vertex_attributes = desc.vertexAttributes.data();
+    info.vertex_input_state.num_vertex_attributes =
+        static_cast<Uint32>(desc.vertexAttributes.size());
+    info.primitive_type = desc.primitive;
+    info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    info.rasterizer_state.cull_mode = desc.cull;
+    info.rasterizer_state.front_face = SDL_GPU_FRONTFACE_COUNTER_CLOCKWISE;
+    info.rasterizer_state.enable_depth_clip = true;
+    if (desc.shadow)
+    {
+      info.rasterizer_state.enable_depth_bias = true;
+      info.rasterizer_state.depth_bias_constant_factor = 1.0F;
+      info.rasterizer_state.depth_bias_slope_factor = 2.0F;
+    }
+    else if (!fullscreen)
+    {
+      info.multisample_state.sample_count = sampleCount;
+    }
+    info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    info.depth_stencil_state.enable_depth_test = desc.depthTest && !fullscreen;
+    info.depth_stencil_state.enable_depth_write =
+        desc.depthWrite && !fullscreen;
+    info.target_info.color_target_descriptions = &color;
+    info.target_info.num_color_targets = desc.shadow ? 0 : 1;
+    info.target_info.has_depth_stencil_target = !fullscreen;
+    info.target_info.depth_stencil_format =
+        fullscreen ? SDL_GPU_TEXTUREFORMAT_INVALID : DEPTH_FORMAT;
+    made = SDL_CreateGPUGraphicsPipeline(gpu, &info);
+    if (made == nullptr)
+    {
+      warn("pipeline " + desc.vertex + " + " + desc.fragment);
+    }
+  }
+  if (vertex != nullptr)
+  {
+    SDL_ReleaseGPUShader(gpu, vertex);
+  }
+  if (fragment != nullptr)
+  {
+    SDL_ReleaseGPUShader(gpu, fragment);
+  }
+  return made;
+}
+
+SDL_GPUBuffer* Context::buffer(SDL_GPUBufferUsageFlags usage,
+                               std::span<const std::byte> data) const
+{
+  if (data.empty())
+  {
+    return nullptr;
+  }
+  const auto size = static_cast<Uint32>(data.size());
+  const SDL_GPUBufferCreateInfo info{.usage = usage, .size = size, .props = 0};
+  SDL_GPUBuffer* made = SDL_CreateGPUBuffer(gpu, &info);
+  const SDL_GPUTransferBufferCreateInfo staging{
+      .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, .size = size, .props = 0};
+  SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(gpu, &staging);
+  if (made == nullptr || transfer == nullptr)
+  {
+    warn("buffer");
+    return nullptr;
+  }
+  std::memcpy(SDL_MapGPUTransferBuffer(gpu, transfer, false), data.data(),
+              size);
+  SDL_UnmapGPUTransferBuffer(gpu, transfer);
+  SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(gpu);
+  SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+  const SDL_GPUTransferBufferLocation from{.transfer_buffer = transfer,
+                                           .offset = 0};
+  const SDL_GPUBufferRegion to{.buffer = made, .offset = 0, .size = size};
+  SDL_UploadToGPUBuffer(copy, &from, &to, false);
+  SDL_EndGPUCopyPass(copy);
+  SDL_SubmitGPUCommandBuffer(commands);
+  SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+  return made;
+}
+
+SDL_GPUTexture* Context::target(SDL_GPUTextureFormat format,
+                                std::uint32_t width, std::uint32_t height,
+                                SDL_GPUTextureUsageFlags usage,
+                                SDL_GPUSampleCount count,
+                                std::uint32_t layers) const
+{
+  SDL_GPUTextureCreateInfo info{};
+  info.type =
+      layers > 1 ? SDL_GPU_TEXTURETYPE_2D_ARRAY : SDL_GPU_TEXTURETYPE_2D;
+  info.format = format;
+  info.usage = usage;
+  info.width = width;
+  info.height = height;
+  info.layer_count_or_depth = layers;
+  info.num_levels = 1;
+  info.sample_count = count;
+  SDL_GPUTexture* made = SDL_CreateGPUTexture(gpu, &info);
+  if (made == nullptr)
+  {
+    warn("render target");
+  }
+  return made;
+}
+
+SDL_GPUTexture* Context::texture(SDL_GPUTextureFormat format,
+                                 std::uint32_t width, std::uint32_t height,
+                                 std::span<const std::byte> data, bool mipmaps,
+                                 std::uint32_t layers) const
+{
+  SDL_GPUTextureCreateInfo info{};
+  info.type =
+      layers > 1 ? SDL_GPU_TEXTURETYPE_2D_ARRAY : SDL_GPU_TEXTURETYPE_2D;
+  info.format = format;
+  info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  if (mipmaps)
+  {
+    info.usage |= SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
+  }
+  info.width = width;
+  info.height = height;
+  info.layer_count_or_depth = layers;
+  info.num_levels = 1;
+  for (std::uint32_t size = std::max(width, height); mipmaps && size > 1;
+       size /= 2)
+  {
+    ++info.num_levels;
+  }
+  info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+  SDL_GPUTexture* made = SDL_CreateGPUTexture(gpu, &info);
+  const SDL_GPUTransferBufferCreateInfo staging{
+      .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+      .size = static_cast<Uint32>(data.size()),
+      .props = 0};
+  SDL_GPUTransferBuffer* transfer = SDL_CreateGPUTransferBuffer(gpu, &staging);
+  if (made == nullptr || transfer == nullptr)
+  {
+    warn("texture");
+    return nullptr;
+  }
+  std::memcpy(SDL_MapGPUTransferBuffer(gpu, transfer, false), data.data(),
+              data.size());
+  SDL_UnmapGPUTransferBuffer(gpu, transfer);
+  SDL_GPUCommandBuffer* commands = SDL_AcquireGPUCommandBuffer(gpu);
+  SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+  for (std::uint32_t layer = 0; layer < layers; ++layer)
+  {
+    SDL_GPUTextureTransferInfo from{};
+    from.transfer_buffer = transfer;
+    from.offset = static_cast<Uint32>(data.size() / layers * layer);
+    SDL_GPUTextureRegion to{};
+    to.texture = made;
+    to.layer = layer;
+    to.w = width;
+    to.h = height;
+    to.d = 1;
+    SDL_UploadToGPUTexture(copy, &from, &to, false);
+  }
+  SDL_EndGPUCopyPass(copy);
+  if (mipmaps)
+  {
+    SDL_GenerateMipmapsForGPUTexture(commands, made);
+  }
+  SDL_SubmitGPUCommandBuffer(commands);
+  SDL_ReleaseGPUTransferBuffer(gpu, transfer);
+  return made;
+}
+
+SDL_GPUSampler* Context::sampler(SDL_GPUFilter filter,
+                                 SDL_GPUSamplerAddressMode address,
+                                 bool anisotropic, bool shadowCompare) const
+{
+  SDL_GPUSamplerCreateInfo info{};
+  info.min_filter = filter;
+  info.mag_filter = filter;
+  info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
+  info.address_mode_u = address;
+  info.address_mode_v = address;
+  info.address_mode_w = address;
+  info.max_lod = 1000.0F;
+  info.enable_anisotropy = anisotropic;
+  info.max_anisotropy = anisotropic ? 8.0F : 1.0F;
+  info.enable_compare = shadowCompare;
+  info.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+  return SDL_CreateGPUSampler(gpu, &info);
+}
+
+void StreamBuffer::upload(const Context& context, SDL_GPUCopyPass* copy,
+                          std::span<const std::byte> data)
+{
+  if (data.empty())
+  {
+    return;
+  }
+  const auto size = static_cast<Uint32>(data.size());
+  if (size > capacity)
+  {
+    release(context);
+    capacity = size + (size / 2);
+    const SDL_GPUBufferCreateInfo info{
+        .usage = usage, .size = capacity, .props = 0};
+    gpuBuffer = SDL_CreateGPUBuffer(context.device(), &info);
+    const SDL_GPUTransferBufferCreateInfo staging{
+        .usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+        .size = capacity,
+        .props = 0};
+    transfer = SDL_CreateGPUTransferBuffer(context.device(), &staging);
+  }
+  std::memcpy(SDL_MapGPUTransferBuffer(context.device(), transfer, true),
+              data.data(), size);
+  SDL_UnmapGPUTransferBuffer(context.device(), transfer);
+  const SDL_GPUTransferBufferLocation from{.transfer_buffer = transfer,
+                                           .offset = 0};
+  const SDL_GPUBufferRegion to{.buffer = gpuBuffer, .offset = 0, .size = size};
+  SDL_UploadToGPUBuffer(copy, &from, &to, true);
+}
+
+void StreamBuffer::release(const Context& context)
+{
+  if (gpuBuffer != nullptr)
+  {
+    SDL_ReleaseGPUBuffer(context.device(), gpuBuffer);
+    SDL_ReleaseGPUTransferBuffer(context.device(), transfer);
+  }
+  gpuBuffer = nullptr;
+  transfer = nullptr;
+  capacity = 0;
+}
+
+std::array<float, 4> linearColor(ImU32 color)
+{
+  const auto channel = [color](int shift)
+  {
+    const float value = static_cast<float>((color >> shift) & 0xFFU) / 255.0F;
+    return value <= 0.04045F ? value / 12.92F
+                             : std::pow((value + 0.055F) / 1.055F, 2.4F);
+  };
+  return {channel(IM_COL32_R_SHIFT), channel(IM_COL32_G_SHIFT),
+          channel(IM_COL32_B_SHIFT), 1.0F};
+}
+}  // namespace MatchGpu

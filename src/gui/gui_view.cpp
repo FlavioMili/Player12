@@ -110,7 +110,17 @@ bool GUIView::initialize()
   }
 
   // Create renderer
-  renderer = SDL_CreateRenderer(window, nullptr);
+  // The match view draws on the graphics card through this renderer's device;
+  // any other renderer shows the software view.
+  if (const char* wanted = SDL_getenv("FM_GPU_MATCH");
+      wanted == nullptr || std::string_view(wanted) != "0")
+  {
+    renderer = SDL_CreateGPURenderer(nullptr, window);
+  }
+  if (renderer == nullptr)
+  {
+    renderer = SDL_CreateRenderer(window, nullptr);
+  }
   if (renderer == nullptr)
   {
     std::cerr << "Failed to create renderer: " << SDL_GetError() << '\n';

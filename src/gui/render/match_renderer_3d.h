@@ -11,6 +11,7 @@
 #include <memory>
 
 #include "gui/render/imatch_renderer.h"
+#include "gui/render/match_scene_painter.h"
 
 /**
  * Stylised 3D broadcast renderer.
@@ -36,6 +37,9 @@ class MatchRenderer3D final : public IMatchRenderer
   void render(const MatchRenderSnapshot& snapshot,
               const MatchRenderOptions& options,
               const MatchViewport& viewport) override;
+  /** Paints matches with this instead of in software (null: in software).
+   * Training grounds are always drawn in software. */
+  void setPainter(std::unique_ptr<IMatchScenePainter> scenePainter);
   bool projectPitch(PitchPoint pitch, float heightMetres, float& screenX,
                     float& screenY) const override;
 

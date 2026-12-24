@@ -663,6 +663,13 @@ struct MatchRenderer3D::State
   std::vector<std::pair<float, std::uint32_t>> sectionOrder;
   std::vector<PlayerOnScreen> playersOnScreen;
 
+  // --- painting elsewhere -------------------------------------------------
+  std::unique_ptr<IMatchScenePainter> painter;
+  /** What the painter gets; its figures are filled while posing. */
+  MatchWorld scene;
+  /** The figure being posed (null: nobody is collecting them). */
+  MatchFigure* figure = nullptr;
+
   State()
   {
     points.reserve(8192);
@@ -826,6 +833,7 @@ void MatchRenderer3D::State::prepareMatch(const MatchRenderSnapshot& snapshot)
     if (geometry.day != day)
     {
       geometry.build(kits, day);
+      ++scene.geometryRevision;
     }
     return;
   }
@@ -844,6 +852,7 @@ void MatchRenderer3D::State::prepareMatch(const MatchRenderSnapshot& snapshot)
   // A lockout already running at the first frame is no new strike.
   lastKickerLockout = snapshot.ball.kickerLockout;
   geometry.build(kits, day);
+  ++scene.geometryRevision;
   geometryBuilt = true;
 }
 
@@ -3345,6 +3354,13 @@ void addPlayerLegs(auto& state, const FigureBuild& build,
   {
     const Vec3 footForward = drawnFootForward(slot.feet[index].yaw,
                                               legs.planted[index], heel[index]);
+    if (state.figure != nullptr)
+    {
+      state.figure->hip[index] = joints[index].hip;
+      state.figure->knee[index] = joints[index].knee;
+      state.figure->ankle[index] = joints[index].ankle;
+      state.figure->footForward[index] = footForward;
+    }
     addPlayerLeg(state, build, joints[index], footForward, shinHint);
   }
 }
@@ -3579,6 +3595,12 @@ void addPlayerArm(auto& state, const FigureBuild& build,
     elbow = arm.middle;
     wrist = arm.end;
   }
+  if (state.figure != nullptr)
+  {
+    state.figure->shoulder[index] = shoulder;
+    state.figure->elbow[index] = elbow;
+    state.figure->wrist[index] = wrist;
+  }
   // Short sleeves (keepers wear long ones).
   const Vec3 cuff = RenderMath::lerp(shoulder, elbow, P::SLEEVE_SHARE);
   const Vec3 armHint = torso.forward;
@@ -3810,6 +3832,10 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
                           .lod = lod,
                           .keeper = keeper,
                           .detailed = detailed};
+  if (painter != nullptr)
+  {
+    figure = &scene.figures.emplace_back();
+  }
   addPlayerLegs(*this, build, legs, slot,
                 {.up = bodyUp, .forward = forward, .side = bodySide});
 
@@ -3873,6 +3899,39 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
                shadeColor(skin, 0.9F), torsoForward, objectDepth, lod);
   }
   addPlayerHead(*this, build, player, headCentre, torsoForward, root);
+  if (figure != nullptr)
+  {
+    figure->root = {.x = root.x, .y = root.y, .z = 0.0F};
+    figure->pelvis = pelvis;
+    figure->up = bodyUp;
+    figure->forward = forward;
+    figure->side = bodySide;
+    figure->waist = waist;
+    figure->chest = chest;
+    figure->headCentre = headCentre;
+    figure->torsoUp = torsoUp;
+    figure->torsoForward = torsoForward;
+    figure->torsoSide = torsoSide;
+    figure->scale = scale;
+    figure->bulk = look.bulk;
+    figure->speed = slot.gaitSpeed;
+    figure->shirt = kit.shirt;
+    figure->trim = kit.trim;
+    figure->shorts = kit.shorts;
+    figure->socks = kit.socks;
+    figure->skin = skin;
+    figure->hair = look.hair;
+    figure->boots = look.boots;
+    figure->hands = hands;
+    figure->print = numberColors[kitIndex];
+    figure->hairStyle = static_cast<int>(look.hairStyle);
+    figure->beard = look.beard;
+    figure->goalkeeper = keeper;
+    figure->number = slot.number;
+    figure->name = slot.backName;
+    figure->seed = look.seed;
+    figure = nullptr;
+  }
   light = sceneLight;
 }
 
@@ -4923,6 +4982,32 @@ void MatchRenderer3D::State::addTouchlinePerson(
     return;
   }
 
+  if (painter != nullptr)
+  {
+    // Simply dressed: the painter has no print or strip to add.
+    figure = &scene.figures.emplace_back();
+    figure->root = root;
+    figure->forward = forward;
+    figure->side = side;
+    figure->torsoForward = forward;
+    figure->torsoSide = side;
+    figure->scale = scale;
+    figure->bulk = look.bulk;
+    figure->speed = person.speedMetresPerSecond;
+    figure->shirt = top;
+    figure->trim = top;
+    figure->shorts = legs;
+    figure->socks = legs;
+    figure->skin = look.skin;
+    figure->hair = look.hair;
+    figure->boots = T::SHOE_COLOR;
+    figure->hands = look.skin;
+    figure->hairStyle = static_cast<int>(look.hairStyle);
+    figure->beard = look.beard;
+    figure->touchline = true;
+    figure->seated = person.seated;
+    figure->seed = look.seed;
+  }
   // Seated on the bench, or on his feet (a simple stride while he walks).
   const bool seated = person.seated;
   const float hipHeight = (seated ? T::SEAT_HEIGHT : P::HIP_HEIGHT) * scale;
@@ -4949,6 +5034,19 @@ void MatchRenderer3D::State::addTouchlinePerson(
                               : root + side * (which * P::HIP_SPREAD * scale) +
                                     forward * (which * stride) +
                                     UP * (T::ANKLE_HEIGHT * scale);
+    if (figure != nullptr)
+    {
+      const std::size_t leg = which > 0.0F ? 0U : 1U;
+      figure->pelvis = pelvis;
+      figure->hip[leg] = hip;
+      figure->ankle[leg] = ankle;
+      figure->footForward[leg] = forward;
+      figure->knee[leg] =
+          seated ? hip + forward * (T::KNEE_FORWARD * scale)
+                 : PlayerRig::solveTwoBone(hip, ankle, P::THIGH_LENGTH * scale,
+                                           P::SHIN_LENGTH * scale, forward)
+                       .middle;
+    }
     if (seated)
     {
       const Vec3 knee = hip + forward * (T::KNEE_FORWARD * scale);
@@ -4981,11 +5079,29 @@ void MatchRenderer3D::State::addTouchlinePerson(
                                    UP * (0.05F * scale)
                              : shoulder - UP * (T::ARM_LENGTH * scale) -
                                    forward * (which * stride * 0.6F);
+    if (figure != nullptr)
+    {
+      const std::size_t arm = which > 0.0F ? 0U : 1U;
+      figure->shoulder[arm] = shoulder;
+      figure->wrist[arm] = hand;
+      figure->elbow[arm] =
+          PlayerRig::solveTwoBone(shoulder, hand, P::UPPER_ARM_LENGTH * scale,
+                                  P::FOREARM_LENGTH * scale,
+                                  side * (which * 0.6F) - forward * 0.4F)
+              .middle;
+    }
     addSegment(shoulder, hand, T::ARM_HALF * scale, T::ARM_HALF * scale * 0.75F,
                top, forward, objectDepth, lod);
   }
   const Vec3 headCentre =
       shoulders + UP * ((T::NECK_LENGTH * scale) + (P::HEAD_RADIUS * scale));
+  if (figure != nullptr)
+  {
+    figure->waist = pelvis + UP * (0.12F * scale);
+    figure->chest = shoulders;
+    figure->headCentre = headCentre;
+    figure = nullptr;
+  }
   ScreenPoint head;
   if (!projection.project(headCentre, head))
   {
@@ -5093,6 +5209,22 @@ void MatchRenderer3D::State::addBall(const MatchRenderSnapshot& snapshot,
   const Vec3 moved = world - lastBallWorld;
   const float distance = RenderMath::length(moved);
   lastBallWorld = world;
+  scene.ballVisible = true;
+  scene.ballCentre = world;
+  scene.ballRadius = B::RADIUS;
+  if (distance > 1e-4F && distance < Tuning::Player::TELEPORT_METRES)
+  {
+    // It turns about the level axis across its path.
+    const Vec3 axis = RenderMath::normalize(RenderMath::cross(UP, moved));
+    const float angle = std::min(distance / B::RADIUS, B::SPIN_MAX_PER_FRAME);
+    for (Vec3& own : scene.ballAxes)
+    {
+      own = RenderMath::normalize(
+          own * std::cos(angle) +
+          RenderMath::cross(axis, own) * std::sin(angle) +
+          axis * (RenderMath::dot(axis, own) * (1.0F - std::cos(angle))));
+    }
+  }
   if (ScreenPoint ahead;
       distance > 1e-4F && distance < Tuning::Player::TELEPORT_METRES &&
       projection.project(world + moved * (1.0F / distance), ahead))
@@ -5787,7 +5919,68 @@ void drawSortedScene(RendererState& s, const MatchRenderSnapshot& snapshot,
   }
   s.flushSorted();
 }
+
+/** Hands the posed match to the painter; false when it is drawn here. */
+template <typename RendererState>
+bool paintElsewhere(RendererState& s, const MatchRenderSnapshot& snapshot,
+                    const MatchViewport& viewport, float alpha)
+{
+  if (s.painter == nullptr || s.training)
+  {
+    return false;
+  }
+  MatchWorld& scene = s.scene;
+  scene.projection = s.projection;
+  scene.eye = s.camera.eye();
+  scene.target = s.camera.target();
+  scene.verticalFov = s.camera.verticalFov();
+  scene.nearPlane = Tuning::Camera::NEAR_PLANE;
+  scene.farPlane = Tuning::Camera::FAR_PLANE;
+  scene.seconds = s.elapsedSeconds;
+  scene.frameSeconds = s.frameSeconds;
+  scene.day = s.day;
+  scene.reducedMotion = s.reducedMotion;
+  scene.geometry = &s.geometry;
+  scene.kits = s.kits;
+  scene.crowdTension = s.crowdTension;
+  scene.crowdCelebration = s.crowdCelebration;
+  scene.celebratingHome = s.goal.byHome;
+  scene.goalActive = s.goal.active;
+  scene.goalIndex = s.goal.goalIndex;
+  scene.goalImpact = s.goal.impact;
+  scene.goalSeconds = s.goal.shownSeconds;
+  // Posing the figures also finds the labels' places and the held ball.
+  s.points.clear();
+  s.primitives.clear();
+  s.keys.clear();
+  s.texts.clear();
+  s.playersOnScreen.clear();
+  scene.figures.clear();
+  scene.ballVisible = false;
+  addPlayerFigures(s, snapshot, alpha);
+  for (std::size_t index = 0; index < snapshot.touchline.size(); ++index)
+  {
+    s.addTouchlinePerson(snapshot.touchline[index], index, alpha);
+  }
+  if (!snapshot.ball.outOfSight)
+  {
+    s.addBall(snapshot, alpha);
+  }
+  if (s.painter->paint(scene, viewport, *s.drawList))
+  {
+    return true;
+  }
+  // It failed once: the software view takes over for good.
+  s.painter.reset();
+  return false;
+}
 }  // namespace
+
+void MatchRenderer3D::setPainter(
+    std::unique_ptr<IMatchScenePainter> scenePainter)
+{
+  state->painter = std::move(scenePainter);
+}
 
 void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
                              const MatchRenderOptions& options,
@@ -5860,6 +6053,14 @@ void MatchRenderer3D::render(const MatchRenderSnapshot& snapshot,
   drawList->PushClipRect(
       {viewport.x, viewport.y},
       {viewport.x + viewport.width, viewport.y + viewport.height}, true);
+  if (paintElsewhere(s, snapshot, viewport, alpha))
+  {
+    s.drawLabelsAndHover(options);
+    s.drawScoreBug(snapshot, options);
+    s.drawGoalSting(snapshot);
+    drawList->PopClipRect();
+    return;
+  }
   s.drawSky();
   drawGroundLayers(s, snapshot);
   s.drawShadows(snapshot, alpha);
