@@ -76,7 +76,11 @@ float loadOf(Slot slot)
   return SESSION_LOAD[idx(slot.session)] * SLOT_INTENSITY[idx(slot.intensity)];
 }
 
-float statOf(const Player& player, const char* name, float fallback)
+// Looked up for every player every day: a text literal would be copied into a
+// new key each time.
+const std::string STAMINA = "Stamina";
+
+float statOf(const Player& player, const std::string& name, float fallback)
 {
   const auto found = player.getStats().find(name);
   return found == player.getStats().end() ? fallback : found->second;
@@ -183,10 +187,13 @@ std::string joinNames(const std::vector<std::string>& names, std::size_t limit)
   return joined;
 }
 
+/** A player's attributes in the order of STAT_NAMES, null when missing. */
+using StatValues = std::array<float*, STAT_COUNT>;
+
 /** Individual focus: any attribute; outside the role it stops at the
  * player's potential + 5 and does not raise the role rating. */
-template <class Stats, class Eligible, class Add>
-void applyFocusShare(const Stats& stats, const StatMix& role,
+template <class Eligible, class Add>
+void applyFocusShare(const StatValues& stats, const StatMix& role,
                      const StatMix& wanted, float ceiling, float growth,
                      const Eligible& eligible, const Add& add, float& remainder)
 {
@@ -195,7 +202,7 @@ void applyFocusShare(const Stats& stats, const StatMix& role,
   for (std::size_t stat = 0; stat < STAT_COUNT; ++stat)
   {
     if (wanted[stat] <= 0.0f || !eligible(stat)) continue;
-    if (role[stat] <= 0.0f && stats.at(STAT_NAMES[stat]) >= ceiling) continue;
+    if (role[stat] <= 0.0f && *stats[stat] >= ceiling) continue;
     weights[stat] = wanted[stat];
     total += wanted[stat];
   }
@@ -306,10 +313,14 @@ float sessionLoad(TrainingSlot slot, TrainingIntensity squad_intensity)
 
 float balancedWeekLoad()
 {
-  float total = 0.0f;
-  for (const Slot& slot : presetMicrocycle(TrainingPreset::Balanced))
-    total += loadOf(slot);
-  return total;
+  static const float LOAD = []
+  {
+    float total = 0.0f;
+    for (const Slot& slot : presetMicrocycle(TrainingPreset::Balanced))
+      total += loadOf(slot);
+    return total;
+  }();
+  return LOAD;
 }
 
 float typicalDailyLoad() { return (balancedWeekLoad() + MATCH_LOAD) / 7.0f; }
@@ -530,15 +541,20 @@ float applyDirectedGrowth(Player& player, float growth,
   const StatMix role =
       roleWeights(config, RoleUtils::getBroadCategory(player.getRole()));
   auto stats = player.getStats();
+  StatValues values{};
+  for (std::size_t stat = 0; stat < STAT_COUNT; ++stat)
+  {
+    if (const auto found = stats.find(STAT_NAMES[stat]); found != stats.end())
+      values[stat] = &found->second;
+  }
   float remainder = growth;
   const auto eligible = [&](std::size_t stat)
   {
-    return (physical_growth || !PHYSICAL_STAT[stat]) &&
-           stats.contains(STAT_NAMES[stat]);
+    return (physical_growth || !PHYSICAL_STAT[stat]) && values[stat] != nullptr;
   };
   const auto add = [&](std::size_t stat, float amount)
   {
-    float& value = stats[STAT_NAMES[stat]];
+    float& value = *values[stat];
     value = std::clamp(value + amount, static_cast<float>(MIN_STAT_VAL),
                        static_cast<float>(MAX_STAT_VAL));
   };
@@ -564,7 +580,7 @@ float applyDirectedGrowth(Player& player, float growth,
 
   if (focus != TrainingFocus::None)
   {
-    applyFocusShare(stats, role, focusAttributeMix(focus, config),
+    applyFocusShare(values, role, focusAttributeMix(focus, config),
                     player.getPotential() + NON_ROLE_CEILING, growth, eligible,
                     add, remainder);
   }
@@ -961,7 +977,7 @@ double trainPlayer(GameData& gamedata, Player& player, std::int32_t ordinal)
     dynamics.condition = std::max(
         TRAINING_CONDITION_FLOOR,
         dynamics.condition - TrainingModel::conditionDrain(
-                                 load, statOf(player, "Stamina", 60.0f)));
+                                 load, statOf(player, STAMINA, 60.0f)));
   }
   dynamics.condition += (100.0f - dynamics.condition) *
                         TrainingModel::recoveryShare(slot.session);
