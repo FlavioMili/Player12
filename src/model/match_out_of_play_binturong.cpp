@@ -2291,7 +2291,8 @@ bool MatchEngine::restartMustWaitBinturong(MatchPlayer* taker,
   }
   // One who does not line it up (a throw-in, a keeper) walks to it: the
   // restart waits until he is there.
-  if (walksUp && active(*taker) && restartState != MatchState::KICK_OFF &&
+  if (walksUp && (taker != nullptr) && active(*taker) &&
+      restartState != MatchState::KICK_OFF &&
       !linesUpRestart(*taker, restartState) &&
       distance(taker->position, ball.position) >
           MatchTuning::Player::RESTART_ARRIVED_METRES)
@@ -2300,7 +2301,8 @@ bool MatchEngine::restartMustWaitBinturong(MatchPlayer* taker,
   }
   // A throw-in from behind the touchline: he stands where he lifted it, the
   // ball over his head in front of him (for a while, then from where he is).
-  return walksUp && active(*taker) && restartState == MatchState::THROW_IN &&
+  return walksUp && (taker != nullptr) && active(*taker) &&
+         restartState == MatchState::THROW_IN &&
          !ballInPlayAtBinturong(ball.position) &&
          restartReadiness.waitSeconds <
              MatchTuning::DeadBall::THROW_IN_SET_LIMIT_SECONDS &&

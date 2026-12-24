@@ -105,7 +105,7 @@ Estimate bootstrapEstimate(std::size_t units, const Statistic& statistic,
     estimate.n = 0;
     return estimate;
   }
-  std::mt19937_64 rng(seed);
+  std::mt19937_64 rng(seed);  // NOSONAR: seeded, reproducible
   std::vector<double> draws;
   draws.reserve(static_cast<std::size_t>(std::max(resamples, 0)));
   for (int r = 0; r < resamples; ++r)
