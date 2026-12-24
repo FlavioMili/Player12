@@ -56,6 +56,11 @@ To debug one test, configure with `-DFM_TEST_PER_CASE=ON`: every case is then
 registered separately (`ctest -R 'core::Holiday.Sacking'`). Without it, run the
 executable directly: `build/test/core_unit_tests --gtest_filter=Holiday.*`.
 
+CTest sets `FM_PAINT_CAPTURES_ONLY=1`: `GUIView` then builds every frame in
+full but paints only those a test captures, because painting in software took
+most of the time of the GUI tests. A test that reads the renderer directly
+calls `GUIView::setPaintsOnlyCaptures(false)`.
+
 Tests share a process, so they must not leak global state. `fm_test_support`
 installs a listener in every executable that fingerprints the installed world,
 its league profiles and the nationality registry before and after each test:

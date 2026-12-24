@@ -195,6 +195,13 @@ class GUIView
    */
   void applyWindowSettings(bool resize = true);
 
+  /**
+   * For tests without a screen: frames are built in full but painted only
+   * when they are captured, because painting in software is slow. Off in the
+   * game; FM_PAINT_CAPTURES_ONLY=1 turns it on at start.
+   */
+  void setPaintsOnlyCaptures(bool only) { paintsOnlyCaptures = only; }
+
   /** Captures the current renderer contents as a BMP image. */
   bool captureScreenshot(std::string_view path) const;
   /** Opens a schema-driven editor with optional page/entity context. */
@@ -221,6 +228,13 @@ class GUIView
   SDL_Renderer* renderer = nullptr;
   bool running = false;
   bool screenshotPending = false;
+  bool paintsOnlyCaptures = false;
+  /** The last frame's interface was built but not painted. */
+  mutable bool interfaceUnpainted = false;
+  /** Paints the interface built last over the renderer's contents. */
+  void paintInterface() const;
+  /** Leaves out the painting but keeps the textures up to date. */
+  void skipPainting() const;
   bool backdropPending = false;
   std::unique_ptr<RuntimeEditorDialog> editor_dialog;
   void applyEditorRequest();
