@@ -5,10 +5,10 @@
 
 struct Spectator
 {
-  vec4 posMeta;   // xyz base, w phase + flags * 16
-  vec4 body;      // rgb clothes, a seed
-  vec4 head;      // rgb skin, a hairSeed
-  vec4 normalAo;  // xyz stand normal, w rowAo
+  vec4 posMeta;
+  vec4 body;
+  vec4 head;
+  vec4 normalAo;
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Spectators
@@ -18,8 +18,8 @@ layout(set = 0, binding = 0, std430) readonly buffer Spectators
 
 layout(set = 1, binding = 1, std140) uniform CrowdStyle
 {
-  vec4 mood;       // x tension, y celebration, z celebratingHome, w reducedMotion
-  vec4 shape;      // x width, y height, z sway, w hop
+  vec4 mood;
+  vec4 shape;
   vec4 homeShirt;
   vec4 homeTrim;
   vec4 awayShirt;
@@ -44,6 +44,7 @@ void main()
   float phase = mod(packed, 16.0);
   uint flags = uint(floor(packed / 16.0 + 0.1));
   float seed = fan.body.a;
+  float seed2 = fan.head.a;
   float t = style.mood.w > 0.5 ? 0.0 : frame.eye.w;
 
   bool cheersHome = (flags & 4u) != 0u;
@@ -53,14 +54,16 @@ void main()
   float cheer = celebrates ? style.mood.y : 0.0;
   float tension = style.mood.x * ((cheersHome || cheersAway) ? 1.0 : 0.5);
 
-  // Subtle organic sway + rising on chances + energetic jumping on goals.
-  float sway = sin(t * (1.2 + seed * 0.6) + phase * 0.39) * style.shape.z;
-  float hopWave = abs(sin(t * (7.5 + seed * 2.5) + phase * 0.61));
-  float lift = tension * 0.14 + cheer * (0.12 + style.shape.w * hopWave);
+  // Natural seated/standing height, posture lean and organic micro-sway.
+  float postureLean = (seed2 - 0.5) * 0.11;
+  float sway = sin(t * (1.1 + seed * 0.7) + phase * 0.39) * style.shape.z;
+  float hopWave = abs(sin(t * (7.2 + seed * 2.4) + phase * 0.61));
+  float standing = seed > 0.86 ? 0.10 : 0.0;
+  float lift = standing + tension * 0.14 + cheer * (0.12 + style.shape.w * hopWave);
 
-  float height = style.shape.y * (0.90 + seed * 0.22);
-  float halfW = style.shape.x * (hasScarf && cheer > 0.2 ? 0.92 : 0.55) * (0.92 + seed * 0.16);
-  float quadH = height * (cheer > 0.15 || tension > 0.4 ? 1.28 : 1.04);
+  float height = style.shape.y * (0.84 + seed * 0.24);
+  float halfW = style.shape.x * (hasScarf && cheer > 0.2 ? 0.90 : 0.54) * (0.86 + seed2 * 0.28);
+  float quadH = height * (cheer > 0.15 || tension > 0.4 ? 1.24 : 1.02);
 
   vec3 base = fan.posMeta.xyz + vec3(0.0, 0.0, lift);
   vec2 toEyeXY = frame.eye.xy - base.xy;
@@ -68,10 +71,9 @@ void main()
   vec3 right = vec3(-toEyeXY.y / horizDist, toEyeXY.x / horizDist, 0.0);
 
   vec2 q = QUAD[gl_VertexIndex];
-  world = base + right * (q.x * halfW + sway) + vec3(0.0, 0.0, q.y * quadH);
-  // Blend stand normal slightly with facing-eye cylinder normal for volume.
-  vec3 cylNormal = normalize(vec3(toEyeXY / horizDist, 0.25) + right * (q.x * 0.45));
-  normal = normalize(mix(fan.normalAo.xyz, cylNormal, 0.55));
+  world = base + right * (q.x * halfW + sway + postureLean * q.y) + vec3(0.0, 0.0, q.y * quadH);
+  vec3 cylNormal = normalize(vec3(toEyeXY / horizDist, 0.28) + right * (q.x * 0.48));
+  normal = normalize(mix(fan.normalAo.xyz, cylNormal, 0.58));
   uv = vec2(q.x * 0.5 + 0.5, q.y);
   bodyCol = fan.body;
   headCol = fan.head;

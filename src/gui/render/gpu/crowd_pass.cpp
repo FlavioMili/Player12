@@ -10,8 +10,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
@@ -27,11 +29,9 @@ using RenderMath::Vec3;
 /** Tunable crowd animation and look (ready for style files). */
 struct CrowdStyle
 {
-  /** x: tension (0..1), y: celebration (0..1), z: celebratingHome (1/0),
-   * w: reducedMotion (1 = freeze). */
-  std::array<float, 4> mood{};
-  /** x: width m, y: height m, z: sway amplitude, w: hop amplitude. */
-  std::array<float, 4> shape{0.52F, 0.92F, 0.035F, 0.28F};
+  std::array<float, 4>
+      mood{};  // x tension, y celebration, z home, w reducedMotion
+  std::array<float, 4> shape{0.56F, 0.88F, 0.032F, 0.28F};
   std::array<float, 4> homeShirt{};
   std::array<float, 4> homeTrim{};
   std::array<float, 4> awayShirt{};
@@ -40,28 +40,30 @@ struct CrowdStyle
 
 struct SpectatorGpu
 {
-  /** xyz seat base, w packed (phase 0..15 + flags * 16). */
-  std::array<float, 4> posMeta{};
-  /** rgb linear clothes albedo, a seed 0..1. */
-  std::array<float, 4> body{};
-  /** rgb linear skin/head albedo, a outward facing angle seed. */
-  std::array<float, 4> head{};
-  /** xyz outward stand normal (points toward pitch for lighting), w row AO. */
-  std::array<float, 4> normalAo{};
+  std::array<float, 4> posMeta{};   // xyz base, w phase + flags * 16
+  std::array<float, 4> body{};      // rgb clothes, a seed
+  std::array<float, 4> head{};      // rgb skin, a hairSeed
+  std::array<float, 4> normalAo{};  // xyz stand normal, w rowAo
 };
 
 struct FlagGpu
 {
-  std::array<float, 4> baseMeta{};   // xyz base, w packed flags/phase
-  std::array<float, 4> alongSeed{};  // xyz stream dir, w seed
+  std::array<float, 4> baseMeta{};
+  std::array<float, 4> alongSeed{};
   std::array<float, 4> primary{};
   std::array<float, 4> secondary{};
 };
 
-struct Range
+/** One cullable stand section's fans and flags with tight 3D bounds. */
+struct CrowdSectionBatch
 {
-  std::uint32_t first = 0;
-  std::uint32_t count = 0;
+  std::uint32_t firstFan = 0;
+  std::uint32_t fanCount = 0;
+  std::uint32_t firstFlag = 0;
+  std::uint32_t flagCount = 0;
+  Stadium3D::Side side = Stadium3D::Side::NONE;
+  Vec3 aabbMin{};
+  Vec3 aabbMax{};
 };
 
 float unitHash(std::uint32_t x)
@@ -72,7 +74,8 @@ float unitHash(std::uint32_t x)
   return static_cast<float>(x & 0xFFFFU) / 65535.0F;
 }
 
-/** Instanced animated stadium spectators and waving supporter flags. */
+/** Instanced animated spectators and flags with per-section 3D frustum culling.
+ */
 class CrowdPass final : public Pass
 {
  public:
@@ -124,10 +127,8 @@ class CrowdPass final : public Pass
 
   void drawOpaque(const Frame& frame, SDL_GPURenderPass* pass) override
   {
-    if (fanBuffer == nullptr && flagBuffer == nullptr)
-    {
-      return;
-    }
+    if (batches.empty()) return;
+
     CrowdStyle style{};
     style.mood = {frame.scene.crowdTension, frame.scene.crowdCelebration,
                   frame.scene.celebratingHome ? 1.0F : 0.0F,
@@ -143,14 +144,16 @@ class CrowdPass final : public Pass
     constexpr float LENGTH = MatchTuning::Pitch::MATCH_LENGTH_METRES;
     constexpr float WIDTH = MatchTuning::Pitch::MATCH_WIDTH_METRES;
     const Vec3 eye = frame.scene.eye;
-    const auto visible = [&](Stadium3D::Side side)
+    const Frustum frustum =
+        Frustum::fromViewProjection(frame.uniforms.viewProjection);
+    const auto visible = [&](const CrowdSectionBatch& b)
     {
       using enum Stadium3D::Side;
-      if (side == SOUTH && eye.y < -S::SIDE_FRONT) return false;
-      if (side == NORTH && eye.y > WIDTH + S::SIDE_FRONT) return false;
-      if (side == WEST && eye.x < -S::END_FRONT) return false;
-      if (side == EAST && eye.x > LENGTH + S::END_FRONT) return false;
-      return true;
+      if (b.side == SOUTH && eye.y < -S::SIDE_FRONT) return false;
+      if (b.side == NORTH && eye.y > WIDTH + S::SIDE_FRONT) return false;
+      if (b.side == WEST && eye.x < -S::END_FRONT) return false;
+      if (b.side == EAST && eye.x > LENGTH + S::END_FRONT) return false;
+      return frustum.intersectsBox(b.aabbMin, b.aabbMax);
     };
 
     if (fanBuffer != nullptr)
@@ -158,12 +161,11 @@ class CrowdPass final : public Pass
       SDL_BindGPUGraphicsPipeline(pass, fanPipeline);
       SDL_BindGPUVertexStorageBuffers(pass, 0, &fanBuffer, 1);
       SDL_BindGPUFragmentSamplers(pass, 0, &frame.shadowMap, 1);
-      for (std::size_t i = 0; i < fanRanges.size(); ++i)
+      for (const CrowdSectionBatch& b : batches)
       {
-        const Range& r = fanRanges[i];
-        if (r.count > 0U && visible(static_cast<Stadium3D::Side>(i)))
+        if (b.fanCount > 0U && visible(b))
         {
-          SDL_DrawGPUPrimitives(pass, 6, r.count, 0, r.first);
+          SDL_DrawGPUPrimitives(pass, 6, b.fanCount, 0, b.firstFan);
         }
       }
     }
@@ -173,13 +175,11 @@ class CrowdPass final : public Pass
       SDL_BindGPUGraphicsPipeline(pass, flagPipeline);
       SDL_BindGPUVertexStorageBuffers(pass, 0, &flagBuffer, 1);
       SDL_BindGPUFragmentSamplers(pass, 0, &frame.shadowMap, 1);
-      for (std::size_t i = 0; i < flagRanges.size(); ++i)
+      for (const CrowdSectionBatch& b : batches)
       {
-        const Range& r = flagRanges[i];
-        if (r.count > 0U && visible(static_cast<Stadium3D::Side>(i)))
+        if (b.flagCount > 0U && visible(b))
         {
-          // 6 pole verts + 6*6 cloth quads = 42 vertices per waving flag.
-          SDL_DrawGPUPrimitives(pass, 42, r.count, 0, r.first);
+          SDL_DrawGPUPrimitives(pass, 42, b.flagCount, 0, b.firstFlag);
         }
       }
     }
@@ -198,87 +198,128 @@ class CrowdPass final : public Pass
       SDL_ReleaseGPUBuffer(context.device(), flagBuffer);
       flagBuffer = nullptr;
     }
+    batches.clear();
 
-    std::array<std::vector<SpectatorGpu>, 5> fanBuckets;
-    std::array<std::vector<FlagGpu>, 5> flagBuckets;
+    std::vector<SpectatorGpu> fans;
+    std::vector<FlagGpu> flags;
     std::uint32_t counter = 0;
 
     for (const Stadium3D::Section& section : geom.sections)
     {
-      if (section.side == Stadium3D::Side::NONE)
+      if (section.side == Stadium3D::Side::NONE) continue;
+      CrowdSectionBatch batch{};
+      batch.side = section.side;
+      batch.firstFan = static_cast<std::uint32_t>(fans.size());
+      batch.firstFlag = static_cast<std::uint32_t>(flags.size());
+      constexpr float INF = std::numeric_limits<float>::max();
+      batch.aabbMin = {INF, INF, INF};
+      batch.aabbMax = {-INF, -INF, -INF};
+      const auto grow = [&](Vec3 p, float padZ)
       {
-        continue;
-      }
-      const std::size_t bucket = static_cast<std::size_t>(section.side);
-      auto& fOut = fanBuckets[bucket];
-      auto& flOut = flagBuckets[bucket];
+        batch.aabbMin.x = std::min(batch.aabbMin.x, p.x - 1.0F);
+        batch.aabbMin.y = std::min(batch.aabbMin.y, p.y - 1.0F);
+        batch.aabbMin.z = std::min(batch.aabbMin.z, p.z - 0.5F);
+        batch.aabbMax.x = std::max(batch.aabbMax.x, p.x + 1.0F);
+        batch.aabbMax.y = std::max(batch.aabbMax.y, p.y + 1.0F);
+        batch.aabbMax.z = std::max(batch.aabbMax.z, p.z + padZ);
+      };
+
       for (std::uint32_t fi = section.faceBegin; fi < section.faceEnd; ++fi)
       {
         const Stadium3D::Face& face = geom.faces[fi];
         const Vec3 n = RenderMath::normalize(face.normal);
+        const Vec3 botEdge = face.corners[1] - face.corners[0];
+        const Vec3 topEdge = face.corners[2] - face.corners[3];
+        const float botLen = RenderMath::length(botEdge);
+        const float topLen = RenderMath::length(topEdge);
+        const Vec3 rowDir =
+            RenderMath::normalize(topLen >= botLen ? topEdge : botEdge);
+        const Vec3 midBottom =
+            RenderMath::lerp(face.corners[0], face.corners[1], 0.5F);
+        const Vec3 midTop =
+            RenderMath::lerp(face.corners[3], face.corners[2], 0.5F);
+        const Vec3 slopeRaw = midTop - midBottom;
+        const Vec3 slopeOrtho =
+            slopeRaw - rowDir * RenderMath::dot(slopeRaw, rowDir);
+        const Vec3 slopeDir = RenderMath::length(slopeOrtho) > 1e-4F
+                                  ? RenderMath::normalize(slopeOrtho)
+                                  : Vec3{.x = 0.0F, .y = 0.0F, .z = 1.0F};
+
         for (std::uint32_t ci = face.clumpBegin; ci < face.clumpEnd; ++ci)
         {
           const Stadium3D::CrowdClump& clump = geom.clumps[ci];
           for (std::uint32_t di = clump.dotBegin; di < clump.dotEnd; ++di)
           {
             const Stadium3D::CrowdDot& dot = geom.crowd[di];
+            // Keep the concrete stair aisles and vomitory entrance portals
+            // free of spectators using exact section-centered metric coords
+            // (matches stadium.frag on straight stands AND corner bowls).
+            const Vec3 rel = dot.base - midBottom;
+            const float uCentered = RenderMath::dot(rel, rowDir);
+            const float vUp = RenderMath::dot(rel, slopeDir);
+            const float modU = std::fmod(uCentered + 6.5F + 1300.0F, 13.0F);
+            const float aisleDist = std::abs(modU - 6.5F);
+            const bool inAisle = aisleDist < 0.60F && vUp > 1.2F;
+            const bool inVomitory =
+                aisleDist < 1.38F && std::abs(vUp - 7.8F) < 1.50F;
+            if (inAisle || inVomitory)
+            {
+              continue;
+            }
+
             const std::uint32_t rawFlags =
                 std::to_integer<std::uint32_t>(dot.flags);
             const float packed = static_cast<float>(dot.phase) +
                                  (static_cast<float>(rawFlags) * 16.0F);
             const float seed = unitHash(++counter);
-            // Undo heavy pre-baked darkening slightly because the GPU lights
-            // every spectator dynamically with real sun/floodlights & shadows.
             auto body = linearColor(dot.body);
             auto head = linearColor(dot.head);
             for (std::size_t c = 0; c < 3; ++c)
             {
-              body[c] = std::min(body[c] * 1.15F, 0.85F);
-              head[c] = std::min(head[c] * 1.15F, 0.85F);
+              body[c] = std::min(body[c] * 1.10F, 0.82F);
+              head[c] = std::min(head[c] * 1.08F, 0.82F);
             }
             body[3] = seed;
             head[3] = unitHash(counter * 31U + 7U);
             const float rowAo =
                 0.76F +
                 0.24F * std::clamp(1.0F - (dot.base.z / 34.0F), 0.0F, 1.0F);
-            fOut.push_back(
+            fans.push_back(
                 {.posMeta = {dot.base.x, dot.base.y, dot.base.z, packed},
                  .body = body,
                  .head = head,
                  .normalAo = {n.x, n.y, n.z, rowAo}});
+            grow(dot.base, 1.4F);
           }
         }
         for (std::uint32_t gi = face.flagBegin; gi < face.flagEnd; ++gi)
         {
+          // Keep supporter flags tasteful and well-spaced across ends.
+          if ((gi % 2U) != 0U) continue;
           const Stadium3D::CrowdFlag& fl = geom.flags[gi];
           const std::uint32_t rawFlags =
               std::to_integer<std::uint32_t>(fl.flags);
           const float packed = static_cast<float>(fl.phase) +
                                (static_cast<float>(rawFlags) * 16.0F);
-          flOut.push_back(
+          flags.push_back(
               {.baseMeta = {fl.base.x, fl.base.y, fl.base.z, packed},
                .alongSeed = {fl.along.x, fl.along.y, fl.along.z,
                              unitHash(gi * 17U + 5U)},
                .primary = linearColor(fl.primary),
                .secondary = linearColor(fl.secondary)});
+          grow(fl.base, 2.8F);
         }
+      }
+
+      batch.fanCount = static_cast<std::uint32_t>(fans.size()) - batch.firstFan;
+      batch.flagCount =
+          static_cast<std::uint32_t>(flags.size()) - batch.firstFlag;
+      if (batch.fanCount > 0U || batch.flagCount > 0U)
+      {
+        batches.push_back(batch);
       }
     }
 
-    std::vector<SpectatorGpu> fans;
-    std::vector<FlagGpu> flags;
-    for (std::size_t i = 0; i < 5; ++i)
-    {
-      fanRanges[i] = {
-          .first = static_cast<std::uint32_t>(fans.size()),
-          .count = static_cast<std::uint32_t>(fanBuckets[i].size())};
-      fans.insert(fans.end(), fanBuckets[i].begin(), fanBuckets[i].end());
-
-      flagRanges[i] = {
-          .first = static_cast<std::uint32_t>(flags.size()),
-          .count = static_cast<std::uint32_t>(flagBuckets[i].size())};
-      flags.insert(flags.end(), flagBuckets[i].begin(), flagBuckets[i].end());
-    }
     if (!fans.empty())
     {
       fanBuffer =
@@ -295,8 +336,7 @@ class CrowdPass final : public Pass
   SDL_GPUGraphicsPipeline* flagPipeline = nullptr;
   SDL_GPUBuffer* fanBuffer = nullptr;
   SDL_GPUBuffer* flagBuffer = nullptr;
-  std::array<Range, 5> fanRanges{};
-  std::array<Range, 5> flagRanges{};
+  std::vector<CrowdSectionBatch> batches;
   std::uint32_t builtRevision = 0xFFFFFFFFU;
 };
 }  // namespace

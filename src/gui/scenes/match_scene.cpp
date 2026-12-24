@@ -2542,7 +2542,36 @@ void MatchScene::renderOptionsPopup(ImVec2 topRight)
   if (view_mode == MatchViewMode::BROADCAST_3D)
   {
     ImGui::Checkbox(LOC("MATCH_SHOW_NAMES"), &show_player_names);
-    ImGui::Checkbox(LOC("MATCH_DAY_LOOK"), &day_look);
+    const std::array<const char*, 5> timeLabels{
+        LOC("MATCH_TIME_AUTO"), LOC("MATCH_TIME_AFTERNOON"),
+        LOC("MATCH_TIME_SUNSET"), LOC("MATCH_TIME_OVERCAST"),
+        LOC("MATCH_TIME_NIGHT")};
+    int timeIdx = static_cast<int>(time_of_day);
+    ImGui::SetNextItemWidth(scaled(140.0F));
+    if (ImGui::Combo(LOC("MATCH_TIME_LABEL"), &timeIdx, timeLabels.data(),
+                     static_cast<int>(timeLabels.size())))
+    {
+      time_of_day = static_cast<MatchTimeOfDay>(timeIdx);
+      if (time_of_day == MatchTimeOfDay::NIGHT)
+      {
+        day_look = false;
+      }
+      else if (time_of_day != MatchTimeOfDay::AUTO)
+      {
+        day_look = true;
+      }
+    }
+    const std::array<const char*, 4> weatherLabels{
+        LOC("MATCH_WEATHER_CLEAR"), LOC("MATCH_WEATHER_RAIN"),
+        LOC("MATCH_WEATHER_STORM"), LOC("MATCH_WEATHER_SNOW")};
+    int weatherIdx = static_cast<int>(match_weather);
+    ImGui::SetNextItemWidth(scaled(140.0F));
+    if (ImGui::Combo(LOC("MATCH_WEATHER_LABEL"), &weatherIdx,
+                     weatherLabels.data(),
+                     static_cast<int>(weatherLabels.size())))
+    {
+      match_weather = static_cast<MatchWeather>(weatherIdx);
+    }
     if (camera_mode == MatchCameraMode::FREE)
     {
       renderFreeCameraOptions();
@@ -2690,6 +2719,8 @@ void MatchScene::renderPitch(ImVec2 size)
   renderOptions.frameSeconds = frame_seconds;
   renderOptions.kickoffMinutes = kickoff_minutes;
   renderOptions.dayLook = day_look;
+  renderOptions.timeOfDay = time_of_day;
+  renderOptions.weather = match_weather;
   renderOptions.pressureOverlay = pressure_overlay;
   if (play.isActive())
   {

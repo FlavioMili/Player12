@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numbers>
 #include <string_view>
 #include <vector>
@@ -30,13 +31,13 @@ using RenderMath::Vec3;
 /** Tunable stadium materials and emission strengths (ready for style packs). */
 struct StadiumStyle
 {
-  std::array<float, 4> concreteTint{0.095F, 0.102F, 0.116F, 1.0F};
-  std::array<float, 4> roofUnderTint{0.048F, 0.054F, 0.066F, 1.0F};
-  std::array<float, 4> roofTopTint{0.12F, 0.13F, 0.15F, 1.0F};
-  std::array<float, 4> windowNightGlow{0.85F, 0.62F, 0.32F, 1.0F};
+  std::array<float, 4> concreteTint{0.072F, 0.078F, 0.090F, 1.0F};
+  std::array<float, 4> roofUnderTint{0.042F, 0.048F, 0.058F, 1.0F};
+  std::array<float, 4> roofTopTint{0.095F, 0.105F, 0.122F, 1.0F};
+  std::array<float, 4> windowNightGlow{0.92F, 0.64F, 0.30F, 1.0F};
   /** x: night LED board boost, y: night floodlight lamp intensity,
    * z: stair stripe contrast, w: net twine opacity. */
-  std::array<float, 4> strengths{0.76F, 8.5F, 0.58F, 0.76F};
+  std::array<float, 4> strengths{0.78F, 9.2F, 0.55F, 0.74F};
 };
 
 constexpr StadiumStyle DEFAULT_STYLE{};
@@ -51,6 +52,9 @@ constexpr float MAT_LAMP_PANEL = 6.0F;
 constexpr float MAT_GOAL_POST = 7.0F;
 constexpr float MAT_BANNER = 8.0F;
 constexpr float MAT_AD_BOARD = 9.0F;
+constexpr float MAT_ROOF_STRIP = 10.0F;
+constexpr float MAT_FASCIA = 11.0F;
+constexpr float MAT_SCREEN = 12.0F;
 
 constexpr std::uint32_t BOARD_ATLAS_W = 1024;
 constexpr std::uint32_t BOARD_ROW_H = 64;
@@ -70,25 +74,26 @@ struct NetVertex
   std::array<float, 3> pos{};
   std::array<float, 3> normal{};
   std::array<float, 2> uv{};
-  std::array<float, 4>
-      meta{};  // rgb colour/tint, a flags (0 net, 1 perspex, 2 flag)
+  std::array<float, 4> meta{};  // rgb tint, a kind (0 net, 1 perspex, 2 flag)
 };
 
 struct NetUniforms
 {
-  /** xyz goal impact position, w goal seconds (< 0 if inactive). */
   std::array<float, 4> impact{0.0F, 0.0F, 0.0F, -1.0F};
-  /** x reducedMotion (1 = frozen), y net opacity, z wind strength, w unused. */
-  std::array<float, 4> params{0.0F, 0.78F, 1.0F, 0.0F};
+  std::array<float, 4> params{0.0F, 0.74F, 1.0F, 0.0F};
 };
 
-struct DrawRange
+/** One cullable draw batch (an individual stand section, tower, goal, etc.). */
+struct DrawBatch
 {
   std::uint32_t first = 0;
   std::uint32_t count = 0;
+  Stadium3D::Side side = Stadium3D::Side::NONE;
+  bool castNightShadow = false;
+  Vec3 aabbMin{};
+  Vec3 aabbMax{};
 };
 
-/** Compact 5x7 uppercase bitmap glyphs for original fictional LED boards. */
 std::array<std::uint8_t, 7> glyph5x7(char ch)
 {
   switch (ch)
@@ -146,7 +151,6 @@ std::array<std::uint8_t, 7> glyph5x7(char ch)
   }
 }
 
-/** Bakes a crisp 8-sponsor perimeter LED texture atlas (SRGB RGBA8). */
 std::vector<std::byte> bakeBoardAtlas()
 {
   std::vector<std::byte> pixels(
@@ -155,10 +159,7 @@ std::vector<std::byte> bakeBoardAtlas()
   const auto putPx = [&](std::uint32_t x, std::uint32_t y, std::uint8_t r,
                          std::uint8_t g, std::uint8_t b)
   {
-    if (x >= BOARD_ATLAS_W || y >= BOARD_ATLAS_H)
-    {
-      return;
-    }
+    if (x >= BOARD_ATLAS_W || y >= BOARD_ATLAS_H) return;
     const std::size_t i =
         ((static_cast<std::size_t>(y) * BOARD_ATLAS_W) + x) * 4U;
     pixels[i + 0U] = static_cast<std::byte>(r);
@@ -180,7 +181,6 @@ std::vector<std::byte> bakeBoardAtlas()
     const std::uint8_t fb = ch(sp.foreground, IM_COL32_B_SHIFT);
     const std::uint32_t y0 = s * BOARD_ROW_H;
 
-    // Background with subtle dark frame and sleek graphic end bars.
     for (std::uint32_t ly = 0; ly < BOARD_ROW_H; ++ly)
     {
       const bool border = ly < 3U || ly >= BOARD_ROW_H - 3U;
@@ -193,21 +193,14 @@ std::vector<std::byte> bakeBoardAtlas()
                                 ((BOARD_ATLAS_W - 1U - lx + ly) >= 54U &&
                                  (BOARD_ATLAS_W - 1U - lx + ly) < 62U);
         if (border)
-        {
           putPx(lx, y0 + ly, br / 3U, bg / 3U, bb / 3U);
-        }
         else if (endAccent || diagStripe)
-        {
           putPx(lx, y0 + ly, fr, fg, fb);
-        }
         else
-        {
           putPx(lx, y0 + ly, br, bg, bb);
-        }
       }
     }
 
-    // Repeat sponsor text twice across the 8 m board for clean broadcast read.
     const std::string_view text(sp.text);
     constexpr std::uint32_t PX = 5;
     constexpr std::uint32_t PY = 5;
@@ -216,9 +209,8 @@ std::vector<std::byte> bakeBoardAtlas()
         static_cast<std::uint32_t>(text.size()) * ADV - PX;
     const std::uint32_t textH = 7U * PY;
     const std::uint32_t startY = y0 + ((BOARD_ROW_H - textH) / 2U);
-    const std::array<std::uint32_t, 2> centers{BOARD_ATLAS_W / 4U,
-                                               (BOARD_ATLAS_W * 3U) / 4U};
-    for (const std::uint32_t cx : centers)
+    for (const std::uint32_t cx :
+         {BOARD_ATLAS_W / 4U, (BOARD_ATLAS_W * 3U) / 4U})
     {
       const std::uint32_t startX = cx > textW / 2U ? cx - (textW / 2U) : 64U;
       for (std::size_t ci = 0; ci < text.size(); ++ci)
@@ -229,17 +221,10 @@ std::vector<std::byte> bakeBoardAtlas()
         {
           for (std::uint32_t bx = 0; bx < 5U; ++bx)
           {
-            if (((rows[gy] >> (4U - bx)) & 1U) == 0U)
-            {
-              continue;
-            }
+            if (((rows[gy] >> (4U - bx)) & 1U) == 0U) continue;
             for (std::uint32_t dy = 0; dy < PY; ++dy)
-            {
               for (std::uint32_t dx = 0; dx < PX; ++dx)
-              {
                 putPx(gx + bx * PX + dx, startY + gy * PY + dy, fr, fg, fb);
-              }
-            }
           }
         }
       }
@@ -268,16 +253,39 @@ void pushQuad(std::vector<StadiumVertex>& out,
   emit(3);
 }
 
-/** Smooth 12-sided cylinder between `a` and `b` for goalposts and poles. */
+/** Structural 3D beam (rectangular cross-section) between `a` and `b`. */
+void pushBeam(std::vector<StadiumVertex>& out, Vec3 a, Vec3 b, float halfW,
+              float halfH, std::array<float, 4> col)
+{
+  const Vec3 axis = b - a;
+  const float len = RenderMath::length(axis);
+  if (len < 1e-3F) return;
+  const Vec3 along = axis * (1.0F / len);
+  const Vec3 upRef = std::abs(along.z) > 0.92F
+                         ? Vec3{.x = 1.0F, .y = 0.0F, .z = 0.0F}
+                         : Vec3{.x = 0.0F, .y = 0.0F, .z = 1.0F};
+  const Vec3 right = RenderMath::normalize(RenderMath::cross(along, upRef));
+  const Vec3 up = RenderMath::cross(right, along);
+  const Vec3 r = right * halfW;
+  const Vec3 u = up * halfH;
+  const std::array<Vec3, 4> ringA{a - r - u, a + r - u, a + r + u, a - r + u};
+  const std::array<Vec3, 4> ringB{b - r - u, b + r - u, b + r + u, b - r + u};
+  const std::array<Vec3, 4> norms{up * -1.0F, right, up, right * -1.0F};
+  for (std::size_t i = 0; i < 4; ++i)
+  {
+    const std::size_t j = (i + 1U) % 4U;
+    pushQuad(out, {ringA[i], ringA[j], ringB[j], ringB[i]}, norms[i],
+             {{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, len}, {0.0F, len}}},
+             {col, col, col, col});
+  }
+}
+
 void pushCylinder(std::vector<StadiumVertex>& out, Vec3 a, Vec3 b, float radius,
                   std::array<float, 4> color, int sides = 12)
 {
   const Vec3 axis = b - a;
   const float len = RenderMath::length(axis);
-  if (len < 1e-4F)
-  {
-    return;
-  }
+  if (len < 1e-4F) return;
   const Vec3 along = axis * (1.0F / len);
   const Vec3 ref = std::abs(along.z) > 0.9F
                        ? Vec3{.x = 1.0F, .y = 0.0F, .z = 0.0F}
@@ -313,10 +321,9 @@ void pushCylinder(std::vector<StadiumVertex>& out, Vec3 a, Vec3 b, float radius,
 }
 
 void pushBox(std::vector<StadiumVertex>& out, const Stadium3D::Box& box,
-             float material, std::array<float, 4> colorOverride = {})
+             float material)
 {
-  std::array<float, 4> col =
-      colorOverride[3] > 0.0F ? colorOverride : linearColor(box.color);
+  std::array<float, 4> col = linearColor(box.color);
   col[3] = material;
   for (const auto& f : Stadium3D::BOX_FACES)
   {
@@ -331,13 +338,50 @@ void pushBox(std::vector<StadiumVertex>& out, const Stadium3D::Box& box,
   }
 }
 
-/** Infers structural material from a StandBuilder section face index. */
+/** Builds a realistic 4-leg tapered steel lattice floodlight tower + gantry. */
+void pushLatticeTower(std::vector<StadiumVertex>& out, Vec3 baseCentre,
+                      float height)
+{
+  const std::array<float, 4> steel{0.15F, 0.17F, 0.20F, MAT_MAST};
+  constexpr int BAYS = 9;
+  const float baseHalf = 1.45F;
+  const float topHalf = 0.72F;
+  const auto corner = [&](int bay, int c)
+  {
+    const float t = static_cast<float>(bay) / static_cast<float>(BAYS);
+    const float h = std::lerp(baseHalf, topHalf, t);
+    const float sx = (c == 1 || c == 2) ? h : -h;
+    const float sy = (c >= 2) ? h : -h;
+    return Vec3{
+        .x = baseCentre.x + sx, .y = baseCentre.y + sy, .z = t * height};
+  };
+  for (int c = 0; c < 4; ++c)
+  {
+    pushBeam(out, corner(0, c), corner(BAYS, c), 0.13F, 0.13F, steel);
+  }
+  for (int bay = 1; bay <= BAYS; ++bay)
+  {
+    for (int c = 0; c < 4; ++c)
+    {
+      const int next = (c + 1) % 4;
+      const Vec3 b0 = corner(bay - 1, c);
+      const Vec3 b1 = corner(bay - 1, next);
+      const Vec3 t0 = corner(bay, c);
+      const Vec3 t1 = corner(bay, next);
+      pushBeam(out, t0, t1, 0.07F, 0.07F, steel);
+      // Alternating diagonal X-bracing creates authentic silhouette against
+      // sky.
+      pushBeam(out, b0, t1, 0.055F, 0.055F, steel);
+      if (bay >= BAYS - 4)
+      {
+        pushBeam(out, b1, t0, 0.055F, 0.055F, steel);
+      }
+    }
+  }
+}
+
 float materialForSectionFace(std::size_t localIndex)
 {
-  // StandBuilder::buildSection emits 9 faces in fixed order:
-  // 0 back wall, 1 roof under, 2 upper seats, 3 concourse wall,
-  // 4 concourse window, 5 lower seats, 6 front wall/banner, 7 fascia, 8 roof
-  // top.
   switch (localIndex)
   {
     case 1:
@@ -347,6 +391,8 @@ float materialForSectionFace(std::size_t localIndex)
       return MAT_TERRACE;
     case 4:
       return MAT_WINDOW;
+    case 7:
+      return MAT_FASCIA;
     case 8:
       return MAT_ROOF_TOP;
     default:
@@ -354,13 +400,33 @@ float materialForSectionFace(std::size_t localIndex)
   }
 }
 
-std::size_t sideBucket(Stadium3D::Side side)
+DrawBatch finalizeBatch(const std::vector<StadiumVertex>& verts,
+                        std::uint32_t first, Stadium3D::Side side,
+                        bool castNightShadow)
 {
-  return static_cast<std::size_t>(side);
+  DrawBatch batch{};
+  batch.first = first;
+  batch.count = static_cast<std::uint32_t>(verts.size()) - first;
+  batch.side = side;
+  batch.castNightShadow = castNightShadow;
+  constexpr float INF = std::numeric_limits<float>::max();
+  batch.aabbMin = {INF, INF, INF};
+  batch.aabbMax = {-INF, -INF, -INF};
+  for (std::uint32_t i = first; i < verts.size(); ++i)
+  {
+    const auto& p = verts[i].pos;
+    batch.aabbMin.x = std::min(batch.aabbMin.x, p[0]);
+    batch.aabbMin.y = std::min(batch.aabbMin.y, p[1]);
+    batch.aabbMin.z = std::min(batch.aabbMin.z, p[2]);
+    batch.aabbMax.x = std::max(batch.aabbMax.x, p[0]);
+    batch.aabbMax.y = std::max(batch.aabbMax.y, p[1]);
+    batch.aabbMax.z = std::max(batch.aabbMax.z, p[2]);
+  }
+  return batch;
 }
 
-/** Stadium architecture, LED boards, goals, dugouts, masts and animated nets.
- */
+/** Stadium architecture with per-section 3D frustum culling, steel roof
+ * trusses, lattice towers, LED boards, cylindrical goals and animated nets. */
 class StadiumPass final : public Pass
 {
  public:
@@ -485,35 +551,28 @@ class StadiumPass final : public Pass
 
   void drawShadow(const Frame& frame, SDL_GPURenderPass* pass) override
   {
-    if (opaqueBuffer == nullptr || totalOpaqueVerts == 0U)
-    {
-      return;
-    }
+    if (opaqueBuffer == nullptr || totalOpaqueVerts == 0U) return;
     SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
     const SDL_GPUBufferBinding binding{.buffer = opaqueBuffer, .offset = 0};
     SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
-    if (frame.scene.day)
+    const bool hasSun = frame.uniforms.lightPosition[0][3] < 0.5F;
+    if (hasSun)
     {
-      // By day draw every stand (including behind the eye) so roofs cast real
-      // sunlight shadows across the pitch and terraces.
       SDL_DrawGPUPrimitives(pass, totalOpaqueVerts, 1, 0, 0);
       return;
     }
-    // At night the 58 m corner floodlights clear the roofs; only pitch-side
-    // furniture (goals, boards, dugouts, masts) casts shadows onto the field.
-    const DrawRange& pitchSide = sideRanges[sideBucket(Stadium3D::Side::NONE)];
-    if (pitchSide.count > 0U)
+    for (const DrawBatch& b : batches)
     {
-      SDL_DrawGPUPrimitives(pass, pitchSide.count, 1, pitchSide.first, 0);
+      if (b.castNightShadow && b.count > 0U)
+      {
+        SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);
+      }
     }
   }
 
   void drawOpaque(const Frame& frame, SDL_GPURenderPass* pass) override
   {
-    if (opaqueBuffer == nullptr || totalOpaqueVerts == 0U)
-    {
-      return;
-    }
+    if (opaqueBuffer == nullptr || batches.empty()) return;
     SDL_BindGPUGraphicsPipeline(pass, opaquePipeline);
     SDL_PushGPUFragmentUniformData(frame.commands, 1, &style, sizeof(style));
     const std::array<SDL_GPUTextureSamplerBinding, 2> bindings{{
@@ -529,7 +588,9 @@ class StadiumPass final : public Pass
     constexpr float LENGTH = MatchTuning::Pitch::MATCH_LENGTH_METRES;
     constexpr float WIDTH = MatchTuning::Pitch::MATCH_WIDTH_METRES;
     const Vec3 eye = frame.scene.eye;
-    const auto visible = [&](Stadium3D::Side side)
+    const Frustum frustum =
+        Frustum::fromViewProjection(frame.uniforms.viewProjection);
+    const auto visibleSide = [&](Stadium3D::Side side)
     {
       using enum Stadium3D::Side;
       if (side == SOUTH && eye.y < -S::SIDE_FRONT) return false;
@@ -538,22 +599,22 @@ class StadiumPass final : public Pass
       if (side == EAST && eye.x > LENGTH + S::END_FRONT) return false;
       return true;
     };
-    for (std::size_t i = 0; i < sideRanges.size(); ++i)
+
+    // Per-section 3D frustum culling: skip every stand section, tower, board
+    // run, or goal that lies completely outside the camera frustum.
+    for (const DrawBatch& b : batches)
     {
-      const DrawRange& range = sideRanges[i];
-      if (range.count > 0U && visible(static_cast<Stadium3D::Side>(i)))
+      if (b.count > 0U && visibleSide(b.side) &&
+          frustum.intersectsBox(b.aabbMin, b.aabbMax))
       {
-        SDL_DrawGPUPrimitives(pass, range.count, 1, range.first, 0);
+        SDL_DrawGPUPrimitives(pass, b.count, 1, b.first, 0);
       }
     }
   }
 
   void drawTransparent(const Frame& frame, SDL_GPURenderPass* pass) override
   {
-    if (netBuffer == nullptr || totalNetVerts == 0U)
-    {
-      return;
-    }
+    if (netBuffer == nullptr || totalNetVerts == 0U) return;
     NetUniforms netUni{};
     if (frame.scene.goalActive)
     {
@@ -584,25 +645,51 @@ class StadiumPass final : public Pass
       SDL_ReleaseGPUBuffer(context.device(), netBuffer);
       netBuffer = nullptr;
     }
-
-    std::array<std::vector<StadiumVertex>, 5> buckets;
+    batches.clear();
+    std::vector<StadiumVertex> verts;
     std::vector<NetVertex> transparent;
+    const std::array<float, 4> steelBeam{0.065F, 0.074F, 0.088F, MAT_MAST};
+    const std::array<float, 4> railCol{0.18F, 0.20F, 0.24F, MAT_MAST};
+    const std::array<float, 4> roofLed{1.0F, 0.96F, 0.88F, MAT_ROOF_STRIP};
 
-    // 1. Stands, roofs, concourse boxes, and floodlight masts/heads.
+    // 1. Each stand section & floodlight tower as its own frustum-cullable
+    // batch.
     for (const Stadium3D::Section& section : geom.sections)
     {
-      auto& out = buckets[sideBucket(section.side)];
+      const auto first = static_cast<std::uint32_t>(verts.size());
       const bool isMast = section.side == Stadium3D::Side::NONE;
       const std::uint32_t count = section.faceEnd - section.faceBegin;
+
+      if (isMast)
+      {
+        // Replace solid box mast with a realistic 4-leg open steel lattice
+        // tower.
+        pushLatticeTower(
+            verts, {.x = section.centre.x, .y = section.centre.y, .z = 0.0F},
+            MatchRender3DTuning::Floodlight::MAST_HEIGHT);
+      }
+
+      // Detect corner infill sections (lower tier narrows to a front point).
+      bool isCornerSection = false;
+      if (!isMast && count > 5U)
+      {
+        const Stadium3D::Face& lowerFace = geom.faces[section.faceBegin + 5U];
+        isCornerSection = RenderMath::length(lowerFace.corners[1] -
+                                             lowerFace.corners[0]) < 1.0F;
+      }
+
       for (std::uint32_t fi = section.faceBegin; fi < section.faceEnd; ++fi)
       {
         const Stadium3D::Face& face = geom.faces[fi];
         const std::size_t local = fi - section.faceBegin;
+        if (isMast && local + 2U < count)
+        {
+          // Skip the 4 solid box mast sides (replaced by open steel lattice).
+          continue;
+        }
         float mat = MAT_CONCRETE;
         if (isMast)
         {
-          // Last two faces of a floodlight section are the lamp housing back
-          // and the glowing lamp panel front.
           mat = (local + 1U == count) ? MAT_LAMP_PANEL : MAT_MAST;
         }
         else
@@ -613,156 +700,281 @@ class StadiumPass final : public Pass
             mat = MAT_BANNER;
           }
         }
-        const float w = RenderMath::length(face.corners[1] - face.corners[0]);
-        const float h = RenderMath::length(face.corners[3] - face.corners[0]);
-        const std::array<std::array<float, 2>, 4> uvs{
-            {{0.0F, 0.0F}, {w, 0.0F}, {w, h}, {0.0F, h}}};
+        // Exact orthogonal metric UVs centered on each section's midline so
+        // rectangles, trapezoids and triangular corners have zero distortion.
+        const Vec3 botEdge = face.corners[1] - face.corners[0];
+        const Vec3 topEdge = face.corners[2] - face.corners[3];
+        const float botLen = RenderMath::length(botEdge);
+        const float topLen = RenderMath::length(topEdge);
+        if (botLen < 1e-4F && topLen < 1e-4F)
+        {
+          continue;
+        }
+        const Vec3 rowDir =
+            RenderMath::normalize(topLen >= botLen ? topEdge : botEdge);
+        const Vec3 midBottom =
+            RenderMath::lerp(face.corners[0], face.corners[1], 0.5F);
+        const Vec3 midTop =
+            RenderMath::lerp(face.corners[3], face.corners[2], 0.5F);
+        const Vec3 slopeRaw = midTop - midBottom;
+        const Vec3 slopeOrtho =
+            slopeRaw - rowDir * RenderMath::dot(slopeRaw, rowDir);
+        const Vec3 slopeDir = RenderMath::length(slopeOrtho) > 1e-4F
+                                  ? RenderMath::normalize(slopeOrtho)
+                                  : Vec3{.x = 0.0F, .y = 0.0F, .z = 1.0F};
+        std::array<std::array<float, 2>, 4> uvs{};
+        std::array<Vec3, 4> corners = face.corners;
+        // Push executive skybox glazing 8 cm proud of the concourse wall so
+        // the coplanar faces never Z-fight at broadcast distances.
+        const Vec3 faceOffset = mat == MAT_WINDOW
+                                    ? RenderMath::normalize(face.normal) * 0.08F
+                                    : Vec3{};
+        for (std::size_t k = 0; k < 4; ++k)
+        {
+          corners[k] = corners[k] + faceOffset;
+          const Vec3 rel = face.corners[k] - midBottom;
+          uvs[k] = {RenderMath::dot(rel, rowDir),
+                    RenderMath::dot(rel, slopeDir)};
+        }
 
-        // Use clean physical base colours (the GPU lights them dynamically!).
         std::array<std::array<float, 4>, 4> cols{};
         for (std::size_t k = 0; k < 4; ++k)
         {
           if (mat == MAT_ROOF_UNDER)
-          {
             cols[k] = style.roofUnderTint;
-          }
           else if (mat == MAT_ROOF_TOP)
-          {
             cols[k] = style.roofTopTint;
-          }
           else if (mat == MAT_CONCRETE)
-          {
             cols[k] = style.concreteTint;
-          }
+          else if (mat == MAT_FASCIA)
+            cols[k] = {0.045F, 0.052F, 0.066F, 1.0F};
           else if (mat == MAT_TERRACE)
-          {
-            // Deep architectural seating deck under the instanced crowd.
-            cols[k] = {0.032F, 0.040F, 0.058F, 1.0F};
-          }
+            cols[k] = {0.028F, 0.036F, 0.052F, 1.0F};
           else if (mat == MAT_MAST)
-          {
-            cols[k] = {0.20F, 0.22F, 0.25F, 1.0F};
-          }
+            cols[k] = {0.10F, 0.11F, 0.13F, 1.0F};
           else if (mat == MAT_LAMP_PANEL)
-          {
             cols[k] = {0.95F, 0.94F, 0.88F, 1.0F};
-          }
           else
-          {
             cols[k] = linearColor(face.colors[k]);
-          }
           cols[k][3] = mat;
         }
-        pushQuad(out, face.corners, face.normal, uvs, cols);
-      }
-    }
+        pushQuad(verts, corners, face.normal, uvs, cols);
 
-    auto& common = buckets[sideBucket(Stadium3D::Side::NONE)];
-
-    // 2. Perimeter LED advertising boards (atlas front + dark structural back).
-    using B = MatchRender3DTuning::Boards;
-    for (const Stadium3D::AdBoard& board : geom.boards)
-    {
-      const Vec3 up{.x = 0.0F, .y = 0.0F, .z = B::HEIGHT};
-      const Vec3 b0 = board.origin;
-      const Vec3 b1 = board.origin + board.right * board.length;
-      const Vec3 b2 = b1 + up;
-      const Vec3 b3 = b0 + up;
-      const float row = static_cast<float>(board.sponsor % BOARD_ROWS);
-      const float v0 = (row + 0.03F) / static_cast<float>(BOARD_ROWS);
-      const float v1 = (row + 0.97F) / static_cast<float>(BOARD_ROWS);
-      const std::array<float, 4> adCol{1.0F, 1.0F, 1.0F, MAT_AD_BOARD};
-      pushQuad(common, {b0, b1, b2, b3}, board.normal,
-               {{{0.0F, v1}, {1.0F, v1}, {1.0F, v0}, {0.0F, v0}}},
-               {adCol, adCol, adCol, adCol});
-      // Solid dark rear housing & slim top cap so boards have real depth.
-      const Vec3 depth = board.normal * -0.18F;
-      const std::array<float, 4> backCol{0.035F, 0.038F, 0.045F, MAT_CONCRETE};
-      pushQuad(common, {b1 + depth, b0 + depth, b3 + depth, b2 + depth},
-               board.normal * -1.0F,
-               {{{0.0F, 0.0F},
-                 {board.length, 0.0F},
-                 {board.length, B::HEIGHT},
-                 {0.0F, B::HEIGHT}}},
-               {backCol, backCol, backCol, backCol});
-      pushQuad(common, {b3, b2, b2 + depth, b3 + depth},
-               {.x = 0.0F, .y = 0.0F, .z = 1.0F},
-               {{{0.0F, 0.0F},
-                 {board.length, 0.0F},
-                 {board.length, 0.18F},
-                 {0.0F, 0.18F}}},
-               {backCol, backCol, backCol, backCol});
-    }
-
-    // 3. Touchline dugouts & tunnel portal (opaque structure + perspex glass).
-    for (const Stadium3D::Box& box : geom.fixtures)
-    {
-      const std::uint8_t alpha =
-          static_cast<std::uint8_t>((box.color >> IM_COL32_A_SHIFT) & 0xFFU);
-      if (alpha < 220U)
-      {
-        const auto col = linearColor(box.color);
-        for (const auto& f : Stadium3D::BOX_FACES)
+        // Hang a sleek modern corner LED Jumbotron below each corner roof
+        // fascia so the upper stadium corners feel genuinely architectural.
+        if (isCornerSection && mat == MAT_FASCIA && botLen > 8.0F)
         {
-          const std::array<Vec3, 4> c{box.corners[f[0]], box.corners[f[1]],
-                                      box.corners[f[2]], box.corners[f[3]]};
-          const Vec3 n = RenderMath::normalize(
-              RenderMath::cross(c[1] - c[0], c[2] - c[0]));
-          const auto emit = [&](std::size_t idx, float u, float v)
+          const Vec3 inward = RenderMath::normalize(face.normal);
+          const Vec3 sRight = RenderMath::normalize(botEdge);
+          const Vec3 up{.x = 0.0F, .y = 0.0F, .z = 1.0F};
+          const float halfW = std::min(6.4F, botLen * 0.36F);
+          const float screenH = 4.6F;
+          const Vec3 topCenter = midBottom + inward * 0.45F - up * 0.55F;
+          const Vec3 botCenter = topCenter - up * screenH;
+          // Two dark-steel suspension struts tying screen into roof girder.
+          for (const float sx : {-halfW * 0.65F, halfW * 0.65F})
           {
-            transparent.push_back({.pos = {c[idx].x, c[idx].y, c[idx].z},
-                                   .normal = {n.x, n.y, n.z},
-                                   .uv = {u, v},
-                                   .meta = {col[0], col[1], col[2], 1.0F}});
-          };
-          emit(0, 0.0F, 0.0F);
-          emit(1, 1.0F, 0.0F);
-          emit(2, 1.0F, 1.0F);
-          emit(0, 0.0F, 0.0F);
-          emit(2, 1.0F, 1.0F);
-          emit(3, 0.0F, 1.0F);
+            pushBeam(verts, topCenter + sRight * sx + up * 0.9F,
+                     topCenter + sRight * sx - up * 0.15F, 0.18F, 0.18F,
+                     steelBeam);
+          }
+          // Dark metallic outer bezel box around the screen.
+          const std::array<float, 4> bezelCol{0.022F, 0.025F, 0.032F, MAT_MAST};
+          const Vec3 bz0 = botCenter - sRight * (halfW + 0.32F) - up * 0.28F;
+          const Vec3 bz1 = botCenter + sRight * (halfW + 0.32F) - up * 0.28F;
+          const Vec3 bz2 = topCenter + sRight * (halfW + 0.32F) + up * 0.28F;
+          const Vec3 bz3 = topCenter - sRight * (halfW + 0.32F) + up * 0.28F;
+          pushQuad(verts, {bz0, bz1, bz2, bz3}, inward,
+                   {{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}},
+                   {bezelCol, bezelCol, bezelCol, bezelCol});
+          const Vec3 backOff = inward * -0.42F;
+          pushQuad(verts,
+                   {bz1 + backOff, bz0 + backOff, bz3 + backOff, bz2 + backOff},
+                   inward * -1.0F,
+                   {{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}},
+                   {bezelCol, bezelCol, bezelCol, bezelCol});
+          // Illuminated LED screen face slightly proud of the bezel.
+          const Vec3 scOff = inward * 0.06F;
+          const std::array<float, 4> scrCol{1.0F, 1.0F, 1.0F, MAT_SCREEN};
+          pushQuad(verts,
+                   {botCenter - sRight * halfW + scOff,
+                    botCenter + sRight * halfW + scOff,
+                    topCenter + sRight * halfW + scOff,
+                    topCenter - sRight * halfW + scOff},
+                   inward,
+                   {{{0.0F, 0.0F}, {1.0F, 0.0F}, {1.0F, 1.0F}, {0.0F, 1.0F}}},
+                   {scrCol, scrCol, scrCol, scrCol});
+        }
+
+        // Add real 3D architectural cantilever roof trusses, front lip LED
+        // strip lights, and safety handrails on every stand section.
+        if (!isMast && mat == MAT_ROOF_UNDER)
+        {
+          // face.corners: 0=backLeft, 1=backRight, 2=frontRight, 3=frontLeft.
+          const Vec3 drop{.x = 0.0F, .y = 0.0F, .z = -0.45F};
+          for (const float t : {0.04F, 0.50F, 0.96F})
+          {
+            const Vec3 backP =
+                RenderMath::lerp(face.corners[0], face.corners[1], t);
+            const Vec3 frontP =
+                RenderMath::lerp(face.corners[3], face.corners[2], t);
+            pushBeam(verts, backP + drop, frontP + drop, 0.22F, 0.42F,
+                     steelBeam);
+            // Diagonal structural strut tying roof overhang back to upper wall.
+            const Vec3 midP = RenderMath::lerp(backP, frontP, 0.58F);
+            const Vec3 wallAnchor =
+                backP + Vec3{.x = 0.0F, .y = 0.0F, .z = -4.2F};
+            pushBeam(verts, wallAnchor, midP + drop, 0.14F, 0.14F, steelBeam);
+          }
+          // Longitudinal steel purlin & glowing architectural LED roof ribbon.
+          const Vec3 lipL =
+              face.corners[3] + Vec3{.x = 0.0F, .y = 0.0F, .z = -0.9F};
+          const Vec3 lipR =
+              face.corners[2] + Vec3{.x = 0.0F, .y = 0.0F, .z = -0.9F};
+          pushBeam(verts, lipL, lipR, 0.16F, 0.20F, steelBeam);
+          const Vec3 ledBackL =
+              RenderMath::lerp(face.corners[3], face.corners[0], 0.07F) +
+              Vec3{.x = 0.0F, .y = 0.0F, .z = -0.95F};
+          const Vec3 ledBackR =
+              RenderMath::lerp(face.corners[2], face.corners[1], 0.07F) +
+              Vec3{.x = 0.0F, .y = 0.0F, .z = -0.95F};
+          pushBeam(verts, ledBackL, ledBackR, 0.11F, 0.07F, roofLed);
+        }
+        else if (!isMast && local == 3U)
+        {
+          // Slim metallic safety handrail along the upper-tier concourse edge.
+          const Vec3 railUp{.x = 0.0F, .y = 0.0F, .z = 0.85F};
+          pushBeam(verts, face.corners[3] + railUp, face.corners[2] + railUp,
+                   0.05F, 0.05F, railCol);
         }
       }
-      else
+      if (verts.size() > first)
       {
-        pushBox(common, box, MAT_CONCRETE);
+        batches.push_back(finalizeBatch(verts, first, section.side, isMast));
       }
     }
 
-    // 4. Goals: true cylindrical posts, crossbar, stanchions & subdivided nets.
+    // 2. Perimeter LED boards (split per 4 boards for clean frustum culling).
+    using B = MatchRender3DTuning::Boards;
+    for (std::size_t i = 0; i < geom.boards.size(); i += 4U)
+    {
+      const auto first = static_cast<std::uint32_t>(verts.size());
+      const std::size_t end = std::min(i + 4U, geom.boards.size());
+      for (std::size_t bi = i; bi < end; ++bi)
+      {
+        const Stadium3D::AdBoard& board = geom.boards[bi];
+        const Vec3 up{.x = 0.0F, .y = 0.0F, .z = B::HEIGHT};
+        const Vec3 b0 = board.origin;
+        const Vec3 b1 = board.origin + board.right * board.length;
+        const Vec3 b2 = b1 + up;
+        const Vec3 b3 = b0 + up;
+        const float row = static_cast<float>(board.sponsor % BOARD_ROWS);
+        const float v0 = (row + 0.03F) / static_cast<float>(BOARD_ROWS);
+        const float v1 = (row + 0.97F) / static_cast<float>(BOARD_ROWS);
+        const std::array<float, 4> adCol{1.0F, 1.0F, 1.0F, MAT_AD_BOARD};
+        pushQuad(verts, {b0, b1, b2, b3}, board.normal,
+                 {{{0.0F, v1}, {1.0F, v1}, {1.0F, v0}, {0.0F, v0}}},
+                 {adCol, adCol, adCol, adCol});
+        const Vec3 depth = board.normal * -0.18F;
+        const std::array<float, 4> backCol{0.032F, 0.035F, 0.042F,
+                                           MAT_CONCRETE};
+        pushQuad(verts, {b1 + depth, b0 + depth, b3 + depth, b2 + depth},
+                 board.normal * -1.0F,
+                 {{{0.0F, 0.0F},
+                   {board.length, 0.0F},
+                   {board.length, B::HEIGHT},
+                   {0.0F, B::HEIGHT}}},
+                 {backCol, backCol, backCol, backCol});
+        pushQuad(verts, {b3, b2, b2 + depth, b3 + depth},
+                 {.x = 0.0F, .y = 0.0F, .z = 1.0F},
+                 {{{0.0F, 0.0F},
+                   {board.length, 0.0F},
+                   {board.length, 0.18F},
+                   {0.0F, 0.18F}}},
+                 {backCol, backCol, backCol, backCol});
+      }
+      batches.push_back(
+          finalizeBatch(verts, first, Stadium3D::Side::NONE, true));
+    }
+
+    // 3. Touchline dugouts & tunnel portal.
+    {
+      const auto first = static_cast<std::uint32_t>(verts.size());
+      for (const Stadium3D::Box& box : geom.fixtures)
+      {
+        const std::uint8_t alpha =
+            static_cast<std::uint8_t>((box.color >> IM_COL32_A_SHIFT) & 0xFFU);
+        if (alpha < 220U)
+        {
+          const auto col = linearColor(box.color);
+          for (const auto& f : Stadium3D::BOX_FACES)
+          {
+            const std::array<Vec3, 4> c{box.corners[f[0]], box.corners[f[1]],
+                                        box.corners[f[2]], box.corners[f[3]]};
+            const Vec3 n = RenderMath::normalize(
+                RenderMath::cross(c[1] - c[0], c[2] - c[0]));
+            const auto emit = [&](std::size_t idx, float u, float v)
+            {
+              transparent.push_back({.pos = {c[idx].x, c[idx].y, c[idx].z},
+                                     .normal = {n.x, n.y, n.z},
+                                     .uv = {u, v},
+                                     .meta = {col[0], col[1], col[2], 1.0F}});
+            };
+            emit(0, 0.0F, 0.0F);
+            emit(1, 1.0F, 0.0F);
+            emit(2, 1.0F, 1.0F);
+            emit(0, 0.0F, 0.0F);
+            emit(2, 1.0F, 1.0F);
+            emit(3, 0.0F, 1.0F);
+          }
+        }
+        else
+        {
+          pushBox(verts, box, MAT_CONCRETE);
+        }
+      }
+      if (verts.size() > first)
+      {
+        batches.push_back(
+            finalizeBatch(verts, first, Stadium3D::Side::NONE, true));
+      }
+    }
+
+    // 4. Goals (1 batch per goal for culling) & animated woven nets.
     using G = MatchRender3DTuning::Goal;
     const std::array<float, 4> postCol{0.86F, 0.87F, 0.88F, MAT_GOAL_POST};
-    const std::array<float, 4> rodCol{0.12F, 0.13F, 0.15F, MAT_MAST};
+    const std::array<float, 4> rodCol{0.10F, 0.11F, 0.13F, MAT_MAST};
     const float postR = G::POST_SIZE * 0.5F;
     for (std::size_t gi = 0; gi < geom.goals.size(); ++gi)
     {
+      const auto first = static_cast<std::uint32_t>(verts.size());
       const Stadium3D::Goal& goal = geom.goals[gi];
       const float lineX =
           gi == 0U ? 0.0F : MatchTuning::Pitch::MATCH_LENGTH_METRES;
       const float halfW = MatchTuning::Pitch::MATCH_WIDTH_METRES * 0.5F;
       const float yL = halfW - (G::WIDTH * 0.5F);
       const float yR = halfW + (G::WIDTH * 0.5F);
-      pushCylinder(common, {lineX, yL, 0.0F}, {lineX, yL, G::HEIGHT + postR},
+      pushCylinder(verts, {lineX, yL, 0.0F}, {lineX, yL, G::HEIGHT + postR},
                    postR, postCol);
-      pushCylinder(common, {lineX, yR, 0.0F}, {lineX, yR, G::HEIGHT + postR},
+      pushCylinder(verts, {lineX, yR, 0.0F}, {lineX, yR, G::HEIGHT + postR},
                    postR, postCol);
-      pushCylinder(common, {lineX, yL - postR, G::HEIGHT},
+      pushCylinder(verts, {lineX, yL - postR, G::HEIGHT},
                    {lineX, yR + postR, G::HEIGHT}, postR, postCol);
-      // Back top & base ground support bars + diagonal side stanchions.
-      pushCylinder(common, goal.supports[0][0], goal.supports[0][1], 0.032F,
+      pushCylinder(verts, goal.supports[0][0], goal.supports[0][1], 0.032F,
                    rodCol, 8);
-      pushCylinder(common, goal.supports[1][0], goal.supports[1][1], 0.038F,
+      pushCylinder(verts, goal.supports[1][0], goal.supports[1][1], 0.038F,
                    rodCol, 8);
-      pushCylinder(common, goal.supports[0][0], goal.supports[1][0], 0.032F,
+      pushCylinder(verts, goal.supports[0][0], goal.supports[1][0], 0.032F,
                    rodCol, 8);
-      pushCylinder(common, goal.supports[0][1], goal.supports[1][1], 0.032F,
+      pushCylinder(verts, goal.supports[0][1], goal.supports[1][1], 0.032F,
                    rodCol, 8);
-      pushCylinder(common, {lineX, yL, G::HEIGHT}, goal.supports[0][0], 0.032F,
+      pushCylinder(verts, {lineX, yL, G::HEIGHT}, goal.supports[0][0], 0.032F,
                    rodCol, 8);
-      pushCylinder(common, {lineX, yR, G::HEIGHT}, goal.supports[0][1], 0.032F,
+      pushCylinder(verts, {lineX, yR, G::HEIGHT}, goal.supports[0][1], 0.032F,
                    rodCol, 8);
+      batches.push_back(
+          finalizeBatch(verts, first, Stadium3D::Side::NONE, true));
 
-      // Subdivided net panels (6x10) so goal impact wave ripples smoothly.
       for (const Stadium3D::NetPanel& panel : goal.nets)
       {
         const Vec3 n = RenderMath::normalize(
@@ -814,14 +1026,18 @@ class StadiumPass final : public Pass
       }
     }
 
-    // 5. Corner flag poles (opaque) + animated cloth flags (transparent).
+    // 5. Corner flag poles + animated cloth flags.
     using CF = MatchRender3DTuning::CornerFlag;
     const auto flagCol = linearColor(CF::FLAG_COLOR);
     for (const Vec3& corner : geom.cornerFlags)
     {
-      pushCylinder(common, corner,
+      const auto first = static_cast<std::uint32_t>(verts.size());
+      pushCylinder(verts, corner,
                    corner + Vec3{.x = 0.0F, .y = 0.0F, .z = CF::POLE_HEIGHT},
                    0.022F, postCol, 8);
+      batches.push_back(
+          finalizeBatch(verts, first, Stadium3D::Side::NONE, false));
+
       const float zTop = CF::POLE_HEIGHT;
       const float zBot = CF::POLE_HEIGHT - CF::FLAG_HEIGHT;
       constexpr int SEGS = 6;
@@ -850,22 +1066,11 @@ class StadiumPass final : public Pass
       }
     }
 
-    // Flatten the 5 side buckets into one immutable vertex buffer.
-    std::vector<StadiumVertex> merged;
-    std::size_t total = 0;
-    for (const auto& b : buckets) total += b.size();
-    merged.reserve(total);
-    for (std::size_t i = 0; i < buckets.size(); ++i)
-    {
-      sideRanges[i].first = static_cast<std::uint32_t>(merged.size());
-      sideRanges[i].count = static_cast<std::uint32_t>(buckets[i].size());
-      merged.insert(merged.end(), buckets[i].begin(), buckets[i].end());
-    }
-    totalOpaqueVerts = static_cast<std::uint32_t>(merged.size());
+    totalOpaqueVerts = static_cast<std::uint32_t>(verts.size());
     totalNetVerts = static_cast<std::uint32_t>(transparent.size());
-    if (!merged.empty())
+    if (!verts.empty())
     {
-      opaqueBuffer = context.bufferOf(SDL_GPU_BUFFERUSAGE_VERTEX, merged);
+      opaqueBuffer = context.bufferOf(SDL_GPU_BUFFERUSAGE_VERTEX, verts);
     }
     if (!transparent.empty())
     {
@@ -881,7 +1086,7 @@ class StadiumPass final : public Pass
   SDL_GPUSampler* boardSampler = nullptr;
   SDL_GPUBuffer* opaqueBuffer = nullptr;
   SDL_GPUBuffer* netBuffer = nullptr;
-  std::array<DrawRange, 5> sideRanges{};
+  std::vector<DrawBatch> batches;
   std::uint32_t totalOpaqueVerts = 0;
   std::uint32_t totalNetVerts = 0;
   std::uint32_t builtRevision = 0xFFFFFFFFU;

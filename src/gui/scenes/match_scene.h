@@ -185,6 +185,9 @@ class MatchScene : public GUIScene
   int kickoff_minutes = -1;
   /** Daylight 3D presentation (default for day kick-offs). */
   bool day_look = false;
+  /** Time-of-day and weather overrides for the 3D view. */
+  MatchTimeOfDay time_of_day = MatchTimeOfDay::AUTO;
+  MatchWeather match_weather = MatchWeather::CLEAR;
   /** Pitch-control overlay on the 2D view. */
   bool pressure_overlay = false;
   float pending_zoom_steps = 0.0F;

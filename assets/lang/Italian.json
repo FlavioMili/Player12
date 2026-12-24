@@ -5396,5 +5396,16 @@
   "SKILL_BUTTON_HELP": "Insegnagli un nuovo ruolo o una caratteristica",
   "SKILL_DIALOG_TITLE": "Insegna a %s",
   "TRAINING_COL_TEACHING": "Insegnamento",
-  "REG_PROBLEM_TOO_SHORT": "Resterebbero troppo pochi giocatori nel suo reparto: registrane prima un altro."
+  "REG_PROBLEM_TOO_SHORT": "Resterebbero troppo pochi giocatori nel suo reparto: registrane prima un altro.",
+  "MATCH_TIME_LABEL": "Momento",
+  "MATCH_TIME_AUTO": "Automatico",
+  "MATCH_TIME_AFTERNOON": "Pomeriggio",
+  "MATCH_TIME_SUNSET": "Tramonto",
+  "MATCH_TIME_OVERCAST": "Nuvoloso",
+  "MATCH_TIME_NIGHT": "Notturna",
+  "MATCH_WEATHER_LABEL": "Meteo",
+  "MATCH_WEATHER_CLEAR": "Sereno",
+  "MATCH_WEATHER_RAIN": "Pioggia",
+  "MATCH_WEATHER_STORM": "Temporale",
+  "MATCH_WEATHER_SNOW": "Neve"
 }

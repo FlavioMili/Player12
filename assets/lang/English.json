@@ -5396,5 +5396,16 @@
   "SKILL_BUTTON_HELP": "Teach him a new position or a trait",
   "SKILL_DIALOG_TITLE": "Teach %s",
   "TRAINING_COL_TEACHING": "Teaching",
-  "REG_PROBLEM_TOO_SHORT": "Too few players in his part of the pitch would be left: register another one first."
+  "REG_PROBLEM_TOO_SHORT": "Too few players in his part of the pitch would be left: register another one first.",
+  "MATCH_TIME_LABEL": "Time of day",
+  "MATCH_TIME_AUTO": "Auto",
+  "MATCH_TIME_AFTERNOON": "Afternoon",
+  "MATCH_TIME_SUNSET": "Sunset",
+  "MATCH_TIME_OVERCAST": "Overcast",
+  "MATCH_TIME_NIGHT": "Night",
+  "MATCH_WEATHER_LABEL": "Weather",
+  "MATCH_WEATHER_CLEAR": "Clear",
+  "MATCH_WEATHER_RAIN": "Rain",
+  "MATCH_WEATHER_STORM": "Thunderstorm",
+  "MATCH_WEATHER_SNOW": "Snow"
 }

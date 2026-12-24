@@ -96,9 +96,17 @@ struct MatchWorld
   float frameSeconds = 0.0F;
   bool day = false;
   bool reducedMotion = false;
-  /** 0 dry .. 1 soaked, and 0 none .. 1 heavy. */
+  MatchTimeOfDay timeOfDay = MatchTimeOfDay::NIGHT;
+  MatchWeather weather = MatchWeather::CLEAR;
+  /** 0 dry .. 1 soaked, 0 none .. 1 heavy rain, 0 none .. 1 heavy snow. */
   float wetness = 0.0F;
   float rain = 0.0F;
+  float snow = 0.0F;
+  /** 0..1 overcast sky cover, and 0..1 sunset/golden-hour blend. */
+  float overcast = 0.0F;
+  float sunset = 0.0F;
+  /** 0..1 transient storm lightning illumination. */
+  float lightning = 0.0F;
   std::vector<MatchFigure> figures;
   bool ballVisible = false;
   Vec3 ballCentre;

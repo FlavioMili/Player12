@@ -5731,11 +5731,39 @@ template <typename RendererState>
 void applyFrameSettings(RendererState& s, const MatchRenderSnapshot& snapshot,
                         const MatchRenderOptions& options)
 {
-  // Daylight from the kick-off time, or forced by the view option; night
-  // otherwise (and when the time is unknown).
-  s.day = options.dayLook ||
-          (options.kickoffMinutes >= Tuning::Day::DAY_FROM_MINUTES &&
-           options.kickoffMinutes < Tuning::Day::DAY_UNTIL_MINUTES);
+  // Resolve time of day from explicit override, Daylight flag, or kick-off.
+  MatchTimeOfDay tod = options.timeOfDay;
+  if (tod == MatchTimeOfDay::AUTO)
+  {
+    if (options.kickoffMinutes >= 16 * 60 &&
+        options.kickoffMinutes < 18 * 60 + 30)
+    {
+      tod = MatchTimeOfDay::SUNSET;
+    }
+    else if (options.dayLook ||
+             (options.kickoffMinutes >= Tuning::Day::DAY_FROM_MINUTES &&
+              options.kickoffMinutes < Tuning::Day::DAY_UNTIL_MINUTES))
+    {
+      tod = MatchTimeOfDay::AFTERNOON;
+    }
+    else
+    {
+      tod = MatchTimeOfDay::NIGHT;
+    }
+  }
+  s.day = tod != MatchTimeOfDay::NIGHT;
+  s.scene.timeOfDay = tod;
+  s.scene.weather = options.weather;
+  s.scene.sunset = tod == MatchTimeOfDay::SUNSET ? 1.0F : 0.0F;
+  s.scene.overcast = tod == MatchTimeOfDay::OVERCAST ? 0.90F : 0.0F;
+  s.scene.rain =
+      options.weather == MatchWeather::RAIN
+          ? 0.72F
+          : (options.weather == MatchWeather::THUNDERSTORM ? 1.0F : 0.0F);
+  s.scene.snow = options.weather == MatchWeather::SNOW ? 0.85F : 0.0F;
+  s.scene.wetness = std::max(
+      s.scene.rain, options.weather == MatchWeather::SNOW ? 0.25F : 0.0F);
+  s.scene.lightning = 0.0F;
   s.light = s.day ? dayLight() : nightLight();
   s.hideFigures = options.hidePlayerFigures;
   s.training = snapshot.pitchSurface == PitchSurface::TRAINING;

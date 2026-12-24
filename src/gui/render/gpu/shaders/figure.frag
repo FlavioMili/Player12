@@ -210,7 +210,11 @@ void main()
     float pentagon = smoothstep(0.905 - fw, 0.915 + fw, patchVal);
     float ring = smoothstep(0.885 - fw, 0.895, patchVal) * (1.0 - smoothstep(0.902, 0.912 + fw, patchVal));
     float seam = smoothstep(0.790 - fw, 0.798, patchVal) * (1.0 - smoothstep(0.802, 0.812 + fw, patchVal));
-    albedo = mix(colA.rgb, colB.rgb, pentagon * 0.92);
+    // High-visibility winter orange match ball in snow so it pops against dusted turf.
+    float winterBall = smoothstep(0.25, 0.65, frame.weather.y);
+    vec3 baseCol = mix(colA.rgb, vec3(0.96, 0.34, 0.025), winterBall);
+    vec3 patchCol = mix(colB.rgb, vec3(0.035, 0.055, 0.14), winterBall);
+    albedo = mix(baseCol, patchCol, pentagon * 0.92);
     albedo = mix(albedo, colC.rgb, ring * 0.85);
     albedo *= mix(1.0, 0.62, seam);
     rough = style.roughness.w * mix(1.0, 0.55, wetness);

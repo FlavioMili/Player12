@@ -4850,5 +4850,16 @@
   "SKILL_BUTTON_HELP": "Ona yeni bir mevki veya özellik öğret",
   "SKILL_DIALOG_TITLE": "Öğret: %s",
   "TRAINING_COL_TEACHING": "Öğretim",
-  "REG_PROBLEM_TOO_SHORT": "Onun bölgesinde çok az oyuncu kalır: önce başka birini kaydet."
+  "REG_PROBLEM_TOO_SHORT": "Onun bölgesinde çok az oyuncu kalır: önce başka birini kaydet.",
+  "MATCH_TIME_LABEL": "Günün saati",
+  "MATCH_TIME_AUTO": "Otomatik",
+  "MATCH_TIME_AFTERNOON": "Öğleden sonra",
+  "MATCH_TIME_SUNSET": "Gün batımı",
+  "MATCH_TIME_OVERCAST": "Kapalı",
+  "MATCH_TIME_NIGHT": "Gece",
+  "MATCH_WEATHER_LABEL": "Hava durumu",
+  "MATCH_WEATHER_CLEAR": "Açık",
+  "MATCH_WEATHER_RAIN": "Yağmur",
+  "MATCH_WEATHER_STORM": "Fırtına",
+  "MATCH_WEATHER_SNOW": "Kar"
 }

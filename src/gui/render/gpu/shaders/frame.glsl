@@ -19,6 +19,7 @@ layout(set = UNIFORM_SET, binding = 0, std140, row_major) uniform Frame
   vec4 groundAmbient;
   vec4 fog;            // rgb, w density per metre
   vec4 params;         // x day, y wetness, z lights, w rain
+  vec4 weather;        // x sunset, y snow, z lightning, w overcast
   vec4 viewport;       // width, height, 1/width, 1/height
 } frame;
 

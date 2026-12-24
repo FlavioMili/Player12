@@ -65,13 +65,28 @@ void main()
     hdr = max(vec3(0.0), hdr + (hdr - blur) * style.lens.w);
   }
 
-  float day = frame.params.x;
+  float day = clamp(frame.params.x, 0.0, 1.0);
+  float sunset = clamp(frame.weather.x, 0.0, 1.0);
+  float snow = clamp(frame.weather.y, 0.0, 1.0);
+  float lightning = clamp(frame.weather.z, 0.0, 1.0);
+  float overcast = clamp(frame.weather.w, 0.0, 1.0);
+
   float bloomAmt = mix(style.look.y, style.look.x, day);
+  bloomAmt = mix(bloomAmt, 0.21, sunset * 0.80);
+  bloomAmt += lightning * 0.14;
   hdr += texture(bloomTex, uv).rgb * bloomAmt;
 
-  // Broadcast exposure & subtle day/night white balance.
+  // Broadcast exposure & atmospheric time-of-day / weather colour grading.
   float expScale = mix(style.exposure.y, style.exposure.x, day);
+  expScale = mix(expScale, 1.02, sunset * 0.75);
+  expScale *= (1.0 - snow * 0.14);
+  expScale *= (1.0 + lightning * 0.10);
+
   vec3 grade = mix(style.nightGrade.rgb, style.dayGrade.rgb, day);
+  grade = mix(grade, vec3(1.07, 0.96, 0.86), sunset * 0.75);
+  grade = mix(grade, vec3(0.94, 0.98, 1.06), overcast * 0.45 * (1.0 - sunset));
+  grade = mix(grade, vec3(0.95, 0.99, 1.06), snow * 0.55 * (1.0 - sunset));
+  grade = mix(grade, vec3(0.94, 0.98, 1.10), lightning * 0.35);
   vec3 x = hdr * expScale * grade;
 
   // Filmic tone mapping.
@@ -79,7 +94,8 @@ void main()
 
   // Subtle saturation & gentle broadcast contrast.
   float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
-  mapped = mix(vec3(luma), mapped, style.look.w);
+  float sat = style.look.w * mix(1.0, 1.08, sunset) * mix(1.0, 0.92, overcast * 0.65);
+  mapped = mix(vec3(luma), mapped, sat);
   mapped = clamp((mapped - 0.5) * style.lens.z + 0.5, 0.0, 1.0);
 
   // Subtle TV broadcast lens edge vignette.

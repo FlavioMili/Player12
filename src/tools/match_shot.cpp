@@ -96,8 +96,65 @@ class DirectedPainter final : public IMatchScenePainter
              ImDrawList& drawList) override
   {
     MatchWorld directed = scene;
-    directed.rain = std::strtof(valueOr(options, "rain", "0").c_str(), nullptr);
-    directed.wetness = std::max(directed.rain, directed.wetness);
+    const std::string timeOpt = valueOr(options, "time", "");
+    if (timeOpt == "afternoon")
+    {
+      directed.timeOfDay = MatchTimeOfDay::AFTERNOON;
+      directed.day = true;
+      directed.sunset = 0.0F;
+    }
+    else if (timeOpt == "sunset")
+    {
+      directed.timeOfDay = MatchTimeOfDay::SUNSET;
+      directed.day = true;
+      directed.sunset = 1.0F;
+    }
+    else if (timeOpt == "overcast")
+    {
+      directed.timeOfDay = MatchTimeOfDay::OVERCAST;
+      directed.day = true;
+      directed.overcast = 0.90F;
+    }
+    else if (timeOpt == "night")
+    {
+      directed.timeOfDay = MatchTimeOfDay::NIGHT;
+      directed.day = false;
+    }
+    const std::string weatherOpt = valueOr(options, "weather", "");
+    if (weatherOpt == "rain")
+    {
+      directed.weather = MatchWeather::RAIN;
+      directed.rain = 0.78F;
+      directed.wetness = 0.85F;
+    }
+    else if (weatherOpt == "storm")
+    {
+      directed.weather = MatchWeather::THUNDERSTORM;
+      directed.rain = 1.0F;
+      directed.wetness = 1.0F;
+      directed.overcast = 1.0F;
+    }
+    else if (weatherOpt == "snow")
+    {
+      directed.weather = MatchWeather::SNOW;
+      directed.snow = 0.90F;
+      directed.wetness = 0.25F;
+    }
+    if (options.contains("rain"))
+    {
+      directed.rain = std::strtof(options.at("rain").c_str(), nullptr);
+      directed.wetness = std::max(directed.rain, directed.wetness);
+    }
+    if (options.contains("snow"))
+    {
+      directed.snow = std::strtof(options.at("snow").c_str(), nullptr);
+    }
+    if (options.contains("lightning"))
+    {
+      directed.lightning =
+          std::strtof(options.at("lightning").c_str(), nullptr);
+      directed.weather = MatchWeather::THUNDERSTORM;
+    }
     if (options.contains("eye"))
     {
       directed.eye = pointOf(options.at("eye"));

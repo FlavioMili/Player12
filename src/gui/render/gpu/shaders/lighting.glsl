@@ -21,6 +21,12 @@ vec3 shade(vec3 albedo, vec3 normal, vec3 world, float roughness, float specular
 {
   vec3 toEye = normalize(frame.eye.xyz - world);
   vec3 lit = albedo * mix(frame.groundAmbient.rgb, frame.skyAmbient.rgb, normal.z * 0.5 + 0.5);
+  // Transient thunderstorm sky flash gives crisp cool rim fill without washing out night contrast.
+  float flash = frame.weather.z;
+  if (flash > 0.005)
+  {
+    lit += albedo * vec3(0.48, 0.62, 0.95) * (flash * (0.16 + 0.28 * max(normal.z, 0.0)));
+  }
   float a = max(roughness * roughness, 0.002);
   int lights = int(frame.params.z);
   for (int light = 0; light < lights; ++light)

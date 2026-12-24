@@ -26,10 +26,11 @@ void main()
   float ry = hash12(vec2(id * 0.31, 4.7));
   float rz = hash12(vec2(id * 0.53, 8.9));
   float t = style.air.w > 0.5 ? 0.0 : frame.eye.w;
+  float storm = smoothstep(0.75, 1.0, frame.weather.w);
 
-  // Scroll a camera-local 46x46x24 m volume of angled rain streaks around eye.
+  // Scroll a camera-local 50x50x25 m volume of wind-driven rain streaks.
   vec3 span = vec3(50.0, 50.0, 25.0);
-  vec3 wind = vec3(-5.2, 1.6, -15.5);
+  vec3 wind = mix(vec3(-5.2, 1.6, -15.5), vec3(-9.4, 2.8, -19.5), storm);
   vec3 local = mod(vec3(rx, ry, rz) * span + wind * t - frame.eye.xyz, span) - span * 0.5;
   vec3 centre = frame.eye.xyz + local;
   centre.z = max(centre.z, 0.25);
@@ -38,8 +39,8 @@ void main()
   vec3 toEye = normalize(frame.eye.xyz - centre);
   vec3 side = normalize(cross(streakDir, toEye));
   vec2 q = Q[gl_VertexIndex];
-  float len = 0.14 + 0.10 * hash12(vec2(id, 13.1));
-  float halfW = 0.0032;
+  float len = (0.14 + 0.11 * hash12(vec2(id, 13.1))) * (1.0 + storm * 0.35);
+  float halfW = 0.0034;
   vec3 world = centre + side * (q.x * halfW) + streakDir * (q.y * len);
 
   float camDist = length(frame.eye.xyz - centre);

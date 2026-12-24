@@ -11,6 +11,7 @@
 #include <SDL3/SDL_gpu.h>
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -52,8 +53,75 @@ struct FrameUniforms
   Vec4 fog{};
   /** x 1 by day, y wetness, z number of lights, w rain. */
   Vec4 params{};
+  /** x sunset (0..1), y snow (0..1), z lightning flash (0..1), w overcast
+   * (0..1). */
+  Vec4 weather{};
   /** Target size in pixels and its inverse. */
   Vec4 viewport{};
+};
+
+/** Six normalized view-frustum planes extracted from row-major viewProjection.
+ */
+struct Frustum
+{
+  std::array<std::array<float, 4>, 6> planes{};
+
+  static Frustum fromViewProjection(const std::array<float, 16>& m)
+  {
+    // Row-major matrix M: clip.c = dot(row[c], world), with 0 <= clip.z <=
+    // clip.w.
+    const auto row = [&](std::size_t r) -> std::array<float, 4>
+    { return {m[r * 4U], m[r * 4U + 1U], m[r * 4U + 2U], m[r * 4U + 3U]}; };
+    const auto r0 = row(0);
+    const auto r1 = row(1);
+    const auto r2 = row(2);
+    const auto r3 = row(3);
+    const auto make = [](std::array<float, 4> p)
+    {
+      const float len = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+      if (len > 1e-6F)
+      {
+        for (float& v : p) v /= len;
+      }
+      return p;
+    };
+    const auto add =
+        [](const std::array<float, 4>& a, const std::array<float, 4>& b)
+    {
+      return std::array<float, 4>{a[0] + b[0], a[1] + b[1], a[2] + b[2],
+                                  a[3] + b[3]};
+    };
+    const auto sub =
+        [](const std::array<float, 4>& a, const std::array<float, 4>& b)
+    {
+      return std::array<float, 4>{a[0] - b[0], a[1] - b[1], a[2] - b[2],
+                                  a[3] - b[3]};
+    };
+    Frustum f;
+    f.planes[0] = make(add(r3, r0));  // Left:   w + x >= 0
+    f.planes[1] = make(sub(r3, r0));  // Right:  w - x >= 0
+    f.planes[2] = make(add(r3, r1));  // Bottom: w + y >= 0
+    f.planes[3] = make(sub(r3, r1));  // Top:    w - y >= 0
+    f.planes[4] = make(r2);           // Near:   z >= 0 (SDL_GPU 0..1 depth)
+    f.planes[5] = make(sub(r3, r2));  // Far:    w - z >= 0
+    return f;
+  }
+
+  [[nodiscard]] bool intersectsBox(RenderMath::Vec3 lo,
+                                   RenderMath::Vec3 hi) const
+  {
+    for (const auto& p : planes)
+    {
+      const float px = p[0] >= 0.0F ? hi.x : lo.x;
+      const float py = p[1] >= 0.0F ? hi.y : lo.y;
+      const float pz = p[2] >= 0.0F ? hi.z : lo.z;
+      if ((p[0] * px) + (p[1] * py) + (p[2] * pz) + p[3] < 0.0F)
+      {
+        return false;
+      }
+    }
+    return true;
+  }
 };
 
 struct ShaderResources

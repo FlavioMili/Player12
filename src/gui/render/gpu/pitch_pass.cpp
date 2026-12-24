@@ -24,18 +24,19 @@ namespace
 /** Tunable pitch look (linear colours and strengths; ready for style files). */
 struct PitchStyle
 {
-  std::array<float, 4> grassDark{0.035F, 0.078F, 0.013F, 1.0F};
-  std::array<float, 4> grassLight{0.053F, 0.110F, 0.019F, 1.0F};
-  std::array<float, 4> surroundGrass{0.027F, 0.060F, 0.012F, 1.0F};
-  std::array<float, 4> trackColor{0.024F, 0.028F, 0.034F, 1.0F};
-  std::array<float, 4> wearSoil{0.044F, 0.032F, 0.014F, 1.0F};
-  std::array<float, 4> wearStraw{0.078F, 0.070F, 0.022F, 1.0F};
+  // Natural European ryegrass palette (rich olive-emerald, less neon).
+  std::array<float, 4> grassDark{0.037F, 0.074F, 0.014F, 1.0F};
+  std::array<float, 4> grassLight{0.056F, 0.104F, 0.020F, 1.0F};
+  std::array<float, 4> surroundGrass{0.028F, 0.058F, 0.012F, 1.0F};
+  std::array<float, 4> trackColor{0.022F, 0.026F, 0.032F, 1.0F};
+  std::array<float, 4> wearSoil{0.048F, 0.034F, 0.015F, 1.0F};
+  std::array<float, 4> wearStraw{0.082F, 0.072F, 0.024F, 1.0F};
   std::array<float, 4> chalkColor{0.78F, 0.80F, 0.77F, 1.0F};
   /** x: cross-stripe strength, y: view anisotropy, z: blade normal strength,
    * w: wear strength. */
-  std::array<float, 4> detail{0.28F, 0.24F, 0.42F, 0.88F};
+  std::array<float, 4> detail{0.24F, 0.26F, 0.50F, 0.92F};
   /** x: dry roughness, y: wet roughness, z: dry spec, w: wet spec. */
-  std::array<float, 4> surface{0.85F, 0.24F, 0.022F, 0.052F};
+  std::array<float, 4> surface{0.86F, 0.22F, 0.024F, 0.056F};
 };
 
 constexpr PitchStyle DEFAULT_STYLE{};

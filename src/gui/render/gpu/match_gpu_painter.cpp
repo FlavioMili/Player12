@@ -95,47 +95,159 @@ Mat4 inverse(const Mat4& matrix)
 constexpr Vec3 UP{.x = 0.0F, .y = 0.0F, .z = 1.0F};
 constexpr Vec3 PITCH_CENTRE{.x = 52.5F, .y = 34.0F, .z = 0.0F};
 
-/** The sun, or the four floodlight masts, with their shadow cameras. */
-void setLights(FrameUniforms& uniforms, bool day)
+/** Deterministic double-pulse thunderstorm flash envelope (0..1). */
+float lightningPulse(float seconds, bool reducedMotion)
 {
-  if (day)
+  if (reducedMotion)
   {
-    const Vec3 toSun =
-        RenderMath::normalize({.x = -0.42F, .y = -0.55F, .z = 0.72F});
-    uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
-    uniforms.lightColor[0] = {3.6F, 3.3F, 2.85F, 0.0F};
-    uniforms.skyAmbient = {0.50F, 0.66F, 0.95F, 0.0F};
-    uniforms.groundAmbient = {0.16F, 0.20F, 0.10F, 0.0F};
-    uniforms.fog = {0.60F, 0.72F, 0.88F, 0.0006F};
-    uniforms.params[0] = 1.0F;
-    uniforms.params[2] = 1.0F;
-    uniforms.lightViewProjection[0] =
-        (orthographic(74.0F, 62.0F, 1.0F, 400.0F) *
-         RenderMath::lookAt(PITCH_CENTRE + toSun * 200.0F, PITCH_CENTRE, UP))
-            .m;
-    return;
+    return 0.0F;
   }
+  constexpr float PERIOD = 8.5F;
+  const float phase = std::fmod(std::max(seconds, 0.0F) + 2.1F, PERIOD);
+  const float p1 = std::exp(-((phase - 0.14F) * (phase - 0.14F)) / 0.0035F);
+  const float p2 =
+      0.72F * std::exp(-((phase - 0.34F) * (phase - 0.34F)) / 0.0065F);
+  return std::clamp(p1 + p2, 0.0F, 1.0F);
+}
+
+/** Sets sun, sunset, overcast or floodlights plus full-stadium shadow cameras.
+ */
+void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
+               float& outLightning)
+{
   constexpr float MAST_X = 32.0F;
   constexpr float MAST_Y = 30.0F;
   constexpr float MAST_Z = 58.0F;
-  for (std::size_t light = 0; light < MAX_LIGHTS; ++light)
+  const auto setMast =
+      [&](std::size_t slot, std::size_t mastIdx, std::array<float, 3> col)
   {
-    const Vec3 lamp{.x = (light & 1U) != 0U ? 105.0F + MAST_X : -MAST_X,
-                    .y = (light & 2U) != 0U ? 68.0F + MAST_Y : -MAST_Y,
+    const Vec3 lamp{.x = (mastIdx & 1U) != 0U ? 105.0F + MAST_X : -MAST_X,
+                    .y = (mastIdx & 2U) != 0U ? 68.0F + MAST_Y : -MAST_Y,
                     .z = MAST_Z};
-    uniforms.lightPosition[light] = {lamp.x, lamp.y, lamp.z, 1.0F};
-    // The lamps are aimed for an even light: no fall-off across the pitch.
-    uniforms.lightColor[light] = {0.98F, 1.02F, 1.08F, 0.0F};
-    uniforms.lightViewProjection[light] =
-        (zeroToOneDepth(RenderMath::perspective(0.98F, 1.0F, 20.0F, 260.0F)) *
+    uniforms.lightPosition[slot] = {lamp.x, lamp.y, lamp.z, 1.0F};
+    uniforms.lightColor[slot] = {col[0], col[1], col[2], 0.0F};
+    uniforms.lightViewProjection[slot] =
+        (zeroToOneDepth(RenderMath::perspective(1.02F, 1.0F, 18.0F, 270.0F)) *
          RenderMath::lookAt(lamp, PITCH_CENTRE, UP))
             .m;
+  };
+
+  const bool isStorm = scene.weather == MatchWeather::THUNDERSTORM;
+  outLightning =
+      isStorm ? std::max(scene.lightning,
+                         lightningPulse(scene.seconds, scene.reducedMotion))
+              : scene.lightning;
+  const float snow = scene.snow;
+  const float rain = scene.rain;
+  const float overcast =
+      std::max(scene.overcast, isStorm ? 0.95F : (rain * 0.65F + snow * 0.55F));
+
+  MatchTimeOfDay tod = scene.timeOfDay;
+  if (tod == MatchTimeOfDay::AUTO)
+  {
+    tod = scene.day ? MatchTimeOfDay::AFTERNOON : MatchTimeOfDay::NIGHT;
   }
-  uniforms.skyAmbient = {0.13F, 0.16F, 0.23F, 0.0F};
-  uniforms.groundAmbient = {0.05F, 0.08F, 0.04F, 0.0F};
-  uniforms.fog = {0.030F, 0.040F, 0.065F, 0.0011F};
+
+  if (tod == MatchTimeOfDay::SUNSET)
+  {
+    // Dramatic golden-hour sun (~16 deg elevation) over the far-right corner +
+    // warming stadium floodlights filling pitch and stands naturally.
+    const Vec3 toSun =
+        RenderMath::normalize({.x = 0.70F, .y = 0.64F, .z = 0.28F});
+    uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
+    uniforms.lightColor[0] = {3.85F * (1.0F - overcast * 0.48F),
+                              2.25F * (1.0F - overcast * 0.40F),
+                              0.95F * (1.0F - overcast * 0.35F), 0.0F};
+    uniforms.lightViewProjection[0] =
+        (orthographic(116.0F, 94.0F, 1.0F, 450.0F) *
+         RenderMath::lookAt(PITCH_CENTRE + toSun * 215.0F, PITCH_CENTRE, UP))
+            .m;
+    setMast(1, 0, {0.62F, 0.66F, 0.72F});
+    setMast(2, 1, {0.62F, 0.66F, 0.72F});
+    setMast(3, 2, {0.52F, 0.56F, 0.62F});
+    uniforms.skyAmbient = {0.44F, 0.32F, 0.40F, 0.0F};
+    uniforms.groundAmbient = {0.16F, 0.14F, 0.08F, 0.0F};
+    uniforms.fog = {0.42F, 0.22F, 0.18F,
+                    0.00095F + rain * 0.0008F + snow * 0.0010F};
+    uniforms.params[0] = 0.62F;
+    uniforms.params[2] = 4.0F;
+    uniforms.weather = {1.0F, snow, outLightning, overcast};
+    return;
+  }
+
+  if (tod == MatchTimeOfDay::OVERCAST ||
+      (tod == MatchTimeOfDay::AFTERNOON && isStorm))
+  {
+    // Moody European winter/storm afternoon: diffused sky + floodlights ON.
+    const Vec3 toSun =
+        RenderMath::normalize({.x = -0.35F, .y = -0.48F, .z = 0.80F});
+    uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
+    const float sunDim = isStorm ? 0.55F : 1.05F;
+    uniforms.lightColor[0] = {sunDim * 0.92F, sunDim * 0.96F, sunDim * 1.04F,
+                              0.0F};
+    uniforms.lightViewProjection[0] =
+        (orthographic(110.0F, 90.0F, 1.0F, 420.0F) *
+         RenderMath::lookAt(PITCH_CENTRE + toSun * 210.0F, PITCH_CENTRE, UP))
+            .m;
+    const float lampGain = isStorm ? 0.85F : 0.56F;
+    setMast(1, 0, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F});
+    setMast(2, 1, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F});
+    setMast(3, 2, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F});
+    uniforms.skyAmbient = isStorm
+                              ? FrameUniforms::Vec4{0.20F, 0.24F, 0.30F, 0.0F}
+                              : FrameUniforms::Vec4{0.38F, 0.44F, 0.52F, 0.0F};
+    uniforms.groundAmbient = {0.11F, 0.14F, 0.10F, 0.0F};
+    uniforms.fog = isStorm ? FrameUniforms::Vec4{0.16F, 0.19F, 0.24F, 0.0022F}
+                           : FrameUniforms::Vec4{0.34F, 0.38F, 0.44F,
+                                                 0.0014F + snow * 0.0012F};
+    uniforms.params[0] = isStorm ? 0.32F : 0.72F;
+    uniforms.params[2] = 4.0F;
+    uniforms.weather = {0.0F, snow, outLightning, std::max(overcast, 0.82F)};
+    return;
+  }
+
+  if (tod == MatchTimeOfDay::AFTERNOON)
+  {
+    const Vec3 toSun =
+        RenderMath::normalize({.x = -0.44F, .y = -0.52F, .z = 0.72F});
+    uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
+    const float clearMul = 1.0F - overcast * 0.45F;
+    uniforms.lightColor[0] = {3.45F * clearMul, 3.20F * clearMul,
+                              2.82F * clearMul, 0.0F};
+    uniforms.skyAmbient = {0.44F + snow * 0.12F, 0.60F + snow * 0.08F, 0.90F,
+                           0.0F};
+    uniforms.groundAmbient = {0.14F + snow * 0.18F, 0.18F + snow * 0.16F,
+                              0.10F + snow * 0.20F, 0.0F};
+    uniforms.fog = {0.50F + snow * 0.16F, 0.62F + snow * 0.10F,
+                    0.78F + snow * 0.06F,
+                    0.0007F + rain * 0.0009F + snow * 0.0015F};
+    uniforms.params[0] = 1.0F;
+    uniforms.params[2] = 1.0F;
+    // Wide orthographic frustum covers the whole two-tier stadium without
+    // clipping.
+    uniforms.lightViewProjection[0] =
+        (orthographic(108.0F, 88.0F, 1.0F, 420.0F) *
+         RenderMath::lookAt(PITCH_CENTRE + toSun * 210.0F, PITCH_CENTRE, UP))
+            .m;
+    uniforms.weather = {0.0F, snow, outLightning, overcast};
+    return;
+  }
+
+  // Floodlit night match (keep snow nights moody & genuinely nocturnal).
+  for (std::size_t light = 0; light < MAX_LIGHTS; ++light)
+  {
+    setMast(light, light, {0.96F, 1.00F, 1.08F});
+  }
+  uniforms.skyAmbient = {0.11F + snow * 0.025F, 0.14F + snow * 0.030F,
+                         0.21F + snow * 0.040F, 0.0F};
+  uniforms.groundAmbient = {0.05F + snow * 0.025F, 0.08F + snow * 0.025F,
+                            0.04F + snow * 0.035F, 0.0F};
+  uniforms.fog = {0.026F + snow * 0.024F, 0.036F + snow * 0.030F,
+                  0.060F + snow * 0.042F,
+                  0.0011F + rain * 0.0011F + snow * 0.0014F};
   uniforms.params[0] = 0.0F;
   uniforms.params[2] = static_cast<float>(MAX_LIGHTS);
+  uniforms.weather = {0.0F, snow, outLightning, overcast};
 }
 
 class Painter final : public IMatchScenePainter
@@ -243,7 +355,8 @@ class Painter final : public IMatchScenePainter
                         scene.projection.focalPixels *
                             static_cast<float>(height) /
                             std::max(scene.projection.rect.height, 1.0F)};
-    setLights(uniforms, scene.day);
+    float lightning = 0.0F;
+    setLights(uniforms, scene, lightning);
     uniforms.params[1] = scene.wetness;
     uniforms.params[3] = scene.rain;
     const auto w = static_cast<float>(width);

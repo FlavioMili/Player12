@@ -61,6 +61,25 @@ struct MatchCameraInput
   bool reset = false;
 };
 
+/** Time-of-day lighting preset for the 3D broadcast view. */
+enum class MatchTimeOfDay : std::uint8_t
+{
+  AUTO,      /**< Derived from kick-off time (day / sunset / night). */
+  AFTERNOON, /**< Crisp sunlit afternoon. */
+  SUNSET,    /**< Low golden-hour sun with floodlights warming up. */
+  OVERCAST,  /**< Diffused cloudy sky with floodlights on. */
+  NIGHT,     /**< Floodlit stadium under a twilight night sky. */
+};
+
+/** Weather atmosphere preset for the 3D broadcast view. */
+enum class MatchWeather : std::uint8_t
+{
+  CLEAR,
+  RAIN,
+  THUNDERSTORM,
+  SNOW,
+};
+
 /** Presentation-only switches passed to a renderer. */
 struct MatchRenderOptions
 {
@@ -79,6 +98,11 @@ struct MatchRenderOptions
   int kickoffMinutes = -1;
   /** Daylight presentation regardless of the kick-off time (3D view). */
   bool dayLook = false;
+  /** Time-of-day override for the 3D view (`AUTO` follows `dayLook`/kickoff).
+   */
+  MatchTimeOfDay timeOfDay = MatchTimeOfDay::AUTO;
+  /** Weather presentation for the 3D view. */
+  MatchWeather weather = MatchWeather::CLEAR;
   /** Pitch-control overlay in the team colours (2D view). */
   bool pressureOverlay = false;
   /** Play mode: the human's active footballer (0 = none), kept in view by
