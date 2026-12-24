@@ -32,7 +32,6 @@ struct MatchSceneTuning final
   struct Controls final
   {
     static constexpr float PAUSE_BUTTON_WIDTH = 120.0F;
-    static constexpr float SUBSTITUTION_BUTTON_WIDTH = 170.0F;
     static constexpr float DEBUG_BUTTON_WIDTH = 150.0F;
     static constexpr float AI_DEBUG_BUTTON_WIDTH = 130.0F;
     /** Playback speeds offered: simulated seconds per real second (1x is
@@ -43,7 +42,6 @@ struct MatchSceneTuning final
     static constexpr float SKIP_INDICATOR_SECONDS = 1.5F;
     /** Longest frame time played right after a highlight skip. */
     static constexpr float MAX_DELTA_AFTER_SKIP = 1.0F / 30.0F;
-    static constexpr float VIEW_BUTTON_WIDTH = 130.0F;
   };
 
   struct Panel final

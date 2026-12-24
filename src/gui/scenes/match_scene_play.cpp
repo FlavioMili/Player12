@@ -400,13 +400,28 @@ void MatchScene::renderPlayOverlay(const IMatchRenderer& renderer,
                        viewMin, viewMax);
 }
 
-void MatchScene::renderPlayButtons()
+void MatchScene::renderPlayButtons(bool oneLine)
 {
   if (!engine || !managed_is_home.has_value() || match_finished ||
       quick_result.valid())
   {
     return;
   }
+  // The toolbar's height and natural widths.
+  using enum UI::ButtonSize;
+  const ImVec2 size(0.0F, ImGui::GetFrameHeight());
+  const float group = scaled(Theme::Space::L);
+  const auto place = [oneLine](const char* label, float gap)
+  {
+    if (oneLine)
+    {
+      ImGui::SameLine(0.0F, gap);
+    }
+    else
+    {
+      UI::sameLineIfFits(UI::buttonWidth(label, COMPACT), gap);
+    }
+  };
   if (!play.isActive())
   {
     if (!canTakeControl())
@@ -419,8 +434,8 @@ void MatchScene::renderPlayButtons()
                                engine->getSimulatedSteps() == 0;
     const char* label =
         beforeKickOff ? LOC("MATCH_PLAY") : LOC("MATCH_TAKE_CONTROL");
-    UI::sameLineIfFits(UI::buttonWidth(label));
-    if (UI::primaryButton(label))
+    place(label, group);
+    if (UI::primaryButton(label, size, COMPACT))
     {
       requestTakeControl();
     }
@@ -430,14 +445,14 @@ void MatchScene::renderPlayButtons()
     }
     return;
   }
-  UI::sameLineIfFits(UI::buttonWidth(LOC("PLAY_MENU")));
-  if (ImGui::Button(LOC("PLAY_MENU")))
+  place(LOC("PLAY_MENU"), group);
+  if (UI::secondaryButton(LOC("PLAY_MENU"), size, COMPACT))
   {
     openPlayMenu();
   }
-  UI::sameLineIfFits(UI::buttonWidth(LOC("MATCH_HAND_BACK")));
+  place(LOC("MATCH_HAND_BACK"), -1.0F);
   ImGui::BeginDisabled(!canHandBack());
-  if (ImGui::Button(LOC("MATCH_HAND_BACK")))
+  if (UI::secondaryButton(LOC("MATCH_HAND_BACK"), size, COMPACT))
   {
     handBack();
   }

@@ -31,6 +31,9 @@ numbers follow [Semantic Versioning](https://semver.org/).
 
 - The manager has a sidebar entry of his own (F9) with the career timeline.
 - Clubs have a staff wage budget: a hire above it is refused (#92).
+- The match screen has one tidy toolbar: the match on the left, the view on the
+  right, and the choices made once under *Options*. In pitch focus the shouts
+  open from a button. The side panel no longer runs off narrower windows.
 
 ## v1.1.0 (2026-12-20)
 

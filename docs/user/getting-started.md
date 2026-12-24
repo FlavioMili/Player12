@@ -230,8 +230,8 @@ When your match is due, Continue becomes **Play match**.
    the newer match engine the player walks off at the nearest touchline or
    goal line and the sub, waiting by the halfway line, walks on; play
    restarts once he is on. Leave
-   them to the assistant with *Assistant makes substitutions during the
-   match*.
+   them to the assistant with *Options > Assistant makes substitutions
+   during the match*.
 6. **Tactics** (T): change the style, the instructions or the formation
    during the match. A new formation costs some familiarity for a while.
 7. **Shouts**: Shift with a number key gives a quick instruction from the
