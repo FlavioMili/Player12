@@ -39,6 +39,10 @@ void readDisplay(const json& j, Settings& settings)
   settings.fullscreen = j.value("fullscreen", settings.fullscreen);
   settings.vsync = j.value("vsync", settings.vsync);
   settings.show_fps = j.value("show_fps", settings.show_fps);
+  settings.match_detail =
+      std::clamp(j.value("match_detail", settings.match_detail), 0, 2);
+  settings.match_resolution = std::clamp(
+      j.value("match_resolution", settings.match_resolution), 50, 100);
   settings.fps_limit =
       std::clamp(j.value("fps_limit", settings.fps_limit), 15, 360);
   settings.theme_preset =
@@ -178,6 +182,8 @@ void SettingsManager::save() const
   j["fps_limit"] = settings_.fps_limit;
   j["vsync"] = settings_.vsync;
   j["show_fps"] = settings_.show_fps;
+  j["match_detail"] = settings_.match_detail;
+  j["match_resolution"] = settings_.match_resolution;
   j["theme_preset"] = settings_.theme_preset;
   j["club_accent"] = settings_.club_accent;
   j["accent_rgb"] = settings_.accent_rgb;

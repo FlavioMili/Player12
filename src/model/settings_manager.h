@@ -31,6 +31,8 @@ struct Settings
   int fps_limit = 60;               /**< Frames per second limit */
   bool vsync = false;               /**< Wait for the display refresh */
   bool show_fps = false;            /**< Frame rate in the window corner */
+  int match_detail = 2;             /**< 3D match: 0 low, 1 medium, 2 high */
+  int match_resolution = 100;       /**< 3D match: % of the screen, 50-100 */
 
   // Appearance (applied live by the GUI theme)
   int theme_preset = 0;           /**< Index of the colour preset */

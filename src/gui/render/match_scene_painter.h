@@ -42,7 +42,15 @@ struct MatchFigure
   /** Base of the neck. */
   Vec3 chest;
   Vec3 headCentre;
-  /** Torso's axes (unit); the head shares them. */
+  /** Where the head points (unit): it turns to the play on its own. */
+  Vec3 headUp{.x = 0.0F, .y = 0.0F, .z = 1.0F};
+  Vec3 headForward{.x = 1.0F, .y = 0.0F, .z = 0.0F};
+  /** Where the eyes look (world), 0..1 out of breath, -1 crushed .. 1 beaming.
+   */
+  Vec3 lookAt;
+  float breathless = 0.0F;
+  float joy = 0.0F;
+  /** Torso's axes (unit). */
   Vec3 torsoUp{.x = 0.0F, .y = 0.0F, .z = 1.0F};
   Vec3 torsoForward{.x = 1.0F, .y = 0.0F, .z = 0.0F};
   Vec3 torsoSide{.x = 0.0F, .y = 1.0F, .z = 0.0F};

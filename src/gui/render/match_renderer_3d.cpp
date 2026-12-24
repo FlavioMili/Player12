@@ -173,6 +173,10 @@ struct AnimationSlot
   /** Smoothed jump towards a high ball (m). */
   float jump = 0.0F;
   bool leftFooted = false;
+  /** Head turned from the chest (smoothed, radians) and 0..1 out of breath. */
+  float headYaw = 0.0F;
+  float headPitch = 0.0F;
+  float breathless = 0.0F;
   /** Hands to the head when the other side scores. */
   bool handsOnHead = false;
   /** Keeper pose blends (0..1; the dive's also lays down anyone fallen)
@@ -2764,6 +2768,87 @@ Pose runPose(const AnimationSlot& slot, const MatchRenderPlayer& player,
   return pose;
 }
 
+/**
+ * Breathing, shifting weight and the counter-turn of the shoulders: nobody
+ * on a pitch is ever quite still.
+ */
+Pose livingPose(Pose pose, const AnimationSlot& slot, float motion, Vec3 root,
+                Vec3 forward, float seconds)
+{
+  using L = Tuning::Life;
+  const float own = static_cast<float>(slot.looks.seed % 997U) * 0.37F;
+  const float still = 1.0F - motion;
+  const float tired = slot.breathless;
+  const float rate = std::lerp(L::BREATH_RATE, L::TIRED_BREATH_RATE, tired);
+  const float breath = std::sin((seconds * rate * TWO_PI) + own);
+  pose.lean += breath * std::lerp(L::BREATH_LEAN, L::TIRED_BREATH_LEAN, tired) +
+               (still * tired * 0.10F);
+  const float sway = std::sin((seconds * L::SWAY_RATE) + own) +
+                     (0.5F * std::sin((seconds * L::SWAY_RATE * 2.3F) + own));
+  pose.bodyRoll += still * L::SWAY_ROLL * sway;
+  pose.twist += still * L::SWAY_TWIST *
+                std::sin((seconds * L::SWAY_RATE * 0.7F) + (own * 1.7F));
+  const float reach = std::max(slot.stanceLength * 0.5F, 0.1F);
+  const float left =
+      RenderMath::dot(slot.feet[0].position - root, forward) / reach;
+  const float right =
+      RenderMath::dot(slot.feet[1].position - root, forward) / reach;
+  pose.twist +=
+      motion * L::STRIDE_TWIST * std::clamp((left - right) * 0.5F, -1.0F, 1.0F);
+  for (std::size_t index = 0; index < 2; ++index)
+  {
+    const float phase = own + (static_cast<float>(index) * 2.1F);
+    pose.armSwing[index] +=
+        still * L::IDLE_ARMS * std::sin((seconds * 0.8F) + phase);
+    pose.elbow[index] +=
+        still * (0.12F + (L::IDLE_ARMS * std::sin((seconds * 0.6F) + phase)));
+  }
+  return pose;
+}
+
+/** Turns `along` about a unit axis. */
+Vec3 turned(Vec3 along, Vec3 axis, float angle)
+{
+  return along * std::cos(angle) +
+         RenderMath::cross(axis, along) * std::sin(angle) +
+         axis * (RenderMath::dot(axis, along) * (1.0F - std::cos(angle)));
+}
+
+struct HeadTurn
+{
+  float yaw = 0.0F;
+  float pitch = 0.0F;
+};
+
+/** How a head on these shoulders has to turn to face a point. */
+HeadTurn headTurnTo(Vec3 target, Vec3 head, Vec3 up, Vec3 forward, Vec3 side)
+{
+  using L = Tuning::Life;
+  const Vec3 to = target - head;
+  const float ahead = RenderMath::dot(to, forward);
+  const float left = RenderMath::dot(to, side);
+  const float flat = std::max(std::hypot(ahead, left), 0.2F);
+  const float yaw = std::atan2(left, ahead);
+  // Straight behind him he looks ahead again rather than flicking sides.
+  const float behind = std::clamp(
+      (std::numbers::pi_v<float> - std::abs(yaw)) / 0.7F, 0.0F, 1.0F);
+  return {.yaw = std::clamp(yaw, -L::MAX_HEAD_YAW, L::MAX_HEAD_YAW) * behind,
+          .pitch = std::clamp(std::atan2(RenderMath::dot(to, up), flat),
+                              -L::MAX_HEAD_DOWN, L::MAX_HEAD_UP) *
+                   behind};
+}
+
+/** Points the figure's head by yaw and pitch from its chest. */
+void aimHead(MatchFigure& figure, HeadTurn turn)
+{
+  const Vec3 ahead = turned(figure.torsoForward, figure.torsoUp, turn.yaw);
+  const Vec3 side =
+      RenderMath::normalize(RenderMath::cross(figure.torsoUp, ahead));
+  figure.headForward = RenderMath::normalize(turned(ahead, side, -turn.pitch));
+  figure.headUp =
+      RenderMath::normalize(RenderMath::cross(figure.headForward, side));
+}
+
 Pose kickPose(const Pose& pose, const AnimationSlot& slot)
 {
   using Kk = Tuning::Kick;
@@ -3780,6 +3865,10 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
   const float motion =
       std::clamp(slot.gaitSpeed / Tuning::Gait::WALK.speed, 0.0F, 1.0F);
   Pose pose = runPose(slot, player, gait, motion, root, forward);
+  if (painter != nullptr && !reducedMotion)
+  {
+    pose = livingPose(pose, slot, motion, root, forward, elapsedSeconds);
+  }
 
   // Timed ball actions: weight of the curve that owns the acting leg.
   const float eventTime = slot.eventSeconds;
@@ -3928,6 +4017,42 @@ void MatchRenderer3D::State::addPlayer(const MatchRenderPlayer& player,
     figure->torsoUp = torsoUp;
     figure->torsoForward = torsoForward;
     figure->torsoSide = torsoSide;
+    // The head follows the ball; off it, he checks over his shoulder.
+    using L = Tuning::Life;
+    HeadTurn turn =
+        headTurnTo(ballWorld, headCentre, torsoUp, torsoForward, torsoSide);
+    const float own = static_cast<float>(look.seed % 991U) * 0.113F;
+    const float cycle = (elapsedSeconds / L::SCAN_SECONDS) + own;
+    const bool nearBall = PlayerRig::flatDistance(root, ballWorld) < 6.0F;
+    figure->lookAt = ballWorld;
+    if (!reducedMotion && !nearBall && !keeper && !celebrating &&
+        cycle - std::floor(cycle) < L::SCAN_SHARE)
+    {
+      const bool leftwards = std::sin(std::floor(cycle) * 12.9F + own) > 0.0F;
+      turn = {.yaw = leftwards ? L::SCAN_YAW : -L::SCAN_YAW, .pitch = 0.0F};
+      figure->lookAt =
+          headCentre + (turned(torsoForward, torsoUp, turn.yaw) * 20.0F);
+    }
+    if (celebrating)
+    {
+      const bool down = mood == GoalMood::DEJECTED;
+      turn.yaw *= 1.0F - (0.7F * celebrationWeight);
+      turn.pitch =
+          std::lerp(turn.pitch, down ? -0.50F : 0.15F, celebrationWeight);
+      figure->joy = (down ? -1.0F : 1.0F) * celebrationWeight;
+    }
+    const float upright = 1.0F - slot.diveBlend;
+    const float follow = RenderMath::dampingFactor(L::HEAD_RATE, frameSeconds);
+    slot.headYaw += ((turn.yaw * upright) - slot.headYaw) * follow;
+    slot.headPitch += ((turn.pitch * upright) - slot.headPitch) * follow;
+    aimHead(*figure, {.yaw = slot.headYaw, .pitch = slot.headPitch});
+    const float effort =
+        std::clamp(slot.gaitSpeed / L::SPRINT_SPEED, 0.0F, 1.0F);
+    slot.breathless = std::clamp(
+        slot.breathless +
+            (((effort * effort * L::TIRE_RATE) - L::REST_RATE) * frameSeconds),
+        0.0F, 1.0F);
+    figure->breathless = slot.breathless;
     figure->scale = scale;
     figure->bulk = look.bulk;
     figure->speed = slot.gaitSpeed;
@@ -5116,6 +5241,10 @@ void MatchRenderer3D::State::addTouchlinePerson(
     figure->waist = pelvis + UP * (0.12F * scale);
     figure->chest = shoulders;
     figure->headCentre = headCentre;
+    // The benches and the officials watch the ball too.
+    figure->lookAt = ballWorld;
+    aimHead(*figure, headTurnTo(ballWorld, headCentre, figure->torsoUp,
+                                figure->torsoForward, figure->torsoSide));
     figure = nullptr;
   }
   ScreenPoint head;

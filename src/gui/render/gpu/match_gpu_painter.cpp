@@ -275,8 +275,9 @@ std::array<float, 3> packedFog(const FrameUniforms& uniforms)
 class Painter final : public IMatchScenePainter
 {
  public:
-  Painter(SDL_Renderer* sdlRenderer, SDL_GPUDevice* device)
-      : renderer(sdlRenderer), context(device)
+  Painter(SDL_Renderer* sdlRenderer, SDL_GPUDevice* device,
+          const MatchGraphics& graphics)
+      : renderer(sdlRenderer), context(device, graphics)
   {
     const char* profEnv = std::getenv("FM_GPU_PROFILE");
     profileMode = profEnv != nullptr ? std::atoi(profEnv) : 0;
@@ -363,6 +364,11 @@ class Painter final : public IMatchScenePainter
       targetH = std::max(
           16U, static_cast<std::uint32_t>(std::lround(targetH * scale)));
     }
+    const float share = std::clamp(context.graphics().renderScale, 0.4F, 1.0F);
+    targetW = std::max(16U, static_cast<std::uint32_t>(std::lround(
+                                static_cast<float>(targetW) * share)));
+    targetH = std::max(16U, static_cast<std::uint32_t>(std::lround(
+                                static_cast<float>(targetH) * share)));
     if (!prepareTargets(targetW, targetH))
     {
       return false;
@@ -444,6 +450,18 @@ class Painter final : public IMatchScenePainter
     const auto w = static_cast<float>(width);
     const auto h = static_cast<float>(height);
     uniforms.viewport = {w, h, 1.0F / w, 1.0F / h};
+    uniforms.quality = {context.graphics().turfRelief, 0.0F, 0.0F, 0.0F};
+    // Lamps the settings leave without a shadow still give their light.
+    if (uniforms.lightPosition[0][3] > 0.5F)
+    {
+      for (std::size_t lamp = 0; lamp < MAX_LIGHTS; ++lamp)
+      {
+        if (static_cast<int>(lamp) >= context.graphics().shadowLamps)
+        {
+          uniforms.lightColor[lamp][3] = 0.0F;
+        }
+      }
+    }
     return uniforms;
   }
 
@@ -797,7 +815,32 @@ class Painter final : public IMatchScenePainter
 }  // namespace
 }  // namespace MatchGpu
 
-std::unique_ptr<IMatchScenePainter> makeGpuMatchPainter(SDL_Renderer* renderer)
+MatchGraphics MatchGraphics::of(Detail detail, float renderScale)
+{
+  MatchGraphics graphics;
+  if (detail == Detail::MEDIUM)
+  {
+    graphics = {.edgeSamples = 2,
+                .shadowSize = 1024,
+                .shadowLamps = 2,
+                .grassBlades = 200.0F,
+                .figureDetail = 0.75F};
+  }
+  else if (detail == Detail::LOW)
+  {
+    graphics = {.edgeSamples = 1,
+                .shadowSize = 1024,
+                .shadowLamps = 1,
+                .grassBlades = 0.0F,
+                .turfRelief = 0.0F,
+                .figureDetail = 0.4F};
+  }
+  graphics.renderScale = std::clamp(renderScale, 0.5F, 1.0F);
+  return graphics;
+}
+
+std::unique_ptr<IMatchScenePainter> makeGpuMatchPainter(
+    SDL_Renderer* renderer, const MatchGraphics& graphics)
 {
   SDL_GPUDevice* device =
       renderer != nullptr ? SDL_GetGPURendererDevice(renderer) : nullptr;
@@ -805,7 +848,8 @@ std::unique_ptr<IMatchScenePainter> makeGpuMatchPainter(SDL_Renderer* renderer)
   {
     return nullptr;
   }
-  auto painter = std::make_unique<MatchGpu::Painter>(renderer, device);
+  auto painter =
+      std::make_unique<MatchGpu::Painter>(renderer, device, graphics);
   if (!painter->create())
   {
     return nullptr;

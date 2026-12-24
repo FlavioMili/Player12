@@ -55,7 +55,8 @@ const std::array<float, 256>& srgbLinearLut()
 }
 }  // namespace
 
-Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
+Context::Context(SDL_GPUDevice* gpuDevice, const MatchGraphics& wanted)
+    : gpu(gpuDevice), quality(wanted)
 {
   // Prefer compact 32-bit float HDR (R11G11B10_UFLOAT) over 64-bit RGBA16F:
   // halves color & MSAA resolve bandwidth across Vulkan, Metal and D3D12.
@@ -72,9 +73,9 @@ Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
     return SDL_GPUTextureSupportsSampleCount(gpuDevice, fmt, c) &&
            SDL_GPUTextureSupportsSampleCount(gpuDevice, DEPTH_FORMAT, c);
   };
-  // 4x MSAA smooths pitch lines, players and crowd edges; FM_GPU_MSAA=1|2|4
-  // lowers it for GPUs that are short of memory bandwidth.
-  int requestedMsaa = 4;
+  // MSAA smooths pitch lines, players and crowd edges; FM_GPU_MSAA=1|2|4
+  // overrides the player's setting.
+  int requestedMsaa = quality.edgeSamples;
   if (const char* msaaEnv = std::getenv("FM_GPU_MSAA"); msaaEnv != nullptr)
   {
     requestedMsaa = std::atoi(msaaEnv);
@@ -88,6 +89,7 @@ Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
     sampleCount = SDL_GPU_SAMPLECOUNT_2;
   }
 
+  shadowResolution = static_cast<std::uint32_t>(quality.shadowSize);
   if (const char* shEnv = std::getenv("FM_GPU_SHADOW_SIZE"); shEnv != nullptr)
   {
     const int parsed = std::atoi(shEnv);

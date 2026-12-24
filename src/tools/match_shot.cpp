@@ -13,6 +13,9 @@
 //     [--frames N --step S] [--software] [--bench N] [--hdr]
 // --eye replaces the camera; X runs along the pitch (0..105), Y across it
 // (0..68), Z up, in metres. "--at ball" or "--at keeper" looks there.
+// --portrait N films the face of the Nth figure in view, --near metres away
+// and --turn radians round to his left.
+// --detail 0..2 and --scale 0.5..1 are the player's quality settings.
 // --frames writes OUT_00.bmp, OUT_01.bmp, ... S seconds apart.
 
 #include <SDL3/SDL.h>
@@ -165,6 +168,28 @@ class DirectedPainter final : public IMatchScenePainter
           directed.eye, directed.target, directed.verticalFov,
           directed.nearPlane, directed.farPlane, scene.projection.rect);
     }
+    if (options.contains("portrait") && !scene.figures.empty())
+    {
+      const auto index =
+          static_cast<std::size_t>(std::atoi(options.at("portrait").c_str()));
+      const MatchFigure& figure = scene.figures[index % scene.figures.size()];
+      const float turn =
+          std::strtof(valueOr(options, "turn", "0.4").c_str(), nullptr);
+      const float away =
+          std::strtof(valueOr(options, "near", "1.6").c_str(), nullptr);
+      const Vec3 ahead = figure.headForward;
+      const Vec3 side = RenderMath::cross(figure.headUp, ahead);
+      directed.target = figure.headCentre;
+      directed.eye =
+          figure.headCentre +
+          ((ahead * std::cos(turn)) + (side * std::sin(turn))) * away;
+      directed.verticalFov =
+          std::strtof(valueOr(options, "fov", "0.24").c_str(), nullptr);
+      directed.nearPlane = 0.2F;
+      directed.projection = RenderMath::Projection::make(
+          directed.eye, directed.target, directed.verticalFov,
+          directed.nearPlane, directed.farPlane, scene.projection.rect);
+    }
     return painter->paint(directed, viewport, drawList);
   }
 
@@ -304,7 +329,12 @@ int main(int count, char** values)
     MatchRenderer3D view;
     if (!options.contains("software"))
     {
-      auto painter = makeGpuMatchPainter(renderer);
+      auto painter = makeGpuMatchPainter(
+          renderer,
+          MatchGraphics::of(
+              static_cast<MatchGraphics::Detail>(std::clamp(
+                  std::atoi(valueOr(options, "detail", "2").c_str()), 0, 2)),
+              std::strtof(valueOr(options, "scale", "1").c_str(), nullptr)));
       if (painter == nullptr)
       {
         std::cerr << "the GPU view did not start (see the log above)\n";

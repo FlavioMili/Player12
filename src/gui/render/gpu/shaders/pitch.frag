@@ -156,19 +156,27 @@ void main()
   // Tufts: what gives the turf body from the stands. A second, turned and
   // larger reading breaks the repeat.
   const float TILE = 1.0 / 7.3;
-  vec4 tuft = texture(turfRelief, p * TILE);
-  float tuftLod = max(log2(pxWidth * TILE * 1024.0), 0.0);
-  vec4 clumps = textureLod(turfRelief, vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34) * (TILE * 0.31),
-                           max(tuftLod - 1.7, 0.0));
-  vec2 slope = (tuft.rg * 2.0 - 1.0) + (clumps.rg * 2.0 - 1.0) * 0.22;
-  float body = tuft.b * 0.80 + clumps.b * 0.20;
+  vec4 tuft = vec4(0.5);
+  vec4 clumps = vec4(0.5);
+  vec2 slope = vec2(0.0);
+  float body = 0.5;
+  float tuftShade = 0.30;
   vec4 sun = frame.lightPosition[0];
   vec3 toSun = sun.w > 0.5 ? normalize(sun.xyz - world) : sun.xyz;
-  // Neighbours standing between a tuft and the light put it in the shade.
-  float ahead = textureLod(turfRelief, (p + normalize(toSun.xy + 1e-4) * 0.03) * TILE, tuftLod).b;
-  float tuftShade = clamp((ahead - tuft.b) * 1.5 + 0.10, 0.0, 1.0) * length(toSun.xy) *
-                    (sun.w > 0.5 ? 0.55 : 1.0);
-  tuftShade = max(tuftShade, (1.0 - smoothstep(0.05, 0.62, tuft.b)) * 0.75);
+  if (frame.quality.x > 0.5)
+  {
+    tuft = texture(turfRelief, p * TILE);
+    float tuftLod = max(log2(pxWidth * TILE * 1024.0), 0.0);
+    clumps = textureLod(turfRelief, vec2(p.x * 0.94 + p.y * 0.34, p.y * 0.94 - p.x * 0.34) * (TILE * 0.31),
+                             max(tuftLod - 1.7, 0.0));
+    slope = (tuft.rg * 2.0 - 1.0) + (clumps.rg * 2.0 - 1.0) * 0.22;
+    body = tuft.b * 0.80 + clumps.b * 0.20;
+    // Neighbours standing between a tuft and the light put it in the shade.
+    float ahead = textureLod(turfRelief, (p + normalize(toSun.xy + 1e-4) * 0.03) * TILE, tuftLod).b;
+    tuftShade = clamp((ahead - tuft.b) * 1.5 + 0.10, 0.0, 1.0) * length(toSun.xy) *
+                      (sun.w > 0.5 ? 0.55 : 1.0);
+    tuftShade = max(tuftShade, (1.0 - smoothstep(0.05, 0.62, tuft.b)) * 0.75);
+  }
 
   float inPitch = smoothstep(-0.08, 0.08, p.x) * (1.0 - smoothstep(PITCH_L - 0.08, PITCH_L + 0.08, p.x)) *
                   smoothstep(-0.08, 0.08, p.y) * (1.0 - smoothstep(PITCH_W - 0.08, PITCH_W + 0.08, p.y));
@@ -252,7 +260,7 @@ void main()
     // Divots: studs tear out small strips, mostly where play is thickest.
     vec2 divotCell = floor(p / 1.3);
     vec2 pick = vec2(hash12(divotCell), hash12(divotCell + 31.7));
-    if (hash12(divotCell + 77.1) < 0.16 + 0.34 * playCorridor)
+    if (frame.quality.x > 0.5 && hash12(divotCell + 77.1) < 0.16 + 0.34 * playCorridor)
     {
       vec2 off = p - (divotCell + 0.2 + 0.6 * pick) * 1.3;
       float turn = pick.x * 6.28;

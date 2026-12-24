@@ -529,6 +529,36 @@ struct MatchRender3DTuning final
     static constexpr float MAX_SIM_SECONDS = 0.25F;
   };
 
+  /** Small movements that keep a figure alive (painted view only). */
+  struct Life final
+  {
+    /** How far a head turns from the chest, and how fast it follows (1/s). */
+    static constexpr float MAX_HEAD_YAW = 1.15F;
+    static constexpr float MAX_HEAD_UP = 0.55F;
+    static constexpr float MAX_HEAD_DOWN = 0.60F;
+    static constexpr float HEAD_RATE = 7.0F;
+    /** Looks over the shoulder: how often (s), how long (share), how far. */
+    static constexpr float SCAN_SECONDS = 4.6F;
+    static constexpr float SCAN_SHARE = 0.17F;
+    static constexpr float SCAN_YAW = 0.95F;
+    /** Breaths per second at rest and after a sprint; chest lean (rad). */
+    static constexpr float BREATH_RATE = 0.32F;
+    static constexpr float TIRED_BREATH_RATE = 0.85F;
+    static constexpr float BREATH_LEAN = 0.012F;
+    static constexpr float TIRED_BREATH_LEAN = 0.040F;
+    /** Shifting weight from leg to leg while standing. */
+    static constexpr float SWAY_RATE = 0.55F;
+    static constexpr float SWAY_ROLL = 0.035F;
+    static constexpr float SWAY_TWIST = 0.10F;
+    static constexpr float IDLE_ARMS = 0.10F;
+    /** Shoulders turn against the stride (rad at a full stride). */
+    static constexpr float STRIDE_TWIST = 0.17F;
+    /** Breath lost per second at a sprint, and won back standing. */
+    static constexpr float TIRE_RATE = 0.16F;
+    static constexpr float REST_RATE = 0.05F;
+    static constexpr float SPRINT_SPEED = 7.0F;
+  };
+
   /**
    * Kicks and headers, started on the step the engine strikes the ball: the
    * kicking ankle is on the ball at that moment, then follows through

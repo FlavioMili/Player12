@@ -131,7 +131,44 @@ struct FigureInstance
   std::array<float, 4> boots{};   // rgb linear boots, a isBall (0/1)
   std::array<float, 4> hands{};   // rgb linear hands/gloves, a pad
   std::array<float, 4> print{};   // rgb linear squad print, a two-tone shirt
+  /** x, y where the eyes point (metres on the face), z lids 0 open .. 1 shut,
+   * w mouth 0 shut .. 1 panting. */
+  std::array<float, 4> face{};
+  /** x -1 crushed .. 1 beaming. */
+  std::array<float, 4> mood{};
 };
+
+/** Eyes on the ball, blinking, panting and the mood of the moment. */
+void expressionOf(const MatchFigure& f, const MatchWorld& scene,
+                  FigureInstance& inst)
+{
+  const Vec3 right = RenderMath::cross(f.headForward, f.headUp);
+  const Vec3 to = f.lookAt - f.headCentre;
+  const float ahead = std::max(RenderMath::dot(to, f.headForward), 0.3F);
+  // An eyeball of 12 mm turned towards the target.
+  inst.face[0] = std::clamp(0.012F * RenderMath::dot(to, right) / ahead,
+                            -0.0050F, 0.0050F);
+  inst.face[1] = std::clamp(0.012F * RenderMath::dot(to, f.headUp) / ahead,
+                            -0.0022F, 0.0018F);
+  const float own = static_cast<float>(f.seed % 1009U);
+  if (!scene.reducedMotion)
+  {
+    // A blink of a fifth of a second every three to five.
+    const float every = 3.0F + (static_cast<float>(f.seed % 7U) * 0.33F);
+    const float since = std::fmod(scene.seconds + (own * 0.17F), every);
+    inst.face[2] = since < 0.20F
+                       ? std::sin(since / 0.20F * std::numbers::pi_v<float>)
+                       : 0.0F;
+  }
+  const float pant =
+      scene.reducedMotion
+          ? 0.6F
+          : 0.6F + (0.4F * std::sin((scene.seconds * 5.3F) + own));
+  inst.face[3] = std::clamp(
+      std::max(f.breathless * pant, f.joy > 0.0F ? f.joy * 0.8F : 0.0F), 0.0F,
+      1.0F);
+  inst.mood[0] = f.joy;
+}
 
 /** Ground contact ambient occlusion disc under each figure and the ball. */
 struct ContactDisc
@@ -420,16 +457,238 @@ struct FigureDetail
   /** Curve segments between two modelled rings. */
   int steps;
   bool fingers;
+  /** Rings and corners of the head. */
+  int headRings;
+  int headSectors;
   /** Used for figures at least this tall on screen (pixels). */
   float minPixels;
 };
 
 /** Close-up, normal play, far away and shadows. */
 constexpr std::array<FigureDetail, 3> FIGURE_DETAILS{{
-    {.roundness = 1.6F, .steps = 3, .fingers = true, .minPixels = 300.0F},
-    {.roundness = 0.9F, .steps = 1, .fingers = true, .minPixels = 95.0F},
-    {.roundness = 0.45F, .steps = 1, .fingers = false, .minPixels = 0.0F},
+    {.roundness = 1.6F,
+     .steps = 3,
+     .fingers = true,
+     .headRings = 72,
+     .headSectors = 72,
+     .minPixels = 300.0F},
+    {.roundness = 0.9F,
+     .steps = 1,
+     .fingers = true,
+     .headRings = 26,
+     .headSectors = 26,
+     .minPixels = 95.0F},
+    {.roundness = 0.45F,
+     .steps = 1,
+     .fingers = false,
+     .headRings = 11,
+     .headSectors = 11,
+     .minPixels = 0.0F},
 }};
+
+/** Outline of the head at one height (bind metres). */
+struct HeadRing
+{
+  float z;
+  float halfWidth;
+  /** Front and back of the skull along Y. */
+  float front;
+  float back;
+};
+
+constexpr std::array<HeadRing, 15> HEAD_OUTLINE{{
+    {.z = 1.5790F, .halfWidth = 0.004F, .front = 0.066F, .back = 0.050F},
+    {.z = 1.5830F, .halfWidth = 0.021F, .front = 0.083F, .back = 0.034F},
+    {.z = 1.5900F, .halfWidth = 0.034F, .front = 0.0885F, .back = 0.012F},
+    {.z = 1.6000F, .halfWidth = 0.046F, .front = 0.0890F, .back = -0.018F},
+    {.z = 1.6140F, .halfWidth = 0.056F, .front = 0.0870F, .back = -0.046F},
+    {.z = 1.6320F, .halfWidth = 0.0635F, .front = 0.0880F, .back = -0.066F},
+    {.z = 1.6520F, .halfWidth = 0.0690F, .front = 0.0885F, .back = -0.080F},
+    {.z = 1.6720F, .halfWidth = 0.0735F, .front = 0.0880F, .back = -0.092F},
+    {.z = 1.6930F, .halfWidth = 0.0755F, .front = 0.0875F, .back = -0.099F},
+    {.z = 1.7130F, .halfWidth = 0.0770F, .front = 0.0900F, .back = -0.102F},
+    {.z = 1.7360F, .halfWidth = 0.0770F, .front = 0.0870F, .back = -0.101F},
+    {.z = 1.7580F, .halfWidth = 0.0720F, .front = 0.0755F, .back = -0.093F},
+    {.z = 1.7780F, .halfWidth = 0.0580F, .front = 0.0540F, .back = -0.073F},
+    {.z = 1.7920F, .halfWidth = 0.0360F, .front = 0.0270F, .back = -0.046F},
+    {.z = 1.7990F, .halfWidth = 0.0020F, .front = -0.0080F, .back = -0.012F},
+}};
+
+float bump(float x, float z, float atX, float atZ, float wide, float tall)
+{
+  const float dx = (x - atX) / wide;
+  const float dz = (z - atZ) / tall;
+  return std::exp(-0.5F * ((dx * dx) + (dz * dz)));
+}
+
+/** How far the features stand out of the plain skull (metres along Y). */
+float faceRelief(float x, float z)
+{
+  const float side = std::abs(x);
+  float out = 0.0F;
+  // Brow, sockets, and the eyeballs under their lids.
+  out += 0.0040F * bump(side, z, 0.027F, 1.7110F, 0.017F, 0.0055F);
+  out -= 0.0105F * bump(side, z, 0.0300F, 1.6955F, 0.0130F, 0.0085F);
+  out += 0.0048F * bump(side, z, 0.0310F, 1.6925F, 0.0085F, 0.0055F);
+  // Nose: a ridge growing towards the tip, wings beside it.
+  const float along = std::clamp((1.7070F - z) / 0.0500F, 0.0F, 1.0F);
+  const float under = smoothStep(1.6420F, 1.6525F, z);
+  const float ridge = 0.0215F * std::pow(along, 1.15F) * under;
+  const float ridgeWide = 0.0050F + (0.0042F * along);
+  out += ridge * std::exp(-0.5F * (side / ridgeWide) * (side / ridgeWide));
+  out += 0.0085F * bump(side, z, 0.0115F, 1.6525F, 0.0048F, 0.0050F);
+  // Cheekbones over slightly hollow cheeks.
+  out += 0.0050F * bump(side, z, 0.0450F, 1.6735F, 0.0130F, 0.0100F);
+  out -= 0.0035F * bump(side, z, 0.0450F, 1.6390F, 0.0110F, 0.0130F);
+  // Mouth: rounded over the teeth, two lips, the line between them.
+  out += 0.0040F * bump(side, z, 0.0F, 1.6270F, 0.0230F, 0.0150F);
+  out += 0.0030F * bump(side, z, 0.0F, 1.6292F, 0.0150F, 0.0030F);
+  out += 0.0038F * bump(side, z, 0.0F, 1.6197F, 0.0130F, 0.0034F);
+  out -= 0.0034F * bump(side, z, 0.0F, 1.6248F, 0.0190F, 0.0013F);
+  out -= 0.0012F * bump(side, z, 0.0F, 1.6370F, 0.0030F, 0.0050F);
+  // The fold under the lip and the chin.
+  out -= 0.0034F * bump(side, z, 0.0F, 1.6095F, 0.0150F, 0.0036F);
+  out += 0.0046F * bump(side, z, 0.0F, 1.5950F, 0.0130F, 0.0070F);
+  return out;
+}
+
+/** Point of the head's skin at a height and an angle (pi / 2: the face). */
+Vec3 headPoint(float z, float angle)
+{
+  std::size_t next = 1;
+  while (next + 1U < HEAD_OUTLINE.size() && HEAD_OUTLINE[next].z < z) ++next;
+  const HeadRing& low = HEAD_OUTLINE[next - 1U];
+  const HeadRing& high = HEAD_OUTLINE[next];
+  const HeadRing& before = HEAD_OUTLINE[next > 1U ? next - 2U : 0U];
+  const HeadRing& after =
+      HEAD_OUTLINE[std::min(next + 1U, HEAD_OUTLINE.size() - 1U)];
+  const float t = std::clamp((z - low.z) / (high.z - low.z), 0.0F, 1.0F);
+  // Hermite curve through uneven heights.
+  const auto curve = [&](float HeadRing::* of)
+  {
+    const float span = high.z - low.z;
+    const float in = (high.*of - before.*of) / (high.z - before.z) * span;
+    const float out = (after.*of - low.*of) / (after.z - low.z) * span;
+    const float t2 = t * t;
+    const float t3 = t2 * t;
+    return ((2.0F * t3) - (3.0F * t2) + 1.0F) * low.*of +
+           (t3 - (2.0F * t2) + t) * in +
+           ((3.0F * t2) - (2.0F * t3)) * high.*of + (t3 - t2) * out;
+  };
+  const float halfWidth = std::max(curve(&HeadRing::halfWidth), 0.001F);
+  const float front = curve(&HeadRing::front);
+  const float back = curve(&HeadRing::back);
+  const float ca = std::cos(angle);
+  const float sa = std::sin(angle);
+  // A little squarer than an ellipse, as skulls are.
+  const auto square = [](float value)
+  { return std::copysign(std::pow(std::abs(value), 0.90F), value); };
+  Vec3 p{.x = halfWidth * square(ca),
+         .y = ((front + back) * 0.5F) + ((front - back) * 0.5F * square(sa)),
+         .z = z};
+  const float facing = smoothStep(0.10F, 0.55F, sa);
+  p.y += faceRelief(p.x, z) * facing;
+  return p;
+}
+
+/** Metres above the hairline (negative: bare skin). */
+float aboveHairline(Vec3 p)
+{
+  // Forehead, a corner at the temple, sideburns before the ear, the nape.
+  const float side = std::abs(p.x);
+  const float forehead = 1.7500F + (0.0050F * smoothStep(0.020F, 0.045F, side));
+  const float sideburn = 1.6760F;
+  const float nape = 1.6300F;
+  const float toSide = smoothStep(0.048F, 0.022F, p.y);
+  const float toBack = smoothStep(-0.012F, -0.050F, p.y);
+  const float behindEar = 0.024F * smoothStep(0.0F, -0.014F, p.y) *
+                          smoothStep(-0.050F, -0.026F, p.y);
+  const float line =
+      std::lerp(std::lerp(forehead, sideburn, toSide), nape, toBack) +
+      behindEar;
+  return p.z - line;
+}
+
+/** Skull with its face, both ears, and the hair as a layer over the skull. */
+void appendHead(std::vector<SkinVertex>& verts,
+                std::vector<std::uint16_t>& indices, const FigureDetail& detail)
+{
+  const auto refOf = [](Vec3 p) -> std::array<float, 3>
+  {
+    return {(p.x - BIND_HEAD.x) * 10.0F, (p.y - BIND_HEAD.y) * 10.0F,
+            (p.z - BIND_HEAD.z) * 10.0F};
+  };
+  // Half of the corners sit on the front third, where the features are.
+  const auto facing = [](float a) { return a + (0.50F * std::cos(a)); };
+  const auto last = static_cast<float>(detail.headRings - 1);
+  // Rings crowd between chin and brow.
+  const auto heightOf = [&](std::size_t ring, float bottom)
+  {
+    const float t = static_cast<float>(ring) / last;
+    constexpr float TAU = 2.0F * std::numbers::pi_v<float>;
+    const float crowd = bottom < 1.60F ? 0.55F : 0.0F;
+    const float at =
+        t -
+        (crowd / TAU * (std::sin(TAU * (t - 0.30F)) + std::sin(TAU * 0.30F)));
+    return std::lerp(bottom, HEAD_OUTLINE.back().z, at);
+  };
+  appendLoft(
+      verts, indices, static_cast<std::size_t>(detail.headRings),
+      detail.headSectors,
+      [&](std::size_t ring, float a) -> SampledPoint
+      {
+        const Vec3 p =
+            headPoint(heightOf(ring, HEAD_OUTLINE.front().z), facing(a));
+        return {.pos = p,
+                .skin = {BONE_HEAD, 1.0F, BONE_HEAD, REG_HEAD},
+                .localRef = refOf(p),
+                .vCoord = aboveHairline(p)};
+      },
+      false, 1);
+  // figure.vert lifts this copy of the skull off the skin where hair grows.
+  constexpr float HAIR_BOTTOM = 1.6050F;
+  appendLoft(
+      verts, indices, static_cast<std::size_t>(detail.headRings),
+      detail.headSectors,
+      [&](std::size_t ring, float a) -> SampledPoint
+      {
+        const Vec3 p = headPoint(heightOf(ring, HAIR_BOTTOM), facing(a));
+        return {.pos = p,
+                .skin = {BONE_HEAD, 1.0F, BONE_HEAD, REG_HAIR},
+                .localRef = refOf(p),
+                .vCoord = aboveHairline(p)};
+      },
+      false, 1);
+  if (!detail.fingers) return;
+  // Ears: thin tilted shells; vCoord 2 tells the shader.
+  const int around = std::max(detail.headSectors / 4, 8);
+  constexpr std::array<float, 7> UP_EAR{-1.0F, -0.86F, -0.45F, 0.0F,
+                                        0.45F, 0.86F,  1.0F};
+  for (const float xSign : {-1.0F, 1.0F})
+  {
+    appendLoft(
+        verts, indices, UP_EAR.size(), around,
+        [&](std::size_t ring, float a) -> SampledPoint
+        {
+          const float up = UP_EAR[ring];
+          const float round = std::sqrt(std::max(1.0F - (up * up), 0.0004F));
+          // Wider at the top than at the lobe.
+          const float deep = 0.0165F * round * (0.82F + (0.22F * up));
+          const float thin = 0.0050F * round;
+          const float along = std::sin(a) * deep;
+          const float out = std::cos(a) * thin;
+          const Vec3 p{
+              .x = xSign * (0.0785F + (0.0035F * up) - (along * 0.42F)) + out,
+              .y = -0.0130F + (along * 0.90F) - (0.0060F * up),
+              .z = 1.6800F + (up * 0.0300F)};
+          return {.pos = p,
+                  .skin = {BONE_HEAD, 1.0F, BONE_HEAD, REG_HEAD},
+                  .localRef = refOf(p),
+                  .vCoord = 2.0F + (round * std::sin(a))};
+        },
+        false, 1);
+  }
+}
 
 /**
  * Builds ONE unified, seamless, anatomically sculpted 13-bone GPU-skinned
@@ -487,19 +746,12 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
       {1.505F, 0.078F, 0.070F, -0.002F, BONE_TORSO, 0.80F, BONE_HEAD,
        REG_TORSO},
       // Natural athletic neck length (no elongated giraffe cylinder!)
-      {1.516F, 0.062F, 0.060F, -0.003F, BONE_TORSO, 0.62F, BONE_HEAD, REG_NECK},
-      {1.545F, 0.058F, 0.058F, -0.003F, BONE_TORSO, 0.34F, BONE_HEAD, REG_NECK},
-      {1.568F, 0.060F, 0.062F, -0.001F, BONE_TORSO, 0.12F, BONE_HEAD, REG_NECK},
-      // Sculpted anatomical head seated naturally above collar
-      {1.584F, 0.056F, 0.076F, 0.012F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.612F, 0.071F, 0.088F, 0.008F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.644F, 0.079F, 0.094F, 0.004F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.676F, 0.083F, 0.098F, 0.002F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.706F, 0.084F, 0.099F, 0.000F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.738F, 0.083F, 0.099F, -0.004F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.766F, 0.074F, 0.090F, -0.006F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.788F, 0.050F, 0.060F, -0.005F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
-      {1.798F, 0.008F, 0.008F, -0.003F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
+      {1.516F, 0.058F, 0.058F, -0.003F, BONE_TORSO, 0.62F, BONE_HEAD, REG_NECK},
+      {1.545F, 0.052F, 0.055F, -0.003F, BONE_TORSO, 0.34F, BONE_HEAD, REG_NECK},
+      {1.568F, 0.050F, 0.055F, -0.001F, BONE_TORSO, 0.12F, BONE_HEAD, REG_NECK},
+      // Runs up inside the head.
+      {1.600F, 0.047F, 0.050F, -0.006F, BONE_HEAD, 1.00F, BONE_HEAD, REG_NECK},
+      {1.625F, 0.030F, 0.030F, -0.010F, BONE_HEAD, 1.00F, BONE_HEAD, REG_NECK},
   };
 
   loft(coreRings.size(), 32,
@@ -511,7 +763,7 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
          float rx = sp.rx;
          float ry = sp.ry;
          float yOff = sp.yOff;
-         float z = sp.z;
+         const float z = sp.z;
 
          // Subtle athletic glute contour on shorts posterior (-Y).
          if (sp.region == REG_SHORTS && r >= 1U && r <= 3U && sa < 0.0F)
@@ -533,40 +785,6 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
            }
            rx *= 1.0F + 0.012F * std::sin(a * 4.0F + z * 10.0F);
          }
-         // Anatomical head sculpting: V-chin, nose bridge, eye sockets, ears.
-         if (sp.region == REG_HEAD)
-         {
-           if (r <= 17U && sa > 0.0F)
-           {
-             rx *= 0.84F;  // Taper chin & lower jaw instead of egg blob.
-           }
-           // Subtle jawline dip under chin on anterior face.
-           if (r == 16U && sa > 0.25F)
-           {
-             z -= 0.008F * sa;
-           }
-           // Sculpted nose bridge & tip on +Y centerline.
-           if (sa > 0.72F && r >= 18U && r <= 20U)
-           {
-             const float center = std::max(0.0F, 1.0F - std::abs(ca) * 4.2F);
-             const float peak =
-                 (r == 19U) ? 0.017F : ((r == 20U) ? 0.009F : 0.005F);
-             ry += peak * center;
-           }
-           // Gentle eye-socket recesses beside nose bridge.
-           if (sa > 0.65F && r == 20U && std::abs(ca) > 0.18F &&
-               std::abs(ca) < 0.56F)
-           {
-             ry -= 0.0055F;
-           }
-           // Subtle anatomical ears on +/-X sides.
-           if (std::abs(ca) > 0.88F && sa > -0.35F && sa < 0.25F &&
-               (r == 19U || r == 20U))
-           {
-             rx += 0.010F;
-           }
-         }
-
          const Vec3 p{.x = rx * ca, .y = (ry * sa) + yOff, .z = z};
          std::array<float, 3> ref{0.0F, 0.0F, 0.0F};
          float vCoord = 0.0F;
@@ -583,17 +801,11 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
            ref = {p.x / 0.17F, p.y / 0.115F, sz * 2.0F - 1.0F};
            vCoord = sz;
          }
-         else if (sp.region == REG_NECK)
+         else  // REG_NECK
          {
            const float nz = std::clamp((z - 1.50F) / 0.095F, 0.0F, 1.0F);
            ref = {ca, sa, nz * 2.0F - 1.0F};
            vCoord = nz;
-         }
-         else  // REG_HEAD
-         {
-           ref = {(p.x - BIND_HEAD.x) / 0.084F, (p.y - BIND_HEAD.y) / 0.098F,
-                  (p.z - BIND_HEAD.z) / 0.112F};
-           vCoord = std::clamp((z - 1.59F) / 0.212F, 0.0F, 1.0F);
          }
          return {.pos = p,
                  .skin = {sp.bone0, sp.weight0, sp.bone1, sp.region},
@@ -601,58 +813,8 @@ MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
                  .vCoord = vCoord};
        });
 
-  // --- 2. 3D SCULPTED LAYERED HAIR VOLUME CAP (skinned 100% to Head bone;
-  //        shaped per hairStyle in figure.vert so players have real 3D hair!)
-  const std::vector<std::array<float, 4>> hairRings{
-      // z, rx, ry, yOff (aligned cleanly to lowered athletic head crown)
-      {1.652F, 0.078F, 0.090F, -0.008F},  // nape / sideburn taper edge
-      {1.685F, 0.086F, 0.099F, -0.006F},  // temple / upper ear fade
-      {1.718F, 0.091F, 0.106F, -0.004F},  // forehead hairline & sides
-      {1.750F, 0.090F, 0.108F, -0.003F},  // textured top volume
-      {1.780F, 0.078F, 0.095F, -0.003F},  // upper crown
-      {1.802F, 0.050F, 0.062F, -0.002F},  // crown peak
-      {1.812F, 0.008F, 0.008F, -0.002F},  // apex
-  };
-  loft(hairRings.size(), 28,
-       [&](std::size_t r, float a) -> SampledPoint
-       {
-         const auto& hr = hairRings[r];
-         const float ca = std::cos(a);
-         const float sa = std::sin(a);
-         float z = hr[0];
-         float rx = hr[1];
-         float ry = hr[2];
-         // Natural forehead hairline arches higher in front (+Y) and
-         // drops lower at the nape (-Y) so face stays completely clear!
-         if (r == 0U)
-         {
-           z += 0.062F * smoothStep(-0.15F, 0.55F, sa);
-           rx *= 0.96F;
-           ry *= 0.96F;
-         }
-         else if (r == 1U)
-         {
-           z += 0.036F * smoothStep(0.05F, 0.65F, sa);
-         }
-         else if (r == 2U && sa > 0.35F)
-         {
-           z += 0.012F * sa;
-         }
-         // Subtle sculpted hair lock undulation across top & sides.
-         const float tuft =
-             0.0035F * std::sin(a * 7.0F + static_cast<float>(r) * 1.4F);
-         rx += tuft;
-         ry += tuft;
-         const Vec3 p{.x = rx * ca, .y = (ry * sa) + hr[3], .z = z};
-         const std::array<float, 3> ref{(p.x - BIND_HEAD.x) / 0.090F,
-                                        (p.y - BIND_HEAD.y) / 0.105F,
-                                        (p.z - BIND_HEAD.z) / 0.126F};
-         return {.pos = p,
-                 .skin = {BONE_HEAD, 1.0F, BONE_HEAD, REG_HAIR},
-                 .localRef = ref,
-                 .vCoord = static_cast<float>(r) /
-                           static_cast<float>(hairRings.size() - 1U)};
-       });
+  // --- 2. HEAD, EARS AND HAIR ---
+  appendHead(verts, indices, detail);
 
   // --- 3. CONTINUOUS LEFT & RIGHT LEGS: SHORTS LEG -> THIGH -> SEAMLESS KNEE
   //        -> FOLDED SOCK -> MUSCULAR CALF -> SLIM ANKLE (ZERO knee pinch!) ---
@@ -1048,8 +1210,11 @@ void buildFigureBones(const MatchFigure& f,
   bones[BONE_TORSO] = makeBone(BIND_WAIST, f.waist, torsoRight, torsoFwd,
                                torsoUp, b * s, b * s, torsoLen / 0.52F);
   // 2: Head (seat 1.6 cm lower onto natural athletic neck)
+  const Vec3 headFwd = RenderMath::normalize(f.headForward);
+  const Vec3 headUp = RenderMath::normalize(perpOf(f.headUp, headFwd));
+  const Vec3 headRight = RenderMath::cross(headFwd, headUp);
   bones[BONE_HEAD] = makeBone(BIND_HEAD, f.headCentre - torsoUp * (0.016F * s),
-                              torsoRight, torsoFwd, torsoUp, s, s, s);
+                              headRight, headFwd, headUp, s, s, s);
 
   for (int sideIdx = 0; sideIdx < 2; ++sideIdx)
   {
@@ -1247,7 +1412,8 @@ class FigurePass final : public Pass
       const float pixels = frame.uniforms.forward[3] * HEIGHT /
                            std::max(distanceOf(figure), 0.1F);
       std::size_t level = 0;
-      while (pixels < FIGURE_DETAILS[level].minPixels) ++level;
+      const float share = frame.context.graphics().figureDetail;
+      while (pixels * share < FIGURE_DETAILS[level].minPixels) ++level;
       ++levelCounts[level];
     }
 
@@ -1285,6 +1451,7 @@ class FigurePass final : public Pass
       inst.hands = {hands[0], hands[1], hands[2], 0.0F};
       inst.print = {print[0], print[1], print[2],
                     !f.touchline && readsAsSkin(f.shirt, f.trim) ? 1.0F : 0.0F};
+      expressionOf(f, frame.scene, inst);
       figList.push_back(inst);
 
       // Soft ground contact AO under each standing/running figure.

@@ -404,6 +404,19 @@ void SettingsScene::renderGeneral()
   settingLabel(LOC("SETTINGS_SHOW_FPS"), LOC("SETTINGS_SHOW_FPS_HELP"));
   ImGui::Checkbox("##show_fps", &settings.show_fps);
   rowTooltip(LOC("SETTINGS_SHOW_FPS_HELP"));
+  // Picture quality of the 3D match against its speed.
+  const std::array<const char*, 3> details{LOC("SETTINGS_MATCH_DETAIL_LOW"),
+                                           LOC("SETTINGS_MATCH_DETAIL_MEDIUM"),
+                                           LOC("SETTINGS_MATCH_DETAIL_HIGH")};
+  settingLabel(LOC("SETTINGS_MATCH_DETAIL"), LOC("SETTINGS_MATCH_DETAIL_HELP"));
+  ImGui::Combo("##match_detail", &settings.match_detail, details.data(),
+               static_cast<int>(details.size()));
+  rowTooltip(LOC("SETTINGS_MATCH_DETAIL_HELP"));
+  settingLabel(LOC("SETTINGS_MATCH_RESOLUTION"),
+               LOC("SETTINGS_MATCH_RESOLUTION_HELP"));
+  ImGui::SliderInt("##match_resolution", &settings.match_resolution, 50, 100,
+                   "%d%%", ImGuiSliderFlags_AlwaysClamp);
+  rowTooltip(LOC("SETTINGS_MATCH_RESOLUTION_HELP"));
   // Live match behaviour.
   settingLabel(LOC("SETTINGS_MATCH_PAUSE_BREAKS"),
                LOC("SETTINGS_MATCH_PAUSE_BREAKS_HELP"));

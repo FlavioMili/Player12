@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include "gui/render/gpu/match_gpu_painter.h"
 #include "gui/render/match_scene_painter.h"
 
 /** Small helpers over SDL_GPU shared by the passes of the match view. */
@@ -61,6 +62,8 @@ struct FrameUniforms
   Vec4 weather{};
   /** Target size in pixels and its inverse. */
   Vec4 viewport{};
+  /** x 0 plain .. 1 detailed turf. */
+  Vec4 quality{};
 };
 
 /** Six normalized view-frustum planes extracted from row-major viewProjection.
@@ -170,7 +173,9 @@ struct PipelineDesc
 class Context
 {
  public:
-  explicit Context(SDL_GPUDevice* gpuDevice);
+  Context(SDL_GPUDevice* gpuDevice, const MatchGraphics& wanted);
+
+  [[nodiscard]] const MatchGraphics& graphics() const { return quality; }
 
   [[nodiscard]] SDL_GPUDevice* device() const { return gpu; }
   [[nodiscard]] SDL_GPUSampleCount samples() const { return sampleCount; }
@@ -227,6 +232,7 @@ class Context
   SDL_GPUSampleCount sampleCount = SDL_GPU_SAMPLECOUNT_1;
   SDL_GPUTextureFormat colorFormat = HDR_FORMAT;
   bool hdrOutput = false;
+  MatchGraphics quality;
   std::uint32_t shadowResolution = SHADOW_SIZE;
   SDL_GPUTextureFormat shadowFormat = DEPTH_FORMAT;
   SDL_GPUShaderFormat activeShaderFormat = SDL_GPU_SHADERFORMAT_INVALID;

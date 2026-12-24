@@ -20,6 +20,7 @@ layout(location = 5) in vec4 colB;  // rgb secondary, a gkFlag
 layout(location = 6) in vec4 colC;  // rgb accent/print, a touchlineFlag (torso: two-tone shirt)
 layout(location = 7) in vec4 meta;
 layout(location = 8) flat in int part;
+layout(location = 9) flat in vec4 life;  // xy gaze, z lids shut, w mouth open
 
 layout(location = 0) out vec4 outColor;
 
@@ -86,6 +87,146 @@ float folds(vec2 p, float seed)
   float broad = valueNoise(p + vec2(warp * 1.8, warp));
   float fine = valueNoise(p * 2.7 + vec2(warp * 2.0, -warp));
   return broad * 0.0190 + fine * 0.0060;
+}
+
+float sq(float v) { return v * v; }
+
+// Dark hair must keep some colour to read as hair and not as a hole.
+vec3 hairColour(vec3 c) { return c * 0.50 + vec3(0.0030, 0.0022, 0.0016); }
+
+// Skin, eyes, brows, lips and beard of the head at p (metres from its centre,
+// +y the face). `line` is the height above the hairline; 2 and up are ears.
+vec3 paintFace(vec3 p, float line, float grain, inout float rough, inout float spec, inout float skinMask)
+{
+  int hairStyle = int(meta.x + 0.5);
+  float seed = meta.z;
+  float joy = meta.w;
+  vec3 skin = colA.rgb;
+  vec3 hair = hairColour(colB.rgb);
+  float light = dot(skin, vec3(0.3, 0.6, 0.1));
+  float side = abs(p.x);
+  float aa = clamp(grain * 0.5, 0.00025, 0.004);  // half a pixel, in metres
+  float mottle = fbm(p.xz * 85.0 + p.y * 60.0 + seed * 40.0);
+  vec3 col = skin * (0.90 + 0.20 * mottle);
+
+  if (line > 0.95)
+  {
+    // Ear: redder, dark in the bowl, lit on the rim.
+    float rim = abs(line - 2.0);
+    col *= vec3(1.04, 0.86, 0.82) * mix(0.55, 1.0, smoothstep(0.25, 0.80, rim));
+    return col;
+  }
+
+  float face = smoothstep(0.020, 0.055, p.y);
+  // Blood close to the skin: cheeks and nose; a sallow brow.
+  float flush = exp(-0.5 * (sq((side - 0.043) / 0.016) + sq((p.z + 0.026) / 0.014))) +
+                0.8 * exp(-0.5 * (sq(p.x / 0.013) + sq((p.z + 0.037) / 0.010)));
+  col *= mix(vec3(1.0), vec3(1.08, 0.86, 0.80), clamp(flush, 0.0, 1.0) * face * (0.45 + 0.35 * life.w));
+
+  // Baked shade: sockets, beside and under the nose, under the lip and jaw.
+  float socket = exp(-0.5 * (sq((side - 0.0285) / 0.015) + sq((p.z - 0.0065) / 0.0090)));
+  float flank = exp(-0.5 * (sq((side - 0.0165) / 0.0042) + sq((p.z + 0.0345) / 0.0085)));
+  float underNose = exp(-0.5 * (sq(p.x / 0.012) + sq((p.z + 0.0480) / 0.0036)));
+  float underLip = exp(-0.5 * (sq(p.x / 0.015) + sq((p.z + 0.0800) / 0.0034)));
+  col *= 1.0 - face * (0.30 * socket + 0.24 * flank + 0.20 * underNose + 0.26 * underLip);
+  col *= mix(0.62, 1.0, smoothstep(-0.108, -0.094, p.z));
+
+  if (face > 0.01)
+  {
+    // Smile lines from the nose past the mouth.
+    float foldX = 0.0185 + (-0.040 - p.z) * 0.42;
+    float fold = (1.0 - smoothstep(0.0008, 0.0042, abs(side - foldX))) *
+                 smoothstep(-0.070, -0.060, p.z) * (1.0 - smoothstep(-0.046, -0.036, p.z));
+    col *= 1.0 - fold * face * (0.13 + 0.22 * max(joy, 0.0));
+
+    // Eyes: an almond opening whose upper lid closes for a blink.
+    vec2 e = vec2(side - 0.0310, p.z - 0.0025);
+    float t = clamp(e.x / 0.0142, -1.0, 1.0);
+    float arch = 1.0 - t * t;
+    float tilt = 0.0008 * t;
+    float squint = clamp(0.30 * max(joy, 0.0) + 0.15 * frame.params.x, 0.0, 0.5);
+    float upper = tilt + 0.0058 * pow(arch, 0.75) * (1.0 - 0.35 * squint);
+    float lower = tilt - 0.0042 * arch * (1.0 - 0.5 * squint);
+    upper = mix(upper, lower + 0.0004, life.z);
+    float inside = smoothstep(-aa, aa, upper - e.y) * smoothstep(-aa, aa, e.y - lower) *
+                   smoothstep(-aa, aa, 0.0138 - abs(e.x));
+    // Which way both eyes look: x runs to his right on both sides.
+    vec2 gaze = vec2(life.x * sign(p.x), life.y);
+    vec2 toIris = e - gaze - vec2(0.0, 0.0004);
+    float d = length(toIris);
+    vec3 eye = vec3(0.50, 0.46, 0.43) * (1.0 - 0.30 * abs(t));
+    vec3 irisCol = fract(seed * 53.0) > 0.70 && light > 0.16 ? vec3(0.070, 0.115, 0.135)
+                   : (fract(seed * 53.0) > 0.45 && light > 0.12 ? vec3(0.075, 0.060, 0.022)
+                                                                : vec3(0.036, 0.017, 0.008));
+    irisCol *= 0.65 + 0.7 * smoothstep(0.0018, 0.0052, d);
+    eye = mix(eye, irisCol, 1.0 - smoothstep(0.0058 - aa, 0.0058 + aa, d));
+    eye = mix(eye, vec3(0.004), 1.0 - smoothstep(0.0024 - aa, 0.0024 + aa, d));
+    // Shade of the upper lid, a wet glint.
+    eye *= mix(0.45, 1.0, smoothstep(0.0, 0.0040, upper - e.y));
+    float glint = 1.0 - smoothstep(0.0006, 0.0014 + aa, length(toIris - vec2(0.0016 * sign(p.x), 0.0020)));
+    eye += vec3(0.55) * glint * (1.0 - smoothstep(0.0003, 0.0012, aa));
+    float lash = (1.0 - smoothstep(0.0007, 0.0015 + aa, abs(e.y - upper))) *
+                 smoothstep(-aa, aa, 0.0146 - abs(e.x));
+    float crease = (1.0 - smoothstep(0.0005, 0.0016 + aa, abs(e.y - tilt - 0.0058 * pow(arch, 0.75) - 0.0030))) *
+                   smoothstep(0.0, 0.3, arch);
+    float bag = (1.0 - smoothstep(0.0010, 0.0032, abs(e.y - tilt + 0.0042 * arch + 0.0040))) * smoothstep(0.0, 0.5, arch);
+    col *= 1.0 - 0.30 * crease * face - 0.12 * bag * face;
+    col = mix(col, eye, inside * face);
+    col = mix(col, vec3(0.010, 0.007, 0.005), lash * 0.80 * face);
+    rough = mix(rough, 0.12, inside * face);
+    spec = mix(spec, 0.045, inside * face);
+    skinMask *= 1.0 - inside * face;
+
+    // Brows: hairs in a tapering arc, drawn together when he is down.
+    float b = clamp((side - 0.0125) / 0.0330, 0.0, 1.0);
+    float browZ = 0.0168 + 0.0050 * sin(b * 2.5) - 0.0030 * b + 0.0016 * (fract(seed * 7.9) - 0.5) +
+                  0.0022 * joy * (1.0 - 2.0 * b) * step(joy, 0.0) * -1.0;
+    float browHalf = mix(0.0031, 0.0012, b) * (0.80 + 0.50 * fract(seed * 23.0));
+    float browHair = 0.70 + 0.50 * valueNoise(vec2(p.x * 1500.0 + p.z * 900.0, p.z * 500.0)) ;
+    float brow = (1.0 - smoothstep(browHalf - aa, browHalf + 0.0010 + aa, abs(p.z - browZ))) *
+                 smoothstep(0.0095, 0.0145, side) * (1.0 - smoothstep(0.0420, 0.0470, side));
+    col = mix(col, hair * 0.75, clamp(brow * browHair, 0.0, 1.0) * 0.82 * face);
+
+    // Nostrils.
+    float nostril = 1.0 - smoothstep(0.55, 1.25, length(vec2((side - 0.0062) / 0.0036, (p.z + 0.0455) / 0.0020)));
+    col *= 1.0 - 0.78 * nostril * face;
+
+    // Lips, darker above than below; teeth and dark inside when they part.
+    float w = clamp(side / 0.0240, 0.0, 1.0);
+    float m = p.z + 0.0652;
+    float top = 0.0068 * (1.0 - pow(w, 2.2)) - 0.0012 * exp(-sq(side / 0.0032));
+    float bottom = -0.0088 * (1.0 - pow(w, 2.6));
+    float lips = smoothstep(-0.0010 - aa, aa, top - m) * smoothstep(-0.0010 - aa, aa, m - bottom) * step(side, 0.0245);
+    vec3 lipCol = skin * mix(vec3(0.95, 0.56, 0.52), vec3(0.78, 0.44, 0.42), step(0.0, m));
+    lipCol = mix(lipCol, skin * vec3(0.72, 0.55, 0.52), smoothstep(0.16, 0.05, light));
+    col = mix(col, lipCol, lips * 0.72 * face);
+    rough = mix(rough, 0.42, lips * face);
+    float parting = (1.0 - smoothstep(0.0005, 0.0013 + aa, abs(m))) * (1.0 - smoothstep(0.0225, 0.0250, side));
+    vec3 inner = mix(vec3(0.022, 0.006, 0.005), vec3(0.42, 0.40, 0.36),
+                     smoothstep(0.05, 0.35, life.w) * step(0.0002, m) * (1.0 - smoothstep(0.55, 0.75, w)));
+    col = mix(col, mix(skin * vec3(0.24, 0.12, 0.11), inner, smoothstep(0.05, 0.30, life.w)), parting * face * 0.92);
+  }
+
+  // Hair growing out of the skin: scalp under the hair, sideburns, beard.
+  float scalp = smoothstep(-0.001, 0.008, line);
+  float stubble = 0.75 + 0.5 * valueNoise(p.xz * 900.0 + p.y * 700.0);
+  col = mix(col, hair, scalp * (hairStyle == 4 ? 0.30 : 0.80) * stubble);
+  bool beard = meta.y > 0.5;
+  float jawLine = smoothstep(-0.034, -0.050, p.z + 0.35 * max(0.048 - side, 0.0)) * smoothstep(-0.012, 0.010, p.y);
+  float moustache = smoothstep(0.0275, 0.0225, side) * smoothstep(-0.0590, -0.0565, p.z) *
+                    (1.0 - smoothstep(-0.0510, -0.0485, p.z)) * face;
+  float lipGap = face * smoothstep(1.35, 0.95, length(vec2(side / 0.0245, (p.z + 0.0660) / 0.0098)));
+  float grows = clamp(max(jawLine, moustache) * (1.0 - lipGap), 0.0, 1.0);
+  // Everybody has a trace of it; some wear it.
+  float amount = beard ? 0.86 : 0.17 * fract(seed * 61.0) * smoothstep(0.30, 0.02, dot(hair, vec3(0.6)));
+  col = mix(col, hair * 0.9, clamp(grows * amount * stubble, 0.0, 0.92));
+  skinMask *= 1.0 - max(scalp * 0.7, grows * amount * 0.7);
+
+  // Pores catch the light unevenly; sweat after a sprint.
+  float pores = valueNoise(p.xz * 1400.0 + p.y * 900.0);
+  col *= 1.0 + (pores - 0.5) * 0.09 * (1.0 - smoothstep(0.0008, 0.0025, grain));
+  if (rough > 0.45) rough = clamp(rough - 0.06 + 0.10 * pores - 0.16 * life.w, 0.34, 0.9);
+  return col;
 }
 
 void main()
@@ -205,89 +346,32 @@ void main()
     float collarAo = mix(0.80, 1.0, smoothstep(-0.95, -0.35, localRef.z));
     albedo *= chinAo * collarAo;
   }
-  else if (region == 4)  // Sculpted anatomical head & natural face
+  else if (region == 4)  // Head
   {
-    int hairStyle = int(meta.x + 0.5);
-    bool hasBeard = meta.y > 0.5;
-    vec3 p = normalize(localRef);
     skinMask = 1.0;
     rough = style.roughness.y;
-    spec = 0.022;
-    vec3 skinCol = colA.rgb;
-    vec3 hairBase = colB.rgb * 0.44;
-    float strand = valueNoise(vec2(atan(p.x, p.y) * 28.0, p.z * 18.0 + meta.z * 11.0));
-
-    // Clean buzz/fade stubble on scalp under/around the 3D hair cap.
-    float fadeLine = hairStyle == 4 ? 0.55 : (hairStyle == 1 ? 0.28 : 0.22);
-    float backLine = hairStyle == 3 ? -0.50 : -0.22;
-    float hairCut = mix(backLine, fadeLine, clamp(p.y * 0.5 + 0.5, 0.0, 1.0));
-    float fadeStubble = smoothstep(hairCut - 0.14, hairCut + 0.08, p.z) *
-                        (hairStyle == 4 ? 0.28 : 0.58);
-    vec3 faceCol = mix(skinCol, hairBase * (0.85 + 0.30 * strand), fadeStubble);
-
-    // Refined, understated natural facial features on anterior face (+Y).
-    if (p.y > 0.35)
-    {
-      // Soft eyebrows.
-      float browY = abs(p.z - 0.22);
-      float browX = abs(abs(p.x) - 0.28);
-      float brow = (1.0 - smoothstep(0.022, 0.050, browY)) * (1.0 - smoothstep(0.10, 0.16, browX));
-      faceCol = mix(faceCol, hairBase * 0.75, brow * 0.58);
-
-      // Eyes: shaded sockets, whites, iris and an upper lash line.
-      vec2 eyeD = vec2((abs(p.x) - 0.29) / 0.125, (p.z - 0.085) / 0.052);
-      float eyeR = length(eyeD);
-      faceCol *= 1.0 - 0.34 * (1.0 - smoothstep(0.7, 2.6, eyeR));
-      float white = 1.0 - smoothstep(0.80, 1.05, eyeR);
-      faceCol = mix(faceCol, vec3(0.52, 0.49, 0.46), white * 0.85);
-      vec2 irisD = vec2((abs(p.x) - 0.29) / 0.048, (p.z - 0.090) / 0.048);
-      float iris = 1.0 - smoothstep(0.80, 1.10, length(irisD));
-      faceCol = mix(faceCol, mix(vec3(0.030, 0.016, 0.008), vec3(0.05, 0.08, 0.10),
-                                 step(0.72, meta.z)), iris * white);
-      float lash = (1.0 - smoothstep(0.10, 0.34, abs(eyeR - 1.0))) * step(0.0, eyeD.y);
-      faceCol = mix(faceCol, hairBase * 0.30, lash * 0.75);
-
-      // Nose: lit bridge, shaded flanks and nostrils.
-      float flank = smoothstep(0.05, 0.10, abs(p.x)) * (1.0 - smoothstep(0.12, 0.20, abs(p.x))) *
-                    smoothstep(-0.22, -0.12, p.z) * (1.0 - smoothstep(0.05, 0.18, p.z));
-      faceCol *= 1.0 - 0.20 * flank;
-      float nostril = 1.0 - smoothstep(0.5, 1.3, length(vec2((abs(p.x) - 0.055) / 0.035,
-                                                            (p.z + 0.205) / 0.022)));
-      faceCol *= 1.0 - 0.55 * nostril;
-
-      // Lips: darker upper, fuller lower, a parting line and shade below.
-      float lipWide = 1.0 - smoothstep(0.17, 0.23, abs(p.x));
-      float lips = lipWide * smoothstep(-0.445, -0.415, p.z) * (1.0 - smoothstep(-0.335, -0.310, p.z));
-      vec3 lipCol = skinCol * mix(vec3(0.80, 0.50, 0.46), vec3(0.62, 0.38, 0.35), smoothstep(-0.385, -0.365, p.z));
-      faceCol = mix(faceCol, lipCol, lips * 0.80);
-      faceCol *= 1.0 - 0.55 * lipWide * (1.0 - smoothstep(0.008, 0.022, abs(p.z + 0.375)));
-      faceCol *= 1.0 - 0.18 * lipWide * (1.0 - smoothstep(0.02, 0.08, abs(p.z + 0.50)));
-      // Cheekbone warmth and hollow below it.
-      float cheek = 1.0 - smoothstep(0.15, 0.42, length(vec2(abs(p.x) - 0.42, p.z + 0.08)));
-      faceCol *= mix(vec3(1.0), vec3(1.05, 0.90, 0.86), cheek * 0.45);
-      faceCol *= 1.0 - 0.14 * smoothstep(0.40, 0.62, abs(p.x)) * smoothstep(-0.62, -0.40, p.z) *
-                             (1.0 - smoothstep(-0.30, -0.14, p.z));
-    }
-
-    // Natural trimmed athletic beard / jawline stubble.
-    if (hasBeard && p.y > 0.05 && p.z < -0.16 && p.z > -0.92)
-    {
-      float beardMask = smoothstep(0.05, 0.30, p.y) * smoothstep(-0.16, -0.34, p.z) *
-                        (0.68 + 0.32 * strand);
-      faceCol = mix(faceCol, hairBase * 0.88, beardMask * 0.68);
-    }
-    albedo = faceCol;
-    skinMask = 1.0 - fadeStubble * 0.7;
+    spec = 0.026;
+    albedo = paintFace(localRef * 0.1, uv.y, grain, rough, spec, skinMask);
   }
-  else if (region == 5)  // 3D Sculpted Layered Hair Crown
+  else if (region == 5)  // Hair
   {
-    vec3 p = normalize(localRef);
-    float strand = valueNoise(vec2(atan(p.x, p.y) * 34.0, p.z * 22.0 + meta.z * 13.0));
-    float fineStrand = valueNoise(vec2(atan(p.x, p.y) * 72.0, p.z * 38.0));
-    float crownShade = mix(0.76, 1.12, smoothstep(-0.1, 0.85, p.z));
-    albedo = colB.rgb * 0.42 * (0.76 + 0.32 * strand + 0.14 * fineStrand) * crownShade;
-    rough = 0.74;
-    spec = 0.042;
+    vec3 p = localRef * 0.1;
+    float around = atan(p.x, p.y + 0.01);
+    // Strands run from the crown down.
+    float lock_ = valueNoise(vec2(around * 11.0 + meta.z * 31.0, p.z * 34.0));
+    float strand = valueNoise(vec2(around * 62.0 + lock_ * 2.0, p.z * 55.0 + meta.z * 13.0));
+    float fine = valueNoise(vec2(around * 190.0 + lock_ * 3.0, p.z * 90.0));
+    // On the crown they fall outwards instead of meeting in a point.
+    float crown = smoothstep(0.052, 0.085, p.z);
+    vec2 combed = vec2(p.x * 520.0 + lock_ * 2.0, p.y * 90.0 + meta.z * 13.0);
+    strand = mix(strand, valueNoise(combed), crown);
+    fine = mix(fine, valueNoise(combed * vec2(2.7, 1.8)), crown);
+    float root = smoothstep(-0.002, 0.020, uv.y);
+    albedo = hairColour(colB.rgb) * (0.55 + 0.38 * lock_ + 0.42 * strand + 0.25 * fine * closeUp) *
+             mix(0.62, 1.0, root);
+    height = (lock_ * 0.0016 + strand * 0.0007);
+    rough = 0.52;
+    spec = 0.040;
   }
   else if (region == 6)  // Continuous Leg: shorts leg -> bare thigh & knee -> high sock
   {
@@ -409,7 +493,7 @@ void main()
     spec = mix(0.055, 0.095, wetness);
   }
 
-  if (skinMask > 0.5 && closeUp > 0.01)
+  if (skinMask > 0.5 && closeUp > 0.01 && region != 4)
   {
     // Pores and faint mottling.
     float pores = valueNoise(localRef.xy * 95.0 + localRef.z * 61.0);

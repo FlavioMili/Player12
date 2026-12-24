@@ -58,8 +58,6 @@ struct BladeUniforms
   std::array<float, 4> shape{};
 };
 
-/** Blades grown at most, a square of this many per side. */
-constexpr float BLADE_SIDE = 320.0F;
 constexpr float BLADE_HEIGHT = 0.024F;
 constexpr float BLADE_WIDTH = 0.0055F;
 /** Blades thinner than this on screen are left to the turf texture. */
@@ -366,7 +364,8 @@ class PitchPass final : public Pass
     const auto& forward = frame.uniforms.forward;
     const RenderMath::Vec3 eye = frame.scene.eye;
     const float reach = forward[3] * BLADE_WIDTH / BLADE_MIN_PIXELS;
-    if (reach < BLADE_MIN_REACH || eye.z >= reach) return false;
+    const float side = frame.context.graphics().grassBlades;
+    if (side < 1.0F || reach < BLADE_MIN_REACH || eye.z >= reach) return false;
     const float level = std::max(std::hypot(forward[0], forward[1]), 1e-3F);
     // Level distance to where the view axis meets the ground.
     const float hit = forward[2] < -1e-3F ? eye.z * level / -forward[2] : reach;
@@ -375,7 +374,7 @@ class PitchPass final : public Pass
     const float radius = std::min(reach * 0.6F, 12.0F);
     // Fixed steps, so that the grid stays put while the camera zooms.
     float cell = 0.018F;
-    while (cell * BLADE_SIDE < radius * 2.0F) cell *= 1.5F;
+    while (cell * side < radius * 2.0F) cell *= 1.5F;
     blades.patch = {eye.x + (forward[0] / level * centre),
                     eye.y + (forward[1] / level * centre), radius, cell};
     blades.shape = {std::ceil(radius * 2.0F / cell), BLADE_HEIGHT,

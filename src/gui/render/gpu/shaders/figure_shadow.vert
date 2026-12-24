@@ -22,6 +22,8 @@ struct FigureInstance
   vec4 boots;
   vec4 hands;
   vec4 print;
+  vec4 face;
+  vec4 mood;
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Figures

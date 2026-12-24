@@ -21,6 +21,7 @@ layout(set = UNIFORM_SET, binding = 0, std140, row_major) uniform Frame
   vec4 params;         // x day, y wetness, z lights, w rain
   vec4 weather;        // x sunset, y snow, z lightning, w overcast
   vec4 viewport;       // width, height, 1/width, 1/height
+  vec4 quality;        // x 0 plain .. 1 detailed turf
 } frame;
 
 // Light is stored compressed to 0..1, so that MSAA averages what will be seen:
