@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "model/match_tuning.h"
+#include "model/match_dimensions.h"
 
 /**
  * Per-match balance settings, independent of the engine's mutable state.
@@ -29,7 +29,7 @@ struct MatchContext
   float goalRateScale = 1.0F;
   /** Mean and spread of the referee strictness drawn at kick-off. */
   float refereeStrictnessMean = 1.0F;
-  float refereeStrictnessSd = MatchTuning::Discipline::STRICTNESS_SD;
+  float refereeStrictnessSd = MatchDimensions::REFEREE_STRICTNESS_SD;
   /** Scales the home edge on attributes, execution and refereeing;
    * 0 represents a neutral venue. */
   float homeAdvantageScale = 1.0F;

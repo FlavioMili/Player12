@@ -20,6 +20,7 @@
 #include "model/match_engine.h"
 #include "model/match_first_touch_knobs.h"
 #include "model/match_strike_knobs.h"
+#include "model/match_tuning.h"
 
 /** Everything a contact's difficulty reads. Directions are metric unit
  * vectors, velocities metric m/s. */

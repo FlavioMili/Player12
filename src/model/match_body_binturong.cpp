@@ -39,6 +39,7 @@
 #include "model/match_possession_control.h"
 #include "model/match_recorder.h"
 #include "model/match_rules.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 
 using namespace MatchEngineInternal;

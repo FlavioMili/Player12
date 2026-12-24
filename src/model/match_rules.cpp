@@ -11,6 +11,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "model/match_tuning.h"
+
 std::string_view matchEventTypeName(MatchEventType type)
 {
   using enum MatchEventType;

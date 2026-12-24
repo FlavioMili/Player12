@@ -39,6 +39,7 @@
 #include "model/match_game_xg.h"
 #include "model/match_possession_coordination.h"
 #include "model/match_recorder.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/role_utils.h"
 

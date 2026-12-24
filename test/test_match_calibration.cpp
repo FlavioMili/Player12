@@ -24,6 +24,7 @@
 
 #include "global/stats_config.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/team.h"
 

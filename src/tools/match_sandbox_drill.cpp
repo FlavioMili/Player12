@@ -22,6 +22,7 @@
 #include "gui/widgets/text.h"
 #include "gui/widgets/theme.h"
 #include "model/lineup.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/strategy.h"
 #include "tools/match_sandbox_page_ui.h"

@@ -42,6 +42,7 @@
 #include "model/match.h"
 #include "model/match_engine.h"
 #include "model/match_scheduler.h"
+#include "model/match_tuning.h"
 #include "test_worlds.h"
 
 namespace

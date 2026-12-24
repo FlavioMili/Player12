@@ -26,6 +26,7 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "model/role_utils.h"
 #include "model/team.h"
 

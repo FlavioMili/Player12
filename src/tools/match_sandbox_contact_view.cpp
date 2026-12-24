@@ -23,6 +23,7 @@
 #include "global/paths.h"
 #include "gui/gui_view.h"
 #include "gui/widgets/theme.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_bench_scene.h"
 #include "tools/match_sandbox_page_ui.h"
 #include "tools/match_sandbox_text.h"

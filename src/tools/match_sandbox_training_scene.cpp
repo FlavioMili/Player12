@@ -24,6 +24,7 @@
 #include "gui/gui_view.h"
 #include "gui/render/match_renderer_2d.h"
 #include "gui/widgets/theme.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_page_ui.h"
 #include "tools/match_sandbox_setup.h"
 #include "tools/match_sandbox_text.h"

@@ -33,6 +33,7 @@
 #include "gui/gui_view.h"
 #include "gui/scenes/match_scene.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "model/settings_manager.h"
 
 /** GUI classes grant their internals to this name (see test_game_flow). */

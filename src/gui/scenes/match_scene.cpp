@@ -46,6 +46,7 @@
 #include "model/injury.h"
 #include "model/match.h"
 #include "model/match_rules.h"
+#include "model/match_tuning.h"
 #include "model/role_utils.h"
 #include "model/settings_manager.h"
 #include "model/team.h"

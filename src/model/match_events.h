@@ -15,8 +15,8 @@
 #include <string_view>
 
 #include "global/types.h"
+#include "model/match_dimensions.h"
 #include "model/match_point.h"
-#include "model/match_tuning.h"
 
 /** Machine-readable category of a match event. */
 enum class MatchEventType : std::uint8_t
@@ -103,8 +103,8 @@ struct MatchEvent
   bool isHomeTeam = false;
   PlayerID primaryPlayerId = 0;
   PlayerID secondaryPlayerId = 0;
-  PitchPoint position{MatchTuning::Pitch::MATCH_CENTRE_X_METRES,
-                      MatchTuning::Pitch::MATCH_CENTRE_Y_METRES};
+  PitchPoint position{MatchDimensions::Pitch::MATCH_CENTRE_X_METRES,
+                      MatchDimensions::Pitch::MATCH_CENTRE_Y_METRES};
   float xg = 0.0F;
   MatchEventDetail detail = MatchEventDetail::NONE;
   /** Score once the event happened (after the goal for a goal). */
@@ -200,7 +200,7 @@ struct PlayerMatchStats
   /** Physical condition in [0, 1] when the player last left or at the end. */
   float condition = 1.0F;
   /** Event-driven rating, 6.0 baseline, bounded to [3, 10]. */
-  float rating = MatchTuning::Rating::BASELINE;
+  float rating = MatchDimensions::RATING_BASELINE;
 };
 
 enum class SubstitutionReason : std::uint8_t

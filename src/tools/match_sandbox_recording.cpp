@@ -26,6 +26,7 @@
 
 #include "controller/game_controller.h"
 #include "global/build_info.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_recorder.h"
 #include "tools/match_sandbox_rewind.h"
 

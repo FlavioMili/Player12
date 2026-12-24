@@ -38,6 +38,7 @@
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
 #include "model/match_scenario.h"
+#include "model/match_tuning.h"
 #include "model/team.h"
 #include "tools/match_sandbox_detail.h"
 #include "tools/match_sandbox_drill.h"

@@ -32,6 +32,7 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/inbox.h"
+#include "model/match_tuning.h"
 #include "model/onboarding.h"
 #include "settings_manager.h"
 

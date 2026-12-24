@@ -20,6 +20,7 @@
 
 #include "gui/widgets/theme.h"
 #include "model/match_engine_internal.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_setup.h"
 
 namespace

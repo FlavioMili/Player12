@@ -33,6 +33,7 @@
 #include "gui/render/imatch_renderer.h"
 #include "gui/widgets/theme.h"
 #include "model/match_engine_internal.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_drill.h"
 #include "tools/match_sandbox_text.h"
 

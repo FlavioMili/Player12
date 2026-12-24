@@ -16,6 +16,7 @@
 
 #include "gui/widgets/theme.h"
 #include "model/match_pitch.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 
 namespace

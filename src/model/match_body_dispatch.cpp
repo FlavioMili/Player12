@@ -19,6 +19,7 @@
 
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
+#include "model/match_tuning.h"
 
 void MatchEngine::integrateMovements(const std::uint8_t* slots,
                                      std::size_t count, float dt, bool walking)

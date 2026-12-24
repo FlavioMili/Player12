@@ -17,6 +17,7 @@
 
 #include "global/logger.h"
 #include "gui/input_actions.h"
+#include "model/match_tuning.h"
 
 namespace
 {

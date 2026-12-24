@@ -65,6 +65,7 @@
 #include "global/logger.h"
 #include "global/runtime_paths.h"
 #include "gui/gui_view.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_bench.h"
 #include "tools/match_sandbox_checks.h"
 #include "tools/match_sandbox_measure.h"

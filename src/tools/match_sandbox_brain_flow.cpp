@@ -28,6 +28,7 @@
 #include "model/match_engine.h"
 #include "model/match_game_xg.h"
 #include "model/match_scenario.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/strategy.h"
 #include "model/tactics.h"

@@ -20,6 +20,8 @@
 #include <string_view>
 #include <utility>
 
+#include "model/match_tuning.h"
+
 namespace
 {
 using Clock = std::chrono::steady_clock;

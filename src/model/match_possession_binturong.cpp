@@ -15,6 +15,7 @@
 #include "model/match_engine_internal.h"
 #include "model/match_possession_claim.h"
 #include "model/match_possession_control.h"
+#include "model/match_tuning.h"
 
 using namespace MatchEngineInternal;
 

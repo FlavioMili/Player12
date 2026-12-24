@@ -20,6 +20,7 @@
 #include "gui/render/imatch_renderer.h"
 #include "gui/widgets/theme.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/role_utils.h"
 #include "tools/match_sandbox_analysis_ui.h"

@@ -15,6 +15,7 @@
 #include "model/match_pitch.h"
 #include "model/match_point.h"
 #include "model/match_possession.h"
+#include "model/match_tuning.h"
 
 namespace PossessionControl
 {
