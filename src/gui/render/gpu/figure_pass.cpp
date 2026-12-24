@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
+#include "gui/render/match_kit_colors.h"
 
 namespace MatchGpu
 {
@@ -37,6 +38,25 @@ struct FigureStyle
 };
 
 constexpr FigureStyle DEFAULT_STYLE{};
+/** Painted skin tones to diffuse reflectance: fair skin returns about half
+ * of the red light, not 80 %. */
+constexpr float SKIN_ALBEDO = 0.66F;
+/** Shirts nearer than this to a skin tone look like bare skin from the stand.
+ */
+constexpr float SKIN_LIKE_DISTANCE = 85.0F;
+
+/** Whether a shirt needs its trim colour on it to read as a shirt at all. */
+bool readsAsSkin(ImU32 shirt, ImU32 trim)
+{
+  constexpr std::array<ImU32, 5> TONES{
+      IM_COL32(244, 210, 184, 255), IM_COL32(214, 166, 126, 255),
+      IM_COL32(190, 138, 98, 255), IM_COL32(160, 110, 74, 255),
+      IM_COL32(128, 86, 58, 255)};
+  return kitColorDistance(shirt, trim) >= KIT_CLASH_DISTANCE &&
+         std::ranges::any_of(
+             TONES, [shirt](ImU32 tone)
+             { return kitColorDistance(shirt, tone) < SKIN_LIKE_DISTANCE; });
+}
 constexpr std::uint32_t DIGIT_W = 48;
 constexpr std::uint32_t DIGIT_H = 72;
 constexpr std::uint32_t DIGIT_ATLAS_W = DIGIT_W * 10U;
@@ -108,7 +128,7 @@ struct FigureInstance
   std::array<float, 4> hair{};    // rgb linear hair, a seed (0..1)
   std::array<float, 4> boots{};   // rgb linear boots, a isBall (0/1)
   std::array<float, 4> hands{};   // rgb linear hands/gloves, a pad
-  std::array<float, 4> print{};   // rgb linear squad print, a pad
+  std::array<float, 4> print{};   // rgb linear squad print, a two-tone shirt
 };
 
 /** Ground contact ambient occlusion disc under each figure and the ball. */
@@ -1125,7 +1145,7 @@ class FigurePass final : public Pass
       auto skin = linearColor(f.skin);
       for (std::size_t c = 0; c < 3; ++c)
       {
-        skin[c] *= 0.88F;
+        skin[c] *= SKIN_ALBEDO;
       }
       const auto hair = linearColor(f.hair);
       const auto boots = linearColor(f.boots);
@@ -1144,7 +1164,8 @@ class FigurePass final : public Pass
       inst.hair = {hair[0], hair[1], hair[2], seed};
       inst.boots = {boots[0], boots[1], boots[2], 0.0F};
       inst.hands = {hands[0], hands[1], hands[2], 0.0F};
-      inst.print = {print[0], print[1], print[2], 0.0F};
+      inst.print = {print[0], print[1], print[2],
+                    !f.touchline && readsAsSkin(f.shirt, f.trim) ? 1.0F : 0.0F};
       figList.push_back(inst);
 
       // Soft ground contact AO under each standing/running figure.

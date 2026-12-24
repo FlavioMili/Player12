@@ -23,11 +23,12 @@ namespace
 struct PostStyle
 {
   /** x: day exposure, y: night exposure, z: bloom threshold, w: bloom knee. */
-  std::array<float, 4> exposure{0.98F, 1.18F, 1.05F, 0.50F};
+  std::array<float, 4> exposure{0.90F, 1.18F, 1.05F, 0.50F};
   /** x: day bloom, y: night bloom, z: vignette strength, w: saturation. */
-  std::array<float, 4> look{0.09F, 0.25F, 0.15F, 1.09F};
-  /** x: focus distance (m), y: dof strength, z: contrast, w: sharpen. */
-  std::array<float, 4> lens{50.0F, 0.0F, 1.06F, 0.15F};
+  std::array<float, 4> look{0.09F, 0.25F, 0.15F, 1.0F};
+  /** x: focus distance (m), y: dof strength, z: contrast (0 none .. 1 full
+   * S-curve), w: sharpen. */
+  std::array<float, 4> lens{50.0F, 0.0F, 0.45F, 0.15F};
   /** Day tint (rgb) & night tint (w unused). */
   std::array<float, 4> dayGrade{1.02F, 1.00F, 0.96F, 1.0F};
   std::array<float, 4> nightGrade{0.98F, 1.00F, 1.04F, 1.0F};

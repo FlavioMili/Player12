@@ -72,9 +72,9 @@ Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
     return SDL_GPUTextureSupportsSampleCount(gpuDevice, fmt, c) &&
            SDL_GPUTextureSupportsSampleCount(gpuDevice, DEPTH_FORMAT, c);
   };
-  // Default 2x MSAA delivers crisp lines at half the MSAA memory footprint of
-  // 4x on integrated/mobile/HiDPI GPUs (overridable via FM_GPU_MSAA=1|2|4).
-  int requestedMsaa = 2;
+  // 4x MSAA smooths pitch lines, players and crowd edges; FM_GPU_MSAA=1|2|4
+  // lowers it for GPUs that are short of memory bandwidth.
+  int requestedMsaa = 4;
   if (const char* msaaEnv = std::getenv("FM_GPU_MSAA"); msaaEnv != nullptr)
   {
     requestedMsaa = std::atoi(msaaEnv);
@@ -226,6 +226,8 @@ SDL_GPUGraphicsPipeline* Context::pipeline(const PipelineDesc& desc) const
     else if (!fullscreen)
     {
       info.multisample_state.sample_count = sampleCount;
+      info.multisample_state.enable_alpha_to_coverage =
+          desc.alphaToCoverage && sampleCount != SDL_GPU_SAMPLECOUNT_1;
     }
     info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     info.depth_stencil_state.enable_depth_test = desc.depthTest && !fullscreen;

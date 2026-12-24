@@ -87,6 +87,7 @@ class CrowdPass final : public Pass
     fans.vertexResources = {.storageBuffers = 1, .uniformBuffers = 2};
     fans.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
     fans.cull = SDL_GPU_CULLMODE_NONE;
+    fans.alphaToCoverage = true;
     fanPipeline = context.pipeline(fans);
 
     PipelineDesc flags;

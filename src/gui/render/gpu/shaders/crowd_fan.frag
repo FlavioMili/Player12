@@ -40,23 +40,33 @@ void main()
   float x = (uv.x - 0.5) * 2.0 + leanX;
   float y = uv.y;
 
-  float torsoTop = 0.59 + (seed2 - 0.5) * 0.06;
-  float shoulderW = 0.68 + seed * 0.18;
-  float shoulderRound = sqrt(max(0.0, 1.0 - pow(max(0.0, (y - 0.36) / max(torsoTop - 0.35, 0.16)), 2.0)));
-  float waistTaper = mix(shoulderW * 0.94, shoulderW, smoothstep(0.0, 0.36, y));
-  float bodyHalf = waistTaper * shoulderRound;
-  bool inTorso = y <= torsoTop && abs(x) <= bodyHalf;
+  // Implicit shapes, positive inside; divided by their own screen gradient they
+  // become soft edge coverage instead of a hard cut-out.
+  float torsoTop = 0.60 + (seed2 - 0.5) * 0.06;
+  float shoulderW = 0.62 + seed * 0.16;
+  float halfTorso = mix(shoulderW * 0.90, shoulderW, smoothstep(0.0, 0.34, y));
+  float torso = 1.0 - length(vec2(x / halfTorso, max(y - 0.34, 0.0) / (torsoTop - 0.34)));
 
-  float headY = torsoTop + 0.14;
-  vec2 headPos = vec2((x - (seed2 - 0.5) * 0.06) / (0.20 + seed * 0.03),
-                      (y - headY) / 0.125);
-  bool inHead = length(headPos) <= 1.0;
-  bool inNeck = y > torsoTop - 0.04 && y < headY - 0.06 && abs(x) < 0.10;
+  float headY = torsoTop + 0.125;
+  vec2 headPos = vec2((x - (seed2 - 0.5) * 0.06) / (0.265 + seed * 0.03),
+                      (y - headY) / 0.130);
+  float head = 1.0 - length(headPos);
+  float neck = min((0.13 - abs(x)) * 4.0, min(y - torsoTop + 0.08, headY - y) * 4.0);
+
+  float torsoCover = clamp(torso / max(fwidth(torso), 1e-4) + 0.5, 0.0, 1.0);
+  float headCover = clamp(head / max(fwidth(head), 1e-4) + 0.5, 0.0, 1.0);
+  float neckCover = clamp(neck / max(fwidth(neck), 1e-4) + 0.5, 0.0, 1.0);
 
   bool inArms = cheer > 0.25 && y > 0.46 && y < 0.94 && abs(x) > 0.46 && abs(x) < 0.66;
   bool inScarf = hasScarf && cheer > 0.32 && y > 0.84 && y < 0.96 && abs(x) < 0.88;
+  bool inHead = headCover >= 0.5;
+  bool inNeck = !inHead && torsoCover < 0.5 && neckCover >= 0.5;
 
-  if (!inTorso && !inHead && !inNeck && !inArms && !inScarf)
+  float cover = max(max(torsoCover, headCover), neckCover);
+  if (inArms || inScarf) cover = 1.0;
+  // How much of one person a pixel spans: small printed detail fades with it.
+  float detail = 1.0 - smoothstep(0.10, 0.28, fwidth(uv.y) * 2.0);
+  if (cover < 0.08)
   {
     discard;
   }
@@ -75,7 +85,7 @@ void main()
     vec3 teamTrim = homeFan ? style.homeTrim.rgb : style.awayTrim.rgb;
     // Blend stored colour with canonical club kit so colours stay punchy & rich.
     vec3 vivid = mix(rawCloth, (seed > 0.78 ? teamTrim : teamShirt), 0.55);
-    cloth = vivid * (0.76 + 0.20 * seed2);
+    cloth = mix(vec3(dot(vivid, vec3(0.2126, 0.7152, 0.0722))), vivid, 0.90) * (0.46 + 0.26 * seed2);
   }
   else
   {
@@ -107,12 +117,12 @@ void main()
     }
     bool isHair = headPos.y > (wearsHat ? -0.14 : -0.04) ||
                   (headPos.y > -0.36 && abs(headPos.x) > 0.64);
-    albedo = isHair ? hairCol : headCol.rgb * 0.66;
+    albedo = isHair ? hairCol : headCol.rgb * 0.48;
     albedo *= 0.74 + 0.26 * (1.0 - headPos.x * headPos.x);
   }
   else if (inNeck)
   {
-    albedo = headCol.rgb * 0.42;
+    albedo = headCol.rgb * 0.34;
   }
   else
   {
@@ -121,7 +131,7 @@ void main()
     {
       vec3 trimC = isTeam ? (homeFan ? style.homeTrim.rgb : style.awayTrim.rgb) * 0.66
                           : cloth * 0.62;
-      albedo = mix(albedo, trimC, hasScarf ? 0.78 : 0.42);
+      albedo = mix(albedo, trimC, (hasScarf ? 0.78 : 0.42) * detail);
     }
     // Subtle jersey stripe / hoodie pocket / coat shading & deep seated-row AO.
     float cylShade = 0.62 + 0.38 * (1.0 - clamp(x * x, 0.0, 1.0));
@@ -204,5 +214,6 @@ void main()
     }
   }
 
-  outColor = opaqueOutput(lit, world);
+  // Alpha is coverage here, not depth.
+  outColor = vec4(applyFog(lit, world), cover);
 }

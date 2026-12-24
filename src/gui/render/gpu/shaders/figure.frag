@@ -17,7 +17,7 @@ layout(location = 2) in vec3 localRef;
 layout(location = 3) in vec2 uv;
 layout(location = 4) in vec4 colA;  // rgb primary, a regionId
 layout(location = 5) in vec4 colB;  // rgb secondary, a gkFlag
-layout(location = 6) in vec4 colC;  // rgb accent/print, a touchlineFlag
+layout(location = 6) in vec4 colC;  // rgb accent/print, a touchlineFlag (torso: two-tone shirt)
 layout(location = 7) in vec4 meta;
 
 layout(location = 0) out vec4 outColor;
@@ -78,6 +78,14 @@ void main()
   {
     clothMask = 1.0;
     float z = localRef.z;  // -1 waist hem .. +1 collar top
+    if (colC.a > 0.5)
+    {
+      // Broad front stripes; the back stays plain so the number is readable.
+      float across = abs(fract(localRef.x * 1.5) - 0.5);
+      float edge = max(fwidth(localRef.x) * 1.5, 0.01);
+      float stripe = smoothstep(0.25 - edge, 0.25 + edge, across);
+      albedo = mix(albedo, colB.rgb, stripe * smoothstep(-0.15, -0.05, localRef.y));
+    }
     float weave = 0.975 + 0.025 * sin(uv.x * 180.0) * sin(z * 120.0);
     float crease = 1.0 + style.detail.x * (
         0.55 * sin(uv.x * 18.8 + z * 5.0) +

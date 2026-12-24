@@ -32,10 +32,12 @@ void main()
   {
     // Tack-sharp isotropic broadcast clarity using 2 bilinear half-texel taps
     // across all camera distances (eliminates ghosting & 12-tap DoF cost).
-    vec3 blur = 0.5 * (
-        texture(picture, uv + px * 0.5).rgb +
-        texture(picture, uv - px * 0.5).rgb);
-    hdr = max(vec3(0.0), hdr + (hdr - blur) * (style.lens.w * 1.35));
+    vec3 before = texture(picture, uv - px * 0.5).rgb;
+    vec3 after = texture(picture, uv + px * 0.5).rgb;
+    vec3 sharp = hdr + (hdr - 0.5 * (before + after)) * (style.lens.w * 1.35);
+    // Never beyond the neighbourhood: overshoot turns small bright faces into
+    // white specks with dark, coloured rims.
+    hdr = clamp(sharp, min(hdr, min(before, after)), max(hdr, max(before, after)));
   }
 
   float day = clamp(frame.params.x, 0.0, 1.0);
@@ -65,11 +67,11 @@ void main()
   // Filmic tone mapping.
   vec3 mapped = acesFilmic(x);
 
-  // Subtle saturation & gentle broadcast contrast.
+  // Subtle saturation.
   float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
   float sat = style.look.w * mix(1.0, 1.08, sunset) * mix(1.0, 0.92, overcast * 0.65);
   mapped = mix(vec3(luma), mapped, sat);
-  mapped = clamp((mapped - 0.5) * style.lens.z + 0.5, 0.0, 1.0);
+  mapped = clamp(mapped, 0.0, 1.0);
 
   // Subtle TV broadcast lens edge vignette.
   vec2 centered = uv * 2.0 - 1.0;
@@ -78,6 +80,9 @@ void main()
 
   // sRGB conversion + 1-LSB dithering to eliminate banding in twilight skies.
   vec3 srgb = pow(max(mapped, vec3(0.0)), vec3(1.0 / 2.2));
+  // Contrast is an S-curve on the encoded signal: it keeps black, mid-grey and
+  // white in place, so dark turf and shadows keep all three channels.
+  srgb = mix(srgb, srgb * srgb * (3.0 - 2.0 * srgb), style.lens.z);
   float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
   outColor = vec4(clamp(srgb + dither, 0.0, 1.0), 1.0);
 }

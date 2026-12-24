@@ -21,7 +21,7 @@ struct FigureInstance
   vec4 hair;    // rgb hair, a seed
   vec4 boots;   // rgb boots, a isBall
   vec4 hands;   // rgb hands/gloves, a pad
-  vec4 print;   // rgb print, a pad
+  vec4 print;   // rgb print, a two-tone shirt
 };
 
 layout(set = 0, binding = 0, std430) readonly buffer Figures
@@ -164,10 +164,11 @@ void main()
   }
   else if (region == 8)  // Continuous arm + hand/GK glove (zero wrist seam!)
   {
-    cA = f.shirt.rgb;
+    // A two-tone shirt has contrast sleeves.
+    cA = mix(f.shirt.rgb, f.trim.rgb, f.print.a);
     cB = f.skin.rgb;
     cC = f.hands.rgb;
-    m = vec4(f.trim.rgb, max(f.trim.a, f.shorts.a));
+    m = vec4(mix(f.trim.rgb, f.shirt.rgb, f.print.a), max(f.trim.a, f.shorts.a));
   }
   else if (region == 10)  // Geodesic match football
   {
@@ -178,7 +179,7 @@ void main()
 
   colA = vec4(cA, inSkin.w);
   colB = vec4(cB, f.trim.a);
-  colC = vec4(cC, f.shorts.a);
+  colC = vec4(cC, region == 1 ? f.print.a : f.shorts.a);
   meta = m;
 
 #ifdef SHADOW

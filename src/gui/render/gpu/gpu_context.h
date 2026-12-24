@@ -159,6 +159,8 @@ struct PipelineDesc
   Blend blend = Blend::OPAQUE_DEPTH;
   bool depthTest = true;
   bool depthWrite = true;
+  /** Fragment alpha is edge coverage: soft cut-outs without sorting. */
+  bool alphaToCoverage = false;
   /** Into the shadow maps instead of the picture. */
   bool shadow = false;
   /** A full-screen pass into this format, no depth, one sample. */
