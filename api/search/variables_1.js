@@ -236,7 +236,7 @@ var searchData=
   ['appliedmaster_233',['appliedMaster',['../classAudio_1_1Mixer.html#a3f5b6c4cbc2ce24d5b0b0718c6f641c6',1,'Audio::Mixer']]],
   ['apply_234',['apply',['../structMigrations_1_1Migration.html#ad5bbf3d3a9fc1a9dfde97821455eea1d',1,'Migrations::Migration']]],
   ['appointed_235',['appointed',['../structAiManager.html#ac815abf264fb494e3ed0e86804ddbec9',1,'AiManager']]],
-  ['approach_236',['approach',['../structMatchTuning_1_1FirstTouch.html#ab389208f7f6ed3d68f0b4ae381e167d1',1,'MatchTuning::FirstTouch::APPROACH'],['../structContactProfile.html#a4fda0b378378d8fb9167b8261a47a670',1,'ContactProfile::approach']]],
+  ['approach_236',['approach',['../structContactProfile.html#a4fda0b378378d8fb9167b8261a47a670',1,'ContactProfile::approach'],['../structMatchTuning_1_1FirstTouch.html#ab389208f7f6ed3d68f0b4ae381e167d1',1,'MatchTuning::FirstTouch::APPROACH']]],
   ['approach_5fangle_237',['approach_angle',['../structMatchTuning_1_1Strike_1_1Throw.html#a75c30c2d988ceeead36183461187d8ae',1,'MatchTuning::Strike::Throw::APPROACH_ANGLE'],['../structMatchTuning_1_1Strike_1_1Profile.html#a01493afc8e964abf9e6ff2e0644bf7dc',1,'MatchTuning::Strike::Profile::APPROACH_ANGLE'],['../structMatchTuning_1_1Strike_1_1Header.html#a935034f64739cefb94a6a4607cf06e45',1,'MatchTuning::Strike::Header::APPROACH_ANGLE'],['../structMatchTuning_1_1Strike_1_1Clearance.html#abb816a5c9224c76588d52cc5cc2beb8b',1,'MatchTuning::Strike::Clearance::APPROACH_ANGLE']]],
   ['approach_5fdays_238',['APPROACH_DAYS',['../namespaceStaffCareers.html#a3951cd58ba63bcf015aca19b18bfb5a5',1,'StaffCareers']]],
   ['approach_5frows_239',['approach_rows',['../classStaffScene.html#a76188701de6bfc55cd536e3b1a0c8fc0',1,'StaffScene']]],

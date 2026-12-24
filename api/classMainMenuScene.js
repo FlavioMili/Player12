@@ -8,6 +8,7 @@ var classMainMenuScene =
     [ "getID", "classMainMenuScene.html#ac65f4aa576ae71cb9fac4a1154edca49", null ],
     [ "handleEvent", "classMainMenuScene.html#a2218b8d08bd319269d1df47ebb434b4d", null ],
     [ "handleWorldChoice", "classMainMenuScene.html#ae011857067fb306ae344485dcfad3396", null ],
+    [ "isStill", "classMainMenuScene.html#a32db5f9365fc80ca921f0beaf8fcb1ec", null ],
     [ "loadCachedMetadata", "classMainMenuScene.html#a82f65d6ccb644e67c2f31f23523de589", null ],
     [ "onEnter", "classMainMenuScene.html#a1a2c7488fb70643fe55552f87bdce1ba", null ],
     [ "openBackups", "classMainMenuScene.html#afa3b516cb9ddefbcdc7742bfe8be0613", null ],

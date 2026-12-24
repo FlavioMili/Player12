@@ -27,7 +27,7 @@ var searchData=
   ['perworld_24',['PerWorld',['../classWorld_1_1PerWorld.html',1,'World']]],
   ['phasechange_25',['PhaseChange',['../structSandboxRecorder_1_1PhaseChange.html',1,'SandboxRecorder']]],
   ['phasespan_26',['PhaseSpan',['../structMatchReview_1_1PhaseSpan.html',1,'MatchReview']]],
-  ['pitch_27',['pitch',['../structMatchTuning_1_1Pitch.html',1,'MatchTuning::Pitch'],['../structMatchSceneTuning_1_1Pitch.html',1,'MatchSceneTuning::Pitch']]],
+  ['pitch_27',['pitch',['../structMatchSceneTuning_1_1Pitch.html',1,'MatchSceneTuning::Pitch'],['../structMatchDimensions_1_1Pitch.html',1,'MatchDimensions::Pitch']]],
   ['pitchgoal_28',['PitchGoal',['../structPitchGoal.html',1,'']]],
   ['pitchgrid_29',['PitchGrid',['../structStadium3D_1_1PitchGrid.html',1,'Stadium3D']]],
   ['pitchlaws_30',['PitchLaws',['../structPitchLaws.html',1,'']]],

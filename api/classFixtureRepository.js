@@ -8,5 +8,6 @@ var classFixtureRepository =
     [ "loadTeamMatchReports", "classFixtureRepository.html#a82cc21133c063412aae55a96d07d85f4", null ],
     [ "saveCalendar", "classFixtureRepository.html#a1bb6d07de5f0947dd01b368c53c27590", null ],
     [ "saveMatchReports", "classFixtureRepository.html#a71139464df7776169dda22b89749b6f4", null ],
+    [ "trimMatchReports", "classFixtureRepository.html#a919f3aebbd20ea47e8bd865cf468de37", null ],
     [ "db_conn", "classFixtureRepository.html#af8ea27a0c985f18b5a861b5a96f27243", null ]
 ];

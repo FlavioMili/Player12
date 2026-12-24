@@ -140,6 +140,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a68d00d274fd94a109ba112c7a9d74327" id="r_a68d00d274fd94a109ba112c7a9d74327"><td class="memItemLeft" align="right" valign="top"><a class="el" href="gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942f">SceneID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInboxScene.html#a68d00d274fd94a109ba112c7a9d74327">getID</a> () const override</td></tr>
 <tr class="memdesc:a68d00d274fd94a109ba112c7a9d74327"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets the ID of the scene.  <br /></td></tr>
 <tr class="separator:a68d00d274fd94a109ba112c7a9d74327"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a05095d56207583d0f905745aa8b2fe3e" id="r_a05095d56207583d0f905745aa8b2fe3e"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInboxScene.html#a05095d56207583d0f905745aa8b2fe3e">isStill</a> () const override</td></tr>
+<tr class="separator:a05095d56207583d0f905745aa8b2fe3e"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="inherit_header pub_methods_classManagementScene"><td colspan="2" onclick="javascript:toggleInherit('pub_methods_classManagementScene')"><img src="closed.png" alt="-"/>&#160;Public Member Functions inherited from <a class="el" href="classManagementScene.html">ManagementScene</a></td></tr>
 <tr class="memitem:a002354c4cc06868e4fe31e6d06526296 inherit pub_methods_classManagementScene" id="r_a002354c4cc06868e4fe31e6d06526296"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagementScene.html#a002354c4cc06868e4fe31e6d06526296">ManagementScene</a> (<a class="el" href="classGUIView.html">GUIView</a> *guiViewPtr)</td></tr>
 <tr class="separator:a002354c4cc06868e4fe31e6d06526296 inherit pub_methods_classManagementScene"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -156,6 +158,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ac1a144db5815e153495cafeb1182328b inherit pub_methods_classManagementScene"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a681f04573707e0ff942161479ea746bb inherit pub_methods_classManagementScene" id="r_a681f04573707e0ff942161479ea746bb"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structNavEntry.html">NavEntry</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagementScene.html#a681f04573707e0ff942161479ea746bb">historyEntry</a> () const override</td></tr>
 <tr class="separator:a681f04573707e0ff942161479ea746bb inherit pub_methods_classManagementScene"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a30c0eb85b1bcc3b399ec3561b9c4b759 inherit pub_methods_classManagementScene" id="r_a30c0eb85b1bcc3b399ec3561b9c4b759"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classManagementScene.html#a30c0eb85b1bcc3b399ec3561b9c4b759">isStill</a> () const override</td></tr>
+<tr class="separator:a30c0eb85b1bcc3b399ec3561b9c4b759 inherit pub_methods_classManagementScene"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="inherit_header pub_methods_classGUIScene"><td colspan="2" onclick="javascript:toggleInherit('pub_methods_classGUIScene')"><img src="closed.png" alt="-"/>&#160;Public Member Functions inherited from <a class="el" href="classGUIScene.html">GUIScene</a></td></tr>
 <tr class="memitem:a081a8cd71983dc6f1dc8fb86c626cd11 inherit pub_methods_classGUIScene" id="r_a081a8cd71983dc6f1dc8fb86c626cd11"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIScene.html#a081a8cd71983dc6f1dc8fb86c626cd11">GUIScene</a> (<a class="el" href="classGUIView.html">GUIView</a> *guiView_ptr)</td></tr>
 <tr class="memdesc:a081a8cd71983dc6f1dc8fb86c626cd11 inherit pub_methods_classGUIScene"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructs a new <a class="el" href="classGUIScene.html" title="Base class for all GUI scenes.">GUIScene</a>.  <br /></td></tr>
@@ -424,6 +428,34 @@ Additional Inherited Members</h2></td></tr>
 <p><a class="el" href="classGUIView.html" title="Main view manager for the GUI. Handles scenes and overlays.">GUIView</a> uses this identifier to apply match-specific event and scene behavior. </p>
 
 <p>Implements <a class="el" href="classGUIScene.html#adc23f98639a131403f09cc46133fcd04">GUIScene</a>.</p>
+
+</div>
+</div>
+<a id="a05095d56207583d0f905745aa8b2fe3e" name="a05095d56207583d0f905745aa8b2fe3e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a05095d56207583d0f905745aa8b2fe3e">&#9670;&#160;</a></span>isStill()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool InboxScene::isStill </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">override</span><span class="mlabel">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>The draw ceremony reveals its ties one by one. </p>
+
+<p>Reimplemented from <a class="el" href="classGUIScene.html#a36d51b1ed36879d8460e3ffbe1092aa1">GUIScene</a>.</p>
 
 </div>
 </div>

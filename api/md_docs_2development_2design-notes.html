@@ -96,8 +96,8 @@ $(document).ready(function(){initNavTree('md_docs_2development_2design-notes.htm
   <div class="headertitle"><div class="title">Design notes recovered from Spec Kitty</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md39"></a> This page preserves rationale from the local Spec Kitty planning and implementation records, checked against the repository on 2026-10-07. The original working files are ignored by Git, so the explanations below are self-contained and do not require that archive in a fresh clone. They do not imply that every planned requirement was implemented.</p>
-<h1><a class="anchor" id="autotoc_md40"></a>
+<div class="textblock"><p><a class="anchor" id="autotoc_md40"></a> This page preserves rationale from the local Spec Kitty planning and implementation records, checked against the repository on 2026-10-07. The original working files are ignored by Git, so the explanations below are self-contained and do not require that archive in a fresh clone. They do not imply that every planned requirement was implemented.</p>
+<h1><a class="anchor" id="autotoc_md41"></a>
 Source provenance</h1>
 <p>The mission archive is <code>.local-tools/spec-workspace/kitty-specs/open-football-manager-01M3HB8T/</code>. These original paths identify historical private records, now archived outside the checkout in <code>FootballManagement-private-archive/private-tools-2026-10-13.tar.gz</code>. They are not required to build or run the public project. These records informed the developer guides:</p>
 <table class="markdownTable">
@@ -119,7 +119,7 @@ Source provenance</h1>
 <td class="markdownTableBodyNone"><code>.kittify/evidence/01M4BBK427BVRD06YZR70MV38C/evidence.md</code>   </td><td class="markdownTableBodyNone">Short Play halves, restart pacing/support and consistent keeper reach; a duplicate plan exists under <code>01M4BBVV9ZKXW8VSPSF0XGSVEN</code>   </td></tr>
 </table>
 <p>The gameplay evidence files end at a proposed-plan/review boundary. Their presence alone does not prove implementation; the current <code>PlayModeTest</code> and keeper-rule tests are the implementation references. Historical handoff timing and calibration numbers are not fresh measurements of this checkout and are not presented as current test results.</p>
-<h1><a class="anchor" id="autotoc_md41"></a>
+<h1><a class="anchor" id="autotoc_md42"></a>
 Rationale that still applies</h1>
 <p><b>One match model, several ways to observe or control it.</b> The planning records sought consistent football across watched, headless and controlled matches. The current engine owns outcomes; the GUI supplies input and renders snapshots. Human control replaces decisions for one player while retaining physical execution. This prevents a second set of football rules growing in the input controller or renderer.</p>
 <p><b>Plan together, move afterwards.</b> The implementation handoff explains the shared target-planning pass: moving a player immediately after choosing his target lets later players react to a different picture. Selecting targets before batched movement removes that ordering bias and permits efficient movement kernels. The current <code>updateMovement()</code> preserves this sequence.</p>
@@ -127,7 +127,7 @@ Rationale that still applies</h1>
 <p><b>Vary execution without changing the score directly.</b> The engine handoff's <a class="el" href="structMatchContext.html">MatchContext</a> controls finishing precision, referee strictness and the home edge through existing mechanisms. Level normalization was introduced because changing all players' quality also changes defenders and keepers, which can produce surprising scoring trends. Evaluate both absolute level and relative team strength when tuning those effects.</p>
 <p><b>Treat speedups as either exact or statistical changes.</b> The handoff separates arithmetic-preserving optimizations from changes that alter outcomes. Current background fidelity only coarsens selected restart waits, and must be compared with full fidelity through aggregate balance. Replay tests compare the same inputs and fidelity. Neither test substitutes for the other.</p>
 <p><b>Shorten the played clock without speeding up bodies.</b> The later gameplay plan addresses 45-minute real-time halves and long restart waits. Current Play mode scales the displayed clock, bounds waits and keeps the physical timestep. The keeper change uses a shared horizontal/vertical reach budget across contact paths so claim, save and dive geometry do not contradict each other.</p>
-<h1><a class="anchor" id="autotoc_md42"></a>
+<h1><a class="anchor" id="autotoc_md43"></a>
 Planned contracts versus current implementation</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -150,7 +150,7 @@ Planned contracts versus current implementation</h1>
 <td class="markdownTableBodyNone">Fitted xG model and <code>targets.json</code> lab input   </td><td class="markdownTableBodyNone">xG is currently an in-code heuristic; lab targets are compiled in <a href="../../src/tools/lab_report.cpp">lab_report.cpp</a>.   </td></tr>
 </table>
 <p>When reviving an old work package, first locate its current symbols and tests. Keep useful requirements, but rewrite examples against the working API. A historical contract marked “final” is not evidence that a class, file format or runtime option exists.</p>
-<h1><a class="anchor" id="autotoc_md43"></a>
+<h1><a class="anchor" id="autotoc_md44"></a>
 This documentation and extension pass</h1>
 <p>The developer guides promote the verified explanations into maintained docs and add block-level comments to the engine's planning, stepping, execution and ownership boundaries. They also correct the legacy grid-weight description and document snapshot borrowing explicitly.</p>
 <p>The small functional addition is <code><a class="el" href="structMatchSimulationInput.html#a105bc559210fc7625b07768b3e2b70a5">MatchSimulationInput::context_override</a></code>, using a shared <code><a class="el" href="match__context_8h.html">match_context.h</a></code> value type. It allows a headless fixture to replace its league-derived settings without changing global tables. No override preserves the existing path. Tests compare explicit defaults, explicit league settings, clearing an override, clamping/fallback and sequential/parallel runs. See <a class="el" href="md_docs_2development_2extending-and-modding.html">Extending and modding</a> for the full contract. </p>

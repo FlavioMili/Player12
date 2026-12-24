@@ -230,6 +230,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:ab2af903949c3574b334b5ae3d349cad9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af9726402be6b2677c160c7213be0868a" id="r_af9726402be6b2677c160c7213be0868a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#af9726402be6b2677c160c7213be0868a">handleEvents</a> ()</td></tr>
 <tr class="separator:af9726402be6b2677c160c7213be0868a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a1ae1e7c67b9ec51ffc602dfd78bfb1e3" id="r_a1ae1e7c67b9ec51ffc602dfd78bfb1e3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a1ae1e7c67b9ec51ffc602dfd78bfb1e3">restWhileStill</a> ()</td></tr>
+<tr class="separator:a1ae1e7c67b9ec51ffc602dfd78bfb1e3"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a8a2fde03bd86fcbc98049eddd976b2e5" id="r_a8a2fde03bd86fcbc98049eddd976b2e5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a8a2fde03bd86fcbc98049eddd976b2e5">update</a> (float deltaTime)</td></tr>
 <tr class="separator:a8a2fde03bd86fcbc98049eddd976b2e5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aab2105ec50a97925112d97cdd5456a15" id="r_aab2105ec50a97925112d97cdd5456a15"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#aab2105ec50a97925112d97cdd5456a15">render</a> ()</td></tr>
@@ -299,6 +301,8 @@ Private Attributes</h2></td></tr>
 <tr class="separator:ac5f7cc14bacf0f00c030017f64e9da15"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7705639d8c89a9cadf594f6f6439e7ad" id="r_a7705639d8c89a9cadf594f6f6439e7ad"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classSwipeGesture.html">SwipeGesture</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a7705639d8c89a9cadf594f6f6439e7ad">swipe_gesture</a></td></tr>
 <tr class="separator:a7705639d8c89a9cadf594f6f6439e7ad"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a357741a2455c86473bacdafd68f3e7b9" id="r_a357741a2455c86473bacdafd68f3e7b9"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classFramePacing.html">FramePacing</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a357741a2455c86473bacdafd68f3e7b9">frame_pacing</a></td></tr>
+<tr class="separator:a357741a2455c86473bacdafd68f3e7b9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a295b0d82742d1e6d5a332459c7cc9ee0" id="r_a295b0d82742d1e6d5a332459c7cc9ee0"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classGUIView.html#a5599174075b54d4caad80c213daedad0">PendingAction</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#a295b0d82742d1e6d5a332459c7cc9ee0">pendingAction</a> = <a class="el" href="classGUIView.html#a5599174075b54d4caad80c213daedad0ab50339a10e1de285ac99d4c3990b8693">PendingAction::NONE</a></td></tr>
 <tr class="separator:a295b0d82742d1e6d5a332459c7cc9ee0"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aad7c197e9593027bfa285e436e222690" id="r_aad7c197e9593027bfa285e436e222690"><td class="memItemLeft" align="right" valign="top">std::unique_ptr&lt; <a class="el" href="classGUIScene.html">GUIScene</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIView.html#aad7c197e9593027bfa285e436e222690">pendingScene</a></td></tr>
@@ -1401,6 +1405,32 @@ Friends</h2></td></tr>
 
 </div>
 </div>
+<a id="a1ae1e7c67b9ec51ffc602dfd78bfb1e3" name="a1ae1e7c67b9ec51ffc602dfd78bfb1e3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ae1e7c67b9ec51ffc602dfd78bfb1e3">&#9670;&#160;</a></span>restWhileStill()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void GUIView::restWhileStill </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Waits for input for a while when nothing on the screen moves. </p>
+
+</div>
+</div>
 <a id="a0fef49a04f8ef5111d45273bc21ceb44" name="a0fef49a04f8ef5111d45273bc21ceb44"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0fef49a04f8ef5111d45273bc21ceb44">&#9670;&#160;</a></span>run() <span class="overload">[1/2]</span></h2>
 
@@ -1733,6 +1763,28 @@ Friends</h2></td></tr>
       <table class="memname">
         <tr>
           <td class="memname">std::unique_ptr&lt;<a class="el" href="classRuntimeEditorDialog.html">RuntimeEditorDialog</a>&gt; GUIView::editor_dialog</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a357741a2455c86473bacdafd68f3e7b9" name="a357741a2455c86473bacdafd68f3e7b9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a357741a2455c86473bacdafd68f3e7b9">&#9670;&#160;</a></span>frame_pacing</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classFramePacing.html">FramePacing</a> GUIView::frame_pacing</td>
         </tr>
       </table>
   </td>

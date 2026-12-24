@@ -6,6 +6,7 @@ var classInboxScene =
     [ "applyView", "classInboxScene.html#ad3e5f3b72c3b8e9d6d79a7118a6e2765", null ],
     [ "currentView", "classInboxScene.html#a9ffb37de5457851062ee3c3bc9e9d3e0", null ],
     [ "getID", "classInboxScene.html#a68d00d274fd94a109ba112c7a9d74327", null ],
+    [ "isStill", "classInboxScene.html#a05095d56207583d0f905745aa8b2fe3e", null ],
     [ "navSection", "classInboxScene.html#ab49d0666181295e9d6205afc60b8e686", null ],
     [ "openMessage", "classInboxScene.html#aef3715fda6bfd406c2242dd4cac6397f", null ],
     [ "rebuildDecisions", "classInboxScene.html#a5dc44a7a24f96738ac63584468c3334c", null ],

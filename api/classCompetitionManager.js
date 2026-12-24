@@ -37,5 +37,6 @@ var classCompetitionManager =
     [ "pending_deciders", "classCompetitionManager.html#a69533cbcb947b7d2ea6f593b7a63446c", null ],
     [ "pending_reports", "classCompetitionManager.html#ab81c3d4e9a473f53eda1fa9a4c6af1ae", null ],
     [ "player_stats", "classCompetitionManager.html#a4b7dc407bc014e5933f3b0581abe9e5d", null ],
+    [ "reports_trimmed_in", "classCompetitionManager.html#a0979a5912ed4140d98d0a954de214a99", null ],
     [ "season_history", "classCompetitionManager.html#a370560543bbe1df2888f8016fb0480f6", null ]
 ];

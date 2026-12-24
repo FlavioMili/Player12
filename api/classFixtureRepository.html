@@ -126,6 +126,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a71139464df7776169dda22b89749b6f4" id="r_a71139464df7776169dda22b89749b6f4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classFixtureRepository.html#a71139464df7776169dda22b89749b6f4">saveMatchReports</a> (const std::vector&lt; <a class="el" href="structMatchReport.html">MatchReport</a> &gt; &amp;reports) const</td></tr>
 <tr class="memdesc:a71139464df7776169dda22b89749b6f4"><td class="mdescLeft">&#160;</td><td class="mdescRight">Inserts or replaces match reports (keyed by date and teams).  <br /></td></tr>
 <tr class="separator:a71139464df7776169dda22b89749b6f4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a919f3aebbd20ea47e8bd865cf468de37" id="r_a919f3aebbd20ea47e8bd865cf468de37"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classFixtureRepository.html#a919f3aebbd20ea47e8bd865cf468de37">trimMatchReports</a> (uint16_t first_season) const</td></tr>
+<tr class="memdesc:a919f3aebbd20ea47e8bd865cf468de37"><td class="mdescLeft">&#160;</td><td class="mdescRight">Drops the player lines of reports from before <code>first_season</code>, except for the clubs the manager has worked for. They are most of a save and nothing else needs them: season totals, awards and records are stored on their own. Score, events and team statistics stay.  <br /></td></tr>
+<tr class="separator:a919f3aebbd20ea47e8bd865cf468de37"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a22d52b6d27d615fcfdb431325c4e2d6e" id="r_a22d52b6d27d615fcfdb431325c4e2d6e"><td class="memItemLeft" align="right" valign="top">std::optional&lt; <a class="el" href="structMatchReport.html">MatchReport</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classFixtureRepository.html#a22d52b6d27d615fcfdb431325c4e2d6e">loadMatchReport</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;date, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> home_id, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> away_id) const</td></tr>
 <tr class="memdesc:a22d52b6d27d615fcfdb431325c4e2d6e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads the report of one fixture, if it was stored.  <br /></td></tr>
 <tr class="separator:a22d52b6d27d615fcfdb431325c4e2d6e"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -357,6 +360,26 @@ Private Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Inserts or replaces match reports (keyed by date and teams). </p>
+
+</div>
+</div>
+<a id="a919f3aebbd20ea47e8bd865cf468de37" name="a919f3aebbd20ea47e8bd865cf468de37"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a919f3aebbd20ea47e8bd865cf468de37">&#9670;&#160;</a></span>trimMatchReports()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void FixtureRepository::trimMatchReports </td>
+          <td>(</td>
+          <td class="paramtype">uint16_t&#160;</td>
+          <td class="paramname"><em>first_season</em></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Drops the player lines of reports from before <code>first_season</code>, except for the clubs the manager has worked for. They are most of a save and nothing else needs them: season totals, awards and records are stored on their own. Score, events and team statistics stay. </p>
 
 </div>
 </div>

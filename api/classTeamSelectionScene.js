@@ -6,6 +6,7 @@ var classTeamSelectionScene =
     [ "~TeamSelectionScene", "classTeamSelectionScene.html#a86513097cab63a15ace7491e09ee8aab", null ],
     [ "backToMenu", "classTeamSelectionScene.html#a3d3277029efe0f182f70d41982617bdc", null ],
     [ "getID", "classTeamSelectionScene.html#a1f17cf244cce89632ff06827465129a0", null ],
+    [ "isStill", "classTeamSelectionScene.html#a49bf9d64a99f96a15f306cf18459237d", null ],
     [ "loadAvailableLeagues", "classTeamSelectionScene.html#ac596a64530017e3bd4e9cfd5a9a92d66", null ],
     [ "loadAvailableTeams", "classTeamSelectionScene.html#afbee19aeaa788ddbb5727eccdf0026a6", null ],
     [ "onEnter", "classTeamSelectionScene.html#ac62779c3197ab89640bf7ae790ee3ce4", null ],

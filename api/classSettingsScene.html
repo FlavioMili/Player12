@@ -148,6 +148,9 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a14a3de8c2a367dea3006aa107df4d8d6" id="r_a14a3de8c2a367dea3006aa107df4d8d6"><td class="memItemLeft" align="right" valign="top"><a class="el" href="gui__scene_8h.html#aaf4bddc3ff70ab62a07943e024b9942f">SceneID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSettingsScene.html#a14a3de8c2a367dea3006aa107df4d8d6">getID</a> () const override</td></tr>
 <tr class="memdesc:a14a3de8c2a367dea3006aa107df4d8d6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Gets the ID of this scene.  <br /></td></tr>
 <tr class="separator:a14a3de8c2a367dea3006aa107df4d8d6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab03db0b9043e84d095dfeaa3cf747ba9" id="r_ab03db0b9043e84d095dfeaa3cf747ba9"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classSettingsScene.html#ab03db0b9043e84d095dfeaa3cf747ba9">isStill</a> () const override</td></tr>
+<tr class="memdesc:ab03db0b9043e84d095dfeaa3cf747ba9"><td class="mdescLeft">&#160;</td><td class="mdescRight">True while the screen only changes through input, so the frame loop may slow down when there is none (see <a class="el" href="classFramePacing.html" title="How long the frame loop rests when nothing on the screen moves.">FramePacing</a>). Off unless a scene says so: matches, animations and background work need every frame.  <br /></td></tr>
+<tr class="separator:ab03db0b9043e84d095dfeaa3cf747ba9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="inherit_header pub_methods_classGUIScene"><td colspan="2" onclick="javascript:toggleInherit('pub_methods_classGUIScene')"><img src="closed.png" alt="-"/>&#160;Public Member Functions inherited from <a class="el" href="classGUIScene.html">GUIScene</a></td></tr>
 <tr class="memitem:a081a8cd71983dc6f1dc8fb86c626cd11 inherit pub_methods_classGUIScene" id="r_a081a8cd71983dc6f1dc8fb86c626cd11"><td class="memItemLeft" align="right" valign="top">&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGUIScene.html#a081a8cd71983dc6f1dc8fb86c626cd11">GUIScene</a> (<a class="el" href="classGUIView.html">GUIView</a> *guiView_ptr)</td></tr>
 <tr class="memdesc:a081a8cd71983dc6f1dc8fb86c626cd11 inherit pub_methods_classGUIScene"><td class="mdescLeft">&#160;</td><td class="mdescRight">Constructs a new <a class="el" href="classGUIScene.html" title="Base class for all GUI scenes.">GUIScene</a>.  <br /></td></tr>
@@ -496,6 +499,35 @@ Additional Inherited Members</h2></td></tr>
 <dl class="section return"><dt>Returns</dt><dd>The SceneID (SETTINGS). </dd></dl>
 
 <p>Implements <a class="el" href="classGUIScene.html#adc23f98639a131403f09cc46133fcd04">GUIScene</a>.</p>
+
+</div>
+</div>
+<a id="ab03db0b9043e84d095dfeaa3cf747ba9" name="ab03db0b9043e84d095dfeaa3cf747ba9"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab03db0b9043e84d095dfeaa3cf747ba9">&#9670;&#160;</a></span>isStill()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool SettingsScene::isStill </td>
+          <td>(</td>
+          <td class="paramname"></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span><span class="mlabel">override</span><span class="mlabel">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>True while the screen only changes through input, so the frame loop may slow down when there is none (see <a class="el" href="classFramePacing.html" title="How long the frame loop rests when nothing on the screen moves.">FramePacing</a>). Off unless a scene says so: matches, animations and background work need every frame. </p>
+
+<p>Reimplemented from <a class="el" href="classGUIScene.html#a36d51b1ed36879d8460e3ffbe1092aa1">GUIScene</a>.</p>
 
 </div>
 </div>

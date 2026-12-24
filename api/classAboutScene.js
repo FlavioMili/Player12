@@ -2,6 +2,7 @@ var classAboutScene =
 [
     [ "AboutScene", "classAboutScene.html#a1125a5a12b379bd9b78296442550cf64", null ],
     [ "getID", "classAboutScene.html#acd2fe3a7f7b82803b80ae4870bfe8094", null ],
+    [ "isStill", "classAboutScene.html#a3b355264ca4c6db83057be848c11c4ef", null ],
     [ "leave", "classAboutScene.html#ae47efe207003b611bc48c88e628e7173", null ],
     [ "onEnter", "classAboutScene.html#a2dfbf32d14e0ccb331565408e3511159", null ],
     [ "render", "classAboutScene.html#a7cf9a7494400e0dd30a15d088e6db50b", null ],

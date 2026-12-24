@@ -8,6 +8,8 @@ var dir_99d0482cf009f9d97a0877749b817f19 =
     [ "button_manager.h", "button__manager_8h.html", "button__manager_8h" ],
     [ "dropdown.cpp", "dropdown_8cpp.html", null ],
     [ "dropdown.h", "dropdown_8h.html", "dropdown_8h" ],
+    [ "frame_pacing.cpp", "frame__pacing_8cpp.html", null ],
+    [ "frame_pacing.h", "frame__pacing_8h.html", "frame__pacing_8h" ],
     [ "gui_constants.h", "gui__constants_8h.html", "gui__constants_8h" ],
     [ "gui_scene.cpp", "gui__scene_8cpp.html", null ],
     [ "gui_scene.h", "gui__scene_8h.html", "gui__scene_8h" ],

@@ -21,7 +21,6 @@ var match__rules_8h =
     [ "periodStartMinute", "match__rules_8h.html#a85414d6df8853c54ba0d1facc6b927ec", null ],
     [ "playerHeightMetres", "match__rules_8h.html#ad79a129dabf1df117c7dc8a322a6fda1", null ],
     [ "shootoutDecided", "match__rules_8h.html#a0aa9e08d57d3e9b3ce2dcabb2bbaa845", null ],
-    [ "staminaDrainPerSecond", "match__rules_8h.html#a47e21708f7e3209c2efdb5c3c30a51f3", null ],
     [ "tackleFoulPropensity", "match__rules_8h.html#a536c45ac506044ff83a8a83e3f34657b", null ],
     [ "tackleMake", "match__rules_8h.html#a590361c869ec063025412dfb9f18ebc7", null ],
     [ "tackleResist", "match__rules_8h.html#add79d189773f417b2c6bcc4c4b1085bb", null ],

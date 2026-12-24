@@ -99,6 +99,13 @@ $(document).ready(function(){initNavTree('md_docs_2development_2builds.html','')
 <div class="textblock"><p><a class="anchor" id="autotoc_md35"></a> For your first build, start with the <a class="el" href="md_docs_2user_2installation.html">platform installation guide</a>. For pull requests and focused verification, see <a class="el" href="md_CONTRIBUTING.html">Contributing</a> and <a class="el" href="md_docs_2development_2testing.html">Tests and tools</a>.</p>
 <p>The project requires CMake 3.29 because discovered GTest cases use the <code>TEST_LAUNCHER</code> target property. Ninja is used by the checked-in presets. Dependencies fetched by CMake are pinned to releases or commit hashes. CI uses the fixed Ubuntu 24.04 image and GCC 14 toolchain; local GCC 16 is also verified. Other C++23 compilers require their own clean validation.</p>
 <h1><a class="anchor" id="autotoc_md36"></a>
+Fast builds</h1>
+<ul>
+<li><code>cmake --preset release &amp;&amp; cmake --build --preset game</code> builds only the game.</li>
+<li>Files compiled before are reused through ccache when it is installed, also between worktrees (<code>FM_USE_CCACHE</code>, on by default). A full build stores a lot; <code>ccache -M 20G</code> keeps several of them.</li>
+<li>Headers that most of the game includes should stay light. The pitch dimensions live in <code><a class="el" href="match__dimensions_8h.html">match_dimensions.h</a></code> so that editing <code><a class="el" href="match__tuning_8h.html">match_tuning.h</a></code> rebuilds the match code only.</li>
+</ul>
+<h1><a class="anchor" id="autotoc_md37"></a>
 Presets</h1>
 <p>Run from the source root:</p>
 <div class="fragment"><div class="line">cmake --preset release</div>
@@ -116,12 +123,12 @@ Presets</h1>
 <div class="line">cmake --build --preset profile --parallel 2</div>
 </div><!-- fragment --><p><code>release</code> is portable and does not use <code>-march=native</code>. <code>profile</code> is explicitly machine-local and does. Sanitizers are enabled only by <code>debug-sanitized</code>, so a plain Debug build does not claim diagnostics it did not run. Build trees are placed under the ignored <code>build</code> directory; validation artifacts and runtime data still belong in an isolated <code>/tmp/fm-*</code> root.</p>
 <p>Tests, benchmarks, <a class="el" href="namespaceUI.html" title="Small vector icons drawn with ImDrawList (no icon font needed).">UI</a> automation, sanitizers, clang-tidy, native optimization, and source-tree compile-command copying are independent options. Production builds do not fetch GTest, Benchmark, or ImGui Test Engine. <code>fm_core</code> contains headless domain/persistence code; <code>fm_ui</code> owns Dear ImGui and scenes.</p>
-<h1><a class="anchor" id="autotoc_md37"></a>
+<h1><a class="anchor" id="autotoc_md38"></a>
 clang-tidy</h1>
 <div class="fragment"><div class="line">cmake --preset clang-tidy</div>
 <div class="line">cmake --build --preset clang-tidy --parallel 2</div>
 </div><!-- fragment --><p>This is the strict full-project audit and can expose pre-existing lint debt. For a bounded change, feed a zero-context source diff to the installed <code>clang-tidy-diff.py</code>; task evidence records the exact checks used. Tidy is attached only to project targets. Third-party include directories are system includes and vendored dependency targets are not modified.</p>
-<h1><a class="anchor" id="autotoc_md38"></a>
+<h1><a class="anchor" id="autotoc_md39"></a>
 Dependency updates</h1>
 <ol type="1">
 <li>Choose released, mutually compatible SDL3 and SDL3_ttf versions and an ImGui/Test Engine pair.</li>
@@ -129,7 +136,7 @@ Dependency updates</h1>
 <li>Configure clean <code>release</code>, <code>release-tests</code>, <code>debug-sanitized</code>, and <code>BUILD_UI_AUTOMATION=ON</code> trees; do not rely on an old FetchContent cache.</li>
 <li>Build, run the full tests, inspect dependency licenses, and record the exact hashes and results in task evidence.</li>
 </ol>
-<p>Pinned graphics/input revisions are currently SDL3 3.4.16 (<code>fa2c02bb...</code>), SDL3_ttf 3.2.2 (<code>a1ce3670...</code>), Dear ImGui <code>e8602501...</code>, and ImGui Test Engine <code>cf4b9749...</code>. The inspected Test Engine license is v1.04 (SHA-256 <code>8d01df5085b3d7c055999188bfc743354b00658be309819eb0415239820b1835</code>); its free-license terms cover this OSI-licensed public project, but must be rechecked on update. The default is to build these pinned SDL sources. <code>FM_USE_SYSTEM_SDL=ON</code> is an explicit convenience option and accepts only those exact SDL package versions.</p>
+<p>Pinned graphics/input revisions are currently SDL3 3.4.22 (release archive), SDL3_ttf 3.2.2 (<code>a1ce3670...</code>), Dear ImGui <code>e8602501...</code>, and ImGui Test Engine <code>cf4b9749...</code>. The inspected Test Engine license is v1.04 (SHA-256 <code>8d01df5085b3d7c055999188bfc743354b00658be309819eb0415239820b1835</code>); its free-license terms cover this OSI-licensed public project, but must be rechecked on update. The default is to build these pinned SDL sources. <code>FM_USE_SYSTEM_SDL=ON</code> is an explicit convenience option and accepts only those exact SDL package versions.</p>
 <p><code>FM_ENABLE_LTO=ON</code> optimises across source files when linking (about 5% less work in a simulated season with GCC 16). It is off by default because linking takes longer; the Linux release package turns it on, test builds do not.</p>
 <p>Leak detection remains enabled in sanitizer tests. The GUI executable has a narrow LeakSanitizer suppression for allocations reported from <code>libSDL3.so</code>; there is no project-wide <code>detect_leaks=0</code>. The <code>core</code>/<code>leak-check</code> CTest labels run without GUI linkage or that SDL-library suppression. </p>
 </div></div><!-- contents -->

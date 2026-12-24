@@ -96,9 +96,9 @@ $(document).ready(function(){initNavTree('md_docs_2development_2possession-valid
   <div class="headertitle"><div class="title">Possession migration close-out</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><p><a class="anchor" id="autotoc_md71"></a> Policy review is reopened following the user's objections to unvalidated numeric thresholds and the unagreed offside extension. The passing checks below establish implementation consistency and preservation only; they do not establish approval or empirical validity of those gameplay choices.</p>
+<div class="textblock"><p><a class="anchor" id="autotoc_md72"></a> Policy review is reopened following the user's objections to unvalidated numeric thresholds and the unagreed offside extension. The passing checks below establish implementation consistency and preservation only; they do not establish approval or empirical validity of those gameplay choices.</p>
 <p>Stage 5 closes the storage/ownership audit, scenario evidence inventory, sandbox labels and documentation. Gameplay checkpoints are Stage 3 <code>be6c744</code>, control and claim expiry <code>abe384e</code>, and teammate coordination <code>5525926</code>. Stage 5 changes no simulation policy. Visual acceptance of the motivating watching-teammate incident is still pending; this document does not declare that behaviour visually fixed.</p>
-<h1><a class="anchor" id="autotoc_md72"></a>
+<h1><a class="anchor" id="autotoc_md73"></a>
 Evidence and reproduction</h1>
 <p>The workspace evidence root is <code>Notes and plans</code>, alongside <code>Open_FM</code>. Historical evidence remains immutable: <code>possession-audit/stage3-final</code> records preservation; <code>possession-stage4/control</code>, <code>claims</code> and <code>coordination</code> record successive policy slices. <code>possession-stage5</code> holds the final build, boundary export, check logs, ten FULL/BACKGROUND lab reports and source/binary/seed manifest. The old <code>possession-audit/scenario-coverage.csv</code> is the initial gap inventory, not the current result. The table below supersedes its status column.</p>
 <p>The offline Release build uses Ninja/clang-cl and cached dependencies. Available targets are listed in <a class="el" href="md_docs_2development_2possession.html">possession.md</a>. The Stage 5 lab comparison requires both possession policies to reproduce their own <code>5525926</code> results; policy slices are not required to equal one another. <a class="el" href="namespaceLab.html">Lab</a> calibration exit 1 is retained separately from runtime failure. Determinism is established in this build environment, not promised across compilers/platforms. GoogleTest/core suites are unavailable in the offline configuration (<code>BUILD_TESTING=OFF</code>, no cached GoogleTest source); they have not been reported as passing.</p>
@@ -112,7 +112,7 @@ Evidence and reproduction</h1>
 <li><b>Boundary:</b> <a href="../../scripts/check_possession_boundary.cjs">owner audit</a>, <a href="../../test/possession_boundary_check.cjs">21 allowed/rejected fixtures</a> and C++ private/const access assertions in Seam.</li>
 </ul>
 <p>“Targeted” means an explicit fixture/assertion covers the named behaviour; “representative” means seeded integration/repeatability evidence. Neither means every legal/contact combination in a broad row is proven. The last column names the remaining limit. All 45 original scenario IDs are accounted for.</p>
-<h1><a class="anchor" id="autotoc_md73"></a>
+<h1><a class="anchor" id="autotoc_md74"></a>
 Scenario coverage</h1>
 <table class="markdownTable">
 <tr class="markdownTableHead">
@@ -208,7 +208,7 @@ Scenario coverage</h1>
 <tr class="markdownTableRowOdd">
 <td class="markdownTableBodyNone">V01   </td><td class="markdownTableBodyNone">Policy/component/default/format combinations   </td><td class="markdownTableBodyNone">Targeted Seam selection/persistence/mixed bodies/brains/out-of-play; ten lab comparisons; sandbox default   </td><td class="markdownTableBodyNone">Representative cross-products, not the complete Cartesian product of every engine component.   </td></tr>
 </table>
-<h1><a class="anchor" id="autotoc_md74"></a>
+<h1><a class="anchor" id="autotoc_md75"></a>
 Ownership and compatibility audit</h1>
 <p>There are 92 classified ball fields: 48 in the sole private possession record (43 original facts plus five policy fields) and 44 physical/planning/eligibility/ diagnostic fields outside it. Nine history fields are nested in the owner record. Only the selected Aardvark/Binturong owner files mutate backing. Four whole-ball resets occur there; each saves/restores history. Consumers borrow const views or hold independent value snapshots. Reviewed alias hits are const <code><a class="el" href="structMatchBall.html">MatchBall</a></code> references, render-value projections or camera focus values, not writable aliases to possession backing. The scanner is lexical; C++ private/const access supplies the language-level boundary.</p>
 <p>No temporary writable mirror remains to remove. Retain these intentional compatibility paths:</p>
@@ -220,7 +220,7 @@ Ownership and compatibility audit</h1>
 <li><code>check_possession_writers.cjs</code>, a forwarding command name for the boundary audit, not a state adapter.</li>
 </ul>
 <p>The inspector displays <code>(control)</code>, <code>(claim)</code>, <code>(attached)</code> or <code>(restart)</code> for attachment, plus <code>(expected)</code> independently. Its follow-ball tooltip describes broad attachment. Trace/controller/claim queries are the source for debugging; delivery expectation, last contact and chasing intent are not evidence of control.</p>
-<h1><a class="anchor" id="autotoc_md75"></a>
+<h1><a class="anchor" id="autotoc_md76"></a>
 Remaining acceptance and follow-ups</h1>
 <p>Stage 5 records these limits rather than quietly converting them into passes:</p>
 <ul>

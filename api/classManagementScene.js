@@ -10,6 +10,7 @@ var classManagementScene =
     [ "handleShortcuts", "classManagementScene.html#a7d157153eb844c34c519980adfed4de1", null ],
     [ "historyEntry", "classManagementScene.html#a681f04573707e0ff942161479ea746bb", null ],
     [ "holidayDialog", "classManagementScene.html#abd59da40e5238cc8f69fe1d806a4a0ea", null ],
+    [ "isStill", "classManagementScene.html#a30c0eb85b1bcc3b399ec3561b9c4b759", null ],
     [ "navSection", "classManagementScene.html#a52ea92759f258e9018822eb548ed0962", null ],
     [ "onEnter", "classManagementScene.html#a3f493b90fe2462bf8bfd9ba562c3254d", null ],
     [ "onResume", "classManagementScene.html#a65fc31d78141601d12db68fcfb133362", null ],

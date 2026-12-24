@@ -4,6 +4,7 @@ var classHelpScene =
     [ "HelpScene", "classHelpScene.html#ad41c26dbd79ed4e1db80ca4931d25d99", null ],
     [ "filterTerms", "classHelpScene.html#af3ad0d3deb50fd81e9353317e8ad516d", null ],
     [ "getID", "classHelpScene.html#a580aa489e05c897127dd0b5c4d2b8042", null ],
+    [ "isStill", "classHelpScene.html#abd11bdbf1a3142cb03a0dce4683659c9", null ],
     [ "leave", "classHelpScene.html#a3352961c09d2013d0eb5a4c97c180f49", null ],
     [ "onEnter", "classHelpScene.html#a4ebaf6e6de28b75c67f5c377dc801a5e", null ],
     [ "rebuildShortcuts", "classHelpScene.html#ab66187ce59834f3060d9eaa24272c6de", null ],

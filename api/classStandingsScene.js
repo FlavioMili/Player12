@@ -3,6 +3,7 @@ var classStandingsScene =
     [ "ScorerRow", "structStandingsScene_1_1ScorerRow.html", "structStandingsScene_1_1ScorerRow" ],
     [ "StandingsScene", "classStandingsScene.html#a74c70f2a0756a62a5251aeef2a7c1560", null ],
     [ "getID", "classStandingsScene.html#afcb89e9c05302af191e6b4b5187b4780", null ],
+    [ "isStill", "classStandingsScene.html#ab13127b6600505676f84e64e4a575039", null ],
     [ "navSection", "classStandingsScene.html#abbe10fd0415ff99b5ac84772d0b4c7ab", null ],
     [ "refresh", "classStandingsScene.html#a65c8b46f54c8c10d3df973194923d1eb", null ],
     [ "refreshPastSeason", "classStandingsScene.html#ae75bf207819bf54b025d809aeeede30e", null ],

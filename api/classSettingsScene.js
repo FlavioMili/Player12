@@ -9,6 +9,7 @@ var classSettingsScene =
     [ "cancel", "classSettingsScene.html#af8e6f421afd4bbf95fc3b3d640ed8b4e", null ],
     [ "careerWorld", "classSettingsScene.html#ad94a12b9e074cbcdd63af4eb68a25885", null ],
     [ "getID", "classSettingsScene.html#a14a3de8c2a367dea3006aa107df4d8d6", null ],
+    [ "isStill", "classSettingsScene.html#ab03db0b9043e84d095dfeaa3cf747ba9", null ],
     [ "leave", "classSettingsScene.html#a8eba91554555d71cedf80a52712a5c85", null ],
     [ "onEnter", "classSettingsScene.html#aac20d40002b25ab67af88c8aa3660ea1", null ],
     [ "previewAppearance", "classSettingsScene.html#a3d41a29c5450fc20be36f4b565c702c6", null ],

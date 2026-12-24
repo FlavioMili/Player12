@@ -6,15 +6,16 @@ var searchData=
   ['quarter_5ffinal_3',['quarter_final',['../structContinental_1_1Prizes.html#a8803cb2ecca2853d116ba2eee58e9727',1,'Continental::Prizes']]],
   ['quarter_5fturn_4',['QUARTER_TURN',['../structPitchPlacement.html#a75002945170384819c22848181c6a36c',1,'PitchPlacement']]],
   ['queries_5f_5',['queries_',['../classSQLLoader.html#ac56e379115c14a9a295c9f11671e6bb8',1,'SQLLoader']]],
-  ['query_6',['query',['../structQueryMapEntry.html#a096046e539a59bc66f662f85574bb1b2',1,'QueryMapEntry::query'],['../classHelpScene.html#a35e8339da26a06d63c328424d18d07bb',1,'HelpScene::query']]],
+  ['query_6',['query',['../classHelpScene.html#a35e8339da26a06d63c328424d18d07bb',1,'HelpScene::query'],['../structQueryMapEntry.html#a096046e539a59bc66f662f85574bb1b2',1,'QueryMapEntry::query']]],
   ['queued_5ffinals_7',['queued_finals',['../classNationalManagement.html#a8a08e9bf1a2f31723aa33de29b609adf',1,'NationalManagement']]],
   ['queued_5fresults_8',['queued_results',['../classNationalManagement.html#abb05fdc3b0caaf397dbaf3a18e42a920',1,'NationalManagement']]],
   ['quick_5fresult_9',['quick_result',['../classMatchScene.html#a7e043d9fd9b4cf4307c1e1d67f21eb0e',1,'MatchScene']]],
   ['quick_5fresult_5fworker_10',['quick_result_worker',['../classMatchScene.html#a0618a131c3a4040663fa7bd0a4135b4b',1,'MatchScene']]],
   ['quiet_5fdays_11',['quiet_days',['../structTalkOutcome.html#a189555cb9c48c91a8827a87e0fc0d60d',1,'TalkOutcome']]],
-  ['quiet_5funtil_12',['quiet_until',['../structPlayerRelation.html#a9015cb065c1783b358f5eb1959cb442d',1,'PlayerRelation']]],
-  ['quota_13',['quota',['../structGameController_1_1ReserveOverview.html#a8a674ae1778ab01a64139864bd824018',1,'GameController::ReserveOverview']]],
-  ['quota_5fkeepers_14',['quota_keepers',['../classReservesScene.html#a58eff211c1b63a1fce17efd693c741b0',1,'ReservesScene']]],
-  ['quota_5foutfield_15',['quota_outfield',['../classReservesScene.html#a3582e6133ab3fc962f6df66883a08d27',1,'ReservesScene']]],
-  ['quote_16',['quote',['../structPreseasonScene_1_1ProjectLine.html#acba0437555ea838cf3a46353e20bb37b',1,'PreseasonScene::ProjectLine::quote'],['../structYouthScene_1_1UpgradeLine.html#a53d6cda52e31d750166b9e1106e122c8',1,'YouthScene::UpgradeLine::quote']]]
+  ['quiet_5fns_12',['QUIET_NS',['../classFramePacing.html#ab9e1c3f3ab70abb40cb71fc4008a8867',1,'FramePacing']]],
+  ['quiet_5funtil_13',['quiet_until',['../structPlayerRelation.html#a9015cb065c1783b358f5eb1959cb442d',1,'PlayerRelation']]],
+  ['quota_14',['quota',['../structGameController_1_1ReserveOverview.html#a8a674ae1778ab01a64139864bd824018',1,'GameController::ReserveOverview']]],
+  ['quota_5fkeepers_15',['quota_keepers',['../classReservesScene.html#a58eff211c1b63a1fce17efd693c741b0',1,'ReservesScene']]],
+  ['quota_5foutfield_16',['quota_outfield',['../classReservesScene.html#a3582e6133ab3fc962f6df66883a08d27',1,'ReservesScene']]],
+  ['quote_17',['quote',['../structPreseasonScene_1_1ProjectLine.html#acba0437555ea838cf3a46353e20bb37b',1,'PreseasonScene::ProjectLine::quote'],['../structYouthScene_1_1UpgradeLine.html#a53d6cda52e31d750166b9e1106e122c8',1,'YouthScene::UpgradeLine::quote']]]
 ];

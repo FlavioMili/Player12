@@ -1,5 +1,6 @@
 var NAVTREEINDEX4 =
 {
+"classCalendar.html#a3e41345afc3cd622b0cecc0b55d1daa8":[31,0,97,1],
 "classCalendar.html#a40276008c6e09e0c35c3a0d5d66d8c5c":[31,0,97,8],
 "classCalendar.html#a568f7ef431263d9667286aebac96febf":[31,0,97,0],
 "classCalendar.html#a789a9bde76b022d20358e6d635be321b":[31,0,97,2],
@@ -111,10 +112,11 @@ var NAVTREEINDEX4 =
 "classCompetitionManager.html":[31,0,119],
 "classCompetitionManager.html#a051f8e113d8a99409329e5c93316dae9":[31,0,119,3],
 "classCompetitionManager.html#a059eef0db34e72afc7ed84bd2ce871f8":[31,0,119,26],
+"classCompetitionManager.html#a0979a5912ed4140d98d0a954de214a99":[31,0,119,37],
 "classCompetitionManager.html#a192aca7dac6d1bad3e9f5582e306ba83":[31,0,119,16],
 "classCompetitionManager.html#a1fbd6ee3b21f6ddd157a75b55f556e4c":[31,0,119,12],
 "classCompetitionManager.html#a232087fd15044c1ce48bde4f382dde15":[31,0,119,6],
-"classCompetitionManager.html#a370560543bbe1df2888f8016fb0480f6":[31,0,119,37],
+"classCompetitionManager.html#a370560543bbe1df2888f8016fb0480f6":[31,0,119,38],
 "classCompetitionManager.html#a3a35614f8e42a6338f253c815297c678":[31,0,119,11],
 "classCompetitionManager.html#a444187153d9dd6b95fd130da96a7bf55":[31,0,119,5],
 "classCompetitionManager.html#a4b7dc407bc014e5933f3b0581abe9e5d":[31,0,119,36],
@@ -247,7 +249,5 @@ var NAVTREEINDEX4 =
 "classContinentalCompetitions.html#ab70025e261f3d23616ac401c5969c040":[31,0,129,24],
 "classContinentalCompetitions.html#abc68c9d98269940b0fa890dbb77816b7":[31,0,129,31],
 "classContinentalCompetitions.html#ac15a0b9f043138860d8facf3deb9fb7b":[31,0,129,14],
-"classContinentalCompetitions.html#accc1f829ca750dea5f4c04f28262dadb":[31,0,129,56],
-"classContinentalCompetitions.html#ae54d746f6e443d58b87e23d871d980b1":[31,0,129,48],
-"classContinentalCompetitions.html#ae7422b2dbf78fc7335f9bdfe6cce7db0":[31,0,129,30]
+"classContinentalCompetitions.html#accc1f829ca750dea5f4c04f28262dadb":[31,0,129,56]
 };

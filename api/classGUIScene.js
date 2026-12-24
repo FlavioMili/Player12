@@ -9,6 +9,7 @@ var classGUIScene =
     [ "getWindow", "classGUIScene.html#a1df2f4b2b7886fd86ba40ed5f6497d4b", null ],
     [ "handleEvent", "classGUIScene.html#a234a16aa00d64053c910e99c07a1122a", null ],
     [ "historyEntry", "classGUIScene.html#a95786f5af1e1b868e171f9178892b30b", null ],
+    [ "isStill", "classGUIScene.html#a36d51b1ed36879d8460e3ffbe1092aa1", null ],
     [ "onEnter", "classGUIScene.html#aec503d8701f715aa785b03aa8005f4dc", null ],
     [ "onExit", "classGUIScene.html#afcc66fd1ac7245d74c3a139590d14cba", null ],
     [ "onResize", "classGUIScene.html#aa4d608d00d7b5cd52b1456075a04647c", null ],
