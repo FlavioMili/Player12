@@ -102,7 +102,12 @@ void CompetitionManager::save() const
 
   CompetitionRepository repository(db_conn);
   if (history_dirty) repository.saveSeasonHistory(season_history);
-  repository.savePlayerSeasonStats(player_stats);
+  // Only matches change the statistics: the lines of those not saved yet.
+  PlayerSeasonTable changed;
+  for (const MatchReport& report : reports)
+    SeasonStats::accumulate(changed, report);
+  for (auto& [key, stats] : changed) stats = player_stats.at(key);
+  repository.savePlayerSeasonStats(changed);
   repository.saveDiscipline(discipline.records());
   continental.save(*db_conn);
 

@@ -1485,16 +1485,22 @@ std::optional<TransferMarket::AiNeed> TransferMarket::assessNeed(
   // players overall.
   PlayerRole thinnest = PlayerRole::UNKNOWN;
   std::ptrdiff_t thinnest_margin = std::numeric_limits<std::ptrdiff_t>::max();
+  // Loanees count; players leaving on a pre-contract do not.
+  std::vector<std::pair<PlayerRole, double>> available;
+  available.reserve(ranked.size());
+  for (const auto& [overall, player_id] : ranked)
+  {
+    if (const auto player = gamedata->getPlayer(player_id);
+        player && !pre_contracts.contains(player_id))
+      available.emplace_back(positionGroup(player->get().getRole()), overall);
+  }
+  std::vector<double> overalls;
   for (const Group& group : GROUPS)
   {
-    std::vector<double> overalls;
-    for (const auto& [overall, player_id] : ranked)
+    overalls.clear();
+    for (const auto& [position, overall] : available)
     {
-      // Loanees count; players leaving on a pre-contract do not.
-      const auto player = gamedata->getPlayer(player_id);
-      if (player && positionGroup(player->get().getRole()) == group.group &&
-          !pre_contracts.contains(player_id))
-        overalls.push_back(overall);
+      if (position == group.group) overalls.push_back(overall);
     }
     if (overalls.size() < group.depth)
       return AiNeed{group.group, team_level - M::SHORTAGE_LEVEL_MARGIN};

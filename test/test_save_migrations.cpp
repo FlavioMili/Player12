@@ -23,6 +23,7 @@
 #include <future>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -40,6 +41,7 @@
 #include "database/repositories/player_repository.h"
 #include "database/repositories/world_state_repository.h"
 #include "database/save_manager.h"
+#include "database/sqlite_rows.h"
 #include "global/global.h"
 #include "global/logger.h"
 #include "global/runtime_paths.h"
@@ -1511,6 +1513,63 @@ TEST(SaveWrites, CalendarWritesOnlyChangedFixtures)
   ASSERT_NE(stored, nullptr);
   EXPECT_TRUE(stored->isPlayed());
   EXPECT_EQ(stored->getHomeScore(), 2);
+}
+
+TEST(SaveWrites, SyncedTablesHoldExactlyTheItems)
+{
+  Logger::init();
+  const DatabaseConnection connection(":memory:");
+  sqlite3* db = connection.getRaw();
+  sqlite3_exec(db,
+               "CREATE TABLE Totals (team INTEGER NOT NULL, player INTEGER NOT "
+               "NULL, name TEXT NOT NULL, goals INTEGER NOT NULL, "
+               "PRIMARY KEY(team, player));"
+               "CREATE TABLE Writes (n INTEGER);"
+               "CREATE TRIGGER added AFTER INSERT ON Totals BEGIN INSERT INTO "
+               "Writes VALUES (1); END;"
+               "CREATE TRIGGER changed AFTER UPDATE ON Totals BEGIN INSERT "
+               "INTO Writes VALUES (1); END;",
+               nullptr, nullptr, nullptr);
+  using Line = std::pair<std::string, int>;
+  std::map<std::pair<int, int>, Line> totals = {
+      {{1, 10}, {"Rossi", 3}}, {{1, 11}, {"Bianchi", 0}}, {{2, 10}, {"", 1}}};
+  const auto save = [&]
+  {
+    sqlite3_exec(db, "DELETE FROM Writes;", nullptr, nullptr, nullptr);
+    SqliteRows::syncTable(connection, "Totals", {"team", "player"},
+                          {"name", "goals"}, totals,
+                          [](sqlite3_stmt* row, const auto& item)
+                          {
+                            sqlite3_bind_int(row, 1, item.first.first);
+                            sqlite3_bind_int(row, 2, item.first.second);
+                            SqliteRows::bindText(row, 3, item.second.first);
+                            sqlite3_bind_int(row, 4, item.second.second);
+                          });
+    std::map<std::pair<int, int>, Line> stored;
+    SqliteRows::forEach(
+        connection, "SELECT team, player, name, goals FROM Totals;",
+        [&stored](sqlite3_stmt* row)
+        {
+          stored[{SqliteRows::column<int>(row, 0),
+                  SqliteRows::column<int>(row, 1)}] = {
+              SqliteRows::columnText(row, 2), SqliteRows::column<int>(row, 3)};
+        });
+    EXPECT_EQ(stored, totals);
+    return queryInt(db, "SELECT COUNT(*) FROM Writes;");
+  };
+  EXPECT_EQ(save(), 3);
+  EXPECT_EQ(save(), 0) << "nothing changed";
+  totals[{1, 11}].second = 1;
+  totals[{3, 12}] = {"Verdi", 2};
+  EXPECT_EQ(save(), 2) << "one changed and one new line";
+  totals.erase({1, 10});
+  save();
+  // As many lines as before, but not the same ones.
+  totals.erase({3, 12});
+  totals[{3, 13}] = {"Neri", 0};
+  save();
+  totals.clear();
+  save();
 }
 
 TEST(SaveWrites, SeasonStatisticsWriteOnlyChangedLines)

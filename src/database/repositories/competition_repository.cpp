@@ -14,6 +14,8 @@
 #include <string>
 #include <utility>
 
+#include "database/sqlite_rows.h"
+
 namespace
 {
 constexpr const char* PLAYER_STATS_COLUMNS =
@@ -211,27 +213,17 @@ std::vector<PlayerSeasonStats> CompetitionRepository::loadPlayerCareer(
 void CompetitionRepository::saveDiscipline(
     const std::vector<DisciplinaryRecord>& records) const
 {
-  sqlite3_stmt* clear =
-      db_conn->prepareStatement("DELETE FROM PlayerDiscipline;");
-  db_conn->executeStep(clear);
-  sqlite3_finalize(clear);
-  if (records.empty()) return;
-
-  sqlite3_stmt* stmt = db_conn->prepareStatement(
-      "INSERT INTO PlayerDiscipline (player_id, competition_type, "
-      "season_yellows, season_reds, ban_matches) VALUES (?, ?, ?, ?, ?);");
-  for (const DisciplinaryRecord& record : records)
-  {
-    sqlite3_bind_int64(stmt, 1, record.player_id);
-    sqlite3_bind_int(stmt, 2, std::to_underlying(record.scope));
-    sqlite3_bind_int(stmt, 3, record.season_yellows);
-    sqlite3_bind_int(stmt, 4, record.season_reds);
-    sqlite3_bind_int(stmt, 5, record.ban_matches);
-    db_conn->executeStep(stmt);
-    sqlite3_clear_bindings(stmt);
-    sqlite3_reset(stmt);
-  }
-  sqlite3_finalize(stmt);
+  SqliteRows::syncTable(
+      *db_conn, "PlayerDiscipline", {"player_id", "competition_type"},
+      {"season_yellows", "season_reds", "ban_matches"}, records,
+      [](sqlite3_stmt* row, const DisciplinaryRecord& record)
+      {
+        sqlite3_bind_int64(row, 1, record.player_id);
+        sqlite3_bind_int(row, 2, std::to_underlying(record.scope));
+        sqlite3_bind_int(row, 3, record.season_yellows);
+        sqlite3_bind_int(row, 4, record.season_reds);
+        sqlite3_bind_int(row, 5, record.ban_matches);
+      });
 }
 
 std::vector<DisciplinaryRecord> CompetitionRepository::loadDiscipline() const

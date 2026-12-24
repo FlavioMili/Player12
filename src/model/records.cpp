@@ -696,21 +696,16 @@ void RecordBook::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
 {
   using namespace SqliteRows;
   const DatabaseConnection& db = *db_conn;
-  for (const char* table :
-       {"RecordMeta", "RecordEntries", "ClubPlayerTotals", "AllTimeTable",
-        "RecordSeason", "RecordSeasonScorers"})
-    clearTable(db, table);
+  clearTable(db, "RecordMeta");
   sqlite3_stmt* meta = db.prepareStatement(
       "INSERT INTO RecordMeta (id, version, season_year) VALUES (1, ?, ?);");
   sqlite3_bind_int(meta, 1, BOOK_VERSION);
   sqlite3_bind_int(meta, 2, season_year);
   db.executeStep(meta);
   sqlite3_finalize(meta);
-  insertAll(db,
-            "INSERT INTO RecordEntries (scope, scope_id, kind, value, value2, "
-            "team_id, opponent_id, player_id, name, match_date, season_year, "
-            "goals_for, goals_against, home) VALUES (?, ?, ?, ?, ?, ?, ?, ?, "
-            "?, ?, ?, ?, ?, ?);",
+  syncTable(db, "RecordEntries", {"scope", "scope_id", "kind"},
+            {"value", "value2", "team_id", "opponent_id", "player_id", "name",
+             "match_date", "season_year", "goals_for", "goals_against", "home"},
             records,
             [](sqlite3_stmt* row, const auto& item)
             {
@@ -732,10 +727,8 @@ void RecordBook::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               sqlite3_bind_int(row, 13, entry.goals_against);
               sqlite3_bind_int(row, 14, entry.home ? 1 : 0);
             });
-  insertAll(db,
-            "INSERT INTO ClubPlayerTotals (team_id, player_id, name, "
-            "appearances, goals, first_year, last_year) VALUES (?, ?, ?, ?, ?, "
-            "?, ?);",
+  syncTable(db, "ClubPlayerTotals", {"team_id", "player_id"},
+            {"name", "appearances", "goals", "first_year", "last_year"},
             club_players,
             [](sqlite3_stmt* row, const auto& item)
             {
@@ -748,10 +741,9 @@ void RecordBook::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               sqlite3_bind_int(row, 6, totals.first_year);
               sqlite3_bind_int(row, 7, totals.last_year);
             });
-  insertAll(db,
-            "INSERT INTO AllTimeTable (league_id, team_id, played, won, drawn, "
-            "lost, goals_for, goals_against, points) VALUES (?, ?, ?, ?, ?, ?, "
-            "?, ?, ?);",
+  syncTable(db, "AllTimeTable", {"league_id", "team_id"},
+            {"played", "won", "drawn", "lost", "goals_for", "goals_against",
+             "points"},
             all_time,
             [](sqlite3_stmt* row, const auto& item)
             {
@@ -766,10 +758,8 @@ void RecordBook::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               sqlite3_bind_int64(row, 8, line.goals_against);
               sqlite3_bind_int64(row, 9, line.points);
             });
-  insertAll(db,
-            "INSERT INTO RecordSeason (team_id, league_id, played, goals_for, "
-            "points) VALUES (?, ?, ?, ?, ?);",
-            season_teams,
+  syncTable(db, "RecordSeason", {"team_id"},
+            {"league_id", "played", "goals_for", "points"}, season_teams,
             [](sqlite3_stmt* row, const auto& item)
             {
               sqlite3_bind_int(row, 1, item.first);
@@ -778,9 +768,7 @@ void RecordBook::save(const std::shared_ptr<DatabaseConnection>& db_conn) const
               sqlite3_bind_int(row, 4, item.second.goals_for);
               sqlite3_bind_int(row, 5, item.second.points);
             });
-  insertAll(db,
-            "INSERT INTO RecordSeasonScorers (team_id, player_id, goals) "
-            "VALUES (?, ?, ?);",
+  syncTable(db, "RecordSeasonScorers", {"team_id", "player_id"}, {"goals"},
             season_scorers,
             [](sqlite3_stmt* row, const auto& item)
             {
