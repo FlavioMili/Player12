@@ -20,9 +20,34 @@
 #include <iterator>
 
 #include "global/logger.h"
+#include "global/paths.h"
 
 namespace MatchGpu
 {
+SheetPixels readSheet(const char* file)
+{
+  SheetPixels sheet;
+  SDL_Surface* picture = SDL_LoadPNG(AssetPaths::file(file).c_str());
+  SDL_Surface* rgba = picture != nullptr
+                          ? SDL_ConvertSurface(picture, SDL_PIXELFORMAT_RGBA32)
+                          : nullptr;
+  SDL_DestroySurface(picture);
+  if (rgba == nullptr) return sheet;
+  sheet.width = static_cast<std::uint32_t>(rgba->w);
+  sheet.height = static_cast<std::uint32_t>(rgba->h);
+  const std::size_t line = static_cast<std::size_t>(sheet.width) * 4U;
+  sheet.rgba.resize(line * sheet.height);
+  for (std::size_t row = 0; row < sheet.height; ++row)
+  {
+    std::memcpy(sheet.rgba.data() + (row * line),
+                static_cast<const std::byte*>(rgba->pixels) +
+                    (row * static_cast<std::size_t>(rgba->pitch)),
+                line);
+  }
+  SDL_DestroySurface(rgba);
+  return sheet;
+}
+
 namespace
 {
 std::string shaderDirectory()
@@ -325,6 +350,14 @@ SDL_GPUTexture* Context::target(SDL_GPUTextureFormat format,
     warn("render target");
   }
   return made;
+}
+
+SDL_GPUTexture* Context::sheet(const char* file,
+                               SDL_GPUTextureFormat format) const
+{
+  const SheetPixels picture = readSheet(file);
+  if (picture.rgba.empty()) return nullptr;
+  return texture(format, picture.width, picture.height, picture.rgba, true);
 }
 
 SDL_GPUTexture* Context::texture(SDL_GPUTextureFormat format,

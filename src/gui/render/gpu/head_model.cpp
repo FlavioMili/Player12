@@ -50,30 +50,6 @@ class Reader
  private:
   std::span<const std::byte> rest;
 };
-
-SDL_GPUTexture* loadSheet(const Context& context, const char* file,
-                          SDL_GPUTextureFormat format)
-{
-  SDL_Surface* picture = SDL_LoadPNG(AssetPaths::file(file).c_str());
-  SDL_Surface* rgba = picture != nullptr
-                          ? SDL_ConvertSurface(picture, SDL_PIXELFORMAT_RGBA32)
-                          : nullptr;
-  SDL_DestroySurface(picture);
-  if (rgba == nullptr) return nullptr;
-  const auto width = static_cast<std::size_t>(rgba->w);
-  const auto height = static_cast<std::size_t>(rgba->h);
-  std::vector<std::byte> pixels(width * height * 4U);
-  for (std::size_t row = 0; row < height; ++row)
-  {
-    std::memcpy(pixels.data() + (row * width * 4U),
-                static_cast<const std::byte*>(rgba->pixels) +
-                    (row * static_cast<std::size_t>(rgba->pitch)),
-                width * 4U);
-  }
-  SDL_DestroySurface(rgba);
-  return context.texture(format, static_cast<std::uint32_t>(width),
-                         static_cast<std::uint32_t>(height), pixels, true);
-}
 }  // namespace
 
 bool HeadModel::read(const Context& context)
@@ -176,10 +152,10 @@ bool HeadModel::create(const Context& context)
     Logger::warn("GPU match view: no detailed heads, using plain ones");
     return false;
   }
-  skinSheet = loadSheet(context, "assets/models/heads_skin.png",
-                        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB);
-  hairSheet = loadSheet(context, "assets/models/heads_hair.png",
-                        SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+  skinSheet = context.sheet("assets/models/heads_skin.png",
+                            SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB);
+  hairSheet = context.sheet("assets/models/heads_hair.png",
+                            SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
   sheetSampler =
       context.sampler(SDL_GPU_FILTER_LINEAR,
                       SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE, true, false);

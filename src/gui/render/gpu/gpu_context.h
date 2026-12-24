@@ -173,6 +173,15 @@ struct PipelineDesc
   SDL_GPUTextureFormat fullscreen = SDL_GPU_TEXTUREFORMAT_INVALID;
 };
 
+/** The pixels of a picture among the game's assets; empty if there is none. */
+struct SheetPixels
+{
+  std::uint32_t width = 0;
+  std::uint32_t height = 0;
+  std::vector<std::byte> rgba;
+};
+SheetPixels readSheet(const char* file);
+
 class Context
 {
  public:
@@ -221,6 +230,9 @@ class Context
   SDL_GPUTexture* texture(SDL_GPUTextureFormat format, std::uint32_t width,
                           std::uint32_t height, std::span<const std::byte> data,
                           bool mipmaps, std::uint32_t layers = 1) const;
+  /** A picture of the game's assets with its mipmaps; null if there is none. */
+  [[nodiscard]] SDL_GPUTexture* sheet(const char* file,
+                                      SDL_GPUTextureFormat format) const;
   SDL_GPUTexture* target(SDL_GPUTextureFormat format, std::uint32_t width,
                          std::uint32_t height, SDL_GPUTextureUsageFlags usage,
                          SDL_GPUSampleCount count = SDL_GPU_SAMPLECOUNT_1,

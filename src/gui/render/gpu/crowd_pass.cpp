@@ -31,19 +31,87 @@ struct CrowdStyle
 {
   std::array<float, 4>
       mood{};  // x tension, y celebration, z home, w reducedMotion
-  std::array<float, 4> shape{0.56F, 0.88F, 0.032F, 0.28F};
+  /** y: size, z: sway, w: height of a hop (metres). */
+  std::array<float, 4> shape{1.0F, 1.0F, 0.025F, 0.22F};
   std::array<float, 4> homeShirt{};
   std::array<float, 4> homeTrim{};
   std::array<float, 4> awayShirt{};
   std::array<float, 4> awayTrim{};
+  /** x: people, y: poses, z: sides, w: least coverage that is drawn. */
+  std::array<float, 4> sheet{8.0F, 10.0F, 3.0F, 0.08F};
+  /** Width, height and seat of a picture (metres), degrees between sides. */
+  std::array<float, 4> place{1.59F, 2.12F, 0.35F, 35.0F};
 };
+
+/** Mirrors `Outline` in shaders/crowd_fan.vert. */
+struct OutlineGpu
+{
+  std::array<float, 4> box{};
+  std::array<float, 4> cut{};
+};
+
+/** What holds the people of every picture of the sheet: a box without its
+ * corners, so that little empty air is drawn. */
+std::vector<OutlineGpu> outlinesOf(const SheetPixels& sheet,
+                                   const CrowdStyle& style)
+{
+  constexpr int SEEN = 10;
+  constexpr float ROOM = 2.0F;  // pixels left around them
+  const auto columns = static_cast<std::uint32_t>(style.sheet[0]) *
+                       static_cast<std::uint32_t>(style.sheet[2]);
+  const auto rows = static_cast<std::uint32_t>(style.sheet[1]);
+  const std::uint32_t wide = sheet.width / columns;
+  const std::uint32_t tall = sheet.height / rows;
+  std::vector<OutlineGpu> outlines;
+  outlines.reserve(static_cast<std::size_t>(columns) * rows);
+  for (std::uint32_t tile = 0; tile < columns * rows; ++tile)
+  {
+    const std::uint32_t left = (tile % columns) * wide;
+    const std::uint32_t top = (tile / columns) * tall;
+    const auto w = static_cast<float>(wide);
+    const auto h = static_cast<float>(tall);
+    // Reach along x, y and both diagonals; y counts up from the lower edge.
+    std::array<float, 4> low{w, h, w + h, w + h};
+    std::array<float, 4> high{0.0F, 0.0F, 0.0F, -w - h};
+    for (std::uint32_t y = 0; y < tall; ++y)
+    {
+      for (std::uint32_t x = 0; x < wide; ++x)
+      {
+        const std::size_t at =
+            ((static_cast<std::size_t>(top + y) * sheet.width) + left + x) * 4U;
+        if (std::to_integer<int>(sheet.rgba[at + 3U]) < SEEN) continue;
+        const float px = static_cast<float>(x) + 0.5F;
+        const float py = h - static_cast<float>(y) - 0.5F;
+        const std::array<float, 4> along{px, py, px + py, px - py};
+        for (std::size_t axis = 0; axis < 4; ++axis)
+        {
+          low[axis] = std::min(low[axis], along[axis]);
+          high[axis] = std::max(high[axis], along[axis]);
+        }
+      }
+    }
+    const float x0 = std::max(low[0] - ROOM, 0.0F);
+    const float x1 = std::min(high[0] + ROOM, w);
+    const float y0 = std::max(low[1] - ROOM, 0.0F);
+    const float y1 = std::min(high[1] + ROOM, h);
+    const float most = std::min(x1 - x0, y1 - y0) * 0.5F;
+    const auto cut = [&](float free)
+    { return std::clamp(free - ROOM, 0.0F, most) / h; };
+    outlines.push_back(
+        {.box = {x0 / w, y0 / h, x1 / w, y1 / h},
+         .cut = {cut(low[2] - x0 - y0), cut(x1 - y0 - high[3]),
+                 cut(x1 + y1 - high[2]), cut(low[3] - x0 + y1)}});
+  }
+  return outlines;
+}
 
 struct SpectatorGpu
 {
-  std::array<float, 4> posMeta{};   // xyz base, w phase + flags * 16
-  std::array<float, 4> body{};      // rgb clothes, a seed
-  std::array<float, 4> head{};      // rgb skin, a hairSeed
-  std::array<float, 4> normalAo{};  // xyz stand normal, w rowAo
+  std::array<float, 4> posMeta{};  // xyz base, w phase + flags * 16
+  std::array<float, 4> body{};     // rgb clothes, a seed
+  std::array<float, 4> head{};     // rgb skin, a hairSeed
+  std::array<float, 4>
+      normalAo{};  // xyz stand normal, w rowAo (< 0: front row)
 };
 
 struct FlagGpu
@@ -66,6 +134,9 @@ struct CrowdSectionBatch
   Vec3 aabbMax{};
 };
 
+/** Six triangles: a box without its corners. */
+constexpr Uint32 OUTLINE_CORNERS = 18;
+
 float unitHash(std::uint32_t x)
 {
   x = (x ^ (x >> 16U)) * 0x45d9f3bU;
@@ -84,8 +155,8 @@ class CrowdPass final : public Pass
     PipelineDesc fans;
     fans.vertex = "crowd_fan.vert";
     fans.fragment = "crowd_fan.frag";
-    fans.vertexResources = {.storageBuffers = 1, .uniformBuffers = 2};
-    fans.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
+    fans.vertexResources = {.storageBuffers = 2, .uniformBuffers = 2};
+    fans.fragmentResources = {.samplers = 3, .uniformBuffers = 2};
     fans.cull = SDL_GPU_CULLMODE_NONE;
     fans.alphaToCoverage = true;
     fanPipeline = context.pipeline(fans);
@@ -98,13 +169,33 @@ class CrowdPass final : public Pass
     flags.cull = SDL_GPU_CULLMODE_NONE;
     flagPipeline = context.pipeline(flags);
 
-    return fanPipeline != nullptr && flagPipeline != nullptr;
+    const SheetPixels parts = readSheet("assets/models/crowd_parts.png");
+    if (parts.rgba.empty()) return false;
+    outlineBuffer = context.bufferOf(SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
+                                     outlinesOf(parts, look));
+    partsSheet = context.texture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
+                                 parts.width, parts.height, parts.rgba, true);
+    shapeSheet = context.sheet("assets/models/crowd_shape.png",
+                               SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+    sheetSampler =
+        context.sampler(SDL_GPU_FILTER_LINEAR,
+                        SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE, true, false);
+    // Without several samples a pixel, half a pixel is what counts as an edge.
+    if (context.samples() == SDL_GPU_SAMPLECOUNT_1) look.sheet[3] = 0.42F;
+
+    return fanPipeline != nullptr && flagPipeline != nullptr &&
+           outlineBuffer != nullptr && partsSheet != nullptr &&
+           shapeSheet != nullptr;
   }
 
   void release(const Context& context) override
   {
     SDL_ReleaseGPUGraphicsPipeline(context.device(), fanPipeline);
     SDL_ReleaseGPUGraphicsPipeline(context.device(), flagPipeline);
+    SDL_ReleaseGPUTexture(context.device(), partsSheet);
+    SDL_ReleaseGPUTexture(context.device(), shapeSheet);
+    SDL_ReleaseGPUSampler(context.device(), sheetSampler);
+    SDL_ReleaseGPUBuffer(context.device(), outlineBuffer);
     if (fanBuffer != nullptr)
     {
       SDL_ReleaseGPUBuffer(context.device(), fanBuffer);
@@ -130,7 +221,7 @@ class CrowdPass final : public Pass
   {
     if (batches.empty()) return;
 
-    CrowdStyle style{};
+    CrowdStyle style = look;
     style.mood = {frame.scene.crowdTension, frame.scene.crowdCelebration,
                   frame.scene.celebratingHome ? 1.0F : 0.0F,
                   frame.scene.reducedMotion ? 1.0F : 0.0F};
@@ -160,15 +251,20 @@ class CrowdPass final : public Pass
     if (fanBuffer != nullptr)
     {
       SDL_BindGPUGraphicsPipeline(pass, fanPipeline);
-      SDL_BindGPUVertexStorageBuffers(pass, 0, &fanBuffer, 1);
-      SDL_BindGPUFragmentSamplers(pass, 0, &frame.shadowMap, 1);
+      const std::array<SDL_GPUBuffer*, 2> buffers{fanBuffer, outlineBuffer};
+      SDL_BindGPUVertexStorageBuffers(pass, 0, buffers.data(), 2);
+      const std::array<SDL_GPUTextureSamplerBinding, 3> pictures{{
+          frame.shadowMap,
+          {.texture = partsSheet, .sampler = sheetSampler},
+          {.texture = shapeSheet, .sampler = sheetSampler},
+      }};
+      SDL_BindGPUFragmentSamplers(pass, 0, pictures.data(), 3);
       for (const CrowdSectionBatch& b : batches)
       {
         if (b.fanCount > 0U && visible(b))
         {
-          // Tight 4-triangle hexagon (12 verts) clips empty corner pixels
-          // around head & shoulders, slashing MSAA discard waste by ~45%.
-          SDL_DrawGPUPrimitives(pass, 12, b.fanCount, 0, b.firstFan);
+          SDL_DrawGPUPrimitives(pass, OUTLINE_CORNERS, b.fanCount, 0,
+                                b.firstFan);
         }
       }
     }
@@ -280,8 +376,12 @@ class CrowdPass final : public Pass
             for (std::size_t c = 0; c < 3; ++c)
             {
               body[c] = std::min(body[c] * 1.10F, 0.82F);
-              head[c] = std::min(head[c] * 1.08F, 0.82F);
             }
+            // Bright faces were cut off at white channel by channel, which
+            // left them green: held back as a whole, they keep their warmth.
+            const float bright = std::min(0.70F / head[0], 1.0F);
+            head = {head[0] * bright, head[1] * bright * 0.84F,
+                    head[2] * bright * 0.76F, 1.0F};
             body[3] = seed;
             head[3] = unitHash(counter * 31U + 7U);
             const float rowAo =
@@ -291,8 +391,8 @@ class CrowdPass final : public Pass
                 {.posMeta = {dot.base.x, dot.base.y, dot.base.z, packed},
                  .body = body,
                  .head = head,
-                 .normalAo = {n.x, n.y, n.z, rowAo}});
-            grow(dot.base, 1.4F);
+                 .normalAo = {n.x, n.y, n.z, vUp < 1.0F ? -rowAo : rowAo}});
+            grow(dot.base, 2.1F);
           }
         }
         for (std::uint32_t gi = face.flagBegin; gi < face.flagEnd; ++gi)
@@ -335,6 +435,11 @@ class CrowdPass final : public Pass
     }
   }
 
+  CrowdStyle look{};
+  SDL_GPUTexture* partsSheet = nullptr;
+  SDL_GPUTexture* shapeSheet = nullptr;
+  SDL_GPUSampler* sheetSampler = nullptr;
+  SDL_GPUBuffer* outlineBuffer = nullptr;
   SDL_GPUGraphicsPipeline* fanPipeline = nullptr;
   SDL_GPUGraphicsPipeline* flagPipeline = nullptr;
   SDL_GPUBuffer* fanBuffer = nullptr;

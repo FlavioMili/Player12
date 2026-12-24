@@ -1,7 +1,7 @@
 MakeHuman assets (www.makehumancommunity.org)
 
-The heads, skin, hair, eyebrows and eyelashes in assets/models are made from
-the MakeHuman base mesh, targets and system assets, released under CC0 1.0 by
+The heads, skin, hair, eyebrows, eyelashes and the spectators in assets/models
+are made from the MakeHuman base mesh, rig, targets and system assets, released under CC0 1.0 by
 Data Collection AB, Joel Palmius and Jonas Hauquier.
 
 # Creative Commons CC0 1.0 Universal

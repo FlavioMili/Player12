@@ -3,6 +3,9 @@
 #include "frame.glsl"
 #include "lighting.glsl"
 
+layout(set = 2, binding = 1) uniform sampler2D partsSheet;  // top, skin, hair or hat, anything
+layout(set = 2, binding = 2) uniform sampler2D shapeSheet;  // normal right, up, shade, scarf
+
 layout(set = 3, binding = 1, std140) uniform CrowdStyle
 {
   vec4 mood;
@@ -11,165 +14,94 @@ layout(set = 3, binding = 1, std140) uniform CrowdStyle
   vec4 homeTrim;
   vec4 awayShirt;
   vec4 awayTrim;
+  vec4 sheet;  // people, poses, sides, least coverage drawn
+  vec4 place;  // width, height, seat above the lower edge (m), degrees between sides
 } style;
 
 layout(location = 0) in vec3 world;
-layout(location = 1) in vec3 normal;
-layout(location = 2) in vec2 uv;
-layout(location = 3) in vec4 bodyCol;
-layout(location = 4) in vec4 headCol;
-layout(location = 5) in vec4 fanState;  // x cheer, y flags, z rowAo, w camDist
+layout(location = 1) in vec2 uv;
+layout(location = 2) in vec2 local;
+layout(location = 3) flat in vec4 bodyCol;
+layout(location = 4) flat in vec4 headCol;
+layout(location = 5) flat in vec4 fanState;  // x flags, y rowAo, z person, w holds a scarf up
+layout(location = 6) flat in vec4 facing;    // xy to the right on screen, z -1 mirrored
 
 layout(location = 0) out vec4 outColor;
 
+const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+
 void main()
 {
-  uint flags = uint(fanState.y + 0.1);
+  vec4 parts = texture(partsSheet, uv);
+  float cover = parts.a;
+  // Pictures built over many frames get soft edges from changing samples.
+  float needed = frame.quality.y > 0.5
+                     ? 0.06 + 0.88 * fract(hash12(gl_FragCoord.xy) + frame.quality.y * 0.618034)
+                     : style.sheet.w;
+  if (cover < needed)
+  {
+    discard;
+  }
+  vec4 form = texture(shapeSheet, uv);
+
+  uint flags = uint(fanState.x + 0.1);
   bool homeFan = (flags & 1u) != 0u;
-  bool awayFan = (flags & 2u) != 0u;
-  bool hasScarf = (flags & 16u) != 0u;
-  float cheer = fanState.x;
+  bool isTeam = (flags & 3u) != 0u;
   float seed = bodyCol.a;
   float seed2 = headCol.a;
   float snow = frame.weather.y;
   float day = frame.params.x;
 
-  // Per-spectator horizontal sway, shoulder breadth & slight head offset break
-  // up uniform peg rows into a believable living crowd.
-  float leanX = (seed - 0.5) * 0.16 * uv.y;
-  float x = (uv.x - 0.5) * 2.0 + leanX;
-  float y = uv.y;
-
-  // Implicit shapes, positive inside; divided by their own screen gradient they
-  // become soft edge coverage instead of a hard cut-out.
-  float torsoTop = 0.60 + (seed2 - 0.5) * 0.06;
-  float shoulderW = 0.62 + seed * 0.16;
-  float halfTorso = mix(shoulderW * 0.90, shoulderW, smoothstep(0.0, 0.34, y));
-  float torso = 1.0 - length(vec2(x / halfTorso, max(y - 0.34, 0.0) / (torsoTop - 0.34)));
-
-  float headY = torsoTop + 0.125;
-  vec2 headPos = vec2((x - (seed2 - 0.5) * 0.06) / (0.265 + seed * 0.03),
-                      (y - headY) / 0.130);
-  float head = 1.0 - length(headPos);
-  float neck = min((0.13 - abs(x)) * 4.0, min(y - torsoTop + 0.08, headY - y) * 4.0);
-
-  float torsoCover = clamp(torso / max(fwidth(torso), 1e-4) + 0.5, 0.0, 1.0);
-  float headCover = clamp(head / max(fwidth(head), 1e-4) + 0.5, 0.0, 1.0);
-  float neckCover = clamp(neck / max(fwidth(neck), 1e-4) + 0.5, 0.0, 1.0);
-
-  bool inArms = cheer > 0.25 && y > 0.46 && y < 0.94 && abs(x) > 0.46 && abs(x) < 0.66;
-  bool inScarf = hasScarf && cheer > 0.32 && y > 0.84 && y < 0.96 && abs(x) < 0.88;
-  // An edge pixel belongs to the part that covers most of it.
-  bool inHead = headCover > 0.0 && headCover >= max(torsoCover, neckCover);
-  bool inNeck = !inHead && neckCover > torsoCover;
-
-  float cover = max(max(torsoCover, headCover), neckCover);
-  if (inArms || inScarf) cover = 1.0;
-  // How much of one person a pixel spans: small printed detail fades with it.
-  float detail = 1.0 - smoothstep(0.10, 0.28, fwidth(uv.y) * 2.0);
-  // Pictures built over many frames get soft edges from changing samples.
-  float needed = frame.quality.y > 0.5
-                     ? 0.04 + 0.92 * fract(hash12(gl_FragCoord.xy) + frame.quality.y * 0.618034)
-                     : 0.08;
-  if (cover < needed)
-  {
-    discard;
-  }
-
-  vec3 rawCloth = bodyCol.rgb;
-  float luma = dot(rawCloth, vec3(0.2126, 0.7152, 0.0722));
-  bool isTeam = homeFan || awayFan;
-  // Authentic packed European stadium palette: bold home/away club jerseys &
-  // scarves contrasted against crisp dark navy/charcoal/denim jackets (no
-  // washed-out beige wall).
-  float coldCoat = clamp(frame.params.w * 0.35 + snow * 0.65, 0.0, 0.75);
+  vec3 shirt = homeFan ? style.homeShirt.rgb : style.awayShirt.rgb;
+  vec3 trim = homeFan ? style.homeTrim.rgb : style.awayTrim.rgb;
   vec3 cloth;
   if (isTeam)
   {
-    vec3 teamShirt = homeFan ? style.homeShirt.rgb : style.awayShirt.rgb;
-    vec3 teamTrim = homeFan ? style.homeTrim.rgb : style.awayTrim.rgb;
-    // Blend stored colour with canonical club kit so colours stay punchy & rich.
-    vec3 vivid = mix(rawCloth, (seed > 0.78 ? teamTrim : teamShirt), 0.55);
-    cloth = mix(vec3(dot(vivid, vec3(0.2126, 0.7152, 0.0722))), vivid, 0.90) * (0.46 + 0.26 * seed2);
+    // Shirts of many seasons: stripes, hoops, plain and the other colour.
+    float cut = fract(seed * 23.7 + seed2 * 3.1);
+    float at = cut < 0.32 ? local.x * 22.0 : local.y * 26.0;
+    float mixed = clamp(fwidth(at) * 1.4, 0.0, 1.0);
+    float second = cut < 0.50 ? mix(step(0.5, fract(at)), 0.5, mixed) : step(0.80, cut);
+    cloth = mix(shirt, trim, second);
+    cloth = mix(cloth, bodyCol.rgb, 0.18);
+    cloth = mix(vec3(dot(cloth, LUMA)), cloth, 0.90) * (0.50 + 0.26 * seed2);
   }
   else
   {
-    // Authentic casual stadium coats (charcoal, navy, slate, white, muted red).
-    vec3 casual = mix(vec3(luma), rawCloth, 0.52) * 0.48;
-    if (seed > 0.42 - coldCoat * 0.25)
-    {
-      casual = mix(casual, vec3(0.025, 0.032, 0.048), 0.62);
-    }
-    cloth = casual;
+    // Coats and jumpers: charcoal, navy, slate, some white and muted red.
+    cloth = mix(vec3(dot(bodyCol.rgb, LUMA)), bodyCol.rgb, 0.62) * 0.52;
+    float coldCoat = clamp(frame.params.w * 0.35 + snow * 0.65, 0.0, 0.75);
+    if (seed > 0.42 - coldCoat * 0.25) cloth = mix(cloth, vec3(0.025, 0.032, 0.048), 0.62);
   }
+  float legs = fract(seed * 5.3 + seed2 * 11.9);
+  vec3 trousers = legs < 0.45 ? vec3(0.030, 0.048, 0.090)
+                              : (legs < 0.80 ? vec3(0.018, 0.019, 0.023) : vec3(0.105, 0.088, 0.064));
+  vec3 hair = seed2 < 0.72 ? mix(vec3(0.012, 0.010, 0.008), vec3(0.060, 0.034, 0.017), seed2)
+                           : mix(vec3(0.16, 0.10, 0.045), vec3(0.20, 0.19, 0.18), step(0.88, seed2));
+  if (mod(fanState.z, 4.0) > 2.5)  // these people wear a hat
+  {
+    hair = isTeam ? shirt * 0.56 : vec3(0.026, 0.032, 0.044);
+  }
+  // Scarves in club colours; those of nobody's fans are plain.
+  float along = fanState.w > 0.5 ? local.x * 14.0 : local.y * 17.0;
+  float blur = clamp(fwidth(along) * 1.4, 0.0, 1.0);
+  float stripe = mix(step(0.5, fract(along)), 0.5, blur);
+  vec3 scarf = isTeam ? mix(shirt, trim, stripe) * 0.78 : cloth * 0.55 + 0.012;
 
-  vec3 albedo = cloth;
-  if (inScarf)
-  {
-    vec3 p = homeFan ? style.homeShirt.rgb : style.awayShirt.rgb;
-    vec3 s = homeFan ? style.homeTrim.rgb : style.awayTrim.rgb;
-    albedo = (mod(floor((x + 1.0) * 5.0), 2.0) < 0.5 ? p : s) * 0.76;
-  }
-  else if (inHead)
-  {
-    vec3 hairCol = mix(vec3(0.012, 0.010, 0.008), vec3(0.095, 0.062, 0.030), seed2);
-    // Caps / club beanies for natural stadium variety (especially in winter/rain).
-    bool wearsHat = (snow > 0.25 && seed > 0.44) || (seed > 0.84);
-    if (wearsHat)
-    {
-      hairCol = isTeam ? (homeFan ? style.homeShirt.rgb : style.awayShirt.rgb) * 0.56
-                       : vec3(0.026, 0.032, 0.044);
-    }
-    bool isHair = headPos.y > (wearsHat ? -0.14 : -0.04) ||
-                  (headPos.y > -0.36 && abs(headPos.x) > 0.64);
-    albedo = isHair ? hairCol : headCol.rgb * 0.27;
-    if (!isHair)
-    {
-      // Eyes and the shade of nose and mouth, for the front rows.
-      vec2 eyeAt = vec2((abs(headPos.x) - 0.36) / 0.16, (headPos.y + 0.22) / 0.10);
-      float eyes = 1.0 - smoothstep(0.6, 1.2, length(eyeAt));
-      float mouth = (1.0 - smoothstep(0.22, 0.34, abs(headPos.x))) *
-                    (1.0 - smoothstep(0.03, 0.09, abs(headPos.y + 0.66)));
-      albedo *= 1.0 - detail * max(eyes * 0.80, mouth * 0.45);
-    }
-    albedo *= 0.62 + 0.38 * (1.0 - headPos.x * headPos.x);
-  }
-  else if (inNeck)
-  {
-    albedo = headCol.rgb * 0.20;
-  }
-  else
-  {
-    // Club scarf draped around neck or jacket zipper/collar detail.
-    if (y > torsoTop - 0.14 && abs(x) < 0.30)
-    {
-      vec3 trimC = isTeam ? (homeFan ? style.homeTrim.rgb : style.awayTrim.rgb) * 0.66
-                          : cloth * 0.62;
-      albedo = mix(albedo, trimC, (hasScarf ? 0.78 : 0.42) * detail);
-    }
-    // Subtle jersey stripe / hoodie pocket / coat shading & deep seated-row AO.
-    float cylShade = 0.62 + 0.38 * (1.0 - clamp(x * x, 0.0, 1.0));
-    float fold = 0.90 + 0.10 * sin(x * 10.0 + seed * 6.28);
-    float lapAo = mix(0.38, 1.0, smoothstep(0.0, 0.38, y));
-    // Arms hang beside the chest and meet in the lap.
-    float reach = abs(x) / halfTorso;
-    float armGap = smoothstep(0.60, 0.68, reach) * (1.0 - smoothstep(0.70, 0.80, reach)) *
-                   (1.0 - smoothstep(0.40, 0.50, y));
-    albedo *= 1.0 - 0.50 * armGap * detail;
-    // Folded in the lap: one shape in the middle, never two spots.
-    vec2 handAt = vec2((x - (seed2 - 0.5) * 0.16) / 0.20, (y - 0.17) / 0.036);
-    float hands = (1.0 - smoothstep(0.5, 1.3, length(handAt))) * detail * step(0.35, fract(seed * 7.3));
-    albedo *= cylShade * fold * lapAo;
-    albedo = mix(albedo, headCol.rgb * 0.15, hands * 0.8);
-    // Trousers over the edge of the seat.
-    albedo = mix(albedo, vec3(0.018, 0.022, 0.034) * (0.6 + seed), (1.0 - smoothstep(0.08, 0.13, y)) * 0.85);
-  }
-
-  // Keep upper tiers rich & colourful instead of crushing into grey shadow!
+  float other = max(cover - parts.r - parts.g - parts.b - form.a, 0.0);
+  vec3 albedo = (cloth * parts.r + headCol.rgb * 0.40 * parts.g + hair * parts.b + scarf * form.a +
+                 trousers * other) / cover;
+  albedo *= form.b * 1.5;
+  // The row in front keeps the light from the legs.
+  albedo *= mix(0.42, 1.0, smoothstep(0.02, 0.30, local.y));
   float tierAo = mix(1.0, 0.84, clamp(world.z / 32.0, 0.0, 1.0));
-  albedo *= fanState.z * tierAo;
+  albedo *= fanState.y * tierAo;
 
-  vec3 n = normalize(normal);
+  vec2 slope = form.rg * 2.0 - 1.0;
+  slope.x *= facing.z;
+  float outwards = sqrt(max(1.0 - dot(slope, slope), 0.0));
+  vec2 towards = vec2(facing.y, -facing.x);
+  vec3 n = normalize(vec3(facing.xy * slope.x + towards * outwards, slope.y));
   vec3 lit;
   if (frame.lightPosition[0].w < 0.5)
   {
@@ -225,7 +157,7 @@ void main()
   // Subtle iconic matchday camera-flash sparkles popping across packed stands
   // at night and sunset (deterministic, frozen when reducedMotion is enabled).
   float darkCrowd = clamp(1.0 - day + frame.weather.x * 0.45, 0.0, 1.0);
-  if (darkCrowd > 0.25 && style.mood.w < 0.5 && !inHead)
+  if (darkCrowd > 0.25 && style.mood.w < 0.5)
   {
     float slot = floor(frame.eye.w * 4.5 + seed * 37.0);
     float trigger = hash12(vec2(seed * 913.7 + seed2 * 419.3, slot));
@@ -234,7 +166,7 @@ void main()
     {
       float localPhase = fract(frame.eye.w * 4.5 + seed * 37.0);
       float flashPop = exp(-pow((localPhase - 0.15) * 9.0, 2.0));
-      float centerSpot = 1.0 - smoothstep(0.05, 0.36, length(uv - vec2(0.5, 0.55)));
+      float centerSpot = 1.0 - smoothstep(0.05, 0.36, length(local - vec2(0.5, 0.45)));
       lit += vec3(3.4, 3.6, 4.2) * (flashPop * centerSpot * darkCrowd);
     }
   }

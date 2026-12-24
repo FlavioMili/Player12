@@ -17,6 +17,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
+from makehuman_mesh import Fitted, add_target, read_obj
+
 BASE, TARGETS, PACK, OUT = (Path(value) for value in sys.argv[1:5])
 
 # Bind pose of the match figures (metres; +X his right, +Y ahead, +Z up).
@@ -64,70 +66,6 @@ EXPRESSIONS = [
     {"mouth-corner-puller": 0.9, "mouth-part-later": 0.5, "mouth-retraction": 0.35, "eye-left-slit": 0.30, "eye-right-slit": 0.30, "mouth-open": 0.10},
     {"mouth-depression": 0.8, "eyebrows-left-inner-up": 0.9, "eyebrows-right-inner-up": 0.9, "mouth-compression": 0.3},
 ]
-
-
-def read_obj(path, group=None):
-    points, uvs, faces, current = [], [], [], None
-    for line in path.read_text(errors="replace").splitlines():
-        word = line.split()
-        if not word:
-            continue
-        if word[0] == "v":
-            points.append([float(v) for v in word[1:4]])
-        elif word[0] == "vt":
-            uvs.append([float(v) for v in word[1:3]])
-        elif word[0] == "g":
-            current = word[1] if len(word) > 1 else None
-        elif word[0] == "f" and (group is None or current == group):
-            corner = [tuple(int(i) - 1 for i in c.split("/")[:2]) for c in word[1:]]
-            faces += [(corner[0], corner[i], corner[i + 1]) for i in range(1, len(corner) - 1)]
-    return np.array(points), np.array(uvs), faces
-
-
-def add_target(points, name, weight):
-    path = TARGETS / (name + ".target")
-    if not path.exists():
-        raise SystemExit(f"missing target {path}")
-    for line in path.read_text(errors="replace").splitlines():
-        word = line.split()
-        if len(word) == 4 and not line.startswith("#"):
-            points[int(word[0])] += weight * np.array([float(v) for v in word[1:]])
-
-
-class Fitted:
-    """A MakeHuman garment (hair, brow, lash) that follows the body mesh."""
-
-    def __init__(self, folder):
-        directory = PACK / folder
-        proxy = next(directory.glob("*.mhclo"))
-        self.scales, rows, reading = {}, [], False
-        for line in proxy.read_text(errors="replace").splitlines():
-            word = line.split()
-            if not word or word[0].startswith("#"):
-                continue
-            if word[0] in ("x_scale", "y_scale", "z_scale"):
-                self.scales[word[0][0]] = (int(word[1]), int(word[2]), float(word[3]))
-            elif word[0] == "verts":
-                reading = True
-            elif reading and word[0].lstrip("-").isdigit():
-                if len(word) == 1:
-                    rows.append([int(word[0])] * 3 + [1.0, 0.0, 0.0, 0.0, 0.0, 0.0])
-                else:
-                    rows.append([int(v) for v in word[:3]] + [float(v) for v in word[3:9]])
-            elif word[0] == "delete_verts":
-                reading = False
-        rows = np.array(rows)
-        self.near = rows[:, :3].astype(int)
-        self.weights, self.offsets = rows[:, 3:6], rows[:, 6:9]
-        _, self.uvs, self.faces = read_obj(next(directory.glob("*.obj")))
-
-    def on(self, body):
-        size = np.ones(3)
-        for axis, name in enumerate("xyz"):
-            if name in self.scales:
-                a, b, apart = self.scales[name]
-                size[axis] = abs(body[a, axis] - body[b, axis]) / apart
-        return np.einsum("ij,ijk->ik", self.weights, body[self.near]) + self.offsets * size
 
 
 def to_game(points):
@@ -201,20 +139,20 @@ def main():
     def person(race, changes):
         points = base.copy()
         share = changes.get("caucasian", 0.0)
-        add_target(points, f"macrodetails/{RACES[race]}-male-young", 1.0 - share)
+        add_target(points, TARGETS, f"macrodetails/{RACES[race]}-male-young", 1.0 - share)
         if share:
-            add_target(points, "macrodetails/caucasian-male-young", share)
-        add_target(points, "macrodetails/universal-male-young-averagemuscle-averageweight", 1.0)
+            add_target(points, TARGETS, "macrodetails/caucasian-male-young", share)
+        add_target(points, TARGETS, "macrodetails/universal-male-young-averagemuscle-averageweight", 1.0)
         for name, weight in changes.items():
             if name != "caucasian":
-                add_target(points, name, weight)
+                add_target(points, TARGETS, name, weight)
         return points
 
     people = [person(race, changes) for race, changes in PEOPLE]
-    hairs = [Fitted("hair/" + name) for name in HAIRS]
-    brows = [Fitted("eyebrows/" + name) for name in BROWS]
-    lashes = Fitted("eyelashes/" + LASHES)
-    eye = Fitted("eyes/low-poly")
+    hairs = [Fitted(PACK / ("hair/" + name)) for name in HAIRS]
+    brows = [Fitted(PACK / ("eyebrows/" + name)) for name in BROWS]
+    lashes = Fitted(PACK / ("eyelashes/" + LASHES))
+    eye = Fitted(PACK / "eyes/low-poly")
 
     # Everyone is brought to one size, eyes and skull in one place.
     used = np.unique(np.array([[c[0] for c in f] for f in body_faces]))
@@ -271,7 +209,7 @@ def main():
     for units in EXPRESSIONS:
         moved = people[0].copy()
         for name, weight in units.items():
-            add_target(moved, UNITS + name, weight)
+            add_target(moved, TARGETS, UNITS + name, weight)
         deltas.append(positions(moved, 0)[0] - shapes[0][0])
 
     # Where things are on a face: found on the skin picture.
