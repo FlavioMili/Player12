@@ -962,8 +962,9 @@ void renderCameraList(bool playing, MatchCameraMode current,
                       const OnCamera& onCamera)
 {
   const auto cameras = cameraChoices();
-  const auto* const shown =
-      std::ranges::find(cameras, current, &CameraChoice::mode);
+  // An iterator, which only some standard libraries make a plain pointer.
+  // NOLINTNEXTLINE(readability-qualified-auto)
+  const auto shown = std::ranges::find(cameras, current, &CameraChoice::mode);
   ImGui::SetNextItemWidth(cameraListWidth());
   if (ImGui::BeginCombo("##match_camera",
                         shown != cameras.end() ? shown->label : ""))
