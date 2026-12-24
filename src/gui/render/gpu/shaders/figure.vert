@@ -46,6 +46,7 @@ layout(location = 3) out vec2 uv;
 layout(location = 4) out vec4 colA;  // rgb primary, a regionId
 layout(location = 5) out vec4 colB;  // rgb secondary, a param0
 layout(location = 6) out vec4 colC;  // rgb accent/print, a param1
+layout(location = 8) flat out int part;  // regions never blend
 layout(location = 7) out vec4 meta;  // x number/hairStyle, y gk/beard, z touchline/seed, w seed
 
 vec3 applyBonePos(BoneMat m, vec3 p)
@@ -64,6 +65,7 @@ void main()
   FigureInstance f = figures[gl_InstanceIndex];
   vec3 bindPos = inPos;
   int region = int(inSkin.w + 0.5);
+  part = region;
 
   // Per-player 3D hair silhouette shaping in bind space (0 short fade, 1 buzz,
   // 2 textured volume/quiff, 3 longer flowing nape, 4 shaved tucked in).

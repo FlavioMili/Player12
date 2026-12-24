@@ -115,7 +115,36 @@ bool GUIView::initialize()
   if (const char* wanted = SDL_getenv("FM_GPU_MATCH");
       wanted == nullptr || std::string_view(wanted) != "0")
   {
-    renderer = SDL_CreateGPURenderer(nullptr, window);
+    // FM_GPU_HDR=1 sends linear light to screens that show more than white.
+    if (const char* hdr = SDL_getenv("FM_GPU_HDR");
+        hdr != nullptr && std::string_view(hdr) == "1")
+    {
+      const SDL_PropertiesID props = SDL_CreateProperties();
+      SDL_SetStringProperty(props, SDL_PROP_RENDERER_CREATE_NAME_STRING,
+                            SDL_GPU_RENDERER);
+      SDL_SetPointerProperty(props, SDL_PROP_RENDERER_CREATE_WINDOW_POINTER,
+                             window);
+      SDL_SetNumberProperty(props,
+                            SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
+                            SDL_COLORSPACE_SRGB_LINEAR);
+      renderer = SDL_CreateRendererWithProperties(props);
+      SDL_DestroyProperties(props);
+      if (renderer == nullptr)
+      {
+        Logger::warn(std::string("No HDR output: ") + SDL_GetError());
+      }
+      else
+      {
+        Logger::info("HDR output, highlight headroom " +
+                     std::to_string(SDL_GetFloatProperty(
+                         SDL_GetRendererProperties(renderer),
+                         SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 1.0F)));
+      }
+    }
+    if (renderer == nullptr)
+    {
+      renderer = SDL_CreateGPURenderer(nullptr, window);
+    }
   }
   if (renderer == nullptr)
   {

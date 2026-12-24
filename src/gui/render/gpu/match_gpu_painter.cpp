@@ -228,8 +228,8 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
     const float clearMul = 1.0F - overcast * 0.45F;
     uniforms.lightColor[0] = {3.45F * clearMul, 3.20F * clearMul,
                               2.82F * clearMul, 1.0F};
-    uniforms.skyAmbient = {0.44F + snow * 0.12F, 0.60F + snow * 0.08F, 0.90F,
-                           0.0F};
+    uniforms.skyAmbient = {0.37F + snow * 0.19F, 0.50F + snow * 0.18F,
+                           0.74F + snow * 0.16F, 0.0F};
     uniforms.groundAmbient = {0.14F + snow * 0.18F, 0.18F + snow * 0.16F,
                               0.10F + snow * 0.20F, 0.0F};
     uniforms.fog = {0.50F + snow * 0.16F, 0.62F + snow * 0.10F,
@@ -291,6 +291,13 @@ class Painter final : public IMatchScenePainter
     passes.push_back(makePitchPass());
     passes.push_back(makeSkyPass());
     post = makePostProcess();
+    if (SDL_GetNumberProperty(SDL_GetRendererProperties(renderer),
+                              SDL_PROP_RENDERER_OUTPUT_COLORSPACE_NUMBER,
+                              SDL_COLORSPACE_SRGB) ==
+        SDL_COLORSPACE_SRGB_LINEAR)
+    {
+      context.showInHdr();
+    }
   }
   Painter(const Painter&) = delete;
   Painter& operator=(const Painter&) = delete;
@@ -380,7 +387,8 @@ class Painter final : public IMatchScenePainter
           .commands = commands,
           .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
           .width = width,
-          .height = height};
+          .height = height,
+          .headroom = headroom()};
       SDL_PushGPUVertexUniformData(commands, 0, &uniforms, sizeof(uniforms));
       SDL_PushGPUFragmentUniformData(commands, 0, &uniforms, sizeof(uniforms));
 
@@ -404,6 +412,19 @@ class Painter final : public IMatchScenePainter
   }
 
  private:
+  /** How much brighter than paper white the screen can go now. */
+  float headroom() const
+  {
+    if (context.outputFormat() == OUTPUT_FORMAT) return 1.0F;
+    if (const char* forced = std::getenv("FM_GPU_HDR_HEADROOM");
+        forced != nullptr)
+    {
+      return std::clamp(std::strtof(forced, nullptr), 1.0F, 16.0F);
+    }
+    return SDL_GetFloatProperty(SDL_GetRendererProperties(renderer),
+                                SDL_PROP_RENDERER_HDR_HEADROOM_FLOAT, 1.0F);
+  }
+
   FrameUniforms uniformsOf(const MatchWorld& scene) const
   {
     FrameUniforms uniforms;
@@ -577,14 +598,20 @@ class Painter final : public IMatchScenePainter
     depthBuffer = context.target(DEPTH_FORMAT, width, height,
                                  SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET,
                                  context.samples());
-    output = context.target(OUTPUT_FORMAT, width, height, DRAWN_AND_READ);
+    output =
+        context.target(context.outputFormat(), width, height, DRAWN_AND_READ);
     if (resolved == nullptr || depthBuffer == nullptr || output == nullptr)
     {
       return false;
     }
     const SDL_PropertiesID props = SDL_CreateProperties();
-    SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,
-                          SDL_PIXELFORMAT_RGBA32);
+    const bool hdr = context.outputFormat() != OUTPUT_FORMAT;
+    SDL_SetNumberProperty(
+        props, SDL_PROP_TEXTURE_CREATE_FORMAT_NUMBER,
+        hdr ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA32);
+    SDL_SetNumberProperty(
+        props, SDL_PROP_TEXTURE_CREATE_COLORSPACE_NUMBER,
+        hdr ? SDL_COLORSPACE_SRGB_LINEAR : SDL_COLORSPACE_SRGB);
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_ACCESS_NUMBER,
                           SDL_TEXTUREACCESS_STATIC);
     SDL_SetNumberProperty(props, SDL_PROP_TEXTURE_CREATE_WIDTH_NUMBER,
@@ -635,7 +662,8 @@ class Painter final : public IMatchScenePainter
           .commands = cmd,
           .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
           .width = width,
-          .height = height};
+          .height = height,
+          .headroom = headroom()};
       SDL_PushGPUVertexUniformData(cmd, 0, &uniforms, sizeof(uniforms));
       SDL_PushGPUFragmentUniformData(cmd, 0, &uniforms, sizeof(uniforms));
       const auto t0 = std::chrono::steady_clock::now();

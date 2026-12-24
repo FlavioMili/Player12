@@ -19,11 +19,12 @@ layout(location = 4) in vec4 colA;  // rgb primary, a regionId
 layout(location = 5) in vec4 colB;  // rgb secondary, a gkFlag
 layout(location = 6) in vec4 colC;  // rgb accent/print, a touchlineFlag (torso: two-tone shirt)
 layout(location = 7) in vec4 meta;
+layout(location = 8) flat in int part;
 
 layout(location = 0) out vec4 outColor;
 
 // Sample a 1- or 2-digit squad number cleanly on the back of the jersey.
-float sampleSquadNumber(vec2 backUv, int num)
+float sampleSquadNumber(vec2 backUv, int num, vec2 dx, vec2 dy)
 {
   if (num <= 0 || num > 99) return 0.0;
   if (backUv.x < 0.0 || backUv.x > 1.0 || backUv.y < 0.0 || backUv.y > 1.0) return 0.0;
@@ -31,17 +32,17 @@ float sampleSquadNumber(vec2 backUv, int num)
   {
     float u = (backUv.x - 0.25) * 2.0;
     if (u < 0.0 || u > 1.0) return 0.0;
-    return texture(digitAtlas, vec2((float(num) + u) * 0.1, 1.0 - backUv.y)).r;
+    return textureGrad(digitAtlas, vec2((float(num) + u) * 0.1, 1.0 - backUv.y), dx, dy).r;
   }
   int tens = num / 10;
   int ones = num % 10;
   if (backUv.x < 0.5)
   {
     float u = backUv.x * 2.0;
-    return texture(digitAtlas, vec2((float(tens) + u) * 0.1, 1.0 - backUv.y)).r;
+    return textureGrad(digitAtlas, vec2((float(tens) + u) * 0.1, 1.0 - backUv.y), dx, dy).r;
   }
   float u = (backUv.x - 0.5) * 2.0;
-  return texture(digitAtlas, vec2((float(ones) + u) * 0.1, 1.0 - backUv.y)).r;
+  return textureGrad(digitAtlas, vec2((float(ones) + u) * 0.1, 1.0 - backUv.y), dx, dy).r;
 }
 
 // Analytical truncated-icosahedron match-ball panels in local sphere space.
@@ -63,9 +64,39 @@ float icosaPatch(vec3 p)
   return m;
 }
 
+// Normal of a surface raised by `height` metres (screen-space surface
+// gradient), fading out once the relief is finer than a pixel.
+vec3 relief(vec3 n, float height)
+{
+  vec3 dx = dFdx(world);
+  vec3 dy = dFdy(world);
+  vec3 r1 = cross(dy, n);
+  vec3 r2 = cross(n, dx);
+  float det = dot(dx, r1);
+  vec3 gradient = sign(det) * (dFdx(height) * r1 + dFdy(height) * r2);
+  float seen = 1.0 - smoothstep(0.006, 0.020, length(dx) + length(dy));
+  return normalize(mix(n, normalize(abs(det) * n - gradient + n * 1e-9), seen));
+}
+
+// Soft folds of hanging cloth, in metres.
+float folds(vec2 p, float seed)
+{
+  p += seed * 17.0;
+  float warp = valueNoise(p * 0.9);
+  float broad = valueNoise(p + vec2(warp * 1.8, warp));
+  float fine = valueNoise(p * 2.7 + vec2(warp * 2.0, -warp));
+  return broad * 0.0190 + fine * 0.0060;
+}
+
 void main()
 {
-  int region = int(colA.a + 0.5);
+  int region = part;
+  // Continuous gradients: the lookup jumps from one digit to the next.
+  vec2 printDx = vec2(dFdx(localRef.x) * 0.148, -dFdx(localRef.z) / 0.94);
+  vec2 printDy = vec2(dFdy(localRef.x) * 0.148, -dFdy(localRef.z) / 0.94);
+  // Metres per pixel: finer detail appears as the camera closes in.
+  float grain = length(fwidth(world));
+  float closeUp = 1.0 - smoothstep(0.0022, 0.0060, grain);
   vec3 n = normalize(normal);
   vec3 albedo = colA.rgb;
   float rough = style.roughness.x;
@@ -73,6 +104,7 @@ void main()
   float skinMask = 0.0;
   float clothMask = 0.0;
   float wetness = clamp(frame.params.y, 0.0, 1.0);
+  float height = 0.0;  // relief of cloth and body in metres
 
   if (region == 1)  // Athletic knit football jersey torso
   {
@@ -94,7 +126,24 @@ void main()
     float waistAo = mix(0.78, 1.0, smoothstep(-1.0, -0.76, z));
     float armpitAo = 1.0 - 0.14 * smoothstep(0.35, 0.72, z) * smoothstep(0.75, 1.05, abs(localRef.x));
     float jacquard = 0.965 + 0.035 * smoothstep(-0.2, 0.2, sin(localRef.x * 20.0));
+    // Folds fall from the shoulders and bunch above the hem.
+    height = folds(vec2(localRef.x * 2.1 + z * 0.9, z * 1.5 - abs(localRef.x) * 1.2 +
+                        localRef.y * 0.8), meta.w) *
+             mix(1.35, 0.55, smoothstep(-0.7, 0.7, z));
     albedo *= weave * crease * waistAo * armpitAo * jacquard;
+    if (closeUp > 0.01)
+    {
+      // Knit holes, side and shoulder seams, and the double-stitched hem.
+      vec2 knit = vec2(uv.x * 190.0, z * 52.0);
+      knit.x += 0.5 * mod(floor(knit.y), 2.0);
+      float hole = 1.0 - smoothstep(0.12, 0.34, length(fract(knit) - 0.5));
+      float seam = 1.0 - smoothstep(0.006, 0.022, abs(localRef.y + 0.10)) ;
+      seam *= step(0.5, abs(localRef.x));
+      float stitch = (1.0 - smoothstep(0.004, 0.014, abs(abs(z + 0.93) - 0.022))) *
+                     smoothstep(-0.2, 0.2, sin(uv.x * 900.0));
+      albedo *= 1.0 - closeUp * (0.20 * hole + 0.30 * seam + 0.28 * stitch);
+      height -= seam * 0.0012 * closeUp;
+    }
 
     // Clean, tight ribbed crew collar strictly around the neck opening
     // (fixed: strictly circular neck band + subtle genuine V-dip downward).
@@ -115,13 +164,13 @@ void main()
     int num = int(meta.x + 0.5);
     if (num > 0 && localRef.y > 0.25)
     {
-      vec2 crestP = vec2((localRef.x + 0.42) / 0.11, (z - 0.46) / 0.12);
+      vec2 crestP = vec2((localRef.x + 0.42) / 0.075, (z - 0.50) / 0.085);
       float shield = max(abs(crestP.x), max(crestP.y, -crestP.y - 0.25 + abs(crestP.x) * 0.6));
       if (shield < 1.0)
       {
         float rim = smoothstep(0.68, 0.90, shield);
         float sash = smoothstep(-0.15, 0.15, crestP.x - crestP.y * 0.6);
-        vec3 badge = mix(colA.rgb * 0.45 + vec3(0.02), colB.rgb, sash * 0.75);
+        vec3 badge = mix(colC.rgb * 0.75, colB.rgb * 0.45 + colA.rgb * 0.20, sash);
         albedo = mix(badge, colC.rgb, rim * 0.85);
       }
     }
@@ -130,7 +179,7 @@ void main()
     if (num > 0 && localRef.y < -0.18)
     {
       vec2 numUv = vec2(localRef.x * 0.74 + 0.5, (z + 0.42) / 0.94);
-      float ink = sampleSquadNumber(numUv, num);
+      float ink = sampleSquadNumber(numUv, num, printDx, printDy);
       albedo = mix(albedo, colC.rgb, ink * style.detail.y);
       rough = mix(rough, 0.52, ink);
     }
@@ -138,6 +187,7 @@ void main()
   else if (region == 2)  // Tailored athletic shorts pelvis
   {
     clothMask = 1.0;
+    height = folds(vec2(localRef.x * 2.4, localRef.z * 1.2 + localRef.y), 0.37);
     float fold = 0.96 + 0.04 * sin(uv.x * 24.0 + localRef.z * 4.0);
     float waistShadow = mix(1.0, 0.74, smoothstep(0.65, 0.98, localRef.z));
     if (abs(localRef.y) < 0.14 && abs(localRef.x) > 0.80)
@@ -184,23 +234,39 @@ void main()
       float brow = (1.0 - smoothstep(0.022, 0.050, browY)) * (1.0 - smoothstep(0.10, 0.16, browX));
       faceCol = mix(faceCol, hairBase * 0.75, brow * 0.58);
 
-      // Subtle shaded eyes & sockets.
-      vec2 eyeD = vec2((abs(p.x) - 0.28) / 0.095, (p.z - 0.09) / 0.060);
+      // Eyes: shaded sockets, whites, iris and an upper lash line.
+      vec2 eyeD = vec2((abs(p.x) - 0.29) / 0.125, (p.z - 0.085) / 0.052);
       float eyeR = length(eyeD);
-      float socket = 1.0 - smoothstep(0.75, 1.9, eyeR);
-      float pupil = 1.0 - smoothstep(0.28, 0.68, eyeR);
-      faceCol *= mix(1.0, 0.86, socket * 0.50);
-      faceCol = mix(faceCol, vec3(0.022, 0.018, 0.016), pupil * 0.80);
+      faceCol *= 1.0 - 0.34 * (1.0 - smoothstep(0.7, 2.6, eyeR));
+      float white = 1.0 - smoothstep(0.80, 1.05, eyeR);
+      faceCol = mix(faceCol, vec3(0.52, 0.49, 0.46), white * 0.85);
+      vec2 irisD = vec2((abs(p.x) - 0.29) / 0.048, (p.z - 0.090) / 0.048);
+      float iris = 1.0 - smoothstep(0.80, 1.10, length(irisD));
+      faceCol = mix(faceCol, mix(vec3(0.030, 0.016, 0.008), vec3(0.05, 0.08, 0.10),
+                                 step(0.72, meta.z)), iris * white);
+      float lash = (1.0 - smoothstep(0.10, 0.34, abs(eyeR - 1.0))) * step(0.0, eyeD.y);
+      faceCol = mix(faceCol, hairBase * 0.30, lash * 0.75);
 
-      // Subtle nose shadow, mouth, and natural cheek warmth.
-      float underNose = (1.0 - smoothstep(0.025, 0.075, abs(p.z + 0.14))) *
-                        (1.0 - smoothstep(0.07, 0.14, abs(p.x)));
-      float mouth = (1.0 - smoothstep(0.018, 0.045, abs(p.z + 0.35))) *
-                    (1.0 - smoothstep(0.11, 0.20, abs(p.x)));
-      faceCol *= mix(1.0, 0.84, underNose * 0.45);
-      faceCol = mix(faceCol, skinCol * vec3(0.74, 0.50, 0.46), mouth * 0.55);
+      // Nose: lit bridge, shaded flanks and nostrils.
+      float flank = smoothstep(0.05, 0.10, abs(p.x)) * (1.0 - smoothstep(0.12, 0.20, abs(p.x))) *
+                    smoothstep(-0.22, -0.12, p.z) * (1.0 - smoothstep(0.05, 0.18, p.z));
+      faceCol *= 1.0 - 0.20 * flank;
+      float nostril = 1.0 - smoothstep(0.5, 1.3, length(vec2((abs(p.x) - 0.055) / 0.035,
+                                                            (p.z + 0.205) / 0.022)));
+      faceCol *= 1.0 - 0.55 * nostril;
+
+      // Lips: darker upper, fuller lower, a parting line and shade below.
+      float lipWide = 1.0 - smoothstep(0.17, 0.23, abs(p.x));
+      float lips = lipWide * smoothstep(-0.445, -0.415, p.z) * (1.0 - smoothstep(-0.335, -0.310, p.z));
+      vec3 lipCol = skinCol * mix(vec3(0.80, 0.50, 0.46), vec3(0.62, 0.38, 0.35), smoothstep(-0.385, -0.365, p.z));
+      faceCol = mix(faceCol, lipCol, lips * 0.80);
+      faceCol *= 1.0 - 0.55 * lipWide * (1.0 - smoothstep(0.008, 0.022, abs(p.z + 0.375)));
+      faceCol *= 1.0 - 0.18 * lipWide * (1.0 - smoothstep(0.02, 0.08, abs(p.z + 0.50)));
+      // Cheekbone warmth and hollow below it.
       float cheek = 1.0 - smoothstep(0.15, 0.42, length(vec2(abs(p.x) - 0.42, p.z + 0.08)));
-      faceCol *= mix(vec3(1.0), vec3(1.05, 0.94, 0.90), cheek * 0.32);
+      faceCol *= mix(vec3(1.0), vec3(1.05, 0.90, 0.86), cheek * 0.45);
+      faceCol *= 1.0 - 0.14 * smoothstep(0.40, 0.62, abs(p.x)) * smoothstep(-0.62, -0.40, p.z) *
+                             (1.0 - smoothstep(-0.30, -0.14, p.z));
     }
 
     // Natural trimmed athletic beard / jawline stubble.
@@ -258,6 +324,16 @@ void main()
       float cuffAo = 1.0 - 0.14 * (1.0 - inSock) * (1.0 - smoothstep(0.402, 0.435, z));
       albedo *= shortsAo * cuffAo;
 
+      // Loose shorts, ribbed socks over shin pads, kneecap and thigh muscle.
+      vec2 kneeAt = vec2(localRef.x * 1.1, (z - 0.478) / 0.042);
+      float knee = (localRef.y > 0.0) ? exp(-dot(kneeAt, kneeAt) * 1.6) * 0.0075 : 0.0;
+      float quad = max(localRef.y, 0.0) * 0.0035 *
+                   (cos(localRef.x * 6.0) * 0.5 + 0.5) * smoothstep(0.52, 0.60, z);
+      height = folds(vec2(localRef.x * 1.8 + z * 5.0, z * 9.0 + localRef.y * 1.4), 0.71) * inShorts +
+               (knee + quad) * isSkin +
+               (sin(uv.x * 201.0) * 0.00010 +
+                smoothstep(0.35, 0.95, localRef.y) * smoothstep(0.12, 0.17, z) *
+                    (1.0 - smoothstep(0.31, 0.36, z)) * 0.0035) * inSock;
       skinMask = isSkin;
       clothMask = 1.0 - isSkin;
       rough = mix(style.roughness.x, style.roughness.y, isSkin);
@@ -289,6 +365,9 @@ void main()
                                  : (1.0 - smoothstep(1.280, 1.300, z)));
     vec3 sleeveCol = mix(colA.rgb, meta.rgb, cuff * 0.78);
     sleeveCol *= 0.96 + 0.04 * sin(uv.x * 20.0 + z * 16.0);
+    height = folds(vec2(localRef.x * 1.5 + z * 7.0, z * 13.0 + localRef.y * 1.3), 0.13) * inSleeve * 0.8;
+    // Fingers darken towards the palm and between each other.
+    float fingers = 1.0 - smoothstep(0.826, 0.846, z);
     if (isGk)
     {
       float inGlove = 1.0 - smoothstep(0.870, 0.892, z);
@@ -304,6 +383,8 @@ void main()
       albedo = mix(colB.rgb, sleeveCol, inSleeve);
       float sleeveAo = longSleeve ? 1.0 : (1.0 - 0.26 * (1.0 - inSleeve) * smoothstep(1.210, 1.262, z));
       albedo *= sleeveAo;
+      albedo *= mix(vec3(1.0), vec3(0.90, 0.80, 0.76), fingers);
+      albedo *= 1.0 - 0.22 * fingers * abs(localRef.y);
       skinMask = 1.0 - inSleeve;
       clothMask = inSleeve;
       rough = mix(style.roughness.y, style.roughness.x, inSleeve);
@@ -328,6 +409,14 @@ void main()
     spec = mix(0.055, 0.095, wetness);
   }
 
+  if (skinMask > 0.5 && closeUp > 0.01)
+  {
+    // Pores and faint mottling.
+    float pores = valueNoise(localRef.xy * 95.0 + localRef.z * 61.0);
+    albedo *= 1.0 + (pores - 0.5) * 0.10 * closeUp;
+    rough = mix(rough, 0.56, closeUp * 0.7);
+  }
+  n = relief(n, height);
   rough *= mix(1.0, 0.72, wetness);
   float primaryVis = 1.0;
   vec3 lit = shadeEx(albedo, n, world, rough, spec, true, primaryVis);

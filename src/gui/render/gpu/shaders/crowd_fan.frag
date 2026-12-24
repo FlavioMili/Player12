@@ -119,7 +119,16 @@ void main()
     bool isHair = headPos.y > (wearsHat ? -0.14 : -0.04) ||
                   (headPos.y > -0.36 && abs(headPos.x) > 0.64);
     albedo = isHair ? hairCol : headCol.rgb * 0.27;
-    albedo *= 0.74 + 0.26 * (1.0 - headPos.x * headPos.x);
+    if (!isHair)
+    {
+      // Eyes and the shade of nose and mouth, for the front rows.
+      vec2 eyeAt = vec2((abs(headPos.x) - 0.36) / 0.16, (headPos.y + 0.22) / 0.10);
+      float eyes = 1.0 - smoothstep(0.6, 1.2, length(eyeAt));
+      float mouth = (1.0 - smoothstep(0.22, 0.34, abs(headPos.x))) *
+                    (1.0 - smoothstep(0.03, 0.09, abs(headPos.y + 0.66)));
+      albedo *= 1.0 - detail * max(eyes * 0.80, mouth * 0.45);
+    }
+    albedo *= 0.62 + 0.38 * (1.0 - headPos.x * headPos.x);
   }
   else if (inNeck)
   {
@@ -138,7 +147,18 @@ void main()
     float cylShade = 0.62 + 0.38 * (1.0 - clamp(x * x, 0.0, 1.0));
     float fold = 0.90 + 0.10 * sin(x * 10.0 + seed * 6.28);
     float lapAo = mix(0.38, 1.0, smoothstep(0.0, 0.38, y));
+    // Arms hang beside the chest and meet in the lap.
+    float reach = abs(x) / halfTorso;
+    float armGap = smoothstep(0.60, 0.68, reach) * (1.0 - smoothstep(0.70, 0.80, reach)) *
+                   (1.0 - smoothstep(0.40, 0.50, y));
+    albedo *= 1.0 - 0.50 * armGap * detail;
+    // Folded in the lap: one shape in the middle, never two spots.
+    vec2 handAt = vec2((x - (seed2 - 0.5) * 0.16) / 0.20, (y - 0.17) / 0.036);
+    float hands = (1.0 - smoothstep(0.5, 1.3, length(handAt))) * detail * step(0.35, fract(seed * 7.3));
     albedo *= cylShade * fold * lapAo;
+    albedo = mix(albedo, headCol.rgb * 0.15, hands * 0.8);
+    // Trousers over the edge of the seat.
+    albedo = mix(albedo, vec3(0.018, 0.022, 0.034) * (0.6 + seed), (1.0 - smoothstep(0.08, 0.13, y)) * 0.85);
   }
 
   // Keep upper tiers rich & colourful instead of crushing into grey shadow!

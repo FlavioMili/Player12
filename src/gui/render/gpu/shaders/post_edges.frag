@@ -7,6 +7,11 @@
 // boards, shadows).
 layout(set = 2, binding = 0) uniform sampler2D picture;
 
+layout(set = 3, binding = 1, std140) uniform Display
+{
+  vec4 display;  // x highlight headroom, y linear output
+} screen;
+
 layout(location = 0) in vec2 uv;
 layout(location = 0) out vec4 outColor;
 
@@ -18,6 +23,17 @@ const float STRIDE[STEPS] = float[](1.0, 1.0, 1.5, 2.0, 2.0, 2.0, 4.0, 8.0);
 
 float lumaOf(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float lumaAt(vec2 at) { return lumaOf(textureLod(picture, at, 0.0).rgb); }
+
+vec4 shown(vec3 c)
+{
+  if (screen.display.y > 0.5)
+  {
+    // The exact sRGB curve, so shadows match the normal picture.
+    c = max(c, vec3(0.0));
+    c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
+  }
+  return vec4(c, 1.0);
+}
 
 void main()
 {
@@ -33,7 +49,7 @@ void main()
   float range = high - low;
   if (range < max(MIN_CONTRAST, high * RELATIVE_CONTRAST))
   {
-    outColor = vec4(centre, 1.0);
+    outColor = shown(centre);
     return;
   }
 
@@ -93,5 +109,5 @@ void main()
   bool crosses = (endNear < 0.0) != (m - edge < 0.0);
   float shift = crosses ? 0.5 - nearest / (toLeft + toRight) : 0.0;
 
-  outColor = vec4(textureLod(picture, uv + across * max(shift, subpixel), 0.0).rgb, 1.0);
+  outColor = shown(textureLod(picture, uv + across * max(shift, subpixel), 0.0).rgb);
 }

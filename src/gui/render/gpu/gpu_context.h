@@ -175,6 +175,12 @@ class Context
   [[nodiscard]] SDL_GPUDevice* device() const { return gpu; }
   [[nodiscard]] SDL_GPUSampleCount samples() const { return sampleCount; }
   [[nodiscard]] SDL_GPUTextureFormat hdrFormat() const { return colorFormat; }
+  /** Format of the finished picture: float when it is shown in HDR. */
+  [[nodiscard]] SDL_GPUTextureFormat outputFormat() const
+  {
+    return hdrOutput ? HDR_FORMAT : OUTPUT_FORMAT;
+  }
+  void showInHdr() { hdrOutput = true; }
   [[nodiscard]] std::uint32_t shadowSize() const { return shadowResolution; }
   [[nodiscard]] SDL_GPUTextureFormat shadowDepthFormat() const
   {
@@ -220,6 +226,7 @@ class Context
   SDL_GPUDevice* gpu;
   SDL_GPUSampleCount sampleCount = SDL_GPU_SAMPLECOUNT_1;
   SDL_GPUTextureFormat colorFormat = HDR_FORMAT;
+  bool hdrOutput = false;
   std::uint32_t shadowResolution = SHADOW_SIZE;
   SDL_GPUTextureFormat shadowFormat = DEPTH_FORMAT;
   SDL_GPUShaderFormat activeShaderFormat = SDL_GPU_SHADERFORMAT_INVALID;
@@ -264,6 +271,8 @@ struct Frame
   SDL_GPUTextureSamplerBinding shadowMap;
   std::uint32_t width;
   std::uint32_t height;
+  /** Brightest highlight over paper white: 1 on a normal screen. */
+  float headroom = 1.0F;
 };
 
 /** One layer of the picture. The painter calls the methods in this order. */

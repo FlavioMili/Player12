@@ -15,9 +15,11 @@
 #include <cstdint>
 #include <functional>
 #include <numbers>
+#include <string>
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
+#include "gui/render/gpu/print_font.h"
 #include "gui/render/match_kit_colors.h"
 
 namespace MatchGpu
@@ -40,7 +42,7 @@ struct FigureStyle
 constexpr FigureStyle DEFAULT_STYLE{};
 /** Painted skin tones to diffuse reflectance: fair skin returns about half
  * of the red light, not 80 %. */
-constexpr float SKIN_ALBEDO = 0.66F;
+constexpr float SKIN_ALBEDO = 0.56F;
 /** Shirts nearer than this to a skin tone look like bare skin from the stand.
  */
 constexpr float SKIN_LIKE_DISTANCE = 85.0F;
@@ -57,8 +59,8 @@ bool readsAsSkin(ImU32 shirt, ImU32 trim)
              TONES, [shirt](ImU32 tone)
              { return kitColorDistance(shirt, tone) < SKIN_LIKE_DISTANCE; });
 }
-constexpr std::uint32_t DIGIT_W = 48;
-constexpr std::uint32_t DIGIT_H = 72;
+constexpr std::uint32_t DIGIT_W = 96;
+constexpr std::uint32_t DIGIT_H = 144;
 constexpr std::uint32_t DIGIT_ATLAS_W = DIGIT_W * 10U;
 
 constexpr std::size_t BONE_COUNT = 13;
@@ -152,109 +154,32 @@ constexpr float BIND_SHDR_Z = 1.45F;
 constexpr float BIND_ELBOW_Z = 1.15F;
 constexpr float BIND_WRIST_Z = 0.88F;
 
-/** Crisp 5x7 digit masks for back-of-shirt squad numbers (0..9). */
-std::array<std::uint8_t, 7> digit5x7(std::uint32_t d)
-{
-  switch (d)
-  {
-    case 0:
-      return {0x0E, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0E};
-    case 1:
-      return {0x04, 0x0C, 0x04, 0x04, 0x04, 0x04, 0x0E};
-    case 2:
-      return {0x0E, 0x11, 0x01, 0x06, 0x08, 0x10, 0x1F};
-    case 3:
-      return {0x1E, 0x01, 0x01, 0x0E, 0x01, 0x01, 0x1E};
-    case 4:
-      return {0x02, 0x06, 0x0A, 0x12, 0x1F, 0x02, 0x02};
-    case 5:
-      return {0x1F, 0x10, 0x1E, 0x01, 0x01, 0x11, 0x0E};
-    case 6:
-      return {0x0E, 0x10, 0x1E, 0x11, 0x11, 0x11, 0x0E};
-    case 7:
-      return {0x1F, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08};
-    case 8:
-      return {0x0E, 0x11, 0x11, 0x0E, 0x11, 0x11, 0x0E};
-    default:
-      return {0x0E, 0x11, 0x11, 0x0F, 0x01, 0x02, 0x0C};
-  }
-}
-
+/** Squad digits 0..9 side by side, in the game's bold typeface. */
 std::vector<std::byte> bakeDigitAtlas()
 {
-  // Upsample 5x7 masks onto a crisp 48x72-per-digit athletic jersey font with
-  // smooth rounded bevels (zero blocky pixels up close!).
-  std::vector<float> maskBuf(static_cast<std::size_t>(DIGIT_ATLAS_W) * DIGIT_H,
-                             0.0F);
-  for (std::uint32_t d = 0; d < 10U; ++d)
-  {
-    const auto mask = digit5x7(d);
-    for (std::uint32_t gy = 0; gy < 7U; ++gy)
-    {
-      for (std::uint32_t gx = 0; gx < 5U; ++gx)
-      {
-        if (((mask[gy] >> (4U - gx)) & 1U) == 0U)
-        {
-          continue;
-        }
-        const std::uint32_t px0 = d * DIGIT_W + 4U + gx * 8U;
-        const std::uint32_t py0 = 8U + gy * 8U;
-        for (std::uint32_t dy = 0; dy < 8U; ++dy)
-        {
-          for (std::uint32_t dx = 0; dx < 8U; ++dx)
-          {
-            const std::uint32_t x = px0 + dx;
-            const std::uint32_t y = py0 + dy;
-            if (x < DIGIT_ATLAS_W && y < DIGIT_H)
-            {
-              maskBuf[(static_cast<std::size_t>(y) * DIGIT_ATLAS_W) + x] = 1.0F;
-            }
-          }
-        }
-      }
-    }
-  }
-  // Separable smooth box filter + crisp threshold creates clean athletic
-  // rounded strokes without chunky stair-stepping.
-  std::vector<float> tmp(maskBuf.size(), 0.0F);
-  for (std::uint32_t y = 0; y < DIGIT_H; ++y)
-  {
-    for (std::uint32_t x = 0; x < DIGIT_ATLAS_W; ++x)
-    {
-      float sum = 0.0F;
-      for (int k = -2; k <= 2; ++k)
-      {
-        const int sx = std::clamp(static_cast<int>(x) + k, 0,
-                                  static_cast<int>(DIGIT_ATLAS_W) - 1);
-        sum += maskBuf[(static_cast<std::size_t>(y) * DIGIT_ATLAS_W) +
-                       static_cast<std::size_t>(sx)];
-      }
-      tmp[(static_cast<std::size_t>(y) * DIGIT_ATLAS_W) + x] = sum * 0.2F;
-    }
-  }
   std::vector<std::byte> rgba(
       static_cast<std::size_t>(DIGIT_ATLAS_W) * DIGIT_H * 4U, std::byte{0});
-  for (std::uint32_t y = 0; y < DIGIT_H; ++y)
+  constexpr int MARGIN_X = 7;
+  constexpr int MARGIN_Y = 10;
+  constexpr int INK_H = static_cast<int>(DIGIT_H) - (2 * MARGIN_Y);
+  constexpr int MAX_INK_W = static_cast<int>(DIGIT_W) - (2 * MARGIN_X);
+  const PrintFont font;
+  for (std::uint32_t digit = 0; digit < 10U; ++digit)
   {
-    for (std::uint32_t x = 0; x < DIGIT_ATLAS_W; ++x)
+    const Ink full = font.ink(std::to_string(digit));
+    if (full.height == 0) continue;
+    const Ink ink = full.scaledTo(
+        std::min(MAX_INK_W, full.width * INK_H / full.height), INK_H);
+    const auto left = (digit * DIGIT_W) +
+                      ((DIGIT_W - static_cast<std::uint32_t>(ink.width)) / 2U);
+    for (std::size_t i = 0; i < ink.coverage.size(); ++i)
     {
-      float sum = 0.0F;
-      for (int k = -2; k <= 2; ++k)
-      {
-        const int sy = std::clamp(static_cast<int>(y) + k, 0,
-                                  static_cast<int>(DIGIT_H) - 1);
-        sum += tmp[(static_cast<std::size_t>(sy) * DIGIT_ATLAS_W) + x];
-      }
-      const float blurred = sum * 0.2F;
-      const float aa =
-          std::clamp((blurred - 0.34F) / (0.64F - 0.34F), 0.0F, 1.0F);
-      const auto val = static_cast<std::byte>(std::lround(aa * 255.0F));
-      const std::size_t i =
-          ((static_cast<std::size_t>(y) * DIGIT_ATLAS_W) + x) * 4U;
-      rgba[i + 0U] = val;
-      rgba[i + 1U] = val;
-      rgba[i + 2U] = val;
-      rgba[i + 3U] = val;
+      const std::size_t x = left + (i % static_cast<std::size_t>(ink.width));
+      const std::size_t y =
+          MARGIN_Y + (i / static_cast<std::size_t>(ink.width));
+      const std::size_t at = ((y * DIGIT_ATLAS_W) + x) * 4U;
+      std::fill_n(rgba.begin() + static_cast<std::ptrdiff_t>(at), 4,
+                  static_cast<std::byte>(ink.coverage[i]));
     }
   }
   return rgba;
@@ -274,6 +199,95 @@ struct SampledPoint
   float vCoord = 0.0F;
 };
 
+/** Weight of `bone` in a two-bone skin. */
+float weightOf(const std::array<float, 4>& skin, float bone)
+{
+  return (skin[0] == bone ? skin[1] : 0.0F) +
+         (skin[2] == bone ? 1.0F - skin[1] : 0.0F);
+}
+
+/** Blends two skins that share a pair of bones; else the nearer one. */
+std::array<float, 4> mixSkin(const std::array<float, 4>& from,
+                             const std::array<float, 4>& to, float t)
+{
+  const auto covers = [](const auto& pair, const auto& other)
+  {
+    return weightOf(other, pair[0]) +
+               (pair[2] != pair[0] ? weightOf(other, pair[2]) : 0.0F) >
+           0.999F;
+  };
+  const bool useFrom = covers(from, to);
+  if (from[3] != to[3] || (!useFrom && !covers(to, from)))
+  {
+    return t < 0.5F ? from : to;
+  }
+  const auto& pair = useFrom ? from : to;
+  return {pair[0], std::lerp(weightOf(from, pair[0]), weightOf(to, pair[0]), t),
+          pair[2], pair[3]};
+}
+
+/**
+ * Rounds a loft: `steps` - 1 new rings between each pair, on a curve through
+ * the given ones that never overshoots them (hems stay crisp).
+ */
+std::vector<SampledPoint> roundedRings(const std::vector<SampledPoint>& grid,
+                                       std::size_t cols, int steps)
+{
+  const std::size_t rings = grid.size() / cols;
+  std::vector<SampledPoint> out;
+  out.reserve(((rings - 1U) * static_cast<std::size_t>(steps) + 1U) * cols);
+  const auto curve = [](float p0, float p1, float p2, float p3, float t)
+  {
+    const float value =
+        0.5F * ((2.0F * p1) + (p2 - p0) * t +
+                (2.0F * p0 - 5.0F * p1 + 4.0F * p2 - p3) * t * t +
+                (3.0F * p1 - p0 - 3.0F * p2 + p3) * t * t * t);
+    return std::clamp(value, std::min(p1, p2), std::max(p1, p2));
+  };
+  for (std::size_t ring = 0; ring + 1U < rings; ++ring)
+  {
+    for (int step = 0; step < steps; ++step)
+    {
+      const float t = static_cast<float>(step) / static_cast<float>(steps);
+      for (std::size_t col = 0; col < cols; ++col)
+      {
+        const auto at = [&](std::size_t index) -> const SampledPoint&
+        { return grid[(index * cols) + col]; };
+        const SampledPoint& p0 = at(ring > 0U ? ring - 1U : ring);
+        const SampledPoint& p1 = at(ring);
+        const SampledPoint& p2 = at(ring + 1U);
+        const SampledPoint& p3 = at(std::min(ring + 2U, rings - 1U));
+        SampledPoint point = p1;
+        if (step > 0)
+        {
+          point.pos = {curve(p0.pos.x, p1.pos.x, p2.pos.x, p3.pos.x, t),
+                       curve(p0.pos.y, p1.pos.y, p2.pos.y, p3.pos.y, t),
+                       curve(p0.pos.z, p1.pos.z, p2.pos.z, p3.pos.z, t)};
+          point.skin = mixSkin(p1.skin, p2.skin, t);
+          if (p1.skin[3] == p2.skin[3])
+          {
+            for (std::size_t axis = 0; axis < 3U; ++axis)
+            {
+              point.localRef[axis] =
+                  std::lerp(p1.localRef[axis], p2.localRef[axis], t);
+            }
+            point.vCoord = std::lerp(p1.vCoord, p2.vCoord, t);
+          }
+          else if (t >= 0.5F)
+          {
+            point.localRef = p2.localRef;
+            point.vCoord = p2.vCoord;
+          }
+        }
+        out.push_back(point);
+      }
+    }
+  }
+  out.insert(out.end(), grid.end() - static_cast<std::ptrdiff_t>(cols),
+             grid.end());
+  return out;
+}
+
 /**
  * Appends a smooth, closed CCW lofted sub-surface into the shared skinned
  * character buffer, computing smooth finite-difference outward normals.
@@ -284,7 +298,7 @@ void appendLoft(std::vector<SkinVertex>& verts,
                 std::vector<std::uint16_t>& indices, std::size_t ringCount,
                 int sectors,
                 const std::function<SampledPoint(std::size_t, float)>& eval,
-                bool flipWinding = false)
+                bool flipWinding, int steps)
 {
   const auto baseVertex = static_cast<std::uint16_t>(verts.size());
   const float twoPi = 2.0F * std::numbers::pi_v<float>;
@@ -301,6 +315,12 @@ void appendLoft(std::vector<SkinVertex>& verts,
       grid[(r * static_cast<std::size_t>(cols)) + static_cast<std::size_t>(s)] =
           eval(r, a);
     }
+  }
+
+  if (steps > 1)
+  {
+    grid = roundedRings(grid, static_cast<std::size_t>(cols), steps);
+    ringCount = grid.size() / static_cast<std::size_t>(cols);
   }
 
   for (std::size_t r = 0; r < ringCount; ++r)
@@ -392,17 +412,48 @@ struct BodyRing
   float region;
 };
 
+/** How finely a footballer is modelled. */
+struct FigureDetail
+{
+  /** Multiplies the corners around body and limbs. */
+  float roundness;
+  /** Curve segments between two modelled rings. */
+  int steps;
+  bool fingers;
+  /** Used for figures at least this tall on screen (pixels). */
+  float minPixels;
+};
+
+/** Close-up, normal play, far away and shadows. */
+constexpr std::array<FigureDetail, 3> FIGURE_DETAILS{{
+    {.roundness = 1.6F, .steps = 3, .fingers = true, .minPixels = 300.0F},
+    {.roundness = 0.9F, .steps = 1, .fingers = true, .minPixels = 95.0F},
+    {.roundness = 0.45F, .steps = 1, .fingers = false, .minPixels = 0.0F},
+}};
+
 /**
  * Builds ONE unified, seamless, anatomically sculpted 13-bone GPU-skinned
  * footballer mesh (pelvis-torso-neck-head + 3D layered hair + 2 continuous
  * shorts/thigh/knee/calf/sock/boot legs + 2 continuous shoulder/sleeve/arm/
- * elbow/wrist/hand arms) AND the geodesic match football in one GPU buffer.
+ * elbow/wrist/hand arms) at one
+ * level of detail.
  */
-void buildCharacterAndBall(std::vector<SkinVertex>& verts,
-                           std::vector<std::uint16_t>& indices,
-                           MeshSlice& playerSlice, MeshSlice& ballSlice)
+MeshSlice buildCharacter(std::vector<SkinVertex>& verts,
+                         std::vector<std::uint16_t>& indices,
+                         const FigureDetail& detail)
 {
+  MeshSlice playerSlice{};
   playerSlice.firstIndex = static_cast<std::uint32_t>(indices.size());
+  const auto loft =
+      [&](std::size_t rings, int sectors,
+          const std::function<SampledPoint(std::size_t, float)>& eval,
+          bool flipWinding = false)
+  {
+    const auto around = static_cast<int>(
+        std::lround(static_cast<float>(sectors) * detail.roundness));
+    appendLoft(verts, indices, rings, std::max(around, 5), eval, flipWinding,
+               detail.steps);
+  };
 
   // --- 1. CONTINUOUS PELVIS -> WAIST -> JERSEY TORSO -> COLLAR -> NECK ->
   //        SCULPTED ANATOMICAL HEAD (ZERO waist or neck seams!) ---
@@ -451,105 +502,104 @@ void buildCharacterAndBall(std::vector<SkinVertex>& verts,
       {1.798F, 0.008F, 0.008F, -0.003F, BONE_HEAD, 1.00F, BONE_HEAD, REG_HEAD},
   };
 
-  appendLoft(
-      verts, indices, coreRings.size(), 22,
-      [&](std::size_t r, float a) -> SampledPoint
-      {
-        const BodyRing& sp = coreRings[r];
-        const float ca = std::cos(a);
-        const float sa = std::sin(a);
-        float rx = sp.rx;
-        float ry = sp.ry;
-        float yOff = sp.yOff;
-        float z = sp.z;
+  loft(coreRings.size(), 32,
+       [&](std::size_t r, float a) -> SampledPoint
+       {
+         const BodyRing& sp = coreRings[r];
+         const float ca = std::cos(a);
+         const float sa = std::sin(a);
+         float rx = sp.rx;
+         float ry = sp.ry;
+         float yOff = sp.yOff;
+         float z = sp.z;
 
-        // Subtle athletic glute contour on shorts posterior (-Y).
-        if (sp.region == REG_SHORTS && r >= 1U && r <= 3U && sa < 0.0F)
-        {
-          ry += 0.009F * (-sa) * (0.45F + 0.55F * std::abs(ca));
-        }
-        // Sculpted pectorals (+Y) and spine channel (-Y) on jersey torso.
-        if (sp.region == REG_TORSO && r >= 7U && r <= 10U)
-        {
-          const float chestAmt = (r == 9U) ? 0.014F : 0.007F;
-          if (sa > 0.0F)
-          {
-            ry += chestAmt * sa * (0.40F + 0.60F * std::abs(ca));
-          }
-          else
-          {
-            ry -=
-                0.008F * (-sa) * (1.0F - std::min(1.0F, std::abs(ca) * 1.65F));
-          }
-          rx *= 1.0F + 0.012F * std::sin(a * 4.0F + z * 10.0F);
-        }
-        // Anatomical head sculpting: V-chin, nose bridge, eye sockets, ears.
-        if (sp.region == REG_HEAD)
-        {
-          if (r <= 17U && sa > 0.0F)
-          {
-            rx *= 0.84F;  // Taper chin & lower jaw instead of egg blob.
-          }
-          // Subtle jawline dip under chin on anterior face.
-          if (r == 16U && sa > 0.25F)
-          {
-            z -= 0.008F * sa;
-          }
-          // Sculpted nose bridge & tip on +Y centerline.
-          if (sa > 0.72F && r >= 18U && r <= 20U)
-          {
-            const float center = std::max(0.0F, 1.0F - std::abs(ca) * 4.2F);
-            const float peak =
-                (r == 19U) ? 0.017F : ((r == 20U) ? 0.009F : 0.005F);
-            ry += peak * center;
-          }
-          // Gentle eye-socket recesses beside nose bridge.
-          if (sa > 0.65F && r == 20U && std::abs(ca) > 0.18F &&
-              std::abs(ca) < 0.56F)
-          {
-            ry -= 0.0055F;
-          }
-          // Subtle anatomical ears on +/-X sides.
-          if (std::abs(ca) > 0.88F && sa > -0.35F && sa < 0.25F &&
-              (r == 19U || r == 20U))
-          {
-            rx += 0.010F;
-          }
-        }
+         // Subtle athletic glute contour on shorts posterior (-Y).
+         if (sp.region == REG_SHORTS && r >= 1U && r <= 3U && sa < 0.0F)
+         {
+           ry += 0.009F * (-sa) * (0.45F + 0.55F * std::abs(ca));
+         }
+         // Sculpted pectorals (+Y) and spine channel (-Y) on jersey torso.
+         if (sp.region == REG_TORSO && r >= 7U && r <= 10U)
+         {
+           const float chestAmt = (r == 9U) ? 0.014F : 0.007F;
+           if (sa > 0.0F)
+           {
+             ry += chestAmt * sa * (0.40F + 0.60F * std::abs(ca));
+           }
+           else
+           {
+             ry -=
+                 0.008F * (-sa) * (1.0F - std::min(1.0F, std::abs(ca) * 1.65F));
+           }
+           rx *= 1.0F + 0.012F * std::sin(a * 4.0F + z * 10.0F);
+         }
+         // Anatomical head sculpting: V-chin, nose bridge, eye sockets, ears.
+         if (sp.region == REG_HEAD)
+         {
+           if (r <= 17U && sa > 0.0F)
+           {
+             rx *= 0.84F;  // Taper chin & lower jaw instead of egg blob.
+           }
+           // Subtle jawline dip under chin on anterior face.
+           if (r == 16U && sa > 0.25F)
+           {
+             z -= 0.008F * sa;
+           }
+           // Sculpted nose bridge & tip on +Y centerline.
+           if (sa > 0.72F && r >= 18U && r <= 20U)
+           {
+             const float center = std::max(0.0F, 1.0F - std::abs(ca) * 4.2F);
+             const float peak =
+                 (r == 19U) ? 0.017F : ((r == 20U) ? 0.009F : 0.005F);
+             ry += peak * center;
+           }
+           // Gentle eye-socket recesses beside nose bridge.
+           if (sa > 0.65F && r == 20U && std::abs(ca) > 0.18F &&
+               std::abs(ca) < 0.56F)
+           {
+             ry -= 0.0055F;
+           }
+           // Subtle anatomical ears on +/-X sides.
+           if (std::abs(ca) > 0.88F && sa > -0.35F && sa < 0.25F &&
+               (r == 19U || r == 20U))
+           {
+             rx += 0.010F;
+           }
+         }
 
-        const Vec3 p{.x = rx * ca, .y = (ry * sa) + yOff, .z = z};
-        std::array<float, 3> ref{0.0F, 0.0F, 0.0F};
-        float vCoord = 0.0F;
-        if (sp.region == REG_TORSO)
-        {
-          // Normalized torso coords: x in [-1, 1], y in [-1, 1], z in [-1, 1].
-          const float tz = std::clamp((z - 0.975F) / 0.525F, 0.0F, 1.0F);
-          ref = {p.x / 0.205F, p.y / 0.125F, tz * 2.0F - 1.0F};
-          vCoord = tz;
-        }
-        else if (sp.region == REG_SHORTS)
-        {
-          const float sz = std::clamp((z - 0.78F) / 0.195F, 0.0F, 1.0F);
-          ref = {p.x / 0.17F, p.y / 0.115F, sz * 2.0F - 1.0F};
-          vCoord = sz;
-        }
-        else if (sp.region == REG_NECK)
-        {
-          const float nz = std::clamp((z - 1.50F) / 0.095F, 0.0F, 1.0F);
-          ref = {ca, sa, nz * 2.0F - 1.0F};
-          vCoord = nz;
-        }
-        else  // REG_HEAD
-        {
-          ref = {(p.x - BIND_HEAD.x) / 0.084F, (p.y - BIND_HEAD.y) / 0.098F,
-                 (p.z - BIND_HEAD.z) / 0.112F};
-          vCoord = std::clamp((z - 1.59F) / 0.212F, 0.0F, 1.0F);
-        }
-        return {.pos = p,
-                .skin = {sp.bone0, sp.weight0, sp.bone1, sp.region},
-                .localRef = ref,
-                .vCoord = vCoord};
-      });
+         const Vec3 p{.x = rx * ca, .y = (ry * sa) + yOff, .z = z};
+         std::array<float, 3> ref{0.0F, 0.0F, 0.0F};
+         float vCoord = 0.0F;
+         if (sp.region == REG_TORSO)
+         {
+           // Normalized torso coords: x in [-1, 1], y in [-1, 1], z in [-1, 1].
+           const float tz = std::clamp((z - 0.975F) / 0.525F, 0.0F, 1.0F);
+           ref = {p.x / 0.205F, p.y / 0.125F, tz * 2.0F - 1.0F};
+           vCoord = tz;
+         }
+         else if (sp.region == REG_SHORTS)
+         {
+           const float sz = std::clamp((z - 0.78F) / 0.195F, 0.0F, 1.0F);
+           ref = {p.x / 0.17F, p.y / 0.115F, sz * 2.0F - 1.0F};
+           vCoord = sz;
+         }
+         else if (sp.region == REG_NECK)
+         {
+           const float nz = std::clamp((z - 1.50F) / 0.095F, 0.0F, 1.0F);
+           ref = {ca, sa, nz * 2.0F - 1.0F};
+           vCoord = nz;
+         }
+         else  // REG_HEAD
+         {
+           ref = {(p.x - BIND_HEAD.x) / 0.084F, (p.y - BIND_HEAD.y) / 0.098F,
+                  (p.z - BIND_HEAD.z) / 0.112F};
+           vCoord = std::clamp((z - 1.59F) / 0.212F, 0.0F, 1.0F);
+         }
+         return {.pos = p,
+                 .skin = {sp.bone0, sp.weight0, sp.bone1, sp.region},
+                 .localRef = ref,
+                 .vCoord = vCoord};
+       });
 
   // --- 2. 3D SCULPTED LAYERED HAIR VOLUME CAP (skinned 100% to Head bone;
   //        shaped per hairStyle in figure.vert so players have real 3D hair!)
@@ -563,46 +613,46 @@ void buildCharacterAndBall(std::vector<SkinVertex>& verts,
       {1.802F, 0.050F, 0.062F, -0.002F},  // crown peak
       {1.812F, 0.008F, 0.008F, -0.002F},  // apex
   };
-  appendLoft(verts, indices, hairRings.size(), 18,
-             [&](std::size_t r, float a) -> SampledPoint
-             {
-               const auto& hr = hairRings[r];
-               const float ca = std::cos(a);
-               const float sa = std::sin(a);
-               float z = hr[0];
-               float rx = hr[1];
-               float ry = hr[2];
-               // Natural forehead hairline arches higher in front (+Y) and
-               // drops lower at the nape (-Y) so face stays completely clear!
-               if (r == 0U)
-               {
-                 z += 0.062F * smoothStep(-0.15F, 0.55F, sa);
-                 rx *= 0.96F;
-                 ry *= 0.96F;
-               }
-               else if (r == 1U)
-               {
-                 z += 0.036F * smoothStep(0.05F, 0.65F, sa);
-               }
-               else if (r == 2U && sa > 0.35F)
-               {
-                 z += 0.012F * sa;
-               }
-               // Subtle sculpted hair lock undulation across top & sides.
-               const float tuft =
-                   0.0035F * std::sin(a * 7.0F + static_cast<float>(r) * 1.4F);
-               rx += tuft;
-               ry += tuft;
-               const Vec3 p{.x = rx * ca, .y = (ry * sa) + hr[3], .z = z};
-               const std::array<float, 3> ref{(p.x - BIND_HEAD.x) / 0.090F,
-                                              (p.y - BIND_HEAD.y) / 0.105F,
-                                              (p.z - BIND_HEAD.z) / 0.126F};
-               return {.pos = p,
-                       .skin = {BONE_HEAD, 1.0F, BONE_HEAD, REG_HAIR},
-                       .localRef = ref,
-                       .vCoord = static_cast<float>(r) /
-                                 static_cast<float>(hairRings.size() - 1U)};
-             });
+  loft(hairRings.size(), 28,
+       [&](std::size_t r, float a) -> SampledPoint
+       {
+         const auto& hr = hairRings[r];
+         const float ca = std::cos(a);
+         const float sa = std::sin(a);
+         float z = hr[0];
+         float rx = hr[1];
+         float ry = hr[2];
+         // Natural forehead hairline arches higher in front (+Y) and
+         // drops lower at the nape (-Y) so face stays completely clear!
+         if (r == 0U)
+         {
+           z += 0.062F * smoothStep(-0.15F, 0.55F, sa);
+           rx *= 0.96F;
+           ry *= 0.96F;
+         }
+         else if (r == 1U)
+         {
+           z += 0.036F * smoothStep(0.05F, 0.65F, sa);
+         }
+         else if (r == 2U && sa > 0.35F)
+         {
+           z += 0.012F * sa;
+         }
+         // Subtle sculpted hair lock undulation across top & sides.
+         const float tuft =
+             0.0035F * std::sin(a * 7.0F + static_cast<float>(r) * 1.4F);
+         rx += tuft;
+         ry += tuft;
+         const Vec3 p{.x = rx * ca, .y = (ry * sa) + hr[3], .z = z};
+         const std::array<float, 3> ref{(p.x - BIND_HEAD.x) / 0.090F,
+                                        (p.y - BIND_HEAD.y) / 0.105F,
+                                        (p.z - BIND_HEAD.z) / 0.126F};
+         return {.pos = p,
+                 .skin = {BONE_HEAD, 1.0F, BONE_HEAD, REG_HAIR},
+                 .localRef = ref,
+                 .vCoord = static_cast<float>(r) /
+                           static_cast<float>(hairRings.size() - 1U)};
+       });
 
   // --- 3. CONTINUOUS LEFT & RIGHT LEGS: SHORTS LEG -> THIGH -> SEAMLESS KNEE
   //        -> FOLDED SOCK -> MUSCULAR CALF -> SLIM ANKLE (ZERO knee pinch!) ---
@@ -651,50 +701,49 @@ void buildCharacterAndBall(std::vector<SkinVertex>& verts,
     const auto bFoot =
         static_cast<float>(sideIdx == 0 ? BONE_L_FOOT : BONE_R_FOOT);
 
-    appendLoft(
-        verts, indices, legRings.size(), 16,
-        [&](std::size_t r, float a) -> SampledPoint
-        {
-          const LegRing& sp = legRings[r];
-          const float ca = std::cos(a);
-          const float sa = std::sin(a);
-          const Vec3 p{
-              .x = hipX + sp.rx * ca, .y = sp.ry * sa + sp.yOff, .z = sp.z};
-          float bone0 = bCalf;
-          float w0 = 1.0F;
-          float bone1 = bCalf;
-          if (sp.wFoot > 0.001F)
-          {
-            bone0 = bFoot;
-            w0 = sp.wFoot;
-            bone1 = bCalf;
-          }
-          else if (sp.wPelvis > 0.001F)
-          {
-            bone0 = static_cast<float>(BONE_PELVIS);
-            w0 = sp.wPelvis;
-            bone1 = bThigh;
-          }
-          else if (sp.wThigh > 0.001F && sp.wThigh < 0.999F)
-          {
-            bone0 = bThigh;
-            w0 = sp.wThigh;
-            bone1 = bCalf;
-          }
-          else if (sp.wThigh >= 0.999F)
-          {
-            bone0 = bThigh;
-            w0 = 1.0F;
-            bone1 = bThigh;
-          }
-          // localRef: x = outward side sign*ca, y = anterior sa, z =
-          // height
-          const float tLeg = std::clamp((sp.z - 0.085F) / 0.845F, 0.0F, 1.0F);
-          return {.pos = p,
-                  .skin = {bone0, w0, bone1, REG_LEG},
-                  .localRef = {xSign * ca, sa, sp.z},
-                  .vCoord = tLeg};
-        });
+    loft(legRings.size(), 16,
+         [&](std::size_t r, float a) -> SampledPoint
+         {
+           const LegRing& sp = legRings[r];
+           const float ca = std::cos(a);
+           const float sa = std::sin(a);
+           const Vec3 p{
+               .x = hipX + sp.rx * ca, .y = sp.ry * sa + sp.yOff, .z = sp.z};
+           float bone0 = bCalf;
+           float w0 = 1.0F;
+           float bone1 = bCalf;
+           if (sp.wFoot > 0.001F)
+           {
+             bone0 = bFoot;
+             w0 = sp.wFoot;
+             bone1 = bCalf;
+           }
+           else if (sp.wPelvis > 0.001F)
+           {
+             bone0 = static_cast<float>(BONE_PELVIS);
+             w0 = sp.wPelvis;
+             bone1 = bThigh;
+           }
+           else if (sp.wThigh > 0.001F && sp.wThigh < 0.999F)
+           {
+             bone0 = bThigh;
+             w0 = sp.wThigh;
+             bone1 = bCalf;
+           }
+           else if (sp.wThigh >= 0.999F)
+           {
+             bone0 = bThigh;
+             w0 = 1.0F;
+             bone1 = bThigh;
+           }
+           // localRef: x = outward side sign*ca, y = anterior sa, z =
+           // height
+           const float tLeg = std::clamp((sp.z - 0.085F) / 0.845F, 0.0F, 1.0F);
+           return {.pos = p,
+                   .skin = {bone0, w0, bone1, REG_LEG},
+                   .localRef = {xSign * ca, sa, sp.z},
+                   .vCoord = tLeg};
+         });
 
     // --- 4. SLEEK SCULPTED MODERN FOOTBALL CLEAT (welded around ankle,
     //        resting cleanly on z = 0.00 with flat studded soleplate) ---
@@ -718,8 +767,8 @@ void buildCharacterAndBall(std::vector<SkinVertex>& verts,
     // Rings sweep along +Y: x = rx*cos(a), z = zCenter + rz*sin(a).
     // Check normal: dA = (-sin, 0, cos), dR = (0, +1, 0).
     // cross(dR, dA) = (cos, 0, sin) = OUTWARD! So flipWinding = true!
-    appendLoft(
-        verts, indices, bootRings.size(), 14,
+    loft(
+        bootRings.size(), 14,
         [&](std::size_t r, float a) -> SampledPoint
         {
           const BootRing& br = bootRings[r];
@@ -765,10 +814,10 @@ void buildCharacterAndBall(std::vector<SkinVertex>& verts,
   // All arm + hand rings share REG_ARM so wrist shading never has a region
   // seam.
   const std::vector<ArmRing> armRings{
-      {0.778F, 0.005F, 0.008F, 0.000F, 0.006F, 0.00F, 0.00F, REG_ARM, 0.0F},
-      {0.794F, 0.015F, 0.030F, 0.000F, 0.006F, 0.00F, 0.00F, REG_ARM, 0.0F},
-      {0.826F, 0.019F, 0.040F, 0.000F, 0.007F, 0.00F, 0.00F, REG_ARM, 0.0F},
-      {0.862F, 0.022F, 0.042F, 0.000F, 0.006F, 0.00F, 0.00F, REG_ARM, 0.0F},
+      {0.822F, 0.006F, 0.020F, 0.000F, 0.006F, 0.00F, 0.00F, REG_ARM, 0.0F},
+      {0.830F, 0.014F, 0.038F, 0.000F, 0.006F, 0.00F, 0.00F, REG_ARM, 0.0F},
+      {0.848F, 0.017F, 0.040F, 0.000F, 0.006F, 0.00F, 0.00F, REG_ARM, 0.0F},
+      {0.868F, 0.019F, 0.034F, 0.000F, 0.004F, 0.00F, 0.00F, REG_ARM, 0.0F},
       {0.890F, 0.029F, 0.033F, 0.000F, 0.000F, 0.00F, 0.00F, REG_ARM,
        0.0F},  // athletic wrist
       {0.955F, 0.037F, 0.040F, 0.000F, 0.002F, 0.00F, 0.00F, REG_ARM,
@@ -802,69 +851,113 @@ void buildCharacterAndBall(std::vector<SkinVertex>& verts,
     const auto bFore =
         static_cast<float>(sideIdx == 0 ? BONE_L_FARM : BONE_R_FARM);
 
-    appendLoft(verts, indices, armRings.size(), 14,
-               [&](std::size_t r, float a) -> SampledPoint
-               {
-                 const ArmRing& sp = armRings[r];
-                 const float ca = std::cos(a);
-                 const float sa = std::sin(a);
-                 const Vec3 p{.x = shX + (sp.xOff * xSign) + sp.rx * ca,
-                              .y = sp.ry * sa + sp.yOff,
-                              .z = sp.z};
-                 float bone0 = bFore;
-                 float w0 = 1.0F;
-                 float bone1 = bFore;
-                 if (sp.wTorso > 0.001F)
-                 {
-                   bone0 = static_cast<float>(BONE_TORSO);
-                   w0 = sp.wTorso;
-                   bone1 = bUpper;
-                 }
-                 else if (sp.wUpper > 0.001F && sp.wUpper < 0.999F)
-                 {
-                   bone0 = bUpper;
-                   w0 = sp.wUpper;
-                   bone1 = bFore;
-                 }
-                 else if (sp.wUpper >= 0.999F)
-                 {
-                   bone0 = bUpper;
-                   w0 = 1.0F;
-                   bone1 = bUpper;
-                 }
-                 const float tArm =
-                     std::clamp((sp.z - 0.77F) / 0.71F, 0.0F, 1.0F);
-                 return {.pos = p,
-                         .skin = {bone0, w0, bone1, sp.region},
-                         .localRef = {xSign * ca, sa, sp.z},
-                         .vCoord = tArm};
-               });
+    loft(armRings.size(), 14,
+         [&](std::size_t r, float a) -> SampledPoint
+         {
+           const ArmRing& sp = armRings[r];
+           const float ca = std::cos(a);
+           const float sa = std::sin(a);
+           const Vec3 p{.x = shX + (sp.xOff * xSign) + sp.rx * ca,
+                        .y = sp.ry * sa + sp.yOff,
+                        .z = sp.z};
+           float bone0 = bFore;
+           float w0 = 1.0F;
+           float bone1 = bFore;
+           if (sp.wTorso > 0.001F)
+           {
+             bone0 = static_cast<float>(BONE_TORSO);
+             w0 = sp.wTorso;
+             bone1 = bUpper;
+           }
+           else if (sp.wUpper > 0.001F && sp.wUpper < 0.999F)
+           {
+             bone0 = bUpper;
+             w0 = sp.wUpper;
+             bone1 = bFore;
+           }
+           else if (sp.wUpper >= 0.999F)
+           {
+             bone0 = bUpper;
+             w0 = 1.0F;
+             bone1 = bUpper;
+           }
+           const float tArm = std::clamp((sp.z - 0.77F) / 0.71F, 0.0F, 1.0F);
+           return {.pos = p,
+                   .skin = {bone0, w0, bone1, sp.region},
+                   .localRef = {xSign * ca, sa, sp.z},
+                   .vCoord = tArm};
+         });
+
+    // Four slightly curled fingers and a thumb, tip to knuckle along +Z.
+    struct Digit
+    {
+      Vec3 tip;
+      Vec3 knuckle;
+      float radius;
+    };
+    constexpr std::array<Digit, 5> HAND{{
+        {{0.016F, -0.028F, 0.772F}, {0.0F, -0.024F, 0.836F}, 0.0082F},
+        {{0.018F, -0.008F, 0.758F}, {0.0F, -0.005F, 0.836F}, 0.0092F},
+        {{0.018F, 0.013F, 0.756F}, {0.0F, 0.014F, 0.836F}, 0.0094F},
+        {{0.015F, 0.034F, 0.766F}, {0.0F, 0.032F, 0.836F}, 0.0090F},
+        {{0.012F, 0.060F, 0.806F}, {0.0F, 0.030F, 0.866F}, 0.0108F},
+    }};
+    constexpr std::array<float, 5> ALONG{0.0F, 0.06F, 0.45F, 0.80F, 1.0F};
+    constexpr std::array<float, 5> GIRTH{0.15F, 0.80F, 1.0F, 1.08F, 1.0F};
+    for (const Digit& digit : HAND)
+    {
+      if (!detail.fingers) break;
+      loft(ALONG.size(), 6,
+           [&](std::size_t r, float a) -> SampledPoint
+           {
+             const Vec3 axis =
+                 RenderMath::lerp(digit.tip, digit.knuckle, ALONG[r]);
+             const float girth = digit.radius * GIRTH[r];
+             // Curled towards the body, whose side is -xSign.
+             const Vec3 p{.x = shX - (xSign * axis.x) + (girth * std::cos(a)),
+                          .y = axis.y + (girth * std::sin(a)),
+                          .z = axis.z};
+             return {.pos = p,
+                     .skin = {bFore, 1.0F, bFore, REG_ARM},
+                     .localRef = {std::cos(a), std::sin(a), p.z},
+                     .vCoord = 0.0F};
+           });
+    }
   }
 
   playerSlice.indexCount =
       static_cast<std::uint32_t>(indices.size()) - playerSlice.firstIndex;
+  return playerSlice;
+}
 
+/** The match ball: a unit sphere skinned to bone 0. */
+MeshSlice buildBall(std::vector<SkinVertex>& verts,
+                    std::vector<std::uint16_t>& indices)
+{
+  MeshSlice ballSlice{};
   // --- 6. GEODESIC MATCH FOOTBALL (unit sphere, skinned to bone 0) ---
   ballSlice.firstIndex = static_cast<std::uint32_t>(indices.size());
-  constexpr int STACKS = 14;
-  constexpr int SECTORS = 22;
+  constexpr int STACKS = 24;
+  constexpr int SECTORS = 40;
   const float pi = std::numbers::pi_v<float>;
-  appendLoft(verts, indices, static_cast<std::size_t>(STACKS + 1), SECTORS,
-             [&](std::size_t r, float a) -> SampledPoint
-             {
-               const float t =
-                   static_cast<float>(r) / static_cast<float>(STACKS);
-               const float phi = (t - 0.5F) * pi;
-               const float c = std::max(std::cos(phi), 0.004F);
-               const float s = std::sin(phi);
-               const Vec3 p{.x = c * std::cos(a), .y = c * std::sin(a), .z = s};
-               return {.pos = p,
-                       .skin = {0.0F, 1.0F, 0.0F, REG_BALL},
-                       .localRef = {p.x, p.y, p.z},
-                       .vCoord = t};
-             });
+  appendLoft(
+      verts, indices, static_cast<std::size_t>(STACKS + 1), SECTORS,
+      [&](std::size_t r, float a) -> SampledPoint
+      {
+        const float t = static_cast<float>(r) / static_cast<float>(STACKS);
+        const float phi = (t - 0.5F) * pi;
+        const float c = std::max(std::cos(phi), 0.004F);
+        const float s = std::sin(phi);
+        const Vec3 p{.x = c * std::cos(a), .y = c * std::sin(a), .z = s};
+        return {.pos = p,
+                .skin = {0.0F, 1.0F, 0.0F, REG_BALL},
+                .localRef = {p.x, p.y, p.z},
+                .vCoord = t};
+      },
+      false, 1);
   ballSlice.indexCount =
       static_cast<std::uint32_t>(indices.size()) - ballSlice.firstIndex;
+  return ballSlice;
 }
 
 /** Projects vector `v` perpendicular to unit vector `axis`. */
@@ -1097,7 +1190,12 @@ class FigurePass final : public Pass
 
     std::vector<SkinVertex> verts;
     std::vector<std::uint16_t> indices;
-    buildCharacterAndBall(verts, indices, playerSlice, ballSlice);
+    for (std::size_t level = 0; level < FIGURE_DETAILS.size(); ++level)
+    {
+      playerSlices[level] =
+          buildCharacter(verts, indices, FIGURE_DETAILS[level]);
+    }
+    ballSlice = buildBall(verts, indices);
     vertexBuffer = context.bufferOf(SDL_GPU_BUFFERUSAGE_VERTEX, verts);
     indexBuffer = context.bufferOf(SDL_GPU_BUFFERUSAGE_INDEX, indices);
 
@@ -1133,8 +1231,29 @@ class FigurePass final : public Pass
     discList.clear();
     figList.reserve(frame.scene.figures.size() + 1U);
 
-    for (const MatchFigure& f : frame.scene.figures)
+    // Nearest first: the fine models, then the plain ones, front to back.
+    byDistance.clear();
+    for (const MatchFigure& figure : frame.scene.figures)
     {
+      byDistance.push_back(&figure);
+    }
+    const auto distanceOf = [&frame](const MatchFigure* figure)
+    { return RenderMath::length(figure->pelvis - frame.scene.eye); };
+    std::ranges::sort(byDistance, {}, distanceOf);
+    levelCounts = {};
+    for (const MatchFigure* figure : byDistance)
+    {
+      constexpr float HEIGHT = 1.8F;
+      const float pixels = frame.uniforms.forward[3] * HEIGHT /
+                           std::max(distanceOf(figure), 0.1F);
+      std::size_t level = 0;
+      while (pixels < FIGURE_DETAILS[level].minPixels) ++level;
+      ++levelCounts[level];
+    }
+
+    for (const MatchFigure* figure : byDistance)
+    {
+      const MatchFigure& f = *figure;
       FigureInstance inst{};
       buildFigureBones(f, inst.bones);
 
@@ -1217,7 +1336,7 @@ class FigurePass final : public Pass
   void drawShadow(const Frame& /*frame*/, SDL_GPURenderPass* pass) override
   {
     SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
-    drawAll(pass);
+    drawAll(pass, true);
   }
 
   void drawOpaque(const Frame& frame, SDL_GPURenderPass* pass) override
@@ -1230,7 +1349,7 @@ class FigurePass final : public Pass
     }};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
                                 static_cast<Uint32>(bindings.size()));
-    drawAll(pass);
+    drawAll(pass, false);
   }
 
   void drawTransparent(const Frame& /*frame*/, SDL_GPURenderPass* pass) override
@@ -1246,7 +1365,7 @@ class FigurePass final : public Pass
   }
 
  private:
-  void drawAll(SDL_GPURenderPass* pass) const
+  void drawAll(SDL_GPURenderPass* pass, bool shadow) const
   {
     if (figList.empty())
     {
@@ -1258,10 +1377,22 @@ class FigurePass final : public Pass
     SDL_BindGPUIndexBuffer(pass, &ibind, SDL_GPU_INDEXELEMENTSIZE_16BIT);
     SDL_GPUBuffer* storage = instances.get();
     SDL_BindGPUVertexStorageBuffers(pass, 0, &storage, 1);
-    if (playerCount > 0U)
+    if (shadow)
     {
-      SDL_DrawGPUIndexedPrimitives(pass, playerSlice.indexCount, playerCount,
-                                   playerSlice.firstIndex, 0, 0);
+      const MeshSlice& plain = playerSlices.back();
+      SDL_DrawGPUIndexedPrimitives(pass, plain.indexCount, playerCount,
+                                   plain.firstIndex, 0, 0);
+    }
+    std::uint32_t first = 0;
+    for (std::size_t level = 0; level < playerSlices.size() && !shadow; ++level)
+    {
+      if (levelCounts[level] > 0U)
+      {
+        SDL_DrawGPUIndexedPrimitives(pass, playerSlices[level].indexCount,
+                                     levelCounts[level],
+                                     playerSlices[level].firstIndex, 0, first);
+      }
+      first += levelCounts[level];
     }
     if (hasBall)
     {
@@ -1278,7 +1409,10 @@ class FigurePass final : public Pass
   SDL_GPUBuffer* indexBuffer = nullptr;
   SDL_GPUTexture* digitAtlas = nullptr;
   SDL_GPUSampler* digitSampler = nullptr;
-  MeshSlice playerSlice{};
+  std::array<MeshSlice, FIGURE_DETAILS.size()> playerSlices{};
+  /** Figures drawn at each level, in the order of the instances. */
+  std::array<std::uint32_t, FIGURE_DETAILS.size()> levelCounts{};
+  std::vector<const MatchFigure*> byDistance;
   MeshSlice ballSlice{};
   StreamBuffer instances{SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ};
   StreamBuffer discs{SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ};

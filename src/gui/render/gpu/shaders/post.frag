@@ -12,6 +12,7 @@ layout(set = 3, binding = 1, std140) uniform PostStyle
   vec4 lens;        // x focusDist, y dofStrength, z contrast, w sharpen
   vec4 dayGrade;
   vec4 nightGrade;
+  vec4 display;     // x highlight headroom, y linear output
 } style;
 
 layout(location = 0) in vec2 uv;
@@ -84,5 +85,14 @@ void main()
   // white in place, so dark turf and shadows keep all three channels.
   srgb = mix(srgb, srgb * srgb * (3.0 - 2.0 * srgb), style.lens.z);
   float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
-  outColor = vec4(clamp(srgb + dither, 0.0, 1.0), 1.0);
+  srgb = clamp(srgb + dither, 0.0, 1.0);
+  if (style.display.x > 1.001)
+  {
+    // On an HDR screen light beyond paper white (floodlights, sun on white
+    // cloth, the ball) keeps getting brighter instead of flattening out.
+    float over = max(dot(x, vec3(0.2126, 0.7152, 0.0722)) - 0.75, 0.0);
+    float gain = 1.0 + (style.display.x - 1.0) * (over / (over + 1.5));
+    srgb *= pow(gain, 1.0 / 2.2);
+  }
+  outColor = vec4(srgb, 1.0);
 }

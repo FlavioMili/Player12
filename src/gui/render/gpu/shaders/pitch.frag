@@ -133,9 +133,9 @@ void main()
   vec4 mid = texture(grassDetail, rotP * 0.21 + vec2(0.37, 0.61));
   vec4 broad = textureLod(grassDetail, p * 0.064 + vec2(0.67, 0.29), 2.0);
   vec4 macro = textureLod(grassDetail, p * 0.024 + vec2(0.19, 0.73), 3.0);
-  float nearDetail = 1.0 - smoothstep(14.0, 88.0, camDist);
+  float nearDetail = 1.0 - smoothstep(24.0, 130.0, camDist);
   float closeBlade = 1.0 - smoothstep(4.0, 28.0, camDist);
-  float midDetail = 1.0 - smoothstep(40.0, 150.0, camDist);
+  float midDetail = 1.0 - smoothstep(60.0, 190.0, camDist);
 
   // Two-layer parallax grass-blade shell up close creates genuine 3D grass pile
   // depth (sunlit upper blades standing proud above dark inter-blade root beds).
@@ -201,7 +201,7 @@ void main()
 
     // Deep inter-blade root cavity AO + crisp individual sunlit grass blade tops.
     float rootAo = mix(1.0, mix(0.44, 1.30, smoothstep(0.12, 0.86, bladeH)), nearDetail * 0.90);
-    float broadcastGrain = mix(1.0, 0.86 + 0.28 * mid.b, midDetail * 0.72);
+    float broadcastGrain = mix(1.0, 0.80 + 0.40 * mid.b, midDetail * 0.85);
     float variation = (macro.a - 0.5) * 0.24 + (broad.a - 0.5) * 0.18;
     pitchAlbedo *= (1.0 + variation) * rootAo * broadcastGrain;
 
@@ -265,6 +265,12 @@ void main()
     chalk = lineMask * chalkBreak;
     vec3 paintedChalk = style.chalkColor.rgb * mix(1.0, 0.76 + 0.28 * bladeH, closeBlade);
     albedo = mix(albedo, paintedChalk, chalk * 0.90);
+  }
+
+  // Standing blades (close cameras): dark at the root, sunlit at the tip.
+  if (world.z > 0.0002)
+  {
+    albedo *= mix(0.93, 1.32, smoothstep(0.0, 0.026, world.z));
   }
 
   // Ground ambient occlusion right along perimeter LED boards.

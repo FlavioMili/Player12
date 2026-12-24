@@ -870,8 +870,8 @@ struct MatchRender3DTuning final
     static constexpr float TARGET_MAX_X = 93.0F;
     static constexpr float TARGET_MIN_Y = 14.0F;
     static constexpr float TARGET_MAX_Y = 54.0F;
-    /** About 29 degrees: TV framing with a little more context. */
-    static constexpr float FOV = 0.5F;
+    /** About 24 degrees: the usual main-camera framing on TV. */
+    static constexpr float FOV = 0.42F;
   };
 
   struct Tactical final

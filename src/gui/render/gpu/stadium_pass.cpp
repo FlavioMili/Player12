@@ -19,6 +19,8 @@
 #include <vector>
 
 #include "gui/render/gpu/gpu_passes.h"
+#include "gui/render/gpu/print_font.h"
+#include "gui/render/match_kit_colors.h"
 #include "gui/render/match_render_3d_tuning.h"
 #include "model/match_tuning.h"
 
@@ -64,8 +66,8 @@ constexpr float MAT_FASCIA = 11.0F;
 constexpr float MAT_SCREEN = 12.0F;
 constexpr float MAT_TIER_LED = 13.0F;
 
-constexpr std::uint32_t BOARD_ATLAS_W = 1024;
-constexpr std::uint32_t BOARD_ROW_H = 64;
+constexpr std::uint32_t BOARD_ATLAS_W = 2048;
+constexpr std::uint32_t BOARD_ROW_H = 128;
 constexpr std::uint32_t BOARD_ROWS = 8;
 constexpr std::uint32_t BOARD_ATLAS_H = BOARD_ROW_H * BOARD_ROWS;
 
@@ -102,139 +104,96 @@ struct DrawBatch
   Vec3 aabbMax{};
 };
 
-std::array<std::uint8_t, 7> glyph5x7(char ch)
-{
-  switch (ch)
-  {
-    case 'A':
-      return {0x0E, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
-    case 'B':
-      return {0x1E, 0x11, 0x11, 0x1E, 0x11, 0x11, 0x1E};
-    case 'C':
-      return {0x0E, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0E};
-    case 'D':
-      return {0x1E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x1E};
-    case 'E':
-      return {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x1F};
-    case 'F':
-      return {0x1F, 0x10, 0x10, 0x1E, 0x10, 0x10, 0x10};
-    case 'G':
-      return {0x0E, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0F};
-    case 'H':
-      return {0x11, 0x11, 0x11, 0x1F, 0x11, 0x11, 0x11};
-    case 'I':
-      return {0x0E, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0E};
-    case 'K':
-      return {0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11};
-    case 'L':
-      return {0x10, 0x10, 0x10, 0x10, 0x10, 0x10, 0x1F};
-    case 'M':
-      return {0x11, 0x1B, 0x15, 0x15, 0x11, 0x11, 0x11};
-    case 'N':
-      return {0x11, 0x19, 0x15, 0x13, 0x11, 0x11, 0x11};
-    case 'O':
-      return {0x0E, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E};
-    case 'P':
-      return {0x1E, 0x11, 0x11, 0x1E, 0x10, 0x10, 0x10};
-    case 'Q':
-      return {0x0E, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0D};
-    case 'R':
-      return {0x1E, 0x11, 0x11, 0x1E, 0x14, 0x12, 0x11};
-    case 'S':
-      return {0x0F, 0x10, 0x10, 0x0E, 0x01, 0x01, 0x1E};
-    case 'T':
-      return {0x1F, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04};
-    case 'U':
-      return {0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0E};
-    case 'V':
-      return {0x11, 0x11, 0x11, 0x11, 0x11, 0x0A, 0x04};
-    case 'W':
-      return {0x11, 0x11, 0x11, 0x15, 0x15, 0x1B, 0x11};
-    case 'X':
-      return {0x11, 0x11, 0x0A, 0x04, 0x0A, 0x11, 0x11};
-    case 'Y':
-      return {0x11, 0x11, 0x0A, 0x04, 0x04, 0x04, 0x04};
-    default:
-      return {0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00};
-  }
-}
-
+/** One row per sponsor: two wordmarks, each with a small emblem. */
 std::vector<std::byte> bakeBoardAtlas()
 {
   std::vector<std::byte> pixels(
       static_cast<std::size_t>(BOARD_ATLAS_W) * BOARD_ATLAS_H * 4U,
-      std::byte{0});
-  const auto putPx = [&](std::uint32_t x, std::uint32_t y, std::uint8_t r,
-                         std::uint8_t g, std::uint8_t b)
+      std::byte{255});
+  const auto blend =
+      [&pixels](std::uint32_t x, std::uint32_t y, ImU32 color, float amount)
   {
     if (x >= BOARD_ATLAS_W || y >= BOARD_ATLAS_H) return;
-    const std::size_t i =
+    const std::size_t at =
         ((static_cast<std::size_t>(y) * BOARD_ATLAS_W) + x) * 4U;
-    pixels[i + 0U] = static_cast<std::byte>(r);
-    pixels[i + 1U] = static_cast<std::byte>(g);
-    pixels[i + 2U] = static_cast<std::byte>(b);
-    pixels[i + 3U] = std::byte{255};
+    constexpr std::array<int, 3> SHIFTS{IM_COL32_R_SHIFT, IM_COL32_G_SHIFT,
+                                        IM_COL32_B_SHIFT};
+    for (std::size_t c = 0; c < SHIFTS.size(); ++c)
+    {
+      const auto old = static_cast<float>(std::to_integer<int>(pixels[at + c]));
+      const auto wanted = static_cast<float>((color >> SHIFTS[c]) & 0xFFU);
+      pixels[at + c] =
+          static_cast<std::byte>(std::lround(old + (wanted - old) * amount));
+    }
   };
-  const auto ch = [](ImU32 col, int shift)
-  { return static_cast<std::uint8_t>((col >> shift) & 0xFFU); };
 
+  // A board is about 8 m by 0.9 m: a texel is wider than it is high.
+  constexpr float STRETCH = 1.8F;
+  constexpr int TEXT_H = 62;
+  constexpr int MAX_TEXT_W = 800;
+  constexpr float EMBLEM = 34.0F;
+  const PrintFont font;
   for (std::uint32_t s = 0; s < BOARD_ROWS; ++s)
   {
-    const Stadium3D::SponsorStyle& sp = Stadium3D::SPONSORS[s];
-    const std::uint8_t br = ch(sp.background, IM_COL32_R_SHIFT);
-    const std::uint8_t bg = ch(sp.background, IM_COL32_G_SHIFT);
-    const std::uint8_t bb = ch(sp.background, IM_COL32_B_SHIFT);
-    const std::uint8_t fr = ch(sp.foreground, IM_COL32_R_SHIFT);
-    const std::uint8_t fg = ch(sp.foreground, IM_COL32_G_SHIFT);
-    const std::uint8_t fb = ch(sp.foreground, IM_COL32_B_SHIFT);
-    const std::uint32_t y0 = s * BOARD_ROW_H;
-
-    for (std::uint32_t ly = 0; ly < BOARD_ROW_H; ++ly)
+    const Stadium3D::SponsorStyle& sponsor = Stadium3D::SPONSORS[s];
+    const std::uint32_t top = s * BOARD_ROW_H;
+    for (std::uint32_t y = 0; y < BOARD_ROW_H; ++y)
     {
-      const bool border = ly < 3U || ly >= BOARD_ROW_H - 3U;
-      for (std::uint32_t lx = 0; lx < BOARD_ATLAS_W; ++lx)
+      const float down =
+          static_cast<float>(y) / static_cast<float>(BOARD_ROW_H);
+      const ImU32 shade = shadeColor(sponsor.background, 1.08F - 0.22F * down);
+      for (std::uint32_t x = 0; x < BOARD_ATLAS_W; ++x)
       {
-        const bool endAccent =
-            (lx >= 24U && lx < 42U) ||
-            (lx >= BOARD_ATLAS_W - 42U && lx < BOARD_ATLAS_W - 24U);
-        const bool diagStripe = ((lx + ly) >= 54U && (lx + ly) < 62U) ||
-                                ((BOARD_ATLAS_W - 1U - lx + ly) >= 54U &&
-                                 (BOARD_ATLAS_W - 1U - lx + ly) < 62U);
-        if (border)
-          putPx(lx, y0 + ly, br / 3U, bg / 3U, bb / 3U);
-        else if (endAccent || diagStripe)
-          putPx(lx, y0 + ly, fr, fg, fb);
-        else
-          putPx(lx, y0 + ly, br, bg, bb);
+        blend(x, top + y, shade, 1.0F);
       }
     }
-
-    const std::string_view text(sp.text);
-    constexpr std::uint32_t PX = 5;
-    constexpr std::uint32_t PY = 5;
-    constexpr std::uint32_t ADV = 6 * PX;
-    const std::uint32_t textW =
-        static_cast<std::uint32_t>(text.size()) * ADV - PX;
-    const std::uint32_t textH = 7U * PY;
-    const std::uint32_t startY = y0 + ((BOARD_ROW_H - textH) / 2U);
-    for (const std::uint32_t cx :
+    const Ink full = font.ink(sponsor.text);
+    if (full.height == 0) continue;
+    const int width =
+        std::min(MAX_TEXT_W,
+                 static_cast<int>(static_cast<float>(full.width * TEXT_H) *
+                                  STRETCH / static_cast<float>(full.height)));
+    const Ink text = full.scaledTo(width, TEXT_H);
+    const float emblemHalfW = EMBLEM * STRETCH;
+    const int whole = width + static_cast<int>(emblemHalfW * 2.0F) + 36;
+    for (const std::uint32_t centre :
          {BOARD_ATLAS_W / 4U, (BOARD_ATLAS_W * 3U) / 4U})
     {
-      const std::uint32_t startX = cx > textW / 2U ? cx - (textW / 2U) : 64U;
-      for (std::size_t ci = 0; ci < text.size(); ++ci)
+      const int left = static_cast<int>(centre) - (whole / 2);
+      // Emblem: ring, disc, diamond or bars.
+      for (int y = 0; y < static_cast<int>(BOARD_ROW_H); ++y)
       {
-        const auto rows = glyph5x7(text[ci]);
-        const std::uint32_t gx = startX + static_cast<std::uint32_t>(ci) * ADV;
-        for (std::uint32_t gy = 0; gy < 7U; ++gy)
+        for (int x = 0; x < static_cast<int>(emblemHalfW * 2.0F); ++x)
         {
-          for (std::uint32_t bx = 0; bx < 5U; ++bx)
-          {
-            if (((rows[gy] >> (4U - bx)) & 1U) == 0U) continue;
-            for (std::uint32_t dy = 0; dy < PY; ++dy)
-              for (std::uint32_t dx = 0; dx < PX; ++dx)
-                putPx(gx + bx * PX + dx, startY + gy * PY + dy, fr, fg, fb);
-          }
+          const float dx = (static_cast<float>(x) - emblemHalfW) / emblemHalfW;
+          const float dy = (static_cast<float>(y) -
+                            (static_cast<float>(BOARD_ROW_H) * 0.5F)) /
+                           EMBLEM;
+          const float round = std::hypot(dx, dy);
+          float inside = 0.94F - round;
+          if (s % 4U == 0U)
+            inside = 0.22F - std::abs(round - 0.70F);
+          else if (s % 4U == 2U)
+            inside = 0.94F - std::abs(dx) - std::abs(dy);
+          else if (s % 4U == 3U)
+            inside = std::min(0.92F - std::abs(dy),
+                              0.20F - std::abs(std::abs(dx) - 0.45F));
+          blend(static_cast<std::uint32_t>(std::max(left + x, 0)),
+                top + static_cast<std::uint32_t>(y), sponsor.foreground,
+                std::clamp((inside * EMBLEM) + 0.5F, 0.0F, 1.0F));
         }
+      }
+      const int textLeft = left + whole - width;
+      const std::uint32_t textTop =
+          top + ((BOARD_ROW_H - static_cast<std::uint32_t>(TEXT_H)) / 2U);
+      for (std::size_t i = 0; i < text.coverage.size(); ++i)
+      {
+        const auto column = i % static_cast<std::size_t>(width);
+        const auto line = i / static_cast<std::size_t>(width);
+        blend(static_cast<std::uint32_t>(std::max(textLeft, 0)) +
+                  static_cast<std::uint32_t>(column),
+              textTop + static_cast<std::uint32_t>(line), sponsor.foreground,
+              static_cast<float>(text.coverage[i]) / 255.0F);
       }
     }
   }

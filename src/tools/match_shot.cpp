@@ -10,7 +10,7 @@
 //   match_shot OUT.bmp [--moment play|shot|dive|goal] [--nth N] [--wait S]
 //     [--camera broadcast|tactical|end|follow] [--eye X,Y,Z --at X,Y,Z]
 //     [--fov RADIANS] [--size WxH] [--night] [--rain 0..1] [--seed N]
-//     [--frames N --step S] [--software] [--bench N]
+//     [--frames N --step S] [--software] [--bench N] [--hdr]
 // --eye replaces the camera; X runs along the pitch (0..105), Y across it
 // (0..68), Z up, in metres. "--at ball" or "--at keeper" looks there.
 // --frames writes OUT_00.bmp, OUT_01.bmp, ... S seconds apart.
@@ -274,15 +274,22 @@ int main(int count, char** values)
     std::cerr << SDL_GetError() << '\n';
     return 1;
   }
-  SDL_Renderer* renderer = SDL_CreateGPURenderer(nullptr, nullptr);
+  const bool hdr = options.contains("hdr");
+  const SDL_PropertiesID made = SDL_CreateProperties();
+  SDL_SetStringProperty(made, SDL_PROP_RENDERER_CREATE_NAME_STRING,
+                        SDL_GPU_RENDERER);
+  SDL_SetNumberProperty(made, SDL_PROP_RENDERER_CREATE_OUTPUT_COLORSPACE_NUMBER,
+                        hdr ? SDL_COLORSPACE_SRGB_LINEAR : SDL_COLORSPACE_SRGB);
+  SDL_Renderer* renderer = SDL_CreateRendererWithProperties(made);
+  SDL_DestroyProperties(made);
   if (renderer == nullptr)
   {
     std::cerr << "no GPU renderer: " << SDL_GetError() << '\n';
     return 1;
   }
-  SDL_Texture* canvas =
-      SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32,
-                        SDL_TEXTUREACCESS_TARGET, width, height);
+  SDL_Texture* canvas = SDL_CreateTexture(
+      renderer, hdr ? SDL_PIXELFORMAT_RGBA64_FLOAT : SDL_PIXELFORMAT_RGBA32,
+      SDL_TEXTUREACCESS_TARGET, width, height);
   SDL_SetRenderTarget(renderer, canvas);
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
@@ -375,6 +382,20 @@ int main(int count, char** values)
     for (int index = 0; index < frames; ++index)
     {
       SDL_Surface* picture = SDL_RenderReadPixels(renderer, nullptr);
+      if (hdr && picture != nullptr)
+      {
+        float peak = 0.0F;
+        for (int at = 0; at < picture->w * picture->h; ++at)
+        {
+          float red = 0.0F;
+          float green = 0.0F;
+          float blue = 0.0F;
+          SDL_ReadSurfacePixelFloat(picture, at % picture->w, at / picture->w,
+                                    &red, &green, &blue, nullptr);
+          peak = std::max({peak, red, green, blue});
+        }
+        std::cout << "frame, brightest over paper white: " << peak << '\n';
+      }
       std::string path = options.at("out");
       if (frames > 1)
       {

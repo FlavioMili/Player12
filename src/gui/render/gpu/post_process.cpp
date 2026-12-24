@@ -32,6 +32,9 @@ struct PostStyle
   /** Day tint (rgb) & night tint (w unused). */
   std::array<float, 4> dayGrade{1.02F, 1.00F, 0.96F, 1.0F};
   std::array<float, 4> nightGrade{0.98F, 1.00F, 1.04F, 1.0F};
+  /** x: brightest highlight over paper white, y: 1 when the screen wants
+   * linear light (both set per frame). */
+  std::array<float, 4> display{1.0F, 0.0F, 0.0F, 0.0F};
 };
 
 struct BlurUniforms
@@ -68,13 +71,13 @@ class BroadcastPost final : public PostProcess
     comp.vertexResources = {.uniformBuffers = 0};
     comp.fragmentResources = {.samplers = 2, .uniformBuffers = 2};
     comp.cull = SDL_GPU_CULLMODE_NONE;
-    comp.fullscreen = OUTPUT_FORMAT;
+    comp.fullscreen = context.outputFormat();
     compositePipeline = context.pipeline(comp);
 
     PipelineDesc smooth = down;
     smooth.fragment = "post_edges.frag";
-    smooth.fragmentResources = {.samplers = 1, .uniformBuffers = 1};
-    smooth.fullscreen = OUTPUT_FORMAT;
+    smooth.fragmentResources = {.samplers = 1, .uniformBuffers = 2};
+    smooth.fullscreen = context.outputFormat();
     edgePipeline = context.pipeline(smooth);
 
     sampler = context.sampler(SDL_GPU_FILTER_LINEAR,
@@ -105,6 +108,9 @@ class BroadcastPost final : public PostProcess
     PostStyle style = DEFAULT_STYLE;
     style.lens[0] = 50.0F;
     style.lens[1] = 0.0F;
+    const bool linear = frame.context.outputFormat() != OUTPUT_FORMAT;
+    style.display = {std::max(frame.headroom, 1.0F), linear ? 1.0F : 0.0F, 0.0F,
+                     0.0F};
 
     if (bloomA != nullptr && bloomB != nullptr)
     {
@@ -150,7 +156,7 @@ class BroadcastPost final : public PostProcess
     // 5. Smooth the edges left in the finished picture.
     if (graded != nullptr)
     {
-      runPass(frame, edgePipeline, graded, output, {});
+      runPass(frame, edgePipeline, graded, output, {.step = style.display});
     }
   }
 
@@ -165,7 +171,7 @@ class BroadcastPost final : public PostProcess
     gradedW = frame.width;
     gradedH = frame.height;
     graded = frame.context.target(
-        OUTPUT_FORMAT, gradedW, gradedH,
+        frame.context.outputFormat(), gradedW, gradedH,
         SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER);
   }
 

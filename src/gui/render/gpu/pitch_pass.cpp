@@ -27,9 +27,9 @@ struct PitchStyle
 {
   // Authentic broadcast European stadium emerald ryegrass (rich vibrant green
   // without chartreuse yellow OR milky mint-blue cast at broadcast distance).
-  std::array<float, 4> grassDark{0.0185F, 0.0590F, 0.0110F, 1.0F};
-  std::array<float, 4> grassLight{0.0320F, 0.0870F, 0.0155F, 1.0F};
-  std::array<float, 4> surroundGrass{0.0145F, 0.0460F, 0.0100F, 1.0F};
+  std::array<float, 4> grassDark{0.0270F, 0.0560F, 0.0125F, 1.0F};
+  std::array<float, 4> grassLight{0.0470F, 0.0860F, 0.0190F, 1.0F};
+  std::array<float, 4> surroundGrass{0.0210F, 0.0440F, 0.0110F, 1.0F};
   std::array<float, 4> trackColor{0.017F, 0.021F, 0.027F, 1.0F};
   std::array<float, 4> wearSoil{0.042F, 0.028F, 0.013F, 1.0F};
   std::array<float, 4> wearStraw{0.068F, 0.062F, 0.022F, 1.0F};
@@ -43,6 +43,24 @@ struct PitchStyle
 
 constexpr PitchStyle DEFAULT_STYLE{};
 constexpr std::uint32_t DETAIL_SIZE = 1024;
+
+/** Mirrors `Blades` in shaders/pitch_blades.vert. */
+struct BladeUniforms
+{
+  /** xy centre, z radius, w cell size (metres). */
+  std::array<float, 4> patch{};
+  /** x blades per side, y height, z width, w reach from the eye (metres). */
+  std::array<float, 4> shape{};
+};
+
+/** Blades grown at most, a square of this many per side. */
+constexpr float BLADE_SIDE = 420.0F;
+constexpr float BLADE_HEIGHT = 0.024F;
+constexpr float BLADE_WIDTH = 0.0055F;
+/** Blades thinner than this on screen are left to the turf texture. */
+constexpr float BLADE_MIN_PIXELS = 0.9F;
+/** Closer looks than this are worth growing grass for (metres). */
+constexpr float BLADE_MIN_REACH = 3.0F;
 
 std::uint32_t hash2d(std::uint32_t x, std::uint32_t y, std::uint32_t seed)
 {
@@ -209,18 +227,28 @@ class PitchPass final : public Pass
          .vertexAttributes = {},
          .primitive = SDL_GPU_PRIMITIVETYPE_TRIANGLESTRIP,
          .cull = SDL_GPU_CULLMODE_NONE});
+    bladePipeline = context.pipeline(
+        {.vertex = "pitch_blades.vert",
+         .fragment = "pitch.frag",
+         .vertexResources = {.uniformBuffers = 2},
+         .fragmentResources = {.samplers = 2, .uniformBuffers = 2},
+         .vertexBuffers = {},
+         .vertexAttributes = {},
+         .primitive = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST,
+         .cull = SDL_GPU_CULLMODE_NONE});
     const std::vector<std::byte> pixels = bakeGrassDetail();
     detailTexture = context.texture(SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,
                                     DETAIL_SIZE, DETAIL_SIZE, pixels, true);
     detailSampler = context.sampler(
         SDL_GPU_FILTER_LINEAR, SDL_GPU_SAMPLERADDRESSMODE_REPEAT, true, false);
-    return pipeline != nullptr && detailTexture != nullptr &&
-           detailSampler != nullptr;
+    return pipeline != nullptr && bladePipeline != nullptr &&
+           detailTexture != nullptr && detailSampler != nullptr;
   }
 
   void release(const Context& context) override
   {
     SDL_ReleaseGPUGraphicsPipeline(context.device(), pipeline);
+    SDL_ReleaseGPUGraphicsPipeline(context.device(), bladePipeline);
     SDL_ReleaseGPUTexture(context.device(), detailTexture);
     SDL_ReleaseGPUSampler(context.device(), detailSampler);
   }
@@ -235,12 +263,45 @@ class PitchPass final : public Pass
     }};
     SDL_BindGPUFragmentSamplers(pass, 0, bindings.data(),
                                 static_cast<Uint32>(bindings.size()));
+    // The blades first: they hide the turf behind them from shading.
+    if (BladeUniforms blades; bladesInView(frame, blades))
+    {
+      SDL_BindGPUGraphicsPipeline(pass, bladePipeline);
+      SDL_PushGPUVertexUniformData(frame.commands, 1, &blades, sizeof(blades));
+      const auto side = static_cast<Uint32>(blades.shape[0]);
+      SDL_DrawGPUPrimitives(pass, side * side * 3U, 1, 0, 0);
+      SDL_BindGPUGraphicsPipeline(pass, pipeline);
+    }
     SDL_DrawGPUPrimitives(pass, 4, 1, 0, 0);
   }
 
  private:
+  /** Where a camera close to the ground sees single blades, if it does. */
+  static bool bladesInView(const Frame& frame, BladeUniforms& blades)
+  {
+    const auto& forward = frame.uniforms.forward;
+    const RenderMath::Vec3 eye = frame.scene.eye;
+    const float reach = forward[3] * BLADE_WIDTH / BLADE_MIN_PIXELS;
+    if (reach < BLADE_MIN_REACH || eye.z >= reach) return false;
+    const float level = std::max(std::hypot(forward[0], forward[1]), 1e-3F);
+    // Level distance to where the view axis meets the ground.
+    const float hit = forward[2] < -1e-3F ? eye.z * level / -forward[2] : reach;
+    const float centre = std::min(hit, reach * 0.55F);
+    if (hit > reach * 1.6F && eye.z > reach * 0.5F) return false;
+    const float radius = std::min(reach * 0.6F, 12.0F);
+    // Fixed steps, so that the grid stays put while the camera zooms.
+    float cell = 0.018F;
+    while (cell * BLADE_SIDE < radius * 2.0F) cell *= 1.5F;
+    blades.patch = {eye.x + (forward[0] / level * centre),
+                    eye.y + (forward[1] / level * centre), radius, cell};
+    blades.shape = {std::ceil(radius * 2.0F / cell), BLADE_HEIGHT,
+                    std::max(BLADE_WIDTH, cell * 0.30F), reach};
+    return true;
+  }
+
   PitchStyle style = DEFAULT_STYLE;
   SDL_GPUGraphicsPipeline* pipeline = nullptr;
+  SDL_GPUGraphicsPipeline* bladePipeline = nullptr;
   SDL_GPUTexture* detailTexture = nullptr;
   SDL_GPUSampler* detailSampler = nullptr;
 };
