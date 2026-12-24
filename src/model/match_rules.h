@@ -167,25 +167,6 @@ float tackleWinChance(const TackleContext& context);
 float tackleFoulPropensity(const TackleContext& context);
 
 /**
- * Match condition drained per second for a player moving at `speedRatio`
- * of their fresh top speed. `endurance` is the Stamina attribute in [0, 1].
- */
-inline float staminaDrainPerSecond(float speedRatio, float endurance,
-                                   float pressingIntensity)
-{
-  using P = MatchTuning::Fatigue;
-  const float ratio = std::clamp(speedRatio, 0.0F, 1.5F);
-  const float sprint = std::max(0.0F, ratio - P::SPRINT_THRESHOLD) /
-                       (1.0F - P::SPRINT_THRESHOLD);
-  const float work =
-      P::IDLE_DRAIN + (ratio * ratio * P::RUNNING_DRAIN) +
-      (sprint * P::SPRINT_DRAIN) +
-      (std::clamp(pressingIntensity, 0.0F, 1.0F) * P::PRESSING_DRAIN);
-  return work * (P::ENDURANCE_BASE -
-                 std::clamp(endurance, 0.0F, 1.0F) * P::ENDURANCE_RELIEF);
-}
-
-/**
  * The speed (m/s) at which he breaks from a walk into a run: Froude number
  * v^2 / (g L) of about 0.5 across people of different leg length (Kram et
  * al.), with leg length L about 0.53 of his height. 2.07 m/s at 1.65 m, 2.16

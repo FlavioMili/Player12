@@ -22,6 +22,7 @@
 
 #include "model/match_engine.h"
 #include "model/match_ground.h"
+#include "model/match_tuning.h"
 
 // The kinematics kernel runs 8 players at a time where the processor
 // supports it; every variant does the same IEEE arithmetic.

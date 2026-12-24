@@ -25,6 +25,7 @@
 #include "gui/scenes/match_scene.h"
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
+#include "model/match_tuning.h"
 #include "model/settings_manager.h"
 
 namespace

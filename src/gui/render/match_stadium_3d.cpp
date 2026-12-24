@@ -15,6 +15,7 @@
 
 #include "gui/render/match_render_3d_tuning.h"
 #include "model/match_ground.h"
+#include "model/match_tuning.h"
 
 namespace Stadium3D
 {

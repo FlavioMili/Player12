@@ -21,6 +21,7 @@
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
 #include "model/match_report.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "tools/lab_fixtures.h"
 #include "tools/lab_trace.h"

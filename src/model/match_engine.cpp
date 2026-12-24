@@ -45,6 +45,7 @@
 #include "model/match_contact_binturong.h"
 #include "model/match_engine_internal.h"
 #include "model/match_recorder.h"
+#include "model/match_tuning.h"
 #include "model/medical_centre.h"
 #include "model/player.h"
 #include "model/role_utils.h"

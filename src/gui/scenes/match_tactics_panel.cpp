@@ -23,6 +23,7 @@
 #include "gui/widgets/theme.h"
 #include "gui/widgets/widgets.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 
 namespace
 {

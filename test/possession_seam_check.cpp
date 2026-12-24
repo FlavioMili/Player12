@@ -28,6 +28,7 @@
 #include "model/match_possession_claim.h"
 #include "model/match_possession_control.h"
 #include "model/match_recorder.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "tools/lab_fixtures.h"
 #include "tools/match_sandbox_drill.h"

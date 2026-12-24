@@ -41,6 +41,7 @@
 #include "gui/scenes/match_scene.h"
 #include "gui/widgets/theme.h"
 #include "model/match_pitch.h"
+#include "model/match_tuning.h"
 
 namespace
 {

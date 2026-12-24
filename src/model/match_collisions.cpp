@@ -27,6 +27,7 @@
 #include "model/match_derived_stats.h"
 #include "model/match_engine.h"
 #include "model/match_engine_internal.h"
+#include "model/match_tuning.h"
 
 using namespace MatchEngineInternal;
 

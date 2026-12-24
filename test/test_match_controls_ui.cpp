@@ -38,6 +38,7 @@
 #include "gui/view_models/match_changes.h"
 #include "model/match_engine.h"
 #include "model/match_rules.h"
+#include "model/match_tuning.h"
 #include "model/settings_manager.h"
 #include "model/team.h"
 

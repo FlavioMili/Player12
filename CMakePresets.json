@@ -75,6 +75,12 @@
   "buildPresets": [
     { "name": "release", "configurePreset": "release" },
     { "name": "release-tests", "configurePreset": "release-tests" },
+    {
+      "name": "game",
+      "displayName": "Only the game: no tests, lab or sandbox",
+      "configurePreset": "release",
+      "targets": ["FootballManagement"]
+    },
     { "name": "debug-sanitized", "configurePreset": "debug-sanitized" },
     { "name": "profile", "configurePreset": "profile" },
     { "name": "clang-tidy", "configurePreset": "clang-tidy" }

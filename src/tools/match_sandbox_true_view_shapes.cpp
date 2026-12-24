@@ -21,6 +21,7 @@
 #include "model/match_body_shape_binturong.h"
 #include "model/match_contact_binturong.h"
 #include "model/match_rules.h"
+#include "model/match_tuning.h"
 
 namespace TrueView
 {

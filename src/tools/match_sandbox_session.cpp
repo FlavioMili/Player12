@@ -19,6 +19,7 @@
 #include "gui/render/match_render_math.h"
 #include "gui/render/match_render_snapshot.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "tools/match_sandbox_setup.h"
 #include "tools/match_sandbox_training.h"

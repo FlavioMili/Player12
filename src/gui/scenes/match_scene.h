@@ -32,6 +32,7 @@
 #include "gui/scenes/match_touchline.h"
 #include "gui/scenes/team_talk_dialog.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 
 /** Which renderer presents the live match. */
 enum class MatchViewMode : std::uint8_t

@@ -10,6 +10,7 @@
 
 #include "model/match_possession_claim.h"
 #include "model/match_restart_approach.h"
+#include "model/match_tuning.h"
 
 namespace
 {

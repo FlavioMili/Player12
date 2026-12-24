@@ -18,6 +18,7 @@
 
 #include "model/match_engine.h"
 #include "model/match_recorder.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_names.h"
 #include "tools/match_sandbox_recorder.h"
 

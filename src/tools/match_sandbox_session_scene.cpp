@@ -27,6 +27,7 @@
 #include "gui/render/match_renderer_3d.h"
 #include "gui/widgets/text.h"
 #include "gui/widgets/theme.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/settings_manager.h"
 #include "tools/match_sandbox_page_ui.h"

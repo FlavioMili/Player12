@@ -25,6 +25,7 @@
 #include "gui/widgets/widgets.h"
 #include "model/match_body_shape_binturong.h"
 #include "model/match_derived_stats.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_page_ui.h"
 #include "tools/match_sandbox_tuning.h"
 

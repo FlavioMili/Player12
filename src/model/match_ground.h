@@ -10,10 +10,10 @@
 
 #include <array>
 
-#include "model/match_tuning.h"
+#include "model/match_dimensions.h"
 
 /**
- * The touchline furniture as shapes, built from MatchTuning::Pitch and a
+ * The touchline furniture as shapes, built from MatchDimensions::Pitch and a
  * pitch's size: the tunnel, the dugouts, the technical areas and the gaps
  * they leave in the boards and the stand's front wall. The engine's bodies
  * and dead ball read their own pitch's (MatchPitch::ground); both match
@@ -53,52 +53,60 @@ struct Layout
       : length(lengthMetres),
         width(widthMetres),
         halfway(0.5F * lengthMetres),
-        boardsY(widthMetres + MatchTuning::Pitch::BOARDS_SIDE_METRES),
-        standY(widthMetres + MatchTuning::Pitch::STAND_SIDE_METRES),
-        tunnel{.x0 = halfway - (0.5F * MatchTuning::Pitch::TUNNEL_WIDTH_METRES),
+        boardsY(widthMetres + MatchDimensions::Pitch::BOARDS_SIDE_METRES),
+        standY(widthMetres + MatchDimensions::Pitch::STAND_SIDE_METRES),
+        tunnel{.x0 = halfway -
+                     (0.5F * MatchDimensions::Pitch::TUNNEL_WIDTH_METRES),
                .y0 = standY,
-               .x1 = halfway + (0.5F * MatchTuning::Pitch::TUNNEL_WIDTH_METRES),
-               .y1 = standY + MatchTuning::Pitch::TUNNEL_DEPTH_METRES},
-        dugouts{
-            {{.x0 = halfway - MatchTuning::Pitch::DUGOUT_FROM_HALFWAY_METRES -
-                    MatchTuning::Pitch::DUGOUT_LENGTH_METRES,
-              .y0 = standY - MatchTuning::Pitch::DUGOUT_DEPTH_METRES,
-              .x1 = halfway - MatchTuning::Pitch::DUGOUT_FROM_HALFWAY_METRES,
-              .y1 = standY},
-             {.x0 = halfway + MatchTuning::Pitch::DUGOUT_FROM_HALFWAY_METRES,
-              .y0 = standY - MatchTuning::Pitch::DUGOUT_DEPTH_METRES,
-              .x1 = halfway + MatchTuning::Pitch::DUGOUT_FROM_HALFWAY_METRES +
-                    MatchTuning::Pitch::DUGOUT_LENGTH_METRES,
-              .y1 = standY}}},
+               .x1 = halfway +
+                     (0.5F * MatchDimensions::Pitch::TUNNEL_WIDTH_METRES),
+               .y1 = standY + MatchDimensions::Pitch::TUNNEL_DEPTH_METRES},
+        dugouts{{{.x0 = halfway -
+                        MatchDimensions::Pitch::DUGOUT_FROM_HALFWAY_METRES -
+                        MatchDimensions::Pitch::DUGOUT_LENGTH_METRES,
+                  .y0 = standY - MatchDimensions::Pitch::DUGOUT_DEPTH_METRES,
+                  .x1 = halfway -
+                        MatchDimensions::Pitch::DUGOUT_FROM_HALFWAY_METRES,
+                  .y1 = standY},
+                 {.x0 = halfway +
+                        MatchDimensions::Pitch::DUGOUT_FROM_HALFWAY_METRES,
+                  .y0 = standY - MatchDimensions::Pitch::DUGOUT_DEPTH_METRES,
+                  .x1 = halfway +
+                        MatchDimensions::Pitch::DUGOUT_FROM_HALFWAY_METRES +
+                        MatchDimensions::Pitch::DUGOUT_LENGTH_METRES,
+                  .y1 = standY}}},
         technicalAreas{
             {{.x0 = dugouts[0].x0 -
-                    MatchTuning::Pitch::TECHNICAL_AREA_SIDE_METRES,
-              .y0 = widthMetres +
-                    MatchTuning::Pitch::TECHNICAL_AREA_FROM_TOUCHLINE_METRES,
+                    MatchDimensions::Pitch::TECHNICAL_AREA_SIDE_METRES,
+              .y0 =
+                  widthMetres +
+                  MatchDimensions::Pitch::TECHNICAL_AREA_FROM_TOUCHLINE_METRES,
               .x1 = dugouts[0].x1 +
-                    MatchTuning::Pitch::TECHNICAL_AREA_SIDE_METRES,
+                    MatchDimensions::Pitch::TECHNICAL_AREA_SIDE_METRES,
               .y1 = dugouts[0].y0},
              {.x0 = dugouts[1].x0 -
-                    MatchTuning::Pitch::TECHNICAL_AREA_SIDE_METRES,
-              .y0 = widthMetres +
-                    MatchTuning::Pitch::TECHNICAL_AREA_FROM_TOUCHLINE_METRES,
+                    MatchDimensions::Pitch::TECHNICAL_AREA_SIDE_METRES,
+              .y0 =
+                  widthMetres +
+                  MatchDimensions::Pitch::TECHNICAL_AREA_FROM_TOUCHLINE_METRES,
               .x1 = dugouts[1].x1 +
-                    MatchTuning::Pitch::TECHNICAL_AREA_SIDE_METRES,
+                    MatchDimensions::Pitch::TECHNICAL_AREA_SIDE_METRES,
               .y1 = dugouts[1].y0}}},
         bottomBoards{
-            {{.from = -MatchTuning::Pitch::BOARDS_END_METRES,
+            {{.from = -MatchDimensions::Pitch::BOARDS_END_METRES,
               .to = technicalAreas[0].x0},
              {.from = technicalAreas[0].x1, .to = tunnel.x0},
              {.from = tunnel.x1, .to = technicalAreas[1].x0},
              {.from = technicalAreas[1].x1,
-              .to = lengthMetres + MatchTuning::Pitch::BOARDS_END_METRES}}},
+              .to = lengthMetres + MatchDimensions::Pitch::BOARDS_END_METRES}}},
         bottomStandWall{
-            {{.from = -MatchTuning::Pitch::STAND_END_METRES, .to = tunnel.x0},
+            {{.from = -MatchDimensions::Pitch::STAND_END_METRES,
+              .to = tunnel.x0},
              {.from = tunnel.x1,
-              .to = lengthMetres + MatchTuning::Pitch::STAND_END_METRES}}},
+              .to = lengthMetres + MatchDimensions::Pitch::STAND_END_METRES}}},
         fourthOfficialX(halfway),
         fourthOfficialY(widthMetres +
-                        MatchTuning::Pitch::FOURTH_OFFICIAL_OUT_METRES)
+                        MatchDimensions::Pitch::FOURTH_OFFICIAL_OUT_METRES)
   {
   }
 
@@ -132,7 +140,7 @@ struct Layout
  * from the back to the front. */
 [[nodiscard]] constexpr float dugoutRoofHeight(const Rect& dugout, float y)
 {
-  using P = MatchTuning::Pitch;
+  using P = MatchDimensions::Pitch;
   const float share = (y - dugout.y0) / (dugout.y1 - dugout.y0);
   float clamped = share;
   if (share < 0.0F)
@@ -158,8 +166,8 @@ using MatchGround::dugoutRoofHeight;
 using MatchGround::Rect;
 using MatchGround::Span;
 
-inline constexpr Layout LAYOUT{MatchTuning::Pitch::MATCH_LENGTH_METRES,
-                               MatchTuning::Pitch::MATCH_WIDTH_METRES};
+inline constexpr Layout LAYOUT{MatchDimensions::Pitch::MATCH_LENGTH_METRES,
+                               MatchDimensions::Pitch::MATCH_WIDTH_METRES};
 inline constexpr float LENGTH = LAYOUT.length;
 inline constexpr float WIDTH = LAYOUT.width;
 inline constexpr float HALFWAY = LAYOUT.halfway;

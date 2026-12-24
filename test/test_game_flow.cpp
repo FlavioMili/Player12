@@ -61,6 +61,7 @@
 #include "gui/widgets/theme.h"
 #include "model/game.h"
 #include "model/holiday.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/scouting.h"
 #include "model/season_review.h"

@@ -23,6 +23,7 @@
 
 #include "gui/widgets/theme.h"
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_analysis_ui.h"
 #include "tools/match_sandbox_inspector.h"
 #include "tools/match_sandbox_names.h"

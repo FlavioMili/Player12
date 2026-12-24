@@ -10,9 +10,9 @@
 
 #include <cstdint>
 
+#include "model/match_dimensions.h"
 #include "model/match_ground.h"
 #include "model/match_point.h"
-#include "model/match_tuning.h"
 
 /** What a pitch looks like and has round it: a match pitch (lines, goals,
  * furniture, stadium) or a training pitch (plain grass, nothing round it). */
@@ -46,13 +46,13 @@ struct PitchGoal
     return kind != GoalKind::NONE;
   }
   /** From the centre to the inside of a post. */
-  float halfWidth = MatchTuning::Shooting::GOAL_HALF_WIDTH_METRES;
+  float halfWidth = MatchDimensions::GOAL_HALF_WIDTH_METRES;
   /** Up to the underside of the crossbar. */
-  float crossbar = MatchTuning::Units::CROSSBAR_HEIGHT_METRES;
+  float crossbar = MatchDimensions::Units::CROSSBAR_HEIGHT_METRES;
   /** A post's (and the bar's) thickness. */
-  float post = MatchTuning::Pitch::GOAL_POST_METRES;
+  float post = MatchDimensions::Pitch::GOAL_POST_METRES;
   /** How far the net goes back behind the goal line. */
-  float netDepth = MatchTuning::Pitch::GOAL_NET_DEPTH_METRES;
+  float netDepth = MatchDimensions::Pitch::GOAL_NET_DEPTH_METRES;
 
   /** A goal of this kind (width x height agreed with the user, plan section
    * 19: full size, Law 1; futsal; FA youth formats; 5-a-side common; small
@@ -63,14 +63,16 @@ struct PitchGoal
   {
     const auto sized = [kind](float width, float height)
     {
-      constexpr float FULL_HEIGHT = MatchTuning::Units::CROSSBAR_HEIGHT_METRES;
+      constexpr float FULL_HEIGHT =
+          MatchDimensions::Units::CROSSBAR_HEIGHT_METRES;
       PitchGoal goal;
       goal.kind = kind;
       goal.halfWidth = 0.5F * width;
       goal.crossbar = height;
-      goal.post = MatchTuning::Pitch::GOAL_POST_METRES * height / FULL_HEIGHT;
+      goal.post =
+          MatchDimensions::Pitch::GOAL_POST_METRES * height / FULL_HEIGHT;
       goal.netDepth =
-          MatchTuning::Pitch::GOAL_NET_DEPTH_METRES * height / FULL_HEIGHT;
+          MatchDimensions::Pitch::GOAL_NET_DEPTH_METRES * height / FULL_HEIGHT;
       return goal;
     };
     switch (kind)
@@ -204,7 +206,7 @@ struct PitchLaws
 /**
  * The size of the pitch one engine plays on, and the values built from it.
  * Each MatchEngine holds its own; a match's is 105 x 68 m
- * (MatchTuning::Pitch::MATCH_LENGTH_METRES / MATCH_WIDTH_METRES).
+ * (MatchDimensions::Pitch::MATCH_LENGTH_METRES / MATCH_WIDTH_METRES).
  *
  * Positions are in metres from the top left corner (x along the length, y
  * across the width); the ball's height is in metres; velocities and
@@ -213,8 +215,8 @@ struct PitchLaws
 struct MatchPitch final
 {
   constexpr MatchPitch()
-      : MatchPitch(MatchTuning::Pitch::MATCH_LENGTH_METRES,
-                   MatchTuning::Pitch::MATCH_WIDTH_METRES)
+      : MatchPitch(MatchDimensions::Pitch::MATCH_LENGTH_METRES,
+                   MatchDimensions::Pitch::MATCH_WIDTH_METRES)
   {
   }
   constexpr MatchPitch(float lengthMetres, float widthMetres,
@@ -225,14 +227,14 @@ struct MatchPitch final
         inverseLength(1.0F / lengthMetres),
         inverseWidth(1.0F / widthMetres),
         bodyMinX(edgeKind == PitchEdge::WALLS
-                     ? MatchTuning::Body::RADIUS_METRES
-                     : -(MatchTuning::Pitch::BOARDS_END_METRES -
-                         MatchTuning::Body::RADIUS_METRES)),
+                     ? MatchDimensions::BODY_RADIUS_METRES
+                     : -(MatchDimensions::Pitch::BOARDS_END_METRES -
+                         MatchDimensions::BODY_RADIUS_METRES)),
         bodyMaxX(lengthMetres - bodyMinX),
         bodyMinY(edgeKind == PitchEdge::WALLS
-                     ? MatchTuning::Body::RADIUS_METRES
-                     : -(MatchTuning::Pitch::BOARDS_SIDE_METRES -
-                         MatchTuning::Body::RADIUS_METRES)),
+                     ? MatchDimensions::BODY_RADIUS_METRES
+                     : -(MatchDimensions::Pitch::BOARDS_SIDE_METRES -
+                         MatchDimensions::BODY_RADIUS_METRES)),
         bodyMaxY(widthMetres - bodyMinY),
         ground(lengthMetres, widthMetres),
         surface(surfaceKind),
@@ -251,7 +253,7 @@ struct MatchPitch final
     pitch.laws = PitchLaws::none();
     pitch.serveStation =
         PitchPoint{0.5F * lengthMetres,
-                   widthMetres + MatchTuning::Serve::STATION_OUT_METRES};
+                   widthMetres + MatchDimensions::SERVE_STATION_OUT_METRES};
     return pitch;
   }
 

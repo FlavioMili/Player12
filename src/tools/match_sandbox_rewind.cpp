@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "model/match_engine.h"
+#include "model/match_tuning.h"
 #include "tools/match_sandbox_recorder.h"
 
 MatchRewind::Result MatchRewind::rebuild(const SandboxRecorder& recording,

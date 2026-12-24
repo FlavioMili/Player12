@@ -19,6 +19,7 @@
 
 #include "global/build_info.h"
 #include "global/runtime_paths.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "tools/match_sandbox_recorder.h"
 #include "tools/match_sandbox_recording.h"

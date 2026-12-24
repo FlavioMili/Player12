@@ -285,6 +285,7 @@ set(FM_CORE_SOURCES
     model/match_tracking.h
     model/match_tracking.cpp
     model/match_rules.h
+    model/match_stamina.h
     model/match_rules.cpp
     model/match_scenario.h
     model/match_state.h
@@ -292,6 +293,7 @@ set(FM_CORE_SOURCES
     model/match_fast.cpp
     model/match_scheduler.h
     model/match_scheduler.cpp
+    model/match_dimensions.h
     model/match_tuning.h
     model/medical_centre.h
     model/medical_centre.cpp

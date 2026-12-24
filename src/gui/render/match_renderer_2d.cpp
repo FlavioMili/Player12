@@ -34,6 +34,7 @@
 #include "gui/render/match_stadium_3d.h"
 #include "gui/widgets/theme.h"
 #include "model/match_ground.h"
+#include "model/match_tuning.h"
 #include "model/player.h"
 #include "model/role_utils.h"
 

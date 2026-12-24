@@ -16,6 +16,8 @@
 #include "global/paths.h"
 #include "model/match_commentary.h"
 #include "model/match_rules.h"
+#include "model/match_stamina.h"
+#include "model/match_tuning.h"
 
 using MatchRules::FoulContext;
 using MatchRules::FoulSanction;
