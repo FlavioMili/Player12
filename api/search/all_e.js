@@ -354,7 +354,7 @@ var searchData=
   ['extendstaffcontract_351',['extendStaffContract',['../classGameController.html#aab2abf5f5d92888123a7840a238b7df3',1,'GameController']]],
   ['extension_352',['Choose the smallest behavior extension',['../md_docs_2development_2extending-and-modding.html#autotoc_md48',1,'']]],
   ['extension_20pass_353',['This documentation and extension pass',['../md_docs_2development_2design-notes.html#autotoc_md44',1,'']]],
-  ['extensions_354',['extensions',['../classRuntimeEditor_1_1Extensions.html#ae67cd5c73d041cf21cc497c1c3478027',1,'RuntimeEditor::Extensions::Extensions()'],['../classGame.html#a7ae77ff47cb63b7164609335bd1eb310',1,'Game::extensions'],['../classRuntimeEditor_1_1Extensions.html',1,'RuntimeEditor::Extensions']]],
+  ['extensions_354',['extensions',['../classGame.html#a7ae77ff47cb63b7164609335bd1eb310',1,'Game::extensions'],['../classRuntimeEditor_1_1Extensions.html#ae67cd5c73d041cf21cc497c1c3478027',1,'RuntimeEditor::Extensions::Extensions()'],['../classRuntimeEditor_1_1Extensions.html',1,'RuntimeEditor::Extensions']]],
   ['extensions_5fversion_355',['extensions_version',['../classGame.html#aa7d58fcc0d591348f510a7d56afebfc1',1,'Game']]],
   ['external_20control_356',['Defending, keepers and external control',['../md_docs_2development_2player-behavior.html#autotoc_md70',1,'']]],
   ['extra_5ftime_357',['extra_time',['../classMatch.html#adad43437419706698710b53557457bb3',1,'Match::extra_time'],['../structMatchReport.html#a453a97ee8e77174b916ccc5f80c6dc7a',1,'MatchReport::extra_time'],['../structMatchSimulationResult.html#aee86dec7bb18726da74ad5f2248f4968',1,'MatchSimulationResult::extra_time'],['../structInternational_1_1Fixture.html#a81b678eeca3428fb44b987ea4a82a2a6',1,'International::Fixture::extra_time']]],

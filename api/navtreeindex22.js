@@ -1,5 +1,10 @@
 var NAVTREEINDEX22 =
 {
+"classMatchSubsPanel.html#ae6ce581373d9954abf539f23f6657cb0":[31,0,365,31],
+"classMatchSubsPanel.html#aed9bab3ef7371c062336dd85cc43de8b":[31,0,365,9],
+"classMatchSubsPanel.html#af5f1cc64cd38e16d0ef9e017dfd67229":[31,0,365,8],
+"classMatchTacticsPanel.html":[31,0,367],
+"classMatchTacticsPanel.html#a2bec3c32e63992599078960d2284be2d":[31,0,367,17],
 "classMatchTacticsPanel.html#a3117875474fa316f3c4a86a7477f05d2":[31,0,367,9],
 "classMatchTacticsPanel.html#a39612c72bee6beeb6d20c4fad1c24f3c":[31,0,367,13],
 "classMatchTacticsPanel.html#a3afd2cca44d6ad529779fb30839aa30d":[31,0,367,2],
@@ -137,14 +142,14 @@ var NAVTREEINDEX22 =
 "classMentoringSystem.html#ad99f84313e8feb8665f09797331baef8":[31,0,387,12],
 "classMentoringSystem.html#adcfcf238720724feaf9a5bfd732cd42e":[31,0,387,6],
 "classMentoringSystem.html#ae7a28955c1876c1df2d4d7e4044abf84":[31,0,387,9],
-"classMigrations_1_1FutureVersionError.html":[29,0,61,1],
 "classMigrations_1_1FutureVersionError.html":[31,0,27,1],
+"classMigrations_1_1FutureVersionError.html":[29,0,61,1],
 "classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[31,0,27,1,2],
 "classMigrations_1_1FutureVersionError.html#a0f498a5a2fd53c157876f51af9985ee0":[29,0,61,1,2],
-"classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[29,0,61,1,1],
 "classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[31,0,27,1,1],
-"classMigrations_1_1FutureVersionError.html#add4bc2943ffc2d33d151f8a5215bceb7":[29,0,61,1,0],
+"classMigrations_1_1FutureVersionError.html#a675288bf26fe399b34a2158ad49e18db":[29,0,61,1,1],
 "classMigrations_1_1FutureVersionError.html#add4bc2943ffc2d33d151f8a5215bceb7":[31,0,27,1,0],
+"classMigrations_1_1FutureVersionError.html#add4bc2943ffc2d33d151f8a5215bceb7":[29,0,61,1,0],
 "classNameRegistry.html":[31,0,392],
 "classNameRegistry.html#a129ea8d4b53640f4c22ff755a263d935":[31,0,392,4],
 "classNameRegistry.html#a2b3ea67d4e50c45b73180deb1ee49096":[31,0,392,1],
@@ -244,10 +249,5 @@ var NAVTREEINDEX22 =
 "classNationalTeams.html#a9a52d45d22a2bafd66410423cb55a309":[31,0,399,8],
 "classNationalTeams.html#aa34cf4b13eec90fb0e6159e37ff671a4":[31,0,399,48],
 "classNationalTeams.html#aa716c4fa75f8153990762f6e2c5bb6e2":[31,0,399,52],
-"classNationalTeams.html#ab96e5762028b294d3817aa6b46f89457":[31,0,399,26],
-"classNationalTeams.html#ab9c046ed855a78c224e21a454d8a9540":[31,0,399,69],
-"classNationalTeams.html#aba403aeefe63271fa75c428dd37d2475":[31,0,399,39],
-"classNationalTeams.html#abc6c870bc760441e09714f834ba8dd86":[31,0,399,5],
-"classNationalTeams.html#abee0e7e058c554e03469f8b79e3471fe":[31,0,399,20],
-"classNationalTeams.html#ac5151ff4fd413e2043fadbbaa04c7d30":[31,0,399,56]
+"classNationalTeams.html#ab96e5762028b294d3817aa6b46f89457":[31,0,399,26]
 };

@@ -1,5 +1,10 @@
 var NAVTREEINDEX39 =
 {
+"input__actions_8h.html#abfea56fea6f4ed91cded855d88b364fc":[32,0,1,4,16,14],
+"input__actions_8h.html#ac3653f778da5c1dd68c1faae0211fed1":[32,0,1,4,16,44],
+"input__actions_8h.html#ac45298662c3678b82be79fd9d503f0e3":[32,0,1,4,16,36],
+"input__actions_8h.html#acbe346853712ec9e1a604159e12c5ba2":[32,0,1,4,16,25],
+"input__actions_8h.html#acebe03494fc2f6ef3c996d3e0cf2904a":[32,0,1,4,16,60],
 "input__actions_8h.html#acf12f70be1b1b358c13b0e8717ac5a5d":[32,0,1,4,16,54],
 "input__actions_8h.html#ad1d07e35e8df3a6225e8c7cd35b3abbb":[32,0,1,4,16,18],
 "input__actions_8h.html#ad2720bfff73a0a826fc61359ab9821d1":[32,0,1,4,16,45],
@@ -244,10 +249,5 @@ var NAVTREEINDEX39 =
 "lab__season_8h.html":[32,0,1,6,8],
 "lab__season_8h.html#a542cd10e472f4914f32ad4a7763abbad":[32,0,1,6,8,3],
 "lab__season_8h_source.html":[32,0,1,6,8],
-"lab__stats_8cpp.html":[32,0,1,6,9],
-"lab__stats_8cpp.html#a31cb50dc9742822bfce5e518aa69c974":[32,0,1,6,9,5],
-"lab__stats_8cpp.html#a41dd56fb4f528baf0b688db7f592440d":[32,0,1,6,9,3],
-"lab__stats_8cpp.html#a51901315efabbcc3f1e29d2ae7607664":[32,0,1,6,9,0],
-"lab__stats_8cpp.html#a5df32b00701d83efe310cf329ea06e64":[32,0,1,6,9,4],
-"lab__stats_8cpp.html#a6a28ca2a93f796f29ed6d3a780525071":[32,0,1,6,9,1]
+"lab__stats_8cpp.html":[32,0,1,6,9]
 };

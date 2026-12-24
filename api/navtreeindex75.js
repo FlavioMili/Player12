@@ -1,5 +1,10 @@
 var NAVTREEINDEX75 =
 {
+"structGameController_1_1EditorSession.html#ac1dc2683cc8cd9f2aa913293a2a54410":[31,0,197,11,0],
+"structGameController_1_1IncomingOfferView.html":[31,0,197,12],
+"structGameController_1_1IncomingOfferView.html#a05e63dfbb1ce42d817ffc891d12dcc3b":[31,0,197,12,27],
+"structGameController_1_1IncomingOfferView.html#a0d252abd81a11daf991ef635a2d6e8ff":[31,0,197,12,1],
+"structGameController_1_1IncomingOfferView.html#a1f80476720f64ab057dae2bfb8785823":[31,0,197,12,21],
 "structGameController_1_1IncomingOfferView.html#a200fe3f699f2449c1eb36cf5a87a2cd6":[31,0,197,12,24],
 "structGameController_1_1IncomingOfferView.html#a27c890d509f0d6a280310c8432928e6d":[31,0,197,12,8],
 "structGameController_1_1IncomingOfferView.html#a2f5793ebb8298bc98bfbd50aeeb5d566":[31,0,197,12,3],
@@ -242,12 +247,7 @@ var NAVTREEINDEX75 =
 "structGame_1_1CupRun.html#a0007599b5bb0e149a74ddd8184f5715b":[31,0,196,0,1],
 "structGame_1_1CupRun.html#a0a0d884e5f58a58899c9aa6955c706cd":[31,0,196,0,2],
 "structGame_1_1CupRun.html#a5bebb4e47cfb2d506979569504446a80":[31,0,196,0,0],
-"structGlossary_1_1Term.html":[31,0,15,0],
 "structGlossary_1_1Term.html":[29,0,31,0],
-"structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[29,0,31,0,0],
-"structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[31,0,15,0,0],
-"structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[29,0,31,0,1],
-"structGlossary_1_1Term.html#a93e28363b1c6a8ec301e11ec1c120f34":[31,0,15,0,1],
-"structGoalCandidate.html":[31,0,210],
-"structGoalCandidate.html#a190dddc06d92c757769682cf29d065fe":[31,0,210,1]
+"structGlossary_1_1Term.html":[31,0,15,0],
+"structGlossary_1_1Term.html#a640d2fb64c53aa2875f9dc790b71ce0d":[29,0,31,0,0]
 };

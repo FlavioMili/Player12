@@ -1,5 +1,10 @@
 var NAVTREEINDEX93 =
 {
+"structMatchScenario.html":[31,0,355],
+"structMatchScenario.html#a0f7ef13dd4798bc1710606a5b654276c":[31,0,355,2],
+"structMatchScenario.html#a2228d83e9d8481ac04f23b1019b3d8d7":[31,0,355,1],
+"structMatchScenario.html#a5eaaf0b5c45350e8fb0432821c75603b":[31,0,355,3],
+"structMatchScenario.html#acda53632d5afbc2edeeb27678259dc0c":[31,0,355,0],
 "structMatchScenarioPlayer.html":[31,0,356],
 "structMatchScenarioPlayer.html#a4104b48801d8ff724f5fc27d6408cb7d":[31,0,356,2],
 "structMatchScenarioPlayer.html#a848169f63e14584125316c62bd32b264":[31,0,356,3],
@@ -18,8 +23,6 @@ var NAVTREEINDEX93 =
 "structMatchSceneTuning_1_1Celebration.html#ac90b707c034b1169a6a13959906ee71a":[31,0,358,0,3],
 "structMatchSceneTuning_1_1Celebration.html#af6b985cb9f935808fae8132b919d1300":[31,0,358,0,8],
 "structMatchSceneTuning_1_1Controls.html":[31,0,358,1],
-"structMatchSceneTuning_1_1Controls.html#a3951fae55554390b6798cdc91069cc95":[31,0,358,1,8],
-"structMatchSceneTuning_1_1Controls.html#a513c9b2f5415152ace6f43581291ab75":[31,0,358,1,7],
 "structMatchSceneTuning_1_1Controls.html#a62fc5fb24e067b5fbd500e1f02a1fab4":[31,0,358,1,4],
 "structMatchSceneTuning_1_1Controls.html#a67724bae60ce348a35d9fbf142e4ac5d":[31,0,358,1,0],
 "structMatchSceneTuning_1_1Controls.html#a6c89a4629733fdfceef73420a8cc9ec6":[31,0,358,1,3],
@@ -246,8 +249,5 @@ var NAVTREEINDEX93 =
 "structMatchStats.html#a1200c4b3a78935333c03dd5e4d01847f":[31,0,364,85],
 "structMatchStats.html#a14606ed264081bfd50ef959000aec8d2":[31,0,364,159],
 "structMatchStats.html#a146575f50edbf1991184617fa0d58fe4":[31,0,364,30],
-"structMatchStats.html#a166577694400caeb6e3d22fadf2e867e":[31,0,364,238],
-"structMatchStats.html#a179d136cfad070457fdd3677e8e7ee91":[31,0,364,15],
-"structMatchStats.html#a17f91b83664fa613f32e4985e382a65d":[31,0,364,241],
-"structMatchStats.html#a18880c7055758a4643c8d09450bf3e1d":[31,0,364,228]
+"structMatchStats.html#a166577694400caeb6e3d22fadf2e867e":[31,0,364,238]
 };

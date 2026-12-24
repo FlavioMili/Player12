@@ -1,5 +1,10 @@
 var NAVTREEINDEX59 =
 {
+"namespaceSeasonCalendar.html#a91e055aacb375ae37ce0ca904ec45701":[29,0,101,25],
+"namespaceSeasonCalendar.html#a928159c3656c409be590b1fa1aebbf4a":[29,0,101,24],
+"namespaceSeasonCalendar.html#a95ff387f228f0d0a4b51f28d31348258":[29,0,101,5],
+"namespaceSeasonCalendar.html#a98a773b797fce72883b7383cd138464d":[29,0,101,1],
+"namespaceSeasonCalendar.html#aa4847c7a680daa03cbb6c1b0c9e091f6":[29,0,101,15],
 "namespaceSeasonCalendar.html#aaff74f1fdd00391e2c3066252e4b8411":[29,0,101,3],
 "namespaceSeasonCalendar.html#ad26d1728d29b3f435637c5a8386b7fc1":[29,0,101,4],
 "namespaceSeasonCalendar.html#ada59543f5fd8dc80a2a2d22ed4dd835d":[29,0,101,26],
@@ -244,10 +249,5 @@ var NAVTREEINDEX59 =
 "namespaceTacticsTuning.html#a189e545a640df4bf007891224215e7fb":[29,0,118,30],
 "namespaceTacticsTuning.html#a19443dc19b126a55cd6eda0060f9f925":[29,0,118,14],
 "namespaceTacticsTuning.html#a20293771ead94df0e5af95c22e490bbf":[29,0,118,23],
-"namespaceTacticsTuning.html#a261d5941f7ff7926d97a412862b37cda":[29,0,118,9],
-"namespaceTacticsTuning.html#a2ade857bbae7ee89d4449016a41909e8":[29,0,118,11],
-"namespaceTacticsTuning.html#a2ff9583ee8dec1231b069cc5cb6240ff":[29,0,118,5],
-"namespaceTacticsTuning.html#a34a4eb4c9fb381d19d01632c1c740cf3":[29,0,118,20],
-"namespaceTacticsTuning.html#a37cc7e29f7184926000e74743f17cd8f":[29,0,118,26],
-"namespaceTacticsTuning.html#a7170aee7374eb8e7e03ab099cbdd5013":[29,0,118,24]
+"namespaceTacticsTuning.html#a261d5941f7ff7926d97a412862b37cda":[29,0,118,9]
 };

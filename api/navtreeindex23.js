@@ -1,5 +1,10 @@
 var NAVTREEINDEX23 =
 {
+"classNationalTeams.html#ab9c046ed855a78c224e21a454d8a9540":[31,0,399,69],
+"classNationalTeams.html#aba403aeefe63271fa75c428dd37d2475":[31,0,399,39],
+"classNationalTeams.html#abc6c870bc760441e09714f834ba8dd86":[31,0,399,5],
+"classNationalTeams.html#abee0e7e058c554e03469f8b79e3471fe":[31,0,399,20],
+"classNationalTeams.html#ac5151ff4fd413e2043fadbbaa04c7d30":[31,0,399,56],
 "classNationalTeams.html#ac6da2e1f3e012c568f1ef00ceaeff777":[31,0,399,42],
 "classNationalTeams.html#acc931b8bfa9d0e1317d834e30db5139a":[31,0,399,47],
 "classNationalTeams.html#ace9ff800699ac19d24a32baaf9a72b68":[31,0,399,60],
@@ -244,10 +249,5 @@ var NAVTREEINDEX23 =
 "classPlayerCompareScene.html#a18723339566329db753490723d10b3e8":[31,0,437,15],
 "classPlayerCompareScene.html#a22d7252589c18455d8675519c612ab79":[31,0,437,16],
 "classPlayerCompareScene.html#a28686823ea088b349527a2cbae58a816":[31,0,437,8],
-"classPlayerCompareScene.html#a40a25c49317e1599f8937b0260467a7f":[31,0,437,25],
-"classPlayerCompareScene.html#a511c672ba1a56050d94968793d9763e9":[31,0,437,13],
-"classPlayerCompareScene.html#a56703727722a160fa13492d4cd87d95f":[31,0,437,28],
-"classPlayerCompareScene.html#a74e4e76643e61a7a40c992b613bd3f81":[31,0,437,14],
-"classPlayerCompareScene.html#a77d54d6bcdc82569bcea612867a0f898":[31,0,437,7],
-"classPlayerCompareScene.html#a842f65dd001eb7342d9062bd92e74b5b":[31,0,437,17]
+"classPlayerCompareScene.html#a40a25c49317e1599f8937b0260467a7f":[31,0,437,25]
 };

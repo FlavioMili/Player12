@@ -1,5 +1,10 @@
 var NAVTREEINDEX60 =
 {
+"namespaceTacticsTuning.html#a2ade857bbae7ee89d4449016a41909e8":[29,0,118,11],
+"namespaceTacticsTuning.html#a2ff9583ee8dec1231b069cc5cb6240ff":[29,0,118,5],
+"namespaceTacticsTuning.html#a34a4eb4c9fb381d19d01632c1c740cf3":[29,0,118,20],
+"namespaceTacticsTuning.html#a37cc7e29f7184926000e74743f17cd8f":[29,0,118,26],
+"namespaceTacticsTuning.html#a7170aee7374eb8e7e03ab099cbdd5013":[29,0,118,24],
 "namespaceTacticsTuning.html#a84ae88308192eb033817020daa9424c0":[29,0,118,19],
 "namespaceTacticsTuning.html#a86c68ec870f9952920fa88b7bc18ed1f":[29,0,118,27],
 "namespaceTacticsTuning.html#a8981c2c2d955b42ab211e8ad82fc55a7":[29,0,118,12],
@@ -244,10 +249,5 @@ var NAVTREEINDEX60 =
 "namespaceTransferWindows.html#a38c212a2c535e79d0958b0d4f066a076":[29,0,129,4],
 "namespaceTransferWindows.html#a53426eb3aac3de4602711eb60e323181":[29,0,129,6],
 "namespaceTransferWindows.html#a88dfd37121486a8923558f38b0265bf7":[29,0,129,8],
-"namespaceTransferWindows.html#a8c5a843ae33f6970aa22a606caf5fe2a":[29,0,129,3],
-"namespaceTransferWindows.html#aac191806b01dace44f066e52c90493db":[29,0,129,11],
-"namespaceTransferWindows.html#acce11860d62beb53066235e318a26e6d":[29,0,129,9],
-"namespaceTransferWindows.html#acf394450df095c99e5dc281bb8f077fd":[29,0,129,5],
-"namespaceTransferWindows.html#af0df5e4e04e6eec831798bf3b617f5e0":[29,0,129,12],
-"namespaceTransferWindows.html#afdc2b9d2772cc898150b41f8a7bdd22f":[29,0,129,7]
+"namespaceTransferWindows.html#a8c5a843ae33f6970aa22a606caf5fe2a":[29,0,129,3]
 };

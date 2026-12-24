@@ -99,7 +99,7 @@ var searchData=
   ['nets_96',['nets',['../structStadium3D_1_1Goal.html#a62f745e480e11393b7d0e4112643cd7a',1,'Stadium3D::Goal']]],
   ['network_5fside_97',['network_side',['../classMatchInsightsView.html#a7c9ec94b66b1e2e2ecd961ec35a37024',1,'MatchInsightsView']]],
   ['networks_98',['networks',['../classMatchInsightsView.html#aff4730cdfa2d332a45344039697d12b7',1,'MatchInsightsView']]],
-  ['neutral_99',['neutral',['../namespaceSupporterModel.html#a12754a74f142c624c28e2e6c62049614',1,'SupporterModel::NEUTRAL'],['../structInternational_1_1Fixture.html#a8dae74c2a4f639054e388dbe244d89dd',1,'International::Fixture::neutral'],['../structTeamTalkResult.html#ad0902f229292a61e662861cbb0ef27fb',1,'TeamTalkResult::neutral'],['../structWorldTuning_1_1Morale.html#a03442e2f29083d70a97b081e6297875a',1,'WorldTuning::Morale::NEUTRAL']]],
+  ['neutral_99',['neutral',['../namespaceSupporterModel.html#a12754a74f142c624c28e2e6c62049614',1,'SupporterModel::NEUTRAL'],['../structWorldTuning_1_1Morale.html#a03442e2f29083d70a97b081e6297875a',1,'WorldTuning::Morale::NEUTRAL'],['../structInternational_1_1Fixture.html#a8dae74c2a4f639054e388dbe244d89dd',1,'International::Fixture::neutral'],['../structTeamTalkResult.html#ad0902f229292a61e662861cbb0ef27fb',1,'TeamTalkResult::neutral']]],
   ['neutral_5fcheer_5fshare_100',['NEUTRAL_CHEER_SHARE',['../structMatchRender3DTuning_1_1Crowd.html#a6fba62f6668d16b83aa4682695ea05ff',1,'MatchRender3DTuning::Crowd']]],
   ['neutral_5fpromise_5fscore_101',['NEUTRAL_PROMISE_SCORE',['../namespaceBoardRequestModel.html#a31bf26e36309f9bf7fb45ee1a68513ae',1,'BoardRequestModel']]],
   ['new_5fclub_5freputation_102',['new_club_reputation',['../structTransferNegotiation_1_1PlayerContext.html#a843f085325707b618f604a9eaae8bb75',1,'TransferNegotiation::PlayerContext']]],
@@ -202,6 +202,6 @@ var searchData=
   ['number_5flocale_199',['number_locale',['../classLanguageManager.html#aaed921ea7eecca0271059e999bb794b7',1,'LanguageManager']]],
   ['number_5fshare_200',['NUMBER_SHARE',['../structMatchRender2DTuning_1_1Token.html#a652ef83d56c07b7e1525904f241870c4',1,'MatchRender2DTuning::Token']]],
   ['numbercolors_201',['numberColors',['../structMatchRenderer3D_1_1State.html#ad5caf5408aa7f43131de36918d897e2d',1,'MatchRenderer3D::State']]],
-  ['numbers_202',['numbers',['../classMatchShirtNumbers.html#afd6a824fc622523b8151bfd22db0204a',1,'MatchShirtNumbers::NUMBERS'],['../structMatchRenderer3D_1_1State.html#afad19690a2d152de42d650b1b5398e4f',1,'MatchRenderer3D::State::numbers'],['../structMatchRenderer2D_1_1State.html#a3de207417058e2bc58faa2d4ee774f50',1,'MatchRenderer2D::State::numbers']]],
+  ['numbers_202',['numbers',['../structMatchRenderer3D_1_1State.html#afad19690a2d152de42d650b1b5398e4f',1,'MatchRenderer3D::State::numbers'],['../structMatchRenderer2D_1_1State.html#a3de207417058e2bc58faa2d4ee774f50',1,'MatchRenderer2D::State::numbers'],['../classMatchShirtNumbers.html#afd6a824fc622523b8151bfd22db0204a',1,'MatchShirtNumbers::NUMBERS']]],
   ['numerical_5fedge_5fper_5fplayer_203',['NUMERICAL_EDGE_PER_PLAYER',['../structMatchTuning_1_1Rules.html#a8ebe4746b7ce765c7a4ae768fa849136',1,'MatchTuning::Rules']]]
 ];

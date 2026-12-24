@@ -1,10 +1,13 @@
 var NAVTREEINDEX102 =
 {
+"structMigrations_1_1Migration.html#ad5bbf3d3a9fc1a9dfde97821455eea1d":[29,0,61,2,0],
+"structMigrations_1_1Migration.html#ad5bbf3d3a9fc1a9dfde97821455eea1d":[31,0,27,2,0],
 "structMigrations_1_1MigrationContext.html":[31,0,27,3],
-"structMigrations_1_1MigrationContext.html#a1a7202859845a46f49e037fdaf5fb9e4":[29,0,61,3,0],
+"structMigrations_1_1MigrationContext.html":[29,0,61,3],
 "structMigrations_1_1MigrationContext.html#a1a7202859845a46f49e037fdaf5fb9e4":[31,0,27,3,0],
-"structMigrations_1_1MigrationContext.html#a39bdb6fa78592b661ffabf4da8a9251d":[29,0,61,3,1],
+"structMigrations_1_1MigrationContext.html#a1a7202859845a46f49e037fdaf5fb9e4":[29,0,61,3,0],
 "structMigrations_1_1MigrationContext.html#a39bdb6fa78592b661ffabf4da8a9251d":[31,0,27,3,1],
+"structMigrations_1_1MigrationContext.html#a39bdb6fa78592b661ffabf4da8a9251d":[29,0,61,3,1],
 "structMigrations_1_1MigrationReport.html":[31,0,27,4],
 "structMigrations_1_1MigrationReport.html":[29,0,61,4],
 "structMigrations_1_1MigrationReport.html#a00936a25a236ac93bec064eba60c54af":[29,0,61,4,3],
@@ -13,8 +16,8 @@ var NAVTREEINDEX102 =
 "structMigrations_1_1MigrationReport.html#a07b110a3bd36ab3f6d43b67b10316bd3":[31,0,27,4,2],
 "structMigrations_1_1MigrationReport.html#a162e951e3efb1ad08ff598d75733b834":[29,0,61,4,1],
 "structMigrations_1_1MigrationReport.html#a162e951e3efb1ad08ff598d75733b834":[31,0,27,4,1],
-"structMigrations_1_1MigrationReport.html#a50cc5e763671e46d6914ce4b11392441":[29,0,61,4,4],
 "structMigrations_1_1MigrationReport.html#a50cc5e763671e46d6914ce4b11392441":[31,0,27,4,4],
+"structMigrations_1_1MigrationReport.html#a50cc5e763671e46d6914ce4b11392441":[29,0,61,4,4],
 "structMigrations_1_1MigrationReport.html#a7e161d896a4a17f8e82c4a14759a99a0":[31,0,27,4,0],
 "structMigrations_1_1MigrationReport.html#a7e161d896a4a17f8e82c4a14759a99a0":[29,0,61,4,0],
 "structMovementJitterStats.html":[31,0,389],
@@ -246,8 +249,5 @@ var NAVTREEINDEX102 =
 "structNextActionFacts_1_1Offer.html#a2f4f6e9ab473d40395aad9c19e7b7e8c":[31,0,410,0,2],
 "structNextActionFacts_1_1Offer.html#a2f71d80b37ce41615b2b2ae92b388cb2":[31,0,410,0,4],
 "structNextActionFacts_1_1Offer.html#a45f095842856e9197acd50a5ccc82526":[31,0,410,0,0],
-"structNextActionFacts_1_1Offer.html#a9e4d700553999f057eb414faffa569a8":[31,0,410,0,3],
-"structNextActionFacts_1_1Offer.html#aa33f38fb8bc05ff17e8c325cabb35813":[31,0,410,0,5],
-"structNextActionFacts_1_1Offer.html#ab0f4da7dca496098fd4ff72ff65675bf":[31,0,410,0,1],
-"structNextActionFacts_1_1Offer.html#ae0425480b4e17131260a823cc2e75afc":[31,0,410,0,6]
+"structNextActionFacts_1_1Offer.html#a9e4d700553999f057eb414faffa569a8":[31,0,410,0,3]
 };

@@ -15,7 +15,8 @@ var searchData=
   ['version_12',['version',['../namespaceBuildInfo.html#a2a5838a842e4e0314f786972356b9170',1,'BuildInfo']]],
   ['verticalfov_13',['verticalFov',['../classMatchCamera3D.html#ac6a59bba2e089760683db67f645b96a5',1,'MatchCamera3D']]],
   ['view_14',['view',['../classScoutingSystem.html#a0ebf1bf1a7e0488a2c83eb23fd92f697',1,'ScoutingSystem']]],
-  ['visionof_15',['visionOf',['../classManagerCareer.html#ad75100690f4de25dd75750531c3e39e2',1,'ManagerCareer']]],
-  ['visit_16',['visit',['../classNavHistory.html#a34e67bf3b1337fe782f080773b047155',1,'NavHistory']]],
-  ['voidreasonkey_17',['voidReasonKey',['../namespaceInteractions.html#ab5064c18c0f793eb18cd68ed64520ea4',1,'Interactions']]]
+  ['viewcontrolswidth_15',['viewControlsWidth',['../classMatchScene.html#a0e31e00a6c02066e38996525344f4b47',1,'MatchScene']]],
+  ['visionof_16',['visionOf',['../classManagerCareer.html#ad75100690f4de25dd75750531c3e39e2',1,'ManagerCareer']]],
+  ['visit_17',['visit',['../classNavHistory.html#a34e67bf3b1337fe782f080773b047155',1,'NavHistory']]],
+  ['voidreasonkey_18',['voidReasonKey',['../namespaceInteractions.html#ab5064c18c0f793eb18cd68ed64520ea4',1,'Interactions']]]
 ];

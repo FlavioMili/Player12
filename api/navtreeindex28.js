@@ -1,5 +1,10 @@
 var NAVTREEINDEX28 =
 {
+"classSettingsScene.html#af4324644f11363af8c4bbb60dc9834d3":[31,0,544,34],
+"classSettingsScene.html#af4e2032d0545cc216398bea31535000a":[31,0,544,32],
+"classSettingsScene.html#af54e68ecc1c2455b1aa826089120d0bc":[31,0,544,52],
+"classSettingsScene.html#af5e578ac873bd97c2b500304eb847d5b":[31,0,544,28],
+"classSettingsScene.html#af6db73935a0183b153a5169c6da808c8":[31,0,544,2],
 "classSettingsScene.html#af70851c82f5c5d3e1b6b40e55b6d8532":[31,0,544,27],
 "classSettingsScene.html#af8e6f421afd4bbf95fc3b3d640ed8b4e":[31,0,544,6],
 "classSettingsScene.html#aff9f5cdbddb73d988af688ddee4c2909":[31,0,544,22],
@@ -244,10 +249,5 @@ var NAVTREEINDEX28 =
 "classStaffRoster.html#a8106b10e2486cb9008609693f2043b73":[31,0,579,9],
 "classStaffRoster.html#a8a71644c7fcce3619f79e9ad608610b2":[31,0,579,5],
 "classStaffRoster.html#a951946bf24fdc4f2d299552067a5c33e":[31,0,579,11],
-"classStaffRoster.html#aa41a7c8f1d3106616a74310792e07de5":[31,0,579,24],
-"classStaffRoster.html#ab17977221fe4e985d8d2cd93c7f76bbf":[31,0,579,19],
-"classStaffRoster.html#abcdffe757c7e4b392a64184d6312f4f7":[31,0,579,2],
-"classStaffRoster.html#ace0c5edef740a6f6115a4958a73164fb":[31,0,579,14],
-"classStaffRoster.html#ada036275dfc984ef35eba2f4f339efdd":[31,0,579,23],
-"classStaffRoster.html#ae428614116da4cba60ad099718dac3fb":[31,0,579,8]
+"classStaffRoster.html#aa41a7c8f1d3106616a74310792e07de5":[31,0,579,24]
 };

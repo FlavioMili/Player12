@@ -1,5 +1,10 @@
 var NAVTREEINDEX40 =
 {
+"lab__stats_8cpp.html#a31cb50dc9742822bfce5e518aa69c974":[32,0,1,6,9,5],
+"lab__stats_8cpp.html#a41dd56fb4f528baf0b688db7f592440d":[32,0,1,6,9,3],
+"lab__stats_8cpp.html#a51901315efabbcc3f1e29d2ae7607664":[32,0,1,6,9,0],
+"lab__stats_8cpp.html#a5df32b00701d83efe310cf329ea06e64":[32,0,1,6,9,4],
+"lab__stats_8cpp.html#a6a28ca2a93f796f29ed6d3a780525071":[32,0,1,6,9,1],
 "lab__stats_8cpp.html#a6fad31e96727cded38e20fd491a0849b":[32,0,1,6,9,6],
 "lab__stats_8cpp.html#a834569cff10372fb0fee0154bd910599":[32,0,1,6,9,2],
 "lab__stats_8h.html":[32,0,1,6,10],
@@ -244,10 +249,5 @@ var NAVTREEINDEX40 =
 "lineup__scene_8cpp.html":[32,0,1,4,1,35],
 "lineup__scene_8h.html":[32,0,1,4,1,36],
 "lineup__scene_8h_source.html":[32,0,1,4,1,36],
-"loan__negotiation_8cpp.html":[32,0,1,5,56],
-"loan__negotiation_8cpp.html#a419586f469536a39bf0a586f6c9d7e8a":[32,0,1,5,56,5],
-"loan__negotiation_8cpp.html#a470c1832e34f5e676d859adb38fdbb90":[32,0,1,5,56,0],
-"loan__negotiation_8cpp.html#a604af1799340b4bcda22e82c90761846":[32,0,1,5,56,10],
-"loan__negotiation_8cpp.html#a60da498a65c8250b0ebf82da360d445b":[32,0,1,5,56,7],
-"loan__negotiation_8cpp.html#a6f968f9bfe05612c5c93fc58c893bd93":[32,0,1,5,56,8]
+"loan__negotiation_8cpp.html":[32,0,1,5,56]
 };

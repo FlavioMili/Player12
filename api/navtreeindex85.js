@@ -1,5 +1,10 @@
 var NAVTREEINDEX85 =
 {
+"structMatchEngine_1_1Challenge.html#aa889cc961f31c0083394d48c5de22ff1":[31,0,323,6,1],
+"structMatchEngine_1_1ClearanceAim.html":[31,0,323,7],
+"structMatchEngine_1_1ClearanceAim.html#ae287f25d1d50906ef43aebd410fe152c":[31,0,323,7,1],
+"structMatchEngine_1_1ClearanceAim.html#af2c45aa2638f575f43db65f29a645a37":[31,0,323,7,0],
+"structMatchEngine_1_1CollisionHit.html":[31,0,323,8],
 "structMatchEngine_1_1CollisionHit.html#a33de5507b119d010e94f948c9143c045":[31,0,323,8,2],
 "structMatchEngine_1_1CollisionHit.html#a4739a526184537754691efebef096492":[31,0,323,8,3],
 "structMatchEngine_1_1CollisionHit.html#a92f510911ed28b67f92d4dc207870e5f":[31,0,323,8,0],
@@ -244,10 +249,5 @@ var NAVTREEINDEX85 =
 "structMatchEngine_1_1RestartLineUp.html#a8b176cef27187fc658a9ddf2e8e5bbfe":[31,0,323,35,2],
 "structMatchEngine_1_1RestartLineUp.html#af9f49239a0c1941fecd35c9906cd03e1":[31,0,323,35,1],
 "structMatchEngine_1_1RestartLineUpStats.html":[31,0,323,36],
-"structMatchEngine_1_1RestartLineUpStats.html#a0d44f369ac207dcc1ac70480cd806a9e":[31,0,323,36,4],
-"structMatchEngine_1_1RestartLineUpStats.html#a1058d81b8db263e6fc46b2998998b21e":[31,0,323,36,2],
-"structMatchEngine_1_1RestartLineUpStats.html#a40b1ba1baf037bf96744f32c798ce20c":[31,0,323,36,5],
-"structMatchEngine_1_1RestartLineUpStats.html#a421de591a09e3d78a8907ef37469eaca":[31,0,323,36,0],
-"structMatchEngine_1_1RestartLineUpStats.html#a74faffc8619c33c355c092dde92bf254":[31,0,323,36,8],
-"structMatchEngine_1_1RestartLineUpStats.html#a8507f9346328ba1142c44df645fafaa2":[31,0,323,36,1]
+"structMatchEngine_1_1RestartLineUpStats.html#a0d44f369ac207dcc1ac70480cd806a9e":[31,0,323,36,4]
 };

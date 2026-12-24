@@ -1,5 +1,8 @@
 var NAVTREEINDEX126 =
 {
+"youth__academy_8cpp.html#af6a90776d11e8d83a0e3eb4eba13b65e":[32,0,1,5,252,4],
+"youth__academy_8cpp.html#af75b7f442583f69443dfdc71ed2083a1":[32,0,1,5,252,17],
+"youth__academy_8cpp.html#afc622906245ecf0e0c0132cb312c7edb":[32,0,1,5,252,0],
 "youth__academy_8h.html":[32,0,1,5,253],
 "youth__academy_8h.html#a03d2f76c80e9313047add22c5e606b29":[32,0,1,5,253,54],
 "youth__academy_8h.html#a16fbf8289fa51019fc3b78fc62198638":[32,0,1,5,253,44],

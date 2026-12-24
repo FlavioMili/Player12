@@ -1,5 +1,10 @@
 var NAVTREEINDEX52 =
 {
+"md_AI__GUIDELINES.html#autotoc_md24":[3,2],
+"md_AI__GUIDELINES.html#autotoc_md25":[3,3],
+"md_CONTRIBUTING.html":[1],
+"md_CONTRIBUTING.html#autotoc_md13":[1,0],
+"md_CONTRIBUTING.html#autotoc_md14":[1,1],
 "md_CONTRIBUTING.html#autotoc_md15":[1,2],
 "md_CONTRIBUTING.html#autotoc_md16":[1,3],
 "md_CONTRIBUTING.html#autotoc_md17":[1,4],
@@ -244,10 +249,5 @@ var NAVTREEINDEX52 =
 "mentoring_8h.html#abd1a6d7f0d9fa81ea992778f42d4c009":[32,0,1,5,167,16],
 "mentoring_8h.html#ad4539351dc5a728f9ca53a34f9ae4bd3":[32,0,1,5,167,8],
 "mentoring_8h.html#adaf4e6913b572693f75dcfd3ef0089ce":[32,0,1,5,167,14],
-"mentoring_8h_source.html":[32,0,1,5,167],
-"mentoring__dialog_8cpp.html":[32,0,1,4,1,68],
-"mentoring__dialog_8h.html":[32,0,1,4,1,69],
-"mentoring__dialog_8h_source.html":[32,0,1,4,1,69],
-"migration__runner_8cpp.html":[32,0,1,2,0,0],
-"migrations_8h.html":[32,0,1,2,0,1]
+"mentoring_8h_source.html":[32,0,1,5,167]
 };

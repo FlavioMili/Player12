@@ -145,7 +145,7 @@ var searchData=
   ['playcontrolledpass_142',['playControlledPass',['../classMatchEngine.html#ae46d0973f02fb163be4c4221b288cc63',1,'MatchEngine']]],
   ['playdribbletouch_143',['playDribbleTouch',['../classMatchEngine.html#a710ef8574781e2a9172aac2c6c7e725c',1,'MatchEngine']]],
   ['playedrole_144',['playedRole',['../namespaceHabitModel.html#a1f96102270e34f465f3b3aff0b63af63',1,'HabitModel']]],
-  ['player_145',['player',['../classPlayer.html#a435ec014d4b6b6bf5c5cd281ff51742c',1,'Player::Player()'],['../classPlayerProfileScene.html#a475a7a0477579a95bb1e766c2b4a003a',1,'PlayerProfileScene::player()'],['../classMatchTracker.html#aebc866f12a70c21bbb44719f858e36ac',1,'MatchTracker::player()'],['../classTrainingRegistry.html#a4015d6b2dd92db749eb3b916240ba0d1',1,'TrainingRegistry::player()']]],
+  ['player_145',['player',['../classPlayerProfileScene.html#a475a7a0477579a95bb1e766c2b4a003a',1,'PlayerProfileScene::player()'],['../classMatchTracker.html#aebc866f12a70c21bbb44719f858e36ac',1,'MatchTracker::player()'],['../classTrainingRegistry.html#a4015d6b2dd92db749eb3b916240ba0d1',1,'TrainingRegistry::player()'],['../classPlayer.html#a435ec014d4b6b6bf5c5cd281ff51742c',1,'Player::Player()']]],
   ['playeracceptsloan_146',['playerAcceptsLoan',['../namespaceTransferNegotiation.html#ac463fb698486bbe9e465cf6d0f30635b',1,'TransferNegotiation']]],
   ['playeractionblockkey_147',['playerActionBlockKey',['../classGameController.html#ab3fc20fb195911a755f907b69b765a98',1,'GameController']]],
   ['playerat_148',['playerAt',['../classMatchTrueView.html#afeefef28fc43be459ce3bf8aaa6cac7a',1,'MatchTrueView']]],

@@ -38,7 +38,7 @@ var searchData=
   ['wait_5fseconds_35',['WAIT_SECONDS',['../structMatchTuning_1_1Serve.html#afaa3479762becd7bfbf188d07a7fd527',1,'MatchTuning::Serve']]],
   ['waitchosenstep_36',['waitChosenStep',['../classMatchEngine.html#a9f5ac8f9898d6b304e548c0d7cc842d4',1,'MatchEngine']]],
   ['waitforautosave_37',['waitForAutosave',['../classGameController.html#acb91b6f4c159a03269b215877f74093d',1,'GameController']]],
-  ['waiting_38',['waiting',['../structPendingSubstitution.html#a5bea2e3219a02a39288acb46598148e8a1869d56535e8b1449a6da54ff5e11f50',1,'PendingSubstitution::WAITING'],['../classGameXgSweep.html#a5ccf4706e71d7009e3016819990a15f6a1869d56535e8b1449a6da54ff5e11f50',1,'GameXgSweep::WAITING'],['../structGameController_1_1ShortlistScouting.html#a1166394b3a8f2b15b97cadec100d756a',1,'GameController::ShortlistScouting::waiting']]],
+  ['waiting_38',['waiting',['../structGameController_1_1ShortlistScouting.html#a1166394b3a8f2b15b97cadec100d756a',1,'GameController::ShortlistScouting::waiting'],['../structPendingSubstitution.html#a5bea2e3219a02a39288acb46598148e8a1869d56535e8b1449a6da54ff5e11f50',1,'PendingSubstitution::WAITING'],['../classGameXgSweep.html#a5ccf4706e71d7009e3016819990a15f6a1869d56535e8b1449a6da54ff5e11f50',1,'GameXgSweep::WAITING']]],
   ['waitintentchanged_39',['waitIntentChanged',['../classMatchEngine.html#ac68916d38eb6e6a34e2c294a55694f8f',1,'MatchEngine']]],
   ['waitplayablenextsubstep_40',['waitPlayableNextSubstep',['../classMatchEngine.html#ac7a7213011e58727445d82c65fc88eac',1,'MatchEngine']]],
   ['waitpredictedfacing_41',['waitPredictedFacing',['../classMatchEngine.html#af7487510e65cfc91e60c883408037721',1,'MatchEngine']]],

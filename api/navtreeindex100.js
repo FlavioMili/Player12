@@ -1,5 +1,8 @@
 var NAVTREEINDEX100 =
 {
+"structMatchTuning_1_1Shooting.html#ad72752dcf73e2704495f3948f72638b8":[31,0,371,31,57],
+"structMatchTuning_1_1Shooting.html#ad79eebff3f2d353a8de7919d8fab4bb4":[31,0,371,31,29],
+"structMatchTuning_1_1Shooting.html#aee2a1ad86d35e46588a9a31584fbeff5":[31,0,371,31,6],
 "structMatchTuning_1_1Shooting.html#af216773b63a4f6073cac61725d335ff9":[31,0,371,31,53],
 "structMatchTuning_1_1Shooting.html#af27905ae573e3cfd405491928bd9ee3e":[31,0,371,31,27],
 "structMatchTuning_1_1Shooting.html#af80558417a884f0e32b9183fa36a09bc":[31,0,371,31,47],
@@ -246,8 +249,5 @@ var NAVTREEINDEX100 =
 "structMatchTuning_1_1Strike_1_1Throw.html#ac80bddc3215181c95112653afc02c0d3":[31,0,371,36,12,8],
 "structMatchTuning_1_1Strike_1_1Throw.html#acd54744b7420795e17e44536ef172228":[31,0,371,36,12,13],
 "structMatchTuning_1_1Strike_1_1Throw.html#afe266ff8b066918c8cadc0803ba54812":[31,0,371,36,12,3],
-"structMatchTuning_1_1Strike_1_1ToePoke.html":[31,0,371,36,13],
-"structMatchTuning_1_1Strike_1_1ToePoke.html#a9fa3a70776da0e02c8cbe52bf233149a":[31,0,371,36,13,0],
-"structMatchTuning_1_1Strike_1_1ToePoke.html#ab6f91337a5716ebf035b6345861495de":[31,0,371,36,13,1],
-"structMatchTuning_1_1Substitution.html":[31,0,371,37]
+"structMatchTuning_1_1Strike_1_1ToePoke.html":[31,0,371,36,13]
 };

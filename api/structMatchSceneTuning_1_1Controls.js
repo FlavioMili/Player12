@@ -6,7 +6,5 @@ var structMatchSceneTuning_1_1Controls =
     [ "PAUSE_BUTTON_WIDTH", "structMatchSceneTuning_1_1Controls.html#a6c89a4629733fdfceef73420a8cc9ec6", null ],
     [ "SKIP_INDICATOR_SECONDS", "structMatchSceneTuning_1_1Controls.html#a62fc5fb24e067b5fbd500e1f02a1fab4", null ],
     [ "SPEED_BUTTON_GAP", "structMatchSceneTuning_1_1Controls.html#aee12641170351996549448f095ced7df", null ],
-    [ "SPEED_STEPS", "structMatchSceneTuning_1_1Controls.html#ac92228dede8d0f48793919e62b1a3312", null ],
-    [ "SUBSTITUTION_BUTTON_WIDTH", "structMatchSceneTuning_1_1Controls.html#a513c9b2f5415152ace6f43581291ab75", null ],
-    [ "VIEW_BUTTON_WIDTH", "structMatchSceneTuning_1_1Controls.html#a3951fae55554390b6798cdc91069cc95", null ]
+    [ "SPEED_STEPS", "structMatchSceneTuning_1_1Controls.html#ac92228dede8d0f48793919e62b1a3312", null ]
 ];

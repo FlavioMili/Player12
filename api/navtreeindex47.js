@@ -1,5 +1,10 @@
 var NAVTREEINDEX47 =
 {
+"match__insights_8h.html#a0be38a17037ff25792effc411a3a92a2":[32,0,1,5,117,12],
+"match__insights_8h.html#a236307fbe46977e1c13b99f5ad281681":[32,0,1,5,117,16],
+"match__insights_8h.html#a43a6de345c79caa20b817483020b653b":[32,0,1,5,117,6],
+"match__insights_8h.html#a4618219626129be252000a6cdb5618eb":[32,0,1,5,117,7],
+"match__insights_8h.html#a579a9603bcf4f131c7e8b2bf8d6c367b":[32,0,1,5,117,10],
 "match__insights_8h.html#a5e213cfc61dd826473af09f9e9718fee":[32,0,1,5,117,15],
 "match__insights_8h.html#a973f3073f00a9398285c977ba68d22bb":[32,0,1,5,117,14],
 "match__insights_8h.html#ac569768d71154fa0409e97673a0d4ec4":[32,0,1,5,117,17],
@@ -244,10 +249,5 @@ var NAVTREEINDEX47 =
 "match__possession_8h.html#a5d7410b732472648a9757e34979a0db5":[32,0,1,5,134,13],
 "match__possession_8h.html#a80e4864d5323793a5861fa95722565b7":[32,0,1,5,134,9],
 "match__possession_8h.html#a893f0ed8c51b99b03dcb8f06ddf145b7":[32,0,1,5,134,11],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867":[32,0,1,5,134,4],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867a026519e9bb0a63d8b685cb801be85e4e":[32,0,1,5,134,4,4],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867a591452ce023a788bd1a6f54fe3ce2add":[32,0,1,5,134,4,2],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867a6b41c1073d2de52c7c44582842c17ab5":[32,0,1,5,134,4,3],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867a9ec3ff970bc29074471e9e53b200334a":[32,0,1,5,134,4,0],
-"match__possession_8h.html#a8f603b295033274c97031f60d4a01867ae11c75163fa714a15fc05dbe718a0ed1":[32,0,1,5,134,4,5]
+"match__possession_8h.html#a8f603b295033274c97031f60d4a01867":[32,0,1,5,134,4]
 };

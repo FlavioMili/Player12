@@ -1,5 +1,10 @@
 var NAVTREEINDEX31 =
 {
+"classTrainingDrill.html#ae9c780273b612037ff3d07d00d5b199c":[31,0,640,6],
+"classTrainingDrill.html#af4989eab5b7eaff91d841f31b62786a9":[31,0,640,1],
+"classTrainingDrill.html#afaeaa56faf68f5408552eba4d1815217":[31,0,640,4],
+"classTrainingDrill.html#afe4cdbcc0ba233388ce8ae07a91811da":[31,0,640,7],
+"classTrainingRegistry.html":[31,0,642],
 "classTrainingRegistry.html#a01ffdf102cbeca57975fa1bda85882d9":[31,0,642,9],
 "classTrainingRegistry.html#a4015d6b2dd92db749eb3b916240ba0d1":[31,0,642,5],
 "classTrainingRegistry.html#a5c2ece02bfc6105ca030b8697d00fdcf":[31,0,642,2],
@@ -244,10 +249,5 @@ var NAVTREEINDEX31 =
 "classTransferMarketScene.html#a262503536ab4630573ad30bd98d053d5":[31,0,653,57],
 "classTransferMarketScene.html#a26a1e901ddcabcbe91df8ad6bd4b44db":[31,0,653,45],
 "classTransferMarketScene.html#a29ab3895de01cd84c3940db17224207e":[31,0,653,102],
-"classTransferMarketScene.html#a2d99941dce21b3a3cb9ff44c9255a2b7":[31,0,653,80],
-"classTransferMarketScene.html#a2de18e1aa2c6db1fea462a8d0361d01d":[31,0,653,81],
-"classTransferMarketScene.html#a3348ff58d533443e680db54171267f89":[31,0,653,27],
-"classTransferMarketScene.html#a3428d6e0dbc35f944c78b86d83725083":[31,0,653,121],
-"classTransferMarketScene.html#a352154d686bec81b4999c280002c94ff":[31,0,653,60],
-"classTransferMarketScene.html#a37112220faf4094a9e45c60f7b98ca59":[31,0,653,66]
+"classTransferMarketScene.html#a2d99941dce21b3a3cb9ff44c9255a2b7":[31,0,653,80]
 };
