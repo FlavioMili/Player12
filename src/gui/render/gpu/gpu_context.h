@@ -30,7 +30,7 @@ inline constexpr SDL_GPUTextureFormat DEPTH_FORMAT =
 inline constexpr SDL_GPUTextureFormat OUTPUT_FORMAT =
     SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 inline constexpr std::uint32_t MAX_LIGHTS = 4;
-inline constexpr std::uint32_t SHADOW_SIZE = 3072;
+inline constexpr std::uint32_t SHADOW_SIZE = 2048;
 
 /** Mirrors `Frame` in shaders/frame.glsl (std140, row-major matrices). */
 struct FrameUniforms
@@ -46,6 +46,7 @@ struct FrameUniforms
   Vec4 forward{};
   /** xyz position (w 1) or unit direction towards the light (w 0). */
   std::array<Vec4, MAX_LIGHTS> lightPosition{};
+  /** rgb linear intensity, w > 0.5 if this light casts a shadow map. */
   std::array<Vec4, MAX_LIGHTS> lightColor{};
   Vec4 skyAmbient{};
   Vec4 groundAmbient{};
@@ -169,6 +170,19 @@ class Context
 
   [[nodiscard]] SDL_GPUDevice* device() const { return gpu; }
   [[nodiscard]] SDL_GPUSampleCount samples() const { return sampleCount; }
+  [[nodiscard]] std::uint32_t shadowSize() const { return shadowResolution; }
+  [[nodiscard]] SDL_GPUTextureFormat shadowDepthFormat() const
+  {
+    return shadowFormat;
+  }
+  [[nodiscard]] SDL_GPUShaderFormat shaderFormat() const
+  {
+    return activeShaderFormat;
+  }
+  [[nodiscard]] bool hasShaders() const
+  {
+    return activeShaderFormat != SDL_GPU_SHADERFORMAT_INVALID;
+  }
 
   /** Null (and a logged warning) when a shader or the pipeline fails. */
   SDL_GPUGraphicsPipeline* pipeline(const PipelineDesc& desc) const;
@@ -200,6 +214,11 @@ class Context
                         const ShaderResources& resources) const;
   SDL_GPUDevice* gpu;
   SDL_GPUSampleCount sampleCount = SDL_GPU_SAMPLECOUNT_1;
+  std::uint32_t shadowResolution = SHADOW_SIZE;
+  SDL_GPUTextureFormat shadowFormat = DEPTH_FORMAT;
+  SDL_GPUShaderFormat activeShaderFormat = SDL_GPU_SHADERFORMAT_INVALID;
+  const char* shaderExt = ".spv";
+  const char* shaderEntry = "main";
 };
 
 /** A buffer rewritten every frame (instances, joints); grows as needed. */
@@ -251,6 +270,17 @@ class Pass
   virtual void release(const Context& context) = 0;
   /** Uploads what changed this frame. */
   virtual void upload(const Frame& /*frame*/, SDL_GPUCopyPass* /*copy*/) {}
+  /** Static geometry baked once into a cached directional shadow map. */
+  virtual void drawStaticShadow(const Frame& /*frame*/,
+                                SDL_GPURenderPass* /*pass*/)
+  {
+  }
+  /** Moving or per-frame shadow casters drawn each frame. Defaults to
+   * drawShadow() so existing custom passes remain source-compatible. */
+  virtual void drawDynamicShadow(const Frame& frame, SDL_GPURenderPass* pass)
+  {
+    drawShadow(frame, pass);
+  }
   /** Depth only, once per light; the light's index is vertex uniform 1. */
   virtual void drawShadow(const Frame& /*frame*/, SDL_GPURenderPass* /*pass*/)
   {

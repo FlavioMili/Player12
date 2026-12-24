@@ -549,18 +549,29 @@ class StadiumPass final : public Pass
     builtRevision = frame.scene.geometryRevision;
   }
 
-  void drawShadow(const Frame& frame, SDL_GPURenderPass* pass) override
+  void drawStaticShadow(const Frame& /*frame*/,
+                        SDL_GPURenderPass* pass) override
   {
     if (opaqueBuffer == nullptr || totalOpaqueVerts == 0U) return;
     SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
     const SDL_GPUBufferBinding binding{.buffer = opaqueBuffer, .offset = 0};
     SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
+    SDL_DrawGPUPrimitives(pass, totalOpaqueVerts, 1, 0, 0);
+  }
+
+  void drawDynamicShadow(const Frame& frame, SDL_GPURenderPass* pass) override
+  {
+    if (opaqueBuffer == nullptr || totalOpaqueVerts == 0U) return;
+    // In sunlit/sunset/overcast modes, static stadium shadows are pre-baked
+    // into the cached sun shadow map once instead of re-rasterized each frame.
     const bool hasSun = frame.uniforms.lightPosition[0][3] < 0.5F;
     if (hasSun)
     {
-      SDL_DrawGPUPrimitives(pass, totalOpaqueVerts, 1, 0, 0);
       return;
     }
+    SDL_BindGPUGraphicsPipeline(pass, shadowPipeline);
+    const SDL_GPUBufferBinding binding{.buffer = opaqueBuffer, .offset = 0};
+    SDL_BindGPUVertexBuffers(pass, 0, &binding, 1);
     for (const DrawBatch& b : batches)
     {
       if (b.castNightShadow && b.count > 0U)
@@ -850,7 +861,10 @@ class StadiumPass final : public Pass
       }
       if (verts.size() > first)
       {
-        batches.push_back(finalizeBatch(verts, first, section.side, isMast));
+        // Floodlight masts sit outside the bowl behind the lamp heads and cast
+        // no night pitch shadows; only goals, boards and dugouts cast night
+        // shadows.
+        batches.push_back(finalizeBatch(verts, first, section.side, false));
       }
     }
 

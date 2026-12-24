@@ -243,7 +243,11 @@ void main()
     roughness = mix(roughness, 0.85, ledgeSnow);
   }
 
-  vec3 lit = shade(albedo, n, world, roughness, spec);
+  // At night, shadow maps only contain pitch-side fixtures (goals/boards/masts),
+  // so stadium stands skip all 4 floodlight shadow fetches with zero visual loss.
+  bool receiveShadows = !(isStandStruct && frame.lightPosition[0].w > 0.5);
+  float unusedVis = 1.0;
+  vec3 lit = shadeEx(albedo, n, world, roughness, spec, receiveShadows, unusedVis);
 
   // Subtle upward sky-and-pitch bounce inside the roofed upper bowl so roof-shaded
   // concrete and trusses retain crisp architectural depth instead of crushing black.

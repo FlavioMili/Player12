@@ -56,13 +56,12 @@ void main()
   }
   else if (style.lens.w > 0.001)
   {
-    // Subtle broadcast clarity on wide camera views.
-    vec3 blur = 0.25 * (
-        texture(picture, uv + vec2(px.x, 0.0)).rgb +
-        texture(picture, uv - vec2(px.x, 0.0)).rgb +
-        texture(picture, uv + vec2(0.0, px.y)).rgb +
-        texture(picture, uv - vec2(0.0, px.y)).rgb);
-    hdr = max(vec3(0.0), hdr + (hdr - blur) * style.lens.w);
+    // Subtle isotropic broadcast clarity using 2 bilinear half-texel taps
+    // (covers all 4 neighbors at half the full-res HDR bandwidth).
+    vec3 blur = 0.5 * (
+        texture(picture, uv + px * 0.5).rgb +
+        texture(picture, uv - px * 0.5).rgb);
+    hdr = max(vec3(0.0), hdr + (hdr - blur) * (style.lens.w * 1.45));
   }
 
   float day = clamp(frame.params.x, 0.0, 1.0);

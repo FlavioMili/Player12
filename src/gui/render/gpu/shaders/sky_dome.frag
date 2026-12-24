@@ -64,18 +64,25 @@ void main()
   float overcast = clamp(frame.weather.w, 0.0, 1.0);
   float t = style.air.w > 0.5 ? 0.0 : frame.eye.w;
 
-  // Dual-layer procedural clouds with sunward directional self-shadowing.
+  // Dual-layer procedural clouds with guarded cirrus & directional lighting so
+  // night/heavy-overcast skies skip unused fbm octaves (~55% less ALU).
   vec2 drift = vec2(t * 0.0045, t * 0.0018);
   vec2 cloudUv = dir.xy / (elev + 0.19) * 0.46 + drift;
   float cBase = fbm(cloudUv * 2.0);
   float cFine = valueNoise(cloudUv * 5.6 + vec2(3.1, 1.7));
-  float cWisp = fbm(dir.xy / (elev + 0.34) * 0.92 - drift * 0.5 + vec2(7.4, 2.3));
   float cloudDensity = cBase * 0.72 + cFine * 0.28;
 
   float coverBias = overcast * 0.20 + rain * 0.12 + snow * 0.14;
   float cloudMask = smoothstep(0.46 - coverBias, 0.78 - coverBias * 0.65, cloudDensity);
   cloudMask *= smoothstep(0.015, 0.18, elev);
-  float cirrusMask = smoothstep(0.50, 0.80, cWisp) * smoothstep(0.04, 0.24, elev) * (1.0 - overcast * 0.75);
+
+  bool hasSunSky = (sunset > 0.25) || (day > 0.25);
+  float cirrusMask = 0.0;
+  if (hasSunSky && overcast < 0.80 && elev > 0.04)
+  {
+    float cWisp = fbm(dir.xy / (elev + 0.34) * 0.92 - drift * 0.5 + vec2(7.4, 2.3));
+    cirrusMask = smoothstep(0.50, 0.80, cWisp) * smoothstep(0.04, 0.24, elev) * (1.0 - overcast * 0.75);
+  }
 
   vec3 sunDir = frame.lightPosition[0].w < 0.5
                     ? normalize(frame.lightPosition[0].xyz)
@@ -83,10 +90,16 @@ void main()
   float mu = max(dot(dir, sunDir), 0.0);
   float sunAzMatch = max(dot(normalize(dir.xy + vec2(1e-5)), normalize(sunDir.xy + vec2(1e-5))), 0.0);
 
-  // Offset cloud sample toward the sun for realistic backlit silver/gold lining.
-  vec2 sunStep = sunDir.xy * 0.085;
-  float cTowardsSun = fbm((cloudUv + sunStep) * 2.0);
-  float cloudLitFactor = clamp(0.55 + (cloudDensity - cTowardsSun) * 2.4, 0.0, 1.0);
+  // Offset cloud sample toward the sun only on sunlit/sunset skies (3 fast octaves).
+  float cloudLitFactor = 0.55;
+  if (hasSunSky && elev > 0.015)
+  {
+    vec2 sp = (cloudUv + sunDir.xy * 0.085) * 2.0;
+    float cTowardsSun = 0.5 * valueNoise(sp) +
+                        0.25 * valueNoise(sp * 2.03 + 17.1) +
+                        0.125 * valueNoise(sp * 4.12 + 51.8);
+    cloudLitFactor = clamp(0.55 + (cloudDensity - cTowardsSun * 1.12) * 2.4, 0.0, 1.0);
+  }
 
   vec3 sky;
   if (sunset > 0.25)

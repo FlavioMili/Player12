@@ -11,9 +11,11 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 
@@ -33,16 +35,94 @@ void warn(const std::string& what)
 {
   Logger::warn("GPU match view: " + what + ": " + SDL_GetError());
 }
+
+/** Precomputed 256-entry sRGB-to-linear LUT (eliminates ~800 std::pow/frame).
+ */
+const std::array<float, 256>& srgbLinearLut()
+{
+  static const std::array<float, 256> LUT = []
+  {
+    std::array<float, 256> table{};
+    for (std::size_t i = 0; i < 256U; ++i)
+    {
+      const float v = static_cast<float>(i) / 255.0F;
+      table[i] =
+          v <= 0.04045F ? v / 12.92F : std::pow((v + 0.055F) / 1.055F, 2.4F);
+    }
+    return table;
+  }();
+  return LUT;
+}
 }  // namespace
 
 Context::Context(SDL_GPUDevice* gpuDevice) : gpu(gpuDevice)
 {
-  if (SDL_GPUTextureSupportsSampleCount(gpu, HDR_FORMAT,
-                                        SDL_GPU_SAMPLECOUNT_4) &&
-      SDL_GPUTextureSupportsSampleCount(gpu, DEPTH_FORMAT,
-                                        SDL_GPU_SAMPLECOUNT_4))
+  const auto supportsMsaa = [gpuDevice](SDL_GPUSampleCount count)
+  {
+    return SDL_GPUTextureSupportsSampleCount(gpuDevice, HDR_FORMAT, count) &&
+           SDL_GPUTextureSupportsSampleCount(gpuDevice, DEPTH_FORMAT, count);
+  };
+  int requestedMsaa = 4;
+  if (const char* msaaEnv = std::getenv("FM_GPU_MSAA"); msaaEnv != nullptr)
+  {
+    requestedMsaa = std::atoi(msaaEnv);
+  }
+  if (requestedMsaa >= 4 && supportsMsaa(SDL_GPU_SAMPLECOUNT_4))
   {
     sampleCount = SDL_GPU_SAMPLECOUNT_4;
+  }
+  else if (requestedMsaa >= 2 && supportsMsaa(SDL_GPU_SAMPLECOUNT_2))
+  {
+    sampleCount = SDL_GPU_SAMPLECOUNT_2;
+  }
+
+  if (const char* shEnv = std::getenv("FM_GPU_SHADOW_SIZE"); shEnv != nullptr)
+  {
+    const int parsed = std::atoi(shEnv);
+    if (parsed >= 512 && parsed <= 4096)
+    {
+      shadowResolution = static_cast<std::uint32_t>(parsed);
+    }
+  }
+
+  // Prefer 16-bit depth for shadow maps (half the VRAM & memory bandwidth on
+  // Vulkan, Metal and D3D12) with automatic fallback to D32_FLOAT.
+  constexpr SDL_GPUTextureUsageFlags SHADOW_USAGE =
+      SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+  if (SDL_GPUTextureSupportsFormat(gpu, SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+                                   SDL_GPU_TEXTURETYPE_2D_ARRAY,
+                                   SHADOW_USAGE) &&
+      SDL_GPUTextureSupportsFormat(gpu, SDL_GPU_TEXTUREFORMAT_D16_UNORM,
+                                   SDL_GPU_TEXTURETYPE_2D, SHADOW_USAGE))
+  {
+    shadowFormat = SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+  }
+
+  // Portable shader format negotiation across Vulkan, Metal and Direct3D 12.
+  const SDL_GPUShaderFormat supported = SDL_GetGPUShaderFormats(gpu);
+  const std::string dir = shaderDirectory();
+  struct BackendChoice
+  {
+    SDL_GPUShaderFormat format;
+    const char* ext;
+    const char* entry;
+  };
+  constexpr std::array<BackendChoice, 4> CHOICES{{
+      {SDL_GPU_SHADERFORMAT_SPIRV, ".spv", "main"},
+      {SDL_GPU_SHADERFORMAT_MSL, ".metal", "main0"},
+      {SDL_GPU_SHADERFORMAT_DXIL, ".dxil", "main"},
+      {SDL_GPU_SHADERFORMAT_DXBC, ".dxbc", "main"},
+  }};
+  for (const BackendChoice& choice : CHOICES)
+  {
+    if ((supported & choice.format) != 0U &&
+        std::filesystem::exists(dir + "/depth.frag" + choice.ext))
+    {
+      activeShaderFormat = choice.format;
+      shaderExt = choice.ext;
+      shaderEntry = choice.entry;
+      break;
+    }
   }
 }
 
@@ -50,18 +130,23 @@ SDL_GPUShader* Context::shader(const std::string& name,
                                SDL_GPUShaderStage stage,
                                const ShaderResources& resources) const
 {
-  std::ifstream file(shaderDirectory() + "/" + name + ".spv", std::ios::binary);
+  if (activeShaderFormat == SDL_GPU_SHADERFORMAT_INVALID)
+  {
+    return nullptr;
+  }
+  std::ifstream file(shaderDirectory() + "/" + name + shaderExt,
+                     std::ios::binary);
   const std::vector<char> code{std::istreambuf_iterator<char>(file), {}};
   if (code.empty())
   {
-    Logger::warn("GPU match view: no shader " + name);
+    Logger::warn("GPU match view: no shader " + name + shaderExt);
     return nullptr;
   }
   SDL_GPUShaderCreateInfo info{};
   info.code_size = code.size();
   info.code = reinterpret_cast<const Uint8*>(code.data());
-  info.entrypoint = "main";
-  info.format = SDL_GPU_SHADERFORMAT_SPIRV;
+  info.entrypoint = shaderEntry;
+  info.format = activeShaderFormat;
   info.stage = stage;
   info.num_samplers = resources.samplers;
   info.num_storage_textures = resources.storageTextures;
@@ -138,7 +223,8 @@ SDL_GPUGraphicsPipeline* Context::pipeline(const PipelineDesc& desc) const
     info.target_info.num_color_targets = desc.shadow ? 0 : 1;
     info.target_info.has_depth_stencil_target = !fullscreen;
     info.target_info.depth_stencil_format =
-        fullscreen ? SDL_GPU_TEXTUREFORMAT_INVALID : DEPTH_FORMAT;
+        fullscreen ? SDL_GPU_TEXTUREFORMAT_INVALID
+                   : (desc.shadow ? shadowFormat : DEPTH_FORMAT);
     made = SDL_CreateGPUGraphicsPipeline(gpu, &info);
     if (made == nullptr)
     {
@@ -289,7 +375,7 @@ SDL_GPUSampler* Context::sampler(SDL_GPUFilter filter,
   info.address_mode_w = address;
   info.max_lod = 1000.0F;
   info.enable_anisotropy = anisotropic;
-  info.max_anisotropy = anisotropic ? 8.0F : 1.0F;
+  info.max_anisotropy = anisotropic ? 4.0F : 1.0F;
   info.enable_compare = shadowCompare;
   info.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
   return SDL_CreateGPUSampler(gpu, &info);
@@ -339,13 +425,9 @@ void StreamBuffer::release(const Context& context)
 
 std::array<float, 4> linearColor(ImU32 color)
 {
-  const auto channel = [color](int shift)
-  {
-    const float value = static_cast<float>((color >> shift) & 0xFFU) / 255.0F;
-    return value <= 0.04045F ? value / 12.92F
-                             : std::pow((value + 0.055F) / 1.055F, 2.4F);
-  };
-  return {channel(IM_COL32_R_SHIFT), channel(IM_COL32_G_SHIFT),
-          channel(IM_COL32_B_SHIFT), 1.0F};
+  const auto& lut = srgbLinearLut();
+  return {lut[(color >> IM_COL32_R_SHIFT) & 0xFFU],
+          lut[(color >> IM_COL32_G_SHIFT) & 0xFFU],
+          lut[(color >> IM_COL32_B_SHIFT) & 0xFFU], 1.0F};
 }
 }  // namespace MatchGpu

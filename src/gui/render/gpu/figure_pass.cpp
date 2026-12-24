@@ -343,7 +343,7 @@ class FigurePass final : public Pass
     desc.fragmentResources = {.samplers = 2, .uniformBuffers = 2};
     desc.vertexBuffers = vbuf;
     desc.vertexAttributes = vattrs;
-    desc.cull = SDL_GPU_CULLMODE_NONE;
+    desc.cull = SDL_GPU_CULLMODE_BACK;
     pipeline = context.pipeline(desc);
 
     PipelineDesc shadow = desc;
@@ -429,16 +429,26 @@ class FigurePass final : public Pass
              .alpha = {ao, 0.0F, 0.0F, 0.0F}});
       }
 
+      // Enforce a strictly right-handed basis (det > 0) for closed-mesh
+      // backface culling on torso, pelvis and head.
+      const auto ensureRightHanded = [](Vec3 side, Vec3 fwd, Vec3 up)
+      {
+        return RenderMath::dot(RenderMath::cross(side, fwd), up) < 0.0F
+                   ? side * -1.0F
+                   : side;
+      };
+
       // 1. Torso (jersey + collar + trim + back squad number).
       const Vec3 torsoAxis = f.chest - f.waist;
       const float torsoHalf =
           std::max(RenderMath::length(torsoAxis) * 0.52F, 0.12F);
       const Vec3 torsoCentre = (f.waist + f.chest) * 0.5F;
       const Vec3 torsoUp = RenderMath::normalize(torsoAxis);
+      const Vec3 torsoSide =
+          ensureRightHanded(f.torsoSide, f.torsoForward, torsoUp);
       buckets[MESH_TORSO].push_back({
           .origin = {torsoCentre.x, torsoCentre.y, torsoCentre.z, torsoHalf},
-          .axisX = {f.torsoSide.x, f.torsoSide.y, f.torsoSide.z,
-                    0.195F * b * s},
+          .axisX = {torsoSide.x, torsoSide.y, torsoSide.z, 0.195F * b * s},
           .axisY = {f.torsoForward.x, f.torsoForward.y, f.torsoForward.z,
                     0.185F * b * s},
           .axisZ = {torsoUp.x, torsoUp.y, torsoUp.z, PART_TORSO},
@@ -454,9 +464,10 @@ class FigurePass final : public Pass
       const float pelvHalf =
           std::max(RenderMath::length(pelvAxis) * 0.62F, 0.09F);
       const Vec3 pelvCentre = (f.pelvis + f.waist) * 0.5F;
+      const Vec3 pelvSide = ensureRightHanded(f.side, f.forward, f.up);
       buckets[MESH_TORSO].push_back({
           .origin = {pelvCentre.x, pelvCentre.y, pelvCentre.z, pelvHalf},
-          .axisX = {f.side.x, f.side.y, f.side.z, 0.175F * b * s},
+          .axisX = {pelvSide.x, pelvSide.y, pelvSide.z, 0.175F * b * s},
           .axisY = {f.forward.x, f.forward.y, f.forward.z, 0.165F * b * s},
           .axisZ = {f.up.x, f.up.y, f.up.z, PART_SHORTS_PELVIS},
           .primary = shorts,
@@ -472,10 +483,12 @@ class FigurePass final : public Pass
                  f.headCentre - f.torsoUp * (0.055F * s), 0.048F * s,
                  0.042F * s, PART_CAPSULE_PLAIN, tonedSkin, tonedSkin,
                  tonedSkin, 0.0F);
+      const Vec3 headSide =
+          ensureRightHanded(f.torsoSide, f.torsoForward, f.torsoUp);
       buckets[MESH_HEAD].push_back({
           .origin = {f.headCentre.x, f.headCentre.y, f.headCentre.z,
                      0.103F * s},
-          .axisX = {f.torsoSide.x, f.torsoSide.y, f.torsoSide.z, 0.080F * s},
+          .axisX = {headSide.x, headSide.y, headSide.z, 0.080F * s},
           .axisY = {f.torsoForward.x, f.torsoForward.y, f.torsoForward.z,
                     0.092F * s},
           .axisZ = {f.torsoUp.x, f.torsoUp.y, f.torsoUp.z, PART_HEAD},

@@ -11,7 +11,10 @@
 #include <SDL3/SDL.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <cstdlib>
+#include <iostream>
 #include <vector>
 
 #include "global/logger.h"
@@ -118,18 +121,24 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
   constexpr float MAST_X = 32.0F;
   constexpr float MAST_Y = 30.0F;
   constexpr float MAST_Z = 58.0F;
-  const auto setMast =
-      [&](std::size_t slot, std::size_t mastIdx, std::array<float, 3> col)
+  const auto setMast = [&](std::size_t slot, std::size_t mastIdx,
+                           std::array<float, 3> col, bool castsShadow)
   {
     const Vec3 lamp{.x = (mastIdx & 1U) != 0U ? 105.0F + MAST_X : -MAST_X,
                     .y = (mastIdx & 2U) != 0U ? 68.0F + MAST_Y : -MAST_Y,
                     .z = MAST_Z};
     uniforms.lightPosition[slot] = {lamp.x, lamp.y, lamp.z, 1.0F};
-    uniforms.lightColor[slot] = {col[0], col[1], col[2], 0.0F};
-    uniforms.lightViewProjection[slot] =
-        (zeroToOneDepth(RenderMath::perspective(1.02F, 1.0F, 18.0F, 270.0F)) *
-         RenderMath::lookAt(lamp, PITCH_CENTRE, UP))
-            .m;
+    uniforms.lightColor[slot] = {col[0], col[1], col[2],
+                                 castsShadow ? 1.0F : 0.0F};
+    if (castsShadow)
+    {
+      // Tight near/far (48..225 m) and 0.92 rad FOV maximize D16 depth
+      // precision and pitch texel density on 2048x2048 shadow maps.
+      uniforms.lightViewProjection[slot] =
+          (zeroToOneDepth(RenderMath::perspective(0.92F, 1.0F, 48.0F, 225.0F)) *
+           RenderMath::lookAt(lamp, PITCH_CENTRE, UP))
+              .m;
+    }
   };
 
   const bool isStorm = scene.weather == MatchWeather::THUNDERSTORM;
@@ -150,21 +159,21 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
 
   if (tod == MatchTimeOfDay::SUNSET)
   {
-    // Dramatic golden-hour sun (~16 deg elevation) over the far-right corner +
-    // warming stadium floodlights filling pitch and stands naturally.
+    // Dramatic golden-hour sun (~16 deg elevation) casts primary shadows; the
+    // three warming floodlights act as fast analytical fill lights.
     const Vec3 toSun =
         RenderMath::normalize({.x = 0.70F, .y = 0.64F, .z = 0.28F});
     uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
     uniforms.lightColor[0] = {3.85F * (1.0F - overcast * 0.48F),
                               2.25F * (1.0F - overcast * 0.40F),
-                              0.95F * (1.0F - overcast * 0.35F), 0.0F};
+                              0.95F * (1.0F - overcast * 0.35F), 1.0F};
     uniforms.lightViewProjection[0] =
-        (orthographic(116.0F, 94.0F, 1.0F, 450.0F) *
+        (orthographic(116.0F, 94.0F, 45.0F, 385.0F) *
          RenderMath::lookAt(PITCH_CENTRE + toSun * 215.0F, PITCH_CENTRE, UP))
             .m;
-    setMast(1, 0, {0.62F, 0.66F, 0.72F});
-    setMast(2, 1, {0.62F, 0.66F, 0.72F});
-    setMast(3, 2, {0.52F, 0.56F, 0.62F});
+    setMast(1, 0, {0.62F, 0.66F, 0.72F}, false);
+    setMast(2, 1, {0.62F, 0.66F, 0.72F}, false);
+    setMast(3, 2, {0.52F, 0.56F, 0.62F}, false);
     uniforms.skyAmbient = {0.44F, 0.32F, 0.40F, 0.0F};
     uniforms.groundAmbient = {0.16F, 0.14F, 0.08F, 0.0F};
     uniforms.fog = {0.42F, 0.22F, 0.18F,
@@ -178,21 +187,25 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
   if (tod == MatchTimeOfDay::OVERCAST ||
       (tod == MatchTimeOfDay::AFTERNOON && isStorm))
   {
-    // Moody European winter/storm afternoon: diffused sky + floodlights ON.
+    // Moody European winter/storm afternoon: soft sun shadow + analytical
+    // stadium floodlight fill.
     const Vec3 toSun =
         RenderMath::normalize({.x = -0.35F, .y = -0.48F, .z = 0.80F});
     uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
     const float sunDim = isStorm ? 0.55F : 1.05F;
     uniforms.lightColor[0] = {sunDim * 0.92F, sunDim * 0.96F, sunDim * 1.04F,
-                              0.0F};
+                              1.0F};
     uniforms.lightViewProjection[0] =
-        (orthographic(110.0F, 90.0F, 1.0F, 420.0F) *
+        (orthographic(110.0F, 90.0F, 45.0F, 365.0F) *
          RenderMath::lookAt(PITCH_CENTRE + toSun * 210.0F, PITCH_CENTRE, UP))
             .m;
     const float lampGain = isStorm ? 0.85F : 0.56F;
-    setMast(1, 0, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F});
-    setMast(2, 1, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F});
-    setMast(3, 2, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F});
+    setMast(1, 0, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F},
+            false);
+    setMast(2, 1, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F},
+            false);
+    setMast(3, 2, {lampGain * 0.96F, lampGain * 1.00F, lampGain * 1.08F},
+            false);
     uniforms.skyAmbient = isStorm
                               ? FrameUniforms::Vec4{0.20F, 0.24F, 0.30F, 0.0F}
                               : FrameUniforms::Vec4{0.38F, 0.44F, 0.52F, 0.0F};
@@ -213,7 +226,7 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
     uniforms.lightPosition[0] = {toSun.x, toSun.y, toSun.z, 0.0F};
     const float clearMul = 1.0F - overcast * 0.45F;
     uniforms.lightColor[0] = {3.45F * clearMul, 3.20F * clearMul,
-                              2.82F * clearMul, 0.0F};
+                              2.82F * clearMul, 1.0F};
     uniforms.skyAmbient = {0.44F + snow * 0.12F, 0.60F + snow * 0.08F, 0.90F,
                            0.0F};
     uniforms.groundAmbient = {0.14F + snow * 0.18F, 0.18F + snow * 0.16F,
@@ -226,7 +239,7 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
     // Wide orthographic frustum covers the whole two-tier stadium without
     // clipping.
     uniforms.lightViewProjection[0] =
-        (orthographic(108.0F, 88.0F, 1.0F, 420.0F) *
+        (orthographic(108.0F, 88.0F, 45.0F, 365.0F) *
          RenderMath::lookAt(PITCH_CENTRE + toSun * 210.0F, PITCH_CENTRE, UP))
             .m;
     uniforms.weather = {0.0F, snow, outLightning, overcast};
@@ -236,7 +249,7 @@ void setLights(FrameUniforms& uniforms, const MatchWorld& scene,
   // Floodlit night match (keep snow nights moody & genuinely nocturnal).
   for (std::size_t light = 0; light < MAX_LIGHTS; ++light)
   {
-    setMast(light, light, {0.96F, 1.00F, 1.08F});
+    setMast(light, light, {0.96F, 1.00F, 1.08F}, true);
   }
   uniforms.skyAmbient = {0.11F + snow * 0.025F, 0.14F + snow * 0.030F,
                          0.21F + snow * 0.040F, 0.0F};
@@ -256,10 +269,15 @@ class Painter final : public IMatchScenePainter
   Painter(SDL_Renderer* sdlRenderer, SDL_GPUDevice* device)
       : renderer(sdlRenderer), context(device)
   {
-    passes.push_back(makePitchPass());
+    const char* profEnv = std::getenv("FM_GPU_PROFILE");
+    profileMode = profEnv != nullptr ? std::atoi(profEnv) : 0;
+    // Front-to-back opaque ordering exploits hardware Early-Z across every GPU:
+    // players -> opaque stadium bowl -> crowd -> pitch (skips grass hidden
+    // behind stands & players) -> sky dome last (z = 1.0).
     passes.push_back(makeFigurePass());
     passes.push_back(makeStadiumPass());
     passes.push_back(makeCrowdPass());
+    passes.push_back(makePitchPass());
     passes.push_back(makeSkyPass());
     post = makePostProcess();
   }
@@ -276,20 +294,31 @@ class Painter final : public IMatchScenePainter
       pass->release(context);
     }
     post->release(context);
+    SDL_ReleaseGPUTexture(context.device(), staticSunShadow);
     SDL_ReleaseGPUTexture(context.device(), shadowMaps);
     SDL_ReleaseGPUSampler(context.device(), shadowSampler);
   }
 
   bool create()
   {
-    shadowMaps = context.target(DEPTH_FORMAT, SHADOW_SIZE, SHADOW_SIZE,
-                                SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
-                                    SDL_GPU_TEXTUREUSAGE_SAMPLER,
+    if (!context.hasShaders())
+    {
+      return false;
+    }
+    const SDL_GPUTextureFormat shadowFmt = context.shadowDepthFormat();
+    const std::uint32_t shSize = context.shadowSize();
+    constexpr SDL_GPUTextureUsageFlags SHADOW_USAGE =
+        SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET |
+        SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    shadowMaps = context.target(shadowFmt, shSize, shSize, SHADOW_USAGE,
                                 SDL_GPU_SAMPLECOUNT_1, MAX_LIGHTS);
+    staticSunShadow = context.target(shadowFmt, shSize, shSize, SHADOW_USAGE,
+                                     SDL_GPU_SAMPLECOUNT_1, 1);
     shadowSampler =
         context.sampler(SDL_GPU_FILTER_LINEAR,
                         SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE, false, true);
-    return shadowMaps != nullptr && shadowSampler != nullptr &&
+    return shadowMaps != nullptr && staticSunShadow != nullptr &&
+           shadowSampler != nullptr &&
            std::ranges::all_of(passes, [this](const auto& pass)
                                { return pass->create(context); }) &&
            post->create(context);
@@ -307,34 +336,42 @@ class Painter final : public IMatchScenePainter
     {
       return false;
     }
-    SDL_GPUCommandBuffer* commands =
-        SDL_AcquireGPUCommandBuffer(context.device());
-    if (commands == nullptr)
-    {
-      return false;
-    }
     const FrameUniforms uniforms = uniformsOf(scene);
-    const Frame frame{
-        .context = context,
-        .scene = scene,
-        .uniforms = uniforms,
-        .commands = commands,
-        .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
-        .width = width,
-        .height = height};
-    SDL_PushGPUVertexUniformData(commands, 0, &uniforms, sizeof(uniforms));
-    SDL_PushGPUFragmentUniformData(commands, 0, &uniforms, sizeof(uniforms));
-
-    SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
-    for (const auto& pass : passes)
+    if (profileMode > 0)
     {
-      pass->upload(frame, copy);
+      paintProfiled(scene, uniforms);
     }
-    SDL_EndGPUCopyPass(copy);
-    drawShadowMaps(frame);
-    drawPicture(frame);
-    post->run(frame, resolved, output);
-    SDL_SubmitGPUCommandBuffer(commands);
+    else
+    {
+      SDL_GPUCommandBuffer* commands =
+          SDL_AcquireGPUCommandBuffer(context.device());
+      if (commands == nullptr)
+      {
+        return false;
+      }
+      const Frame frame{
+          .context = context,
+          .scene = scene,
+          .uniforms = uniforms,
+          .commands = commands,
+          .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
+          .width = width,
+          .height = height};
+      SDL_PushGPUVertexUniformData(commands, 0, &uniforms, sizeof(uniforms));
+      SDL_PushGPUFragmentUniformData(commands, 0, &uniforms, sizeof(uniforms));
+
+      SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(commands);
+      for (const auto& pass : passes)
+      {
+        pass->upload(frame, copy);
+      }
+      const bool copiedSunShadow = tryCopyStaticSunShadow(frame, copy);
+      SDL_EndGPUCopyPass(copy);
+      drawShadowMaps(frame, copiedSunShadow);
+      drawPicture(frame);
+      post->run(frame, resolved, output);
+      SDL_SubmitGPUCommandBuffer(commands);
+    }
 
     drawList.AddImage(
         reinterpret_cast<ImTextureID>(shown), {viewport.x, viewport.y},
@@ -365,24 +402,93 @@ class Painter final : public IMatchScenePainter
     return uniforms;
   }
 
-  void drawShadowMaps(const Frame& frame)
+  bool tryCopyStaticSunShadow(const Frame& frame, SDL_GPUCopyPass* copy) const
+  {
+    const bool hasSun = frame.uniforms.lightPosition[0][3] < 0.5F;
+    if (!hasSun || frame.uniforms.lightColor[0][3] < 0.5F)
+    {
+      return false;
+    }
+    const auto& sunVp = frame.uniforms.lightViewProjection[0];
+    if (!staticSunValid || cachedSunRevision != frame.scene.geometryRevision ||
+        cachedSunMatrix != sunVp)
+    {
+      return false;
+    }
+    SDL_GPUTextureLocation src{};
+    src.texture = staticSunShadow;
+    SDL_GPUTextureLocation dst{};
+    dst.texture = shadowMaps;
+    SDL_CopyGPUTextureToTexture(copy, &src, &dst, context.shadowSize(),
+                                context.shadowSize(), 1, false);
+    return true;
+  }
+
+  void drawShadowMaps(const Frame& frame, bool sunAlreadyCopied = false)
   {
     const auto lights = static_cast<std::uint32_t>(frame.uniforms.params[2]);
+    const bool hasSun = frame.uniforms.lightPosition[0][3] < 0.5F;
+
+    // Bake static stadium sun shadows once per geometry revision / sun angle;
+    // subsequent frames DMA-copy in the main copy pass (zero extra pass).
+    if (hasSun && frame.uniforms.lightColor[0][3] > 0.5F && !sunAlreadyCopied)
+    {
+      const auto& sunVp = frame.uniforms.lightViewProjection[0];
+      const bool needsBake =
+          !staticSunValid ||
+          cachedSunRevision != frame.scene.geometryRevision ||
+          cachedSunMatrix != sunVp;
+      if (needsBake)
+      {
+        const ShadowUniforms which{.light = 0, .pad = {}};
+        SDL_PushGPUVertexUniformData(frame.commands, 1, &which, sizeof(which));
+        SDL_GPUDepthStencilTargetInfo bakeDepth{};
+        bakeDepth.texture = staticSunShadow;
+        bakeDepth.clear_depth = 1.0F;
+        bakeDepth.load_op = SDL_GPU_LOADOP_CLEAR;
+        bakeDepth.store_op = SDL_GPU_STOREOP_STORE;
+        SDL_GPURenderPass* bakePass =
+            SDL_BeginGPURenderPass(frame.commands, nullptr, 0, &bakeDepth);
+        for (const auto& pass : passes)
+        {
+          pass->drawStaticShadow(frame, bakePass);
+        }
+        SDL_EndGPURenderPass(bakePass);
+        staticSunValid = true;
+        cachedSunRevision = frame.scene.geometryRevision;
+        cachedSunMatrix = sunVp;
+      }
+
+      SDL_GPUCopyPass* copyPass = SDL_BeginGPUCopyPass(frame.commands);
+      SDL_GPUTextureLocation src{};
+      src.texture = staticSunShadow;
+      SDL_GPUTextureLocation dst{};
+      dst.texture = shadowMaps;
+      SDL_CopyGPUTextureToTexture(copyPass, &src, &dst, context.shadowSize(),
+                                  context.shadowSize(), 1, false);
+      SDL_EndGPUCopyPass(copyPass);
+    }
+
     for (std::uint32_t light = 0; light < lights; ++light)
     {
+      if (frame.uniforms.lightColor[light][3] < 0.5F)
+      {
+        continue;
+      }
       const ShadowUniforms which{.light = light, .pad = {}};
       SDL_PushGPUVertexUniformData(frame.commands, 1, &which, sizeof(which));
       SDL_GPUDepthStencilTargetInfo depth{};
       depth.texture = shadowMaps;
       depth.layer = static_cast<Uint8>(light);
       depth.clear_depth = 1.0F;
-      depth.load_op = SDL_GPU_LOADOP_CLEAR;
+      depth.load_op =
+          (hasSun && light == 0U) ? SDL_GPU_LOADOP_LOAD : SDL_GPU_LOADOP_CLEAR;
       depth.store_op = SDL_GPU_STOREOP_STORE;
       SDL_GPURenderPass* target =
           SDL_BeginGPURenderPass(frame.commands, nullptr, 0, &depth);
       for (const auto& pass : passes)
       {
-        pass->drawShadow(frame, target);
+        pass->drawDynamicShadow(frame, target);
       }
       SDL_EndGPURenderPass(target);
     }
@@ -493,12 +599,140 @@ class Painter final : public IMatchScenePainter
     }
   }
 
+  void paintProfiled(const MatchWorld& scene, const FrameUniforms& uniforms)
+  {
+    const auto runTimed = [&](auto&& fn) -> double
+    {
+      SDL_GPUCommandBuffer* cmd = SDL_AcquireGPUCommandBuffer(context.device());
+      const Frame frame{
+          .context = context,
+          .scene = scene,
+          .uniforms = uniforms,
+          .commands = cmd,
+          .shadowMap = {.texture = shadowMaps, .sampler = shadowSampler},
+          .width = width,
+          .height = height};
+      SDL_PushGPUVertexUniformData(cmd, 0, &uniforms, sizeof(uniforms));
+      SDL_PushGPUFragmentUniformData(cmd, 0, &uniforms, sizeof(uniforms));
+      const auto t0 = std::chrono::steady_clock::now();
+      fn(frame);
+      SDL_SubmitGPUCommandBuffer(cmd);
+      SDL_WaitForGPUIdle(context.device());
+      const std::chrono::duration<double, std::milli> dt =
+          std::chrono::steady_clock::now() - t0;
+      return dt.count();
+    };
+
+    const double tUpload = runTimed(
+        [&](const Frame& f)
+        {
+          SDL_GPUCopyPass* copy = SDL_BeginGPUCopyPass(f.commands);
+          for (const auto& p : passes) p->upload(f, copy);
+          SDL_EndGPUCopyPass(copy);
+        });
+    const double tShadows =
+        runTimed([&](const Frame& f) { drawShadowMaps(f); });
+    double tPicture = 0.0;
+    if (profileMode >= 2)
+    {
+      // Measure each pass individually with LOADOP_LOAD to preserve Early-Z!
+      for (std::size_t idx = 0; idx < passes.size(); ++idx)
+      {
+        const bool first = (idx == 0U);
+        const bool last = (idx + 1U == passes.size());
+        const double dt = runTimed(
+            [&](const Frame& f)
+            {
+              SDL_GPUColorTargetInfo target{};
+              target.load_op =
+                  first ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+              target.clear_color = {.r = f.uniforms.fog[0],
+                                    .g = f.uniforms.fog[1],
+                                    .b = f.uniforms.fog[2],
+                                    .a = 1000.0F};
+              if (context.samples() == SDL_GPU_SAMPLECOUNT_1)
+              {
+                target.texture = resolved;
+                target.store_op = SDL_GPU_STOREOP_STORE;
+              }
+              else
+              {
+                target.texture = multisampled;
+                target.resolve_texture = last ? resolved : nullptr;
+                target.store_op = last ? SDL_GPU_STOREOP_RESOLVE_AND_STORE
+                                       : SDL_GPU_STOREOP_STORE;
+              }
+              SDL_GPUDepthStencilTargetInfo depthTarget{};
+              depthTarget.texture = depthBuffer;
+              depthTarget.clear_depth = 1.0F;
+              depthTarget.load_op =
+                  first ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
+              depthTarget.store_op = SDL_GPU_STOREOP_STORE;
+              SDL_GPURenderPass* pass =
+                  SDL_BeginGPURenderPass(f.commands, &target, 1, &depthTarget);
+              passes[idx]->drawOpaque(f, pass);
+              if (last)
+              {
+                for (const auto& layer : passes)
+                {
+                  layer->drawTransparent(f, pass);
+                }
+              }
+              SDL_EndGPURenderPass(pass);
+            });
+        profPasses[idx] += dt;
+        tPicture += dt;
+      }
+    }
+    else
+    {
+      tPicture = runTimed([&](const Frame& f) { drawPicture(f); });
+    }
+    const double tPost =
+        runTimed([&](const Frame& f) { post->run(f, resolved, output); });
+
+    profAccum[0] += tUpload;
+    profAccum[1] += tShadows;
+    profAccum[2] += tPicture;
+    profAccum[3] += tPost;
+    ++profFrames;
+    if (profFrames == 30)
+    {
+      std::cout << "[GPU PROFILE avg 30f] upload=" << profAccum[0] / 30.0
+                << "ms shadows=" << profAccum[1] / 30.0
+                << "ms picture=" << profAccum[2] / 30.0
+                << "ms post=" << profAccum[3] / 30.0 << "ms sum="
+                << (profAccum[0] + profAccum[1] + profAccum[2] + profAccum[3]) /
+                       30.0
+                << "ms\n";
+      if (profileMode >= 2)
+      {
+        std::cout << "  passes: fig=" << profPasses[0] / 30.0
+                  << "ms stad=" << profPasses[1] / 30.0
+                  << "ms crowd=" << profPasses[2] / 30.0
+                  << "ms pitch=" << profPasses[3] / 30.0
+                  << "ms sky+trans=" << profPasses[4] / 30.0 << "ms\n";
+        profPasses = {};
+      }
+      profAccum = {};
+      profFrames = 0;
+    }
+  }
+
   SDL_Renderer* renderer;
   Context context;
+  int profileMode = 0;
+  std::array<double, 4> profAccum{};
+  std::array<double, 5> profPasses{};
+  int profFrames = 0;
   std::vector<std::unique_ptr<Pass>> passes;
   std::unique_ptr<PostProcess> post;
   SDL_GPUTexture* shadowMaps = nullptr;
+  SDL_GPUTexture* staticSunShadow = nullptr;
   SDL_GPUSampler* shadowSampler = nullptr;
+  bool staticSunValid = false;
+  std::uint32_t cachedSunRevision = 0xFFFFFFFFU;
+  FrameUniforms::Mat4 cachedSunMatrix{};
   SDL_GPUTexture* multisampled = nullptr;
   SDL_GPUTexture* resolved = nullptr;
   SDL_GPUTexture* depthBuffer = nullptr;
@@ -515,8 +749,7 @@ std::unique_ptr<IMatchScenePainter> makeGpuMatchPainter(SDL_Renderer* renderer)
 {
   SDL_GPUDevice* device =
       renderer != nullptr ? SDL_GetGPURendererDevice(renderer) : nullptr;
-  if (device == nullptr ||
-      (SDL_GetGPUShaderFormats(device) & SDL_GPU_SHADERFORMAT_SPIRV) == 0U)
+  if (device == nullptr)
   {
     return nullptr;
   }

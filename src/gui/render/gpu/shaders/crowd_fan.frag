@@ -118,10 +118,27 @@ void main()
   vec3 lit;
   if (frame.lightPosition[0].w < 0.5)
   {
-    // Sunlit afternoon, sunset, or overcast: real sun shadow map + soft bowl bounce
-    // so roof-shaded upper-tier fans stay readable and colorful.
-    lit = shade(albedo, n, world, rough, 0.025) +
+    // Sunlit afternoon, sunset, or overcast: fast matte Lambertian fabric
+    // shading with 1-tap hardware-bilinear sun shadow (skips expensive 4-light
+    // GGX PBR & 36 shadow taps on distant wool coats).
+    lit = albedo * mix(frame.groundAmbient.rgb, frame.skyAmbient.rgb, n.z * 0.5 + 0.5) +
           albedo * (frame.skyAmbient.rgb * 0.42 + frame.groundAmbient.rgb * 0.25);
+    if (frame.weather.z > 0.005)
+    {
+      lit += albedo * vec3(0.48, 0.62, 0.95) * (frame.weather.z * (0.16 + 0.28 * max(n.z, 0.0)));
+    }
+    int lights = int(frame.params.z);
+    for (int light = 0; light < lights; ++light)
+    {
+      vec4 place = frame.lightPosition[light];
+      vec3 toLight = place.w > 0.5 ? normalize(place.xyz - world) : place.xyz;
+      float ndl = max(dot(n, toLight), 0.0);
+      if (ndl <= 0.0) continue;
+      float vis = (light == 0 && frame.lightColor[0].w > 0.5)
+                      ? shadowOfFast(0, world, n)
+                      : 1.0;
+      lit += albedo * frame.lightColor[light].rgb * (ndl * vis * 0.70);
+    }
   }
   else
   {
