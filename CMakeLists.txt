@@ -52,6 +52,22 @@ if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND
 endif()
 set(BUILD_SHARED_LIBS OFF)
 
+# A file compiled once is not compiled again, in any checkout: with base_dir
+# ccache sees the same paths in every worktree. Set for each call, so nobody's
+# own ccache configuration changes. Another launcher given by hand is kept.
+option(FM_USE_CCACHE "Reuse compiled files through ccache when it is installed" ON)
+if(FM_USE_CCACHE)
+  find_program(FM_CCACHE_PROGRAM ccache)
+  foreach(lang IN ITEMS C CXX)
+    if(FM_CCACHE_PROGRAM AND
+       (NOT CMAKE_${lang}_COMPILER_LAUNCHER OR
+        CMAKE_${lang}_COMPILER_LAUNCHER STREQUAL "ccache"))
+      set(CMAKE_${lang}_COMPILER_LAUNCHER
+          "${FM_CCACHE_PROGRAM};base_dir=${CMAKE_SOURCE_DIR}")
+    endif()
+  endforeach()
+endif()
+
 if(MSVC)
   # A portable Windows zip must run without a separately installed VC++
   # redistributable. Apply the static CRT consistently to project/dependencies.

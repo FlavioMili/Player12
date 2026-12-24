@@ -11,6 +11,16 @@ Dependencies fetched by CMake are pinned to releases or commit hashes. CI uses
 the fixed Ubuntu 24.04 image and GCC 14 toolchain; local GCC 16 is also
 verified. Other C++23 compilers require their own clean validation.
 
+## Fast builds
+
+- `cmake --preset release && cmake --build --preset game` builds only the game.
+- Files compiled before are reused through ccache when it is installed, also
+  between worktrees (`FM_USE_CCACHE`, on by default). A full build stores
+  a lot; `ccache -M 20G` keeps several of them.
+- Headers that most of the game includes should stay light. The pitch
+  dimensions live in `match_dimensions.h` so that editing `match_tuning.h`
+  rebuilds the match code only.
+
 ## Presets
 
 Run from the source root:
