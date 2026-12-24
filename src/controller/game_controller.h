@@ -22,6 +22,7 @@
 
 #include "database/datagenerator.h"
 #include "database/save_manager.h"
+#include "database/save_writer.h"
 #include "database/world/world_document.h"
 #include "global/stats_config.h"
 #include "model/board_requests.h"
@@ -451,8 +452,13 @@ class GameController
    */
   bool saveGame();
 
-  /** Latest save result; safe to poll from the UI thread during Continue. */
+  /** Result of the latest finished save; safe to poll from the UI thread
+   * during Continue. An autosave appears here once its file is written. */
   SaveStatusInfo getSaveStatus() const;
+
+  /** Returns once no autosave is being written; its outcome is then in
+   * getSaveStatus(). */
+  void waitForAutosave() const;
 
   /**
    * @brief Gets metadata for a save slot.
@@ -1635,9 +1641,23 @@ class GameController
   std::optional<SaveError> last_load_error;
   mutable std::mutex save_status_mutex;
   SaveStatusInfo save_status;
-  /** Flushes the game and atomically replaces the slot file. */
-  /** Caller must hold runtime_mutex, including autosaves during advancement. */
-  bool persistLocked(bool autosave);
+  /** The writer of autosaves reports a failure here; the next simulated day
+   * then counts the interval from the save before it. */
+  std::atomic<bool> autosave_failed{false};
+  GameDateValue date_before_autosave;
+  int season_before_autosave = 0;
+  /** Writes the game's state and the save's metadata to the working database.
+   * @throws SaveFailure or any exception of the feature that failed. */
+  SaveStatusInfo flushForSave(bool autosave);
+  /** Flushes the game and atomically replaces the slot file. Caller must hold
+   * runtime_mutex. */
+  bool persistLocked();
+  /** Like persistLocked(), but the file is written and checked in the
+   * background from a copy. Caller must hold runtime_mutex. */
+  void autosaveLocked();
+  /** Logs and stores the outcome of a save; called on any thread. */
+  bool publishSaveStatus(SaveStatusInfo status,
+                         const std::optional<SaveError>& error, int slot);
   void maybeAutosave();
   void startSession(int slot, std::int64_t playtime_seconds);
   /** One day of simulation plus the AI transfer activity that follows. */
@@ -1700,4 +1720,8 @@ class GameController
   /** Copies the opposition plan into the managed club's tactics, which
    * carry it into every match engine (live or simulated). */
   void syncOppositionOrders();
+
+  /** Writes the autosaves. The last member: it is destroyed first, which waits
+   * for a file being written while everything it reports to still exists. */
+  mutable SaveWriter save_writer;
 };

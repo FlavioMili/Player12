@@ -20,6 +20,7 @@
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <future>
 #include <iostream>
 #include <iterator>
 #include <memory>
@@ -34,6 +35,7 @@
 #include "database/database_connection.h"
 #include "database/gamedata.h"
 #include "database/migrations/migrations.h"
+#include "database/repositories/competition_repository.h"
 #include "database/repositories/fixture_repository.h"
 #include "database/repositories/player_repository.h"
 #include "database/repositories/world_state_repository.h"
@@ -47,6 +49,7 @@
 #include "model/guidance.h"
 #include "model/match.h"
 #include "model/player.h"
+#include "model/season_history.h"
 #include "model/world_rng.h"
 #include "model/youth_academy.h"
 
@@ -1298,8 +1301,10 @@ TEST(SaveSafety, AutosaveFrequencies)
   controller->setAutosavePolicy({AutosaveFrequency::Weekly, 3});
   const int baseline = controller->getSaveStatus().successful_saves;
   advance(*controller, 6);
+  controller->waitForAutosave();
   EXPECT_EQ(controller->getSaveStatus().successful_saves, baseline);
   advance(*controller, 1);
+  controller->waitForAutosave();
   const auto status = controller->getSaveStatus();
   EXPECT_TRUE(status.ok);
   EXPECT_TRUE(status.autosave);
@@ -1307,11 +1312,84 @@ TEST(SaveSafety, AutosaveFrequencies)
   EXPECT_EQ(SaveManager::inspect(path).game_date,
             controller->getCurrentDate().toString());
   std::cout << std::format(
-      "[ SAVE     ] autosave {:.1f} ms (flush {:.1f}, "
+      "[ SAVE     ] autosave {:.1f} ms (flush {:.1f}, copy {:.1f}, "
       "snapshot {:.1f}, verify {:.1f}, sync {:.1f})\n",
-      status.timings.total_ms, status.timings.flush_ms,
+      status.timings.total_ms, status.timings.flush_ms, status.timings.copy_ms,
       status.timings.snapshot_ms, status.timings.verify_ms,
       status.timings.sync_ms);
+}
+
+TEST(SaveSafety, AutosavesAreWrittenWhileTheCareerGoesOn)
+{
+  const SlotCleanup slot{34};
+  const fs::path path = RuntimePaths::savePath(slot.slot);
+  auto controller = makeCareer(slot.slot);
+  ASSERT_TRUE(controller->saveGame());
+  const std::string saved_date = controller->getCurrentDate().toString();
+  const int baseline = controller->getSaveStatus().successful_saves;
+  controller->setAutosavePolicy({AutosaveFrequency::Weekly, 1});
+
+  // The file of the first autosave is held back just before its check.
+  std::promise<void> release;
+  const std::shared_future<void> released = release.get_future().share();
+  const FaultHookGuard guard(
+      [released](SaveManager::FaultPoint point, sqlite3*)
+      {
+        if (point == SaveManager::FaultPoint::SnapshotWritten)
+          released.wait_for(std::chrono::seconds(60));
+      });
+  advance(*controller, 7);
+  const std::string autosaved_date = controller->getCurrentDate().toString();
+  advance(*controller, 2);
+  EXPECT_EQ(controller->getSaveStatus().successful_saves, baseline);
+  EXPECT_EQ(SaveManager::inspect(path).game_date, saved_date)
+      << "the previous save stays until the new one is complete";
+
+  release.set_value();
+  controller->waitForAutosave();
+  const auto status = controller->getSaveStatus();
+  EXPECT_TRUE(status.ok);
+  EXPECT_TRUE(status.autosave);
+  EXPECT_EQ(status.game_date, autosaved_date);
+  const SaveInspection written = SaveManager::inspect(path);
+  EXPECT_EQ(written.status, SaveStatus::Ok) << written.detail;
+  EXPECT_EQ(written.game_date, autosaved_date)
+      << "the days played meanwhile are not in the file";
+
+  // A save by hand is never replaced by an older autosave.
+  ASSERT_TRUE(controller->saveGame());
+  EXPECT_EQ(SaveManager::inspect(path).game_date,
+            controller->getCurrentDate().toString());
+}
+
+TEST(SaveSafety, FailedAutosaveIsReportedAndTriedAgainTheNextDay)
+{
+  const SlotCleanup slot{35};
+  const fs::path path = RuntimePaths::savePath(slot.slot);
+  auto controller = makeCareer(slot.slot);
+  ASSERT_TRUE(controller->saveGame());
+  const std::string saved_date = controller->getCurrentDate().toString();
+  controller->setAutosavePolicy({AutosaveFrequency::Weekly, 1});
+  {
+    const FaultHookGuard guard(
+        [](SaveManager::FaultPoint point, sqlite3*)
+        {
+          if (point == SaveManager::FaultPoint::SnapshotWritten)
+            throw TestFailure("disk unplugged");
+        });
+    advance(*controller, 7);
+    controller->waitForAutosave();
+  }
+  EXPECT_FALSE(controller->getSaveStatus().ok);
+  EXPECT_TRUE(controller->getSaveStatus().autosave);
+  EXPECT_EQ(SaveManager::inspect(path).game_date, saved_date);
+  EXPECT_FALSE(fs::exists(SaveManager::tempPath(path)));
+
+  advance(*controller, 1);
+  controller->waitForAutosave();
+  EXPECT_TRUE(controller->getSaveStatus().ok);
+  EXPECT_EQ(SaveManager::inspect(path).game_date,
+            controller->getCurrentDate().toString());
 }
 
 TEST(SaveSafety, SaveAndLoadTimesAtStandardWorldSize)
@@ -1433,6 +1511,61 @@ TEST(SaveWrites, CalendarWritesOnlyChangedFixtures)
   ASSERT_NE(stored, nullptr);
   EXPECT_TRUE(stored->isPlayed());
   EXPECT_EQ(stored->getHomeScore(), 2);
+}
+
+TEST(SaveWrites, SeasonStatisticsWriteOnlyChangedLines)
+{
+  Logger::init();
+  auto connection = std::make_shared<DatabaseConnection>(":memory:");
+  Migrations::migrate(*connection);
+  const CompetitionRepository repository(connection);
+  PlayerSeasonTable table;
+  for (const PlayerID player_id : {11U, 12U, 13U})
+  {
+    PlayerSeasonStats stats;
+    stats.season = 1;
+    stats.player_id = player_id;
+    stats.team_id = 3;
+    stats.competition_type = MatchType::LEAGUE;
+    stats.appearances = 4;
+    stats.rating_total = 27.3f;
+    stats.rated_matches = 4;
+    table.try_emplace(PlayerSeasonKey{stats.season, stats.player_id,
+                                      stats.team_id, stats.competition_type},
+                      stats);
+  }
+  repository.savePlayerSeasonStats(table);
+  sqlite3* db = connection->getRaw();
+  sqlite3_exec(db,
+               "CREATE TEMP TABLE writes (n INTEGER);"
+               "CREATE TEMP TRIGGER count_stats AFTER UPDATE ON "
+               "PlayerSeasonStats BEGIN INSERT INTO writes VALUES (1); END;",
+               nullptr, nullptr, nullptr);
+  repository.savePlayerSeasonStats(table);
+  EXPECT_EQ(queryInt(db, "SELECT COUNT(*) FROM writes;"), 0);
+
+  // One player plays on; another is only booked.
+  PlayerSeasonStats& played =
+      table.at(PlayerSeasonKey{1, 11, 3, MatchType::LEAGUE});
+  ++played.appearances;
+  played.goals = 2;
+  played.rating_total += 7.1f;
+  ++played.rated_matches;
+  table.at(PlayerSeasonKey{1, 12, 3, MatchType::LEAGUE}).yellow_cards = 1;
+  repository.savePlayerSeasonStats(table);
+  EXPECT_EQ(queryInt(db, "SELECT COUNT(*) FROM writes;"), 2);
+
+  const PlayerSeasonTable loaded = repository.loadPlayerSeasonStats(1);
+  ASSERT_EQ(loaded.size(), table.size());
+  for (const auto& [key, stats] : table)
+  {
+    const PlayerSeasonStats& row = loaded.at(key);
+    EXPECT_EQ(row.appearances, stats.appearances);
+    EXPECT_EQ(row.goals, stats.goals);
+    EXPECT_EQ(row.yellow_cards, stats.yellow_cards);
+    EXPECT_FLOAT_EQ(row.rating_total, stats.rating_total);
+    EXPECT_EQ(row.rated_matches, stats.rated_matches);
+  }
 }
 
 TEST(SaveWrites, CareerStateRoundTripsExactly)

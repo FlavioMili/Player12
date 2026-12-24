@@ -360,6 +360,7 @@ TEST(Holiday, AutosavesKeepTheManagersOwnDuties)
   EXPECT_EQ(controller->goOnHoliday(until), 3);
   EXPECT_FALSE(controller->getAssistantFixesLineup());
   // The last holiday day was autosaved while the assistant stood in.
+  controller->waitForAutosave();
   EXPECT_EQ(controller->getSaveStatus().game_date,
             controller->getCurrentDate().toString());
   GameController reloaded;
