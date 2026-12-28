@@ -101,7 +101,8 @@ $(document).ready(function(){initNavTree('match_8h.html',''); initResizable(); }
   <div class="headertitle"><div class="title">match.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<div class="textblock"><code>#include &lt;concepts&gt;</code><br />
+<code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
 <code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
@@ -111,6 +112,7 @@ $(document).ready(function(){initNavTree('match_8h.html',''); initResizable(); }
 <code>#include &quot;<a class="el" href="gamedate_8h_source.html">gamedate.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="stats__config_8h_source.html">global/stats_config.h</a>&quot;</code><br />
 <code>#include &quot;<a class="el" href="types_8h_source.html">global/types.h</a>&quot;</code><br />
+<code>#include &quot;<a class="el" href="lineup_8h_source.html">model/lineup.h</a>&quot;</code><br />
 </div>
 <p><a href="match_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -132,8 +134,9 @@ Typedefs</h2></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="func-members" name="func-members"></a>
 Functions</h2></td></tr>
-<tr class="memitem:a857d8f5fcdd160bacb8028ca71fbdeab" id="r_a857d8f5fcdd160bacb8028ca71fbdeab"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchdaySquad.html#a857d8f5fcdd160bacb8028ca71fbdeab">MatchdaySquad::ineligible</a> (const <a class="el" href="classLineup.html">Lineup</a> &amp;lineup, const <a class="el" href="namespaceMatchdaySquad.html#a8546a982e752f092ebb42f3b93d32c4e">Eligibility</a> &amp;eligible)</td></tr>
-<tr class="separator:a857d8f5fcdd160bacb8028ca71fbdeab"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a786800f74549c7dc3e76ef43d467d022" id="r_a786800f74549c7dc3e76ef43d467d022"><td class="memTemplParams" colspan="2">template&lt;std::predicate&lt; const <a class="el" href="classPlayer.html">Player</a> &amp; &gt; Eligible&gt; </td></tr>
+<tr class="memitem:a786800f74549c7dc3e76ef43d467d022"><td class="memTemplItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt;&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespaceMatchdaySquad.html#a786800f74549c7dc3e76ef43d467d022">MatchdaySquad::ineligible</a> (const <a class="el" href="classLineup.html">Lineup</a> &amp;lineup, const Eligible &amp;eligible)</td></tr>
+<tr class="separator:a786800f74549c7dc3e76ef43d467d022"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af87d89d39f9a047ea437d272ddc5d883" id="r_af87d89d39f9a047ea437d272ddc5d883"><td class="memItemLeft" align="right" valign="top">float&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchdaySquad.html#af87d89d39f9a047ea437d272ddc5d883">MatchdaySquad::slotScore</a> (const <a class="el" href="classPlayer.html">Player</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> <a class="el" href="match__changes_8cpp.html#ae7de6760ec2050a769e141af66352389">slot</a>, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config)</td></tr>
 <tr class="separator:af87d89d39f9a047ea437d272ddc5d883"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae87adde326d9cc6632f322f76922ca21" id="r_ae87adde326d9cc6632f322f76922ca21"><td class="memItemLeft" align="right" valign="top">std::size_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceMatchdaySquad.html#ae87adde326d9cc6632f322f76922ca21">MatchdaySquad::replaceIneligible</a> (<a class="el" href="classLineup.html">Lineup</a> &amp;lineup, std::span&lt; const <a class="el" href="classPlayer.html">Player</a> *const &gt; squad, const <a class="el" href="namespaceMatchdaySquad.html#a8546a982e752f092ebb42f3b93d32c4e">Eligibility</a> &amp;eligible, const <a class="el" href="structStatsConfig.html">StatsConfig</a> &amp;config)</td></tr>

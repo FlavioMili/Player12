@@ -383,7 +383,7 @@ var namespaces_dup =
       [ "Eligibility", "namespaceMatchdaySquad.html#a8546a982e752f092ebb42f3b93d32c4e", null ],
       [ "carryCondition", "namespaceMatchdaySquad.html#ae19734edef8127710e584df49300f83a", null ],
       [ "consequences", "namespaceMatchdaySquad.html#ab8046761573c7327542ded53f73d53f8", null ],
-      [ "ineligible", "namespaceMatchdaySquad.html#a857d8f5fcdd160bacb8028ca71fbdeab", null ],
+      [ "ineligible", "namespaceMatchdaySquad.html#a786800f74549c7dc3e76ef43d467d022", null ],
       [ "medicalFlags", "namespaceMatchdaySquad.html#ae388ed84e57e1469256faa689224c8d0", null ],
       [ "recallRegulars", "namespaceMatchdaySquad.html#a09dceebf0fc88431f8f8a4cb4846cbe6", null ],
       [ "recordStandIns", "namespaceMatchdaySquad.html#a37cfab1848cc6216423134c394a3e86c", null ],

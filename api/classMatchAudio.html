@@ -154,6 +154,14 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a8600ba99e4cf7ecdbb29c73130ac3d35"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6c883519db06437a30592885c1c7df9c" id="r_a6c883519db06437a30592885c1c7df9c"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#a6c883519db06437a30592885c1c7df9c">reactToMiss</a> (float x)</td></tr>
 <tr class="separator:a6c883519db06437a30592885c1c7df9c"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a55163967724ca6314ba99936921f35e7" id="r_a55163967724ca6314ba99936921f35e7"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#a55163967724ca6314ba99936921f35e7">reactToSave</a> (bool away, float x)</td></tr>
+<tr class="separator:a55163967724ca6314ba99936921f35e7"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa5939d21b501f89572d4de231e53c38f" id="r_aa5939d21b501f89572d4de231e53c38f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#aa5939d21b501f89572d4de231e53c38f">reactToCorner</a> (bool home, float x)</td></tr>
+<tr class="separator:aa5939d21b501f89572d4de231e53c38f"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a32e806225d997da95b2cc4c4ab13e57a" id="r_a32e806225d997da95b2cc4c4ab13e57a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#a32e806225d997da95b2cc4c4ab13e57a">reactToPenalty</a> (bool home, bool away, float x)</td></tr>
+<tr class="separator:a32e806225d997da95b2cc4c4ab13e57a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a497baf3317de73b30873da71bffcbc48" id="r_a497baf3317de73b30873da71bffcbc48"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#a497baf3317de73b30873da71bffcbc48">reactToWoodwork</a> (bool home, float x)</td></tr>
+<tr class="separator:a497baf3317de73b30873da71bffcbc48"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a431db5102061618799c0902342f99d20" id="r_a431db5102061618799c0902342f99d20"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#a431db5102061618799c0902342f99d20">detectKicks</a> (const <a class="el" href="structMatchAudioFrame.html">MatchAudioFrame</a> &amp;frame, bool replaying)</td></tr>
 <tr class="separator:a431db5102061618799c0902342f99d20"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:aa88321a5b091d6df24c25ea9b5cf7a7d" id="r_aa88321a5b091d6df24c25ea9b5cf7a7d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchAudio.html#aa88321a5b091d6df24c25ea9b5cf7a7d">updateCrowd</a> (float wallSeconds, const <a class="el" href="structMatchAudioFrame.html">MatchAudioFrame</a> &amp;frame)</td></tr>
@@ -544,6 +552,42 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="aa5939d21b501f89572d4de231e53c38f" name="aa5939d21b501f89572d4de231e53c38f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa5939d21b501f89572d4de231e53c38f">&#9670;&#160;</a></span>reactToCorner()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchAudio::reactToCorner </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>home</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>x</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a8600ba99e4cf7ecdbb29c73130ac3d35" name="a8600ba99e4cf7ecdbb29c73130ac3d35"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8600ba99e4cf7ecdbb29c73130ac3d35">&#9670;&#160;</a></span>reactToGoal()</h2>
 
@@ -585,6 +629,120 @@ Private Attributes</h2></td></tr>
           <td class="paramtype">float&#160;</td>
           <td class="paramname"><em>x</em></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a32e806225d997da95b2cc4c4ab13e57a" name="a32e806225d997da95b2cc4c4ab13e57a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a32e806225d997da95b2cc4c4ab13e57a">&#9670;&#160;</a></span>reactToPenalty()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchAudio::reactToPenalty </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>home</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>away</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>x</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a55163967724ca6314ba99936921f35e7" name="a55163967724ca6314ba99936921f35e7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a55163967724ca6314ba99936921f35e7">&#9670;&#160;</a></span>reactToSave()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchAudio::reactToSave </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>away</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>x</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a497baf3317de73b30873da71bffcbc48" name="a497baf3317de73b30873da71bffcbc48"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a497baf3317de73b30873da71bffcbc48">&#9670;&#160;</a></span>reactToWoodwork()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchAudio::reactToWoodwork </td>
+          <td>(</td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>home</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>x</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
         </tr>
       </table>
   </td>

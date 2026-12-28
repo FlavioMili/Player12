@@ -105,6 +105,12 @@ $(document).ready(function(){initNavTree('match__body__aardvark__members_8h.html
 Functions</h2></td></tr>
 <tr class="memitem:abc3358e8c850a10edb5b1627131d3734" id="r_abc3358e8c850a10edb5b1627131d3734"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__aardvark__members_8h.html#abc3358e8c850a10edb5b1627131d3734">integrateMovementsAardvark</a> (const std::uint8_t *slots, std::size_t count, float dt, bool walking)</td></tr>
 <tr class="separator:abc3358e8c850a10edb5b1627131d3734"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:adbeae179676afb0862562de26a319b7d" id="r_adbeae179676afb0862562de26a319b7d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__aardvark__members_8h.html#adbeae179676afb0862562de26a319b7d">gatherMoverAardvark</a> (<a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, bool walking, const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;low, const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;high, MovementLanesAardvark &amp;lanes, std::size_t &amp;moving)</td></tr>
+<tr class="separator:adbeae179676afb0862562de26a319b7d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a146b061fa26cb3c2e42b82ef4cf48bc3" id="r_a146b061fa26cb3c2e42b82ef4cf48bc3"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__aardvark__members_8h.html#a146b061fa26cb3c2e42b82ef4cf48bc3">faceLaneAardvark</a> (MovementLanesAardvark &amp;lanes, std::size_t lane, <a class="el" href="structVector2F.html">Vector2F</a> velocity, float squaredSpeed, float dt)</td></tr>
+<tr class="separator:a146b061fa26cb3c2e42b82ef4cf48bc3"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a2a3d7a4b9c2bf065d4b875940789775a" id="r_a2a3d7a4b9c2bf065d4b875940789775a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__aardvark__members_8h.html#a2a3d7a4b9c2bf065d4b875940789775a">advanceLaneAardvark</a> (MovementLanesAardvark &amp;lanes, std::size_t lane, float dt, bool walking, const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;low, const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;high)</td></tr>
+<tr class="separator:a2a3d7a4b9c2bf065d4b875940789775a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a5a8e2eac4fde18a953543f043b716ea2" id="r_a5a8e2eac4fde18a953543f043b716ea2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__aardvark__members_8h.html#a5a8e2eac4fde18a953543f043b716ea2">moveControlledAardvark</a> (<a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;<a class="el" href="match__changes_8cpp.html#a9b9faf5069df262c9e7ea53a0441b709">player</a>, <a class="el" href="structVector2F.html">Vector2F</a> desired, float desiredSpeed, float topSpeed, float fatigue, float dt, const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> *faceToward)</td></tr>
 <tr class="separator:a5a8e2eac4fde18a953543f043b716ea2"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ab45b6662a40c47f295f520601622f29f" id="r_ab45b6662a40c47f295f520601622f29f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__body__aardvark__members_8h.html#ab45b6662a40c47f295f520601622f29f">spendEnergyAardvark</a> (FitnessLanes &amp;lanes, std::size_t begin, std::size_t end, float dt, bool homeTeam) const</td></tr>
@@ -205,6 +211,67 @@ Functions</h2></td></tr>
 <tr class="separator:aa741d2ac4aaacf3e9fdc784598bd83a9"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Function Documentation</h2>
+<a id="a2a3d7a4b9c2bf065d4b875940789775a" name="a2a3d7a4b9c2bf065d4b875940789775a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2a3d7a4b9c2bf065d4b875940789775a">&#9670;&#160;</a></span>advanceLaneAardvark()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchEngine::advanceLaneAardvark </td>
+          <td>(</td>
+          <td class="paramtype">MovementLanesAardvark &amp;&#160;</td>
+          <td class="paramname"><em>lanes</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t&#160;</td>
+          <td class="paramname"><em>lane</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>dt</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>walking</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;&#160;</td>
+          <td class="paramname"><em>low</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;&#160;</td>
+          <td class="paramname"><em>high</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>One lane's new velocity, position and facing. </p>
+
+</div>
+</div>
 <a id="a1af5a765f3294542626ff18c560f4efa" name="a1af5a765f3294542626ff18c560f4efa"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1af5a765f3294542626ff18c560f4efa">&#9670;&#160;</a></span>aerialStrengthAardvark()</h2>
 
@@ -537,6 +604,61 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a146b061fa26cb3c2e42b82ef4cf48bc3" name="a146b061fa26cb3c2e42b82ef4cf48bc3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a146b061fa26cb3c2e42b82ef4cf48bc3">&#9670;&#160;</a></span>faceLaneAardvark()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchEngine::faceLaneAardvark </td>
+          <td>(</td>
+          <td class="paramtype">MovementLanesAardvark &amp;&#160;</td>
+          <td class="paramname"><em>lanes</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t&#160;</td>
+          <td class="paramname"><em>lane</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="structVector2F.html">Vector2F</a>&#160;</td>
+          <td class="paramname"><em>velocity</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>squaredSpeed</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">float&#160;</td>
+          <td class="paramname"><em>dt</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>One lane's new facing, from its new velocity. </p>
+
+</div>
+</div>
 <a id="ab54efc1894459c50ee6dd7aa52e3e4e8" name="ab54efc1894459c50ee6dd7aa52e3e4e8"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab54efc1894459c50ee6dd7aa52e3e4e8">&#9670;&#160;</a></span>feetReachAardvark()</h2>
 
@@ -570,6 +692,59 @@ Functions</h2></td></tr>
         </tr>
       </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="adbeae179676afb0862562de26a319b7d" name="adbeae179676afb0862562de26a319b7d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adbeae179676afb0862562de26a319b7d">&#9670;&#160;</a></span>gatherMoverAardvark()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchEngine::gatherMoverAardvark </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>player</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>walking</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;&#160;</td>
+          <td class="paramname"><em>low</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structPitchPoint.html">PitchPoint</a> &amp;&#160;</td>
+          <td class="paramname"><em>high</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">MovementLanesAardvark &amp;&#160;</td>
+          <td class="paramname"><em>lanes</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t &amp;&#160;</td>
+          <td class="paramname"><em>moving</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Plans his run and, unless he stays put, gives him the next lane; low and high are the pitch limits he stays within. </p>
 
 </div>
 </div>

@@ -36,6 +36,7 @@ var classYouthScene =
     [ "renderSquad", "classYouthScene.html#a4d11e2efd62093f4921640744ce830c2", null ],
     [ "renderTable", "classYouthScene.html#acea3d003f1ee9567c8c9fd25179bd7c0", null ],
     [ "runPending", "classYouthScene.html#a2b9899e24b92650f421dea3bf603bbb9", null ],
+    [ "selectRow", "classYouthScene.html#aa5e95ddde67b849d501f6c6d0a14e27f", null ],
     [ "update", "classYouthScene.html#a32e0b6238b359ef45d8a36034ab232ee", null ],
     [ "GameFlowTest_GUIFlowLifecycle_Test", "classYouthScene.html#af70851c82f5c5d3e1b6b40e55b6d8532", null ],
     [ "cached_date", "classYouthScene.html#aa4dd5eb2b9efb3294d39d137da0ee4be", null ],

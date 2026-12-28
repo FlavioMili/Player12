@@ -2,7 +2,7 @@ var searchData=
 [
   ['japanese_0',['Japanese',['../scout__expertise_8h.html#abcc854802601d1e9a2c8f007a226a121af32ced6a9ba164c4b3c047fd1d7c882e',1,'scout_expertise.h']]],
   ['jaw_1',['jaw',['../structPlayerFace_1_1Spec.html#a8f369d833e1c902427b18d7e445f3fd8',1,'PlayerFace::Spec']]],
-  ['jitter_2',['jitter',['../structMatchRender3DTuning_1_1Crowd.html#af1c65098f5e67832027df86f249f808b',1,'MatchRender3DTuning::Crowd::JITTER'],['../structLab_1_1MatchSample.html#ad39f3ed66c0307097f7b1a255f725b03',1,'Lab::MatchSample::jitter']]],
+  ['jitter_2',['jitter',['../structLab_1_1MatchSample.html#ad39f3ed66c0307097f7b1a255f725b03',1,'Lab::MatchSample::jitter'],['../structMatchRender3DTuning_1_1Crowd.html#af1c65098f5e67832027df86f249f808b',1,'MatchRender3DTuning::Crowd::JITTER']]],
   ['jitter_5fdifficulty_5fshare_3',['jitter_difficulty_share',['../structMatchTuning_1_1Strike_1_1Profile.html#a4aff6e2d1207bea180c10bb820cacff6',1,'MatchTuning::Strike::Profile::JITTER_DIFFICULTY_SHARE'],['../structMatchTuning_1_1Strike_1_1Header.html#a7c6eec264915e5ef2b813e4d89864a2a',1,'MatchTuning::Strike::Header::JITTER_DIFFICULTY_SHARE'],['../structMatchTuning_1_1Strike_1_1Shot.html#a4ff93b9b566ec6c8a178dae59fe1957a',1,'MatchTuning::Strike::Shot::JITTER_DIFFICULTY_SHARE'],['../match__strike__knobs_8h.html#ac8f4f586c44035afce9b9c927aff2441a805822fddaf2b83698cc3f48554901a7',1,'JITTER_DIFFICULTY_SHARE:&#160;match_strike_knobs.h']]],
   ['jitterdifficultyshare_4',['jitterDifficultyShare',['../structContactProfile.html#ae28cea822e784c28cb20805beb024587',1,'ContactProfile']]],
   ['jittertrack_5',['JitterTrack',['../structMatchEngine_1_1JitterTrack.html',1,'MatchEngine']]],
@@ -19,7 +19,7 @@ var searchData=
   ['jobof_16',['jobof',['../classDebugInspector.html#a13c78f04b4d0b8a84e9a50fd6d3d5111',1,'DebugInspector::jobOf()'],['../classSandboxRecorder.html#aff351ec51dc16e6d2aa23c15abf8aa21',1,'SandboxRecorder::jobOf()']]],
   ['joboffer_17',['JobOffer',['../structJobOffer.html',1,'']]],
   ['jobs_18',['jobs',['../classThreadPool.html#a4e4fec6f69a42f1d9f9c3764f4f1d728',1,'ThreadPool::jobs'],['../classDebugInspector.html#a520598b4cd1e43cac641331e35016f01',1,'DebugInspector::JOBS'],['../classBenchRunner.html#ae81c52a82d7f840b7266cb66d9b8371b',1,'BenchRunner::jobs'],['../structDebugInspector_1_1AsOf.html#abd0ae43b9c055b7b56218a03fa510017',1,'DebugInspector::AsOf::jobs'],['../classSandboxRecorder.html#a4b5db52d33ff5a0a828d9d008e01772e',1,'SandboxRecorder::jobs']]],
-  ['jockey_19',['jockey',['../structMatchPlayerInput.html#a66e69cbdfa214f353433527870266389',1,'MatchPlayerInput::jockey'],['../classMatchPlayController.html#ac4322f7813d8053209344d6652eaa7b9a9ab808d61fe7764ddfcdfcda91d8ae63',1,'MatchPlayController::JOCKEY']]],
+  ['jockey_19',['jockey',['../classMatchPlayController.html#ac4322f7813d8053209344d6652eaa7b9a9ab808d61fe7764ddfcdfcda91d8ae63',1,'MatchPlayController::JOCKEY'],['../structMatchPlayerInput.html#a66e69cbdfa214f353433527870266389',1,'MatchPlayerInput::jockey']]],
   ['jockey_5fcontain_5fmetres_20',['JOCKEY_CONTAIN_METRES',['../structMatchTuning_1_1Control.html#adcd92042d3514b0dddbb0dc74aa0bc29',1,'MatchTuning::Control']]],
   ['jockey_5fspeed_5fshare_21',['JOCKEY_SPEED_SHARE',['../structMatchTuning_1_1Control.html#aa251fdd1e16f246d361e3d7f6d51b7c7',1,'MatchTuning::Control']]],
   ['jockey_5ftake_5fon_5fpenalty_22',['JOCKEY_TAKE_ON_PENALTY',['../structMatchTuning_1_1Control.html#afee063ec9a037a5b150db55ef9e3dc22',1,'MatchTuning::Control']]],

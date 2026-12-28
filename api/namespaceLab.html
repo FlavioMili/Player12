@@ -256,10 +256,11 @@ Functions</h2></td></tr>
 <tr class="separator:a31cb50dc9742822bfce5e518aa69c974"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a41dd56fb4f528baf0b688db7f592440d" id="r_a41dd56fb4f528baf0b688db7f592440d"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1Estimate.html">Estimate</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a41dd56fb4f528baf0b688db7f592440d">medianEstimate</a> (std::span&lt; const double &gt; values)</td></tr>
 <tr class="separator:a41dd56fb4f528baf0b688db7f592440d"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a51901315efabbcc3f1e29d2ae7607664" id="r_a51901315efabbcc3f1e29d2ae7607664"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1Estimate.html">Estimate</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a51901315efabbcc3f1e29d2ae7607664">bootstrapEstimate</a> (std::size_t units, const std::function&lt; double(std::span&lt; const std::size_t &gt;)&gt; &amp;statistic, std::uint64_t seed, int resamples)</td></tr>
-<tr class="separator:a51901315efabbcc3f1e29d2ae7607664"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6a28ca2a93f796f29ed6d3a780525071" id="r_a6a28ca2a93f796f29ed6d3a780525071"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespaceLab.html#a0630ae14998d5a31bba3c8f90a4347cd">Verdict</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a6a28ca2a93f796f29ed6d3a780525071">classify</a> (const <a class="el" href="structLab_1_1Estimate.html">Estimate</a> &amp;estimate, const std::optional&lt; <a class="el" href="structLab_1_1Band.html">Band</a> &gt; &amp;band)</td></tr>
 <tr class="separator:a6a28ca2a93f796f29ed6d3a780525071"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a67e55d125d504be41a8c7607badb4e33" id="r_a67e55d125d504be41a8c7607badb4e33"><td class="memTemplParams" colspan="2">template&lt;typename Statistic &gt; </td></tr>
+<tr class="memitem:a67e55d125d504be41a8c7607badb4e33"><td class="memTemplItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1Estimate.html">Estimate</a>&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a67e55d125d504be41a8c7607badb4e33">bootstrapEstimate</a> (std::size_t units, const Statistic &amp;statistic, std::uint64_t seed, int resamples=400)</td></tr>
+<tr class="separator:a67e55d125d504be41a8c7607badb4e33"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a89f83534e99e89b1088b3f9cff54a390" id="r_a89f83534e99e89b1088b3f9cff54a390"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a89f83534e99e89b1088b3f9cff54a390">writeTraceHeader</a> (std::ostream &amp;out)</td></tr>
 <tr class="separator:a89f83534e99e89b1088b3f9cff54a390"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae873c642d06cf7e610b8d01f7788ffc2" id="r_ae873c642d06cf7e610b8d01f7788ffc2"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#ae873c642d06cf7e610b8d01f7788ffc2">writeTraceRows</a> (std::ostream &amp;out, std::string_view <a class="el" href="match__stadium__3d_8cpp.html#a7ba5d0a041a28d59606f43a04630d283">run</a>, int tick, const <a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine)</td></tr>
@@ -513,11 +514,13 @@ template&lt;typename Column &gt; </div>
 
 </div>
 </div>
-<a id="a51901315efabbcc3f1e29d2ae7607664" name="a51901315efabbcc3f1e29d2ae7607664"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a51901315efabbcc3f1e29d2ae7607664">&#9670;&#160;</a></span>bootstrapEstimate()</h2>
+<a id="a67e55d125d504be41a8c7607badb4e33" name="a67e55d125d504be41a8c7607badb4e33"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a67e55d125d504be41a8c7607badb4e33">&#9670;&#160;</a></span>bootstrapEstimate()</h2>
 
 <div class="memitem">
 <div class="memproto">
+<div class="memtemplate">
+template&lt;typename Statistic &gt; </div>
       <table class="memname">
         <tr>
           <td class="memname"><a class="el" href="structLab_1_1Estimate.html">Estimate</a> Lab::bootstrapEstimate </td>
@@ -528,7 +531,7 @@ template&lt;typename Column &gt; </div>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const std::function&lt; double(std::span&lt; const std::size_t &gt;)&gt; &amp;&#160;</td>
+          <td class="paramtype">const Statistic &amp;&#160;</td>
           <td class="paramname"><em>statistic</em>, </td>
         </tr>
         <tr>

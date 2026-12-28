@@ -18,6 +18,8 @@ var classPlayerProfileScene =
     [ "renderContent", "classPlayerProfileScene.html#a31ac8e72e14cbef0d3034c4f3b6549fe", null ],
     [ "renderDialogs", "classPlayerProfileScene.html#a7d2d67604317973c55fc9a3428a007f4", null ],
     [ "renderHeader", "classPlayerProfileScene.html#a63579f7c2d167d42f8155919384be007", null ],
+    [ "renderOwnedActions", "classPlayerProfileScene.html#aadeb2be34f99f4f98ff5581fe7b6da63", null ],
+    [ "renderRecruitmentActions", "classPlayerProfileScene.html#a23ab0b0b0c78b93cd9633898162cc603", null ],
     [ "renderScouting", "classPlayerProfileScene.html#aba9956e830b6d61983fbac74d7d1f0ac", null ],
     [ "renderSkills", "classPlayerProfileScene.html#a34889e171d6a7a4ae6d1468a55f5c79e", null ],
     [ "renderStatistics", "classPlayerProfileScene.html#a2956af792b80ee237c0481cca1e9e6fd", null ],

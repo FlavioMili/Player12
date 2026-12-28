@@ -521,6 +521,8 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a7ad10231188871ac029a145dbde505de"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a7089a7f1a1a23afb47242d531389cf99" id="r_a7089a7f1a1a23afb47242d531389cf99"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a7089a7f1a1a23afb47242d531389cf99">evaluateAndActForTeam</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id)</td></tr>
 <tr class="separator:a7089a7f1a1a23afb47242d531389cf99"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8d632dc300493aa49586b7a30227c8bc" id="r_a8d632dc300493aa49586b7a30227c8bc"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a8d632dc300493aa49586b7a30227c8bc">sellSurplus</a> (<a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> team_id, <a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> role, int surplus_count)</td></tr>
+<tr class="separator:a8d632dc300493aa49586b7a30227c8bc"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a949eb34210c2a9b1561aaaba09421051" id="r_a949eb34210c2a9b1561aaaba09421051"><td class="memItemLeft" align="right" valign="top">std::vector&lt; <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#a949eb34210c2a9b1561aaaba09421051">findTargetsForRole</a> (<a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> role, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> buyer_id, const <a class="el" href="structGameController_1_1SquadNeeds.html">SquadNeeds</a> &amp;needs) const</td></tr>
 <tr class="separator:a949eb34210c2a9b1561aaaba09421051"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acd7b2770f1e613bcf0043bede4a2fcd9" id="r_acd7b2770f1e613bcf0043bede4a2fcd9"><td class="memItemLeft" align="right" valign="top"><a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classGameController.html#acd7b2770f1e613bcf0043bede4a2fcd9">getRoleCategory</a> (<a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a> role) const</td></tr>
@@ -9714,6 +9716,41 @@ Static Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="a8d632dc300493aa49586b7a30227c8bc" name="a8d632dc300493aa49586b7a30227c8bc"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8d632dc300493aa49586b7a30227c8bc">&#9670;&#160;</a></span>sellSurplus()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool GameController::sellSurplus </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a>&#160;</td>
+          <td class="paramname"><em>team_id</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#ae1e198be4ce1cfce8be42795524c8900">PlayerRole</a>&#160;</td>
+          <td class="paramname"><em>role</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int&#160;</td>
+          <td class="paramname"><em>surplus_count</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+<p>Lists the weakest of a role's surplus; true when he is on the market. </p>
+
+</div>
+</div>
 <a id="aa83359e1f8ae6b7156bc86d59ec2ebb7" name="aa83359e1f8ae6b7156bc86d59ec2ebb7"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa83359e1f8ae6b7156bc86d59ec2ebb7">&#9670;&#160;</a></span>sendCounter()</h2>
 
@@ -11675,7 +11712,7 @@ Static Private Attributes</h2></td></tr>
       </table>
   </td>
   <td class="mlabels-right">
-<span class="mlabels"><span class="mlabel">mutable</span><span class="mlabel">private</span></span>  </td>
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
   </tr>
 </table>
 </div><div class="memdoc">

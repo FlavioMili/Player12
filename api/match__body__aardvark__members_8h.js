@@ -1,5 +1,6 @@
 var match__body__aardvark__members_8h =
 [
+    [ "advanceLaneAardvark", "match__body__aardvark__members_8h.html#a2a3d7a4b9c2bf065d4b875940789775a", null ],
     [ "aerialStrengthAardvark", "match__body__aardvark__members_8h.html#a1af5a765f3294542626ff18c560f4efa", null ],
     [ "attemptSaveAardvark", "match__body__aardvark__members_8h.html#aed1418f59682d105060541eae2ef59a6", null ],
     [ "ballBehindReachAardvark", "match__body__aardvark__members_8h.html#aea9d3745da33addd3376eca7fec2f3a3", null ],
@@ -12,8 +13,10 @@ var match__body__aardvark__members_8h =
     [ "currentTopSpeedAardvark", "match__body__aardvark__members_8h.html#af6629a04e76e8a526d753ff27262fce1", null ],
     [ "diveGoalkeeperAardvark", "match__body__aardvark__members_8h.html#aee145389fc8193967a79ddb62069d2bf", null ],
     [ "executionErrorScaleAardvark", "match__body__aardvark__members_8h.html#a519788b3cca24ee78d6daf4ef135e1df", null ],
+    [ "faceLaneAardvark", "match__body__aardvark__members_8h.html#a146b061fa26cb3c2e42b82ef4cf48bc3", null ],
     [ "feetReachAardvark", "match__body__aardvark__members_8h.html#ab54efc1894459c50ee6dd7aa52e3e4e8", null ],
     [ "followsRoutesAardvark", "match__body__aardvark__members_8h.html#aa741d2ac4aaacf3e9fdc784598bd83a9", null ],
+    [ "gatherMoverAardvark", "match__body__aardvark__members_8h.html#adbeae179676afb0862562de26a319b7d", null ],
     [ "headerClearanceSpeedAardvark", "match__body__aardvark__members_8h.html#a3f58f64ea8b8b5481c755824061e9dec", null ],
     [ "headerPaceAardvark", "match__body__aardvark__members_8h.html#a0f1fa4ad49b366dae6b25c9419221bf3", null ],
     [ "heavyTouchVelocityAardvark", "match__body__aardvark__members_8h.html#ab1cde1d5541c62c92bd4f328f5fd3b54", null ],

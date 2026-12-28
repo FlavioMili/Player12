@@ -17,6 +17,7 @@ var classStandingsScene =
     [ "renderCupTie", "classStandingsScene.html#ad2e06ff2a97e86d4cac4922c9956ddc6", null ],
     [ "renderHighlights", "classStandingsScene.html#aa8b0ad01e1d5d87d19ae983bdd771e30", null ],
     [ "renderNeeds", "classStandingsScene.html#a09d72733d149430e15594a4a1b45d3eb", null ],
+    [ "renderPastSeasonOptions", "classStandingsScene.html#a3401e053a9dc9f71db73d04cd571b3f3", null ],
     [ "renderScorers", "classStandingsScene.html#a7a3056eecf9fa965b7f9c107cb627f0c", null ],
     [ "renderSeasonSelector", "classStandingsScene.html#aeab0836ed7c9575c16c8ccf9cbf80d97", null ],
     [ "renderStandingRow", "classStandingsScene.html#aaa0e2433fe38e12b9bc1c980b126d21b", null ],

@@ -58,7 +58,7 @@ var namespaceLab =
       [ "NotMeasured", "namespaceLab.html#a0630ae14998d5a31bba3c8f90a4347cda7a86c759c50630583bb127814b9a78db", null ]
     ] ],
     [ "addBlockCheck", "namespaceLab.html#a659fdcb4dd7186772b96932f656a8757", null ],
-    [ "bootstrapEstimate", "namespaceLab.html#a51901315efabbcc3f1e29d2ae7607664", null ],
+    [ "bootstrapEstimate", "namespaceLab.html#a67e55d125d504be41a8c7607badb4e33", null ],
     [ "buildLabLineup", "namespaceLab.html#af25298218d60a8e0f26ad97014c339d1", null ],
     [ "buildUniformLineup", "namespaceLab.html#abd37111ca4a749daac62cbaff834c1bd", null ],
     [ "classify", "namespaceLab.html#a6a28ca2a93f796f29ed6d3a780525071", null ],

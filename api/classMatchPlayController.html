@@ -204,6 +204,12 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a7245f81cd330aa8af94ec3a35f5f9c4a"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a0f1450a68659e7d764793f66823d1c1a" id="r_a0f1450a68659e7d764793f66823d1c1a"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchPlayController.html#a0f1450a68659e7d764793f66823d1c1a">applySwitchingRules</a> (<a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> current, bool idle)</td></tr>
 <tr class="separator:a0f1450a68659e7d764793f66823d1c1a"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a6350f4025f598ecd59bf236b1da3425d" id="r_a6350f4025f598ecd59bf236b1da3425d"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchPlayController.html#a6350f4025f598ecd59bf236b1da3425d">switchToPassReceiver</a> (<a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine, <a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> current)</td></tr>
+<tr class="separator:a6350f4025f598ecd59bf236b1da3425d"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aea01cfb0a7321ebc1cf5d5197a548216" id="r_aea01cfb0a7321ebc1cf5d5197a548216"><td class="memItemLeft" align="right" valign="top"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchPlayController.html#aea01cfb0a7321ebc1cf5d5197a548216">keepControlledMan</a> (<a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine, bool idle)</td></tr>
+<tr class="separator:aea01cfb0a7321ebc1cf5d5197a548216"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a8c3c5457c678d8a8f47d735fc854aad8" id="r_a8c3c5457c678d8a8f47d735fc854aad8"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classMatchPlayController.html#a8c3c5457c678d8a8f47d735fc854aad8">applyButtons</a> (<a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;engine, bool defending)</td></tr>
+<tr class="separator:a8c3c5457c678d8a8f47d735fc854aad8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-static-methods" name="pri-static-methods"></a>
 Static Private Member Functions</h2></td></tr>
@@ -373,6 +379,43 @@ Private Attributes</h2></td></tr>
 </div>
 </div>
 <h2 class="groupheader">Member Function Documentation</h2>
+<a id="a8c3c5457c678d8a8f47d735fc854aad8" name="a8c3c5457c678d8a8f47d735fc854aad8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8c3c5457c678d8a8f47d735fc854aad8">&#9670;&#160;</a></span>applyButtons()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchPlayController::applyButtons </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;&#160;</td>
+          <td class="paramname"><em>engine</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>defending</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Action buttons: one-shot actions, or a hold that charges power. </p>
+
+</div>
+</div>
 <a id="a0f1450a68659e7d764793f66823d1c1a" name="a0f1450a68659e7d764793f66823d1c1a"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0f1450a68659e7d764793f66823d1c1a">&#9670;&#160;</a></span>applySwitchingRules()</h2>
 
@@ -748,6 +791,43 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="aea01cfb0a7321ebc1cf5d5197a548216" name="aea01cfb0a7321ebc1cf5d5197a548216"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aea01cfb0a7321ebc1cf5d5197a548216">&#9670;&#160;</a></span>keepControlledMan()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a> MatchPlayController::keepControlledMan </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;&#160;</td>
+          <td class="paramname"><em>engine</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>idle</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p>Replaces a lost man at once; returns the footballer in control. </p>
+
+</div>
+</div>
 <a id="a642745c02366db76296cd04b09be6486" name="a642745c02366db76296cd04b09be6486"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a642745c02366db76296cd04b09be6486">&#9670;&#160;</a></span>lastInput()</h2>
 
@@ -1051,6 +1131,42 @@ Private Attributes</h2></td></tr>
 </table>
 </div><div class="memdoc">
 <p>Hands control to <code>player</code> now, keeping the device state. </p>
+
+</div>
+</div>
+<a id="a6350f4025f598ecd59bf236b1da3425d" name="a6350f4025f598ecd59bf236b1da3425d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6350f4025f598ecd59bf236b1da3425d">&#9670;&#160;</a></span>switchToPassReceiver()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchPlayController::switchToPassReceiver </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classMatchEngine.html">MatchEngine</a> &amp;&#160;</td>
+          <td class="paramname"><em>engine</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="types_8h.html#a93dcecc4aec7387438b9cabd8a28dfdb">PlayerID</a>&#160;</td>
+          <td class="paramname"><em>current</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
 
 </div>
 </div>

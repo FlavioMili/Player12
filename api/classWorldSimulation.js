@@ -68,6 +68,7 @@ var classWorldSimulation =
     [ "recordGateReceipts", "classWorldSimulation.html#a30f69dacd7ec26a256ede6df49e31edc", null ],
     [ "refreshAiLineups", "classWorldSimulation.html#a44071af095a2bba067b2e0d0899b5ccf", null ],
     [ "renewAiContracts", "classWorldSimulation.html#af18c8d4e89c99751e6098e7339e992ea", null ],
+    [ "reportManagedMatch", "classWorldSimulation.html#a456424315aa8e2897cd1d16f78de9cd1", null ],
     [ "rescueByOwner", "classWorldSimulation.html#a6e7c61bd6c9c720f8573965fb12adc8e", null ],
     [ "retirePlayers", "classWorldSimulation.html#a1148e4fdbad3782c7f880e4be2ee1798", null ],
     [ "reviewCash", "classWorldSimulation.html#a9043fc0d5d38209b435cd628c361072b", null ],

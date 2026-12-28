@@ -9,7 +9,7 @@ var lab__stats_8h =
       [ "Info", "lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda4059b0251f66a18cb56f544728796875", null ],
       [ "NotMeasured", "lab__stats_8h.html#a0630ae14998d5a31bba3c8f90a4347cda7a86c759c50630583bb127814b9a78db", null ]
     ] ],
-    [ "bootstrapEstimate", "lab__stats_8h.html#a51901315efabbcc3f1e29d2ae7607664", null ],
+    [ "bootstrapEstimate", "lab__stats_8h.html#a67e55d125d504be41a8c7607badb4e33", null ],
     [ "classify", "lab__stats_8h.html#a6a28ca2a93f796f29ed6d3a780525071", null ],
     [ "meanEstimate", "lab__stats_8h.html#a834569cff10372fb0fee0154bd910599", null ],
     [ "medianEstimate", "lab__stats_8h.html#a41dd56fb4f528baf0b688db7f592440d", null ],

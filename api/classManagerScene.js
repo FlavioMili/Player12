@@ -15,6 +15,7 @@ var classManagerScene =
       [ "JOB_CENTRE", "classManagerScene.html#a9a2fd9fab81d57fb2314df375bd8433aaa6a21c1f42c6c977d287782efa0ecfcb", null ]
     ] ],
     [ "ManagerScene", "classManagerScene.html#acfd7cef2336d04eac042180f3bfb1e62", null ],
+    [ "acceptOffer", "classManagerScene.html#aac5e636db4d99303083f6ef9d521bdf2", null ],
     [ "counterDemand", "classManagerScene.html#af630096427b331a7a4ecd92228d7f4b9", null ],
     [ "getID", "classManagerScene.html#a5bd612a3af310225eb9a5657f2bb5260", null ],
     [ "navSection", "classManagerScene.html#a5e65ce5bc566793e46f163c99e063c55", null ],

@@ -157,6 +157,12 @@ Functions</h2></td></tr>
 <tr class="separator:a655f652e7c219da4b693ad193a7dc469"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3877a75373c73833bc27d7641a11afa6" id="r_a3877a75373c73833bc27d7641a11afa6"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__out__of__play__binturong__members_8h.html#a3877a75373c73833bc27d7641a11afa6">completeRestartBinturong</a> ()</td></tr>
 <tr class="separator:a3877a75373c73833bc27d7641a11afa6"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:aa9d636a19fc23919d21132a222451b53" id="r_aa9d636a19fc23919d21132a222451b53"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__out__of__play__binturong__members_8h.html#aa9d636a19fc23919d21132a222451b53">restartMustWaitBinturong</a> (<a class="el" href="structMatchPlayer.html">MatchPlayer</a> *taker, <a class="el" href="match__state_8h.html#aca6448151e924d2cb062632532d9081f">MatchState</a> restartState, bool userPass, bool walksUp)</td></tr>
+<tr class="separator:aa9d636a19fc23919d21132a222451b53"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a885f138837305ef1a3c1d19718a5a1a5" id="r_a885f138837305ef1a3c1d19718a5a1a5"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__out__of__play__binturong__members_8h.html#a885f138837305ef1a3c1d19718a5a1a5">penaltyRunUpPendingBinturong</a> (const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;taker)</td></tr>
+<tr class="separator:a885f138837305ef1a3c1d19718a5a1a5"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a99f6ed9cfd9c5b3004466395c21ff6d5" id="r_a99f6ed9cfd9c5b3004466395c21ff6d5"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="match__out__of__play__binturong__members_8h.html#a99f6ed9cfd9c5b3004466395c21ff6d5">takeRestartKickBinturong</a> (<a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;taker, const std::optional&lt; RestartLineUp &gt; &amp;linedUp, <a class="el" href="match__state_8h.html#aca6448151e924d2cb062632532d9081f">MatchState</a> restartState, bool userPass)</td></tr>
+<tr class="separator:a99f6ed9cfd9c5b3004466395c21ff6d5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
 <h2 class="groupheader">Function Documentation</h2>
 <a id="afbd488b3358431a5157aa659dc01dcf4" name="afbd488b3358431a5157aa659dc01dcf4"></a>
@@ -393,6 +399,24 @@ Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="a885f138837305ef1a3c1d19718a5a1a5" name="a885f138837305ef1a3c1d19718a5a1a5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a885f138837305ef1a3c1d19718a5a1a5">&#9670;&#160;</a></span>penaltyRunUpPendingBinturong()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchEngine::penaltyRunUpPendingBinturong </td>
+          <td>(</td>
+          <td class="paramtype">const <a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>taker</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
 <a id="a8e095f76842ad2d4633a9a41c2307ee5" name="a8e095f76842ad2d4633a9a41c2307ee5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8e095f76842ad2d4633a9a41c2307ee5">&#9670;&#160;</a></span>placeDeadBallBinturong()</h2>
 
@@ -428,6 +452,46 @@ Functions</h2></td></tr>
           <td></td>
           <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
           <td class="paramname"><em>spot</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="aa9d636a19fc23919d21132a222451b53" name="aa9d636a19fc23919d21132a222451b53"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa9d636a19fc23919d21132a222451b53">&#9670;&#160;</a></span>restartMustWaitBinturong()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool MatchEngine::restartMustWaitBinturong </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structMatchPlayer.html">MatchPlayer</a> *&#160;</td>
+          <td class="paramname"><em>taker</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="match__state_8h.html#aca6448151e924d2cb062632532d9081f">MatchState</a>&#160;</td>
+          <td class="paramname"><em>restartState</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>userPass</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>walksUp</em>&#160;</td>
         </tr>
         <tr>
           <td></td>
@@ -613,6 +677,46 @@ Functions</h2></td></tr>
           <td class="paramtype"><a class="el" href="structPitchPoint.html">PitchPoint</a>&#160;</td>
           <td class="paramname"><em>spot</em></td><td>)</td>
           <td></td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+</div>
+</div>
+<a id="a99f6ed9cfd9c5b3004466395c21ff6d5" name="a99f6ed9cfd9c5b3004466395c21ff6d5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a99f6ed9cfd9c5b3004466395c21ff6d5">&#9670;&#160;</a></span>takeRestartKickBinturong()</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">void MatchEngine::takeRestartKickBinturong </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structMatchPlayer.html">MatchPlayer</a> &amp;&#160;</td>
+          <td class="paramname"><em>taker</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::optional&lt; RestartLineUp &gt; &amp;&#160;</td>
+          <td class="paramname"><em>linedUp</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="match__state_8h.html#aca6448151e924d2cb062632532d9081f">MatchState</a>&#160;</td>
+          <td class="paramname"><em>restartState</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>userPass</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
         </tr>
       </table>
 </div><div class="memdoc">

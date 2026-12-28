@@ -227,6 +227,8 @@ Private Member Functions</h2></td></tr>
 <tr class="separator:a4e7e7d696fcb91320e336cf1a6179ac8"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a4e8f81a8339618683008797c1c7c96a4" id="r_a4e8f81a8339618683008797c1c7c96a4"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a4e8f81a8339618683008797c1c7c96a4">progressFinals</a> (<a class="el" href="structNationalTeams_1_1Finals.html">Finals</a> &amp;entry, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;today, <a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;<a class="el" href="world__runtime_8cpp.html#a1c8861c05e97e9a8f48d86d94292921b">world</a>)</td></tr>
 <tr class="separator:a4e8f81a8339618683008797c1c7c96a4"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a24e0ddfec80730591aade8792cdf324f" id="r_a24e0ddfec80730591aade8792cdf324f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a24e0ddfec80730591aade8792cdf324f">crownFinalists</a> (<a class="el" href="structNationalTeams_1_1Finals.html">Finals</a> &amp;entry, const std::vector&lt; const <a class="el" href="structInternational_1_1Fixture.html">International::Fixture</a> * &gt; &amp;knockouts, <a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a> champion, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;today, <a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;<a class="el" href="world__runtime_8cpp.html#a1c8861c05e97e9a8f48d86d94292921b">world</a>)</td></tr>
+<tr class="separator:a24e0ddfec80730591aade8792cdf324f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a3fcffc0ce5862652bc8abfa33fd0cb9f" id="r_a3fcffc0ce5862652bc8abfa33fd0cb9f"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a3fcffc0ce5862652bc8abfa33fd0cb9f">announceWindow</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;today, const std::vector&lt; <a class="el" href="structGameDateValue.html">GameDateValue</a> &gt; &amp;match_days, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;<a class="el" href="synth_8cpp.html#a96c2ad5611cd5302c6e5cf2a9a4bf73b">start</a>, const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;end, <a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;<a class="el" href="world__runtime_8cpp.html#a1c8861c05e97e9a8f48d86d94292921b">world</a>, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
 <tr class="separator:a3fcffc0ce5862652bc8abfa33fd0cb9f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6e434ad608a973f46d127a8780ff1332" id="r_a6e434ad608a973f46d127a8780ff1332"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classNationalTeams.html#a6e434ad608a973f46d127a8780ff1332">playMatches</a> (const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;today, <a class="el" href="classMatchScheduler.html">MatchScheduler</a> &amp;scheduler, <a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;<a class="el" href="world__runtime_8cpp.html#a1c8861c05e97e9a8f48d86d94292921b">world</a>, <a class="el" href="types_8h.html#a57143f6ccbdf5a5d9724b986cbdafb31">TeamID</a> managed_team_id)</td></tr>
@@ -447,6 +449,61 @@ Private Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 <p>Most capped players (ties: goals, then ID). </p>
+
+</div>
+</div>
+<a id="a24e0ddfec80730591aade8792cdf324f" name="a24e0ddfec80730591aade8792cdf324f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a24e0ddfec80730591aade8792cdf324f">&#9670;&#160;</a></span>crownFinalists()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void NationalTeams::crownFinalists </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="structNationalTeams_1_1Finals.html">Finals</a> &amp;&#160;</td>
+          <td class="paramname"><em>entry</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const std::vector&lt; const <a class="el" href="structInternational_1_1Fixture.html">International::Fixture</a> * &gt; &amp;&#160;</td>
+          <td class="paramname"><em>knockouts</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="languages_8h.html#a15be38758ec16bd1229f53bd53c7084d">Language</a>&#160;</td>
+          <td class="paramname"><em>champion</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">const <a class="el" href="structGameDateValue.html">GameDateValue</a> &amp;&#160;</td>
+          <td class="paramname"><em>today</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype"><a class="el" href="classWorldSimulation.html">WorldSimulation</a> &amp;&#160;</td>
+          <td class="paramname"><em>world</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">private</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+<p><a class="el" href="namespaceRecords.html" title="Comparison rules of the records book.">Records</a> the winner of the played final and tells the manager. </p>
 
 </div>
 </div>

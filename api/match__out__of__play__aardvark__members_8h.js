@@ -10,5 +10,6 @@ var match__out__of__play__aardvark__members_8h =
     [ "setupGoalKickAardvark", "match__out__of__play__aardvark__members_8h.html#a2eec7c7663830d1e97380aa457158245", null ],
     [ "setupPenaltyAardvark", "match__out__of__play__aardvark__members_8h.html#af1ae130c59bd4514ee761acf1615690e", null ],
     [ "setupThrowInAardvark", "match__out__of__play__aardvark__members_8h.html#a1128f3526838a1519db6726281ea2294", null ],
+    [ "takeRestartKickAardvark", "match__out__of__play__aardvark__members_8h.html#a93996e3588c4154724280c2209ad0bfa", null ],
     [ "updateBallInNetAardvark", "match__out__of__play__aardvark__members_8h.html#ac9c719aca29fcc323fc7a3cf559d5ef4", null ]
 ];

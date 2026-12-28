@@ -24,6 +24,7 @@ var classManagementScene =
     [ "renderSidebar", "classManagementScene.html#add77952a606d424f1705fa775f5c5573", null ],
     [ "renderSidebarFlyout", "classManagementScene.html#ad8e7445932b426c1b332452a6295758d", null ],
     [ "renderSwipeIndicator", "classManagementScene.html#a3810c490bfbac0741425597b3b38312d", null ],
+    [ "renderToast", "classManagementScene.html#a9af4bb34be7ffd38d7428f9676a44d03", null ],
     [ "renderTopBar", "classManagementScene.html#a3c695bfbb589602a81e438b913818a9c", null ],
     [ "showToast", "classManagementScene.html#a2f8e03d579276bee8760a49d393e7364", null ],
     [ "syncClubAccent", "classManagementScene.html#a0744592e1a97eb4c7b9c60b275f3247f", null ],

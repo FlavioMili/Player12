@@ -170,9 +170,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:adbe5b0a10ff3e92981b53fd2ed28691c" id="r_adbe5b0a10ff3e92981b53fd2ed28691c"><td class="memItemLeft" align="right" valign="top">std::uint32_t&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInput_1_1ActionRegistry.html#adbe5b0a10ff3e92981b53fd2ed28691c">revision</a> () const</td></tr>
 <tr class="memdesc:adbe5b0a10ff3e92981b53fd2ed28691c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Bumped by every binding change (for cached labels).  <br /></td></tr>
 <tr class="separator:adbe5b0a10ff3e92981b53fd2ed28691c"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a506c6ffca4e1b751850ef46bc087604b" id="r_a506c6ffca4e1b751850ef46bc087604b"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classInput_1_1ActionRegistry.html#a506c6ffca4e1b751850ef46bc087604b">forEach</a> (<a class="el" href="namespaceInput.html#aa2e50dbf7534ce80973bdf57266a4bb2">Category</a> category, const std::function&lt; void(<a class="el" href="namespaceInput.html#ae21bcac01afd70fd8b52042f4269524a">ActionId</a>, const <a class="el" href="structInput_1_1Action.html">Action</a> &amp;)&gt; &amp;visit) const</td></tr>
-<tr class="memdesc:a506c6ffca4e1b751850ef46bc087604b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls <code>visit</code> for each action of a category, in order.  <br /></td></tr>
-<tr class="separator:a506c6ffca4e1b751850ef46bc087604b"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab1147958577578bb17856d70224007a5" id="r_ab1147958577578bb17856d70224007a5"><td class="memTemplParams" colspan="2">template&lt;typename Visit &gt; </td></tr>
+<tr class="memitem:ab1147958577578bb17856d70224007a5"><td class="memTemplItemLeft" align="right" valign="top">void&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="classInput_1_1ActionRegistry.html#ab1147958577578bb17856d70224007a5">forEach</a> (<a class="el" href="namespaceInput.html#aa2e50dbf7534ce80973bdf57266a4bb2">Category</a> category, Visit &amp;&amp;visit) const</td></tr>
+<tr class="memdesc:ab1147958577578bb17856d70224007a5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls <code>visit</code> for each action of a category, in order.  <br /></td></tr>
+<tr class="separator:ab1147958577578bb17856d70224007a5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="pri-methods" name="pri-methods"></a>
 Private Member Functions</h2></td></tr>
@@ -350,11 +351,16 @@ Private Attributes</h2></td></tr>
 
 </div>
 </div>
-<a id="a506c6ffca4e1b751850ef46bc087604b" name="a506c6ffca4e1b751850ef46bc087604b"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a506c6ffca4e1b751850ef46bc087604b">&#9670;&#160;</a></span>forEach()</h2>
+<a id="ab1147958577578bb17856d70224007a5" name="ab1147958577578bb17856d70224007a5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab1147958577578bb17856d70224007a5">&#9670;&#160;</a></span>forEach()</h2>
 
 <div class="memitem">
 <div class="memproto">
+<div class="memtemplate">
+template&lt;typename Visit &gt; </div>
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
       <table class="memname">
         <tr>
           <td class="memname">void Input::ActionRegistry::forEach </td>
@@ -365,7 +371,7 @@ Private Attributes</h2></td></tr>
         <tr>
           <td class="paramkey"></td>
           <td></td>
-          <td class="paramtype">const std::function&lt; void(<a class="el" href="namespaceInput.html#ae21bcac01afd70fd8b52042f4269524a">ActionId</a>, const <a class="el" href="structInput_1_1Action.html">Action</a> &amp;)&gt; &amp;&#160;</td>
+          <td class="paramtype">Visit &amp;&amp;&#160;</td>
           <td class="paramname"><em>visit</em>&#160;</td>
         </tr>
         <tr>
@@ -374,6 +380,11 @@ Private Attributes</h2></td></tr>
           <td></td><td> const</td>
         </tr>
       </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
 </div><div class="memdoc">
 
 <p>Calls <code>visit</code> for each action of a category, in order. </p>

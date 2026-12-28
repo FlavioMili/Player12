@@ -443,6 +443,7 @@ var classGameController =
     [ "scoutShortlist", "classGameController.html#aecf37722db5623fdfa3e0b83dc68a817", null ],
     [ "searchScoutedPlayers", "classGameController.html#ae319da6f160740606f464f710927955d", null ],
     [ "selectManagedTeam", "classGameController.html#ad7cc4e36fdc7d94d6629ae6535b5ce63", null ],
+    [ "sellSurplus", "classGameController.html#a8d632dc300493aa49586b7a30227c8bc", null ],
     [ "sendCounter", "classGameController.html#aa83359e1f8ae6b7156bc86d59ec2ebb7", null ],
     [ "setAssistantFixesLineup", "classGameController.html#a9ad5f18f23bf6aa420dcc10f4ecddb68", null ],
     [ "setAutosavePolicy", "classGameController.html#a98f460b642e7f93e9391c6df72152f21", null ],

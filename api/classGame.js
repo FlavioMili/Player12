@@ -55,6 +55,7 @@ var classGame =
     [ "leaveManagedTeam", "classGame.html#a9405c4c212a9f5f3389f46435d989184", null ],
     [ "loadGame", "classGame.html#aa574d129f713c4b0ed4114c5d5224be3", null ],
     [ "postLineupRepairs", "classGame.html#a6a9e0e93590ed29fd847f066c9da72d1", null ],
+    [ "prepareFixture", "classGame.html#a42c309232e6428515e6f1684b76799a7", null ],
     [ "previewMatchdaySquadFix", "classGame.html#a112bd51e0e4ccce6b91bb0ce254a721a", null ],
     [ "recordCareerMatch", "classGame.html#afe42a8f74401dc8e6d9439d26bb06a1a", null ],
     [ "registeredLineup", "classGame.html#a1e8c562a938b1ef55ed77ac05662c997", null ],

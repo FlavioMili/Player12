@@ -11,6 +11,7 @@ var classNationalTeams =
     [ "addFixture", "classNationalTeams.html#a9a52d45d22a2bafd66410423cb55a309", null ],
     [ "announceWindow", "classNationalTeams.html#a3fcffc0ce5862652bc8abfa33fd0cb9f", null ],
     [ "capsLeaders", "classNationalTeams.html#a41bbee3aa279feefd5f79b7c5ea94a1a", null ],
+    [ "crownFinalists", "classNationalTeams.html#a24e0ddfec80730591aade8792cdf324f", null ],
     [ "deserialize", "classNationalTeams.html#a69c2dd36ef237f994c2d60a9b1b4fc00", null ],
     [ "drawFinals", "classNationalTeams.html#a4e7e7d696fcb91320e336cf1a6179ac8", null ],
     [ "dutyNation", "classNationalTeams.html#a44dde2b157b5c008bc054faea9eb5e7f", null ],

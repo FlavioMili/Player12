@@ -126,6 +126,9 @@ var searchData=
   ['monthrow_123',['MonthRow',['../structAwardsScene_1_1MonthRow.html',1,'AwardsScene']]],
   ['morale_124',['Morale',['../structWorldTuning_1_1Morale.html',1,'WorldTuning']]],
   ['movementjitterstats_125',['MovementJitterStats',['../structMovementJitterStats.html',1,'']]],
-  ['movementstyle_126',['MovementStyle',['../structMatchEngine_1_1MovementStyle.html',1,'MatchEngine']]],
-  ['mover_127',['Mover',['../structSessionRun_1_1Mover.html',1,'SessionRun']]]
+  ['movementlanesaardvark_126',['MovementLanesAardvark',['../structMatchEngine_1_1MovementLanesAardvark.html',1,'MatchEngine']]],
+  ['movementlanesbinturong_127',['MovementLanesBinturong',['../structMatchEngine_1_1MovementLanesBinturong.html',1,'MatchEngine']]],
+  ['movementstyle_128',['MovementStyle',['../structMatchEngine_1_1MovementStyle.html',1,'MatchEngine']]],
+  ['mover_129',['Mover',['../structSessionRun_1_1Mover.html',1,'SessionRun']]],
+  ['moverbinturong_130',['MoverBinturong',['../structMatchEngine_1_1MoverBinturong.html',1,'MatchEngine']]]
 ];

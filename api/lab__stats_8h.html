@@ -101,12 +101,17 @@ $(document).ready(function(){initNavTree('lab__stats_8h.html',''); initResizable
   <div class="headertitle"><div class="title">lab_stats.h File Reference</div></div>
 </div><!--header-->
 <div class="contents">
-<div class="textblock"><code>#include &lt;cstddef&gt;</code><br />
+<div class="textblock"><code>#include &lt;algorithm&gt;</code><br />
+<code>#include &lt;cmath&gt;</code><br />
+<code>#include &lt;cstddef&gt;</code><br />
 <code>#include &lt;cstdint&gt;</code><br />
-<code>#include &lt;functional&gt;</code><br />
 <code>#include &lt;limits&gt;</code><br />
+<code>#include &lt;numeric&gt;</code><br />
 <code>#include &lt;optional&gt;</code><br />
+<code>#include &lt;random&gt;</code><br />
 <code>#include &lt;span&gt;</code><br />
+<code>#include &lt;vector&gt;</code><br />
+<code>#include &quot;<a class="el" href="world__rng_8h_source.html">model/world_rng.h</a>&quot;</code><br />
 </div>
 <p><a href="lab__stats_8h_source.html">Go to the source code of this file.</a></p>
 <table class="memberdecls">
@@ -147,8 +152,9 @@ Functions</h2></td></tr>
 <tr class="separator:a31cb50dc9742822bfce5e518aa69c974"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a41dd56fb4f528baf0b688db7f592440d" id="r_a41dd56fb4f528baf0b688db7f592440d"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1Estimate.html">Estimate</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a41dd56fb4f528baf0b688db7f592440d">Lab::medianEstimate</a> (std::span&lt; const double &gt; values)</td></tr>
 <tr class="separator:a41dd56fb4f528baf0b688db7f592440d"><td class="memSeparator" colspan="2">&#160;</td></tr>
-<tr class="memitem:a51901315efabbcc3f1e29d2ae7607664" id="r_a51901315efabbcc3f1e29d2ae7607664"><td class="memItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1Estimate.html">Estimate</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a51901315efabbcc3f1e29d2ae7607664">Lab::bootstrapEstimate</a> (std::size_t units, const std::function&lt; double(std::span&lt; const std::size_t &gt;)&gt; &amp;statistic, std::uint64_t seed, int resamples)</td></tr>
-<tr class="separator:a51901315efabbcc3f1e29d2ae7607664"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a67e55d125d504be41a8c7607badb4e33" id="r_a67e55d125d504be41a8c7607badb4e33"><td class="memTemplParams" colspan="2">template&lt;typename Statistic &gt; </td></tr>
+<tr class="memitem:a67e55d125d504be41a8c7607badb4e33"><td class="memTemplItemLeft" align="right" valign="top"><a class="el" href="structLab_1_1Estimate.html">Estimate</a>&#160;</td><td class="memTemplItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a67e55d125d504be41a8c7607badb4e33">Lab::bootstrapEstimate</a> (std::size_t units, const Statistic &amp;statistic, std::uint64_t seed, int resamples=400)</td></tr>
+<tr class="separator:a67e55d125d504be41a8c7607badb4e33"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a6a28ca2a93f796f29ed6d3a780525071" id="r_a6a28ca2a93f796f29ed6d3a780525071"><td class="memItemLeft" align="right" valign="top"><a class="el" href="namespaceLab.html#a0630ae14998d5a31bba3c8f90a4347cd">Verdict</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="namespaceLab.html#a6a28ca2a93f796f29ed6d3a780525071">Lab::classify</a> (const <a class="el" href="structLab_1_1Estimate.html">Estimate</a> &amp;estimate, const std::optional&lt; <a class="el" href="structLab_1_1Band.html">Band</a> &gt; &amp;band)</td></tr>
 <tr class="separator:a6a28ca2a93f796f29ed6d3a780525071"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table>
