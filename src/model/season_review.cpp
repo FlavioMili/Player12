@@ -234,6 +234,17 @@ void insertTableRow(const DatabaseConnection& db, sqlite3_stmt* stmt,
   sqlite3_reset(stmt);
   sqlite3_clear_bindings(stmt);
 }
+
+/** Writes every league table of @p season. */
+void insertSeasonTables(const DatabaseConnection& db, sqlite3_stmt* stmt,
+                        const auto& tables, std::uint16_t season,
+                        std::uint16_t start_year)
+{
+  for (auto it = tables.lower_bound({season, 0});
+       it != tables.end() && it->first.first == season; ++it)
+    for (const StandingRow& row : it->second)
+      insertTableRow(db, stmt, season, start_year, it->first.second, row);
+}
 }  // namespace
 
 namespace SeasonReviewModel
@@ -551,11 +562,7 @@ void SeasonArchive::save(const DatabaseConnection& db) const
         "position, team_id, played, won, drawn, lost, goals_for, "
         "goals_against, points) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);");
     for (const std::uint16_t season : unsaved_seasons)
-      for (auto it = tables.lower_bound({season, 0});
-           it != tables.end() && it->first.first == season; ++it)
-        for (const StandingRow& row : it->second)
-          insertTableRow(db, stmt, season, startYear(season), it->first.second,
-                         row);
+      insertSeasonTables(db, stmt, tables, season, startYear(season));
     sqlite3_finalize(stmt);
   }
   if (!reviews_dirty) return;

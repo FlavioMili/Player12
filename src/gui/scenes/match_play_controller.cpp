@@ -602,15 +602,7 @@ void MatchPlayController::applySwitchingRules(MatchEngine& engine,
   if ((carrier == nullptr) && ball.possessionState().isPass &&
       ball.possessionState().passByHome == home)
   {
-    if (const MatchPlayer* receiver =
-            (engine.getExpectedReceiver() != nullptr)
-                ? findPlayer(engine, engine.getExpectedReceiver()->getId())
-                : nullptr;
-        (receiver != nullptr) && receiver->onPitch && !receiver->isGoalkeeper &&
-        receiver->player->getId() != current)
-    {
-      switchTo(engine, receiver->player->getId());
-    }
+    switchToPassReceiver(engine, current);
     return;
   }
   // Defending or a loose ball: the best placed team-mate, not too often.
@@ -632,28 +624,23 @@ void MatchPlayController::applySwitchingRules(MatchEngine& engine,
   }
 }
 
-void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
-                                 const PlayScreenBasis& basis)
+void MatchPlayController::switchToPassReceiver(MatchEngine& engine,
+                                               PlayerID current)
 {
-  if (!active)
+  if (const MatchPlayer* receiver =
+          (engine.getExpectedReceiver() != nullptr)
+              ? findPlayer(engine, engine.getExpectedReceiver()->getId())
+              : nullptr;
+      (receiver != nullptr) && receiver->onPitch && !receiver->isGoalkeeper &&
+      receiver->player->getId() != current)
   {
-    return;
+    switchTo(engine, receiver->player->getId());
   }
-  const double now = engine.getSimulatedSeconds();
+}
 
-  float stickX = 0.0F;
-  float stickY = 0.0F;
-  readStick(stickX, stickY);
-  const bool idle = stickX == 0.0F && stickY == 0.0F;
-  if (idle && !was_idle)
-  {
-    idle_since = now;
-  }
-  was_idle = idle;
-
-  // Who is the man: a lost one (substituted, sent off) is replaced at once;
-  // otherwise the switching rules apply while the ball is in play.
-  PlayerID current = engine.getControlledPlayer();
+PlayerID MatchPlayController::keepControlledMan(MatchEngine& engine, bool idle)
+{
+  const PlayerID current = engine.getControlledPlayer();
   if (const MatchPlayer* man = findPlayer(engine, current);
       (man == nullptr) || !man->onPitch || man->isGoalkeeper)
   {
@@ -668,32 +655,11 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
   {
     applySwitchingRules(engine, current, idle);
   }
-  current = engine.getControlledPlayer();
+  return engine.getControlledPlayer();
+}
 
-  const bool hasBall = (engine.getPossessionAttachment() != nullptr) &&
-                       engine.getPossessionAttachment()->getId() == current;
-  // Defending: an opponent has the ball. Otherwise the buttons attack (a
-  // press before the ball arrives is a first-time finish or pass).
-  const bool defending = opponentHasBall(engine, home);
-
-  // Manual switch: the next best candidate; repeated presses cycle.
-  if (pressed[SWITCH] && !hasBall)
-  {
-    const PlayerID target = switchCandidate(
-        engine, home, current, now - last_manual_seconds, manual_skip);
-    if (target != 0)
-    {
-      manual_skip = current;
-      switchTo(engine, target);
-      last_manual_seconds = now;
-      current = target;
-    }
-  }
-  next_switch = switchCandidate(engine, home, current,
-                                now - last_manual_seconds, manual_skip);
-
-  // Buttons: one-shot actions, or a hold that fills the power bar and acts
-  // on release.
+void MatchPlayController::applyButtons(MatchEngine& engine, bool defending)
+{
   if (defending)
   {
     charging = MatchInputAction::NONE;
@@ -719,6 +685,56 @@ void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
       charging = MatchInputAction::NONE;
     }
   }
+}
+
+void MatchPlayController::update(MatchEngine& engine, float simulatedSeconds,
+                                 const PlayScreenBasis& basis)
+{
+  if (!active)
+  {
+    return;
+  }
+  const double now = engine.getSimulatedSeconds();
+
+  float stickX = 0.0F;
+  float stickY = 0.0F;
+  readStick(stickX, stickY);
+  const bool idle = stickX == 0.0F && stickY == 0.0F;
+  if (idle && !was_idle)
+  {
+    idle_since = now;
+  }
+  was_idle = idle;
+
+  // Who is the man: a lost one (substituted, sent off) is replaced at once;
+  // otherwise the switching rules apply while the ball is in play.
+  PlayerID current = keepControlledMan(engine, idle);
+
+  const bool hasBall = (engine.getPossessionAttachment() != nullptr) &&
+                       engine.getPossessionAttachment()->getId() == current;
+  // Defending: an opponent has the ball. Otherwise the buttons attack (a
+  // press before the ball arrives is a first-time finish or pass).
+  const bool defending = opponentHasBall(engine, home);
+
+  // Manual switch: the next best candidate; repeated presses cycle.
+  if (pressed[SWITCH] && !hasBall)
+  {
+    const PlayerID target = switchCandidate(
+        engine, home, current, now - last_manual_seconds, manual_skip);
+    if (target != 0)
+    {
+      manual_skip = current;
+      switchTo(engine, target);
+      last_manual_seconds = now;
+      current = target;
+    }
+  }
+  next_switch = switchCandidate(engine, home, current,
+                                now - last_manual_seconds, manual_skip);
+
+  // Buttons: one-shot actions, or a hold that fills the power bar and acts
+  // on release.
+  applyButtons(engine, defending);
   pressed.fill(false);
   released.fill(false);
 

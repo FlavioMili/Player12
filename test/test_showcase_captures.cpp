@@ -156,7 +156,7 @@ void frames(GUIView& view, int count)
 }
 
 /** Writes the current frame as <folder>/<name>.png. */
-void capture(const GUIView& view, const std::filesystem::path& folder,
+void capture(GUIView& view, const std::filesystem::path& folder,
              const char* name, int width = WIDTH)
 {
   const auto path = folder / (std::string(name) + ".png");

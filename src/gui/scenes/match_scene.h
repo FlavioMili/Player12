@@ -360,12 +360,21 @@ class MatchScene : public GUIScene
   MatchViewport watchViewport2D(const MatchViewport& fitted, ImVec2 viewSize,
                                 float wheelSteps);
   void renderPitchFocus();
+  void renderFocusControls();
   void renderFocusHud(ImVec2 origin, ImVec2 size);
   void renderLineupGate();
   void renderQuickResultProgress();
   void renderSandboxMatch();
   void renderSandboxOverview(float width);
   void renderSandboxTouchline(float width, float height);
+  void renderSandboxDetail(float width, float height);
+  void renderSandboxDelegate();
+  void renderSandboxLeft(bool columns, float normalSide, ImVec2 available,
+                         float gap);
+  void renderSandboxActions(float width);
+  void renderSandboxStage(float middleWidth, float mainHeight, float viewAspect,
+                          float gap, bool wideRight);
+  void prepareSandboxAnalysis();
   void renderSandboxRoster();
   void loadSandboxFonts();
   ImFont* sandbox_regular = nullptr;

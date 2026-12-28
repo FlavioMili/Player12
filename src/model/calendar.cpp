@@ -725,7 +725,7 @@ std::vector<RoundDay> roundDays(int anchor, const RoundPattern& pattern,
   std::ranges::sort(days, {}, &RoundDay::day);
 
   // The anchor itself is always playable (leagueRoundDates checked it).
-  const auto playable = [&](const RoundDay& day)
+  const auto playable = [&anchor, &usable](const RoundDay& day)
   { return day.day == anchor || usable(day.day); };
   std::vector<RoundDay> kept;
   for (const RoundDay& day : days)

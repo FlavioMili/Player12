@@ -517,166 +517,26 @@ void MatchEngine::applyDueCommands()
 
 bool MatchEngine::executeCommand(const MatchCommandRecord& command)
 {
-  const std::size_t team = command.homeTeam ? 0 : 1;
   switch (command.type)
   {
     case MatchCommandType::DRILL_TARGET:
-    {
-      MatchPlayer* player = drillPlayer(command.player);
-      if (player == nullptr)
-      {
-        return false;
-      }
-      std::erase_if(drillTargets, [&command](const DrillTarget& held)
-                    { return held.player == command.player; });
-      if (command.target)
-      {
-        drillTargets.push_back({.player = command.player,
-                                .target = *command.target,
-                                .urgent = command.urgent,
-                                .route = command.route,
-                                .apexOffset = command.apexOffset,
-                                .outwardRoom = command.outwardRoom,
-                                .facing = command.facing,
-                                .atSpeed = command.atSpeed});
-        // Taken at once, not at the next planner refresh (by his touches
-        // too, when he is dribbling).
-        holdDrillTarget(*player, drillTargets.back());
-        if (hasTouchClaim() && getPossessionAttachment() == player->player)
-        {
-          ball.dribbleGoal = *command.target;
-        }
-      }
-      ++inputRevision;
-      return true;
-    }
+      return executeDrillTarget(command);
     case MatchCommandType::FORCE_SHOT:
-      if (drillPlayer(command.player) == nullptr)
-      {
-        return false;
-      }
-      forcedShooter = command.player;
-      forcedShotAim = command.shotAim;
-      forcedShotPower = command.shotPower;
-      forcedShotFirstTime = command.shotFirstTime;
-      forcedShotTechnique = command.shotTechnique;
-      ++inputRevision;
-      return true;
+      return executeForcedShot(command);
     case MatchCommandType::STRIKE_STILL_BALL:
-    {
-      MatchPlayer* shooter = drillPlayer(command.player);
-      if ((shooter == nullptr) || getPossessionAttachment() != shooter->player)
-      {
-        return false;
-      }
-      // The ball lies still where the drill put it: struck there and now,
-      // as a dead ball (no sweep meet to wait for, no touch before), at the
-      // spot his brain picks.
-      strikesWaitForSweep = false;
-      strikeAt.reset();
-      takeShot(*shooter);
-      ++inputRevision;
-      return true;
-    }
+      return executeStrikeStillBall(command);
     case MatchCommandType::FORCE_PASS:
-      // To a team-mate, or (no team-mate) to a spot.
-      if ((drillPlayer(command.player) == nullptr) ||
-          (command.incoming != 0 ? (drillPlayer(command.incoming) == nullptr)
-                                 : !command.target))
-      {
-        return false;
-      }
-      forcedPass = {
-          .passer = command.player,
-          .receiver = command.incoming,
-          .style = command.passStyle,
-          .spot = command.incoming != 0 ? std::nullopt : command.target,
-          .spin = command.passSpin,
-          .arrivalSpeed = command.passArrival,
-          .firstTime = command.passFirstTime};
-      ++inputRevision;
-      return true;
+      return executeForcedPass(command);
     case MatchCommandType::FORCE_HEADER:
-      if ((drillPlayer(command.player) == nullptr) ||
-          (command.headerAim == ForcedHeaderAim::SPOT && !command.target) ||
-          (command.headerAim == ForcedHeaderAim::GOAL && !command.shotAim))
-      {
-        return false;
-      }
-      forcedHeader =
-          ForcedHeader{.player = command.player,
-                       .aim = command.headerAim,
-                       .spot = command.target.value_or(PitchPoint{}),
-                       .goalAim = command.shotAim.value_or(Vector2F{}),
-                       .knownEarly = command.headerKnownEarly};
-      lastHeadPart.reset();
-      ++inputRevision;
-      return true;
+      return executeForcedHeader(command);
     case MatchCommandType::FORCE_TACKLE_INTENT:
-      if (drillPlayer(command.player) == nullptr)
-      {
-        return false;
-      }
-      std::erase_if(forcedTackleIntents, [&command](const auto& forced)
-                    { return forced.first == command.player; });
-      if (command.tackleIntent != TackleIntent::BRAIN)
-      {
-        forcedTackleIntents.emplace_back(command.player, command.tackleIntent);
-      }
-      ++inputRevision;
-      return true;
+      return executeForcedTackleIntent(command);
     case MatchCommandType::KEEP_BALL:
-      if (drillPlayer(command.player) == nullptr)
-      {
-        return false;
-      }
-      std::erase(ballKeepers, command.player);
-      std::erase_if(ballKeeperUrgency, [&command](const auto& keeper)
-                    { return keeper.first == command.player; });
-      if (command.urgent)
-      {
-        ballKeepers.push_back(command.player);
-        ballKeeperUrgency.emplace_back(command.player, command.keepUrgency);
-      }
-      ++inputRevision;
-      return true;
+      return executeKeepBall(command);
     case MatchCommandType::FEED_BALL:
-    {
-      const MatchPlayer* receiver =
-          command.player != 0 ? drillPlayer(command.player) : nullptr;
-      if (state != MatchState::PLAYING || !command.target ||
-          (command.player != 0 && (receiver == nullptr)))
-      {
-        return false;
-      }
-      // A fresh ball in flight: nobody owns it or last played it.
-      beginFedBall();
-      ball.position = PitchPoint{
-          std::clamp(command.target->x,
-                     MatchTuning::Pitch::BALL_INSIDE_END_METRES,
-                     pitch.length - MatchTuning::Pitch::BALL_INSIDE_END_METRES),
-          std::clamp(
-              command.target->y, MatchTuning::Pitch::BALL_INSIDE_SIDE_METRES,
-              pitch.width - MatchTuning::Pitch::BALL_INSIDE_SIDE_METRES)};
-      ball.z = 0.0F;
-      notePathChange();
-      ball.velocity = command.feedVelocity;
-      ball.velocityZ = command.feedLift;
-      ball.spin = {};
-      finishFedBall(receiver);
-      ++inputRevision;
-      return true;
-    }
+      return executeFeedBall(command);
     case MatchCommandType::TEAM_TALK:
-      if (command.talkHalf < 1 || command.talkHalf > 2 ||
-          !std::isfinite(command.talkModifier))
-      {
-        return false;
-      }
-      teamTalks[team][static_cast<std::size_t>(command.talkHalf - 1)] =
-          convertTeamTalk(command.talkModifier);
-      ++inputRevision;
-      return true;
+      return executeTeamTalk(command);
     case MatchCommandType::STRATEGY:
       (command.homeTeam ? homeStrategy : awayStrategy) = command.strategy;
       resolveTactics(command.homeTeam);
@@ -687,66 +547,252 @@ bool MatchEngine::executeCommand(const MatchCommandRecord& command)
       startShout(command.homeTeam, command.shout);
       return true;
     case MatchCommandType::FORMATION:
-    {
-      auto& formation = formations[team];
-      if (command.formation.size() != formation.size() ||
-          state == MatchState::FULL_TIME)
-      {
-        return false;
-      }
-      using Pitch = MatchTuning::Pitch;
-      float moved = 0.0F;
-      std::vector<Vector2F> shape;
-      shape.reserve(formation.size());
-      for (std::size_t slot = 0; slot < formation.size(); ++slot)
-      {
-        // Formation slots are lineup coordinates (fractions, own goal at
-        // x = 0): clamped as fractions, measured as points on the pitch.
-        const Vector2F wanted = command.formation[slot];
-        if (!std::isfinite(wanted.x) || !std::isfinite(wanted.y))
-        {
-          return false;
-        }
-        const Vector2F kept{.x = std::clamp(wanted.x, Pitch::PLAYER_MIN_X_SHARE,
-                                            Pitch::PLAYER_MAX_X_SHARE),
-                            .y = std::clamp(wanted.y, Pitch::PLAYER_MIN_Y_SHARE,
-                                            Pitch::PLAYER_MAX_Y_SHARE)};
-        shape.push_back(kept);
-        moved += distance(pitch.at(kept.x, kept.y),
-                          pitch.at(formation[slot].x, formation[slot].y));
-      }
-      formation = std::move(shape);
-      using T = MatchTuning::Touchline;
-      if (const float cost =
-              std::min(T::MAX_RESHAPE_FAMILIARITY_COST,
-                       moved /
-                           static_cast<float>(
-                               std::max<std::size_t>(formation.size(), 1)) *
-                           T::RESHAPE_FAMILIARITY_PER_METRE);
-          cost > 0.0F)
-      {
-        // A second change before the first has sunk in adds to what is left.
-        reshapeFamiliarityCost[team] =
-            std::min(T::MAX_RESHAPE_FAMILIARITY_COST,
-                     cost + (reshapeFamiliarityCost[team] *
-                             reshapeSecondsRemaining[team] /
-                             T::RESHAPE_RECOVERY_SECONDS));
-        reshapeSecondsRemaining[team] = T::RESHAPE_RECOVERY_SECONDS;
-        refreshTargetBlends();
-      }
-      placeFormation(command.homeTeam);
-      ++inputRevision;
-      return true;
-    }
+      return executeFormation(command);
     case MatchCommandType::MOVE_TO_SLOT:
+      return executeMoveToSlot(command);
+    case MatchCommandType::SUBSTITUTION:
+      return executeSubstitution(command);
+  }
+  return false;
+}
+
+bool MatchEngine::executeDrillTarget(const MatchCommandRecord& command)
+{
+  MatchPlayer* player = drillPlayer(command.player);
+  if (player == nullptr)
+  {
+    return false;
+  }
+  std::erase_if(drillTargets, [&command](const DrillTarget& held)
+                { return held.player == command.player; });
+  if (command.target)
+  {
+    drillTargets.push_back({.player = command.player,
+                            .target = *command.target,
+                            .urgent = command.urgent,
+                            .route = command.route,
+                            .apexOffset = command.apexOffset,
+                            .outwardRoom = command.outwardRoom,
+                            .facing = command.facing,
+                            .atSpeed = command.atSpeed});
+    // Taken at once, not at the next planner refresh (by his touches
+    // too, when he is dribbling).
+    holdDrillTarget(*player, drillTargets.back());
+    if (hasTouchClaim() && getPossessionAttachment() == player->player)
     {
-      if (!command.slot.has_value() ||
-          *command.slot >= formations[team].size() ||
-          state == MatchState::FULL_TIME)
-      {
-        return false;
-      }
-      const auto mover = std::ranges::find_if(
+      ball.dribbleGoal = *command.target;
+    }
+  }
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeForcedShot(const MatchCommandRecord& command)
+{
+  if (drillPlayer(command.player) == nullptr)
+  {
+    return false;
+  }
+  forcedShooter = command.player;
+  forcedShotAim = command.shotAim;
+  forcedShotPower = command.shotPower;
+  forcedShotFirstTime = command.shotFirstTime;
+  forcedShotTechnique = command.shotTechnique;
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeStrikeStillBall(const MatchCommandRecord& command)
+{
+  MatchPlayer* shooter = drillPlayer(command.player);
+  if ((shooter == nullptr) || getPossessionAttachment() != shooter->player)
+  {
+    return false;
+  }
+  // The ball lies still where the drill put it: struck there and now,
+  // as a dead ball (no sweep meet to wait for, no touch before), at the
+  // spot his brain picks.
+  strikesWaitForSweep = false;
+  strikeAt.reset();
+  takeShot(*shooter);
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeForcedPass(const MatchCommandRecord& command)
+{
+  // To a team-mate, or (no team-mate) to a spot.
+  if ((drillPlayer(command.player) == nullptr) ||
+      (command.incoming != 0 ? (drillPlayer(command.incoming) == nullptr)
+                             : !command.target))
+  {
+    return false;
+  }
+  forcedPass = {.passer = command.player,
+                .receiver = command.incoming,
+                .style = command.passStyle,
+                .spot = command.incoming != 0 ? std::nullopt : command.target,
+                .spin = command.passSpin,
+                .arrivalSpeed = command.passArrival,
+                .firstTime = command.passFirstTime};
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeForcedHeader(const MatchCommandRecord& command)
+{
+  if ((drillPlayer(command.player) == nullptr) ||
+      (command.headerAim == ForcedHeaderAim::SPOT && !command.target) ||
+      (command.headerAim == ForcedHeaderAim::GOAL && !command.shotAim))
+  {
+    return false;
+  }
+  forcedHeader = ForcedHeader{.player = command.player,
+                              .aim = command.headerAim,
+                              .spot = command.target.value_or(PitchPoint{}),
+                              .goalAim = command.shotAim.value_or(Vector2F{}),
+                              .knownEarly = command.headerKnownEarly};
+  lastHeadPart.reset();
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeForcedTackleIntent(const MatchCommandRecord& command)
+{
+  if (drillPlayer(command.player) == nullptr)
+  {
+    return false;
+  }
+  std::erase_if(forcedTackleIntents, [&command](const auto& forced)
+                { return forced.first == command.player; });
+  if (command.tackleIntent != TackleIntent::BRAIN)
+  {
+    forcedTackleIntents.emplace_back(command.player, command.tackleIntent);
+  }
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeKeepBall(const MatchCommandRecord& command)
+{
+  if (drillPlayer(command.player) == nullptr)
+  {
+    return false;
+  }
+  std::erase(ballKeepers, command.player);
+  std::erase_if(ballKeeperUrgency, [&command](const auto& keeper)
+                { return keeper.first == command.player; });
+  if (command.urgent)
+  {
+    ballKeepers.push_back(command.player);
+    ballKeeperUrgency.emplace_back(command.player, command.keepUrgency);
+  }
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeFeedBall(const MatchCommandRecord& command)
+{
+  const MatchPlayer* receiver =
+      command.player != 0 ? drillPlayer(command.player) : nullptr;
+  if (state != MatchState::PLAYING || !command.target ||
+      (command.player != 0 && (receiver == nullptr)))
+  {
+    return false;
+  }
+  // A fresh ball in flight: nobody owns it or last played it.
+  beginFedBall();
+  ball.position = PitchPoint{
+      std::clamp(command.target->x, MatchTuning::Pitch::BALL_INSIDE_END_METRES,
+                 pitch.length - MatchTuning::Pitch::BALL_INSIDE_END_METRES),
+      std::clamp(command.target->y, MatchTuning::Pitch::BALL_INSIDE_SIDE_METRES,
+                 pitch.width - MatchTuning::Pitch::BALL_INSIDE_SIDE_METRES)};
+  ball.z = 0.0F;
+  notePathChange();
+  ball.velocity = command.feedVelocity;
+  ball.velocityZ = command.feedLift;
+  ball.spin = {};
+  finishFedBall(receiver);
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeTeamTalk(const MatchCommandRecord& command)
+{
+  const std::size_t team = command.homeTeam ? 0 : 1;
+  if (command.talkHalf < 1 || command.talkHalf > 2 ||
+      !std::isfinite(command.talkModifier))
+  {
+    return false;
+  }
+  teamTalks[team][static_cast<std::size_t>(command.talkHalf - 1)] =
+      convertTeamTalk(command.talkModifier);
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeFormation(const MatchCommandRecord& command)
+{
+  const std::size_t team = command.homeTeam ? 0 : 1;
+  auto& formation = formations[team];
+  if (command.formation.size() != formation.size() ||
+      state == MatchState::FULL_TIME)
+  {
+    return false;
+  }
+  using Pitch = MatchTuning::Pitch;
+  float moved = 0.0F;
+  std::vector<Vector2F> shape;
+  shape.reserve(formation.size());
+  for (std::size_t slot = 0; slot < formation.size(); ++slot)
+  {
+    // Formation slots are lineup coordinates (fractions, own goal at
+    // x = 0): clamped as fractions, measured as points on the pitch.
+    const Vector2F wanted = command.formation[slot];
+    if (!std::isfinite(wanted.x) || !std::isfinite(wanted.y))
+    {
+      return false;
+    }
+    const Vector2F kept{.x = std::clamp(wanted.x, Pitch::PLAYER_MIN_X_SHARE,
+                                        Pitch::PLAYER_MAX_X_SHARE),
+                        .y = std::clamp(wanted.y, Pitch::PLAYER_MIN_Y_SHARE,
+                                        Pitch::PLAYER_MAX_Y_SHARE)};
+    shape.push_back(kept);
+    moved += distance(pitch.at(kept.x, kept.y),
+                      pitch.at(formation[slot].x, formation[slot].y));
+  }
+  formation = std::move(shape);
+  using T = MatchTuning::Touchline;
+  if (const float cost = std::min(
+          T::MAX_RESHAPE_FAMILIARITY_COST,
+          moved /
+              static_cast<float>(std::max<std::size_t>(formation.size(), 1)) *
+              T::RESHAPE_FAMILIARITY_PER_METRE);
+      cost > 0.0F)
+  {
+    // A second change before the first has sunk in adds to what is left.
+    reshapeFamiliarityCost[team] = std::min(
+        T::MAX_RESHAPE_FAMILIARITY_COST,
+        cost + (reshapeFamiliarityCost[team] * reshapeSecondsRemaining[team] /
+                T::RESHAPE_RECOVERY_SECONDS));
+    reshapeSecondsRemaining[team] = T::RESHAPE_RECOVERY_SECONDS;
+    refreshTargetBlends();
+  }
+  placeFormation(command.homeTeam);
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeMoveToSlot(const MatchCommandRecord& command)
+{
+  const std::size_t team = command.homeTeam ? 0 : 1;
+  if (!command.slot.has_value() || *command.slot >= formations[team].size() ||
+      state == MatchState::FULL_TIME)
+  {
+    return false;
+  }
+  const auto mover =
+      std::ranges::find_if(
           players,
           [&](const MatchPlayer& player)
           {
@@ -755,85 +801,80 @@ bool MatchEngine::executeCommand(const MatchCommandRecord& command)
                    player.isHomeTeam == command.homeTeam &&
                    player.player->getId() == command.player;
           });
-      if (mover == players.end())
-      {
-        return false;
-      }
-      const auto slot = static_cast<std::int8_t>(*command.slot);
-      for (MatchPlayer& occupant : players)
-      {
-        if (active(occupant) && !occupant.isGoalkeeper &&
-            occupant.isHomeTeam == command.homeTeam &&
-            occupant.formationSlot == slot)
-        {
-          occupant.formationSlot = mover->formationSlot;
-        }
-      }
-      mover->formationSlot = slot;
-      placeFormation(command.homeTeam);
-      ++inputRevision;
-      return true;
-    }
-    case MatchCommandType::SUBSTITUTION:
+  if (mover == players.end())
+  {
+    return false;
+  }
+  const auto slot = static_cast<std::int8_t>(*command.slot);
+  for (MatchPlayer& occupant : players)
+  {
+    if (active(occupant) && !occupant.isGoalkeeper &&
+        occupant.isHomeTeam == command.homeTeam &&
+        occupant.formationSlot == slot)
     {
-      const auto& bench = command.homeTeam ? homeBench : awayBench;
-      const auto incoming = std::ranges::find_if(
-          bench, [&](const Player* player)
-          { return player && player->getId() == command.incoming; });
-      if (incoming == bench.end() || (command.slot.has_value() &&
-                                      *command.slot >= formations[team].size()))
-      {
-        return false;
-      }
-      const Player* inPlayer = *incoming;
-      const auto outgoing = std::ranges::find_if(
-          players,
-          [&](const MatchPlayer& player)
-          {
-            return active(player) && player.player->getId() == command.player;
-          });
-      if (outgoing == players.end() ||
-          outgoing->isHomeTeam != command.homeTeam ||
-          !canSubstitute(command.homeTeam))
-      {
-        return false;
-      }
-      // A change made while the ball is live stops play for it; several
-      // changes made together share that stoppage (and window). On foot
-      // (touchline plan stage 5) it waits for the next stoppage instead.
-      if (state == MatchState::PLAYING &&
-          manualSubstitutionStep != stepCounter && !walksOut())
-      {
-        beginStoppage();
-        manualSubstitutionStep = stepCounter;
-      }
-      if (!canSubstitute(outgoing->isHomeTeam))
-      {
-        return false;
-      }
-      ++inputRevision;
-      const bool wasKeeper = outgoing->isGoalkeeper;
-      const std::int8_t wasSlot = outgoing->formationSlot;
-      const bool changed =
-          performSubstitution(*outgoing, inPlayer, SubstitutionReason::MANUAL);
-      if (changed && command.slot.has_value() && !wasKeeper && wasSlot >= 0)
-      {
-        MatchCommandRecord move;
-        move.type = MatchCommandType::MOVE_TO_SLOT;
-        move.homeTeam = command.homeTeam;
-        move.player = inPlayer->getId();
-        move.slot = command.slot;
-        // On foot, once he is on.
-        if (!queueMoveToSlot(pendingSubstitutions, inPlayer, move))
-        {
-          executeCommand(move);
-        }
-      }
-      describePendingEvents();
-      return changed;
+      occupant.formationSlot = mover->formationSlot;
     }
   }
-  return false;
+  mover->formationSlot = slot;
+  placeFormation(command.homeTeam);
+  ++inputRevision;
+  return true;
+}
+
+bool MatchEngine::executeSubstitution(const MatchCommandRecord& command)
+{
+  const std::size_t team = command.homeTeam ? 0 : 1;
+  const auto& bench = command.homeTeam ? homeBench : awayBench;
+  const auto incoming = std::ranges::find_if(
+      bench, [&](const Player* player)
+      { return player && player->getId() == command.incoming; });
+  if (incoming == bench.end() ||
+      (command.slot.has_value() && *command.slot >= formations[team].size()))
+  {
+    return false;
+  }
+  const Player* inPlayer = *incoming;
+  const auto outgoing = std::ranges::find_if(
+      players, [&](const MatchPlayer& player)
+      { return active(player) && player.player->getId() == command.player; });
+  if (outgoing == players.end() || outgoing->isHomeTeam != command.homeTeam ||
+      !canSubstitute(command.homeTeam))
+  {
+    return false;
+  }
+  // A change made while the ball is live stops play for it; several
+  // changes made together share that stoppage (and window). On foot
+  // (touchline plan stage 5) it waits for the next stoppage instead.
+  if (state == MatchState::PLAYING && manualSubstitutionStep != stepCounter &&
+      !walksOut())
+  {
+    beginStoppage();
+    manualSubstitutionStep = stepCounter;
+  }
+  if (!canSubstitute(outgoing->isHomeTeam))
+  {
+    return false;
+  }
+  ++inputRevision;
+  const bool wasKeeper = outgoing->isGoalkeeper;
+  const std::int8_t wasSlot = outgoing->formationSlot;
+  const bool changed =
+      performSubstitution(*outgoing, inPlayer, SubstitutionReason::MANUAL);
+  if (changed && command.slot.has_value() && !wasKeeper && wasSlot >= 0)
+  {
+    MatchCommandRecord move;
+    move.type = MatchCommandType::MOVE_TO_SLOT;
+    move.homeTeam = command.homeTeam;
+    move.player = inPlayer->getId();
+    move.slot = command.slot;
+    // On foot, once he is on.
+    if (!queueMoveToSlot(pendingSubstitutions, inPlayer, move))
+    {
+      executeCommand(move);
+    }
+  }
+  describePendingEvents();
+  return changed;
 }
 
 StrategySliders MatchEngine::getEffectiveSliders(bool homeTeam) const
@@ -1401,12 +1442,69 @@ void MatchEngine::notePendingStrikeSlots()
 
 void MatchEngine::simulateStepBody(float dt)
 {
-  rebindPendingStrike();
   // This is the authoritative tick order. First apply external changes and
   // age timers, then dispatch exactly one match-state branch. In live play,
   // move bodies before resolving touches/actions, and advance a newly kicked
   // ball afterwards. Reordering these stages changes contacts and seeded RNG
   // consumption, even if each individual stage still looks correct.
+  openStep(dt);
+  ageStepTimers(dt);
+
+  // Dead-ball and break states have their own movement/clock rules. Their
+  // early returns prevent celebrations, breaks and shootouts from also
+  // executing open-play decisions or the ordinary period-ending logic.
+  if (state == MatchState::GOAL)
+  {
+    updateGoalStoppage(dt);
+    return;
+  }
+
+  if (state == MatchState::SERVE)
+  {
+    updateServe(dt);
+    return;
+  }
+
+  if (state == MatchState::PENALTY_SHOOTOUT)
+  {
+    updateShootout(dt);
+    return;
+  }
+
+  if (state == MatchState::HALF_TIME)
+  {
+    updateHalfTime(dt);
+    return;
+  }
+
+  if (state != MatchState::PLAYING)
+  {
+    if (!updateStoppage(dt))
+    {
+      return;
+    }
+  }
+  else
+  {
+    updateLivePlay(dt);
+  }
+  if (state == MatchState::FULL_TIME)
+  {
+    return;
+  }
+
+  ratingRefreshTimer += dt;
+  if (ratingRefreshTimer >= MatchTuning::Timing::RATING_REFRESH_SECONDS)
+  {
+    ratingRefreshTimer -= MatchTuning::Timing::RATING_REFRESH_SECONDS;
+    refreshRatings();
+  }
+  updateMatchClock();
+}
+
+void MatchEngine::openStep(float dt)
+{
+  rebindPendingStrike();
   // Replayed touchline changes happen between the same two steps as live.
   if (commandCursor < commandLog.size())
   {
@@ -1438,6 +1536,10 @@ void MatchEngine::simulateStepBody(float dt)
   {
     applyDueInputs();
   }
+}
+
+void MatchEngine::ageStepTimers(float dt)
+{
   // A substituted or dismissed player hands control back (play mode).
   if (controlledIndex.has_value())
   {
@@ -1496,222 +1598,200 @@ void MatchEngine::simulateStepBody(float dt)
         std::max(0.0F, transitionSecondsRemaining - dt);
   }
   updateTeamPhases();
-
-  // Dead-ball and break states have their own movement/clock rules. Their
-  // early returns prevent celebrations, breaks and shootouts from also
-  // executing open-play decisions or the ordinary period-ending logic.
   coachRestartWhistleRemaining =
       std::max(0.0F, coachRestartWhistleRemaining - dt);
   if (isResetRestartStoppage())
   {
     resetRestartSteps += stepTicks;
   }
-  if (state == MatchState::GOAL)
+}
+
+void MatchEngine::updateGoalStoppage(float dt)
+{
+  // The scored ball settles in the net while the teams celebrate and walk
+  // back; the clock keeps running until the kick-off.
+  if (shortStoppages())
   {
-    // The scored ball settles in the net while the teams celebrate and walk
-    // back; the clock keeps running until the kick-off.
-    if (shortStoppages())
-    {
-      goalCelebrationRemaining = std::min(
-          goalCelebrationRemaining, MatchTuning::Timing::PLAY_STOPPAGE_SECONDS);
-    }
-    goalCelebrationRemaining = std::max(0.0F, goalCelebrationRemaining - dt);
-    if (restartsByServe())
-    {
-      // A training pitch: everyone holds, the ball stays in the net, and
-      // the coach serves to the side that conceded.
-      holdForServe(dt);
-      advanceClock(dt);
-      settleBallInNet(dt);
-      if (goalCelebrationRemaining <= 0.0F)
-      {
-        beginServe(!goalScoredByHome, 0.0F);
-      }
-      return;
-    }
-    updateRestartMovement(dt);
+    goalCelebrationRemaining = std::min(
+        goalCelebrationRemaining, MatchTuning::Timing::PLAY_STOPPAGE_SECONDS);
+  }
+  goalCelebrationRemaining = std::max(0.0F, goalCelebrationRemaining - dt);
+  if (restartsByServe())
+  {
+    // A training pitch: everyone holds, the ball stays in the net, and
+    // the coach serves to the side that conceded.
+    holdForServe(dt);
     advanceClock(dt);
-    if (getPossessionAttachment() == nullptr)
-    {
-      updateBallInNet(dt);
-    }
+    settleBallInNet(dt);
     if (goalCelebrationRemaining <= 0.0F)
     {
-      kickOffAfterGoal(!goalScoredByHome);
+      beginServe(!goalScoredByHome, 0.0F);
     }
     return;
   }
+  updateRestartMovement(dt);
+  advanceClock(dt);
+  if (getPossessionAttachment() == nullptr)
+  {
+    updateBallInNet(dt);
+  }
+  if (goalCelebrationRemaining <= 0.0F)
+  {
+    kickOffAfterGoal(!goalScoredByHome);
+  }
+}
 
-  if (state == MatchState::SERVE)
-  {
-    updateServe(dt);
-    return;
-  }
-
-  if (state == MatchState::PENALTY_SHOOTOUT)
-  {
-    updateShootout(dt);
-    return;
-  }
-
-  if (state == MatchState::HALF_TIME)
-  {
-    runAiSubstitutions();
-    if (state == MatchState::FULL_TIME)
-    {
-      return;
-    }
-    // Walking in (touchline plan stage 4): the break runs once all are in.
-    if (walk.phase == WalkPhase::OFF)
-    {
-      updateWalk(dt);
-      return;
-    }
-    if (playHalfMinutes > 0)
-    {
-      setPieceTimer =
-          std::min(setPieceTimer, MatchTuning::Timing::PLAY_STOPPAGE_SECONDS);
-    }
-    setPieceTimer -= dt;
-    if (setPieceTimer <= 0.0F)
-    {
-      ++period;
-      matchTimeMinutes = MatchRules::periodStartMinute(period);
-      // The home side kicks off the first half of each game, the away side
-      // the second. Out of the tunnel, or placed.
-      if (walk.phase == WalkPhase::IN)
-      {
-        beginWalkOut(period % 2 == 1, false);
-      }
-      else
-      {
-        setupKickOff(period % 2 == 1);
-      }
-      logEvent(MatchEventType::SECOND_HALF);
-    }
-    return;
-  }
-
-  if (state != MatchState::PLAYING)
-  {
-    runAiSubstitutions();
-    if (state == MatchState::FULL_TIME)
-    {
-      return;
-    }
-    // Walking out (touchline plan stage 4): the kick-off waits for it.
-    if (walk.phase != WalkPhase::NONE)
-    {
-      updateWalk(dt);
-      return;
-    }
-    if (state != MatchState::KICK_OFF || kickOffWalkIn)
-    {
-      updateDeadBall(dt);
-      updateRestartMovement(dt);
-    }
-    else if (MatchPlayer* taker = restartTaker();
-             (taker != nullptr) && restartLineUp)
-    {
-      // At a kick-off only the taker moves: he lines the ball up.
-      steerRestartLineUp(*taker, dt);
-      taker->targetVelocity = {.x = 0.0F, .y = 0.0F};
-      taker->routeWaypoints = 0;
-      taker->arriveAtSpeed = false;
-      const auto slot = static_cast<std::uint8_t>(slotOf(*taker));
-      movePlayers(&slot, 1, dt, true);
-    }
-    if (stateClockRuns(state))
-    {
-      advanceClock(dt);
-    }
-    const float restartRate = matchClockRate();
-    if (playHalfMinutes > 0)
-    {
-      setPieceTimer =
-          std::min(setPieceTimer,
-                   MatchTuning::Timing::PLAY_STOPPAGE_SECONDS * restartRate);
-    }
-    setPieceTimer -= dt * restartRate;
-    // Once his time is up (or his controller asks), and every step while
-    // he lines the ball up.
-    if (userRestartPassRequested() || setPieceTimer <= 0.0F || restartLineUp)
-    {
-      completeRestart();
-    }
-  }
-  else
-  {
-    updateMovement(dt);
-    advanceClock(dt);
-    stats.ballInPlayMinutes +=
-        dt * (matchClockRate()) / MatchTuning::Timing::SECONDS_PER_MINUTE;
-    resolvePossessionAndActions(dt);
-    decideFirstTimePass();
-    trackPressures();
-    if (((getPossessionAttachment() == nullptr) || hasTouchClaim()) &&
-        state == MatchState::PLAYING)
-    {
-      updateBall(dt);
-    }
-    // A strike he never got to in the sweep is dropped: he decides again.
-    // One decided for his next meet waits for it while it holds, and one
-    // he is turning to while he still can, and one he means to play first
-    // time while the ball still comes to him.
-    if (pendingStrike && (pendingStrike->atMeet || pendingStrike->turning ||
-                          pendingStrike->firstTime))
-    {
-      ageHeldStrike(dt);
-    }
-    else
-    {
-      pendingStrike.reset();
-    }
-    // Possession belongs to the side in control, including its passes in
-    // flight and the loose balls it last played.
-    if (getPossessionHistory().lastControlledTeamHome.has_value())
-    {
-      (*getPossessionHistory().lastControlledTeamHome
-           ? homePossessionMinutes
-           : awayPossessionMinutes) += dt;
-      stats.homePossession = homePossessionMinutes /
-                             (homePossessionMinutes + awayPossessionMinutes) *
-                             MatchTuning::Statistics::PERCENT_SCALE;
-      stats.awayPossession =
-          MatchTuning::Statistics::PERCENT_SCALE - stats.homePossession;
-    }
-    updatePendingAdvantage(dt);
-    setPiecePhaseRemaining = std::max(0.0F, setPiecePhaseRemaining - dt);
-    if (setPiecePhaseRemaining > 0.0F)
-    {
-      if (inPenaltyArea(ball.position, !setPieceHome))
-      {
-        setPieceBallInBox = true;
-      }
-      else if (setPieceBallInBox)
-      {
-        setPieceBoxCleared = true;
-      }
-    }
-    injuryCheckTimer += dt / MatchTuning::Timing::SECONDS_PER_MINUTE;
-    if (injuryCheckTimer >= MatchTuning::Injury::CHECK_INTERVAL_MINUTES)
-    {
-      injuryCheckTimer -= MatchTuning::Injury::CHECK_INTERVAL_MINUTES;
-      checkInjuries();
-    }
-  }
+void MatchEngine::updateHalfTime(float dt)
+{
+  runAiSubstitutions();
   if (state == MatchState::FULL_TIME)
   {
     return;
   }
-
-  ratingRefreshTimer += dt;
-  if (ratingRefreshTimer >= MatchTuning::Timing::RATING_REFRESH_SECONDS)
+  // Walking in (touchline plan stage 4): the break runs once all are in.
+  if (walk.phase == WalkPhase::OFF)
   {
-    ratingRefreshTimer -= MatchTuning::Timing::RATING_REFRESH_SECONDS;
-    refreshRatings();
+    updateWalk(dt);
+    return;
   }
-  updateMatchClock();
+  if (playHalfMinutes > 0)
+  {
+    setPieceTimer =
+        std::min(setPieceTimer, MatchTuning::Timing::PLAY_STOPPAGE_SECONDS);
+  }
+  setPieceTimer -= dt;
+  if (setPieceTimer <= 0.0F)
+  {
+    ++period;
+    matchTimeMinutes = MatchRules::periodStartMinute(period);
+    // The home side kicks off the first half of each game, the away side
+    // the second. Out of the tunnel, or placed.
+    if (walk.phase == WalkPhase::IN)
+    {
+      beginWalkOut(period % 2 == 1, false);
+    }
+    else
+    {
+      setupKickOff(period % 2 == 1);
+    }
+    logEvent(MatchEventType::SECOND_HALF);
+  }
+}
+
+bool MatchEngine::updateStoppage(float dt)
+{
+  runAiSubstitutions();
+  if (state == MatchState::FULL_TIME)
+  {
+    return false;
+  }
+  // Walking out (touchline plan stage 4): the kick-off waits for it.
+  if (walk.phase != WalkPhase::NONE)
+  {
+    updateWalk(dt);
+    return false;
+  }
+  if (state != MatchState::KICK_OFF || kickOffWalkIn)
+  {
+    updateDeadBall(dt);
+    updateRestartMovement(dt);
+  }
+  else if (MatchPlayer* taker = restartTaker();
+           (taker != nullptr) && restartLineUp)
+  {
+    // At a kick-off only the taker moves: he lines the ball up.
+    steerRestartLineUp(*taker, dt);
+    taker->targetVelocity = {.x = 0.0F, .y = 0.0F};
+    taker->routeWaypoints = 0;
+    taker->arriveAtSpeed = false;
+    const auto slot = static_cast<std::uint8_t>(slotOf(*taker));
+    movePlayers(&slot, 1, dt, true);
+  }
+  if (stateClockRuns(state))
+  {
+    advanceClock(dt);
+  }
+  const float restartRate = matchClockRate();
+  if (playHalfMinutes > 0)
+  {
+    setPieceTimer =
+        std::min(setPieceTimer,
+                 MatchTuning::Timing::PLAY_STOPPAGE_SECONDS * restartRate);
+  }
+  setPieceTimer -= dt * restartRate;
+  // Once his time is up (or his controller asks), and every step while
+  // he lines the ball up.
+  if (userRestartPassRequested() || setPieceTimer <= 0.0F || restartLineUp)
+  {
+    completeRestart();
+  }
+  return true;
+}
+
+void MatchEngine::updateLivePlay(float dt)
+{
+  updateMovement(dt);
+  advanceClock(dt);
+  stats.ballInPlayMinutes +=
+      dt * (matchClockRate()) / MatchTuning::Timing::SECONDS_PER_MINUTE;
+  resolvePossessionAndActions(dt);
+  decideFirstTimePass();
+  trackPressures();
+  if (((getPossessionAttachment() == nullptr) || hasTouchClaim()) &&
+      state == MatchState::PLAYING)
+  {
+    updateBall(dt);
+  }
+  // A strike he never got to in the sweep is dropped: he decides again.
+  // One decided for his next meet waits for it while it holds, and one
+  // he is turning to while he still can, and one he means to play first
+  // time while the ball still comes to him.
+  if (pendingStrike && (pendingStrike->atMeet || pendingStrike->turning ||
+                        pendingStrike->firstTime))
+  {
+    ageHeldStrike(dt);
+  }
+  else
+  {
+    pendingStrike.reset();
+  }
+  trackLivePossession(dt);
+  updatePendingAdvantage(dt);
+  setPiecePhaseRemaining = std::max(0.0F, setPiecePhaseRemaining - dt);
+  if (setPiecePhaseRemaining > 0.0F)
+  {
+    if (inPenaltyArea(ball.position, !setPieceHome))
+    {
+      setPieceBallInBox = true;
+    }
+    else if (setPieceBallInBox)
+    {
+      setPieceBoxCleared = true;
+    }
+  }
+  injuryCheckTimer += dt / MatchTuning::Timing::SECONDS_PER_MINUTE;
+  if (injuryCheckTimer >= MatchTuning::Injury::CHECK_INTERVAL_MINUTES)
+  {
+    injuryCheckTimer -= MatchTuning::Injury::CHECK_INTERVAL_MINUTES;
+    checkInjuries();
+  }
+}
+
+void MatchEngine::trackLivePossession(float dt)
+{
+  // Possession belongs to the side in control, including its passes in
+  // flight and the loose balls it last played.
+  if (getPossessionHistory().lastControlledTeamHome.has_value())
+  {
+    (*getPossessionHistory().lastControlledTeamHome ? homePossessionMinutes
+                                                    : awayPossessionMinutes) +=
+        dt;
+    stats.homePossession = homePossessionMinutes /
+                           (homePossessionMinutes + awayPossessionMinutes) *
+                           MatchTuning::Statistics::PERCENT_SCALE;
+    stats.awayPossession =
+        MatchTuning::Statistics::PERCENT_SCALE - stats.homePossession;
+  }
 }
 
 bool MatchEngine::isInAddedTime() const
@@ -2097,7 +2177,6 @@ void MatchEngine::beginShootoutKick()
 
 void MatchEngine::updateShootout(float dt)
 {
-  using enum MatchEventDetail;
   if (!shootout.inFlight)
   {
     shootout.timer -= dt;
@@ -2114,66 +2193,78 @@ void MatchEngine::updateShootout(float dt)
   }
   if (shootout.live)
   {
-    // As an in-match penalty (goalkeeper plan step 9): the open-play ball,
-    // his body, hands and dive. It ends when it is in or out (the lines,
-    // shootoutBallOut), held, no longer a shot (off him: saved; else
-    // missed), or spent. No rebounds. Struck at the end of the run-up.
-    if (!shootout.struck)
-    {
-      if (getSimulatedSeconds() < shootout.strikeAt)
-      {
-        return;
-      }
-      shootout.struck = true;
-      if (MatchPlayer* taker = findActivePlayer(players, shootout.taker);
-          taker != nullptr)
-      {
-        strikeShot(*taker, MatchTuning::Shooting::PENALTY_XG, false, true);
-        planGoalkeeperDive(!shootout.kickerHome, true);
-      }
-      return;
-    }
-    state = MatchState::PLAYING;
-    updateBall(dt);
-    if (!shootout.outcome && state == MatchState::PLAYING)
-    {
-      const bool offKeeper = (keeper != nullptr) &&
-                             getLastPossessionAttachment() == keeper->player;
-      if (getPossessionAttachment() != nullptr)
-      {
-        shootout.outcome = offKeeper ? SAVED : MISSED;
-      }
-      else if (!getPossessionState().isShot)
-      {
-        shootout.outcome = offKeeper ? SAVED : MISSED;
-      }
-      else if (getPossessionState().shotElapsedSeconds >=
-                   MatchTuning::Timing::SHOOTOUT_MAX_FLIGHT_SECONDS ||
-               (getPossessionState().shotElapsedSeconds > 0.3F &&
-                length(ball.velocity) < MatchTuning::Ball::DEAD_SHOT_SPEED))
-      {
-        shootout.outcome = offKeeper ? SAVED : MISSED;
-      }
-    }
-    state = MatchState::PENALTY_SHOOTOUT;
-    if (!shootout.outcome)
-    {
-      return;
-    }
-    // The match's record as it was: a shootout kick is not match play.
-    stats = shootout.statsBefore;
-    playerStats = shootout.playerStatsBefore;
-    tracker = shootout.trackerBefore;
-    if (events.size() > shootout.eventsBefore)
-    {
-      events.resize(shootout.eventsBefore);
-    }
-    undescribedEvents = std::min(undescribedEvents, events.size());
-    shootout.live = false;
-    finishShootoutKick(*shootout.outcome);
-    updateTeamPhases();
+    updateShootoutPenalty(dt, keeper);
     return;
   }
+  flyShootoutKick(dt, keeper);
+}
+
+void MatchEngine::updateShootoutPenalty(float dt, const MatchPlayer* keeper)
+{
+  using enum MatchEventDetail;
+  // As an in-match penalty (goalkeeper plan step 9): the open-play ball,
+  // his body, hands and dive. It ends when it is in or out (the lines,
+  // shootoutBallOut), held, no longer a shot (off him: saved; else
+  // missed), or spent. No rebounds. Struck at the end of the run-up.
+  if (!shootout.struck)
+  {
+    if (getSimulatedSeconds() < shootout.strikeAt)
+    {
+      return;
+    }
+    shootout.struck = true;
+    if (MatchPlayer* taker = findActivePlayer(players, shootout.taker);
+        taker != nullptr)
+    {
+      strikeShot(*taker, MatchTuning::Shooting::PENALTY_XG, false, true);
+      planGoalkeeperDive(!shootout.kickerHome, true);
+    }
+    return;
+  }
+  state = MatchState::PLAYING;
+  updateBall(dt);
+  if (!shootout.outcome && state == MatchState::PLAYING)
+  {
+    const bool offKeeper =
+        (keeper != nullptr) && getLastPossessionAttachment() == keeper->player;
+    if (getPossessionAttachment() != nullptr)
+    {
+      shootout.outcome = offKeeper ? SAVED : MISSED;
+    }
+    else if (!getPossessionState().isShot)
+    {
+      shootout.outcome = offKeeper ? SAVED : MISSED;
+    }
+    else if (getPossessionState().shotElapsedSeconds >=
+                 MatchTuning::Timing::SHOOTOUT_MAX_FLIGHT_SECONDS ||
+             (getPossessionState().shotElapsedSeconds > 0.3F &&
+              length(ball.velocity) < MatchTuning::Ball::DEAD_SHOT_SPEED))
+    {
+      shootout.outcome = offKeeper ? SAVED : MISSED;
+    }
+  }
+  state = MatchState::PENALTY_SHOOTOUT;
+  if (!shootout.outcome)
+  {
+    return;
+  }
+  // The match's record as it was: a shootout kick is not match play.
+  stats = shootout.statsBefore;
+  playerStats = shootout.playerStatsBefore;
+  tracker = shootout.trackerBefore;
+  if (events.size() > shootout.eventsBefore)
+  {
+    events.resize(shootout.eventsBefore);
+  }
+  undescribedEvents = std::min(undescribedEvents, events.size());
+  shootout.live = false;
+  finishShootoutKick(*shootout.outcome);
+  updateTeamPhases();
+}
+
+void MatchEngine::flyShootoutKick(float dt, MatchPlayer* keeper)
+{
+  using enum MatchEventDetail;
   const float lineX = shootout.kickerHome ? pitch.atX(1.0F) : 0.0F;
   const int substeps =
       MatchTuning::Timing::BALL_SUBSTEPS * static_cast<int>(stepTicks);
@@ -2200,22 +2291,7 @@ void MatchEngine::updateShootout(float dt)
         crossed)
     {
       // In when it crosses the line inside the frame (the woodwork misses).
-      const float span = ball.position.x - substepBallPosition.x;
-      const float t =
-          std::abs(span) > EPSILON
-              ? std::clamp((lineX - substepBallPosition.x) / span, 0.0F, 1.0F)
-              : 1.0F;
-      const float lateralMetres =
-          substepBallPosition.y +
-          ((ball.position.y - substepBallPosition.y) * t) -
-          pitch.atY(MatchTuning::Pitch::CENTRE);
-      const float heightMetres = substepBallZ + ((ball.z - substepBallZ) * t);
-      const bool inside =
-          std::abs(lateralMetres) <
-              pitch.goal.halfWidth - MatchTuning::Units::BALL_RADIUS_METRES &&
-          heightMetres <
-              pitch.goal.crossbar - MatchTuning::Units::BALL_RADIUS_METRES;
-      finishShootoutKick(inside ? SCORED : MISSED);
+      finishShootoutKick(shootoutInsideFrame(lineX) ? SCORED : MISSED);
       return;
     }
     if (getPossessionState().shotElapsedSeconds >=
@@ -2227,6 +2303,23 @@ void MatchEngine::updateShootout(float dt)
       return;
     }
   }
+}
+
+bool MatchEngine::shootoutInsideFrame(float lineX) const
+{
+  const float span = ball.position.x - substepBallPosition.x;
+  const float t =
+      std::abs(span) > EPSILON
+          ? std::clamp((lineX - substepBallPosition.x) / span, 0.0F, 1.0F)
+          : 1.0F;
+  const float lateralMetres = substepBallPosition.y +
+                              ((ball.position.y - substepBallPosition.y) * t) -
+                              pitch.atY(MatchTuning::Pitch::CENTRE);
+  const float heightMetres = substepBallZ + ((ball.z - substepBallZ) * t);
+  return std::abs(lateralMetres) <
+             pitch.goal.halfWidth - MatchTuning::Units::BALL_RADIUS_METRES &&
+         heightMetres <
+             pitch.goal.crossbar - MatchTuning::Units::BALL_RADIUS_METRES;
 }
 
 void MatchEngine::shootoutBallOut()
@@ -2594,6 +2687,100 @@ void MatchEngine::startRunAt(const MatchPlayer& carrierPlayer)
 void MatchEngine::updateMovement(float dt)
 {
   trackRunAts();
+  resetJitterTracks();
+
+  // Wait dead zone plan step 1 (observed only): the intent each waiting
+  // player held, to see whether this step's brain or chase changes it.
+  const std::uint32_t waiting = ball.touchWaiting;
+  const PitchPoint heldMeetPoint = ball.meetPoint;
+  const float heldMeetPace = ball.meetPace;
+  const std::array<HeldIntent, 32> held = captureHeldIntents(waiting);
+
+  // Off-ball targets refresh at the tactical rate, and immediately when the
+  // ball changes hands or starts/ends a flight; bodies move every step.
+  const std::uint8_t flags = tacticalPlanFlags();
+  const bool scheduled =
+      periodElapsed(MatchTuning::Timing::TACTICAL_REFRESH_STEPS);
+  if (const bool forced =
+          getPossessionAttachment() != tacticalOwner || flags != tacticalFlags;
+      scheduled || forced)
+  {
+    refreshTacticalPlan(dt, flags, scheduled, forced);
+  }
+  else
+  {
+    rereadKeepers();
+  }
+
+  if (hasTouchClaim())
+  {
+    chaseTouchedBall();
+  }
+  else
+  {
+    ball.meetFor = nullptr;
+  }
+
+  noteWaitIntentChanges(waiting, held, heldMeetPoint, heldMeetPace);
+
+  // Every target was read from the same snapshot of the play; now the bodies
+  // move: diving keepers, players coasting after a collision, the
+  // controlled player and a batch of the rest.
+  rememberStepStart();
+  std::array<std::uint8_t, 32> batch;
+  std::size_t batched = 0;
+  for (std::size_t slot = 0; slot < players.size() && slot < batch.size();
+       ++slot)
+  {
+    MatchPlayer& player = players[slot];
+    if (!active(player))
+    {
+      continue;
+    }
+    if (player.isGoalkeeper && keeperInDive(player))
+    {
+      diveGoalkeeper(player, dt);
+      continue;
+    }
+    if (moveDisrupted(player, dt))
+    {
+      continue;
+    }
+    if (controlledIndex.has_value() && slot == *controlledIndex)
+    {
+      integrateControlled(player, dt);
+    }
+    else
+    {
+      batch[batched++] = static_cast<std::uint8_t>(slot);
+    }
+  }
+  moveOpenPlayBatch(batch, batched, dt, waiting, held);
+}
+
+bool MatchEngine::moveDisrupted(MatchPlayer& player, float dt)
+{
+  if (player.fallen)
+  {
+    fallenBinturong(player, dt);
+  }
+  else if (player.stumbleSeconds > 0.0F)
+  {
+    stumbleBinturong(player, dt);
+  }
+  else if (player.collisionPause > 0.0F)
+  {
+    coastBinturong(player, dt);
+  }
+  else
+  {
+    return false;
+  }
+  return true;
+}
+
+void MatchEngine::resetJitterTracks()
+{
   // Jitter is observed over unbroken open play: a stoppage starts afresh.
   if (stepCounter != lastJitterStep + stepTicks)
   {
@@ -2604,20 +2791,12 @@ void MatchEngine::updateMovement(float dt)
     }
   }
   lastJitterStep = stepCounter;
+}
 
-  // Wait dead zone plan step 1 (observed only): the intent each waiting
-  // player held, to see whether this step's brain or chase changes it.
-  struct HeldIntent
-  {
-    PitchPoint target{};
-    Vector2F run{};
-    bool asked = false;
-    float facing = 0.0F;
-  };
+std::array<MatchEngine::HeldIntent, 32> MatchEngine::captureHeldIntents(
+    std::uint32_t waiting) const
+{
   std::array<HeldIntent, 32> held{};
-  const std::uint32_t waiting = ball.touchWaiting;
-  const PitchPoint heldMeetPoint = ball.meetPoint;
-  const float heldMeetPace = ball.meetPace;
   for (std::size_t slot = 0; slot < players.size() && slot < held.size();
        ++slot)
   {
@@ -2630,9 +2809,11 @@ void MatchEngine::updateMovement(float dt)
                     .facing = player.facingRequest};
     }
   }
+  return held;
+}
 
-  // Off-ball targets refresh at the tactical rate, and immediately when the
-  // ball changes hands or starts/ends a flight; bodies move every step.
+std::uint8_t MatchEngine::tacticalPlanFlags() const
+{
   const auto controlFlag = [this]()
   {
     if (!getPossessionHistory().lastControlledTeamHome.has_value())
@@ -2645,103 +2826,99 @@ void MatchEngine::updateMovement(float dt)
       static_cast<std::uint8_t>((getPossessionState().isPass ? 1U : 0U) |
                                 (getPossessionState().isShot ? 2U : 0U) |
                                 controlFlag() | (hasTouchClaim() ? 16U : 0U));
-  const bool scheduled =
-      periodElapsed(MatchTuning::Timing::TACTICAL_REFRESH_STEPS);
-  if (const bool forced =
-          getPossessionAttachment() != tacticalOwner || flags != tacticalFlags;
-      scheduled || forced)
-  {
-    tacticalOwner = getPossessionAttachment();
-    tacticalFlags = flags;
-    if (forced)
-    {
-      ++planEpoch;
-    }
-    // A player the plan switches into pressing the ball starts a pressure.
-    std::array<PlayerIntent, 32> previousIntents{};
-    const std::size_t planned =
-        std::min(players.size(), previousIntents.size());
-    for (std::size_t slot = 0; slot < planned; ++slot)
-    {
-      previousIntents[slot] = players[slot].intent;
-    }
-    // Each side's brain plans its own players: marks first, from one
-    // snapshot of the play, then the targets.
-    if (periodElapsed(MatchTuning::Shape::MARK_REFRESH_STEPS))
-    {
-      assignMarks(true);
-      assignMarks(false);
-    }
-    refreshTacticalTargets(dt, true);
-    refreshTacticalTargets(dt, false);
-    // Drills hold some players' targets over the plan.
-    if (!drillTargets.empty())
-    {
-      applyDrillTargets();
-    }
-    // Then each runner's overtake, on the targets as they now stand, in
-    // slot order (a plan reads the routes of those planned before it).
-    // (The Aardvark brain plans no overtakes: its players are skipped.)
-    for (std::size_t slot = 0; slot < players.size(); ++slot)
-    {
-      if (brainOf(players[slot].isHomeTeam) != BrainId::AARDVARK)
-      {
-        planOvertake(slot);
-      }
-    }
-    // Then a loose-ball chaser's way round anyone in his way.
-    for (std::size_t slot = 0; slot < players.size(); ++slot)
-    {
-      planWayRound(slot);
-    }
-    // Where the owner of a claimed ball means to take it: the chase below
-    // overrides his movement, his touches aim here.
-    if (hasTouchClaim())
-    {
-      if (const MatchPlayer* owner = findMatchPlayer(getPossessionAttachment()))
-      {
-        ball.dribbleGoal = owner->tacticalTarget;
-      }
-    }
-    for (std::size_t slot = 0; slot < planned; ++slot)
-    {
-      const MatchPlayer& player = players[slot];
-      if (player.intent == PlayerIntent::PRESS_BALL &&
-          previousIntents[slot] != PlayerIntent::PRESS_BALL)
-      {
-        ++statsOf(player).pressures;
-      }
-    }
-    observePlanJitter(scheduled && !forced);
-  }
-  else
-  {
-    // Between refreshes only the keepers re-read the play.
-    const MatchPlayer* holder = findMatchPlayer(getPossessionAttachment());
-    for (auto& player : players)
-    {
-      if (!active(player) || !player.isGoalkeeper || keeperInDive(player))
-      {
-        continue;
-      }
-      if (!(getPossessionState().isPass &&
-            getExpectedReceiver() == player.player))
-      {
-        player.tacticalTarget = goalkeeperTarget(player, holder);
-        player.routeWaypoints = 0;
-      }
-    }
-  }
+  return flags;
+}
 
+void MatchEngine::refreshTacticalPlan(float dt, std::uint8_t flags,
+                                      bool scheduled, bool forced)
+{
+  tacticalOwner = getPossessionAttachment();
+  tacticalFlags = flags;
+  if (forced)
+  {
+    ++planEpoch;
+  }
+  // A player the plan switches into pressing the ball starts a pressure.
+  std::array<PlayerIntent, 32> previousIntents{};
+  const std::size_t planned = std::min(players.size(), previousIntents.size());
+  for (std::size_t slot = 0; slot < planned; ++slot)
+  {
+    previousIntents[slot] = players[slot].intent;
+  }
+  // Each side's brain plans its own players: marks first, from one
+  // snapshot of the play, then the targets.
+  if (periodElapsed(MatchTuning::Shape::MARK_REFRESH_STEPS))
+  {
+    assignMarks(true);
+    assignMarks(false);
+  }
+  refreshTacticalTargets(dt, true);
+  refreshTacticalTargets(dt, false);
+  // Drills hold some players' targets over the plan.
+  if (!drillTargets.empty())
+  {
+    applyDrillTargets();
+  }
+  // Then each runner's overtake, on the targets as they now stand, in
+  // slot order (a plan reads the routes of those planned before it).
+  // (The Aardvark brain plans no overtakes: its players are skipped.)
+  for (std::size_t slot = 0; slot < players.size(); ++slot)
+  {
+    if (brainOf(players[slot].isHomeTeam) != BrainId::AARDVARK)
+    {
+      planOvertake(slot);
+    }
+  }
+  // Then a loose-ball chaser's way round anyone in his way.
+  for (std::size_t slot = 0; slot < players.size(); ++slot)
+  {
+    planWayRound(slot);
+  }
+  // Where the owner of a claimed ball means to take it: the chase below
+  // overrides his movement, his touches aim here.
   if (hasTouchClaim())
   {
-    chaseTouchedBall();
+    if (const MatchPlayer* owner = findMatchPlayer(getPossessionAttachment()))
+    {
+      ball.dribbleGoal = owner->tacticalTarget;
+    }
   }
-  else
+  for (std::size_t slot = 0; slot < planned; ++slot)
   {
-    ball.meetFor = nullptr;
+    const MatchPlayer& player = players[slot];
+    if (player.intent == PlayerIntent::PRESS_BALL &&
+        previousIntents[slot] != PlayerIntent::PRESS_BALL)
+    {
+      ++statsOf(player).pressures;
+    }
   }
+  observePlanJitter(scheduled && !forced);
+}
 
+void MatchEngine::rereadKeepers()
+{
+  // Between refreshes only the keepers re-read the play.
+  const MatchPlayer* holder = findMatchPlayer(getPossessionAttachment());
+  for (auto& player : players)
+  {
+    if (!active(player) || !player.isGoalkeeper || keeperInDive(player))
+    {
+      continue;
+    }
+    if (!(getPossessionState().isPass &&
+          getExpectedReceiver() == player.player))
+    {
+      player.tacticalTarget = goalkeeperTarget(player, holder);
+      player.routeWaypoints = 0;
+    }
+  }
+}
+
+void MatchEngine::noteWaitIntentChanges(std::uint32_t waiting,
+                                        const std::array<HeldIntent, 32>& held,
+                                        PitchPoint heldMeetPoint,
+                                        float heldMeetPace)
+{
   waitIntentChanged = 0;
   for (std::size_t slot = 0; slot < players.size() && slot < held.size();
        ++slot)
@@ -2770,46 +2947,13 @@ void MatchEngine::updateMovement(float dt)
       waitIntentChanged |= 1U << slot;
     }
   }
+}
 
-  // Every target was read from the same snapshot of the play; now the bodies
-  // move: diving keepers, players coasting after a collision, the
-  // controlled player and a batch of the rest.
-  rememberStepStart();
-  std::array<std::uint8_t, 32> batch;
-  std::size_t batched = 0;
-  for (std::size_t slot = 0; slot < players.size() && slot < batch.size();
-       ++slot)
-  {
-    MatchPlayer& player = players[slot];
-    if (!active(player))
-    {
-      continue;
-    }
-    if (player.isGoalkeeper && keeperInDive(player))
-    {
-      diveGoalkeeper(player, dt);
-    }
-    else if (player.fallen)
-    {
-      fallenBinturong(player, dt);
-    }
-    else if (player.stumbleSeconds > 0.0F)
-    {
-      stumbleBinturong(player, dt);
-    }
-    else if (player.collisionPause > 0.0F)
-    {
-      coastBinturong(player, dt);
-    }
-    else if (controlledIndex.has_value() && slot == *controlledIndex)
-    {
-      integrateControlled(player, dt);
-    }
-    else
-    {
-      batch[batched++] = static_cast<std::uint8_t>(slot);
-    }
-  }
+void MatchEngine::moveOpenPlayBatch(const std::array<std::uint8_t, 32>& batch,
+                                    std::size_t batched, float dt,
+                                    std::uint32_t waiting,
+                                    const std::array<HeldIntent, 32>& held)
+{
   // Wait dead zone plan step 3: a player waiting on the ball (Binturong
   // brain and body) whose move this step would leave it unplayable carries
   // on instead as his wait read predicted. Before the bumps, which then see
@@ -3116,101 +3260,8 @@ void MatchEngine::updateRestartMovement(float dt)
       diveGoalkeeper(player, dt);
       continue;
     }
-    // The player fetching the ball for a free kick or penalty goes to it.
-    const bool fetching = deadBall.active && deadBall.fetcherIndex == slot;
-    if (player.isGoalkeeper && &player != taker && !fetching)
-    {
-      keepers[player.isHomeTeam ? 0 : 1].state = GoalkeeperState::SET_POSITION;
-      if (!restartIsSetPiece && state != MatchState::GOAL)
-      {
-        player.movementTarget = goalkeeperTarget(player, nullptr);
-      }
-    }
-    if (!fetching)
-    {
-      updateRestartSupport(player, taker);
-    }
-    // Not a player going off or a sub coming on (touchline plan stage 5):
-    // the laws' distances are for those in play.
-    if (const bool changingOver = std::ranges::any_of(
-            pendingSubstitutions,
-            [slot](const PendingSubstitution& pending)
-            {
-              return pending.slot == slot &&
-                     pending.stage != PendingSubstitution::Stage::WAITING;
-            });
-        !fetching && &player != taker && !changingOver)
-    {
-      keepRestartDistance(player);
-    }
-    // While the ball is on its way back, everyone else waits on the pitch.
-    if (deadBall.active && &player != taker && !fetching)
-    {
-      player.movementTarget = clampToPitch(player.movementTarget);
-    }
-    // A taker who lines the ball up needs room to walk up to it: everyone
-    // else keeps clear of it (restart lining-up).
-    if ((taker != nullptr) && &player != taker && !fetching &&
-        linesUpRestart(*taker, state))
-    {
-      constexpr float ROOM = MatchTuning::Dribble::RESTART_ROOM_METRES;
-      const Vector2F away = player.movementTarget - restartSpot();
-      const float metres = length(away);
-      if (metres < ROOM)
-      {
-        // Straight out from the ball (on it: back towards his own goal).
-        Vector2F out{.x = player.isHomeTeam ? -1.0F : 1.0F, .y = 0.0F};
-        if (metres > EPSILON)
-        {
-          out = {.x = away.x / metres, .y = away.y / metres};
-        }
-        const Vector2F step = {.x = out.x * ROOM, .y = out.y * ROOM};
-        player.movementTarget =
-            PitchPoint{clampToPitchX(restartSpot().x + step.x),
-                       clampToPitchY(restartSpot().y + step.y)};
-      }
-    }
-    // Going off for a sub (touchline plan stage 5): to his exit, and only
-    // that.
-    if (const PendingSubstitution* leaving = leavingFrom(slot))
-    {
-      player.movementTarget = PitchPoint{leaving->exit.x, leaving->exit.y};
-    }
-    player.intent = player.isGoalkeeper ? PlayerIntent::GOALKEEP
-                                        : PlayerIntent::RECOVER_SHAPE;
-    // His restart spot is where he is going: his tactical target too, as
-    // the brain reads it when play restarts (still, and with no route).
-    player.tacticalTarget = player.movementTarget;
-    player.targetVelocity = {.x = 0.0F, .y = 0.0F};
-    player.routeWaypoints = 0;
-    player.arriveAtSpeed = false;
-    player.facingRequested = false;
-    if (&player == taker && possessionId == PossessionId::BINTURONG &&
-        outOfPlayId == OutOfPlayId::AARDVARK && !restartLineUp &&
-        linesUpRestart(player, state))
-    {
-      player.movementTarget = asPoint(RestartApproach::target(
-          pitch, asVector(player.position), asVector(ball.position),
-          MatchTuning::Player::ARRIVAL_DEAD_ZONE_METRES));
-      player.tacticalTarget = player.movementTarget;
-    }
-    if (&player == taker && restartLineUp)
-    {
-      steerRestartLineUp(player, dt);
-    }
-    if (player.fallen)
-    {
-      fallenBinturong(player, dt);
-    }
-    else if (player.stumbleSeconds > 0.0F)
-    {
-      stumbleBinturong(player, dt);
-    }
-    else if (player.collisionPause > 0.0F)
-    {
-      coastBinturong(player, dt);
-    }
-    else
+    placeRestartPlayer(player, slot, taker, dt);
+    if (!moveDisrupted(player, dt))
     {
       batch[batched++] = static_cast<std::uint8_t>(slot);
     }
@@ -3218,6 +3269,97 @@ void MatchEngine::updateRestartMovement(float dt)
   movePlayers(batch.data(), batched, dt, true);
   updateTouchline(dt);
   collidePlayers(dt);
+}
+
+void MatchEngine::placeRestartPlayer(MatchPlayer& player, std::size_t slot,
+                                     const MatchPlayer* taker, float dt)
+{
+  // The player fetching the ball for a free kick or penalty goes to it.
+  const bool fetching = deadBall.active && deadBall.fetcherIndex == slot;
+  if (player.isGoalkeeper && &player != taker && !fetching)
+  {
+    keepers[player.isHomeTeam ? 0 : 1].state = GoalkeeperState::SET_POSITION;
+    if (!restartIsSetPiece && state != MatchState::GOAL)
+    {
+      player.movementTarget = goalkeeperTarget(player, nullptr);
+    }
+  }
+  if (!fetching)
+  {
+    updateRestartSupport(player, taker);
+  }
+  // Not a player going off or a sub coming on (touchline plan stage 5):
+  // the laws' distances are for those in play.
+  if (const bool changingOver = std::ranges::any_of(
+          pendingSubstitutions,
+          [slot](const PendingSubstitution& pending)
+          {
+            return pending.slot == slot &&
+                   pending.stage != PendingSubstitution::Stage::WAITING;
+          });
+      !fetching && &player != taker && !changingOver)
+  {
+    keepRestartDistance(player);
+  }
+  // While the ball is on its way back, everyone else waits on the pitch.
+  if (deadBall.active && &player != taker && !fetching)
+  {
+    player.movementTarget = clampToPitch(player.movementTarget);
+  }
+  // A taker who lines the ball up needs room to walk up to it: everyone
+  // else keeps clear of it (restart lining-up).
+  if ((taker != nullptr) && &player != taker && !fetching &&
+      linesUpRestart(*taker, state))
+  {
+    keepClearOfTaker(player);
+  }
+  // Going off for a sub (touchline plan stage 5): to his exit, and only
+  // that.
+  if (const PendingSubstitution* leaving = leavingFrom(slot))
+  {
+    player.movementTarget = PitchPoint{leaving->exit.x, leaving->exit.y};
+  }
+  player.intent = player.isGoalkeeper ? PlayerIntent::GOALKEEP
+                                      : PlayerIntent::RECOVER_SHAPE;
+  // His restart spot is where he is going: his tactical target too, as
+  // the brain reads it when play restarts (still, and with no route).
+  player.tacticalTarget = player.movementTarget;
+  player.targetVelocity = {.x = 0.0F, .y = 0.0F};
+  player.routeWaypoints = 0;
+  player.arriveAtSpeed = false;
+  player.facingRequested = false;
+  if (&player == taker && possessionId == PossessionId::BINTURONG &&
+      outOfPlayId == OutOfPlayId::AARDVARK && !restartLineUp &&
+      linesUpRestart(player, state))
+  {
+    player.movementTarget = asPoint(RestartApproach::target(
+        pitch, asVector(player.position), asVector(ball.position),
+        MatchTuning::Player::ARRIVAL_DEAD_ZONE_METRES));
+    player.tacticalTarget = player.movementTarget;
+  }
+  if (&player == taker && restartLineUp)
+  {
+    steerRestartLineUp(player, dt);
+  }
+}
+
+void MatchEngine::keepClearOfTaker(MatchPlayer& player) const
+{
+  constexpr float ROOM = MatchTuning::Dribble::RESTART_ROOM_METRES;
+  const Vector2F away = player.movementTarget - restartSpot();
+  const float metres = length(away);
+  if (metres < ROOM)
+  {
+    // Straight out from the ball (on it: back towards his own goal).
+    Vector2F out{.x = player.isHomeTeam ? -1.0F : 1.0F, .y = 0.0F};
+    if (metres > EPSILON)
+    {
+      out = {.x = away.x / metres, .y = away.y / metres};
+    }
+    const Vector2F step = {.x = out.x * ROOM, .y = out.y * ROOM};
+    player.movementTarget = PitchPoint{clampToPitchX(restartSpot().x + step.x),
+                                       clampToPitchY(restartSpot().y + step.y)};
+  }
 }
 
 void MatchEngine::updatePassGoneLoose()
@@ -3644,6 +3786,16 @@ void recordRunning(PlayerMatchStats& entry, MatchPlayer& player, float speed,
 }
 }  // namespace
 
+LoadProfileStats* MatchEngine::loadProfileOf(const MatchPlayer& player,
+                                             bool observed)
+{
+  if (observed && period <= 2 && !player.isGoalkeeper)
+  {
+    return &loadProfile[player.isHomeTeam ? 0 : 1];
+  }
+  return nullptr;
+}
+
 void MatchEngine::accumulatePlayerLoad(float dt)
 {
   // Measure actual travelled distance, then update the slow condition pool,
@@ -3721,11 +3873,7 @@ void MatchEngine::accumulatePlayerLoad(float dt)
   {
     MatchPlayer& player = players[slots[lane]];
     const float metres = stepMetres[lane];
-    LoadProfileStats* profile = nullptr;
-    if (observed && period <= 2 && !player.isGoalkeeper)
-    {
-      profile = &loadProfile[player.isHomeTeam ? 0 : 1];
-    }
+    LoadProfileStats* profile = loadProfileOf(player, observed);
     recordProfileTime(profile, clockSpell(matchTimeMinutes, period), dt);
     // Restart repositioning teleports are not running.
     if (metres > MatchTuning::Player::MAX_COUNTED_STEP_SPEED * dt)
@@ -3761,35 +3909,9 @@ void MatchEngine::accumulatePlayerLoad(float dt)
   }
 }
 
-void MatchEngine::resolvePossessionAndActions(float dt)
+bool MatchEngine::tackleOnButton(MatchPlayer& player)
 {
-  // Owning the ball is not an unconditional right to act: first move the
-  // dribble touch, then allow challenges, then check touch reach/cooldowns.
-  // A tackle may transfer ownership or stop play, so return immediately when
-  // that happens instead of letting the former carrier act with a stale ball.
-  MatchPlayer* carrier = findMatchPlayer(getPossessionAttachment());
-  if (carrier == nullptr)
-  {
-    return;
-  }
-  noteCarrierHistory(*carrier);
-  if (hasTouchClaim())
-  {
-    // A claimed ball rolls free: he runs onto it and plays it touch by
-    // touch (in the ball's sweep); he can be challenged meanwhile.
-    updateTouch(*carrier, dt);
-    // Claim expiry may release the owner. Do not challenge or act using the
-    // former carrier later in this step (Aardvark retains its claim policy).
-    if (getPossessionAttachment() != carrier->player)
-    {
-      return;
-    }
-  }
-  else if (!updateDribble(*carrier, dt))
-  {
-    return;
-  }
-
+  MatchPlayer* carrier = &player;
   // The controlled player tackles only on the button, when in reach.
   if (controlledIndex.has_value() &&
       controlInput.action != MatchInputAction::NONE)
@@ -3823,12 +3945,16 @@ void MatchEngine::resolvePossessionAndActions(float dt)
       if (tackled && (getPossessionAttachment() != carrier->player ||
                       state != MatchState::PLAYING))
       {
-        return;
+        return true;
       }
     }
   }
+  return false;
+}
 
-  // A keeper holding the ball in his hands cannot be challenged.
+bool MatchEngine::challengeCarrier(MatchPlayer& player, float dt)
+{
+  MatchPlayer* carrier = &player;
   if (const bool inHands =
           carrier->isGoalkeeper &&
           inPenaltyArea(carrier->position, carrier->isHomeTeam);
@@ -3841,9 +3967,97 @@ void MatchEngine::resolvePossessionAndActions(float dt)
       if (getPossessionAttachment() != carrier->player ||
           state != MatchState::PLAYING)
       {
-        return;
+        return true;
       }
     }
+  }
+  return false;
+}
+
+void MatchEngine::actWithBall(MatchPlayer& player, bool controlled,
+                              bool forMeet)
+{
+  MatchPlayer* carrier = &player;
+  // A loose ball at his feet is struck where he next meets it in the
+  // ball's sweep, not where it lies now.
+  strikesWaitForSweep = hasTouchClaim();
+  if (controlled)
+  {
+    performControlledAction(*carrier);
+  }
+  else if (!ballKeepers.empty() && (carrier->player != nullptr) &&
+           std::ranges::find(ballKeepers, carrier->player->getId()) !=
+               ballKeepers.end())
+  {
+    // A drill's dribbler: he carries it where the drill sends him.
+  }
+  else if (forcedShooter != 0 && (carrier->player != nullptr) &&
+           carrier->player->getId() == forcedShooter)
+  {
+    // A drill's forced shot: the AI's own shot, from where he stands.
+    forcedShooter = 0;
+    takeShot(*carrier);
+  }
+  else if (forcedPass.passer != 0 && (carrier->player != nullptr) &&
+           carrier->player->getId() == forcedPass.passer)
+  {
+    // A drill's forced pass: the AI's own pass to the team-mate named.
+    // (One meant first time he did not get to play so: after his touch.)
+    const ForcedPass pass = forcedPass;
+    forcedPass = {};
+    if (const auto chosen = forcedPassOption(*carrier, pass))
+    {
+      passBall(*carrier, chosen->first, chosen->second);
+    }
+  }
+  else if (forMeet)
+  {
+    decideActionAtMeet(*carrier);
+  }
+  else
+  {
+    decideAction(*carrier);
+  }
+  strikesWaitForSweep = false;
+}
+
+void MatchEngine::resolvePossessionAndActions(float dt)
+{
+  // Owning the ball is not an unconditional right to act: first move the
+  // dribble touch, then allow challenges, then check touch reach/cooldowns.
+  // A tackle may transfer ownership or stop play, so return immediately when
+  // that happens instead of letting the former carrier act with a stale ball.
+  MatchPlayer* carrier = findMatchPlayer(getPossessionAttachment());
+  if (carrier == nullptr)
+  {
+    return;
+  }
+  noteCarrierHistory(*carrier);
+  if (hasTouchClaim())
+  {
+    // A claimed ball rolls free: he runs onto it and plays it touch by
+    // touch (in the ball's sweep); he can be challenged meanwhile.
+    updateTouch(*carrier, dt);
+    // Claim expiry may release the owner. Do not challenge or act using the
+    // former carrier later in this step (Aardvark retains its claim policy).
+    if (getPossessionAttachment() != carrier->player)
+    {
+      return;
+    }
+  }
+  else if (!updateDribble(*carrier, dt))
+  {
+    return;
+  }
+
+  if (tackleOnButton(*carrier))
+  {
+    return;
+  }
+  // A keeper holding the ball in his hands cannot be challenged.
+  if (challengeCarrier(*carrier, dt))
+  {
+    return;
   }
 
   // Nobody plays a ball that is still rolling to him: he acts once he has
@@ -3874,47 +4088,7 @@ void MatchEngine::resolvePossessionAndActions(float dt)
       (forMeet ||
        ball.dribbleExposure <= MatchTuning::Dribble::KICK_REACH_METRES))
   {
-    // A loose ball at his feet is struck where he next meets it in the
-    // ball's sweep, not where it lies now.
-    strikesWaitForSweep = hasTouchClaim();
-    if (controlled)
-    {
-      performControlledAction(*carrier);
-    }
-    else if (!ballKeepers.empty() && (carrier->player != nullptr) &&
-             std::ranges::find(ballKeepers, carrier->player->getId()) !=
-                 ballKeepers.end())
-    {
-      // A drill's dribbler: he carries it where the drill sends him.
-    }
-    else if (forcedShooter != 0 && (carrier->player != nullptr) &&
-             carrier->player->getId() == forcedShooter)
-    {
-      // A drill's forced shot: the AI's own shot, from where he stands.
-      forcedShooter = 0;
-      takeShot(*carrier);
-    }
-    else if (forcedPass.passer != 0 && (carrier->player != nullptr) &&
-             carrier->player->getId() == forcedPass.passer)
-    {
-      // A drill's forced pass: the AI's own pass to the team-mate named.
-      // (One meant first time he did not get to play so: after his touch.)
-      const ForcedPass pass = forcedPass;
-      forcedPass = {};
-      if (const auto chosen = forcedPassOption(*carrier, pass))
-      {
-        passBall(*carrier, chosen->first, chosen->second);
-      }
-    }
-    else if (forMeet)
-    {
-      decideActionAtMeet(*carrier);
-    }
-    else
-    {
-      decideAction(*carrier);
-    }
-    strikesWaitForSweep = false;
+    actWithBall(*carrier, controlled, forMeet);
   }
 }
 
@@ -5061,6 +5235,45 @@ std::optional<float> MatchEngine::moveBallStretch(float seconds)
   return share;
 }
 
+bool MatchEngine::playShotInFlight(float seconds)
+{
+  if (getPossessionState().isShot)
+  {
+    advanceShotFlightClock(seconds);
+    MatchPlayer* keeper = findGoalkeeper(!getPossessionState().shotByHome);
+    if ((keeper != nullptr) && getBody(keeper->isHomeTeam) == BodyId::AARDVARK)
+    {
+      // Credit launch-tick flight before the first body movement update.
+      // Later ticks age this clock in diveGoalkeeperAardvark instead.
+      auto& control = keepers[keeper->isHomeTeam ? 0 : 1];
+      if (control.state == GoalkeeperState::DIVE && control.timer == 0.0F)
+      {
+        control.reactionRemaining =
+            std::max(0.0F, control.reactionRemaining - seconds);
+      }
+    }
+    // A Binturong keeper has no save roll: his body and hands meet it in
+    // the sweep (goalkeeper plan steps 1 and 2).
+    if (!getPossessionState().shotSaveResolved && (keeper != nullptr) &&
+        !keeper->fallen && getBody(keeper->isHomeTeam) != BodyId::BINTURONG)
+    {
+      // Resolve the save when the ball reaches the keeper's plane.
+      const float before = substepBallPosition.x - keeper->position.x;
+      if (const float after = ball.position.x - keeper->position.x;
+          (before > 0.0F) != (after > 0.0F) || std::abs(after) <= EPSILON)
+      {
+        resolveShotAtGoalkeeper(*keeper);
+      }
+      if ((getPossessionAttachment() != nullptr) ||
+          state != MatchState::PLAYING)
+      {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 std::optional<float> MatchEngine::moveBallPart(float seconds)
 {
   // Where the ball would be by the end of the stretch about to happen: the
@@ -5099,39 +5312,9 @@ std::optional<float> MatchEngine::moveBallPart(float seconds)
   {
     endSpentKeeperShot();
   }
-  if (getPossessionState().isShot)
+  if (!playShotInFlight(seconds))
   {
-    advanceShotFlightClock(seconds);
-    MatchPlayer* keeper = findGoalkeeper(!getPossessionState().shotByHome);
-    if ((keeper != nullptr) && getBody(keeper->isHomeTeam) == BodyId::AARDVARK)
-    {
-      // Credit launch-tick flight before the first body movement update.
-      // Later ticks age this clock in diveGoalkeeperAardvark instead.
-      auto& control = keepers[keeper->isHomeTeam ? 0 : 1];
-      if (control.state == GoalkeeperState::DIVE && control.timer == 0.0F)
-      {
-        control.reactionRemaining =
-            std::max(0.0F, control.reactionRemaining - seconds);
-      }
-    }
-    // A Binturong keeper has no save roll: his body and hands meet it in
-    // the sweep (goalkeeper plan steps 1 and 2).
-    if (!getPossessionState().shotSaveResolved && (keeper != nullptr) &&
-        !keeper->fallen && getBody(keeper->isHomeTeam) != BodyId::BINTURONG)
-    {
-      // Resolve the save when the ball reaches the keeper's plane.
-      const float before = substepBallPosition.x - keeper->position.x;
-      if (const float after = ball.position.x - keeper->position.x;
-          (before > 0.0F) != (after > 0.0F) || std::abs(after) <= EPSILON)
-      {
-        resolveShotAtGoalkeeper(*keeper);
-      }
-      if ((getPossessionAttachment() != nullptr) ||
-          state != MatchState::PLAYING)
-      {
-        return std::nullopt;
-      }
-    }
+    return std::nullopt;
   }
   // Heading out of play: a Binturong body that meets it before the line
   // plays it there (the pitch is convex, so a contact point still on it
@@ -5315,6 +5498,28 @@ void insertByAlong(auto& contacts, std::size_t& count, std::size_t first,
 }
 }  // namespace
 
+bool MatchEngine::headTakesLooseBall(bool beforeLine, bool bodiesOnly,
+                                     float endHeight, float lowestHead)
+{
+  if (bodiesOnly)
+  {
+    // In the air it is claimed or contested at the line's far side, as
+    // ever; a lone side's header is met where it passes his head.
+    if (!beforeLine && (resolveAerialContest() || headInSweep()))
+    {
+      return true;
+    }
+    if (state != MatchState::PLAYING ||
+        ((getPossessionAttachment() != nullptr) && !hasTouchClaim()))
+    {
+      return true;
+    }
+  }
+  // Above someone's head line on this stretch: his head may meet it.
+  return !getPossessionState().isShot && !beforeLine &&
+         std::max(substepBallZ, endHeight) > lowestHead && headInSweep();
+}
+
 void MatchEngine::resolveLooseBall(bool beforeLine)
 {
   // A claimed ball rolls free: its owner plays it on once he has collected
@@ -5349,23 +5554,7 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
   // meets his body below (shot block plan §3i).
   const bool bodiesOnly =
       !getPossessionState().isShot && endHeight > highestHead;
-  if (bodiesOnly)
-  {
-    // In the air it is claimed or contested at the line's far side, as
-    // ever; a lone side's header is met where it passes his head.
-    if (!beforeLine && (resolveAerialContest() || headInSweep()))
-    {
-      return;
-    }
-    if (state != MatchState::PLAYING ||
-        ((getPossessionAttachment() != nullptr) && !hasTouchClaim()))
-    {
-      return;
-    }
-  }
-  // Above someone's head line on this stretch: his head may meet it.
-  if (!getPossessionState().isShot && !beforeLine &&
-      std::max(substepBallZ, endHeight) > lowestHead && headInSweep())
+  if (headTakesLooseBall(beforeLine, bodiesOnly, endHeight, lowestHead))
   {
     return;
   }
@@ -5387,19 +5576,92 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
   {
     ball.touchAttempts = 0;
   }
-  // Handling is allowed in the own area, except for a team-mate's pass.
-  const auto handsAllowed = [this](const MatchPlayer& player)
+  LooseBallSweep sweep{.beforeLine = beforeLine,
+                       .touchOwner = touchOwner,
+                       .ownerGap = ownerGap,
+                       .ownerHasIt = ownerHasIt,
+                       .bodiesOnly = bodiesOnly,
+                       .start = start,
+                       .end = end,
+                       .segment = segment,
+                       .segmentSquared = segmentSquared,
+                       .startHeight = startHeight,
+                       .endHeight = endHeight,
+                       .ballSpeed = ballSpeed};
+  gatherLooseBallContacts(sweep);
+  gatherBodyContacts(sweep);
+  noteMissedTouchWaits(sweep);
+  orderLooseBallContacts(sweep);
+  for (std::size_t index = 0; index < looseBallContacts.size(); ++index)
   {
-    return player.isGoalkeeper &&
-           inPenaltyArea(player.position, player.isHomeTeam) &&
-           !(getPossessionState().isPass &&
-             getPossessionState().passByHome == player.isHomeTeam);
-  };
+    if (index >= sweep.contactCount)
+    {
+      break;
+    }
+    if (playLooseBallContact(sweep, index))
+    {
+      return;
+    }
+  }
+  // Nobody played it: it ran the whole stretch.
+  setBallMotion(substepEndMotion);
+  contactAlong.reset();
+}
+
+// Handling is allowed in the own area, except for a team-mate's pass.
+bool MatchEngine::sweepHandsAllowed(const MatchPlayer& player) const
+{
+  return player.isGoalkeeper &&
+         inPenaltyArea(player.position, player.isHomeTeam) &&
+         !(getPossessionState().isPass &&
+           getPossessionState().passByHome == player.isHomeTeam);
+}
+
+// Whether his head meets a ball lying that way from him at that moment.
+bool MatchEngine::headReachesLooseBall(const MatchPlayer& player,
+                                       Vector2F toBall, float height,
+                                       float stepShare)
+{
+  const float gap = length(toBall);
+  return headMeetBinturong(
+             player,
+             gap > EPSILON ? Vector2F{.x = toBall.x / gap, .y = toBall.y / gap}
+                           : Vector2F{},
+             gap, height,
+             feetAtBinturong(player, ballStepSeconds * (1.0F - stepShare)))
+      .has_value();
+}
+
+bool MatchEngine::headHasLooseBall(const LooseBallSweep& sweep,
+                                   const MatchPlayer& player, std::size_t slot)
+{
+  if (player.isGoalkeeper || player.trapTimer > 0.0F ||
+      (possessionId == PossessionId::AARDVARK && hasTouchClaim() &&
+       getPossessionAttachment() == player.player))
+  {
+    return false;
+  }
+  const Vector2F at = positionWithinStep(previousPlayerPositions, slot, player,
+                                         sweep.stepShare);
+  const float along =
+      alongSegment(at, sweep.start, sweep.segment, sweep.segmentSquared);
+  return headReachesLooseBall(
+      player,
+      {.x = sweep.start.x + (sweep.segment.x * along) - at.x,
+       .y = sweep.start.y + (sweep.segment.y * along) - at.y},
+      sweep.startHeight + ((sweep.endHeight - sweep.startHeight) * along),
+      sweep.stepShare);
+}
+
+void MatchEngine::gatherLooseBallContacts(LooseBallSweep& sweep)
+{
+  using B = MatchTuning::Ball;
+  const Vector2F start = sweep.start;
+  const Vector2F end = sweep.end;
   // Each entry is written whole before it is read, so the engine's array is
   // reused as it stands (nothing calls back in here during a sweep).
   using Contact = LooseBallContact;
   std::array<Contact, 32>& contacts = looseBallContacts;
-  std::size_t contactCount = 0;
   // Nobody further than the largest reach from the segment's bounding box can
   // touch the ball; the margin keeps the exact test below authoritative.
   // (The feet reach is a knob, which may be set beyond a keeper's.)
@@ -5411,63 +5673,29 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
                               MatchTuning::ShotBlock::ERROR_METRES_POOR) +
                              MatchTuning::Stride::FOOT_LENGTH +
                              MatchTuning::Units::BALL_RADIUS_METRES;
+  sweep.shotLegBound = shotLegBound;
   // Pass block plan: where each player's body meets a ball he doesn't play
   // (not a shot); those with a touch on it meet it only if the touch is no
-  // attempt after all (bodyInstead below). Only a Binturong body meets it
+  // attempt after all (declineToBodyContact). Only a Binturong body meets it
   // so: without one in the match there is nothing to clear for each call.
-  std::optional<std::array<std::optional<ShotBodyHit>, 32>> bodyHits;
   if (anyBinturongBody())
   {
-    bodyHits.emplace();
+    sweep.bodyHits.emplace();
   }
-  std::uint32_t touchCandidates = 0;
-  std::uint32_t bodyOnlyIfDeclined = 0;
-  // Within reach but in his dead zone (for the lost-wait split).
-  std::uint32_t behindReach = 0;
-  const MatchPlayer* lastPlayedBy =
-      findMatchPlayer(getLastPossessionAttachment());
+  sweep.lastPlayedBy = findMatchPlayer(getLastPossessionAttachment());
   // A ball his head can meet on this stretch is his head's (headInSweep,
   // which may let it come closer first): not his body's.
   const int substepsPerStepHere =
       MatchTuning::Timing::BALL_SUBSTEPS * static_cast<int>(stepTicks);
   const float stepShareHere = 1.0F - (static_cast<float>(substepsLeftInStep) /
                                       static_cast<float>(substepsPerStepHere));
-  // Whether his head meets a ball lying that way from him at that moment.
-  const auto headReaches = [&](const MatchPlayer& player, Vector2F toBall,
-                               float height, float stepShare)
-  {
-    const float gap = length(toBall);
-    return headMeetBinturong(
-               player,
-               gap > EPSILON
-                   ? Vector2F{.x = toBall.x / gap, .y = toBall.y / gap}
-                   : Vector2F{},
-               gap, height,
-               feetAtBinturong(player, ballStepSeconds * (1.0F - stepShare)))
-        .has_value();
-  };
-  const auto headHasIt = [&](const MatchPlayer& player, std::size_t slot)
-  {
-    if (player.isGoalkeeper || player.trapTimer > 0.0F ||
-        (possessionId == PossessionId::AARDVARK && hasTouchClaim() &&
-         getPossessionAttachment() == player.player))
-    {
-      return false;
-    }
-    const Vector2F at = positionWithinStep(previousPlayerPositions, slot,
-                                           player, stepShareHere);
-    const float along = alongSegment(at, start, segment, segmentSquared);
-    return headReaches(player,
-                       {.x = start.x + (segment.x * along) - at.x,
-                        .y = start.y + (segment.y * along) - at.y},
-                       startHeight + ((endHeight - startHeight) * along),
-                       stepShareHere);
-  };
+  sweep.stepShare = stepShareHere;
   // (Two at a time: a list of three compiles to a library call.)
   const float footReach =
       std::max(touchKnobs[TouchKnob::FEET_REACH], shotLegBound);
   const float maxReach =
       std::max(B::GOALKEEPER_CONTROL_RADIUS_METRES, footReach);
+  sweep.maxReach = maxReach;
   const float reachBound = maxReach + 0.01F;
   const float boundMinX = std::min(start.x, end.x) - reachBound;
   const float boundMaxX = std::max(start.x, end.x) + reachBound;
@@ -5486,315 +5714,470 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
     {
       continue;
     }
-    // A shot locks no Binturong player out (shot block plan step 4): once
-    // it has slowed, or (a team-mate) if it is off target, he plays it like
-    // any loose ball. Otherwise it meets his body (step 1; a keeper too, in
-    // his area or out of it: goalkeeper plan step 1; a team-mate too): in
-    // the way whatever his feet are doing, on the ground or in a jump.
-    // (Slow as it comes at him: against his own motion, so he plays a ball
-    // he is running with rather than bodying it on.)
-    const bool binturong = getBody(player.isHomeTeam) == BodyId::BINTURONG;
-    const float comingAt =
-        length(Vector2F{.x = ball.velocity.x - player.velocity.x,
-                        .y = ball.velocity.y - player.velocity.y});
-    const bool shotAsLoose =
-        getPossessionState().isShot && binturong &&
-        (comingAt <= B::MAX_HEAVY_TOUCH_SPEED ||
-         (player.isHomeTeam == getPossessionState().shotByHome &&
-          !getPossessionState().shotOnTarget));
-    // (A keeper in a dive meets even a slow one with his body only.)
-    const bool shotIntoBody =
-        getPossessionState().isShot && (!shotAsLoose || diving) && binturong;
-    // Any other moving ball (pass block plan): it meets his torso and his
-    // stride (an opponent's, also a leg put out once he has reacted)
-    // whatever he is doing, unless it is his own ball, it has just left his
-    // foot, it is his hands' (a keeper in his area) or it comes at him slow
-    // enough to play like any loose ball (as a shot does).
-    // (A keeper in a dive: his body, whatever his hands may do.)
-    if (!getPossessionState().isShot && binturong && active(player) &&
-        !player.fallen &&
-        (!handsAllowed(player) || diving ||
-         !keeperCanGatherBinturong(player)) &&
-        comingAt > B::MAX_HEAVY_TOUCH_SPEED &&
-        !((touchOwner != nullptr) && (ownerHasIt || &player == touchOwner)) &&
-        !(ball.kickerLockout > 0.0F &&
-          getLegacyContactActor() == player.player) &&
-        !headHasIt(player, slot))
-    {
-      const float bodyAlong =
-          alongSegment(position, start, segment, segmentSquared);
-      const float bodyGap =
-          std::hypot(position.x - (start.x + segment.x * bodyAlong),
-                     position.y - (start.y + segment.y * bodyAlong));
-      const bool teammate = (lastPlayedBy != nullptr) &&
-                            lastPlayedBy->isHomeTeam == player.isHomeTeam;
-      // (Met on his head where his head could head it: his head's.)
-      const auto headCanHeadAt = [&](const ShotBodyHit& hit)
-      {
-        if (hit.part != ShotBodyPart::HEAD || player.isGoalkeeper ||
-            player.trapTimer > 0.0F)
-        {
-          return false;
-        }
-        const auto [fromShare, toShare] = stretchStepSharesBinturong();
-        const float share = fromShare + ((toShare - fromShare) * hit.share);
-        const Vector2F him =
-            positionWithinStep(previousPlayerPositions, slot, player, share);
-        return headReaches(
-            player,
-            {.x = start.x + (segment.x * hit.share) - him.x,
-             .y = start.y + (segment.y * hit.share) - him.y},
-            startHeight + ((endHeight - startHeight) * hit.share), share);
-      };
-      if (const auto hit =
-              bodyGap <= shotLegBound || diving
-                  ? shotMeetsBodyBinturong(
-                        player, slot,
-                        {.x = start.x, .y = start.y, .z = startHeight},
-                        {.x = end.x, .y = end.y, .z = endHeight}, !teammate)
-                  : std::nullopt;
-          hit && !headCanHeadAt(*hit) &&
-          (!beforeLine ||
-           ballInPlayAt(asPoint({.x = start.x + (segment.x * hit->share),
-                                 .y = start.y + (segment.y * hit->share)}))) &&
-          bodyHits)
-      {
-        bodyHits->at(slot) = *hit;
-      }
-      // Meant for him, or a ball he is letting come closer to play: only if
-      // his touch turns out no attempt.
-      const bool intendedHere =
-          getPossessionState().isPass &&
-          getExpectedReceiver() == player.player &&
-          getPossessionState().passByHome == player.isHomeTeam;
-      if (intendedHere || (ball.touchWaiting & (1U << slot)) != 0U)
-      {
-        bodyOnlyIfDeclined |= 1U << slot;
-      }
-    }
-    // Above every head line: his body only (his head has had its chance),
-    // the receiver's too.
-    if (bodiesOnly)
-    {
-      bodyOnlyIfDeclined &= ~(1U << slot);
-      continue;
-    }
-    // In the air (a jump), only his head plays it (headInSweep).
-    // In a dive, a keeper plays nothing: only his body meets it.
-    if (!active(player) || (player.trapTimer > 0.0F && !shotIntoBody) ||
-        (player.airborne() && !shotIntoBody) || player.fallen ||
-        (diving && !shotIntoBody))
-    {
-      if (active(player))
-      {
-        observePossessionGate(player, PossessionContactGate::PHYSICAL_RECOVERY);
-      }
-      continue;
-    }
-    // He plays his own ball once collected; in his reach nobody else does,
-    // but an opponent contesting it (tackling plan step 2); a team-mate takes
-    // it over only once it is well away from him.
-    if (touchOwner != nullptr && &player == touchOwner && !isTouchCollected())
-    {
-      continue;
-    }
-    if (touchOwner != nullptr && &player != touchOwner &&
-        !(possessionId == PossessionId::BINTURONG &&
-          player.isHomeTeam == touchOwner->isHomeTeam) &&
-        ((ownerHasIt && !contestsBall(player, *touchOwner)) ||
-         (player.isHomeTeam == touchOwner->isHomeTeam &&
-          ownerGap <= touchKnobs[TouchKnob::TEAMMATE_DISTANCE])))
-    {
-      observePossessionGate(player,
-                            ownerHasIt ? PossessionContactGate::OWNER_PROTECTED
-                                       : PossessionContactGate::FRIENDLY_CLAIM);
-      continue;
-    }
-    if (ball.kickerLockout > 0.0F && getLegacyContactActor() == player.player)
-    {
-      observePossessionGate(player, PossessionContactGate::KICKER_LOCKOUT);
-      continue;
-    }
-    // (A shot meets his body even after his touch had its go: a keeper's
-    // hands that left an on-target shot to his plane.)
-    if ((ball.touchAttempts & (1U << slot)) != 0U && !shotIntoBody)
-    {
-      observePossessionGate(player, PossessionContactGate::ALREADY_ATTEMPTED);
-      continue;
-    }
-    // His foot is committed from a contest swing.
-    if (&player != touchOwner && player.footCooldown > 1e-4F && !shotIntoBody)
-    {
-      observePossessionGate(player, PossessionContactGate::FOOT_RECOVERING);
-      continue;
-    }
-    // Team-mates let a pass run to its receiver, and (an Aardvark body)
-    // never meet their own side's shot.
-    if (possessionId == PossessionId::AARDVARK && getPossessionState().isPass &&
-        player.isHomeTeam == getPossessionState().passByHome &&
-        player.player != getExpectedReceiver() &&
-        ballSpeed > B::MAX_HEAVY_TOUCH_SPEED)
-    {
-      observePossessionGate(player, PossessionContactGate::FRIENDLY_PASS);
-      continue;
-    }
-    if (getPossessionState().isShot &&
-        player.isHomeTeam == getPossessionState().shotByHome && !binturong)
-    {
-      continue;
-    }
-
-    const float along = alongSegment(position, start, segment, segmentSquared);
-    // Before the line, only a Binturong body meeting it on the pitch.
-    if (beforeLine)
-    {
-      const PitchPoint point = asPoint({.x = start.x + (segment.x * along),
-                                        .y = start.y + (segment.y * along)});
-      if (getBody(player.isHomeTeam) != BodyId::BINTURONG ||
-          !ballInPlayAt(point))
-      {
-        continue;
-      }
-    }
-    const float gapX = position.x - (start.x + segment.x * along);
-    const float gapY = position.y - (start.y + segment.y * along);
-    const float gapSquared = (gapX * gapX) + (gapY * gapY);
-    // Cheap reject beyond the largest reach before any square root.
-    if (gapSquared > maxReach * maxReach)
-    {
-      continue;
-    }
-    const float gap = std::sqrt(gapSquared);
-    const float height = startHeight + ((endHeight - startHeight) * along);
-    const bool hands = handsAllowed(player);
-    // Above his shoulders a Binturong keeper's hands are his arms' reach
-    // (headInSweep; goalkeeper plan step 7), not this reach circle.
-    if (hands && binturong && !shotIntoBody &&
-        height > MatchTuning::Goalkeeper::SHOULDER_HEIGHT_SHARE *
-                     player.heightMetres)
-    {
-      continue;
-    }
-    // Moving faster than a walk, or not yet bent to it, his hands can't
-    // gather it (goalkeeper plan step 8): his body meets it.
-    if (hands && binturong && !shotIntoBody &&
-        !keeperCanGatherBinturong(player))
-    {
-      observePossessionGate(player, PossessionContactGate::KEEPER_NOT_READY);
-      continue;
-    }
-    if (shotIntoBody)
-    {
-      // His torso, or a leg where his stride has it (shot block plan §3c),
-      // or a keeper's arm or hand (goalkeeper plan step 2): met where the
-      // ball reaches it on this stretch, or not at all. Only the shooter's
-      // opponents put a leg out to block it; a team-mate's body is in the
-      // way by accident (game xG plan step 3, agreed 2026-11-20).
-      const bool shootersTeamMate =
-          player.isHomeTeam == getPossessionState().shotByHome;
-      if (const auto hit = shotMeetsBodyBinturong(
-              player, slot, {.x = start.x, .y = start.y, .z = startHeight},
-              {.x = end.x, .y = end.y, .z = endHeight}, !shootersTeamMate))
-      {
-        contacts[contactCount++] = {
-            .slot = slot,
-            .along = hit->share,
-            .gap = 0.0F,
-            .height = startHeight + ((endHeight - startHeight) * hit->share),
-            .reach = 1.0F,
-            .part = hit->part,
-            .hit = *hit,
-            .asLoose = false,
-            .body = false,
-            .shotBody = true};
-      }
-      else if (!player.airborne() && !diving)
-      {
-        checkShotThroughTorsoBinturong(
-            player, slot, {.x = start.x, .y = start.y, .z = startHeight},
-            {.x = end.x, .y = end.y, .z = endHeight});
-      }
-      continue;
-    }
-    float reach = 0.0F;
-    if (getPossessionState().isShot && !shotAsLoose)
-    {
-      const bool reachable =
-          hands ? height <= MatchRules::goalkeeperReachMetres(
-                                player.heightMetres, player.goalkeeping)
-                : height <= MatchRules::headerReachMetres(player.heightMetres,
-                                                          player.physicality);
-      if (reachable)
-      {
-        reach = hands ? MatchRules::goalkeeperHandlingRadiusMetres(
-                            player.heightMetres, player.goalkeeping, height,
-                            player.isDiving)
-                      : MatchTuning::Defending::BLOCK_DISTANCE_METRES;
-      }
-    }
-    else if (hands)
-    {
-      reach = MatchRules::goalkeeperHandlingRadiusMetres(
-          player.heightMetres, player.goalkeeping, height, player.isDiving);
-    }
-    else
-    {
-      const BodyLines lines = bodyLines(player);
-      // Above a Binturong body's head line it is his head's (headInSweep).
-      if (height > lines.head && binturong)
-      {
-        continue;
-      }
-      if (height <= lines.feet)
-      {
-        reach = feetReach(player);
-      }
-      else if (!binturong)
-      {
-        reach = B::CHEST_CONTROL_RADIUS_METRES;
-      }
-      else
-      {
-        const std::optional<float> upper =
-            thighOrChestReach(player, height <= lines.chest, gapX, gapY);
-        if (!upper.has_value())
-        {
-          continue;
-        }
-        reach = *upper;
-      }
-      // His body may not reach a ball behind him at all.
-      if (ballBehindReach(player, gapX, gapY, gap))
-      {
-        behindReach |= (reach > 0.0F && gap <= reach) ? 1U << slot : 0U;
-        observePossessionGate(player, PossessionContactGate::BEHIND_REACH);
-        continue;
-      }
-      // Another player's body in his foot's way (shielding).
-      if (height <= lines.feet && binturong &&
-          touchShielded(player, {.x = start.x + (segment.x * along),
-                                 .y = start.y + (segment.y * along)}))
-      {
-        ++stats.touchesShielded;
-        observePossessionGate(player, PossessionContactGate::SHIELDED);
-        continue;
-      }
-    }
-    if (reach <= 0.0F || gap > reach)
-    {
-      observePossessionGate(player, PossessionContactGate::OUT_OF_REACH);
-      continue;
-    }
-    contacts[contactCount++] = {.slot = slot,
-                                .along = along,
-                                .gap = gap,
-                                .height = height,
-                                .reach = reach,
-                                .part = ShotBodyPart::TORSO,
-                                .hit = {},
-                                .asLoose = shotAsLoose};
-    touchCandidates |= 1U << slot;
+    collectLooseBallContact(sweep, slot);
   }
+}
+
+void MatchEngine::collectLooseBallContact(LooseBallSweep& sweep,
+                                          std::size_t slot)
+{
+  using B = MatchTuning::Ball;
+  const MatchPlayer& player = players[slot];
+  // (A diving keeper reaches well beyond it: goalkeeper plan step 3.)
+  const bool diving = player.isGoalkeeper && keeperDiving(player);
+  // A shot locks no Binturong player out (shot block plan step 4): once
+  // it has slowed, or (a team-mate) if it is off target, he plays it like
+  // any loose ball. Otherwise it meets his body (step 1; a keeper too, in
+  // his area or out of it: goalkeeper plan step 1; a team-mate too): in
+  // the way whatever his feet are doing, on the ground or in a jump.
+  // (Slow as it comes at him: against his own motion, so he plays a ball
+  // he is running with rather than bodying it on.)
+  const bool binturong = getBody(player.isHomeTeam) == BodyId::BINTURONG;
+  const float comingAt =
+      length(Vector2F{.x = ball.velocity.x - player.velocity.x,
+                      .y = ball.velocity.y - player.velocity.y});
+  const bool shotAsLoose =
+      getPossessionState().isShot && binturong &&
+      (comingAt <= B::MAX_HEAVY_TOUCH_SPEED ||
+       (player.isHomeTeam == getPossessionState().shotByHome &&
+        !getPossessionState().shotOnTarget));
+  // (A keeper in a dive meets even a slow one with his body only.)
+  const bool shotIntoBody =
+      getPossessionState().isShot && (!shotAsLoose || diving) && binturong;
+  // Any other moving ball (pass block plan): it meets his torso and his
+  // stride (an opponent's, also a leg put out once he has reacted)
+  // whatever he is doing, unless it is his own ball, it has just left his
+  // foot, it is his hands' (a keeper in his area) or it comes at him slow
+  // enough to play like any loose ball (as a shot does).
+  // (A keeper in a dive: his body, whatever his hands may do.)
+  const SweepPlayer meet{.slot = slot,
+                         .diving = diving,
+                         .binturong = binturong,
+                         .comingAt = comingAt,
+                         .shotAsLoose = shotAsLoose,
+                         .shotIntoBody = shotIntoBody};
+  if (bodyMayMeetLooseBall(sweep, player, meet) &&
+      !headHasLooseBall(sweep, player, slot))
+  {
+    noteBodyInPath(sweep, player, meet);
+  }
+  // Above every head line: his body only (his head has had its chance),
+  // the receiver's too.
+  if (sweep.bodiesOnly)
+  {
+    sweep.bodyOnlyIfDeclined &= ~(1U << slot);
+    return;
+  }
+  if (mayPlayLooseBall(sweep, player, meet) &&
+      mayTryLooseBall(sweep, player, meet))
+  {
+    measureLooseBallContact(sweep, player, meet);
+  }
+}
+
+bool MatchEngine::bodyMayMeetLooseBall(const LooseBallSweep& sweep,
+                                       const MatchPlayer& player,
+                                       const SweepPlayer& meet)
+{
+  const MatchPlayer* touchOwner = sweep.touchOwner;
+  return !getPossessionState().isShot && meet.binturong && active(player) &&
+         !player.fallen &&
+         (!sweepHandsAllowed(player) || meet.diving ||
+          !keeperCanGatherBinturong(player)) &&
+         meet.comingAt > MatchTuning::Ball::MAX_HEAVY_TOUCH_SPEED &&
+         !((touchOwner != nullptr) &&
+           (sweep.ownerHasIt || &player == touchOwner)) &&
+         !(ball.kickerLockout > 0.0F &&
+           getLegacyContactActor() == player.player);
+}
+
+void MatchEngine::noteBodyInPath(LooseBallSweep& sweep,
+                                 const MatchPlayer& player,
+                                 const SweepPlayer& meet)
+{
+  const std::size_t slot = meet.slot;
+  const bool diving = meet.diving;
+  const Vector2F position = asVector(player.position);
+  const Vector2F start = sweep.start;
+  const Vector2F end = sweep.end;
+  const Vector2F segment = sweep.segment;
+  const float segmentSquared = sweep.segmentSquared;
+  const float startHeight = sweep.startHeight;
+  const float endHeight = sweep.endHeight;
+  const float shotLegBound = sweep.shotLegBound;
+  const bool beforeLine = sweep.beforeLine;
+  const MatchPlayer* lastPlayedBy = sweep.lastPlayedBy;
+  auto& bodyHits = sweep.bodyHits;
+  std::uint32_t& bodyOnlyIfDeclined = sweep.bodyOnlyIfDeclined;
+  const float bodyAlong =
+      alongSegment(position, start, segment, segmentSquared);
+  const float bodyGap =
+      std::hypot(position.x - (start.x + segment.x * bodyAlong),
+                 position.y - (start.y + segment.y * bodyAlong));
+  const bool teammate = (lastPlayedBy != nullptr) &&
+                        lastPlayedBy->isHomeTeam == player.isHomeTeam;
+  // (Met on his head where his head could head it: his head's.)
+  const auto headCanHeadAt = [&](const ShotBodyHit& hit)
+  {
+    if (hit.part != ShotBodyPart::HEAD || player.isGoalkeeper ||
+        player.trapTimer > 0.0F)
+    {
+      return false;
+    }
+    const auto [fromShare, toShare] = stretchStepSharesBinturong();
+    const float share = fromShare + ((toShare - fromShare) * hit.share);
+    const Vector2F him =
+        positionWithinStep(previousPlayerPositions, slot, player, share);
+    return headReachesLooseBall(
+        player,
+        {.x = start.x + (segment.x * hit.share) - him.x,
+         .y = start.y + (segment.y * hit.share) - him.y},
+        startHeight + ((endHeight - startHeight) * hit.share), share);
+  };
+  if (const auto hit =
+          bodyGap <= shotLegBound || diving
+              ? shotMeetsBodyBinturong(
+                    player, slot,
+                    {.x = start.x, .y = start.y, .z = startHeight},
+                    {.x = end.x, .y = end.y, .z = endHeight}, !teammate)
+              : std::nullopt;
+      hit && !headCanHeadAt(*hit) &&
+      (!beforeLine ||
+       ballInPlayAt(asPoint({.x = start.x + (segment.x * hit->share),
+                             .y = start.y + (segment.y * hit->share)}))) &&
+      bodyHits)
+  {
+    bodyHits->at(slot) = *hit;
+  }
+  // Meant for him, or a ball he is letting come closer to play: only if
+  // his touch turns out no attempt.
+  const bool intendedHere =
+      getPossessionState().isPass && getExpectedReceiver() == player.player &&
+      getPossessionState().passByHome == player.isHomeTeam;
+  if (intendedHere || (ball.touchWaiting & (1U << slot)) != 0U)
+  {
+    bodyOnlyIfDeclined |= 1U << slot;
+  }
+}
+
+bool MatchEngine::mayPlayLooseBall(const LooseBallSweep& sweep,
+                                   const MatchPlayer& player,
+                                   const SweepPlayer& meet)
+{
+  const bool diving = meet.diving;
+  const bool shotIntoBody = meet.shotIntoBody;
+  const MatchPlayer* touchOwner = sweep.touchOwner;
+  const float ownerGap = sweep.ownerGap;
+  const bool ownerHasIt = sweep.ownerHasIt;
+  // In the air (a jump), only his head plays it (headInSweep).
+  // In a dive, a keeper plays nothing: only his body meets it.
+  if (!active(player) || (player.trapTimer > 0.0F && !shotIntoBody) ||
+      (player.airborne() && !shotIntoBody) || player.fallen ||
+      (diving && !shotIntoBody))
+  {
+    if (active(player))
+    {
+      observePossessionGate(player, PossessionContactGate::PHYSICAL_RECOVERY);
+    }
+    return false;
+  }
+  // He plays his own ball once collected; in his reach nobody else does,
+  // but an opponent contesting it (tackling plan step 2); a team-mate takes
+  // it over only once it is well away from him.
+  if (touchOwner != nullptr && &player == touchOwner && !isTouchCollected())
+  {
+    return false;
+  }
+  if (touchOwner != nullptr && &player != touchOwner &&
+      !(possessionId == PossessionId::BINTURONG &&
+        player.isHomeTeam == touchOwner->isHomeTeam) &&
+      ((ownerHasIt && !contestsBall(player, *touchOwner)) ||
+       (player.isHomeTeam == touchOwner->isHomeTeam &&
+        ownerGap <= touchKnobs[TouchKnob::TEAMMATE_DISTANCE])))
+  {
+    observePossessionGate(player, ownerHasIt
+                                      ? PossessionContactGate::OWNER_PROTECTED
+                                      : PossessionContactGate::FRIENDLY_CLAIM);
+    return false;
+  }
+  if (ball.kickerLockout > 0.0F && getLegacyContactActor() == player.player)
+  {
+    observePossessionGate(player, PossessionContactGate::KICKER_LOCKOUT);
+    return false;
+  }
+  return true;
+}
+
+bool MatchEngine::mayTryLooseBall(const LooseBallSweep& sweep,
+                                  const MatchPlayer& player,
+                                  const SweepPlayer& meet)
+{
+  const std::size_t slot = meet.slot;
+  const bool binturong = meet.binturong;
+  const bool shotIntoBody = meet.shotIntoBody;
+  const float ballSpeed = sweep.ballSpeed;
+  const MatchPlayer* touchOwner = sweep.touchOwner;
+  // (A shot meets his body even after his touch had its go: a keeper's
+  // hands that left an on-target shot to his plane.)
+  if ((ball.touchAttempts & (1U << slot)) != 0U && !shotIntoBody)
+  {
+    observePossessionGate(player, PossessionContactGate::ALREADY_ATTEMPTED);
+    return false;
+  }
+  // His foot is committed from a contest swing.
+  if (&player != touchOwner && player.footCooldown > 1e-4F && !shotIntoBody)
+  {
+    observePossessionGate(player, PossessionContactGate::FOOT_RECOVERING);
+    return false;
+  }
+  // Team-mates let a pass run to its receiver, and (an Aardvark body)
+  // never meet their own side's shot.
+  if (possessionId == PossessionId::AARDVARK && getPossessionState().isPass &&
+      player.isHomeTeam == getPossessionState().passByHome &&
+      player.player != getExpectedReceiver() &&
+      ballSpeed > MatchTuning::Ball::MAX_HEAVY_TOUCH_SPEED)
+  {
+    observePossessionGate(player, PossessionContactGate::FRIENDLY_PASS);
+    return false;
+  }
+  return !(getPossessionState().isShot &&
+           player.isHomeTeam == getPossessionState().shotByHome && !binturong);
+}
+
+void MatchEngine::measureLooseBallContact(LooseBallSweep& sweep,
+                                          const MatchPlayer& player,
+                                          const SweepPlayer& meet)
+{
+  const bool binturong = meet.binturong;
+  const bool shotIntoBody = meet.shotIntoBody;
+  const Vector2F position = asVector(player.position);
+  const Vector2F start = sweep.start;
+  const Vector2F segment = sweep.segment;
+  const float segmentSquared = sweep.segmentSquared;
+  const float startHeight = sweep.startHeight;
+  const float endHeight = sweep.endHeight;
+  const float maxReach = sweep.maxReach;
+  const bool beforeLine = sweep.beforeLine;
+
+  const float along = alongSegment(position, start, segment, segmentSquared);
+  // Before the line, only a Binturong body meeting it on the pitch.
+  if (beforeLine)
+  {
+    const PitchPoint point = asPoint({.x = start.x + (segment.x * along),
+                                      .y = start.y + (segment.y * along)});
+    if (getBody(player.isHomeTeam) != BodyId::BINTURONG || !ballInPlayAt(point))
+    {
+      return;
+    }
+  }
+  const float gapX = position.x - (start.x + segment.x * along);
+  const float gapY = position.y - (start.y + segment.y * along);
+  const float gapSquared = (gapX * gapX) + (gapY * gapY);
+  // Cheap reject beyond the largest reach before any square root.
+  if (gapSquared > maxReach * maxReach)
+  {
+    return;
+  }
+  const float gap = std::sqrt(gapSquared);
+  const float height = startHeight + ((endHeight - startHeight) * along);
+  const bool hands = sweepHandsAllowed(player);
+  // Above his shoulders a Binturong keeper's hands are his arms' reach
+  // (headInSweep; goalkeeper plan step 7), not this reach circle.
+  if (hands && binturong && !shotIntoBody &&
+      height >
+          MatchTuning::Goalkeeper::SHOULDER_HEIGHT_SHARE * player.heightMetres)
+  {
+    return;
+  }
+  // Moving faster than a walk, or not yet bent to it, his hands can't
+  // gather it (goalkeeper plan step 8): his body meets it.
+  if (hands && binturong && !shotIntoBody && !keeperCanGatherBinturong(player))
+  {
+    observePossessionGate(player, PossessionContactGate::KEEPER_NOT_READY);
+    return;
+  }
+  if (shotIntoBody)
+  {
+    addShotBodyContact(sweep, player, meet);
+    return;
+  }
+  addTouchContact(sweep, player, meet,
+                  {.along = along,
+                   .gapX = gapX,
+                   .gapY = gapY,
+                   .gap = gap,
+                   .height = height,
+                   .hands = hands});
+}
+
+void MatchEngine::addShotBodyContact(LooseBallSweep& sweep,
+                                     const MatchPlayer& player,
+                                     const SweepPlayer& meet)
+{
+  const std::size_t slot = meet.slot;
+  const bool diving = meet.diving;
+  const Vector2F start = sweep.start;
+  const Vector2F end = sweep.end;
+  const float startHeight = sweep.startHeight;
+  const float endHeight = sweep.endHeight;
+  using Contact = LooseBallContact;
+  std::array<Contact, 32>& contacts = looseBallContacts;
+  std::size_t& contactCount = sweep.contactCount;
+  // His torso, or a leg where his stride has it (shot block plan §3c),
+  // or a keeper's arm or hand (goalkeeper plan step 2): met where the
+  // ball reaches it on this stretch, or not at all. Only the shooter's
+  // opponents put a leg out to block it; a team-mate's body is in the
+  // way by accident (game xG plan step 3, agreed 2026-11-20).
+  const bool shootersTeamMate =
+      player.isHomeTeam == getPossessionState().shotByHome;
+  if (const auto hit = shotMeetsBodyBinturong(
+          player, slot, {.x = start.x, .y = start.y, .z = startHeight},
+          {.x = end.x, .y = end.y, .z = endHeight}, !shootersTeamMate))
+  {
+    contacts[contactCount++] = {
+        .slot = slot,
+        .along = hit->share,
+        .gap = 0.0F,
+        .height = startHeight + ((endHeight - startHeight) * hit->share),
+        .reach = 1.0F,
+        .part = hit->part,
+        .hit = *hit,
+        .asLoose = false,
+        .body = false,
+        .shotBody = true};
+  }
+  else if (!player.airborne() && !diving)
+  {
+    checkShotThroughTorsoBinturong(
+        player, slot, {.x = start.x, .y = start.y, .z = startHeight},
+        {.x = end.x, .y = end.y, .z = endHeight});
+  }
+}
+
+void MatchEngine::addTouchContact(LooseBallSweep& sweep,
+                                  const MatchPlayer& player,
+                                  const SweepPlayer& meet,
+                                  const SweepSpot& spot)
+{
+  const std::size_t slot = meet.slot;
+  const bool shotAsLoose = meet.shotAsLoose;
+  const auto [along, gapX, gapY, gap, height, hands] = spot;
+  using Contact = LooseBallContact;
+  std::array<Contact, 32>& contacts = looseBallContacts;
+  std::size_t& contactCount = sweep.contactCount;
+  std::uint32_t& touchCandidates = sweep.touchCandidates;
+  float reach = 0.0F;
+  if (getPossessionState().isShot && !shotAsLoose)
+  {
+    const bool reachable =
+        hands ? height <= MatchRules::goalkeeperReachMetres(player.heightMetres,
+                                                            player.goalkeeping)
+              : height <= MatchRules::headerReachMetres(player.heightMetres,
+                                                        player.physicality);
+    if (reachable)
+    {
+      reach = hands ? MatchRules::goalkeeperHandlingRadiusMetres(
+                          player.heightMetres, player.goalkeeping, height,
+                          player.isDiving)
+                    : MatchTuning::Defending::BLOCK_DISTANCE_METRES;
+    }
+  }
+  else if (hands)
+  {
+    reach = MatchRules::goalkeeperHandlingRadiusMetres(
+        player.heightMetres, player.goalkeeping, height, player.isDiving);
+  }
+  else
+  {
+    const std::optional<float> body = bodyTouchReach(sweep, player, meet, spot);
+    if (!body.has_value())
+    {
+      return;
+    }
+    reach = *body;
+  }
+  if (reach <= 0.0F || gap > reach)
+  {
+    observePossessionGate(player, PossessionContactGate::OUT_OF_REACH);
+    return;
+  }
+  contacts[contactCount++] = {.slot = slot,
+                              .along = along,
+                              .gap = gap,
+                              .height = height,
+                              .reach = reach,
+                              .part = ShotBodyPart::TORSO,
+                              .hit = {},
+                              .asLoose = shotAsLoose};
+  touchCandidates |= 1U << slot;
+}
+
+std::optional<float> MatchEngine::bodyTouchReach(LooseBallSweep& sweep,
+                                                 const MatchPlayer& player,
+                                                 const SweepPlayer& meet,
+                                                 const SweepSpot& spot)
+{
+  using B = MatchTuning::Ball;
+  const std::size_t slot = meet.slot;
+  const bool binturong = meet.binturong;
+  const auto [along, gapX, gapY, gap, height, hands] = spot;
+  const Vector2F start = sweep.start;
+  const Vector2F segment = sweep.segment;
+  std::uint32_t& behindReach = sweep.behindReach;
+  float reach = 0.0F;
+  const BodyLines lines = bodyLines(player);
+  // Above a Binturong body's head line it is his head's (headInSweep).
+  if (height > lines.head && binturong)
+  {
+    return std::nullopt;
+  }
+  if (height <= lines.feet)
+  {
+    reach = feetReach(player);
+  }
+  else if (!binturong)
+  {
+    reach = B::CHEST_CONTROL_RADIUS_METRES;
+  }
+  else
+  {
+    const std::optional<float> upper =
+        thighOrChestReach(player, height <= lines.chest, gapX, gapY);
+    if (!upper.has_value())
+    {
+      return std::nullopt;
+    }
+    reach = *upper;
+  }
+  // His body may not reach a ball behind him at all.
+  if (ballBehindReach(player, gapX, gapY, gap))
+  {
+    behindReach |= (reach > 0.0F && gap <= reach) ? 1U << slot : 0U;
+    observePossessionGate(player, PossessionContactGate::BEHIND_REACH);
+    return std::nullopt;
+  }
+  // Another player's body in his foot's way (shielding).
+  if (height <= lines.feet && binturong &&
+      touchShielded(player, {.x = start.x + (segment.x * along),
+                             .y = start.y + (segment.y * along)}))
+  {
+    ++stats.touchesShielded;
+    observePossessionGate(player, PossessionContactGate::SHIELDED);
+    return std::nullopt;
+  }
+  return reach;
+}
+
+void MatchEngine::gatherBodyContacts(LooseBallSweep& sweep)
+{
+  const float startHeight = sweep.startHeight;
+  const float endHeight = sweep.endHeight;
+  const auto& bodyHits = sweep.bodyHits;
+  const std::uint32_t touchCandidates = sweep.touchCandidates;
+  const std::uint32_t bodyOnlyIfDeclined = sweep.bodyOnlyIfDeclined;
+  using Contact = LooseBallContact;
+  std::array<Contact, 32>& contacts = looseBallContacts;
+  std::size_t& contactCount = sweep.contactCount;
   // Bodies in the way that no touch of theirs plays it first.
   for (std::size_t slot = 0; bodyHits && slot < bodyHits->size(); ++slot)
   {
@@ -5821,6 +6204,14 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
         .asLoose = false,
         .body = true};
   }
+}
+
+void MatchEngine::noteMissedTouchWaits(const LooseBallSweep& sweep)
+{
+  const bool beforeLine = sweep.beforeLine;
+  const std::size_t contactCount = sweep.contactCount;
+  const std::uint32_t behindReach = sweep.behindReach;
+  const std::array<LooseBallContact, 32>& contacts = looseBallContacts;
   // A player who let the ball come closer and now finds it out of his reach
   // waited too long (counted for the sandbox checks; should never happen).
   // Read once, after the line.
@@ -5843,6 +6234,13 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
     }
     ball.touchWaiting &= inReach;
   }
+}
+
+void MatchEngine::orderLooseBallContacts(const LooseBallSweep& sweep)
+{
+  using Contact = LooseBallContact;
+  std::array<Contact, 32>& contacts = looseBallContacts;
+  const std::size_t contactCount = sweep.contactCount;
   insertionSort(contacts, contactCount,
                 [](const Contact& first, const Contact& second)
                 {
@@ -5875,636 +6273,767 @@ void MatchEngine::resolveLooseBall(bool beforeLine)
               .id = p.player ? p.player->getId() : 0};
         });
   }
+}
 
-  for (std::size_t index = 0; index < contacts.size(); ++index)
+bool MatchEngine::playLooseBallContact(LooseBallSweep& sweep, std::size_t index)
+{
+  using Contact = LooseBallContact;
+  const Contact& contact = looseBallContacts[index];
+  const MatchPlayer* touchOwner = sweep.touchOwner;
+  const bool ownerHasIt = sweep.ownerHasIt;
+  MatchPlayer& player = players[contact.slot];
+  const bool hands = sweepHandsAllowed(player);
+  // A contest (tackling plan step 2): an opponent at the owner's ball
+  // inside both reaches, with his feet. Inside the owner's reach that is
+  // the only way an opponent plays it.
+  const bool contest = (touchOwner != nullptr) && &player != touchOwner &&
+                       ownerHasIt && !hands &&
+                       contestsBall(player, *touchOwner) &&
+                       contact.height <= bodyLines(player).feet;
+  if ((touchOwner != nullptr) && &player != touchOwner && ownerHasIt &&
+      !contest && player.isHomeTeam != touchOwner->isHomeTeam)
   {
-    if (index >= contactCount)
+    return false;
+  }
+  // A Binturong body meets the ball where it reaches him: it travels
+  // under its physics that share of the stretch, he reads it and plays it
+  // there, and it goes on for the rest of the stretch with what his
+  // contact gave it. Anyone else plays it where the stretch ends.
+  const bool atContact =
+      substepPathKnown && getBody(player.isHomeTeam) == BodyId::BINTURONG;
+  const TouchMoment moment = moveBallToContact(sweep, contact, atContact);
+  // Pass block plan: a ball he doesn't play meets his body where it gets
+  // there, and comes off it.
+  if (contact.body)
+  {
+    if (!atContact)
     {
-      break;
+      return false;
     }
-    const Contact& contact = contacts[index];
-    MatchPlayer& player = players[contact.slot];
-    const bool hands = handsAllowed(player);
-    // A contest (tackling plan step 2): an opponent at the owner's ball
-    // inside both reaches, with his feet. Inside the owner's reach that is
-    // the only way an opponent plays it.
-    const bool contest = (touchOwner != nullptr) && &player != touchOwner &&
-                         ownerHasIt && !hands &&
-                         contestsBall(player, *touchOwner) &&
-                         contact.height <= bodyLines(player).feet;
-    if ((touchOwner != nullptr) && &player != touchOwner && ownerHasIt &&
-        !contest && player.isHomeTeam != touchOwner->isHomeTeam)
+    // (Counted: after his touch was no attempt, marked by a gap of -1.)
+    if (contact.gap < 0.0F)
     {
-      continue;
+      ++stats.ballBodyAfterNoTouch;
     }
-    const int substepsPerStep =
-        MatchTuning::Timing::BALL_SUBSTEPS * static_cast<int>(stepTicks);
-    // A Binturong body meets the ball where it reaches him: it travels
-    // under its physics that share of the stretch, he reads it and plays it
-    // there, and it goes on for the rest of the stretch with what his
-    // contact gave it. Anyone else plays it where the stretch ends.
-    const bool atContact =
-        substepPathKnown && getBody(player.isHomeTeam) == BodyId::BINTURONG;
-    if (atContact)
-    {
-      setBallMotion(substepStartMotion);
-      integrateBall(substepStretchSeconds * contact.along);
-      contactAlong = contact.along;
-    }
-    else
-    {
-      setBallMotion(substepEndMotion);
-      contactAlong.reset();
-    }
-    const TouchMoment moment{
-        .contactPoint =
-            atContact ? ball.position
-                      : asPoint({.x = start.x + (segment.x * contact.along),
-                                 .y = start.y + (segment.y * contact.along)}),
-        .gap = contact.gap,
-        .reach = contact.reach,
-        .height = atContact ? ball.z : contact.height,
-        .substepsLeft = substepsLeftInStep,
-        .substepSeconds = ballStepSeconds / static_cast<float>(substepsPerStep),
-        .stepSeconds = ballStepSeconds};
-    // Pass block plan: a ball he doesn't play meets his body where it gets
-    // there, and comes off it.
-    if (contact.body)
-    {
-      if (!atContact)
-      {
-        continue;
-      }
-      // (Counted: after his touch was no attempt, marked by a gap of -1.)
-      if (contact.gap < 0.0F)
-      {
-        ++stats.ballBodyAfterNoTouch;
-      }
-      ballMeetsBodyBinturong(player, contact.slot, contact.hit);
-      return;
-    }
-    // His touch was no attempt after all: if its path meets his body
-    // further on, it meets it there.
-    const auto bodyInstead = [&]
-    {
-      if (!bodyHits || contactCount >= contacts.size())
-      {
-        return;
-      }
-      std::optional<ShotBodyHit>& bodyHit = bodyHits->at(contact.slot);
-      if (!bodyHit)
-      {
-        return;
-      }
-      const Contact body =
-          asBodyContact(contact, *bodyHit, startHeight, endHeight);
-      bodyHit.reset();
-      insertByAlong(contacts, contactCount, index + 1, body);
-    };
-    // Tackling plan step 5: in a contest he goes in only when his brain
-    // says so; holding, he leaves it (no swing, no cooldown).
-    if (contest && !goesIntoContest(player, *touchOwner, moment.contactPoint))
-    {
-      continue;
-    }
-    // He plays it first: an opponent contesting it, the ball inside his
-    // reach too, swung at nothing (tackling plan step 2, rows 3 and 4).
-    const auto contestersSwingAtNothing = [&]
-    {
-      if (!ownerHasIt)
-      {
-        return;
-      }
-      for (std::size_t other = 0; other < contactCount; ++other)
-      {
-        MatchPlayer& rival = players[contacts[other].slot];
-        if (&rival != &player && contestsBall(rival, player) &&
-            rival.footCooldown <= 1e-4F &&
-            contacts[other].height <= bodyLines(rival).feet &&
-            goesIntoContest(rival, player, ball.position))
-        {
-          swingAtNothing(rival, dribbleTouchIntervalBinturong(rival), false);
-        }
-      }
-    };
-    // His own ball: he plays it on when it is due a touch (letting it come
-    // closer first if his brain reads that it will), or lets it run.
-    if (&player == touchOwner)
-    {
-      const std::uint32_t bit = 1U << contact.slot;
-      // A shot meets the ball at foot height or not at all (no volleys
-      // yet): above it, it is dropped, he plays the ball as he would, and
-      // decides again.
-      if (pendingStrike && pendingStrike->striker == &player &&
-          pendingStrike->kind == PendingStrike::Kind::SHOT &&
-          moment.height > bodyLines(player).feet)
-      {
-        pendingStrike.reset();
-        ++strikeContacts
-              .byKind[static_cast<std::size_t>(
-                  std::to_underlying(StrikeKind::SHOT))]
-              .droppedOffGround;
-      }
-      // A pass, shot or clearance he chose at the step's start: struck here
-      // (a pass he is turning to, once he has turned or his time is up;
-      // until then he keeps the ball as he would).
-      if (pendingStrike && pendingStrike->striker == &player &&
-          (!pendingStrike->turning || turnedToPassBinturong(player)))
-      {
-        ball.touchWaiting &= ~bit;
-        contestersSwingAtNothing();
-        playPendingStrike(moment);
-        return;
-      }
-      if (!dribbleTouchDue(player, moment))
-      {
-        ball.touchWaiting &= ~bit;
-        continue;
-      }
-      if (!dribbleTouchNow(player, moment))
-      {
-        ball.touchWaiting |= bit;
-        noteWaitChosen(contact.slot, moment.stepSeconds);
-        continue;
-      }
-      ball.touchWaiting &= ~bit;
-      contestersSwingAtNothing();
-      playDribbleTouch(player, moment);
-      return;
-    }
-    // With the new first touch he may let the ball come closer before he
-    // plays it; until he does, it is no attempt.
-    if ((!getPossessionState().isShot || contact.asLoose) &&
-        playsFirstTouch(player, hands, contact.height) &&
-        !touchNow(player, moment))
-    {
-      observePossessionGate(player, PossessionContactGate::WAIT_FOR_CLOSER);
-      ball.touchWaiting |= 1U << contact.slot;
-      noteWaitChosen(contact.slot, moment.stepSeconds);
-      continue;
-    }
-    // The commit rule: a feet first touch on a ball he receives, a loose
-    // one or an opponent's outside his reach needs it on its path long
-    // enough to have committed to; on a path that has just changed he
-    // misses it cleanly. Not an interception (an opponent's pass), a
-    // contest or his own dribble.
-    if (!hands && !player.isGoalkeeper &&
-        (!getPossessionState().isShot || contact.asLoose) && !contest &&
-        &player != touchOwner &&
-        getBody(player.isHomeTeam) == BodyId::BINTURONG &&
-        contact.height <= bodyLines(player).feet &&
-        !(getPossessionState().isPass &&
-          getPossessionState().passByHome != player.isHomeTeam) &&
-        ballNow() - getPossessionState().pathSince <
-            static_cast<double>(
-                MatchTuning::Dribble::FIRST_TOUCH_COMMIT_SECONDS) -
-                1e-6)
-    {
-      observePossessionGate(player,
-                            PossessionContactGate::CONTACT_NOT_COMMITTED);
-      const std::uint32_t bit = 1U << contact.slot;
-      ball.touchWaiting &= ~bit;
-      if ((ball.commitMisses & bit) == 0U)
-      {
-        ball.commitMisses |= bit;
-        ++(player.isHomeTeam ? stats.homeCommitMisses : stats.awayCommitMisses);
-      }
-      bodyInstead();
-      continue;
-    }
-    ball.touchWaiting &= ~(1U << contact.slot);
-    ball.touchAttempts |= 1U << contact.slot;
-    const float stretch = contact.gap / std::max(contact.reach, EPSILON);
+    ballMeetsBodyBinturong(player, contact.slot, contact.hit);
+    return true;
+  }
+  // Tackling plan step 5: in a contest he goes in only when his brain
+  // says so; holding, he leaves it (no swing, no cooldown).
+  if (contest && !goesIntoContest(player, *touchOwner, moment.contactPoint))
+  {
+    return false;
+  }
+  const ContactPlay play{.index = index,
+                         .contact = contact,
+                         .player = player,
+                         .hands = hands,
+                         .contest = contest,
+                         .moment = moment};
+  if (&player == touchOwner)
+  {
+    return playOwnersContact(sweep, play);
+  }
+  return meetLooseBallContact(sweep, play);
+}
 
-    if (getPossessionState().isShot && !contact.asLoose)
-    {
-      // Saves on target are resolved at the keeper's plane; here a keeper
-      // gathers a wide shot near him, or an outfielder throws his body in
-      // (a Binturong keeper's body is a body like any other, in his area
-      // too: goalkeeper plan step 1).
-      const bool gathers =
-          player.isGoalkeeper && !contact.shotBody &&
-          (hands || getBody(player.isHomeTeam) != BodyId::BINTURONG);
-      if (gathers && getPossessionState().shotOnTarget)
-      {
-        continue;
-      }
-      if (gathers)
-      {
-        const PitchPoint wasAt = ball.position;
-        setPossession(player);
-        if (hands)
-        {
-          takeInHandsBinturong(player, wasAt, contact.height);
-        }
-        player.actionCooldown = keeperHoldSeconds(player);
-        return;
-      }
-      if (!choosesToBlock(player) ||
-          !blocksShot(player, contact.gap, contact.reach))
-      {
-        continue;
-      }
-      const bool offBody = getBody(player.isHomeTeam) == BodyId::BINTURONG &&
-                           (!hands || contact.shotBody);
-      // Off his own keeper's body in his area: a save if it no longer goes
-      // in, never a block (goalkeeper plan step 1).
-      const bool keeperBody = offBody && hands;
-      const bool wasOnTarget = getPossessionState().shotOnTarget;
-      // Off a team-mate, or off anyone once it has been blocked, it is a
-      // deflection, not a block (one blocked shot per shot).
-      const bool deflection =
-          player.isHomeTeam == getPossessionState().shotByHome ||
-          (offBody && getPossessionState().shotBlocked);
-      const ShotLegs* legs = contact.slot < shotLegPoses.size()
-                                 ? &shotLegPoses[contact.slot]
-                                 : nullptr;
-      const bool legPutOut =
-          (legs != nullptr) && legs->blocking && isLegPart(contact.part);
-      const bool outfieldBlock = offBody && !deflection && !keeperBody;
-      if (outfieldBlock)
-      {
-        ++stats.shotBlocksByPart[static_cast<std::size_t>(
-            std::to_underlying(contact.part))];
-      }
-      if (outfieldBlock && legPutOut)
-      {
-        ++stats.shotReactionBlocks;
-      }
-      float lockout = MatchTuning::Passing::KICKER_LOCKOUT_SECONDS;
-      if (offBody && legPutOut)
-      {
-        lockout = (legs->outShare * legs->legSeconds) +
-                  MatchTuning::ShotBlock::RECOVERY_LEG_EXTRA_SECONDS;
-      }
-      else if (offBody)
-      {
-        lockout = MatchTuning::ShotBlock::RECOVERY_BODY_SECONDS;
-      }
-      // Held in his hands: a save if it was going in, else simply gathered.
-      const auto secureShot = [&]
-      {
-        if (wasOnTarget)
-        {
-          makeSave(player);
-          return;
-        }
-        const PitchPoint wasAt = ball.position;
-        const float wasMetres = ball.z;
-        setPossession(player);
-        takeInHandsBinturong(player, wasAt, wasMetres);
-        player.actionCooldown = keeperHoldSeconds(player);
-      };
-      // No old dive freeze; in a dive he keeps it until he is up.
-      const auto restAfterHold = [&]
-      {
-        if (const KeeperDive& dive = keepers[player.isHomeTeam ? 0 : 1].dive;
-            dive.active)
-        {
-          const double up =
-              dive.from +
-              static_cast<double>(dive.stretchSeconds + dive.fallSeconds +
-                                  dive.downSeconds);
-          player.actionCooldown +=
-              std::max(0.0F, static_cast<float>(up - getSimulatedSeconds()));
-        }
-        else
-        {
-          player.isDiving = false;
-          player.diveTimer = 0.0F;
-        }
-      };
-      // Not off a body: it is turned away, now and then behind.
-      const auto knockAway = [&]
-      {
-        endDeflectedShotFlight();
-        ball.velocity.x *= MatchTuning::Defending::DEFLECTION_SPEED_FACTOR;
-        ball.velocity.y +=
-            randomFloat(-MatchTuning::Defending::MAX_DEFLECTION_Y_SPEED,
-                        MatchTuning::Defending::MAX_DEFLECTION_Y_SPEED);
-        if (choosesToPutBlockBehind(player))
-        {
-          clearBehind(player);
-        }
-      };
-      const auto noteKeeperBodyHit = [&]
-      {
-        ++stats.keeperBodyHitsByPart[static_cast<std::size_t>(
-            std::to_underlying(contact.part))];
-        if (getPossessionState().isShot)
-        {
-          ++stats.keeperBodyStillOnGoal;
-        }
-        if (wasOnTarget && !getPossessionState().isShot)
-        {
-          creditKeeperSave(player);
-          MatchEvent& event = logEvent(MatchEventType::SAVE, player);
-          event.detail = MatchEventDetail::PARRIED;
-          event.secondaryPlayerId =
-              (getPossessionHistory().lastShooter != nullptr)
-                  ? getPossessionHistory().lastShooter->getId()
-                  : 0;
-        }
-      };
-      beginShotDeflection(player, lockout);
-      // Off his own keeper's hand (goalkeeper plan step 4): held in both
-      // hands within his Handling limit, else a parry, the face turned.
-      ShotBodyHit hit = contact.hit;
-      if (offBody && keeperBody &&
-          player.isHomeTeam != getPossessionState().shotByHome &&
-          hit.part == ShotBodyPart::HAND &&
-          keeperHandsHoldShotBinturong(player, hit))
-      {
-        ++stats.keeperBodyHitsByPart[static_cast<std::size_t>(
-            std::to_underlying(hit.part))];
-        secureShot();
-        restAfterHold();
-        return;
-      }
-      // Off the part it met (step 3); still going in, still the shot,
-      // otherwise a loose ball (step 4). No second kick after it.
-      if (offBody)
-      {
-        bounceShotOffBodyBinturong(player, hit);
-      }
-      if (!offBody)
-      {
-        knockAway();
-      }
-      else if (!shotStaysOnGoalBinturong())
-      {
-        endDeflectedShotFlight();
-      }
-      if (keeperBody && player.isHomeTeam != getPossessionState().shotByHome)
-      {
-        noteKeeperBodyHit();
-        return;
-      }
-      finishShotDeflection(player, offBody, deflection);
-      return;
-    }
+TouchMoment MatchEngine::moveBallToContact(const LooseBallSweep& sweep,
+                                           const LooseBallContact& contact,
+                                           bool atContact)
+{
+  const Vector2F start = sweep.start;
+  const Vector2F segment = sweep.segment;
+  const int substepsPerStep =
+      MatchTuning::Timing::BALL_SUBSTEPS * static_cast<int>(stepTicks);
+  if (atContact)
+  {
+    setBallMotion(substepStartMotion);
+    integrateBall(substepStretchSeconds * contact.along);
+    contactAlong = contact.along;
+  }
+  else
+  {
+    setBallMotion(substepEndMotion);
+    contactAlong.reset();
+  }
+  return {
+      .contactPoint =
+          atContact ? ball.position
+                    : asPoint({.x = start.x + (segment.x * contact.along),
+                               .y = start.y + (segment.y * contact.along)}),
+      .gap = contact.gap,
+      .reach = contact.reach,
+      .height = atContact ? ball.z : contact.height,
+      .substepsLeft = substepsLeftInStep,
+      .substepSeconds = ballStepSeconds / static_cast<float>(substepsPerStep),
+      .stepSeconds = ballStepSeconds};
+}
 
-    // Anyone other than the intended receiver has to stretch and react to
-    // get a touch: close balls are met, fast wide ones fly past.
-    const bool intended =
-        getPossessionState().isPass && getExpectedReceiver() == player.player;
-    if ((!intended || possessionId == PossessionId::BINTURONG) && !hands &&
-        ballSpeed > B::MAX_HEAVY_TOUCH_SPEED &&
-        !reachesBall(player, ballSpeed, stretch))
-    {
-      // Row 6: he went for it and missed; his foot is committed.
-      if (contest)
-      {
-        player.footCooldown = dribbleTouchIntervalBinturong(player);
-      }
-      bodyInstead();
-      continue;
-    }
-    if (!hands && !player.isGoalkeeper &&
-        getBody(player.isHomeTeam) == BodyId::BINTURONG)
-    {
-      const BodyLines lines = bodyLines(player);
-      std::size_t part = 2;
-      if (contact.height <= lines.feet)
-      {
-        part = 0;
-      }
-      else if (contact.height <= lines.chest)
-      {
-        part = 1;
-      }
-      const bool receiver =
-          intended && getPossessionState().passByHome == player.isHomeTeam;
-      ++(receiver ? bodyContacts.receiver : bodyContacts.other)[part];
-    }
-    // An opponent getting to a touched ball ends the claim, whatever his own
-    // touch then does with it: a tackle if the owner had it under control,
-    // on a free ball (tackling plan step 1) or contested inside his reach
-    // (step 2: both feet's cooldowns); before that, the ball he was
-    // receiving.
-    // A free-ball tackle (not a contest) by a Binturong outfielder at feet
-    // height is played with its intent (tackling plan step 3).
-    const MatchPlayer* freeBallFrom = nullptr;
-    // A contest that meets the carrier's foot too is a block (step 4).
-    MatchPlayer* blockOwner = nullptr;
-    bool blockCommitted = false;
-    // On the carrier's recovering foot: the touch his option chose.
-    const MatchPlayer* unopposedFrom = nullptr;
-    // A team-mate taking the ball over drops the owner's plans for it.
-    const auto dropOwnersPlans = [&]
-    {
-      if (pendingStrike && pendingStrike->striker == touchOwner)
-      {
-        pendingStrike.reset();
-      }
-      if (ball.meetFor == touchOwner->player)
-      {
-        ball.meetFor = nullptr;
-        ball.meetRecovering = false;
-        ball.knockedOn = false;
-        ball.plannedTouchIn = 0.0F;
-      }
-    };
-    const auto commitContest = [&]
-    {
-      MatchPlayer* owner = findMatchPlayer(touchOwner->player);
-      if (owner == nullptr)
-      {
-        return;
-      }
-      const ContestMeet meet = commitContestTouch(player, *owner);
-      if (meet == ContestMeet::UNOPPOSED)
-      {
-        unopposedFrom = owner;
-        return;
-      }
-      blockOwner = owner;
-      blockCommitted = meet == ContestMeet::BLOCK_COMMITTED;
-    };
-    if (hasTouchClaim())
-    {
-      if (possessionId == PossessionId::BINTURONG && (touchOwner != nullptr) &&
-          touchOwner->isHomeTeam == player.isHomeTeam)
-      {
-        dropOwnersPlans();
-      }
-      const bool tacklesOwner = (touchOwner != nullptr) &&
-                                touchOwner->isHomeTeam != player.isHomeTeam &&
-                                isTouchCollected();
-      if (tacklesOwner)
-      {
-        noteFreeBallTackle(player, contest);
-      }
-      if (tacklesOwner && contest)
-      {
-        commitContest();
-      }
-      else if (tacklesOwner && !hands && !player.isGoalkeeper &&
-               getBody(player.isHomeTeam) == BodyId::BINTURONG &&
-               contact.height <= bodyLines(player).feet)
-      {
-        freeBallFrom = touchOwner;
-      }
-      clearPossession();
-    }
-    if (blockOwner != nullptr)
-    {
-      playBlock(player, *blockOwner, moment, blockCommitted);
-      return;
-    }
-    // On the carrier's recovering foot, or a free ball of his: the tackle
-    // touch his option chose, played as its technique.
-    if (const MatchPlayer* touchFrom =
-            (freeBallFrom != nullptr) ? freeBallFrom : unopposedFrom;
-        touchFrom != nullptr && !hands &&
-        contact.height <= bodyLines(player).feet)
-    {
-      if (const auto touch = chooseTackleTouch(player, *touchFrom, moment,
-                                               freeBallFrom == nullptr))
-      {
-        playTackleTouch(player, moment, *touch);
-        return;
-      }
-    }
-    if ((freeBallFrom != nullptr) &&
-        playTackleIntent(player, *freeBallFrom, moment))
-    {
-      return;
-    }
+// His touch was no attempt after all: if its path meets his body further on,
+// it meets it there.
+void MatchEngine::declineToBodyContact(LooseBallSweep& sweep,
+                                       const ContactPlay& play)
+{
+  if (!sweep.bodyHits || sweep.contactCount >= looseBallContacts.size())
+  {
+    return;
+  }
+  std::optional<ShotBodyHit>& bodyHit = sweep.bodyHits->at(play.contact.slot);
+  if (!bodyHit)
+  {
+    return;
+  }
+  const LooseBallContact body =
+      asBodyContact(play.contact, *bodyHit, sweep.startHeight, sweep.endHeight);
+  bodyHit.reset();
+  insertByAlong(looseBallContacts, sweep.contactCount, play.index + 1, body);
+}
 
-    // A defender meeting a cross close to his own goal line often plays safe
-    // and puts it behind; an Aardvark body now and then turns it into his
-    // own net (tryOwnGoalTouch).
-    const float fromOwnGoal =
-        pitch.fromOwnGoalLine(player.position, player.isHomeTeam);
-    if (const bool delivery =
-            getPossessionState().isPass &&
-            getPossessionState().passByHome != player.isHomeTeam &&
-            !player.isGoalkeeper &&
-            (lastPassDecision.intent == PassIntent::CROSS ||
-             lastPassDecision.intent == PassIntent::CUTBACK ||
-             lastPassDecision.intent == PassIntent::SET_PIECE);
-        delivery &&
-        fromOwnGoal < MatchTuning::SetPiece::CROSS_CLEARANCE_WITHIN_METRES)
+// He plays it first: an opponent contesting it, the ball inside his reach
+// too, swung at nothing (tackling plan step 2, rows 3 and 4).
+void MatchEngine::swingContestersAtNothing(const LooseBallSweep& sweep,
+                                           const MatchPlayer& player)
+{
+  if (!sweep.ownerHasIt)
+  {
+    return;
+  }
+  const std::array<LooseBallContact, 32>& contacts = looseBallContacts;
+  for (std::size_t other = 0; other < sweep.contactCount; ++other)
+  {
+    MatchPlayer& rival = players[contacts[other].slot];
+    if (&rival != &player && contestsBall(rival, player) &&
+        rival.footCooldown <= 1e-4F &&
+        contacts[other].height <= bodyLines(rival).feet &&
+        goesIntoContest(rival, player, ball.position))
     {
-      ++statsOf(player).interceptions;
-      if (tryOwnGoalTouch(player))
-      {
-        return;
-      }
-      if (choosesToClearCrossBehind(player))
-      {
-        clearFlightState();
-        clearBehind(player);
-        return;
-      }
-      --statsOf(player).interceptions;
+      swingAtNothing(rival, dribbleTouchIntervalBinturong(rival), false);
     }
+  }
+}
 
-    // The receiver of an offside pass is penalised when he plays it.
-    const auto offsideReceipt = [&]
-    {
-      return getPossessionState().isPass &&
-             player.isHomeTeam == getPossessionState().passByHome &&
-             (possessionId == PossessionId::BINTURONG
-                  ? PossessionCoordination::offsideCollector(
-                        getPossessionState().passWasOffside, intended,
-                        getPossessionState().passOffsidePlayers,
-                        player.player->getId())
-                  : getPossessionState().passWasOffside && intended);
-    };
-    const auto whistledOffside = [&]
-    {
-      if (!offsideReceipt())
-      {
-        return false;
-      }
-      ++(player.isHomeTeam ? stats.homeOffsides : stats.awayOffsides);
-      MatchEvent& event = logEvent(MatchEventType::OFFSIDE, player);
-      event.position = player.position;
-      setupFreeKick(!player.isHomeTeam, player.position);
-      return true;
-    };
+bool MatchEngine::playOwnersContact(LooseBallSweep& sweep,
+                                    const ContactPlay& play)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const TouchMoment& moment = play.moment;
+  // His own ball: he plays it on when it is due a touch (letting it come
+  // closer first if his brain reads that it will), or lets it run.
+  const std::uint32_t bit = 1U << contact.slot;
+  // A shot meets the ball at foot height or not at all (no volleys
+  // yet): above it, it is dropped, he plays the ball as he would, and
+  // decides again.
+  if (pendingStrike && pendingStrike->striker == &player &&
+      pendingStrike->kind == PendingStrike::Kind::SHOT &&
+      moment.height > bodyLines(player).feet)
+  {
+    pendingStrike.reset();
+    ++strikeContacts
+          .byKind[static_cast<std::size_t>(
+              std::to_underlying(StrikeKind::SHOT))]
+          .droppedOffGround;
+  }
+  // A pass, shot or clearance he chose at the step's start: struck here
+  // (a pass he is turning to, once he has turned or his time is up;
+  // until then he keeps the ball as he would).
+  if (pendingStrike && pendingStrike->striker == &player &&
+      (!pendingStrike->turning || turnedToPassBinturong(player)))
+  {
+    ball.touchWaiting &= ~bit;
+    swingContestersAtNothing(sweep, player);
+    playPendingStrike(moment);
+    return true;
+  }
+  if (!dribbleTouchDue(player, moment))
+  {
+    ball.touchWaiting &= ~bit;
+    return false;
+  }
+  if (!dribbleTouchNow(player, moment))
+  {
+    ball.touchWaiting |= bit;
+    noteWaitChosen(contact.slot, moment.stepSeconds);
+    return false;
+  }
+  ball.touchWaiting &= ~bit;
+  swingContestersAtNothing(sweep, player);
+  playDribbleTouch(player, moment);
+  return true;
+}
 
-    // A pass he means to play first time: struck here, instead of a touch.
-    if (playsFirstTime(player, hands, moment.height))
+bool MatchEngine::meetLooseBallContact(LooseBallSweep& sweep,
+                                       const ContactPlay& play)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  const TouchMoment& moment = play.moment;
+  // With the new first touch he may let the ball come closer before he
+  // plays it; until he does, it is no attempt.
+  if ((!getPossessionState().isShot || contact.asLoose) &&
+      playsFirstTouch(player, hands, contact.height) &&
+      !touchNow(player, moment))
+  {
+    observePossessionGate(player, PossessionContactGate::WAIT_FOR_CLOSER);
+    ball.touchWaiting |= 1U << contact.slot;
+    noteWaitChosen(contact.slot, moment.stepSeconds);
+    return false;
+  }
+  // The commit rule: a feet first touch on a ball he receives, a loose
+  // one or an opponent's outside his reach needs it on its path long
+  // enough to have committed to; on a path that has just changed he
+  // misses it cleanly. Not an interception (an opponent's pass), a
+  // contest or his own dribble.
+  if (missesTouchCommit(sweep, play))
+  {
+    observePossessionGate(player, PossessionContactGate::CONTACT_NOT_COMMITTED);
+    const std::uint32_t bit = 1U << contact.slot;
+    ball.touchWaiting &= ~bit;
+    if ((ball.commitMisses & bit) == 0U)
     {
-      if (whistledOffside())
-      {
-        return;
-      }
-      playFirstTimePass(player, moment);
-      return;
+      ball.commitMisses |= bit;
+      ++(player.isHomeTeam ? stats.homeCommitMisses : stats.awayCommitMisses);
     }
+    declineToBodyContact(sweep, play);
+    return false;
+  }
+  ball.touchWaiting &= ~(1U << contact.slot);
+  ball.touchAttempts |= 1U << contact.slot;
+  if (getPossessionState().isShot && !contact.asLoose)
+  {
+    return playShotContact(play);
+  }
+  return playFreeContact(sweep, play);
+}
 
-    if (playsFirstTouch(player, hands, contact.height))
-    {
-      // The new first touch: no success roll; the ball is played on from
-      // where he met it, and what happens next follows from where it goes.
-      if (whistledOffside())
-      {
-        return;
-      }
-      playFirstTouch(player, moment);
-      return;
-    }
+bool MatchEngine::missesTouchCommit(const LooseBallSweep& sweep,
+                                    const ContactPlay& play)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  const bool contest = play.contest;
+  const MatchPlayer* touchOwner = sweep.touchOwner;
+  return !hands && !player.isGoalkeeper &&
+         (!getPossessionState().isShot || contact.asLoose) && !contest &&
+         &player != touchOwner &&
+         getBody(player.isHomeTeam) == BodyId::BINTURONG &&
+         contact.height <= bodyLines(player).feet &&
+         !(getPossessionState().isPass &&
+           getPossessionState().passByHome != player.isHomeTeam) &&
+         ballNow() - getPossessionState().pathSince <
+             static_cast<double>(
+                 MatchTuning::Dribble::FIRST_TOUCH_COMMIT_SECONDS) -
+                 1e-6;
+}
 
-    const float skill = touchSkill(player, hands);
-    if (!controlsBall(player, skill, ballSpeed, contact.height))
-    {
-      // A heavy first touch: the ball is deadened but pops a metre or two
-      // away from the player instead of rolling on at full pace.
-      player.isTrapping = true;
-      player.trapTimer = B::FAILED_TRAP_TIME;
-      notePathChange();
-      ball.velocity = heavyTouchVelocity(player, ball.velocity);
-      ball.velocityZ = 0.0F;
-      ball.z = 0.0F;
-      ball.spin = {};
-      noteFailedTouch(player);
-      return;
-    }
-
-    if (whistledOffside())
-    {
-      return;
-    }
-
-    recordPassCompletion(player);
+bool MatchEngine::playShotContact(const ContactPlay& play)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  // Saves on target are resolved at the keeper's plane; here a keeper
+  // gathers a wide shot near him, or an outfielder throws his body in
+  // (a Binturong keeper's body is a body like any other, in his area
+  // too: goalkeeper plan step 1).
+  const bool gathers =
+      player.isGoalkeeper && !contact.shotBody &&
+      (hands || getBody(player.isHomeTeam) != BodyId::BINTURONG);
+  if (gathers && getPossessionState().shotOnTarget)
+  {
+    return false;
+  }
+  if (gathers)
+  {
     const PitchPoint wasAt = ball.position;
     setPossession(player);
-    settleOnBall(player, skill, hands);
     if (hands)
     {
       takeInHandsBinturong(player, wasAt, contact.height);
     }
-    return;
+    player.actionCooldown = keeperHoldSeconds(player);
+    return true;
   }
-  // Nobody played it: it ran the whole stretch.
-  setBallMotion(substepEndMotion);
-  contactAlong.reset();
+  return blockShotContact(play);
 }
 
-bool MatchEngine::resolveAerialContest()
+bool MatchEngine::blockShotContact(const ContactPlay& play)
 {
-  const float heightMetres = ball.z;
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  if (!choosesToBlock(player) ||
+      !blocksShot(player, contact.gap, contact.reach))
+  {
+    return false;
+  }
+  const bool offBody = getBody(player.isHomeTeam) == BodyId::BINTURONG &&
+                       (!hands || contact.shotBody);
+  // Off his own keeper's body in his area: a save if it no longer goes
+  // in, never a block (goalkeeper plan step 1).
+  const bool keeperBody = offBody && hands;
+  const bool wasOnTarget = getPossessionState().shotOnTarget;
+  // Off a team-mate, or off anyone once it has been blocked, it is a
+  // deflection, not a block (one blocked shot per shot).
+  const bool deflection =
+      player.isHomeTeam == getPossessionState().shotByHome ||
+      (offBody && getPossessionState().shotBlocked);
+  const ShotLegs* legs = contact.slot < shotLegPoses.size()
+                             ? &shotLegPoses[contact.slot]
+                             : nullptr;
+  const bool legPutOut =
+      (legs != nullptr) && legs->blocking && isLegPart(contact.part);
+  const bool outfieldBlock = offBody && !deflection && !keeperBody;
+  if (outfieldBlock)
+  {
+    ++stats.shotBlocksByPart[static_cast<std::size_t>(
+        std::to_underlying(contact.part))];
+  }
+  if (outfieldBlock && legPutOut)
+  {
+    ++stats.shotReactionBlocks;
+  }
+  float lockout = MatchTuning::Passing::KICKER_LOCKOUT_SECONDS;
+  if (offBody && legPutOut)
+  {
+    lockout = (legs->outShare * legs->legSeconds) +
+              MatchTuning::ShotBlock::RECOVERY_LEG_EXTRA_SECONDS;
+  }
+  else if (offBody)
+  {
+    lockout = MatchTuning::ShotBlock::RECOVERY_BODY_SECONDS;
+  }
+  return takeShotOffBlocker(play, {.hands = hands,
+                                   .offBody = offBody,
+                                   .keeperBody = keeperBody,
+                                   .wasOnTarget = wasOnTarget,
+                                   .deflection = deflection,
+                                   .lockout = lockout});
+}
+
+void MatchEngine::noteKeeperBodyShot(MatchPlayer& player,
+                                     const LooseBallContact& contact,
+                                     bool wasOnTarget)
+{
+  ++stats.keeperBodyHitsByPart[static_cast<std::size_t>(
+      std::to_underlying(contact.part))];
+  if (getPossessionState().isShot)
+  {
+    ++stats.keeperBodyStillOnGoal;
+  }
+  if (wasOnTarget && !getPossessionState().isShot)
+  {
+    creditKeeperSave(player);
+    MatchEvent& event = logEvent(MatchEventType::SAVE, player);
+    event.detail = MatchEventDetail::PARRIED;
+    event.secondaryPlayerId = (getPossessionHistory().lastShooter != nullptr)
+                                  ? getPossessionHistory().lastShooter->getId()
+                                  : 0;
+  }
+}
+
+bool MatchEngine::takeShotOffBlocker(const ContactPlay& play,
+                                     const ShotBlockPlay& block)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const auto [hands, offBody, keeperBody, wasOnTarget, deflection, lockout] =
+      block;
+  // Held in his hands: a save if it was going in, else simply gathered.
+  const auto secureShot = [&]
+  {
+    if (wasOnTarget)
+    {
+      makeSave(player);
+      return;
+    }
+    const PitchPoint wasAt = ball.position;
+    const float wasMetres = ball.z;
+    setPossession(player);
+    takeInHandsBinturong(player, wasAt, wasMetres);
+    player.actionCooldown = keeperHoldSeconds(player);
+  };
+  // No old dive freeze; in a dive he keeps it until he is up.
+  const auto restAfterHold = [&]
+  {
+    if (const KeeperDive& dive = keepers[player.isHomeTeam ? 0 : 1].dive;
+        dive.active)
+    {
+      const double up =
+          dive.from + static_cast<double>(dive.stretchSeconds +
+                                          dive.fallSeconds + dive.downSeconds);
+      player.actionCooldown +=
+          std::max(0.0F, static_cast<float>(up - getSimulatedSeconds()));
+    }
+    else
+    {
+      player.isDiving = false;
+      player.diveTimer = 0.0F;
+    }
+  };
+  // Not off a body: it is turned away, now and then behind.
+  const auto knockAway = [&]
+  {
+    endDeflectedShotFlight();
+    ball.velocity.x *= MatchTuning::Defending::DEFLECTION_SPEED_FACTOR;
+    ball.velocity.y +=
+        randomFloat(-MatchTuning::Defending::MAX_DEFLECTION_Y_SPEED,
+                    MatchTuning::Defending::MAX_DEFLECTION_Y_SPEED);
+    if (choosesToPutBlockBehind(player))
+    {
+      clearBehind(player);
+    }
+  };
+  beginShotDeflection(player, lockout);
+  // Off his own keeper's hand (goalkeeper plan step 4): held in both
+  // hands within his Handling limit, else a parry, the face turned.
+  ShotBodyHit hit = contact.hit;
+  if (offBody && keeperBody &&
+      player.isHomeTeam != getPossessionState().shotByHome &&
+      hit.part == ShotBodyPart::HAND &&
+      keeperHandsHoldShotBinturong(player, hit))
+  {
+    ++stats.keeperBodyHitsByPart[static_cast<std::size_t>(
+        std::to_underlying(hit.part))];
+    secureShot();
+    restAfterHold();
+    return true;
+  }
+  // Off the part it met (step 3); still going in, still the shot,
+  // otherwise a loose ball (step 4). No second kick after it.
+  if (offBody)
+  {
+    bounceShotOffBodyBinturong(player, hit);
+  }
+  if (!offBody)
+  {
+    knockAway();
+  }
+  else if (!shotStaysOnGoalBinturong())
+  {
+    endDeflectedShotFlight();
+  }
+  if (keeperBody && player.isHomeTeam != getPossessionState().shotByHome)
+  {
+    noteKeeperBodyShot(player, contact, wasOnTarget);
+    return true;
+  }
+  finishShotDeflection(player, offBody, deflection);
+  return true;
+}
+
+bool MatchEngine::playFreeContact(LooseBallSweep& sweep,
+                                  const ContactPlay& play)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  const bool contest = play.contest;
+  const float ballSpeed = sweep.ballSpeed;
+  const float stretch = contact.gap / std::max(contact.reach, EPSILON);
+
+  // Anyone other than the intended receiver has to stretch and react to
+  // get a touch: close balls are met, fast wide ones fly past.
+  const bool intended =
+      getPossessionState().isPass && getExpectedReceiver() == player.player;
+  if ((!intended || possessionId == PossessionId::BINTURONG) && !hands &&
+      ballSpeed > MatchTuning::Ball::MAX_HEAVY_TOUCH_SPEED &&
+      !reachesBall(player, ballSpeed, stretch))
+  {
+    // Row 6: he went for it and missed; his foot is committed.
+    if (contest)
+    {
+      player.footCooldown = dribbleTouchIntervalBinturong(player);
+    }
+    declineToBodyContact(sweep, play);
+    return false;
+  }
+  if (!hands && !player.isGoalkeeper &&
+      getBody(player.isHomeTeam) == BodyId::BINTURONG)
+  {
+    const BodyLines lines = bodyLines(player);
+    std::size_t part = 2;
+    if (contact.height <= lines.feet)
+    {
+      part = 0;
+    }
+    else if (contact.height <= lines.chest)
+    {
+      part = 1;
+    }
+    const bool receiver =
+        intended && getPossessionState().passByHome == player.isHomeTeam;
+    ++(receiver ? bodyContacts.receiver : bodyContacts.other)[part];
+  }
+  return playClaimedContact(sweep, play, intended);
+}
+
+bool MatchEngine::playClaimedContact(const LooseBallSweep& sweep,
+                                     const ContactPlay& play, bool intended)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  const bool contest = play.contest;
+  const MatchPlayer* touchOwner = sweep.touchOwner;
+  // An opponent getting to a touched ball ends the claim, whatever his own
+  // touch then does with it: a tackle if the owner had it under control,
+  // on a free ball (tackling plan step 1) or contested inside his reach
+  // (step 2: both feet's cooldowns); before that, the ball he was
+  // receiving.
+  // A free-ball tackle (not a contest) by a Binturong outfielder at feet
+  // height is played with its intent (tackling plan step 3).
+  const MatchPlayer* freeBallFrom = nullptr;
+  // A contest that meets the carrier's foot too is a block (step 4).
+  MatchPlayer* blockOwner = nullptr;
+  bool blockCommitted = false;
+  // On the carrier's recovering foot: the touch his option chose.
+  const MatchPlayer* unopposedFrom = nullptr;
+  // A team-mate taking the ball over drops the owner's plans for it.
+  const auto dropOwnersPlans = [&]
+  {
+    if (pendingStrike && pendingStrike->striker == touchOwner)
+    {
+      pendingStrike.reset();
+    }
+    if (ball.meetFor == touchOwner->player)
+    {
+      ball.meetFor = nullptr;
+      ball.meetRecovering = false;
+      ball.knockedOn = false;
+      ball.plannedTouchIn = 0.0F;
+    }
+  };
+  const auto commitContest = [&]
+  {
+    MatchPlayer* owner = findMatchPlayer(touchOwner->player);
+    if (owner == nullptr)
+    {
+      return;
+    }
+    const ContestMeet meet = commitContestTouch(player, *owner);
+    if (meet == ContestMeet::UNOPPOSED)
+    {
+      unopposedFrom = owner;
+      return;
+    }
+    blockOwner = owner;
+    blockCommitted = meet == ContestMeet::BLOCK_COMMITTED;
+  };
+  if (hasTouchClaim())
+  {
+    if (possessionId == PossessionId::BINTURONG && (touchOwner != nullptr) &&
+        touchOwner->isHomeTeam == player.isHomeTeam)
+    {
+      dropOwnersPlans();
+    }
+    const bool tacklesOwner = (touchOwner != nullptr) &&
+                              touchOwner->isHomeTeam != player.isHomeTeam &&
+                              isTouchCollected();
+    if (tacklesOwner)
+    {
+      noteFreeBallTackle(player, contest);
+    }
+    if (tacklesOwner && contest)
+    {
+      commitContest();
+    }
+    else if (tacklesOwner && !hands && !player.isGoalkeeper &&
+             getBody(player.isHomeTeam) == BodyId::BINTURONG &&
+             contact.height <= bodyLines(player).feet)
+    {
+      freeBallFrom = touchOwner;
+    }
+    clearPossession();
+  }
+  if (playTackleContact(play, freeBallFrom, unopposedFrom, blockOwner,
+                        blockCommitted) ||
+      clearCrossNearGoal(player))
+  {
+    return true;
+  }
+  return playControlledContact(sweep, play, intended);
+}
+
+bool MatchEngine::playTackleContact(const ContactPlay& play,
+                                    const MatchPlayer* freeBallFrom,
+                                    const MatchPlayer* unopposedFrom,
+                                    MatchPlayer* blockOwner,
+                                    bool blockCommitted)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  const TouchMoment& moment = play.moment;
+  if (blockOwner != nullptr)
+  {
+    playBlock(player, *blockOwner, moment, blockCommitted);
+    return true;
+  }
+  // On the carrier's recovering foot, or a free ball of his: the tackle
+  // touch his option chose, played as its technique.
+  if (const MatchPlayer* touchFrom =
+          (freeBallFrom != nullptr) ? freeBallFrom : unopposedFrom;
+      touchFrom != nullptr && !hands &&
+      contact.height <= bodyLines(player).feet)
+  {
+    if (const auto touch = chooseTackleTouch(player, *touchFrom, moment,
+                                             freeBallFrom == nullptr))
+    {
+      playTackleTouch(player, moment, *touch);
+      return true;
+    }
+  }
+  return (freeBallFrom != nullptr) &&
+         playTackleIntent(player, *freeBallFrom, moment);
+}
+
+bool MatchEngine::clearCrossNearGoal(MatchPlayer& player)
+{
+  // A defender meeting a cross close to his own goal line often plays safe
+  // and puts it behind; an Aardvark body now and then turns it into his
+  // own net (tryOwnGoalTouch).
+  const float fromOwnGoal =
+      pitch.fromOwnGoalLine(player.position, player.isHomeTeam);
+  if (const bool delivery =
+          getPossessionState().isPass &&
+          getPossessionState().passByHome != player.isHomeTeam &&
+          !player.isGoalkeeper &&
+          (lastPassDecision.intent == PassIntent::CROSS ||
+           lastPassDecision.intent == PassIntent::CUTBACK ||
+           lastPassDecision.intent == PassIntent::SET_PIECE);
+      delivery &&
+      fromOwnGoal < MatchTuning::SetPiece::CROSS_CLEARANCE_WITHIN_METRES)
+  {
+    ++statsOf(player).interceptions;
+    if (tryOwnGoalTouch(player))
+    {
+      return true;
+    }
+    if (choosesToClearCrossBehind(player))
+    {
+      clearFlightState();
+      clearBehind(player);
+      return true;
+    }
+    --statsOf(player).interceptions;
+  }
+  return false;
+}
+
+bool MatchEngine::playControlledContact(const LooseBallSweep& sweep,
+                                        const ContactPlay& play, bool intended)
+{
+  const LooseBallContact& contact = play.contact;
+  MatchPlayer& player = play.player;
+  const bool hands = play.hands;
+  const TouchMoment& moment = play.moment;
+  const float ballSpeed = sweep.ballSpeed;
+  // The receiver of an offside pass is penalised when he plays it.
+  const auto offsideReceipt = [&]
+  {
+    return getPossessionState().isPass &&
+           player.isHomeTeam == getPossessionState().passByHome &&
+           (possessionId == PossessionId::BINTURONG
+                ? PossessionCoordination::offsideCollector(
+                      getPossessionState().passWasOffside, intended,
+                      getPossessionState().passOffsidePlayers,
+                      player.player->getId())
+                : getPossessionState().passWasOffside && intended);
+  };
+  const auto whistledOffside = [&]
+  {
+    if (!offsideReceipt())
+    {
+      return false;
+    }
+    ++(player.isHomeTeam ? stats.homeOffsides : stats.awayOffsides);
+    MatchEvent& event = logEvent(MatchEventType::OFFSIDE, player);
+    event.position = player.position;
+    setupFreeKick(!player.isHomeTeam, player.position);
+    return true;
+  };
+
+  // A pass he means to play first time: struck here, instead of a touch.
+  if (playsFirstTime(player, hands, moment.height))
+  {
+    if (whistledOffside())
+    {
+      return true;
+    }
+    playFirstTimePass(player, moment);
+    return true;
+  }
+
+  if (playsFirstTouch(player, hands, contact.height))
+  {
+    // The new first touch: no success roll; the ball is played on from
+    // where he met it, and what happens next follows from where it goes.
+    if (whistledOffside())
+    {
+      return true;
+    }
+    playFirstTouch(player, moment);
+    return true;
+  }
+
+  const float skill = touchSkill(player, hands);
+  if (!controlsBall(player, skill, ballSpeed, contact.height))
+  {
+    // A heavy first touch: the ball is deadened but pops a metre or two
+    // away from the player instead of rolling on at full pace.
+    player.isTrapping = true;
+    player.trapTimer = MatchTuning::Ball::FAILED_TRAP_TIME;
+    notePathChange();
+    ball.velocity = heavyTouchVelocity(player, ball.velocity);
+    ball.velocityZ = 0.0F;
+    ball.z = 0.0F;
+    ball.spin = {};
+    noteFailedTouch(player);
+    return true;
+  }
+
+  if (whistledOffside())
+  {
+    return true;
+  }
+
+  recordPassCompletion(player);
+  const PitchPoint wasAt = ball.position;
+  setPossession(player);
+  settleOnBall(player, skill, hands);
+  if (hands)
+  {
+    takeInHandsBinturong(player, wasAt, contact.height);
+  }
+  return true;
+}
+
+bool MatchEngine::mayClaimHighBall(const MatchPlayer& player,
+                                   float heightMetres) const
+{
+  return !(
+      !active(player) || !player.isGoalkeeper || player.fallen ||
+      keeperDiving(player) || getBody(player.isHomeTeam) == BodyId::BINTURONG ||
+      (ball.kickerLockout > 0.0F && getLegacyContactActor() == player.player) ||
+      !inPenaltyArea(player.position, player.isHomeTeam) ||
+      distance(player.position, ball.position) >
+          MatchRules::goalkeeperHandlingRadiusMetres(
+              player.heightMetres, player.goalkeeping, heightMetres,
+              player.isDiving) ||
+      heightMetres > MatchRules::goalkeeperReachMetres(player.heightMetres,
+                                                       player.goalkeeping));
+}
+
+bool MatchEngine::contestKeeperClaim(float heightMetres)
+{
   // A goalkeeper in his own box claims first when he can reach the ball (a
   // Binturong keeper's hands meet it in the sweep instead: goalkeeper plan
   // step 7).
   for (auto& player : players)
   {
-    if (!active(player) || !player.isGoalkeeper || player.fallen ||
-        keeperDiving(player) ||
-        getBody(player.isHomeTeam) == BodyId::BINTURONG ||
-        (ball.kickerLockout > 0.0F &&
-         getLegacyContactActor() == player.player) ||
-        !inPenaltyArea(player.position, player.isHomeTeam) ||
-        distance(player.position, ball.position) >
-            MatchRules::goalkeeperHandlingRadiusMetres(
-                player.heightMetres, player.goalkeeping, heightMetres,
-                player.isDiving) ||
-        heightMetres > MatchRules::goalkeeperReachMetres(player.heightMetres,
-                                                         player.goalkeeping))
+    if (!mayClaimHighBall(player, heightMetres))
     {
       continue;
     }
@@ -6553,14 +7082,19 @@ bool MatchEngine::resolveAerialContest()
     finishLegacyKeeperPunch(player);
     return true;
   }
+  return false;
+}
 
-  // Otherwise everyone who can reach the ball contests it in the air.
-  std::array<MatchPlayer*, 6> candidates{};
-  std::array<float, 6> strengths{};
-  std::size_t count = 0;
-  float totalStrength = 0.0F;
-  bool homeInvolved = false;
-  bool awayInvolved = false;
+MatchEngine::AerialCandidates MatchEngine::collectAerialCandidates(
+    float heightMetres)
+{
+  AerialCandidates contest;
+  auto& candidates = contest.players;
+  auto& strengths = contest.strengths;
+  std::size_t& count = contest.count;
+  float& totalStrength = contest.totalStrength;
+  bool& homeInvolved = contest.homeInvolved;
+  bool& awayInvolved = contest.awayInvolved;
   for (auto& player : players)
   {
     if (!active(player) || player.isGoalkeeper || count == candidates.size() ||
@@ -6595,7 +7129,84 @@ bool MatchEngine::resolveAerialContest()
     ++count;
     (player.isHomeTeam ? homeInvolved : awayInvolved) = true;
   }
-  const bool contested = homeInvolved && awayInvolved;
+  return contest;
+}
+
+void MatchEngine::countAerialDuel(const AerialCandidates& contest,
+                                  const MatchPlayer& winner)
+{
+  for (std::size_t index = 0; index < contest.count; ++index)
+  {
+    const MatchPlayer& candidate = *contest.players[index];
+    if (&candidate == &winner)
+    {
+      ++statsOf(candidate).aerialDuelsWon;
+    }
+    else if (candidate.isHomeTeam != winner.isHomeTeam)
+    {
+      ++statsOf(candidate).aerialDuelsLost;
+    }
+  }
+  ++stats.aerialDuelsContested;
+  if (winner.isHomeTeam)
+  {
+    ++stats.homeAerialDuelsWon;
+  }
+  else
+  {
+    ++stats.awayAerialDuelsWon;
+  }
+}
+
+bool MatchEngine::whistleAerialDuelFoul(const AerialCandidates& contest,
+                                        MatchPlayer& winner)
+{
+  if (!whistles(incidentRoll() < MatchTuning::Aerial::DUEL_FOUL_CHANCE))
+  {
+    return false;
+  }
+  const auto contestants = std::span(contest.players).first(contest.count);
+  const auto found =
+      std::ranges::find_if(contestants, [&winner](const MatchPlayer* other)
+                           { return other->isHomeTeam != winner.isHomeTeam; });
+  if (found == contestants.end())
+  {
+    return false;
+  }
+  MatchPlayer* opponent = *found;
+  const bool attackerFouls = incidentRoll() < 0.6F;
+  const bool winnerAttacking =
+      getPossessionState().passByHome == winner.isHomeTeam;
+  MatchPlayer& attacker = winnerAttacking ? winner : *opponent;
+  MatchPlayer& defender = winnerAttacking ? *opponent : winner;
+  clearFlightState();
+  ball.velocity = {.x = 0.0F, .y = 0.0F};
+  ball.velocityZ = 0.0F;
+  if (attackerFouls)
+  {
+    commitFoul(attacker, defender, true, false);
+  }
+  else
+  {
+    commitFoul(defender, attacker, true, false);
+  }
+  return true;
+}
+
+bool MatchEngine::resolveAerialContest()
+{
+  const float heightMetres = ball.z;
+  if (contestKeeperClaim(heightMetres))
+  {
+    return true;
+  }
+  // Otherwise everyone who can reach the ball contests it in the air.
+  const AerialCandidates contest = collectAerialCandidates(heightMetres);
+  const auto& candidates = contest.players;
+  const auto& strengths = contest.strengths;
+  const std::size_t count = contest.count;
+  const float totalStrength = contest.totalStrength;
+  const bool contested = contest.homeInvolved && contest.awayInvolved;
   // On Binturong bodies he meets it with his head where it passes through
   // his head's reach (headInSweep), not here, challenged or not, a cross
   // as well as a loose ball (aerial challenge plan step 3). Mixed bodies
@@ -6625,58 +7236,13 @@ bool MatchEngine::resolveAerialContest()
   MatchPlayer& winner = *candidates[winnerIndex];
   if (contested)
   {
-    for (std::size_t index = 0; index < count; ++index)
-    {
-      const MatchPlayer& candidate = *candidates[index];
-      if (&candidate == &winner)
-      {
-        ++statsOf(candidate).aerialDuelsWon;
-      }
-      else if (candidate.isHomeTeam != winner.isHomeTeam)
-      {
-        ++statsOf(candidate).aerialDuelsLost;
-      }
-    }
-    ++stats.aerialDuelsContested;
-    if (winner.isHomeTeam)
-    {
-      ++stats.homeAerialDuelsWon;
-    }
-    else
-    {
-      ++stats.awayAerialDuelsWon;
-    }
+    countAerialDuel(contest, winner);
   }
   // Pushing or holding in the air: the defender's foul in his own box is a
   // penalty; an attacker's push gives the defence a free kick.
-  if (contested &&
-      whistles(incidentRoll() < MatchTuning::Aerial::DUEL_FOUL_CHANCE))
+  if (contested && whistleAerialDuelFoul(contest, winner))
   {
-    const auto contestants = std::span(candidates).first(count);
-    const auto found = std::ranges::find_if(
-        contestants, [&](const MatchPlayer* other)
-        { return other->isHomeTeam != winner.isHomeTeam; });
-    if (found != contestants.end())
-    {
-      MatchPlayer* opponent = *found;
-      const bool attackerFouls = incidentRoll() < 0.6F;
-      const bool winnerAttacking =
-          getPossessionState().passByHome == winner.isHomeTeam;
-      MatchPlayer& attacker = winnerAttacking ? winner : *opponent;
-      MatchPlayer& defender = winnerAttacking ? *opponent : winner;
-      clearFlightState();
-      ball.velocity = {.x = 0.0F, .y = 0.0F};
-      ball.velocityZ = 0.0F;
-      if (attackerFouls)
-      {
-        commitFoul(attacker, defender, true, false);
-      }
-      else
-      {
-        commitFoul(defender, attacker, true, false);
-      }
-      return true;
-    }
+    return true;
   }
   // The duel's header is met where the ball is, his reach the duel's
   // (until the duel's own plan).
@@ -6726,8 +7292,51 @@ bool MatchEngine::headInSweep()
   {
     return false;
   }
-  using A = MatchTuning::Aerial;
-  constexpr float HEAD_REACH = A::HEAD_REACH_METRES;
+  const HeadStretch stretch = headStretch();
+  const HeadChasers chasers = collectHeadChasers(stretch);
+  HeadMeets meets = firstHeadMeets(stretch, chasers);
+  std::optional<HeadMeet>& first = meets.first;
+  if (possessionId == PossessionId::BINTURONG && first)
+  {
+    preferCoordinatedMeet(meets);
+  }
+  const std::optional<KeeperMeet> keeperMeet =
+      firstKeeperMeet(stretch, chasers, first);
+  if (!first && !keeperMeet)
+  {
+    return false;
+  }
+
+  // The duel. Opponents whose heads (or a keeper's hands) it reaches within
+  // the close call of the first: by strength (with a keeper in it, his
+  // Handling against their Heading: user 2026-11-08), how far above the
+  // ball each reaches, and holding the spot against attacking it, with some
+  // chance.
+  if (keeperMeet && (!first || keeperMeet->reach.along < first->along))
+  {
+    if (keeperHandsDuel(stretch, chasers, *keeperMeet, first))
+    {
+      return true;
+    }
+  }
+  else if (keeperMeet && first &&
+           players[keeperMeet->slot].isHomeTeam !=
+               players[first->slot].isHomeTeam &&
+           (keeperMeet->reach.along - first->along) * substepStretchSeconds <=
+               MatchTuning::Aerial::DUEL_CLOSE_CALL_SECONDS &&
+           headerKeeperDuel(stretch, *first, *keeperMeet))
+  {
+    return true;
+  }
+  if (!first || !contestHeadMeet(stretch, chasers, *first))
+  {
+    return false;
+  }
+  return playHeadMeet(stretch, chasers, *first);
+}
+
+MatchEngine::HeadStretch MatchEngine::headStretch() const
+{
   const Vector2F start = asVector(substepBallPosition);
   const Vector2F end = asVector(ball.position);
   const Vector2F segment{.x = end.x - start.x, .y = end.y - start.y};
@@ -6735,13 +7344,6 @@ bool MatchEngine::headInSweep()
       (segment.x * segment.x) + (segment.y * segment.y);
   const float startHeight = substepBallZ;
   const float endHeight = ball.z;
-  struct Meet
-  {
-    std::size_t slot = 0;
-    float along = 0.0F;
-    float gap = 0.0F;
-    HeadPart part = HeadPart::FOREHEAD;
-  };
   // Players have moved to where they are at the step's end; the ball's
   // sub-steps fill the step. Each is read where he was at this sub-step's
   // end: part-way along his move, and in a jump his feet back along it.
@@ -6752,14 +7354,26 @@ bool MatchEngine::headInSweep()
   const float secondsBefore = ballStepSeconds * (1.0F - stepShare);
   const float substepSeconds =
       ballStepSeconds / static_cast<float>(substepsPerStep);
-  struct Header
-  {
-    std::size_t slot = 0;
-    Vector2F position{};
-    float feet = 0.0F;
-  };
-  std::array<Header, 32> headers{};
-  std::size_t headerCount = 0;
+  return {.start = start,
+          .end = end,
+          .segment = segment,
+          .segmentSquared = segmentSquared,
+          .startHeight = startHeight,
+          .endHeight = endHeight,
+          .substepsPerStep = substepsPerStep,
+          .stepShare = stepShare,
+          .secondsBefore = secondsBefore,
+          .substepSeconds = substepSeconds};
+}
+
+MatchEngine::HeadChasers MatchEngine::collectHeadChasers(
+    const HeadStretch& stretch) const
+{
+  const float stepShare = stretch.stepShare;
+  const float secondsBefore = stretch.secondsBefore;
+  HeadChasers chasers;
+  auto& headers = chasers.list;
+  std::size_t& headerCount = chasers.count;
   for (std::size_t slot = 0;
        slot < players.size() && headerCount < headers.size(); ++slot)
   {
@@ -6785,73 +7399,109 @@ bool MatchEngine::headInSweep()
                        was.y + ((player.position.y - was.y) * stepShare)}),
         .feet = feetAtBinturong(player, secondsBefore)};
   }
+  return chasers;
+}
+
+std::optional<MatchEngine::HeadMeet> MatchEngine::headMeetNow(
+    const HeadStretch& stretch, const HeadChaser& header) const
+{
   // Where on this stretch it passes closest to his head, and whether he
   // can head it there.
-  const auto meetNow = [&](const Header& header) -> std::optional<Meet>
+  const Vector2F start = stretch.start;
+  const Vector2F segment = stretch.segment;
+  const MatchPlayer& player = players[header.slot];
+  const float along =
+      closestShare(start, segment, stretch.segmentSquared, header.position);
+  const Vector2F toBall{.x = start.x + (segment.x * along) - header.position.x,
+                        .y = start.y + (segment.y * along) - header.position.y};
+  const float gap = length(toBall);
+  if (gap > MatchTuning::Aerial::HEAD_REACH_METRES)
   {
-    const MatchPlayer& player = players[header.slot];
-    const float along =
-        closestShare(start, segment, segmentSquared, header.position);
-    const Vector2F toBall{
-        .x = start.x + (segment.x * along) - header.position.x,
-        .y = start.y + (segment.y * along) - header.position.y};
-    const float gap = length(toBall);
-    if (gap > HEAD_REACH)
-    {
-      return std::nullopt;
-    }
-    const float height = startHeight + ((endHeight - startHeight) * along);
-    const std::optional<HeadPart> part = headMeetBinturong(
-        player, unitOrZero(toBall, gap), gap, height, header.feet);
-    return part ? std::optional(Meet{.slot = header.slot,
-                                     .along = along,
-                                     .gap = gap,
-                                     .part = *part})
-                : std::nullopt;
-  };
+    return std::nullopt;
+  }
+  const float startHeight = stretch.startHeight;
+  const float height =
+      startHeight + ((stretch.endHeight - startHeight) * along);
+  const std::optional<HeadPart> part = headMeetBinturong(
+      player, unitOrZero(toBall, gap), gap, height, header.feet);
+  return part ? std::optional(HeadMeet{.slot = header.slot,
+                                       .along = along,
+                                       .gap = gap,
+                                       .part = *part})
+              : std::nullopt;
+}
+
+bool MatchEngine::headMeetsLater(const HeadStretch& stretch,
+                                 const HeadChaser& header, float seconds) const
+{
   // Whether he can head it `seconds` after the stretch's end, it and he
   // carrying on as they are (its height from its flight, without drag).
-  const auto meetsLater = [&](const Header& header, float seconds)
-  {
-    const MatchPlayer& player = players[header.slot];
-    const Vector2F velocity{
-        .x = substepEndMotion.velocity.x - player.velocity.x,
-        .y = substepEndMotion.velocity.y - player.velocity.y};
-    const Vector2F later{
-        .x = end.x - header.position.x + (velocity.x * seconds),
-        .y = end.y - header.position.y + (velocity.y * seconds)};
-    const float laterGap = length(later);
-    const float laterHeight =
-        endHeight + (substepEndMotion.velocityZ * seconds) -
-        (0.5F * MatchTuning::Ball::GRAVITY * seconds * seconds);
-    return headMeetBinturong(
-               player, unitOrZero(later, laterGap), laterGap, laterHeight,
-               feetAtBinturong(player, std::max(secondsBefore - seconds, 0.0F)))
-        .has_value();
-  };
+  const Vector2F end = stretch.end;
+  const MatchPlayer& player = players[header.slot];
+  const Vector2F velocity{.x = substepEndMotion.velocity.x - player.velocity.x,
+                          .y = substepEndMotion.velocity.y - player.velocity.y};
+  const Vector2F later{.x = end.x - header.position.x + (velocity.x * seconds),
+                       .y = end.y - header.position.y + (velocity.y * seconds)};
+  const float laterGap = length(later);
+  const float laterHeight =
+      stretch.endHeight + (substepEndMotion.velocityZ * seconds) -
+      (0.5F * MatchTuning::Ball::GRAVITY * seconds * seconds);
+  return headMeetBinturong(
+             player, unitOrZero(later, laterGap), laterGap, laterHeight,
+             feetAtBinturong(player,
+                             std::max(stretch.secondsBefore - seconds, 0.0F)))
+      .has_value();
+}
+
+bool MatchEngine::opponentHeadFirst(const HeadStretch& stretch,
+                                    const HeadChasers& chasers,
+                                    const MatchPlayer& player,
+                                    float seconds) const
+{
   // Whether an opponent's head could get to it within `seconds` after the
   // stretch's end (or on this stretch): then he can't wait for it.
-  const auto opponentFirst = [&](const MatchPlayer& player, float seconds)
+  for (std::size_t index = 0; index < chasers.count; ++index)
   {
-    for (std::size_t index = 0; index < headerCount; ++index)
+    const HeadChaser& other = chasers.list[index];
+    if (players[other.slot].isHomeTeam != player.isHomeTeam &&
+        (headMeetNow(stretch, other) ||
+         headMeetsLater(stretch, other, seconds)))
     {
-      const Header& other = headers[index];
-      if (players[other.slot].isHomeTeam != player.isHomeTeam &&
-          (meetNow(other) || meetsLater(other, seconds)))
-      {
-        return true;
-      }
+      return true;
     }
-    return false;
-  };
-  std::optional<Meet> first;
-  std::array<Meet, 32> playableMeets{};
-  std::size_t playableCount = 0;
-  for (std::size_t index = 0; index < headerCount; ++index)
+  }
+  return false;
+}
+
+bool MatchEngine::waitsToHead(const HeadStretch& stretch,
+                              const HeadChasers& chasers,
+                              const HeadChaser& header) const
+{
+  const Vector2F end = stretch.end;
+  const MatchPlayer& player = players[header.slot];
+  const Vector2F velocity{.x = substepEndMotion.velocity.x - player.velocity.x,
+                          .y = substepEndMotion.velocity.y - player.velocity.y};
+  const float speedSquared =
+      (velocity.x * velocity.x) + (velocity.y * velocity.y);
+  const float closing = -(((end.x - header.position.x) * velocity.x) +
+                          ((end.y - header.position.y) * velocity.y));
+  const float wait = speedSquared > EPSILON ? std::min(closing / speedSquared,
+                                                       stretch.substepSeconds)
+                                            : 0.0F;
+  return closing > 0.0F && wait > 0.0F &&
+         headMeetsLater(stretch, header, wait) &&
+         !opponentHeadFirst(stretch, chasers, player, wait);
+}
+
+MatchEngine::HeadMeets MatchEngine::firstHeadMeets(
+    const HeadStretch& stretch, const HeadChasers& chasers) const
+{
+  HeadMeets meets;
+  std::optional<HeadMeet>& first = meets.first;
+  for (std::size_t index = 0; index < chasers.count; ++index)
   {
-    const Header& header = headers[index];
-    const MatchPlayer& player = players[header.slot];
-    const std::optional<Meet> meet = meetNow(header);
+    const HeadChaser& header = chasers.list[index];
+    const std::optional<HeadMeet> meet = headMeetNow(stretch, header);
     if (!meet || (possessionId == PossessionId::AARDVARK && first &&
                   meet->along >= first->along))
     {
@@ -6861,301 +7511,333 @@ bool MatchEngine::headInSweep()
     // the middle of his head, if a sub-step on (or where it passes closest,
     // if sooner) it will still be his to head, and no opponent's head could
     // get to it by then. Otherwise he heads it now.
-    if (meet->along >= 1.0F)
+    if (meet->along >= 1.0F && waitsToHead(stretch, chasers, header))
     {
-      const Vector2F velocity{
-          .x = substepEndMotion.velocity.x - player.velocity.x,
-          .y = substepEndMotion.velocity.y - player.velocity.y};
-      const float speedSquared =
-          (velocity.x * velocity.x) + (velocity.y * velocity.y);
-      const float closing = -(((end.x - header.position.x) * velocity.x) +
-                              ((end.y - header.position.y) * velocity.y));
-      const float wait = speedSquared > EPSILON
-                             ? std::min(closing / speedSquared, substepSeconds)
-                             : 0.0F;
-      if (closing > 0.0F && wait > 0.0F && meetsLater(header, wait) &&
-          !opponentFirst(player, wait))
-      {
-        continue;
-      }
+      continue;
     }
     if (possessionId == PossessionId::BINTURONG)
     {
-      playableMeets[playableCount++] = *meet;
+      meets.playable[meets.playableCount++] = *meet;
     }
     if (!first || meet->along < first->along)
     {
       first = meet;
     }
   }
+  return meets;
+}
 
-  if (possessionId == PossessionId::BINTURONG && first)
+void MatchEngine::preferCoordinatedMeet(HeadMeets& meets) const
+{
+  std::optional<HeadMeet>& first = meets.first;
+  const auto& playableMeets = meets.playable;
+  const std::size_t playableCount = meets.playableCount;
+  const bool home = players[first->slot].isHomeTeam;
+  float opponentAlong = 2.0F;
+  for (std::size_t i = 0; i < playableCount; ++i)
   {
-    const bool home = players[first->slot].isHomeTeam;
-    float opponentAlong = 2.0F;
-    for (std::size_t i = 0; i < playableCount; ++i)
+    if (players[playableMeets[i].slot].isHomeTeam != home)
     {
-      if (players[playableMeets[i].slot].isHomeTeam != home)
-      {
-        opponentAlong = std::min(opponentAlong, playableMeets[i].along);
-      }
-    }
-    const auto candidate = [&](const Meet& meet)
-    {
-      const MatchPlayer& p = players[meet.slot];
-      float space = 8.0F;
-      for (const MatchPlayer& rival : players)
-      {
-        if (active(rival) && rival.isHomeTeam != home)
-        {
-          space = std::min(space, distance(p.position, rival.position));
-        }
-      }
-      return PossessionCoordination::Candidate{
-          .arrivalSeconds = meet.along * substepStretchSeconds,
-          .collectionQuality = PossessionCoordination::quality(
-              p.velocity, ball.velocity, home, space),
-          .intendedReceiver = getPossessionState().isPass &&
-                              getPossessionState().passByHome == home &&
-                              getExpectedReceiver() == p.player,
-          .id = p.player ? p.player->getId() : 0};
-    };
-    for (std::size_t i = 0; i < playableCount; ++i)
-    {
-      const Meet& meet = playableMeets[i];
-      if (players[meet.slot].isHomeTeam == home &&
-          meet.along <= opponentAlong &&
-          PossessionCoordination::better(candidate(meet), candidate(*first)))
-      {
-        first = meet;
-      }
+      opponentAlong = std::min(opponentAlong, playableMeets[i].along);
     }
   }
+  const auto candidate = [this, home](const HeadMeet& meet)
+  {
+    const MatchPlayer& p = players[meet.slot];
+    float space = 8.0F;
+    for (const MatchPlayer& rival : players)
+    {
+      if (active(rival) && rival.isHomeTeam != home)
+      {
+        space = std::min(space, distance(p.position, rival.position));
+      }
+    }
+    return PossessionCoordination::Candidate{
+        .arrivalSeconds = meet.along * substepStretchSeconds,
+        .collectionQuality = PossessionCoordination::quality(
+            p.velocity, ball.velocity, home, space),
+        .intendedReceiver = getPossessionState().isPass &&
+                            getPossessionState().passByHome == home &&
+                            getExpectedReceiver() == p.player,
+        .id = p.player ? p.player->getId() : 0};
+  };
+  for (std::size_t i = 0; i < playableCount; ++i)
+  {
+    const HeadMeet& meet = playableMeets[i];
+    if (players[meet.slot].isHomeTeam == home && meet.along <= opponentAlong &&
+        PossessionCoordination::better(candidate(meet), candidate(*first)))
+    {
+      first = meet;
+    }
+  }
+}
 
+std::optional<MatchEngine::KeeperMeet> MatchEngine::firstKeeperMeet(
+    const HeadStretch& stretch, const HeadChasers& chasers,
+    const std::optional<HeadMeet>& first) const
+{
   // A keeper's hands in his area (goalkeeper plan step 7): where the
   // stretch first comes within his arms, where he is now (part-way along his
   // move, his feet back along a jump).
-  struct KeeperMeet
-  {
-    std::size_t slot = 0;
-    Vector2F position{};
-    float feet = 0.0F;
-    KeeperReach reach;
-  };
   std::optional<KeeperMeet> keeperMeet;
   for (std::size_t slot = 0; slot < players.size(); ++slot)
   {
-    const MatchPlayer& keeper = players[slot];
-    if (!keeperMayClaimBinturong(keeper))
+    if (!keeperMayClaimBinturong(players[slot]))
     {
       continue;
     }
-    const PitchPoint was = slot < previousPlayerPositions.size()
-                               ? previousPlayerPositions[slot]
-                               : keeper.position;
-    const Vector2F at =
-        asVector(PitchPoint{was.x + ((keeper.position.x - was.x) * stepShare),
-                            was.y + ((keeper.position.y - was.y) * stepShare)});
-    const float feet = feetAtBinturong(keeper, secondsBefore);
-    const Point3F from{.x = start.x, .y = start.y, .z = startHeight};
-    const Point3F to{.x = end.x, .y = end.y, .z = endHeight};
-    std::optional<KeeperReach> reach =
-        keeperReachBinturong(keeper, at, feet, from, to);
-    if (!reach)
+    const std::optional<KeeperMeet> meet =
+        keeperMeetOnStretch(stretch, chasers, first, slot);
+    if (meet && (!keeperMeet || meet->reach.along < keeperMeet->reach.along))
     {
-      continue;
-    }
-    // As a header lets it come closer: he lets it come into both hands if it
-    // is on its way there and no opponent's head gets to it first; else he
-    // takes it where it first reaches a hand.
-    constexpr float BOTH_LOOK_SECONDS = 0.3F;  // placeholder
-    if (reach->bothAlong.has_value() && *reach->bothAlong > reach->along)
-    {
-      const bool opponentSooner =
-          first && players[first->slot].isHomeTeam != keeper.isHomeTeam &&
-          first->along < *reach->bothAlong;
-      if (!opponentSooner)
-      {
-        reach->along = *reach->bothAlong;
-        reach->bothHands = true;
-        const Point3F ballAt{.x = from.x + ((to.x - from.x) * reach->along),
-                             .y = from.y + ((to.y - from.y) * reach->along),
-                             .z = from.z + ((to.z - from.z) * reach->along)};
-        reach->gap = std::hypot(ballAt.x - at.x, ballAt.y - at.y);
-        reach->stretch = keeperStretchBinturong(
-            keeper, at, {.x = ballAt.x, .y = ballAt.y, .z = ballAt.z - feet});
-      }
-    }
-    else if (!reach->bothAlong.has_value())
-    {
-      const Point3F later{
-          .x = end.x + (substepEndMotion.velocity.x * BOTH_LOOK_SECONDS),
-          .y = end.y + (substepEndMotion.velocity.y * BOTH_LOOK_SECONDS),
-          .z = endHeight + (substepEndMotion.velocityZ * BOTH_LOOK_SECONDS) -
-               (0.5F * MatchTuning::Ball::GRAVITY * BOTH_LOOK_SECONDS *
-                BOTH_LOOK_SECONDS)};
-      if (const auto ahead = keeperReachBinturong(keeper, at, feet, to, later);
-          ahead && ahead->bothAlong.has_value() &&
-          !opponentFirst(keeper, BOTH_LOOK_SECONDS))
-      {
-        continue;
-      }
-    }
-    if (!keeperMeet || reach->along < keeperMeet->reach.along)
-    {
-      keeperMeet = KeeperMeet{
-          .slot = slot, .position = at, .feet = feet, .reach = *reach};
+      keeperMeet = meet;
     }
   }
-  if (!first && !keeperMeet)
-  {
-    return false;
-  }
+  return keeperMeet;
+}
 
-  // The duel. Opponents whose heads (or a keeper's hands) it reaches within
-  // the close call of the first: by strength (with a keeper in it, his
-  // Handling against their Heading: user 2026-11-08), how far above the
-  // ball each reaches, and holding the spot against attacking it, with some
-  // chance.
-  const auto keeperStrength = [&](const KeeperMeet& meet, float height)
+std::optional<MatchEngine::KeeperMeet> MatchEngine::keeperMeetOnStretch(
+    const HeadStretch& stretch, const HeadChasers& chasers,
+    const std::optional<HeadMeet>& first, std::size_t slot) const
+{
+  const Vector2F start = stretch.start;
+  const Vector2F end = stretch.end;
+  const float startHeight = stretch.startHeight;
+  const float endHeight = stretch.endHeight;
+  const float stepShare = stretch.stepShare;
+  const float secondsBefore = stretch.secondsBefore;
+  const MatchPlayer& keeper = players[slot];
+  const PitchPoint was = slot < previousPlayerPositions.size()
+                             ? previousPlayerPositions[slot]
+                             : keeper.position;
+  const Vector2F at =
+      asVector(PitchPoint{was.x + ((keeper.position.x - was.x) * stepShare),
+                          was.y + ((keeper.position.y - was.y) * stepShare)});
+  const float feet = feetAtBinturong(keeper, secondsBefore);
+  const Point3F from{.x = start.x, .y = start.y, .z = startHeight};
+  const Point3F to{.x = end.x, .y = end.y, .z = endHeight};
+  std::optional<KeeperReach> reach =
+      keeperReachBinturong(keeper, at, feet, from, to);
+  if (!reach)
   {
-    const MatchPlayer& keeper = players[meet.slot];
-    const float handling =
-        std::clamp((keeper.derivedStat(DerivedStat::HANDLING) - STAT_1_RATING) /
-                       (STAT_99_RATING - STAT_1_RATING),
-                   0.0F, 1.0F);
-    const float above = meet.reach.handTop - height;
-    return (0.35F + handling) *
-           (1.0F +
-            std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F));
-  };
-  const auto headingOf = [&](const MatchPlayer& player)
-  {
-    return std::clamp(
-        (player.derivedStat(DerivedStat::HEADING) - STAT_1_RATING) /
-            (STAT_99_RATING - STAT_1_RATING),
-        0.0F, 1.0F);
-  };
-  const auto keeperWins = [&](const KeeperMeet& meet)
-  {
-    MatchPlayer& keeper = players[meet.slot];
-    if (substepPathKnown)
-    {
-      setBallMotion(substepStartMotion);
-      integrateBall(substepStretchSeconds * meet.reach.along);
-      contactAlong = meet.reach.along;
-    }
-    else
-    {
-      setBallMotion(substepEndMotion);
-      contactAlong.reset();
-    }
-    keeperClaimBinturong(keeper, meet.reach);
-    return true;
-  };
-  if (keeperMeet && (!first || keeperMeet->reach.along < first->along))
-  {
-    // His hands first: an opponent's head reaching it within the close call
-    // contests it.
-    const MatchPlayer& keeper = players[keeperMeet->slot];
-    const float height =
-        startHeight + ((endHeight - startHeight) * keeperMeet->reach.along);
-    const float keeperSeconds = keeperMeet->reach.along * substepStretchSeconds;
-    const float after =
-        keeperSeconds + A::DUEL_CLOSE_CALL_SECONDS - substepStretchSeconds;
-    float total = keeperStrength(*keeperMeet, height);
-    const float own = total;
-    std::array<std::pair<std::size_t, float>, 8> rivals{};
-    std::size_t rivalCount = 0;
-    for (std::size_t index = 0; index < headerCount; ++index)
-    {
-      if (rivalCount == rivals.size())
-      {
-        break;
-      }
-      const Header& header = headers[index];
-      const MatchPlayer& rival = players[header.slot];
-      if (rival.isHomeTeam == keeper.isHomeTeam)
-      {
-        continue;
-      }
-      const std::optional<Meet> meet = meetNow(header);
-      if ((meet &&
-           (meet->along - keeperMeet->reach.along) * substepStretchSeconds <=
-               A::DUEL_CLOSE_CALL_SECONDS) ||
-          (!meet && after > 0.0F && meetsLater(header, after)))
-      {
-        const float above = rival.heightMetres + header.feet - height;
-        const float strength =
-            (0.35F + headingOf(rival)) *
-            (1.0F +
-             std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F)) *
-            ((!rival.airborne() || !rival.runningJump) ? A::DUEL_HOLD_ADVANTAGE
-                                                       : 1.0F);
-        rivals[rivalCount++] = {index, strength};
-        total += strength;
-      }
-    }
-    float pick = randomFloat(0.0F, total) - own;
-    if (pick <= 0.0F)
-    {
-      return keeperWins(*keeperMeet);
-    }
-    for (std::size_t index = 0; index < rivalCount; ++index)
-    {
-      pick -= rivals[index].second;
-      if (pick <= 0.0F || index + 1 == rivalCount)
-      {
-        const Header& rival = headers[rivals[index].first];
-        const float gap =
-            length({.x = start.x + (segment.x * keeperMeet->reach.along) -
-                         rival.position.x,
-                    .y = start.y + (segment.y * keeperMeet->reach.along) -
-                         rival.position.y});
-        first = Meet{.slot = rival.slot,
-                     .along = keeperMeet->reach.along,
-                     .gap = std::min(gap, HEAD_REACH),
-                     .part = meetNow(rival).value_or(Meet{}).part};
-        break;
-      }
-    }
-    // An opponent's head wins it: no further duel.
-    keeperMeet.reset();
+    return std::nullopt;
   }
-  else if (keeperMeet && first &&
-           players[keeperMeet->slot].isHomeTeam !=
-               players[first->slot].isHomeTeam &&
-           (keeperMeet->reach.along - first->along) * substepStretchSeconds <=
-               A::DUEL_CLOSE_CALL_SECONDS)
+  // As a header lets it come closer: he lets it come into both hands if it
+  // is on its way there and no opponent's head gets to it first; else he
+  // takes it where it first reaches a hand.
+  constexpr float BOTH_LOOK_SECONDS = 0.3F;  // placeholder
+  if (reach->bothAlong.has_value() && *reach->bothAlong > reach->along)
   {
-    // A head first, the opposing keeper's hands within the close call: his
-    // Handling against that head's Heading.
-    const MatchPlayer& header = players[first->slot];
-    const float height =
-        startHeight + ((endHeight - startHeight) * first->along);
-    const float headerFeet = feetAtBinturong(header, secondsBefore);
-    const float above = header.heightMetres + headerFeet - height;
-    const float headerStrength =
-        (0.35F + headingOf(header)) *
-        (1.0F + std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F)) *
-        ((!header.airborne() || !header.runningJump) ? A::DUEL_HOLD_ADVANTAGE
+    const bool opponentSooner =
+        first && players[first->slot].isHomeTeam != keeper.isHomeTeam &&
+        first->along < *reach->bothAlong;
+    if (!opponentSooner)
+    {
+      reach->along = *reach->bothAlong;
+      reach->bothHands = true;
+      const Point3F ballAt{.x = from.x + ((to.x - from.x) * reach->along),
+                           .y = from.y + ((to.y - from.y) * reach->along),
+                           .z = from.z + ((to.z - from.z) * reach->along)};
+      reach->gap = std::hypot(ballAt.x - at.x, ballAt.y - at.y);
+      reach->stretch = keeperStretchBinturong(
+          keeper, at, {.x = ballAt.x, .y = ballAt.y, .z = ballAt.z - feet});
+    }
+  }
+  else if (!reach->bothAlong.has_value())
+  {
+    const Point3F later{
+        .x = end.x + (substepEndMotion.velocity.x * BOTH_LOOK_SECONDS),
+        .y = end.y + (substepEndMotion.velocity.y * BOTH_LOOK_SECONDS),
+        .z = endHeight + (substepEndMotion.velocityZ * BOTH_LOOK_SECONDS) -
+             (0.5F * MatchTuning::Ball::GRAVITY * BOTH_LOOK_SECONDS *
+              BOTH_LOOK_SECONDS)};
+    if (const auto ahead = keeperReachBinturong(keeper, at, feet, to, later);
+        ahead && ahead->bothAlong.has_value() &&
+        !opponentHeadFirst(stretch, chasers, keeper, BOTH_LOOK_SECONDS))
+    {
+      return std::nullopt;
+    }
+  }
+  return KeeperMeet{
+      .slot = slot, .position = at, .feet = feet, .reach = *reach};
+}
+
+namespace
+{
+/** A player's Heading, 0-1. */
+float headingShare(const MatchPlayer& player)
+{
+  return std::clamp((player.derivedStat(DerivedStat::HEADING) - STAT_1_RATING) /
+                        (STAT_99_RATING - STAT_1_RATING),
+                    0.0F, 1.0F);
+}
+}  // namespace
+
+float MatchEngine::keeperDuelStrength(const KeeperMeet& meet,
+                                      float height) const
+{
+  const MatchPlayer& keeper = players[meet.slot];
+  const float handling =
+      std::clamp((keeper.derivedStat(DerivedStat::HANDLING) - STAT_1_RATING) /
+                     (STAT_99_RATING - STAT_1_RATING),
+                 0.0F, 1.0F);
+  const float above = meet.reach.handTop - height;
+  return (0.35F + handling) *
+         (1.0F +
+          std::clamp(above / MatchTuning::Aerial::DUEL_HEIGHT_MARGIN_METRES,
+                     0.0F, 1.0F));
+}
+
+bool MatchEngine::keeperWinsMeet(const KeeperMeet& meet)
+{
+  MatchPlayer& keeper = players[meet.slot];
+  if (substepPathKnown)
+  {
+    setBallMotion(substepStartMotion);
+    integrateBall(substepStretchSeconds * meet.reach.along);
+    contactAlong = meet.reach.along;
+  }
+  else
+  {
+    setBallMotion(substepEndMotion);
+    contactAlong.reset();
+  }
+  keeperClaimBinturong(keeper, meet.reach);
+  return true;
+}
+
+bool MatchEngine::keeperHandsDuel(const HeadStretch& stretch,
+                                  const HeadChasers& chasers,
+                                  const KeeperMeet& keeperMeet,
+                                  std::optional<HeadMeet>& first)
+{
+  // His hands first: an opponent's head reaching it within the close call
+  // contests it.
+  using A = MatchTuning::Aerial;
+  const Vector2F start = stretch.start;
+  const Vector2F segment = stretch.segment;
+  const float startHeight = stretch.startHeight;
+  const float endHeight = stretch.endHeight;
+  const auto& headers = chasers.list;
+  const MatchPlayer& keeper = players[keeperMeet.slot];
+  const float height =
+      startHeight + ((endHeight - startHeight) * keeperMeet.reach.along);
+  const float keeperSeconds = keeperMeet.reach.along * substepStretchSeconds;
+  const float after =
+      keeperSeconds + A::DUEL_CLOSE_CALL_SECONDS - substepStretchSeconds;
+  float total = keeperDuelStrength(keeperMeet, height);
+  const float own = total;
+  std::array<std::pair<std::size_t, float>, 8> rivals{};
+  std::size_t rivalCount = 0;
+  for (std::size_t index = 0; index < chasers.count; ++index)
+  {
+    if (rivalCount == rivals.size())
+    {
+      break;
+    }
+    const HeadChaser& header = headers[index];
+    const MatchPlayer& rival = players[header.slot];
+    if (rival.isHomeTeam == keeper.isHomeTeam)
+    {
+      continue;
+    }
+    const std::optional<HeadMeet> meet = headMeetNow(stretch, header);
+    if ((meet &&
+         (meet->along - keeperMeet.reach.along) * substepStretchSeconds <=
+             A::DUEL_CLOSE_CALL_SECONDS) ||
+        (!meet && after > 0.0F && headMeetsLater(stretch, header, after)))
+    {
+      const float above = rival.heightMetres + header.feet - height;
+      const float strength =
+          (0.35F + headingShare(rival)) *
+          (1.0F +
+           std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F)) *
+          ((!rival.airborne() || !rival.runningJump) ? A::DUEL_HOLD_ADVANTAGE
                                                      : 1.0F);
-    if (const float keeper = keeperStrength(*keeperMeet, height);
-        randomFloat(0.0F, headerStrength + keeper) >= headerStrength)
-    {
-      return keeperWins(*keeperMeet);
+      rivals[rivalCount++] = {index, strength};
+      total += strength;
     }
-    keeperMeet.reset();
   }
-  if (!first)
+  float pick = randomFloat(0.0F, total) - own;
+  if (pick <= 0.0F)
   {
-    return false;
+    return keeperWinsMeet(keeperMeet);
   }
+  for (std::size_t index = 0; index < rivalCount; ++index)
+  {
+    pick -= rivals[index].second;
+    if (pick <= 0.0F || index + 1 == rivalCount)
+    {
+      const HeadChaser& rival = headers[rivals[index].first];
+      const float gap =
+          length({.x = start.x + (segment.x * keeperMeet.reach.along) -
+                       rival.position.x,
+                  .y = start.y + (segment.y * keeperMeet.reach.along) -
+                       rival.position.y});
+      first = HeadMeet{
+          .slot = rival.slot,
+          .along = keeperMeet.reach.along,
+          .gap = std::min(gap, A::HEAD_REACH_METRES),
+          .part = headMeetNow(stretch, rival).value_or(HeadMeet{}).part};
+      break;
+    }
+  }
+  // An opponent's head wins it: no further duel.
+  return false;
+}
 
-  const MatchPlayer& leader = players[first->slot];
+bool MatchEngine::headerKeeperDuel(const HeadStretch& stretch,
+                                   const HeadMeet& first,
+                                   const KeeperMeet& keeperMeet)
+{
+  // A head first, the opposing keeper's hands within the close call: his
+  // Handling against that head's Heading.
+  using A = MatchTuning::Aerial;
+  const float startHeight = stretch.startHeight;
+  const MatchPlayer& header = players[first.slot];
+  const float height =
+      startHeight + ((stretch.endHeight - startHeight) * first.along);
+  const float headerFeet = feetAtBinturong(header, stretch.secondsBefore);
+  const float above = header.heightMetres + headerFeet - height;
+  const float headerStrength =
+      (0.35F + headingShare(header)) *
+      (1.0F + std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F)) *
+      ((!header.airborne() || !header.runningJump) ? A::DUEL_HOLD_ADVANTAGE
+                                                   : 1.0F);
+  if (const float keeper = keeperDuelStrength(keeperMeet, height);
+      randomFloat(0.0F, headerStrength + keeper) >= headerStrength)
+  {
+    return keeperWinsMeet(keeperMeet);
+  }
+  return false;
+}
+
+float MatchEngine::headDuelStrength(const HeadChaser& header,
+                                    float meetHeight) const
+{
+  using A = MatchTuning::Aerial;
+  const MatchPlayer& player = players[header.slot];
+  const float above = player.heightMetres + header.feet - meetHeight;
+  const bool holding = !player.airborne() || !player.runningJump;
+  return (0.35F + std::clamp(player.physicality, 0.0F, 1.0F)) *
+         (1.0F + std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F)) *
+         (holding ? A::DUEL_HOLD_ADVANTAGE : 1.0F);
+}
+
+bool MatchEngine::contestHeadMeet(const HeadStretch& stretch,
+                                  const HeadChasers& chasers, HeadMeet& first)
+{
+  using A = MatchTuning::Aerial;
+  const Vector2F start = stretch.start;
+  const Vector2F segment = stretch.segment;
+  const float startHeight = stretch.startHeight;
+  const float endHeight = stretch.endHeight;
+  const auto& headers = chasers.list;
+  const std::size_t headerCount = chasers.count;
+  const MatchPlayer& leader = players[first.slot];
   const float meetHeight =
-      startHeight + ((endHeight - startHeight) * first->along);
-  const float leaderSeconds = first->along * substepStretchSeconds;
+      startHeight + ((endHeight - startHeight) * first.along);
+  const float leaderSeconds = first.along * substepStretchSeconds;
   std::array<std::size_t, 8> close{};
   std::size_t closeCount = 0;
   for (std::size_t index = 0; index < headerCount; ++index)
@@ -7164,89 +7846,110 @@ bool MatchEngine::headInSweep()
     {
       break;
     }
-    const Header& header = headers[index];
+    const HeadChaser& header = headers[index];
     if (players[header.slot].isHomeTeam == leader.isHomeTeam)
     {
       continue;
     }
-    const std::optional<Meet> meet = meetNow(header);
+    const std::optional<HeadMeet> meet = headMeetNow(stretch, header);
     const float after =
         leaderSeconds + A::DUEL_CLOSE_CALL_SECONDS - substepStretchSeconds;
-    if ((meet && (meet->along - first->along) * substepStretchSeconds <=
+    if ((meet && (meet->along - first.along) * substepStretchSeconds <=
                      A::DUEL_CLOSE_CALL_SECONDS) ||
-        (!meet && after > 0.0F && meetsLater(header, after)))
+        (!meet && after > 0.0F && headMeetsLater(stretch, header, after)))
     {
       close[closeCount++] = index;
     }
   }
   if (closeCount > 0)
   {
-    const auto strength = [&](const Header& header)
-    {
-      const MatchPlayer& player = players[header.slot];
-      const float above = player.heightMetres + header.feet - meetHeight;
-      const bool holding = !player.airborne() || !player.runningJump;
-      return (0.35F + std::clamp(player.physicality, 0.0F, 1.0F)) *
-             (1.0F +
-              std::clamp(above / A::DUEL_HEIGHT_MARGIN_METRES, 0.0F, 1.0F)) *
-             (holding ? A::DUEL_HOLD_ADVANTAGE : 1.0F);
-    };
     const auto candidates = std::span(headers).first(headerCount);
     const auto leaderHeader =
-        std::ranges::find(candidates, first->slot, &Header::slot);
+        std::ranges::find(candidates, first.slot, &HeadChaser::slot);
     if (leaderHeader == candidates.end())
     {
       return false;
     }
-    float total = strength(*leaderHeader);
+    float total = headDuelStrength(*leaderHeader, meetHeight);
     for (std::size_t index = 0; index < closeCount; ++index)
     {
-      total += strength(headers[close[index]]);
+      total += headDuelStrength(headers[close[index]], meetHeight);
     }
-    float pick = randomFloat(0.0F, total) - strength(*leaderHeader);
-    if (pick > 0.0F)
+    float pick =
+        randomFloat(0.0F, total) - headDuelStrength(*leaderHeader, meetHeight);
+    for (std::size_t index = 0; pick > 0.0F && index < closeCount; ++index)
     {
-      for (std::size_t index = 0; index < closeCount; ++index)
+      const HeadChaser& rival = headers[close[index]];
+      pick -= headDuelStrength(rival, meetHeight);
+      if (pick <= 0.0F)
       {
-        const Header& rival = headers[close[index]];
-        pick -= strength(rival);
-        if (pick <= 0.0F)
-        {
-          // He wins it where they meet it.
-          const float gap = length(
-              {.x = start.x + (segment.x * first->along) - rival.position.x,
-               .y = start.y + (segment.y * first->along) - rival.position.y});
-          first = Meet{.slot = rival.slot,
-                       .along = first->along,
-                       .gap = std::min(gap, HEAD_REACH),
-                       .part = meetNow(rival).value_or(*first).part};
-          break;
-        }
+        // He wins it where they meet it.
+        const float gap = length(
+            {.x = start.x + (segment.x * first.along) - rival.position.x,
+             .y = start.y + (segment.y * first.along) - rival.position.y});
+        first =
+            HeadMeet{.slot = rival.slot,
+                     .along = first.along,
+                     .gap = std::min(gap, A::HEAD_REACH_METRES),
+                     .part = headMeetNow(stretch, rival).value_or(first).part};
       }
     }
   }
+  return true;
+}
 
+bool MatchEngine::playHeadMeet(const HeadStretch& stretch,
+                               const HeadChasers& chasers,
+                               const HeadMeet& first)
+{
+  const float startHeight = stretch.startHeight;
+  const float meetHeight =
+      startHeight + ((stretch.endHeight - startHeight) * first.along);
   // Met where it reaches him, as a foot meets it (resolveLooseBall): the
   // ball travels that share of the stretch, he heads it there, and it goes
   // on for the rest with what his head gave it.
-  MatchPlayer& player = players[first->slot];
+  MatchPlayer& player = players[first.slot];
   if (substepPathKnown)
   {
     setBallMotion(substepStartMotion);
-    integrateBall(substepStretchSeconds * first->along);
-    contactAlong = first->along;
+    integrateBall(substepStretchSeconds * first.along);
+    contactAlong = first.along;
   }
   else
   {
     setBallMotion(substepEndMotion);
     contactAlong.reset();
   }
+  if (countHeadDuel(chasers, player, meetHeight))
+  {
+    return true;
+  }
+  lastHeadPart = first.part;
+  strikeAt =
+      TouchMoment{.contactPoint = ball.position,
+                  .gap = first.gap,
+                  .reach = MatchTuning::Aerial::HEAD_REACH_METRES,
+                  .height = ball.z,
+                  .substepsLeft = substepsLeftInStep,
+                  .substepSeconds = ballStepSeconds /
+                                    static_cast<float>(stretch.substepsPerStep),
+                  .stepSeconds = ballStepSeconds};
+  headBall(player);
+  strikeAt.reset();
+  return true;
+}
+
+bool MatchEngine::countHeadDuel(const HeadChasers& chasers, MatchPlayer& player,
+                                float meetHeight)
+{
+  using A = MatchTuning::Aerial;
+  const auto& headers = chasers.list;
   // A duel if an opponent who could have got his head to it is close: it is
   // counted, and a push or a hold in it may be a foul.
   std::array<MatchPlayer*, 8> beaten{};
   std::size_t beatenCount = 0;
   const Vector2F meetAt = asVector(ball.position);
-  for (std::size_t index = 0; index < headerCount; ++index)
+  for (std::size_t index = 0; index < chasers.count; ++index)
   {
     if (beatenCount == beaten.size())
     {
@@ -7295,18 +7998,7 @@ bool MatchEngine::headInSweep()
       return true;
     }
   }
-  lastHeadPart = first->part;
-  strikeAt = TouchMoment{
-      .contactPoint = ball.position,
-      .gap = first->gap,
-      .reach = HEAD_REACH,
-      .height = ball.z,
-      .substepsLeft = substepsLeftInStep,
-      .substepSeconds = ballStepSeconds / static_cast<float>(substepsPerStep),
-      .stepSeconds = ballStepSeconds};
-  headBall(player);
-  strikeAt.reset();
-  return true;
+  return false;
 }
 
 void MatchEngine::clearBehind(MatchPlayer& defender, bool headed)
@@ -7365,13 +8057,8 @@ void MatchEngine::clearBall(MatchPlayer& defender)
   defender.actionCooldown = recoverySeconds(defender, Recovery::PASS);
 }
 
-void MatchEngine::headBall(MatchPlayer& header)
+bool MatchEngine::headerOffside(MatchPlayer& header, bool fromTeammate)
 {
-  noteHeaderContact(header);
-  const bool fromTeammate =
-      getPossessionState().isPass &&
-      getPossessionState().passByHome == header.isHomeTeam;
-  const MatchPlayer* deliverer = findMatchPlayer(getLastPossessionAttachment());
   if (fromTeammate && (possessionId == PossessionId::BINTURONG
                            ? PossessionCoordination::offsideCollector(
                                  getPossessionState().passWasOffside,
@@ -7385,6 +8072,20 @@ void MatchEngine::headBall(MatchPlayer& header)
     MatchEvent& event = logEvent(MatchEventType::OFFSIDE, header);
     event.position = header.position;
     setupFreeKick(!header.isHomeTeam, header.position);
+    return true;
+  }
+  return false;
+}
+
+void MatchEngine::headBall(MatchPlayer& header)
+{
+  noteHeaderContact(header);
+  const bool fromTeammate =
+      getPossessionState().isPass &&
+      getPossessionState().passByHome == header.isHomeTeam;
+  const MatchPlayer* deliverer = findMatchPlayer(getLastPossessionAttachment());
+  if (headerOffside(header, fromTeammate))
+  {
     return;
   }
 
@@ -7452,6 +8153,11 @@ void MatchEngine::headBall(MatchPlayer& header)
   {
     play = chooseHeaderPlay(header, fromTeammate);
   }
+  playHeader(header, play);
+}
+
+void MatchEngine::playHeader(MatchPlayer& header, const HeaderPlay& play)
+{
   if (play.kind == HeaderPlay::Kind::BEHIND)
   {
     ++statsOf(header).clearances;
@@ -8675,8 +9381,9 @@ TouchIntent MatchEngine::dribbleTouchIntent(const MatchPlayer& player,
          .touchSeconds = touchSeconds,
          .meetPlanned = meetPlanned,
          .intentPush = intentPush},
-        [&] { return dribbleMeetGapBinturong(player); },
-        [&](float arrival) { return groundLaunchSpeed(metres, arrival); });
+        [this, &player] { return dribbleMeetGapBinturong(player); },
+        [this, &metres](float arrival)
+        { return groundLaunchSpeed(metres, arrival); });
   }
   // Pushed as far as a turn on his route, it gets there rolling no faster
   // than he can take the turn with it: a softer touch ahead of a cone.
@@ -10009,6 +10716,34 @@ void MatchEngine::removeFromPitch(MatchPlayer& player, bool walksOff)
   }
 }
 
+MatchPlayer* MatchEngine::nearestCoverAhead(bool homeTeam, float ownDepth,
+                                            PitchPoint vacatedBase)
+{
+  MatchPlayer* cover = nullptr;
+  float best = std::numeric_limits<float>::max();
+  for (auto& player : players)
+  {
+    if (!active(player) || player.isHomeTeam != homeTeam || player.isGoalkeeper)
+    {
+      continue;
+    }
+    if (const float depth = homeTeam
+                                ? pitch.fractionX(player.basePosition)
+                                : 1.0F - pitch.fractionX(player.basePosition);
+        depth <= ownDepth + EPSILON)
+    {
+      continue;
+    }
+    const float d = distance(player.basePosition, vacatedBase);
+    if (d < best)
+    {
+      best = d;
+      cover = &player;
+    }
+  }
+  return cover;
+}
+
 void MatchEngine::rebalanceShape(bool homeTeam, PitchPoint vacatedBase,
                                  std::int8_t vacatedSlot)
 {
@@ -10018,30 +10753,8 @@ void MatchEngine::rebalanceShape(bool homeTeam, PitchPoint vacatedBase,
                                       : 1.0F - pitch.fractionX(vacatedBase);
       ownDepth < MatchTuning::Rules::DEFENSIVE_SLOT_DEPTH)
   {
-    MatchPlayer* cover = nullptr;
-    float best = std::numeric_limits<float>::max();
-    for (auto& player : players)
-    {
-      if (!active(player) || player.isHomeTeam != homeTeam ||
-          player.isGoalkeeper)
-      {
-        continue;
-      }
-      if (const float depth = homeTeam
-                                  ? pitch.fractionX(player.basePosition)
-                                  : 1.0F - pitch.fractionX(player.basePosition);
-          depth <= ownDepth + EPSILON)
-      {
-        continue;
-      }
-      const float d = distance(player.basePosition, vacatedBase);
-      if (d < best)
-      {
-        best = d;
-        cover = &player;
-      }
-    }
-    if (cover != nullptr)
+    if (MatchPlayer* cover = nearestCoverAhead(homeTeam, ownDepth, vacatedBase);
+        cover != nullptr)
     {
       cover->basePosition = vacatedBase;
       cover->formationSlot = vacatedSlot;

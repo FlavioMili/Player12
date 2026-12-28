@@ -45,7 +45,7 @@ void SaveWriter::start(std::shared_ptr<DatabaseConnection> snapshot,
       });
 }
 
-void SaveWriter::wait()
+void SaveWriter::wait() const
 {
   const std::scoped_lock lock(mutex);
   if (worker.joinable()) worker.join();

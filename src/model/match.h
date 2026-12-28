@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -19,9 +20,9 @@
 #include "gamedate.h"
 #include "global/stats_config.h"
 #include "global/types.h"
+#include "model/lineup.h"
 
 class GameData;
-class Lineup;
 class MatchEngine;
 class MedicalDesk;
 class Player;
@@ -184,8 +185,20 @@ namespace MatchdaySquad
 using Eligibility = std::function<bool(const Player&)>;
 
 /** Selected players (goalkeeper, outfield, then reserves) who may not play. */
-std::vector<PlayerID> ineligible(const Lineup& lineup,
-                                 const Eligibility& eligible);
+template <std::predicate<const Player&> Eligible>
+std::vector<PlayerID> ineligible(const Lineup& lineup, const Eligible& eligible)
+{
+  std::vector<PlayerID> result;
+  const auto check = [&eligible, &result](const Player* player)
+  {
+    if (player && !eligible(*player)) result.push_back(player->getId());
+  };
+  check(lineup.getGoalkeeper());
+  for (const Lineup::PositionedPlayer& slot : lineup.getOutfieldPlayers())
+    check(slot.player);
+  for (const Player* reserve : lineup.getReserves()) check(reserve);
+  return result;
+}
 
 /**
  * How well @p player fills a slot asking for @p slot: his overall scaled by

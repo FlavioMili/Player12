@@ -739,6 +739,29 @@ void YouthScene::renderIntake()
   UI::endCard();
 }
 
+namespace
+{
+/** Draws every visible cell of one row of a youth table. */
+template <typename Specs, typename Row, typename DrawCell>
+void drawRowCells(const Specs& specs, const UI::ColumnMask& mask,
+                  const Row& row, bool isSelected, const DrawCell& drawCell)
+{
+  for (std::size_t column = 0; column < specs.size(); ++column)
+  {
+    if (!UI::cell(mask, static_cast<int>(column))) continue;
+    drawCell(specs[column].cell, row, isSelected);
+  }
+}
+}  // namespace
+
+void YouthScene::selectRow(PlayerID player, bool isSelected, bool development)
+{
+  if (development)
+    chart_player = player;
+  else
+    selected = isSelected ? 0 : player;
+}
+
 void YouthScene::renderTable(const char* id, const std::vector<Row>& rows,
                              ListKind kind)
 {
@@ -763,15 +786,8 @@ void YouthScene::renderTable(const char* id, const std::vector<Row>& rows,
   // there and continues with the same id (shared column widths).
   UI::TableHeader header = UI::TableHeader::STATIC;
   std::size_t first = 0;
-  const auto select = [this, development](PlayerID player, bool isSelected)
-  {
-    if (development)
-      chart_player = player;
-    else
-      selected = isSelected ? 0 : player;
-  };
-  const auto drawCell = [this, &palette, &select, development](
-                            Cell cell, const Row& row, bool isSelected)
+  const auto drawCell =
+      [this, &palette, development](Cell cell, const Row& row, bool isSelected)
   {
     if (cell != Cell::NAME)
     {
@@ -780,7 +796,8 @@ void YouthScene::renderTable(const char* id, const std::vector<Row>& rows,
     }
     const PlayerID player = row.view.id;
     if (nameCell(row.view.name.c_str(), isSelected, development,
-                 [&select, player, isSelected] { select(player, isSelected); }))
+                 [this, player, isSelected, development]
+                 { selectRow(player, isSelected, development); }))
       Navigation::openPlayer(guiView, player);
   };
   while (first < rows.size())
@@ -798,11 +815,7 @@ void YouthScene::renderTable(const char* id, const std::vector<Row>& rows,
                           UI::buttonHeight(UI::ButtonSize::COMPACT));
       const bool isSelected =
           development ? chart_player == view.id : selected == view.id;
-      for (std::size_t column = 0; column < specs.size(); ++column)
-      {
-        if (!UI::cell(mask, static_cast<int>(column))) continue;
-        drawCell(specs[column].cell, row, isSelected);
-      }
+      drawRowCells(specs, mask, row, isSelected, drawCell);
       ImGui::PopID();
       if (!development && selected == view.id) opened = &row;
     }

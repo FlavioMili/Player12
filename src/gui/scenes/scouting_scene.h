@@ -199,6 +199,7 @@ class ScoutingScene : public ManagementScene
   void renderScoutReports(const char* id, float height);
   void renderSendFlow(const ScoutLine& line);
   void renderWorldPicker(float width, float height);
+  [[nodiscard]] bool isSendTarget(ScoutTargetKind kind, uint32_t id) const;
   void renderSendSummary(const ScoutLine& line);
   void renderBrief(float width);
   void renderReports();
@@ -214,6 +215,8 @@ class ScoutingScene : public ManagementScene
   void renderPlayerActions();
 
   void selectPlayer(PlayerID playerId, std::string_view name);
+  /** Adds a reported player to the shortlist and marks his reports. */
+  void shortlistPlayer(PlayerID playerId);
   void sendScout(ScoutTargetKind kind, uint32_t targetId);
   bool playerCell(PlayerID playerId, const std::string& name, bool selected);
 

@@ -102,6 +102,8 @@ class PlayerProfileScene : public ManagementScene
 
   void renderHeader();
   void renderActions();
+  void renderOwnedActions();
+  void renderRecruitmentActions();
   void renderBio(const Player& player, float width, float height) const;
   /** Taught positions, habits ("traits") and skill training rows. */
   void renderSkills(const Player& player, float keyWidth) const;

@@ -137,7 +137,7 @@ void frames(GUIView& view, int count = 3)
 {
   for (int i = 0; i < count; ++i) Bridge::frame(view);
 }
-void capture(const GUIView& view, const char* name)
+void capture(GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   ASSERT_TRUE(view.captureScreenshot(path.string()));

@@ -1884,6 +1884,56 @@ void drawSpectator(auto& state, const CrowdTierView& view,
   }
   drawSpectatorHead(state, seat, halfWidth, shoulder, head);
 }
+
+/** Cloth corners of a flag: two panels rippling away from the pole top. */
+std::array<Vec3, 6> flagCloth(const Stadium3D::CrowdFlag& flag, Vec3 poleTop,
+                              float energy, float wavePhase)
+{
+  using C = Tuning::Crowd;
+  std::array<Vec3, 6> cloth{};
+  for (std::size_t column = 0; column < 3; ++column)
+  {
+    const float share = static_cast<float>(column) * 0.5F;
+    const float wave =
+        C::FLAG_WAVE * energy * share * std::sin(wavePhase + (share * 2.8F));
+    const Vec3 edge =
+        poleTop + flag.along * (C::FLAG_LENGTH * share) + UP * wave;
+    cloth[column] = edge;
+    cloth[column + 3] = edge - UP * C::FLAG_HEIGHT;
+  }
+  return cloth;
+}
+
+/** Projects every cloth corner; false when one of them is not visible. */
+bool projectFlagCloth(const RenderMath::Projection& projection,
+                      const std::array<Vec3, 6>& cloth,
+                      std::array<ImVec2, 6>& screen)
+{
+  bool visible = true;
+  for (std::size_t corner = 0; corner < cloth.size(); ++corner)
+  {
+    ScreenPoint projected;
+    visible = projection.project(cloth[corner], projected);
+    if (!visible)
+    {
+      break;
+    }
+    screen[corner] = toImVec(projected);
+  }
+  return visible;
+}
+
+/** The two coloured cloth panels of a flag. */
+void drawFlagPanels(auto& state, const Stadium3D::CrowdFlag& flag,
+                    const std::array<ImVec2, 6>& screen)
+{
+  for (std::size_t panel = 0; panel < 2; ++panel)
+  {
+    const ImU32 color = panel == 0 ? flag.primary : flag.secondary;
+    state.batchQuad(screen[panel + 3], screen[panel + 4], screen[panel + 1],
+                    screen[panel], shadeColor(color, 0.82F), color);
+  }
+}
 }  // namespace
 
 void MatchRenderer3D::State::drawCrowd(const Stadium3D::Face& face)
@@ -1985,29 +2035,10 @@ void MatchRenderer3D::State::drawCrowdFlags(const Stadium3D::Face& face,
     const Vec3 poleBottom = flag.base + UP * lift;
     const Vec3 poleTop = poleBottom + UP * C::POLE_HEIGHT;
     // Two cloth panels (one per colour) rippling away from the pole.
-    std::array<Vec3, 6> cloth{};
-    for (std::size_t column = 0; column < 3; ++column)
-    {
-      const float share = static_cast<float>(column) * 0.5F;
-      const float wave =
-          C::FLAG_WAVE * energy * share * std::sin(wavePhase + (share * 2.8F));
-      const Vec3 edge =
-          poleTop + flag.along * (C::FLAG_LENGTH * share) + UP * wave;
-      cloth[column] = edge;
-      cloth[column + 3] = edge - UP * C::FLAG_HEIGHT;
-    }
+    const std::array<Vec3, 6> cloth =
+        flagCloth(flag, poleTop, energy, wavePhase);
     std::array<ImVec2, 6> screen{};
-    bool visible = true;
-    for (std::size_t corner = 0; corner < cloth.size(); ++corner)
-    {
-      ScreenPoint projected;
-      visible = projection.project(cloth[corner], projected);
-      if (!visible)
-      {
-        break;
-      }
-      screen[corner] = toImVec(projected);
-    }
+    const bool visible = projectFlagCloth(projection, cloth, screen);
     ScreenPoint bottomScreen;
     if (!visible || !projection.project(poleBottom, bottomScreen))
     {
@@ -2023,12 +2054,7 @@ void MatchRenderer3D::State::drawCrowdFlags(const Stadium3D::Face& face,
               {screen[0].x + offsetX, screen[0].y + offsetY},
               {screen[0].x - offsetX, screen[0].y - offsetY}, C::POLE_COLOR,
               C::POLE_COLOR);
-    for (std::size_t panel = 0; panel < 2; ++panel)
-    {
-      const ImU32 color = panel == 0 ? flag.primary : flag.secondary;
-      batchQuad(screen[panel + 3], screen[panel + 4], screen[panel + 1],
-                screen[panel], shadeColor(color, 0.82F), color);
-    }
+    drawFlagPanels(*this, flag, screen);
   }
 }
 
@@ -4848,6 +4874,120 @@ TouchlineClothes touchlineClothes(TouchlineRole role, const KitColors& kit,
   }
   return {.top = top, .legs = legs};
 }
+
+/** Where and how a touchline figure stands, shared by its body parts. */
+struct TouchlinePose
+{
+  Vec3 root;
+  Vec3 forward;
+  Vec3 side;
+  float scale;
+  float objectDepth;
+  PlayerLod lod;
+  PlayerLook look;
+  ImU32 top;
+  ImU32 legs;
+};
+
+/** A knocked-down figure: a body lying along the ground, head at one end. */
+void addLyingFigure(auto& state, const TouchlinePose& pose, float heightMetres)
+{
+  using P = Tuning::Player;
+  using T = Tuning::TouchlineFigure;
+  const float length = heightMetres - (2.0F * P::HEAD_RADIUS * pose.scale);
+  const Vec3 feet =
+      pose.root - pose.forward * (0.5F * length) + UP * T::LYING_HEIGHT;
+  const Vec3 neck =
+      pose.root + pose.forward * (0.5F * length) + UP * T::LYING_HEIGHT;
+  state.addSegment(feet, pose.root + UP * T::LYING_HEIGHT,
+                   T::LIMB_HALF * pose.scale, T::TORSO_HALF * pose.scale,
+                   pose.legs, UP, pose.objectDepth, pose.lod);
+  state.addSegment(pose.root + UP * T::LYING_HEIGHT, neck,
+                   T::TORSO_HALF * pose.scale, T::TORSO_HALF * pose.scale,
+                   pose.top, UP, pose.objectDepth, pose.lod);
+  const Vec3 head = neck + pose.forward * (P::HEAD_RADIUS * pose.scale);
+  if (ScreenPoint headPoint; state.projection.project(head, headPoint))
+  {
+    Primitive primitive;
+    primitive.firstPoint = static_cast<std::uint32_t>(state.points.size());
+    primitive.pointCount = 2;
+    primitive.kind = PrimitiveKind::HEAD;
+    primitive.color = pose.look.skin;
+    primitive.secondaryColor = pose.look.hair;
+    primitive.reference =
+        static_cast<std::uint32_t>(std::to_underlying(pose.look.hairStyle)) |
+        (pose.look.beard ? HEAD_BEARD_BIT : 0U) | (128U << HEAD_FACING_SHIFT);
+    primitive.size = P::HEAD_RADIUS * pose.scale *
+                     state.projection.focalPixels / headPoint.depth;
+    state.points.push_back(toImVec(headPoint));
+    state.points.push_back(toImVec(headPoint));
+    state.keys.push_back(
+        {.objectDepth = pose.objectDepth,
+         .localDepth = headPoint.depth,
+         .primitive = static_cast<std::uint32_t>(state.primitives.size())});
+    state.primitives.push_back(primitive);
+  }
+}
+
+/** Both legs: bent at the knee when seated, otherwise striding. */
+void addLegs(auto& state, const TouchlinePose& pose, bool seated,
+             float hipHeight, const Vec3& pelvis, float stride)
+{
+  using P = Tuning::Player;
+  using T = Tuning::TouchlineFigure;
+  const float scale = pose.scale;
+  for (const float which : {-1.0F, 1.0F})
+  {
+    const Vec3 hip = pelvis + pose.side * (which * P::HIP_SPREAD * scale);
+    const Vec3 ankle =
+        seated ? hip + pose.forward * (T::KNEE_FORWARD * scale) -
+                     UP * (hipHeight - (T::ANKLE_HEIGHT * scale))
+               : pose.root + pose.side * (which * P::HIP_SPREAD * scale) +
+                     pose.forward * (which * stride) +
+                     UP * (T::ANKLE_HEIGHT * scale);
+    if (seated)
+    {
+      const Vec3 knee = hip + pose.forward * (T::KNEE_FORWARD * scale);
+      state.addSegment(hip, knee, T::LIMB_HALF * scale,
+                       T::LIMB_HALF * scale * 0.85F, pose.legs, UP,
+                       pose.objectDepth, pose.lod);
+      state.addSegment(knee, ankle, T::LIMB_HALF * scale * 0.8F,
+                       T::LIMB_HALF * scale * 0.6F, pose.legs, pose.forward,
+                       pose.objectDepth, pose.lod);
+    }
+    else
+    {
+      state.addSegment(hip, ankle, T::LIMB_HALF * scale,
+                       T::LIMB_HALF * scale * 0.6F, pose.legs, pose.forward,
+                       pose.objectDepth, pose.lod);
+    }
+    state.addSegment(ankle, ankle + pose.forward * (T::FOOT_LENGTH * scale),
+                     T::FOOT_HALF * scale, T::FOOT_HALF * scale, T::SHOE_COLOR,
+                     UP, pose.objectDepth, pose.lod);
+  }
+}
+
+/** Both arms: hanging, or resting forward on the knees when seated. */
+void addArms(auto& state, const TouchlinePose& pose, bool seated,
+             const Vec3& pelvis, const Vec3& shoulders, float stride)
+{
+  using T = Tuning::TouchlineFigure;
+  const float scale = pose.scale;
+  for (const float which : {-1.0F, 1.0F})
+  {
+    const Vec3 shoulder =
+        shoulders + pose.side * (which * T::SHOULDER_SPREAD * scale);
+    const Vec3 hand =
+        seated ? pelvis + pose.side * (which * T::SHOULDER_SPREAD * scale) +
+                     pose.forward * (T::KNEE_FORWARD * 0.6F * scale) +
+                     UP * (0.05F * scale)
+               : shoulder - UP * (T::ARM_LENGTH * scale) -
+                     pose.forward * (which * stride * 0.6F);
+    state.addSegment(shoulder, hand, T::ARM_HALF * scale,
+                     T::ARM_HALF * scale * 0.75F, pose.top, pose.forward,
+                     pose.objectDepth, pose.lod);
+  }
+}
 }  // namespace
 
 void MatchRenderer3D::State::addTouchlinePerson(
@@ -4887,39 +5027,20 @@ void MatchRenderer3D::State::addTouchlinePerson(
                 person.previousFacingAngle, person.currentFacingAngle, alpha));
   const Vec3 forward{.x = std::cos(yaw), .y = std::sin(yaw), .z = 0.0F};
   const Vec3 side{.x = -forward.y, .y = forward.x, .z = 0.0F};
+  const TouchlinePose pose{.root = root,
+                           .forward = forward,
+                           .side = side,
+                           .scale = scale,
+                           .objectDepth = objectDepth,
+                           .lod = lod,
+                           .look = look,
+                           .top = top,
+                           .legs = legs};
 
   // Down after a knock: a body lying along the ground, head at one end.
   if (person.fallen && person.getUpShare < 0.5F)
   {
-    const float length = person.heightMetres - (2.0F * P::HEAD_RADIUS * scale);
-    const Vec3 feet = root - forward * (0.5F * length) + UP * T::LYING_HEIGHT;
-    const Vec3 neck = root + forward * (0.5F * length) + UP * T::LYING_HEIGHT;
-    addSegment(feet, root + UP * T::LYING_HEIGHT, T::LIMB_HALF * scale,
-               T::TORSO_HALF * scale, legs, UP, objectDepth, lod);
-    addSegment(root + UP * T::LYING_HEIGHT, neck, T::TORSO_HALF * scale,
-               T::TORSO_HALF * scale, top, UP, objectDepth, lod);
-    const Vec3 head = neck + forward * (P::HEAD_RADIUS * scale);
-    if (ScreenPoint headPoint; projection.project(head, headPoint))
-    {
-      Primitive primitive;
-      primitive.firstPoint = static_cast<std::uint32_t>(points.size());
-      primitive.pointCount = 2;
-      primitive.kind = PrimitiveKind::HEAD;
-      primitive.color = look.skin;
-      primitive.secondaryColor = look.hair;
-      primitive.reference =
-          static_cast<std::uint32_t>(std::to_underlying(look.hairStyle)) |
-          (look.beard ? HEAD_BEARD_BIT : 0U) | (128U << HEAD_FACING_SHIFT);
-      primitive.size =
-          P::HEAD_RADIUS * scale * projection.focalPixels / headPoint.depth;
-      points.push_back(toImVec(headPoint));
-      points.push_back(toImVec(headPoint));
-      keys.push_back(
-          {.objectDepth = objectDepth,
-           .localDepth = headPoint.depth,
-           .primitive = static_cast<std::uint32_t>(primitives.size())});
-      primitives.push_back(primitive);
-    }
+    addLyingFigure(*this, pose, person.heightMetres);
     return;
   }
 
@@ -4941,49 +5062,13 @@ void MatchRenderer3D::State::addTouchlinePerson(
                                  T::RUN_REACH_PER_SPEED,
                              T::RUN_REACH_MOST)) *
                    scale;
-  for (const float which : {-1.0F, 1.0F})
-  {
-    const Vec3 hip = pelvis + side * (which * P::HIP_SPREAD * scale);
-    const Vec3 ankle = seated ? hip + forward * (T::KNEE_FORWARD * scale) -
-                                    UP * (hipHeight - (T::ANKLE_HEIGHT * scale))
-                              : root + side * (which * P::HIP_SPREAD * scale) +
-                                    forward * (which * stride) +
-                                    UP * (T::ANKLE_HEIGHT * scale);
-    if (seated)
-    {
-      const Vec3 knee = hip + forward * (T::KNEE_FORWARD * scale);
-      addSegment(hip, knee, T::LIMB_HALF * scale, T::LIMB_HALF * scale * 0.85F,
-                 legs, UP, objectDepth, lod);
-      addSegment(knee, ankle, T::LIMB_HALF * scale * 0.8F,
-                 T::LIMB_HALF * scale * 0.6F, legs, forward, objectDepth, lod);
-    }
-    else
-    {
-      addSegment(hip, ankle, T::LIMB_HALF * scale, T::LIMB_HALF * scale * 0.6F,
-                 legs, forward, objectDepth, lod);
-    }
-    addSegment(ankle, ankle + forward * (T::FOOT_LENGTH * scale),
-               T::FOOT_HALF * scale, T::FOOT_HALF * scale, T::SHOE_COLOR, UP,
-               objectDepth, lod);
-  }
+  addLegs(*this, pose, seated, hipHeight, pelvis, stride);
   const Vec3 shoulders = pelvis + UP * (T::TORSO_LENGTH * scale);
   orientedBox(pelvis + UP * (0.5F * T::TORSO_LENGTH * scale),
               forward * (T::TORSO_DEPTH * scale),
               side * (T::TORSO_HALF * scale),
               UP * (0.5F * T::TORSO_LENGTH * scale), top, objectDepth);
-  for (const float which : {-1.0F, 1.0F})
-  {
-    const Vec3 shoulder =
-        shoulders + side * (which * T::SHOULDER_SPREAD * scale);
-    const Vec3 hand = seated ? pelvis +
-                                   side * (which * T::SHOULDER_SPREAD * scale) +
-                                   forward * (T::KNEE_FORWARD * 0.6F * scale) +
-                                   UP * (0.05F * scale)
-                             : shoulder - UP * (T::ARM_LENGTH * scale) -
-                                   forward * (which * stride * 0.6F);
-    addSegment(shoulder, hand, T::ARM_HALF * scale, T::ARM_HALF * scale * 0.75F,
-               top, forward, objectDepth, lod);
-  }
+  addArms(*this, pose, seated, pelvis, shoulders, stride);
   const Vec3 headCentre =
       shoulders + UP * ((T::NECK_LENGTH * scale) + (P::HEAD_RADIUS * scale));
   ScreenPoint head;

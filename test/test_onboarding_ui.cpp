@@ -121,7 +121,7 @@ void frames(GUIView& view, int count)
   for (int index = 0; index < count; ++index) Bridge::frame(view);
 }
 
-void capture(const GUIView& view, const char* name)
+void capture(GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);

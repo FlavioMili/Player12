@@ -715,6 +715,24 @@ float speedControlWidth(bool list)
   return width;
 }
 
+/** The speeds as a drop-down list. */
+template <typename OnSpeed>
+void renderSpeedCombo(float speed, const OnSpeed& onSpeed)
+{
+  ImGui::SetNextItemWidth(comboWidth(ImGui::CalcTextSize("30x").x));
+  if (ImGui::BeginCombo("##speeds", speedLabel(speed).data()))
+  {
+    for (const float step : MatchSceneTuning::Controls::SPEED_STEPS)
+    {
+      if (ImGui::Selectable(speedLabel(step).data(), step == speed))
+      {
+        onSpeed(step);
+      }
+    }
+    ImGui::EndCombo();
+  }
+}
+
 /** Playback speed, then highlights only. Drawn as one strip of buttons, or
  * as a list where the strip has no room. A played match runs in real time. */
 template <typename OnSpeed, typename OnHighlights>
@@ -726,18 +744,7 @@ void renderSpeedControl(float speed, bool highlights, bool list,
   ImGui::PushID("match_speed");
   if (list)
   {
-    ImGui::SetNextItemWidth(comboWidth(ImGui::CalcTextSize("30x").x));
-    if (ImGui::BeginCombo("##speeds", speedLabel(speed).data()))
-    {
-      for (const float step : MatchSceneTuning::Controls::SPEED_STEPS)
-      {
-        if (ImGui::Selectable(speedLabel(step).data(), step == speed))
-        {
-          onSpeed(step);
-        }
-      }
-      ImGui::EndCombo();
-    }
+    renderSpeedCombo(speed, onSpeed);
     if (ImGui::IsItemHovered())
     {
       ImGui::SetTooltip("%s", LOC("MATCH_SPEED"));
@@ -2879,6 +2886,64 @@ void MatchScene::renderPitchFocus()
   renderFocusHud(origin, size);
 }
 
+/** The chip of pause, speed, bench, camera and view buttons in focus mode. */
+void MatchScene::renderFocusControls()
+{
+  if (match_finished)
+  {
+    if (barPrimary(LOC("MATCH_FINISH")))
+    {
+      finishMatch();
+    }
+  }
+  else if (is_paused ? barPrimary(LOC("MATCH_RESUME"))
+                     : barButton(LOC("MATCH_PAUSE")))
+  {
+    is_paused = !is_paused;
+  }
+  if (!play.isActive() && !match_finished)
+  {
+    ImGui::SameLine();
+    renderSpeedControl(
+        match_speed, highlights_only, true,
+        [this](float speed) { setPlaybackSpeed(speed); },
+        [this](bool enabled) { setHighlightsOnly(enabled); });
+  }
+
+  // The matchday dialogs work over the focus view too.
+  if (managed_is_home.has_value() && !match_finished)
+  {
+    ImGui::SameLine(0.0F, groupGap());
+    renderBenchButtons(
+        *engine, managed_is_home, match_finished, true,
+        [this] { showSubstitutions(true); }, [this] { showTactics(true); });
+  }
+  renderPlayButtons(true);
+
+  ImGui::SameLine(0.0F, groupGap());
+  if (view_mode == MatchViewMode::BROADCAST_3D)
+  {
+    renderCameraList(play.isActive(), camera_mode,
+                     [this](MatchCameraMode mode) { setCameraMode(mode); });
+    ImGui::SameLine();
+  }
+  if (barButton(viewSwitchLabel(view_mode)))
+  {
+    setViewMode(view_mode == MatchViewMode::PITCH_2D
+                    ? MatchViewMode::BROADCAST_3D
+                    : MatchViewMode::PITCH_2D);
+  }
+  ImGui::SameLine();
+  if (barButton(LOC("MATCH_FOCUS_EXIT")))
+  {
+    setPitchFocus(false);
+  }
+  if (ImGui::IsItemHovered())
+  {
+    ImGui::SetTooltip("%s", LOC("MATCH_FOCUS_HINT"));
+  }
+}
+
 void MatchScene::renderFocusHud(ImVec2 origin, ImVec2 size)
 {
   // Broadcast-style overlay: dark translucent chips that read on any theme
@@ -2927,59 +2992,7 @@ void MatchScene::renderFocusHud(ImVec2 origin, ImVec2 size)
   if (ImGui::BeginChild("##focus_controls", ImVec2(0.0F, 0.0F), chip,
                         chipWindow))
   {
-    if (match_finished)
-    {
-      if (barPrimary(LOC("MATCH_FINISH")))
-      {
-        finishMatch();
-      }
-    }
-    else if (is_paused ? barPrimary(LOC("MATCH_RESUME"))
-                       : barButton(LOC("MATCH_PAUSE")))
-    {
-      is_paused = !is_paused;
-    }
-    if (!play.isActive() && !match_finished)
-    {
-      ImGui::SameLine();
-      renderSpeedControl(
-          match_speed, highlights_only, true,
-          [this](float speed) { setPlaybackSpeed(speed); },
-          [this](bool enabled) { setHighlightsOnly(enabled); });
-    }
-
-    // The matchday dialogs work over the focus view too.
-    if (managed_is_home.has_value() && !match_finished)
-    {
-      ImGui::SameLine(0.0F, groupGap());
-      renderBenchButtons(
-          *engine, managed_is_home, match_finished, true,
-          [this] { showSubstitutions(true); }, [this] { showTactics(true); });
-    }
-    renderPlayButtons(true);
-
-    ImGui::SameLine(0.0F, groupGap());
-    if (view_mode == MatchViewMode::BROADCAST_3D)
-    {
-      renderCameraList(play.isActive(), camera_mode,
-                       [this](MatchCameraMode mode) { setCameraMode(mode); });
-      ImGui::SameLine();
-    }
-    if (barButton(viewSwitchLabel(view_mode)))
-    {
-      setViewMode(view_mode == MatchViewMode::PITCH_2D
-                      ? MatchViewMode::BROADCAST_3D
-                      : MatchViewMode::PITCH_2D);
-    }
-    ImGui::SameLine();
-    if (barButton(LOC("MATCH_FOCUS_EXIT")))
-    {
-      setPitchFocus(false);
-    }
-    if (ImGui::IsItemHovered())
-    {
-      ImGui::SetTooltip("%s", LOC("MATCH_FOCUS_HINT"));
-    }
+    renderFocusControls();
   }
   ImGui::EndChild();
   focus_controls_width = ImGui::GetItemRectSize().x;

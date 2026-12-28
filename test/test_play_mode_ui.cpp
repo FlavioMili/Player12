@@ -142,7 +142,7 @@ void pushKey(SDL_Scancode scancode, SDL_Keycode key, bool down)
   SDL_PushEvent(&event);
 }
 
-void capture(const GUIView& view, const char* name)
+void capture(GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);

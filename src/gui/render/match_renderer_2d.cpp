@@ -160,6 +160,27 @@ ImU32 grassVertexColor(int stripe, int band, int row, int column,
   return shadeColor(G::PITCH_COLOR, light * cellShade * (1.0F + mottle));
 }
 
+/** The grass vertices of one band of one stripe, row by row. */
+void fillGrassBand(std::vector<ImU32>& colors, std::size_t& index, int stripe,
+                   int band)
+{
+  using G = Tuning::Grass;
+  constexpr int SPLIT = G::CELL_SPLIT;
+  constexpr int SIDE = SPLIT + 1;
+  // Mown stripes and faint cross bands give the classic checker.
+  const float cellShade =
+      (stripe % 2 == 0 ? 1.0F + G::STRIPE_CONTRAST
+                       : 1.0F - G::STRIPE_CONTRAST) *
+      (band % 2 == 0 ? 1.0F + G::BAND_CONTRAST : 1.0F - G::BAND_CONTRAST);
+  for (int row = 0; row < SIDE; ++row)
+  {
+    for (int column = 0; column < SIDE; ++column)
+    {
+      colors[index++] = grassVertexColor(stripe, band, row, column, cellShade);
+    }
+  }
+}
+
 /** A point of the ball's path, in pitch metres (y from the top touchline). */
 struct PathSample
 {
@@ -555,19 +576,7 @@ void MatchRenderer2D::State::buildGrassColors()
   {
     for (int band = 0; band < G::BANDS; ++band)
     {
-      // Mown stripes and faint cross bands give the classic checker.
-      const float cellShade =
-          (stripe % 2 == 0 ? 1.0F + G::STRIPE_CONTRAST
-                           : 1.0F - G::STRIPE_CONTRAST) *
-          (band % 2 == 0 ? 1.0F + G::BAND_CONTRAST : 1.0F - G::BAND_CONTRAST);
-      for (int row = 0; row < SIDE; ++row)
-      {
-        for (int column = 0; column < SIDE; ++column)
-        {
-          grassColors[index++] =
-              grassVertexColor(stripe, band, row, column, cellShade);
-        }
-      }
+      fillGrassBand(grassColors, index, stripe, band);
     }
   }
 }

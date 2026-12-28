@@ -194,11 +194,27 @@ constexpr std::array<RatingScale, static_cast<size_t>(std::to_underlying(
           {.value = 80.0F, .color = ImVec4(0.150F, 0.740F, 0.700F, 1.0F)}}},
     }};
 
-Theme::Appearance activeAppearance;
-std::optional<TeamID> activeClub;
-float activeScale = 1.0F;
-Theme::Palette activePalette{};
-thread_local const Theme::Palette* scopedPalette = nullptr;
+/** The appearance in use and what was worked out from it. */
+struct ActiveTheme
+{
+  Theme::Appearance appearance;
+  std::optional<TeamID> club;
+  float scale = 1.0F;
+  Theme::Palette palette{};
+};
+
+ActiveTheme& activeTheme()
+{
+  static ActiveTheme theme;
+  return theme;
+}
+
+/** The calling thread's ScopedPalette colours, if any. */
+const Theme::Palette*& scopedPalette()
+{
+  thread_local const Theme::Palette* colours = nullptr;
+  return colours;
+}
 
 ImVec4 mix(const ImVec4& a, const ImVec4& b, float t)
 {
@@ -208,9 +224,9 @@ ImVec4 mix(const ImVec4& a, const ImVec4& b, float t)
 
 const PresetColors& presetColors()
 {
-  const auto index =
-      std::min(static_cast<size_t>(std::to_underlying(activeAppearance.preset)),
-               PRESETS.size() - 1);
+  const auto index = std::min(
+      static_cast<size_t>(std::to_underlying(activeTheme().appearance.preset)),
+      PRESETS.size() - 1);
   return PRESETS.at(index);
 }
 
@@ -222,11 +238,11 @@ size_t visionIndex(Theme::ColorVision vision)
 
 void buildPalette()
 {
-  activePalette = Theme::presetPalette(
-      activeAppearance.preset, activeAppearance.color_vision,
-      activeAppearance.club_accent && activeClub
-          ? Theme::clubAccent(*activeClub)
-          : activeAppearance.custom_accent);
+  activeTheme().palette = Theme::presetPalette(
+      activeTheme().appearance.preset, activeTheme().appearance.color_vision,
+      activeTheme().appearance.club_accent && activeTheme().club
+          ? Theme::clubAccent(*activeTheme().club)
+          : activeTheme().appearance.custom_accent);
 }
 
 float channelLuminance(float channel)
@@ -261,7 +277,7 @@ ImVec4 mutedAccent(const ImVec4& accent, bool light)
 void applyColors()
 {
   buildPalette();
-  const Theme::Palette& p = activePalette;
+  const Theme::Palette& p = activeTheme().palette;
   const PresetColors& preset = presetColors();
   auto& colors = ImGui::GetStyle().Colors;
   // Controls stay neutral; only handles, checks and fills carry a muted
@@ -391,22 +407,23 @@ float contrastRatio(const ImVec4& first, const ImVec4& second)
 
 const Palette& palette()
 {
-  return (scopedPalette != nullptr) ? *scopedPalette : activePalette;
+  const Palette* scoped = scopedPalette();
+  return (scoped != nullptr) ? *scoped : activeTheme().palette;
 }
 
 ScopedPalette::ScopedPalette(Palette colours)
-    : value(colours), previous(scopedPalette)
+    : value(colours), previous(scopedPalette())
 {
-  scopedPalette = &value;
+  scopedPalette() = &value;
 }
-ScopedPalette::~ScopedPalette() { scopedPalette = previous; }
+ScopedPalette::~ScopedPalette() { scopedPalette() = previous; }
 
-const Appearance& appearance() { return activeAppearance; }
+const Appearance& appearance() { return activeTheme().appearance; }
 
 void apply(const Appearance& options, float displayScale)
 {
-  activeAppearance = options;
-  activeScale = std::clamp(
+  activeTheme().appearance = options;
+  activeTheme().scale = std::clamp(
       options.ui_scale > 0.0F ? options.ui_scale : std::max(1.0F, displayScale),
       MIN_UI_SCALE, MAX_UI_SCALE);
 
@@ -446,8 +463,8 @@ void apply(const Appearance& options, float displayScale)
   // left broken separators and table borders.
   style.AntiAliasedLinesUseTex = false;
 
-  style.ScaleAllSizes(activeScale);
-  style.FontScaleDpi = activeScale;
+  style.ScaleAllSizes(activeTheme().scale);
+  style.FontScaleDpi = activeTheme().scale;
   // Text size on top of the UI scale: every font size (PushFont included)
   // is multiplied by it, while paddings and fixed sizes follow the UI scale.
   style.FontScaleMain = std::clamp(options.text_scale, 0.85F, 1.5F);
@@ -455,17 +472,17 @@ void apply(const Appearance& options, float displayScale)
 
 void setClub(std::optional<TeamID> teamId)
 {
-  if (activeClub == teamId)
+  if (activeTheme().club == teamId)
   {
     return;
   }
-  activeClub = teamId;
+  activeTheme().club = teamId;
   applyColors();
 }
 
-float scale() { return activeScale; }
+float scale() { return activeTheme().scale; }
 
-bool reducedMotion() { return activeAppearance.reduced_motion; }
+bool reducedMotion() { return activeTheme().appearance.reduced_motion; }
 
 Swatch presetSwatch(Preset preset)
 {
@@ -523,7 +540,7 @@ ImVec4 ratingColor(double value)
 {
   const auto rating = static_cast<float>(value);
   const RatingScale& stops =
-      RATING_SCALES.at(visionIndex(activeAppearance.color_vision));
+      RATING_SCALES.at(visionIndex(activeTheme().appearance.color_vision));
   ImVec4 color = stops.back().color;
   if (rating <= stops.front().value)
   {

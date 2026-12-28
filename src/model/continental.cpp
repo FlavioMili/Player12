@@ -1443,6 +1443,20 @@ bool bothRested(const BusyDays& busy, TeamID home, TeamID away,
   return true;
 }
 
+/** The first of @p offset and the early weekdays resting both clubs. */
+int restedOffset(const BusyDays& busy,
+                 const Continental::LeagueFixture& fixture,
+                 const GameDateValue& week, int offset)
+{
+  for (const int candidate : {offset, 0, 1, 2})
+  {
+    if (bothRested(busy, fixture.home_id, fixture.away_id,
+                   plusDays(week, candidate)))
+      return candidate;
+  }
+  return offset;
+}
+
 /** Fills pots of equal size in the entrants' order. */
 void potsByCoefficient(std::vector<ContinentalCompetitions::Entrant>& entrants,
                        uint8_t pots, std::vector<Continental::DrawTeam>& teams)
@@ -1511,15 +1525,7 @@ void ContinentalCompetitions::drawLeaguePhase(Calendar& calendar,
     const size_t half = per_matchday[matchday]++ % 2;
     int offset = rules->weekday_offsets[half];
     if (extra_round) offset = 3;
-    for (const int candidate : {offset, 0, 1, 2})
-    {
-      if (bothRested(busy, fixture.home_id, fixture.away_id,
-                     plusDays(weeks[week], candidate)))
-      {
-        offset = candidate;
-        break;
-      }
-    }
+    offset = restedOffset(busy, fixture, weeks[week], offset);
     calendar.addMatch(
         Match(fixture.home_id, fixture.away_id, plusDays(weeks[week], offset),
               MatchType::CONTINENTAL, season.competition_id, matchday));

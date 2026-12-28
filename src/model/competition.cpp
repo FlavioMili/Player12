@@ -659,9 +659,8 @@ std::vector<Competitions::LeagueMovement> Competitions::computeLeagueMovements(
       const size_t slots =
           std::min({PROMOTION_SLOTS, child_table.size() / 4,
                     parent_table.size() / (4 * children.size())});
-      for (size_t i = 0; i < slots; ++i)
+      for (size_t i = 0; i < slots && relegation_index != 0; ++i)
       {
-        if (relegation_index == 0) break;
         movements.push_back({child_table[i].team_id, child_id, parent_id});
         --relegation_index;
         movements.push_back(

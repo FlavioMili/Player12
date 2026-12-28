@@ -57,6 +57,17 @@ constexpr ImGuiID columnId(RosterColumn column)
   return std::to_underlying(column);
 }
 
+/** Selects a clicked row; the profile opens on a double click, or on any
+ * click when the side panel is hidden. */
+void clickRow(GUIView* guiView, bool showDetails,
+              std::optional<PlayerID>& selected, PlayerID id)
+{
+  selected = id;
+  // Without the side panel a single click goes straight to the profile.
+  if (!showDetails || ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+    Navigation::openPlayer(guiView, id);
+}
+
 // Unscaled widths; the highest priority numbers hide first on narrow windows.
 const std::array<UI::Column, 11>& rosterColumns()
 {
@@ -456,12 +467,7 @@ void RosterScene::renderTable()
       const bool selected = selected_player_id == row.id;
       // The row's selectable lives in the first column so it spans them all.
       if (rowSelectable(row, selected))
-      {
-        selected_player_id = row.id;
-        // Without the side panel a single click goes straight to the profile.
-        if (!show_details || ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
-          Navigation::openPlayer(guiView, row.id);
-      }
+        clickRow(guiView, show_details, selected_player_id, row.id);
       if (show_details && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
         ImGui::SetTooltip("%s", LOC("ROSTER_OPEN_PROFILE_HINT"));
       ImGui::PopID();

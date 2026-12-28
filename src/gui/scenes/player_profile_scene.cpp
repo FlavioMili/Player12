@@ -229,6 +229,19 @@ std::optional<Summary> findReport(const Reports& reports, const Id& id,
   return found;
 }
 
+/** Adds every attribute called @p statName to a group's lines. */
+template <typename Attributes, typename Section>
+void addGroupedStat(Section& section, const Attributes& attributes,
+                    std::vector<bool>& grouped, std::string_view statName)
+{
+  for (size_t index = 0; index < attributes.size(); ++index)
+  {
+    if (attributes[index].first != statName) continue;
+    grouped[index] = true;
+    section.lines.push_back(attributes[index].second);
+  }
+}
+
 template <typename Attributes, typename Sections>
 void groupAttributes(const Attributes& attributes, Sections& sections)
 {
@@ -238,14 +251,7 @@ void groupAttributes(const Attributes& attributes, Sections& sections)
   {
     Section section{group.title_key, {}};
     for (const std::string_view statName : group.stats)
-    {
-      for (size_t index = 0; index < attributes.size(); ++index)
-      {
-        if (attributes[index].first != statName) continue;
-        grouped[index] = true;
-        section.lines.push_back(attributes[index].second);
-      }
-    }
+      addGroupedStat(section, attributes, grouped, statName);
     if (!section.lines.empty()) sections.push_back(std::move(section));
   }
   // Attributes added by future systems still show up, in their own group.
@@ -636,31 +642,41 @@ void PlayerProfileScene::renderHeader()
 
 void PlayerProfileScene::renderActions()
 {
-  GameController& controller = guiView->getController();
   if (!scouted)
   {
-    listingButton(
-        row.listed, controller, player_id,
-        [&]
-        {
-          controller.removePlayerFromTransfer(player_id);
-          showToast(LOC("PROFILE_UNLISTED_TOAST"));
-          refresh();
-        },
-        list_confirm_requested);
-    ImGui::SameLine();
-    if (ImGui::SmallButton(LOC("PROFILE_OPEN_LINEUP")))
-      guiView->navigateTo(std::make_unique<LineupScene>(guiView, player_id));
-    ImGui::SameLine();
-    renewalButton(controller.getRenewalBlock(player_id), renew_requested);
-    UI::sameLineIfFits(UI::buttonWidth(LOC("TALK_ACTION")));
-    if (ImGui::SmallButton(LOC("TALK_ACTION")))
-      talk_dialog.open(controller, player_id);
-    UI::sameLineIfFits(UI::buttonWidth(LOC("SKILL_BUTTON")));
-    if (ImGui::SmallButton(LOC("SKILL_BUTTON"))) skill_dialog.open(player_id);
+    renderOwnedActions();
     return;
   }
+  renderRecruitmentActions();
+}
 
+void PlayerProfileScene::renderOwnedActions()
+{
+  GameController& controller = guiView->getController();
+  listingButton(
+      row.listed, controller, player_id,
+      [this, &controller]
+      {
+        controller.removePlayerFromTransfer(player_id);
+        showToast(LOC("PROFILE_UNLISTED_TOAST"));
+        refresh();
+      },
+      list_confirm_requested);
+  ImGui::SameLine();
+  if (ImGui::SmallButton(LOC("PROFILE_OPEN_LINEUP")))
+    guiView->navigateTo(std::make_unique<LineupScene>(guiView, player_id));
+  ImGui::SameLine();
+  renewalButton(controller.getRenewalBlock(player_id), renew_requested);
+  UI::sameLineIfFits(UI::buttonWidth(LOC("TALK_ACTION")));
+  if (ImGui::SmallButton(LOC("TALK_ACTION")))
+    talk_dialog.open(controller, player_id);
+  UI::sameLineIfFits(UI::buttonWidth(LOC("SKILL_BUTTON")));
+  if (ImGui::SmallButton(LOC("SKILL_BUTTON"))) skill_dialog.open(player_id);
+}
+
+void PlayerProfileScene::renderRecruitmentActions()
+{
+  GameController& controller = guiView->getController();
   // Recruitment: offer (or contract talks for a free agent), scout, track.
   const bool freeAgent = row.team_id == FREE_AGENTS_TEAM_ID;
   const bool canDeal = freeAgent || window_open;

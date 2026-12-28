@@ -811,6 +811,44 @@ TEST(MatchRenderer3DRig, PoseSelectionFollowsTheEngineState)
 
 namespace
 {
+/** What a walk shows of the two feet. */
+struct StrideRecord
+{
+  std::array<PlayerRig::FootState, 2> feet{};
+  std::array<Vec3, 2> last{};
+  std::array<bool, 2> wasDown{};
+  std::array<int, 2> landings{};
+  int stanceFrames = 0;
+  float worstSlide = 0.0F;
+  float worstReach = 0.0F;
+};
+
+/** Steps one foot and records it; true if it ends up planted. */
+bool stepLeg(StrideRecord& record, std::size_t leg,
+             const PlayerRig::StrideInput& input, float rootX)
+{
+  const Vec3 foot = PlayerRig::stepFoot(record.feet[leg], input);
+  const bool planted = record.feet[leg].inStance;
+  if (planted && record.wasDown[leg])
+  {
+    record.worstSlide = std::max(record.worstSlide,
+                                 RenderMath::length(foot - record.last[leg]));
+    ++record.stanceFrames;
+  }
+  else if (planted)
+  {
+    ++record.landings[leg];
+  }
+  if (planted)
+  {
+    EXPECT_FLOAT_EQ(foot.z, 0.0F);
+    record.worstReach = std::max(record.worstReach, std::abs(foot.x - rootX));
+  }
+  record.last[leg] = foot;
+  record.wasDown[leg] = record.feet[leg].inStance;
+  return planted;
+}
+
 /** Walks a player at @p speed and checks where the feet are planted. */
 void expectPlantedStride(float speed)
 {
@@ -818,18 +856,12 @@ void expectPlantedStride(float speed)
   using R = MatchRender3DTuning::Rig;
   constexpr float DT = 1.0F / 60.0F;
   constexpr float PI = std::numbers::pi_v<float>;
-  std::array<PlayerRig::FootState, 2> feet{};
-  std::array<Vec3, 2> last{};
-  std::array<bool, 2> wasDown{};
-  std::array<int, 2> landings{};
+  StrideRecord record;
   const float cycle = P::STRIDE_BASE_METRES + (P::STRIDE_PER_SPEED * speed);
   const float duty = PlayerRig::dutyFactor(speed);
   float phase = 0.0F;
   Vec3 root{.x = 10.0F, .y = 30.0F, .z = 0.0F};
-  int stanceFrames = 0;
   int flightFrames = 0;
-  float worstSlide = 0.0F;
-  float worstReach = 0.0F;
   for (int frame = 0; frame < 900; ++frame)
   {
     const float step = speed * DT;
@@ -850,38 +882,23 @@ void expectPlantedStride(float speed)
       input.liftHeight = R::WALK_LIFT;
       input.maxDrift = R::MAX_DRIFT;
       input.deltaSeconds = DT;
-      const Vec3 foot = PlayerRig::stepFoot(feet[leg], input);
-      const bool planted = feet[leg].inStance;
-      if (planted && wasDown[leg])
-      {
-        worstSlide = std::max(worstSlide, RenderMath::length(foot - last[leg]));
-        ++stanceFrames;
-      }
-      else if (planted)
-      {
-        ++landings[leg];
-      }
-      if (planted)
+      if (stepLeg(record, leg, input, root.x))
       {
         anyDown = true;
-        EXPECT_FLOAT_EQ(foot.z, 0.0F);
-        worstReach = std::max(worstReach, std::abs(foot.x - root.x));
       }
-      last[leg] = foot;
-      wasDown[leg] = feet[leg].inStance;
     }
     if (!anyDown)
     {
       ++flightFrames;
     }
   }
-  EXPECT_GT(stanceFrames, 150) << speed;
-  EXPECT_LT(worstSlide, 1e-4F) << speed;
+  EXPECT_GT(record.stanceFrames, 150) << speed;
+  EXPECT_LT(record.worstSlide, 1e-4F) << speed;
   // Both legs keep stepping, the same number of times give or take one.
-  EXPECT_GT(landings[0], 3) << speed;
-  EXPECT_LE(std::abs(landings[0] - landings[1]), 1) << speed;
+  EXPECT_GT(record.landings[0], 3) << speed;
+  EXPECT_LE(std::abs(record.landings[0] - record.landings[1]), 1) << speed;
   // A planted foot never ends up further from the body than a stride.
-  EXPECT_LT(worstReach, duty * cycle + 0.05F) << speed;
+  EXPECT_LT(record.worstReach, duty * cycle + 0.05F) << speed;
   if (speed < 2.0F)
   {
     EXPECT_EQ(flightFrames, 0) << "walking keeps a foot down";

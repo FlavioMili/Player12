@@ -1772,7 +1772,7 @@ void ManagerCareer::monthlyReviews(const GameDateValue& date,
 void ManagerCareer::monthlyAiReviews(
     const std::map<LeagueID, std::vector<std::pair<std::uint8_t, TeamID>>>&
         league_ranks,
-    const PositionProvider& positions)
+    const auto& positions)
 {
   for (AiManager& manager : managers)
   {
@@ -1811,7 +1811,7 @@ TeamID bestFit(const auto& vacancies, const auto& fits,
 
 void ManagerCareer::monthlyManagerReview(
     const GameDateValue& date, TeamID managed_team_id, float board_confidence,
-    int board_expected_position, const PositionProvider& positions,
+    int board_expected_position, const auto& positions,
     const std::map<LeagueID, std::vector<std::pair<std::uint8_t, TeamID>>>&
         league_ranks,
     Inbox& inbox, CareerDayEvents& events)

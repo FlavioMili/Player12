@@ -490,6 +490,75 @@ void addHolidayMoves(const History& history, size_t first, TeamID managed,
         incoming ? record.from_team : record.to_team, record.fee, incoming);
   }
 }
+
+/** What a holiday has already seen, to tell what is new each day. */
+struct HolidayWatch
+{
+  std::unordered_set<uint32_t> known_offers;
+  std::unordered_map<PlayerID, uint16_t> injured;
+  std::unordered_set<PlayerID> pending;
+};
+
+HolidayWatch startWatch(const GameController& controller,
+                        const GameData& gamedata, TeamID managed)
+{
+  HolidayWatch watch;
+  for (const IncomingOffer& offer : controller.getIncomingOffers())
+    watch.known_offers.insert(offer.id);
+  for (const auto& player : gamedata.getPlayersForTeam(managed))
+  {
+    if (player.get().getDynamics().injury_days > 0)
+      watch.injured.emplace(player.get().getId(),
+                            player.get().getDynamics().injury_days);
+    if (controller.hasPendingTalk(player.get().getId()))
+      watch.pending.insert(player.get().getId());
+  }
+  return watch;
+}
+
+void collectOffers(const GameController& controller, HolidayWatch& watch,
+                   HolidayDay& day)
+{
+  for (const IncomingOffer& offer : controller.getIncomingOffers())
+  {
+    if (!watch.known_offers.insert(offer.id).second) continue;
+    day.new_offers.push_back(
+        {offer.player_id,
+         offer.loan ? offer.loan_terms.loan_fee : offer.terms.fee, offer.loan,
+         controller.getSquadRole(offer.player_id) == SquadRole::KeyPlayer});
+    day.new_decision = true;
+  }
+}
+
+/** Notes the new injuries and pending talks of the managed squad. */
+void collectSquadNews(const GameController& controller,
+                      const GameData& gamedata, TeamID managed,
+                      HolidayWatch& watch, HolidayDay& day,
+                      HolidaySummary& summary)
+{
+  std::unordered_map<PlayerID, uint16_t> injured_now;
+  for (const auto& player : gamedata.getPlayersForTeam(managed))
+  {
+    const PlayerID id = player.get().getId();
+    if (const PlayerDynamics& dynamics = player.get().getDynamics();
+        dynamics.injury_days > 0)
+    {
+      injured_now.emplace(id, dynamics.injury_days);
+      if (!watch.injured.contains(id))
+      {
+        HolidayInjury injury{
+            id, player.get().getName(), InjuryModel::nameKey(dynamics.injury),
+            dynamics.injury_days,
+            controller.getSquadRole(id) == SquadRole::KeyPlayer};
+        day.new_injuries.push_back(injury);
+        summary.injuries.push_back(std::move(injury));
+      }
+    }
+    if (controller.hasPendingTalk(id) && watch.pending.insert(id).second)
+      day.new_decision = true;
+  }
+  watch.injured = std::move(injured_now);
+}
 }  // namespace
 
 GameController::GameController() = default;
@@ -2029,7 +2098,7 @@ GameController::SquadNeeds GameController::evaluateSquadNeeds(
     {
       const std::optional<float> average =
           averageOverall(team_players, gamedata->getStatsConfig(),
-                         [&](const Player& player)
+                         [this, &category](const Player& player)
                          {
                            return !isPlayerListed(player.getId()) &&
                                   getRoleCategory(player.getRole()) == category;
@@ -2229,6 +2298,38 @@ std::vector<PlayerID> GameController::findTargetsForRole(
 
 // ========== AI Team Activity ==========
 
+bool GameController::sellSurplus(TeamID team_id, PlayerRole role,
+                                 int surplus_count)
+{
+  if (surplus_count <= 0) return false;
+
+  const auto& team_players = gamedata->getPlayersForTeam(team_id);
+  std::vector<PlayerID> candidates;
+  for (const auto& ref : team_players)
+  {
+    const Player& p = ref.get();
+    if (getRoleCategory(p.getRole()) == role && !isPlayerListed(p.getId()))
+    {
+      candidates.push_back(p.getId());
+    }
+  }
+
+  const std::optional<PlayerID> weakest =
+      weakestPlayer(std::move(candidates), *gamedata);
+  if (!weakest) return false;
+
+  const PlayerID toSell = *weakest;
+  if (const auto asking = static_cast<uint32_t>(
+          static_cast<float>(getPlayerMarketValue(toSell)) *
+          randomFloat(0.8f, 1.3f));
+      asking > 0)
+  {
+    listPlayerForTransfer(toSell, asking);
+    return isPlayerListed(toSell);
+  }
+  return false;
+}
+
 void GameController::evaluateAndActForTeam(TeamID team_id)
 {
   SquadNeeds needs = evaluateSquadNeeds(team_id);
@@ -2282,37 +2383,6 @@ void GameController::evaluateAndActForTeam(TeamID team_id)
     return;
   }
 
-  auto trySell = [&](PlayerRole role, int surplus_count)
-  {
-    if (surplus_count <= 0) return false;
-
-    const auto& team_players = gamedata->getPlayersForTeam(team_id);
-    std::vector<PlayerID> candidates;
-    for (const auto& ref : team_players)
-    {
-      const Player& p = ref.get();
-      if (getRoleCategory(p.getRole()) == role && !isPlayerListed(p.getId()))
-      {
-        candidates.push_back(p.getId());
-      }
-    }
-
-    const std::optional<PlayerID> weakest =
-        weakestPlayer(std::move(candidates), *gamedata);
-    if (!weakest) return false;
-
-    const PlayerID toSell = *weakest;
-    if (const auto asking = static_cast<uint32_t>(
-            static_cast<float>(getPlayerMarketValue(toSell)) *
-            randomFloat(0.8f, 1.3f));
-        asking > 0)
-    {
-      listPlayerForTransfer(toSell, asking);
-      return isPlayerListed(toSell);
-    }
-    return false;
-  };
-
   const std::array<std::pair<PlayerRole, int>, 7> surpluses = {{
       {PlayerRole::GK, needs.surplus_gk},
       {PlayerRole::CB, needs.surplus_cb},
@@ -2322,8 +2392,9 @@ void GameController::evaluateAndActForTeam(TeamID team_id)
       {PlayerRole::LW, needs.surplus_wing},
       {PlayerRole::ST, needs.surplus_st},
   }};
-  if (std::ranges::any_of(surpluses, [&](const auto& extra)
-                          { return trySell(extra.first, extra.second); }))
+  if (std::ranges::any_of(
+          surpluses, [&](const auto& extra)
+          { return sellSurplus(team_id, extra.first, extra.second); }))
     return;
 
   if (needs.upgrade_target) tryBuy(*needs.upgrade_target, 1);
@@ -2550,7 +2621,7 @@ void GameController::processAITransferActivity()
     if (budget_of[index] == SHUT_CLUB && free_any_day(index))
     {
       spendAllowance(free_today,
-                     [&]
+                     [this, &market, &club, &today, &managed, &rng]
                      {
                        return market.runAiClub(club, transfer_listings, today,
                                                managed, rng, true);
@@ -2561,14 +2632,14 @@ void GameController::processAITransferActivity()
     {
       // Out of its window a club can only register players without a club,
       // where its country allows that.
-      spendAllowance(shut_today,
-                     [&]
-                     {
-                       return TransferWindows::canSignFreeAgent(leagues[index],
-                                                                today) &&
-                              market.runAiClub(club, transfer_listings, today,
-                                               managed, rng, true);
-                     });
+      spendAllowance(
+          shut_today,
+          [this, &leagues, &index, &today, &market, &club, &managed, &rng]
+          {
+            return TransferWindows::canSignFreeAgent(leagues[index], today) &&
+                   market.runAiClub(club, transfer_listings, today, managed,
+                                    rng, true);
+          });
       continue;
     }
     CountryBudget& budget = budgets[budget_of[index]];
@@ -4737,20 +4808,8 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
       messages.empty() ? 0 : messages.back().id + 1;
   uint32_t next_message = first_new_message;
 
-  std::unordered_set<uint32_t> known_offers;
-  for (const IncomingOffer& offer : getIncomingOffers())
-    known_offers.insert(offer.id);
-  std::unordered_map<PlayerID, uint16_t> injured;
-  std::unordered_set<PlayerID> pending;
-  for (const auto& player : gamedata->getPlayersForTeam(managed))
-  {
-    if (player.get().getDynamics().injury_days > 0)
-      injured.emplace(player.get().getId(),
-                      player.get().getDynamics().injury_days);
-    if (hasPendingTalk(player.get().getId()))
-      pending.insert(player.get().getId());
-  }
-  const auto injured_at_start = static_cast<int>(injured.size());
+  HolidayWatch watch = startWatch(*this, *gamedata, managed);
+  const auto injured_at_start = static_cast<int>(watch.injured.size());
 
   // While the manager is away the assistant also takes the duties handed
   // to him for the holiday; the manager's own policy returns afterwards.
@@ -4767,42 +4826,6 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
                        0, limit)
           : 0;
   int advanced = 0;
-  const auto collectOffers = [&](HolidayDay& day)
-  {
-    for (const IncomingOffer& offer : getIncomingOffers())
-    {
-      if (!known_offers.insert(offer.id).second) continue;
-      day.new_offers.push_back(
-          {offer.player_id,
-           offer.loan ? offer.loan_terms.loan_fee : offer.terms.fee, offer.loan,
-           getSquadRole(offer.player_id) == SquadRole::KeyPlayer});
-      day.new_decision = true;
-    }
-  };
-  const auto collectSquadNews = [&](HolidayDay& day)
-  {
-    std::unordered_map<PlayerID, uint16_t> injured_now;
-    for (const auto& player : gamedata->getPlayersForTeam(managed))
-    {
-      const PlayerID id = player.get().getId();
-      if (const PlayerDynamics& dynamics = player.get().getDynamics();
-          dynamics.injury_days > 0)
-      {
-        injured_now.emplace(id, dynamics.injury_days);
-        if (!injured.contains(id))
-        {
-          HolidayInjury injury{
-              id, player.get().getName(), InjuryModel::nameKey(dynamics.injury),
-              dynamics.injury_days, getSquadRole(id) == SquadRole::KeyPlayer};
-          day.new_injuries.push_back(injury);
-          summary.injuries.push_back(std::move(injury));
-        }
-      }
-      if (hasPendingTalk(id) && pending.insert(id).second)
-        day.new_decision = true;
-    }
-    injured = std::move(injured_now);
-  };
   // Lives one day; the reason when the holiday has to end there.
   const auto liveDay = [&]() -> std::optional<HolidayStop>
   {
@@ -4817,9 +4840,9 @@ int GameController::goOnHoliday(const HolidayPlan& plan)
     // and resets the board, so the lost job itself is the signal.
     day.dismissed = game->getManagedTeamId() != managed;
     readNewMessages(world.getInbox().getMessages(), next_message, day);
-    collectOffers(day);
-    collectSquadNews(day);
-    day.injured = static_cast<int>(injured.size());
+    collectOffers(*this, watch, day);
+    collectSquadNews(*this, *gamedata, managed, watch, day, summary);
+    day.injured = static_cast<int>(watch.injured.size());
     day.injured_at_start = injured_at_start;
 
     const auto stop = Holiday::checkStop(plan, day);

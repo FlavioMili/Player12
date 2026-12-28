@@ -155,6 +155,8 @@ class ManagementScene : public GUIScene
   /** @brief Screens of the hovered hub beside the collapsed sidebar. */
   void renderSidebarFlyout();
   void renderTopBar(float height);
+  /** Transient toast message, clipped before the right-hand cluster. */
+  void renderToast(float gap, float textY, float frameHeight, float toastEdge);
   void renderPalette();
   void renderMainMenuConfirm();
   void handleShortcuts();

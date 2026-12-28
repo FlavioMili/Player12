@@ -132,7 +132,7 @@ struct SettingsRestore
   }
 };
 
-void capture(const GUIView& view, const std::string& name)
+void capture(GUIView& view, const std::string& name)
 {
   const auto path = RuntimePaths::capturePath(name.c_str());
   std::filesystem::remove(path);

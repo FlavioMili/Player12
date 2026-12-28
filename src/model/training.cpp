@@ -540,11 +540,11 @@ float applyDirectedGrowth(Player& player, float growth,
       values[stat] = &found->second;
   }
   float remainder = growth;
-  const auto eligible = [&](std::size_t stat)
+  const auto eligible = [&physical_growth, &values](std::size_t stat)
   {
     return (physical_growth || !PHYSICAL_STAT[stat]) && values[stat] != nullptr;
   };
-  const auto add = [&](std::size_t stat, float amount)
+  const auto add = [&values](std::size_t stat, float amount)
   {
     float& value = *values[stat];
     value = std::clamp(value + amount, static_cast<float>(MIN_STAT_VAL),

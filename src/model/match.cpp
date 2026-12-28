@@ -272,21 +272,6 @@ float MatchdaySquad::slotScore(const Player& player, PlayerRole slot,
          player.getSkillset().fitWith(slot, slotFit(player.getRole(), slot));
 }
 
-std::vector<PlayerID> MatchdaySquad::ineligible(const Lineup& lineup,
-                                                const Eligibility& eligible)
-{
-  std::vector<PlayerID> result;
-  const auto check = [&](const Player* player)
-  {
-    if (player && !eligible(*player)) result.push_back(player->getId());
-  };
-  check(lineup.getGoalkeeper());
-  for (const Lineup::PositionedPlayer& slot : lineup.getOutfieldPlayers())
-    check(slot.player);
-  for (const Player* reserve : lineup.getReserves()) check(reserve);
-  return result;
-}
-
 namespace
 {
 /** Unselected eligible players, best first. */

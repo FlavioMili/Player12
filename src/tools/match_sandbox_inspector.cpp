@@ -253,7 +253,11 @@ void DebugInspector::refresh(const SandboxRecorder& recorder,
             [this, &entry](const Recorder::PhaseChange& phase)
             { asOf.phaseSince.at(side(phase.homeTeam)) = entry.tick; },
             [this, index](const MatchDecisionRecord&)
-            { asOf.lastDecision = index; }, [](const auto&) {}},
+            { asOf.lastDecision = index; },
+            [](const auto&)
+            {
+              // Other records leave the state as it is.
+            }},
         entry.payload);
   }
   asOf.prefix = index;
@@ -1082,7 +1086,10 @@ void DebugInspector::refreshSummary(const SandboxRecorder& recorder)
               phases.at(team) = phase.to;
               phaseStart.at(team) = entry.tick;
             },
-            [](const auto&) {}},
+            [](const auto&)
+            {
+              // Other records do not count towards the totals.
+            }},
         entry.payload);
   }
   // The intents and phases still running at the moment shown.

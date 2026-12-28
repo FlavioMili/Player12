@@ -122,24 +122,10 @@ SpeedBandInputs MatchEngine::speedBandInputsAardvark(
       .top = currentTopSpeedAardvark(player)};
 }
 
-FM_KERNEL_CLONES void MatchEngine::integrateMovementsAardvark(
-    const std::uint8_t* slots, std::size_t count, float dt, bool walking)
+// The movers of one step, a value a lane for each.
+struct MatchEngine::MovementLanesAardvark
 {
-  using P = MatchTuning::Player;
-  using Pitch = MatchTuning::Pitch;
-  constexpr float PI = std::numbers::pi_v<float>;
-  // The pitch limits (metres), read once, so the loops below (several
-  // players at a time) do not read them again after each store. Positions
-  // are metres and facing angles true angles.
-  const float minX = Pitch::PLAYER_EDGE_END_METRES;
-  const float maxX = pitch.length - Pitch::PLAYER_EDGE_END_METRES;
-  const float minY = Pitch::PLAYER_EDGE_SIDE_METRES;
-  const float maxY = pitch.width - Pitch::PLAYER_EDGE_SIDE_METRES;
-  // The movers are gathered into arrays and advanced with straight-line code
-  // (every branch of stepKinematicsAardvark() evaluated and selected per
-  // player), so the compiler can process several players at once. The
-  // arithmetic of each player is exactly that of stepKinematicsAardvark().
-  constexpr std::size_t LANES = 32;
+  static constexpr std::size_t LANES = 32;
   alignas(16) std::array<float, LANES> offsetX;
   alignas(16) std::array<float, LANES> offsetY;
   alignas(16) std::array<float, LANES> velocityX;
@@ -163,192 +149,287 @@ FM_KERNEL_CLONES void MatchEngine::integrateMovementsAardvark(
   alignas(16) std::array<float, LANES> shout;
   alignas(16) std::array<float, LANES> turnRate;
   std::array<MatchPlayer*, LANES> movers;
+};
+
+void MatchEngine::gatherMoverAardvark(MatchPlayer& player, bool walking,
+                                      const PitchPoint& low,
+                                      const PitchPoint& high,
+                                      MovementLanesAardvark& lanes,
+                                      std::size_t& moving)
+{
+  using P = MatchTuning::Player;
+  auto& offsetX = lanes.offsetX;
+  auto& offsetY = lanes.offsetY;
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& positionX = lanes.positionX;
+  auto& positionY = lanes.positionY;
+  auto& facing = lanes.facing;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& stamina = lanes.stamina;
+  auto& reserve = lanes.reserve;
+  auto& injury = lanes.injury;
+  auto& acceleration = lanes.acceleration;
+  auto& braking = lanes.braking;
+  auto& intentScale = lanes.intentScale;
+  auto& urgencyDistance = lanes.urgencyDistance;
+  auto& maxUrgency = lanes.maxUrgency;
+  auto& talk = lanes.talk;
+  auto& shout = lanes.shout;
+  auto& turnRate = lanes.turnRate;
+  auto& movers = lanes.movers;
+  PitchPoint target = walking ? player.movementTarget : player.tacticalTarget;
+  target.x = std::clamp(target.x, low.x, high.x);
+  target.y = std::clamp(target.y, low.y, high.y);
+  // Players react to a moving target with a perception/intent lag; a side
+  // unfamiliar with its tactics reacts later.
+  const bool urgent = !walking && player.urgentMovement;
+  const float targetBlend =
+      targetBlends[(player.isHomeTeam ? 0U : 2U) + (urgent ? 1U : 0U)];
+  player.movementTarget.x += (target.x - player.movementTarget.x) * targetBlend;
+  player.movementTarget.y += (target.y - player.movementTarget.y) * targetBlend;
+  const Vector2F offset = player.movementTarget - player.position;
+  // A player standing on his spot stays put (the common case in stoppages).
+  if (offset.x * offset.x + offset.y * offset.y <=
+          P::ARRIVAL_DEAD_ZONE_METRES * P::ARRIVAL_DEAD_ZONE_METRES &&
+      player.velocity.x == 0.0F && player.velocity.y == 0.0F)
+  {
+    return;
+  }
+  const std::size_t lane = moving++;
+  movers[lane] = &player;
+  offsetX[lane] = offset.x;
+  offsetY[lane] = offset.y;
+  velocityX[lane] = player.velocity.x;
+  velocityY[lane] = player.velocity.y;
+  positionX[lane] = player.position.x;
+  positionY[lane] = player.position.y;
+  facing[lane] = player.facingAngle;
+  maxSpeed[lane] = player.maxSpeed;
+  stamina[lane] = player.stamina;
+  reserve[lane] = player.sprintReserve;
+  injury[lane] =
+      player.isInjured ? MatchTuning::Injury::INJURED_SPEED_SCALE : 1.0F;
+  acceleration[lane] = player.acceleration;
+  braking[lane] = player.braking;
+  // How hard he chooses to run is his side's brain's.
+  const MovementStyle& style = movementStyle(player.isHomeTeam);
+  intentScale[lane] = walking
+                          ? style.restartWalkShare
+                          : style.intentSpeedShares[static_cast<std::size_t>(
+                                std::to_underlying(player.intent))];
+  urgencyDistance[lane] = style.urgencyDistanceMetres;
+  maxUrgency[lane] = style.maxUrgencyShare;
+  talk[lane] = talkOf(player.isHomeTeam);
+  shout[lane] = shoutWorkRate(player.isHomeTeam);
+  turnRate[lane] = player.turnRate;
+}
+
+[[gnu::always_inline]] inline void MatchEngine::faceLaneAardvark(
+    MovementLanesAardvark& lanes, std::size_t lane, Vector2F velocity,
+    float squaredSpeed, float dt)
+{
+  using P = MatchTuning::Player;
+  constexpr float PI = std::numbers::pi_v<float>;
+  auto& facing = lanes.facing;
+  auto& turning = lanes.turning;
+  auto& nextFacing = lanes.nextFacing;
+  auto& nextHeading = lanes.nextHeading;
+  auto& turnRate = lanes.turnRate;
+  // Facing (a true angle) turns toward the
+  // run at a limited rate; fastAtan2() without branches.
+  const float y = velocity.y;
+  const float x = velocity.x;
+  const float absX = std::abs(x);
+  const float absY = std::abs(y);
+  const float ratio = std::min(absX, absY) / std::max(absX, absY);
+  const float ratioSquared = ratio * ratio;
+  float angle = (((-0.0464964749F * ratioSquared + 0.15931422F) * ratioSquared -
+                  0.327622764F) *
+                 ratioSquared * ratio) +
+                ratio;
+  angle = absY > absX ? 1.57079637F - angle : angle;
+  angle = x < 0.0F ? 3.14159274F - angle : angle;
+  angle = y < 0.0F ? -angle : angle;
+  angle = std::max(absX, absY) < 1e-12F ? 0.0F : angle;
+  float difference = angle - facing[lane];
+  const float raised = difference < -PI ? difference + TWO_PI : difference;
+  difference = difference > PI ? difference - TWO_PI : raised;
+  const float turn = turnRate[lane] * dt;
+  float turned = facing[lane] + std::clamp(difference, -turn, turn);
+  const float raisedTurn = turned < -PI ? turned + TWO_PI : turned;
+  turned = turned > PI ? turned - TWO_PI : raisedTurn;
+  const bool running = squaredSpeed > P::MOVEMENT_FACING_THRESHOLD *
+                                          P::MOVEMENT_FACING_THRESHOLD;
+  nextHeading[lane] = angle;
+  turning[lane] = running ? 1 : 0;
+  nextFacing[lane] = running ? turned : facing[lane];
+}
+
+[[gnu::always_inline]] inline void MatchEngine::advanceLaneAardvark(
+    MovementLanesAardvark& lanes, std::size_t lane, float dt, bool walking,
+    const PitchPoint& low, const PitchPoint& high)
+{
+  using P = MatchTuning::Player;
+  auto& offsetX = lanes.offsetX;
+  auto& offsetY = lanes.offsetY;
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& positionX = lanes.positionX;
+  auto& positionY = lanes.positionY;
+  auto& maxSpeed = lanes.maxSpeed;
+  auto& stamina = lanes.stamina;
+  auto& reserve = lanes.reserve;
+  auto& injury = lanes.injury;
+  auto& acceleration = lanes.acceleration;
+  auto& braking = lanes.braking;
+  auto& intentScale = lanes.intentScale;
+  auto& urgencyDistance = lanes.urgencyDistance;
+  auto& maxUrgency = lanes.maxUrgency;
+  auto& talk = lanes.talk;
+  auto& shout = lanes.shout;
+  const auto [minX, minY] = low;
+  const auto [maxX, maxY] = high;
+  const float targetX = offsetX[lane];
+  const float targetY = offsetY[lane];
+  const float targetDistance =
+      std::sqrt((targetX * targetX) + (targetY * targetY));
+  const float fatigue =
+      std::clamp((1.0F - stamina[lane]) * INVERSE_FATIGUE_RANGE, 0.0F, 1.0F);
+  const float topSpeed = maxSpeed[lane] *
+                         (1.0F - P::FATIGUE_TOP_SPEED_LOSS * fatigue) *
+                         (P::EMPTY_RESERVE_TOP_SPEED +
+                          (1.0F - P::EMPTY_RESERVE_TOP_SPEED) * reserve[lane]) *
+                         injury[lane];
+  // Players jog while in position but run hard to recover a lost position.
+  // Intent speeds are shares of the fresh top speed; tired players choose
+  // to run a little less hard and lose the top end.
+  const float urgency =
+      walking ? intentScale[lane]
+              : std::max(intentScale[lane],
+                         std::min(maxUrgency[lane],
+                                  targetDistance / urgencyDistance[lane]));
+  const float speedCap =
+      std::min(topSpeed, maxSpeed[lane] *
+                             (1.0F - P::FATIGUE_WORK_RATE_LOSS * fatigue +
+                              talk[lane] + shout[lane]) *
+                             urgency);
+  // Arrive without overshooting: the desired speed falls off so a
+  // comfortable deceleration stops the player on the target.
+  const float approach = targetDistance - P::ARRIVAL_DEAD_ZONE_METRES;
+  const float arrivalSpeed =
+      std::sqrt(2.0F * P::ARRIVAL_DECELERATION * std::max(approach, 0.0F));
+  const float desiredSpeed =
+      approach <= 0.0F ? 0.0F : std::min(speedCap, arrivalSpeed);
+  // Quotients are formed for every lane and discarded where unused.
+  const bool aimed = targetDistance > EPSILON;
+  const float directionX = targetX / targetDistance;
+  const float directionY = targetY / targetDistance;
+  const float desiredX = (aimed ? directionX : 0.0F) * desiredSpeed;
+  const float desiredY = (aimed ? directionY : 0.0F) * desiredSpeed;
+
+  // Acceleration-speed profile a(v) = A0 (1 - v / vmax), stronger braking,
+  // and a lateral limit that forces a player to slow down to turn sharply.
+  const float push =
+      acceleration[lane] * (1.0F - P::FATIGUE_ACCELERATION_LOSS * fatigue);
+  const float oldX = velocityX[lane];
+  const float oldY = velocityY[lane];
+  const float speed = std::sqrt((oldX * oldX) + (oldY * oldY));
+  const float changeX = desiredX - oldX;
+  const float changeY = desiredY - oldY;
+  const float brake = braking[lane];
+  const float drive = push * std::max(0.05F, 1.0F - (speed / topSpeed));
+  // Starting from (almost) a standstill: move straight toward the target.
+  const float limit = (desiredSpeed >= speed ? drive : brake) * dt;
+  const float magnitude = std::sqrt((changeX * changeX) + (changeY * changeY));
+  const float shortfall = limit / magnitude;
+  const float scale = magnitude > limit ? shortfall : 1.0F;
+  const float slowX = oldX + (changeX * scale);
+  const float slowY = oldY + (changeY * scale);
+  // On the move: accelerate or brake along the run, turn within the limit.
+  const float tangentX = oldX / speed;
+  const float tangentY = oldY / speed;
+  const float normalX = -tangentY;
+  const float normalY = tangentX;
+  float along = (changeX * tangentX) + (changeY * tangentY);
+  float across = (changeX * normalX) + (changeY * normalY);
+  along =
+      along > 0.0F ? std::min(along, drive * dt) : std::max(along, -brake * dt);
+  const float speedShare = std::clamp(speed / maxSpeed[lane], 0.0F, 1.0F);
+  const float lateral =
+      (P::LATERAL_ACCELERATION_SLOW +
+       (P::LATERAL_ACCELERATION_FAST - P::LATERAL_ACCELERATION_SLOW) *
+           speedShare) *
+      dt;
+  across = std::clamp(across, -lateral, lateral);
+  const float fastX = oldX + (tangentX * along + normalX * across);
+  const float fastY = oldY + (tangentY * along + normalY * across);
+  // Evaluate both tests eagerly, as in the vectorized movement kernel.
+  const auto stopRequested = static_cast<unsigned>(desiredSpeed == 0.0F);
+  const auto canStop = static_cast<unsigned>(speed <= brake * dt);
+  const bool stop = (stopRequested & canStop) != 0U;
+  const float movingX = speed < 0.5F ? slowX : fastX;
+  const float movingY = speed < 0.5F ? slowY : fastY;
+  float nextVelocityX = stop ? 0.0F : movingX;
+  float nextVelocityY = stop ? 0.0F : movingY;
+  const float squaredSpeed =
+      (nextVelocityX * nextVelocityX) + (nextVelocityY * nextVelocityY);
+  const float capScale = topSpeed / std::sqrt(squaredSpeed);
+  const bool capped = squaredSpeed > topSpeed * topSpeed;
+  nextVelocityX = capped ? nextVelocityX * capScale : nextVelocityX;
+  nextVelocityY = capped ? nextVelocityY * capScale : nextVelocityY;
+
+  const float nextX = positionX[lane] + (nextVelocityX * dt);
+  const float nextY = positionY[lane] + (nextVelocityY * dt);
+  const float clampedX = std::clamp(nextX, minX, maxX);
+  const float clampedY = std::clamp(nextY, minY, maxY);
+  nextVelocityX = clampedX != nextX ? 0.0F : nextVelocityX;
+  nextVelocityY = clampedY != nextY ? 0.0F : nextVelocityY;
+  positionX[lane] = clampedX;
+  positionY[lane] = clampedY;
+  velocityX[lane] = nextVelocityX;
+  velocityY[lane] = nextVelocityY;
+
+  faceLaneAardvark(lanes, lane, {.x = nextVelocityX, .y = nextVelocityY},
+                   squaredSpeed, dt);
+}
+
+FM_KERNEL_CLONES void MatchEngine::integrateMovementsAardvark(
+    const std::uint8_t* slots, std::size_t count, float dt, bool walking)
+{
+  using Pitch = MatchTuning::Pitch;
+  // The pitch limits (metres), read once, so the loops below (several
+  // players at a time) do not read them again after each store. Positions
+  // are metres and facing angles true angles.
+  const PitchPoint low{Pitch::PLAYER_EDGE_END_METRES,
+                       Pitch::PLAYER_EDGE_SIDE_METRES};
+  const PitchPoint high{pitch.length - Pitch::PLAYER_EDGE_END_METRES,
+                        pitch.width - Pitch::PLAYER_EDGE_SIDE_METRES};
+  // The movers are gathered into arrays and advanced with straight-line code
+  // (every branch of stepKinematicsAardvark() evaluated and selected per
+  // player), so the compiler can process several players at once. The
+  // arithmetic of each player is exactly that of stepKinematicsAardvark().
+  MovementLanesAardvark lanes;
   std::size_t moving = 0;
   for (std::size_t index = 0; index < count; ++index)
   {
-    MatchPlayer& player = players[slots[index]];
-    PitchPoint target = walking ? player.movementTarget : player.tacticalTarget;
-    target.x = std::clamp(target.x, minX, maxX);
-    target.y = std::clamp(target.y, minY, maxY);
-    // Players react to a moving target with a perception/intent lag; a side
-    // unfamiliar with its tactics reacts later.
-    const bool urgent = !walking && player.urgentMovement;
-    const float targetBlend =
-        targetBlends[(player.isHomeTeam ? 0U : 2U) + (urgent ? 1U : 0U)];
-    player.movementTarget.x +=
-        (target.x - player.movementTarget.x) * targetBlend;
-    player.movementTarget.y +=
-        (target.y - player.movementTarget.y) * targetBlend;
-    const Vector2F offset = player.movementTarget - player.position;
-    // A player standing on his spot stays put (the common case in stoppages).
-    if (offset.x * offset.x + offset.y * offset.y <=
-            P::ARRIVAL_DEAD_ZONE_METRES * P::ARRIVAL_DEAD_ZONE_METRES &&
-        player.velocity.x == 0.0F && player.velocity.y == 0.0F)
-    {
-      continue;
-    }
-    const std::size_t lane = moving++;
-    movers[lane] = &player;
-    offsetX[lane] = offset.x;
-    offsetY[lane] = offset.y;
-    velocityX[lane] = player.velocity.x;
-    velocityY[lane] = player.velocity.y;
-    positionX[lane] = player.position.x;
-    positionY[lane] = player.position.y;
-    facing[lane] = player.facingAngle;
-    maxSpeed[lane] = player.maxSpeed;
-    stamina[lane] = player.stamina;
-    reserve[lane] = player.sprintReserve;
-    injury[lane] =
-        player.isInjured ? MatchTuning::Injury::INJURED_SPEED_SCALE : 1.0F;
-    acceleration[lane] = player.acceleration;
-    braking[lane] = player.braking;
-    // How hard he chooses to run is his side's brain's.
-    const MovementStyle& style = movementStyle(player.isHomeTeam);
-    intentScale[lane] = walking
-                            ? style.restartWalkShare
-                            : style.intentSpeedShares[static_cast<std::size_t>(
-                                  std::to_underlying(player.intent))];
-    urgencyDistance[lane] = style.urgencyDistanceMetres;
-    maxUrgency[lane] = style.maxUrgencyShare;
-    talk[lane] = talkOf(player.isHomeTeam);
-    shout[lane] = shoutWorkRate(player.isHomeTeam);
-    turnRate[lane] = player.turnRate;
+    gatherMoverAardvark(players[slots[index]], walking, low, high, lanes,
+                        moving);
   }
 
   for (std::size_t lane = 0; lane < moving; ++lane)
   {
-    const float targetX = offsetX[lane];
-    const float targetY = offsetY[lane];
-    const float targetDistance =
-        std::sqrt((targetX * targetX) + (targetY * targetY));
-    const float fatigue =
-        std::clamp((1.0F - stamina[lane]) * INVERSE_FATIGUE_RANGE, 0.0F, 1.0F);
-    const float topSpeed =
-        maxSpeed[lane] * (1.0F - P::FATIGUE_TOP_SPEED_LOSS * fatigue) *
-        (P::EMPTY_RESERVE_TOP_SPEED +
-         (1.0F - P::EMPTY_RESERVE_TOP_SPEED) * reserve[lane]) *
-        injury[lane];
-    // Players jog while in position but run hard to recover a lost position.
-    // Intent speeds are shares of the fresh top speed; tired players choose
-    // to run a little less hard and lose the top end.
-    const float urgency =
-        walking ? intentScale[lane]
-                : std::max(intentScale[lane],
-                           std::min(maxUrgency[lane],
-                                    targetDistance / urgencyDistance[lane]));
-    const float speedCap =
-        std::min(topSpeed, maxSpeed[lane] *
-                               (1.0F - P::FATIGUE_WORK_RATE_LOSS * fatigue +
-                                talk[lane] + shout[lane]) *
-                               urgency);
-    // Arrive without overshooting: the desired speed falls off so a
-    // comfortable deceleration stops the player on the target.
-    const float approach = targetDistance - P::ARRIVAL_DEAD_ZONE_METRES;
-    const float arrivalSpeed =
-        std::sqrt(2.0F * P::ARRIVAL_DECELERATION * std::max(approach, 0.0F));
-    const float desiredSpeed =
-        approach <= 0.0F ? 0.0F : std::min(speedCap, arrivalSpeed);
-    // Quotients are formed for every lane and discarded where unused.
-    const bool aimed = targetDistance > EPSILON;
-    const float directionX = targetX / targetDistance;
-    const float directionY = targetY / targetDistance;
-    const float desiredX = (aimed ? directionX : 0.0F) * desiredSpeed;
-    const float desiredY = (aimed ? directionY : 0.0F) * desiredSpeed;
-
-    // Acceleration-speed profile a(v) = A0 (1 - v / vmax), stronger braking,
-    // and a lateral limit that forces a player to slow down to turn sharply.
-    const float push =
-        acceleration[lane] * (1.0F - P::FATIGUE_ACCELERATION_LOSS * fatigue);
-    const float oldX = velocityX[lane];
-    const float oldY = velocityY[lane];
-    const float speed = std::sqrt((oldX * oldX) + (oldY * oldY));
-    const float changeX = desiredX - oldX;
-    const float changeY = desiredY - oldY;
-    const float brake = braking[lane];
-    const float drive = push * std::max(0.05F, 1.0F - (speed / topSpeed));
-    // Starting from (almost) a standstill: move straight toward the target.
-    const float limit = (desiredSpeed >= speed ? drive : brake) * dt;
-    const float magnitude =
-        std::sqrt((changeX * changeX) + (changeY * changeY));
-    const float shortfall = limit / magnitude;
-    const float scale = magnitude > limit ? shortfall : 1.0F;
-    const float slowX = oldX + (changeX * scale);
-    const float slowY = oldY + (changeY * scale);
-    // On the move: accelerate or brake along the run, turn within the limit.
-    const float tangentX = oldX / speed;
-    const float tangentY = oldY / speed;
-    const float normalX = -tangentY;
-    const float normalY = tangentX;
-    float along = (changeX * tangentX) + (changeY * tangentY);
-    float across = (changeX * normalX) + (changeY * normalY);
-    along = along > 0.0F ? std::min(along, drive * dt)
-                         : std::max(along, -brake * dt);
-    const float speedShare = std::clamp(speed / maxSpeed[lane], 0.0F, 1.0F);
-    const float lateral =
-        (P::LATERAL_ACCELERATION_SLOW +
-         (P::LATERAL_ACCELERATION_FAST - P::LATERAL_ACCELERATION_SLOW) *
-             speedShare) *
-        dt;
-    across = std::clamp(across, -lateral, lateral);
-    const float fastX = oldX + (tangentX * along + normalX * across);
-    const float fastY = oldY + (tangentY * along + normalY * across);
-    // Evaluate both tests eagerly, as in the vectorized movement kernel.
-    const auto stopRequested = static_cast<unsigned>(desiredSpeed == 0.0F);
-    const auto canStop = static_cast<unsigned>(speed <= brake * dt);
-    const bool stop = (stopRequested & canStop) != 0U;
-    const float movingX = speed < 0.5F ? slowX : fastX;
-    const float movingY = speed < 0.5F ? slowY : fastY;
-    float nextVelocityX = stop ? 0.0F : movingX;
-    float nextVelocityY = stop ? 0.0F : movingY;
-    const float squaredSpeed =
-        (nextVelocityX * nextVelocityX) + (nextVelocityY * nextVelocityY);
-    const float capScale = topSpeed / std::sqrt(squaredSpeed);
-    const bool capped = squaredSpeed > topSpeed * topSpeed;
-    nextVelocityX = capped ? nextVelocityX * capScale : nextVelocityX;
-    nextVelocityY = capped ? nextVelocityY * capScale : nextVelocityY;
-
-    const float nextX = positionX[lane] + (nextVelocityX * dt);
-    const float nextY = positionY[lane] + (nextVelocityY * dt);
-    const float clampedX = std::clamp(nextX, minX, maxX);
-    const float clampedY = std::clamp(nextY, minY, maxY);
-    nextVelocityX = clampedX != nextX ? 0.0F : nextVelocityX;
-    nextVelocityY = clampedY != nextY ? 0.0F : nextVelocityY;
-    positionX[lane] = clampedX;
-    positionY[lane] = clampedY;
-    velocityX[lane] = nextVelocityX;
-    velocityY[lane] = nextVelocityY;
-
-    // Facing (a true angle) turns toward the
-    // run at a limited rate; fastAtan2() without branches.
-    const float y = nextVelocityY;
-    const float x = nextVelocityX;
-    const float absX = std::abs(x);
-    const float absY = std::abs(y);
-    const float ratio = std::min(absX, absY) / std::max(absX, absY);
-    const float ratioSquared = ratio * ratio;
-    float angle =
-        (((-0.0464964749F * ratioSquared + 0.15931422F) * ratioSquared -
-          0.327622764F) *
-         ratioSquared * ratio) +
-        ratio;
-    angle = absY > absX ? 1.57079637F - angle : angle;
-    angle = x < 0.0F ? 3.14159274F - angle : angle;
-    angle = y < 0.0F ? -angle : angle;
-    angle = std::max(absX, absY) < 1e-12F ? 0.0F : angle;
-    float difference = angle - facing[lane];
-    const float raised = difference < -PI ? difference + TWO_PI : difference;
-    difference = difference > PI ? difference - TWO_PI : raised;
-    const float turn = turnRate[lane] * dt;
-    float turned = facing[lane] + std::clamp(difference, -turn, turn);
-    const float raisedTurn = turned < -PI ? turned + TWO_PI : turned;
-    turned = turned > PI ? turned - TWO_PI : raisedTurn;
-    const bool running = squaredSpeed > P::MOVEMENT_FACING_THRESHOLD *
-                                            P::MOVEMENT_FACING_THRESHOLD;
-    nextHeading[lane] = angle;
-    turning[lane] = running ? 1 : 0;
-    nextFacing[lane] = running ? turned : facing[lane];
+    advanceLaneAardvark(lanes, lane, dt, walking, low, high);
   }
+
+  auto& velocityX = lanes.velocityX;
+  auto& velocityY = lanes.velocityY;
+  auto& positionX = lanes.positionX;
+  auto& positionY = lanes.positionY;
+  auto& turning = lanes.turning;
+  auto& nextFacing = lanes.nextFacing;
+  auto& nextHeading = lanes.nextHeading;
+  auto& movers = lanes.movers;
 
   for (std::size_t lane = 0; lane < moving; ++lane)
   {

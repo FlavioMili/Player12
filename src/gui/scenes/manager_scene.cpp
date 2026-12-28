@@ -1296,22 +1296,7 @@ void ManagerScene::renderOffers()
     }
     else
     {
-      if (UI::primaryButton(LOC("JOB_ACCEPT")))
-      {
-        // Without a world-class name a club job ends the national one.
-        const bool ends_national =
-            national_job && !guiView->getController().canCombineClubAndNation();
-        if (unemployed && !ends_national)
-          pending = {PendingAction::Kind::ACCEPT, offer.id};
-        else
-        {
-          accept_candidate = offer.id;
-          accept_text =
-              acceptJobText(guiView->getController(), unemployed, ends_national,
-                            offer.club, national_value);
-          accept_requested = true;
-        }
-      }
+      if (UI::primaryButton(LOC("JOB_ACCEPT"))) acceptOffer(offer);
       UI::sameLineIfFits(UI::buttonWidth(LOC("JOB_NEGOTIATE")));
       if (UI::secondaryButton(LOC("JOB_NEGOTIATE")))
       {
@@ -1329,6 +1314,22 @@ void ManagerScene::renderOffers()
     ImGui::PopID();
   }
   UI::endCard();
+}
+
+void ManagerScene::acceptOffer(const OfferRow& offer)
+{
+  // Without a world-class name a club job ends the national one.
+  const bool ends_national =
+      national_job && !guiView->getController().canCombineClubAndNation();
+  if (unemployed && !ends_national)
+  {
+    pending = {PendingAction::Kind::ACCEPT, offer.id};
+    return;
+  }
+  accept_candidate = offer.id;
+  accept_text = acceptJobText(guiView->getController(), unemployed,
+                              ends_national, offer.club, national_value);
+  accept_requested = true;
 }
 
 void ManagerScene::renderInterviews()

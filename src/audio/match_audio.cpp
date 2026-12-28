@@ -559,6 +559,89 @@ void MatchAudio::reactToMiss(float x)
                          .intensity = size});
 }
 
+void MatchAudio::reactToSave(bool away, float x)
+{
+  using enum Priority;
+  using enum Audio::Sound;
+  // The team fields describe the goalkeeper.
+  const float size =
+      std::clamp(0.4F + std::min(0.6F, pendingShot.xg * 2.0F), 0.4F, 1.0F);
+  pendingShot.active = false;
+  if (away)
+  {
+    play(MAJOR, {.sound = CROWD_OOH,
+                 .gain = 0.5F + (0.4F * size),
+                 .pan = panFor(x, 0.2F),
+                 .intensity = size});
+    play(MINOR, {.sound = CROWD_APPLAUSE,
+                 .gain = 0.3F,
+                 .intensity = 0.3F,
+                 .delay = 0.9F});
+  }
+  else
+  {
+    play(MAJOR, {.sound = CROWD_APPLAUSE,
+                 .gain = 0.5F,
+                 .intensity = 0.45F,
+                 .delay = 0.15F});
+  }
+}
+
+void MatchAudio::reactToCorner(bool home, float x)
+{
+  using enum Priority;
+  using enum Audio::Sound;
+  if (pendingShot.active)
+  {
+    reactToMiss(x);
+  }
+  pendingShot.active = false;
+  if (home)
+  {
+    play(
+        MINOR,
+        {.sound = CROWD_CHEER, .gain = 0.3F, .intensity = 0.1F, .delay = 0.3F});
+    tension = std::max(tension, 0.15F);
+  }
+}
+
+void MatchAudio::reactToPenalty(bool home, bool away, float x)
+{
+  using enum Priority;
+  using enum Audio::Sound;
+  // The team fields describe the side awarded the kick.
+  whistle(MAJOR, WhistlePattern::SHORT, x);
+  if (home)
+  {
+    play(MAJOR, {.sound = CROWD_CHEER,
+                 .gain = 0.8F,
+                 .intensity = 0.55F,
+                 .delay = 0.2F});
+    tension = 0.45F;
+  }
+  else if (away)
+  {
+    penaltyAgainstCrowd([this](const SoundCommand& command)
+                        { play(MAJOR, command); });
+  }
+}
+
+void MatchAudio::reactToWoodwork(bool home, float x)
+{
+  using enum Priority;
+  using enum Audio::Sound;
+  pendingShot.active = false;
+  play(MAJOR, {.sound = WOODWORK,
+               .gain = 0.75F,
+               .pan = panFor(x, 0.8F),
+               .intensity = 0.85F});
+  play(MAJOR, {.sound = CROWD_OOH,
+               .gain = home ? 1.0F : 0.5F,
+               .pan = panFor(x, 0.2F),
+               .intensity = home ? 0.95F : 0.5F,
+               .delay = 0.05F});
+}
+
 void MatchAudio::react(const MatchEvent& event)
 {
   using enum Priority;
@@ -622,42 +705,10 @@ void MatchAudio::react(const MatchEvent& event)
       }
       break;
     case MatchEventType::SAVE:
-    {
-      // The team fields describe the goalkeeper.
-      const float size =
-          std::clamp(0.4F + std::min(0.6F, pendingShot.xg * 2.0F), 0.4F, 1.0F);
-      pendingShot.active = false;
-      if (away)
-      {
-        play(MAJOR, {.sound = CROWD_OOH,
-                     .gain = 0.5F + (0.4F * size),
-                     .pan = panFor(x, 0.2F),
-                     .intensity = size});
-        play(MINOR, {.sound = CROWD_APPLAUSE,
-                     .gain = 0.3F,
-                     .intensity = 0.3F,
-                     .delay = 0.9F});
-      }
-      else
-      {
-        play(MAJOR, {.sound = CROWD_APPLAUSE,
-                     .gain = 0.5F,
-                     .intensity = 0.45F,
-                     .delay = 0.15F});
-      }
+      reactToSave(away, x);
       break;
-    }
     case MatchEventType::WOODWORK:
-      pendingShot.active = false;
-      play(MAJOR, {.sound = WOODWORK,
-                   .gain = 0.75F,
-                   .pan = panFor(x, 0.8F),
-                   .intensity = 0.85F});
-      play(MAJOR, {.sound = CROWD_OOH,
-                   .gain = home ? 1.0F : 0.5F,
-                   .pan = panFor(x, 0.2F),
-                   .intensity = home ? 0.95F : 0.5F,
-                   .delay = 0.05F});
+      reactToWoodwork(home, x);
       break;
     case MatchEventType::SHOT_BLOCKED:
       pendingShot.active = false;
@@ -679,19 +730,7 @@ void MatchAudio::react(const MatchEvent& event)
       pendingShot.active = false;
       break;
     case MatchEventType::CORNER:
-      if (pendingShot.active)
-      {
-        reactToMiss(x);
-      }
-      pendingShot.active = false;
-      if (home)
-      {
-        play(MINOR, {.sound = CROWD_CHEER,
-                     .gain = 0.3F,
-                     .intensity = 0.1F,
-                     .delay = 0.3F});
-        tension = std::max(tension, 0.15F);
-      }
+      reactToCorner(home, x);
       break;
     case MatchEventType::FOUL:
       // The team fields describe the offender.
@@ -706,20 +745,7 @@ void MatchAudio::react(const MatchEvent& event)
       sendingOffCrowd(home, away, cueAt(MAJOR));
       break;
     case MatchEventType::PENALTY:
-      // The team fields describe the side awarded the kick.
-      whistle(MAJOR, WhistlePattern::SHORT, x);
-      if (home)
-      {
-        play(MAJOR, {.sound = CROWD_CHEER,
-                     .gain = 0.8F,
-                     .intensity = 0.55F,
-                     .delay = 0.2F});
-        tension = 0.45F;
-      }
-      else if (away)
-      {
-        penaltyAgainstCrowd(cueAt(MAJOR));
-      }
+      reactToPenalty(home, away, x);
       break;
     case MatchEventType::OFFSIDE:
       whistle(MINOR, WhistlePattern::SHORT, x);

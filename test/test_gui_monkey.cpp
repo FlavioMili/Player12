@@ -399,10 +399,8 @@ class Rng
 // ---- Domain invariants
 // ---------------------------------------------------------
 
-using Report = std::function<void(const std::string&, std::string)>;
-
 void checkSquadSize(TeamID teamId, TeamID managedId, size_t squad,
-                    const Report& report)
+                    const auto& report)
 {
   if (teamId != managedId && (squad < 16 || squad > 45))
     report("squad size", std::format("club {} has {} players", teamId, squad));
@@ -413,7 +411,7 @@ void checkSquadSize(TeamID teamId, TeamID managedId, size_t squad,
 /** Club players (senior squad plus academy), each in one squad only. */
 void checkMembership(const GameData& data, TeamID teamId, const Team& team,
                      std::unordered_map<PlayerID, TeamID>& owner,
-                     const Report& report)
+                     const auto& report)
 {
   std::vector<PlayerID> members = team.getPlayerIDs();
   members.insert(members.end(), team.getAcademyIDs().begin(),
@@ -441,7 +439,7 @@ void checkMembership(const GameData& data, TeamID teamId, const Team& team,
  */
 void checkLineup(const Lineup& lineup, TeamID teamId, TeamID managedId,
                  const std::unordered_set<const Player*>& alive,
-                 const Report& report)
+                 const auto& report)
 {
   std::vector selected{lineup.getGoalkeeper()};
   for (const auto& positioned : lineup.getOutfieldPlayers())
@@ -462,7 +460,7 @@ void checkLineup(const Lineup& lineup, TeamID teamId, TeamID managedId,
 }
 
 void checkLedger(const GameController& controller, TeamID teamId,
-                 const Team& team, const Report& report)
+                 const Team& team, const auto& report)
 {
   const auto& ledger = controller.getFinanceLedger(teamId);
   const int64_t sum =
@@ -474,7 +472,7 @@ void checkLedger(const GameController& controller, TeamID teamId,
                                  team.getFinances().getBalance(), sum));
 }
 
-void checkDynamics(const Player& player, const Report& report)
+void checkDynamics(const Player& player, const auto& report)
 {
   const PlayerDynamics& dynamics = player.getDynamics();
   for (const auto& [name, value] : {std::pair{"condition", dynamics.condition},
@@ -491,7 +489,7 @@ void checkDynamics(const Player& player, const Report& report)
 
 void checkPlayers(const GameData& data,
                   const std::unordered_map<PlayerID, TeamID>& owner,
-                  const Report& report)
+                  const auto& report)
 {
   for (const auto& playerRef : data.getPlayersVector())
   {
@@ -520,7 +518,7 @@ std::string rowProblem(const StandingRow& row, size_t clubs)
   return {};
 }
 
-void checkTables(const GameController& controller, const Report& report)
+void checkTables(const GameController& controller, const auto& report)
 {
   for (const auto& leagueRef : controller.getLeagues())
   {
@@ -552,7 +550,7 @@ void checkFixture(const Match& match, const GameDateValue& date,
                   const GameDateValue& today, TeamID managedId,
                   std::unordered_set<TeamID>& busy,
                   std::set<std::tuple<LeagueID, TeamID, TeamID>>& pairings,
-                  const Report& report)
+                  const auto& report)
 {
   const TeamID home = match.getHomeTeamId();
   const TeamID away = match.getAwayTeamId();
@@ -579,7 +577,7 @@ void checkFixture(const Match& match, const GameDateValue& date,
  * and every fixture before today has been played.
  */
 void checkFixtures(const GameController& controller, TeamID managedId,
-                   const Report& report)
+                   const auto& report)
 {
   const GameDateValue today = controller.getCurrentDate();
   std::set<std::tuple<LeagueID, TeamID, TeamID>> pairings;
@@ -603,7 +601,8 @@ std::vector<std::string> checkWorld(const GameController& controller)
   if (!controller.isGameLoaded()) return problems;
   const auto data = controller.getGameData();
   std::map<std::string, int, std::less<>> perRule;
-  const auto report = [&](const std::string& rule, std::string text)
+  const auto report =
+      [&perRule, &problems](const std::string& rule, std::string text)
   {
     if (perRule[rule]++ < 3) problems.push_back(rule + ": " + std::move(text));
   };
@@ -729,13 +728,19 @@ struct Fingerprint
 // ---- Crash breadcrumbs
 // ---------------------------------------------------------
 
-std::array<char, 512> crash_note{};
+/** What was being done, for the signal handler to print. */
+std::array<char, 512>& crashNote()
+{
+  static std::array<char, 512> note{};
+  return note;
+}
 
 void onFatalSignal(int signal)
 {
+  const std::array<char, 512>& note = crashNote();
   size_t length = 0;
-  while (length < crash_note.size() && crash_note[length] != '\0') ++length;
-  if (length > 0) (void)!write(STDERR_FILENO, crash_note.data(), length);
+  while (length < note.size() && note[length] != '\0') ++length;
+  if (length > 0) (void)!write(STDERR_FILENO, note.data(), length);
   std::signal(signal, SIG_DFL);
   std::raise(signal);
 }
@@ -1173,7 +1178,8 @@ class Driver
               match != nullptr && Bridge::quickResultPending(*match);
           !running && !loadingSlot() && !quick)
       {
-        if (!requested || active() != base || ++stuckFrames > 6) break;
+        if (!requested || active() != base) break;
+        if (++stuckFrames > 6) break;
       }
       if (Clock::now() - start > CONTINUE_DEADLINE)
       {
@@ -1314,7 +1320,7 @@ class Monkey
     for (step = 1; step <= steps && violations.size() < MAX_VIOLATIONS; ++step)
     {
       const auto note =
-          std::format_to_n(crash_note.data(), crash_note.size() - 1,
+          std::format_to_n(crashNote().data(), crashNote().size() - 1,
                            "\n*** monkey crashed: seed {} step {} (log {})\n",
                            seed, step, log_path.string());
       *note.out = '\0';
@@ -1354,7 +1360,7 @@ class Monkey
         slowest_frame_ms,
         controller.isGameLoaded() ? controller.getCurrentDate().toString()
                                   : std::string("-")));
-    crash_note[0] = '\0';
+    crashNote()[0] = '\0';
     SettingsManager::instance()->get() = Settings{};
     LanguageManager::instance().loadLanguage(Language::EN);
     return violations;

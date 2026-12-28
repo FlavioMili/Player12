@@ -843,9 +843,17 @@ void MatchEngine::setUpTouchline()
 
 void MatchEngine::updateTouchline(float dt)
 {
-  using T = MatchTuning::TouchlinePeople;
-  const MatchGround::Layout& G = pitch.ground;
   const Vector2F ballAt = asVector(ball.position);
+  for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
+  {
+    updateTouchlinePerson(index, ballAt, dt);
+  }
+}
+
+void MatchEngine::updateTouchlinePerson(std::size_t index, Vector2F ballAt,
+                                        float dt)
+{
+  using T = MatchTuning::TouchlinePeople;
   const auto route = [this](Vector2F at, Vector2F goal)
   { return routeViaTunnel(at, goal); };
   const auto drive =
@@ -854,128 +862,140 @@ void MatchEngine::updateTouchline(float dt)
     moveControlledBinturong(body, desired, speed, T::WALK_SPEED, 0.0F, dt,
                             nullptr);
   };
-  for (std::size_t index = 0; index < touchlineBodies.size(); ++index)
+  MatchPlayer& body = touchlineBodies[index];
+  TouchlinePerson& person = touchlinePeople[index];
+  // Knocked about: as a player is, off his seat.
+  if (body.fallen || body.stumbleSeconds > 0.0F || body.collisionPause > 0.0F)
   {
-    MatchPlayer& body = touchlineBodies[index];
-    TouchlinePerson& person = touchlinePeople[index];
-    const std::size_t side = body.isHomeTeam ? 0 : 1;
-    // Knocked about: as a player is, off his seat.
-    if (body.fallen || body.stumbleSeconds > 0.0F || body.collisionPause > 0.0F)
-    {
-      person.seated = false;
-      stepKnockedAbout(
-          body, [&] { fallenBinturong(body, dt); }, [&]
-          { stumbleBinturong(body, dt); }, [&] { coastBinturong(body, dt); });
-      continue;
-    }
-
-    // A walk-out or walk-off (stage 4): waiting in the tunnel, or walking
-    // to where it has him (through the tunnel); else his usual place.
-    const auto [waits, walkTarget] =
-        walk.phase != WalkPhase::NONE
-            ? touchlineWalk(index)
-            : std::pair<bool, std::optional<Vector2F>>{};
-    if (waits)
-    {
-      body.velocity = {.x = 0.0F, .y = 0.0F};
-      continue;
-    }
-    if (walkTarget)
-    {
-      stepWalk(body, person, *walkTarget, dt, route, drive);
-      continue;
-    }
-
-    // Sent off (stage 6): off at the nearest point of the boundary (his
-    // `seat`), round the pitch's edge to the tunnel, through the gap in the
-    // boards, and in he stays.
-    if (person.role == TouchlineRole::SENT_OFF)
-    {
-      if (deepInTunnel(body.position))
-      {
-        body.velocity = {.x = 0.0F, .y = 0.0F};
-        continue;
-      }
-      stepSentOff(body, person, pitch, route, drive);
-      continue;
-    }
-
-    if (person.role == TouchlineRole::SERVER)
-    {
-      updateServer(body, person, dt);
-      continue;
-    }
-
-    if (isOfficial(person.role))
-    {
-      const Vector2F spot = officialSpot(body, person);
-      person.seat = asPoint(spot);
-      moveOfficial(body, person, routeViaTunnel(asVector(body.position), spot),
-                   dt);
-      continue;
-    }
-
-    const bool manager = person.role == TouchlineRole::MANAGER;
-    if (manager)
-    {
-      followPlay(person, G.technicalAreas[side], G.dugouts[side], ballAt,
-                 state == MatchState::PLAYING, shouts[side].remainingSeconds);
-    }
-    // A sub coming on (stage 5): up from the bench to wait on the touchline.
-    const bool comingOnNow = person.role == TouchlineRole::SUBSTITUTE &&
-                             (comingOn(body.player) != nullptr);
-    if (comingOnNow)
-    {
-      person.seated = false;
-    }
-    else if (!manager && person.seated)
-    {
-      body.velocity = {.x = 0.0F, .y = 0.0F};
-      turnToward(body, FACING_PITCH, dt);
-      continue;
-    }
-
-    // To his seat (into the dugout by its nearer open end when he is out
-    // in front of it), his spot, or where he waits to come on; out of the
-    // dugout the same way; round the pitch's edge when just substituted.
-    const Vector2F at = asVector(body.position);
-    const Vector2F goal = comingOnNow
-                              ? substituteWaitSpot(body.isHomeTeam, body.player)
-                              : asVector(person.seat);
-    const MatchGround::Rect& area = G.technicalAreas[side];
-    // Round the pitch's edge (inside the boards) to the front of his
-    // technical area; from there to his seat.
-    const Vector2F front{.x = 0.5F * (area.x0 + area.x1),
-                         .y = pitch.width + 1.5F};
-    if (person.walkingRound)
-    {
-      finishWalkingRound(person, at, front);
-    }
-    Vector2F target = routeViaTunnel(at, goal);
-    if (person.walkingRound)
-    {
-      target = roundThePitch(pitch, at, front);
-    }
-    else
-    {
-      target = dugoutTarget(G.dugouts[side], at, goal, target,
-                            !manager && !comingOnNow);
-    }
-    const Vector2F way{.x = target.x - at.x, .y = target.y - at.y};
-    const float gap = std::hypot(way.x, way.y);
-    const bool home = target.x == goal.x && target.y == goal.y;
-    if (home && gap <= T::ARRIVED_METRES)
-    {
-      settleAtGoal(body, person, manager, comingOnNow, ball.position, dt);
-      continue;
-    }
-    // A walk, easing in to stop on it.
-    const float speed =
-        std::min(T::WALK_SPEED, home ? gap * 2.0F : T::WALK_SPEED);
-    const Vector2F desired{.x = way.x / gap * speed, .y = way.y / gap * speed};
-    body.movementTarget = asPoint(target);
-    drive(body, desired, speed);
+    person.seated = false;
+    stepKnockedAbout(
+        body, [this, &body, &dt] { fallenBinturong(body, dt); },
+        [this, &body, &dt] { stumbleBinturong(body, dt); },
+        [this, &body, &dt] { coastBinturong(body, dt); });
+    return;
   }
+
+  // A walk-out or walk-off (stage 4): waiting in the tunnel, or walking
+  // to where it has him (through the tunnel); else his usual place.
+  const auto [waits, walkTarget] =
+      walk.phase != WalkPhase::NONE
+          ? touchlineWalk(index)
+          : std::pair<bool, std::optional<Vector2F>>{};
+  if (waits)
+  {
+    body.velocity = {.x = 0.0F, .y = 0.0F};
+    return;
+  }
+  if (walkTarget)
+  {
+    stepWalk(body, person, *walkTarget, dt, route, drive);
+    return;
+  }
+
+  // Sent off (stage 6): off at the nearest point of the boundary (his
+  // `seat`), round the pitch's edge to the tunnel, through the gap in the
+  // boards, and in he stays.
+  if (person.role == TouchlineRole::SENT_OFF)
+  {
+    if (deepInTunnel(body.position))
+    {
+      body.velocity = {.x = 0.0F, .y = 0.0F};
+      return;
+    }
+    stepSentOff(body, person, pitch, route, drive);
+    return;
+  }
+
+  if (person.role == TouchlineRole::SERVER)
+  {
+    updateServer(body, person, dt);
+    return;
+  }
+
+  if (isOfficial(person.role))
+  {
+    const Vector2F spot = officialSpot(body, person);
+    person.seat = asPoint(spot);
+    moveOfficial(body, person, routeViaTunnel(asVector(body.position), spot),
+                 dt);
+    return;
+  }
+
+  updateTeamArea(body, person, ballAt, dt);
+}
+
+void MatchEngine::updateTeamArea(MatchPlayer& body, TouchlinePerson& person,
+                                 Vector2F ballAt, float dt)
+{
+  using T = MatchTuning::TouchlinePeople;
+  const MatchGround::Layout& G = pitch.ground;
+  const std::size_t side = body.isHomeTeam ? 0 : 1;
+  const auto drive =
+      [this, dt](MatchPlayer& walker, Vector2F desired, float speed)
+  {
+    moveControlledBinturong(walker, desired, speed, T::WALK_SPEED, 0.0F, dt,
+                            nullptr);
+  };
+  const bool manager = person.role == TouchlineRole::MANAGER;
+  if (manager)
+  {
+    followPlay(person, G.technicalAreas[side], G.dugouts[side], ballAt,
+               state == MatchState::PLAYING, shouts[side].remainingSeconds);
+  }
+  // A sub coming on (stage 5): up from the bench to wait on the touchline.
+  const bool comingOnNow = person.role == TouchlineRole::SUBSTITUTE &&
+                           (comingOn(body.player) != nullptr);
+  if (comingOnNow)
+  {
+    person.seated = false;
+  }
+  else if (!manager && person.seated)
+  {
+    body.velocity = {.x = 0.0F, .y = 0.0F};
+    turnToward(body, FACING_PITCH, dt);
+    return;
+  }
+
+  // To his seat (into the dugout by its nearer open end when he is out
+  // in front of it), his spot, or where he waits to come on; out of the
+  // dugout the same way; round the pitch's edge when just substituted.
+  const Vector2F at = asVector(body.position);
+  const Vector2F goal = comingOnNow
+                            ? substituteWaitSpot(body.isHomeTeam, body.player)
+                            : asVector(person.seat);
+  const MatchGround::Rect& area = G.technicalAreas[side];
+  // Round the pitch's edge (inside the boards) to the front of his
+  // technical area; from there to his seat.
+  const Vector2F front{.x = 0.5F * (area.x0 + area.x1),
+                       .y = pitch.width + 1.5F};
+  if (person.walkingRound)
+  {
+    finishWalkingRound(person, at, front);
+  }
+  Vector2F target = routeViaTunnel(at, goal);
+  if (person.walkingRound)
+  {
+    target = roundThePitch(pitch, at, front);
+  }
+  else
+  {
+    target = dugoutTarget(G.dugouts[side], at, goal, target,
+                          !manager && !comingOnNow);
+  }
+  const Vector2F way{.x = target.x - at.x, .y = target.y - at.y};
+  const float gap = std::hypot(way.x, way.y);
+  const bool home = target.x == goal.x && target.y == goal.y;
+  if (home && gap <= T::ARRIVED_METRES)
+  {
+    settleAtGoal(body, person, manager, comingOnNow, ball.position, dt);
+    return;
+  }
+  // A walk, easing in to stop on it.
+  const float speed =
+      std::min(T::WALK_SPEED, home ? gap * 2.0F : T::WALK_SPEED);
+  const Vector2F desired{.x = way.x / gap * speed, .y = way.y / gap * speed};
+  body.movementTarget = asPoint(target);
+  drive(body, desired, speed);
 }
 
 Vector2F MatchEngine::officialSpot(const MatchPlayer& body,

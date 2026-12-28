@@ -464,7 +464,8 @@ float MatchEngine::loftVerticalSpeedBinturong(float distanceMetres,
   // curls it, so it is that far out (not along) where it gets there.
   constexpr float DT = MatchTuning::Timing::FIXED_STEP_SECONDS /
                        static_cast<float>(MatchTuning::Timing::BALL_SUBSTEPS);
-  const auto heightAt = [&](float vertical)
+  const auto heightAt =
+      [&horizontalSpeed, &startHeight, &distanceMetres, &spin](float vertical)
   {
     const FlightState flight{.horizontalSpeed = horizontalSpeed,
                              .verticalSpeed = vertical,

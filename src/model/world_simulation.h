@@ -337,6 +337,10 @@ class WorldSimulation
     double non_physical_weight = 1.0;
   };
 
+  /** Inbox result and board record of the managed club's match. */
+  void reportManagedMatch(const Match& match, std::uint32_t attendance,
+                          TeamID managed_team_id, float home_expected,
+                          float away_expected);
   void processDaily(const GameDateValue& date, std::int32_t ordinal,
                     TeamID managed_team_id);
   void processWeekly(const GameDateValue& date, TeamID managed_team_id);

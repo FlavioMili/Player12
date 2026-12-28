@@ -149,6 +149,11 @@ class MatchPlayController
   /** Hands control to `player` now, keeping the device state. */
   void switchTo(MatchEngine& engine, PlayerID player);
   void applySwitchingRules(MatchEngine& engine, PlayerID current, bool idle);
+  void switchToPassReceiver(MatchEngine& engine, PlayerID current);
+  /** Replaces a lost man at once; returns the footballer in control. */
+  PlayerID keepControlledMan(MatchEngine& engine, bool idle);
+  /** Action buttons: one-shot actions, or a hold that charges power. */
+  void applyButtons(MatchEngine& engine, bool defending);
 
   bool active = false;
   bool home = true;

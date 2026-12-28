@@ -247,7 +247,7 @@ void SquadPlannerScene::build(View& view, int season_offset) const
   const GameController& controller = guiView->getController();
   const auto data = controller.getGameData();
   const SquadPlan plan = controller.getSquadPlan(season_offset);
-  const auto nameOf = [&](PlayerID id)
+  const auto nameOf = [&data](PlayerID id)
   {
     const auto player = data ? data->getPlayer(id) : std::nullopt;
     return player ? player->get().getName() : std::string();

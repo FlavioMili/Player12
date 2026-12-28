@@ -204,7 +204,7 @@ class GUIView
   void setPaintsOnlyCaptures(bool only) { paintsOnlyCaptures = only; }
 
   /** Captures the current renderer contents as a BMP image. */
-  bool captureScreenshot(std::string_view path) const;
+  bool captureScreenshot(std::string_view path);
   /** Opens a schema-driven editor with optional page/entity context. */
   void openEditor(const std::optional<NavEntry>& context);
   void openEditor(const EditorContext& context);
@@ -233,11 +233,11 @@ class GUIView
   bool screenshotPending = false;
   bool paintsOnlyCaptures = false;
   /** The last frame's interface was built but not painted. */
-  mutable bool interfaceUnpainted = false;
+  bool interfaceUnpainted = false;
   /** Paints the interface built last over the renderer's contents. */
-  void paintInterface() const;
+  void paintInterface();
   /** Leaves out the painting but keeps the textures up to date. */
-  void skipPainting() const;
+  void skipPainting();
   bool backdropPending = false;
   std::unique_ptr<RuntimeEditorDialog> editor_dialog;
   void applyEditorRequest();

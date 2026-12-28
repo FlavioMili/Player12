@@ -71,18 +71,22 @@
 
 namespace
 {
-std::atomic<std::uint64_t> heap_allocations{0};
+std::atomic<std::uint64_t>& heapAllocations()
+{
+  static std::atomic<std::uint64_t> count{0};
+  return count;
+}
 
 void* countedAllocation(std::size_t size)
 {
-  heap_allocations.fetch_add(1, std::memory_order_relaxed);
+  heapAllocations().fetch_add(1);
   if (void* memory = std::malloc(size == 0 ? 1 : size)) return memory;
   throw std::bad_alloc();
 }
 
 void* countedAlignedAllocation(std::size_t size, std::align_val_t alignment)
 {
-  heap_allocations.fetch_add(1, std::memory_order_relaxed);
+  heapAllocations().fetch_add(1);
   const auto align = std::to_underlying(alignment);
   const std::size_t rounded =
       (std::max<std::size_t>(size, 1) + align - 1) / align * align;
@@ -152,8 +156,7 @@ class GameFlowTest_GUIFlowLifecycle_Test
   static FrameSample frame(GUIView& view)
   {
     using Clock = std::chrono::steady_clock;
-    const std::uint64_t allocations_before =
-        heap_allocations.load(std::memory_order_relaxed);
+    const std::uint64_t allocations_before = heapAllocations().load();
     const auto started = Clock::now();
     view.applyPendingSceneChanges();
     view.handleEvents();
@@ -183,8 +186,7 @@ class GameFlowTest_GUIFlowLifecycle_Test
         std::chrono::duration<double, std::milli>(built - started).count();
     sample.total_ms =
         std::chrono::duration<double, std::milli>(finished - started).count();
-    sample.allocations =
-        heap_allocations.load(std::memory_order_relaxed) - allocations_before;
+    sample.allocations = heapAllocations().load() - allocations_before;
     return sample;
   }
 };

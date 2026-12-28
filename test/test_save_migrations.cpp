@@ -1242,9 +1242,8 @@ TEST(SaveSafety, FailedNewGameKeepsTheOldCareer)
   const FaultHookGuard guard(
       [&flushes_to_survive](SaveManager::FaultPoint point, sqlite3*)
       {
-        if (point == SaveManager::FaultPoint::MidFlush &&
-            flushes_to_survive-- == 0)
-          throw TestFailure("disk unplugged");
+        if (point != SaveManager::FaultPoint::MidFlush) return;
+        if (flushes_to_survive-- == 0) throw TestFailure("disk unplugged");
       });
   {
     GameController fresh;

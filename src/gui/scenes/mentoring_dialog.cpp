@@ -244,7 +244,7 @@ bool MentoringDialog::renderGroup(GameController& controller,
     {
       selectEach(
           mentee_options,
-          [&](PlayerID id)
+          [this, &controller, &group, &changed](PlayerID id)
           {
             const MentoringError error = controller.addMentee(group.id, id);
             report(error == MentoringError::None ? "MENTORING_ADDED"

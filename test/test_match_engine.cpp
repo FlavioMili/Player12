@@ -1179,6 +1179,17 @@ void expectOffThePitch(const MatchEngine& engine, PlayerID id)
     }
   }
 }
+/** Records who the next dismissal among the new events sends off. */
+void noteDismissal(const MatchEngine& engine, std::size_t& seenEvents,
+                   PlayerID& sentOff, bool& sentOffHome)
+{
+  if (const MatchEvent* dismissal =
+          nextDismissal(engine.getEvents(), seenEvents))
+  {
+    sentOff = dismissal->primaryPlayerId;
+    sentOffHome = dismissal->isHomeTeam;
+  }
+}
 }  // namespace
 
 TEST(MatchEngineTest, SentOffPlayerLeavesThePitchForGood)
@@ -1202,12 +1213,7 @@ TEST(MatchEngineTest, SentOffPlayerLeavesThePitchForGood)
       engine.update(0.1F);
       if (sentOff == 0)
       {
-        if (const MatchEvent* dismissal =
-                nextDismissal(engine.getEvents(), seenEvents))
-        {
-          sentOff = dismissal->primaryPlayerId;
-          sentOffHome = dismissal->isHomeTeam;
-        }
+        noteDismissal(engine, seenEvents, sentOff, sentOffHome);
       }
       if (sentOff == 0)
       {

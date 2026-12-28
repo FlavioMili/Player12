@@ -374,6 +374,11 @@ class NationalTeams
                   WorldSimulation& world);
   void progressFinals(Finals& entry, const GameDateValue& today,
                       WorldSimulation& world);
+  /** Records the winner of the played final and tells the manager. */
+  void crownFinalists(
+      Finals& entry,
+      const std::vector<const International::Fixture*>& knockouts,
+      Language champion, const GameDateValue& today, WorldSimulation& world);
   void announceWindow(const GameDateValue& today,
                       const std::vector<GameDateValue>& match_days,
                       const GameDateValue& start, const GameDateValue& end,

@@ -219,6 +219,8 @@ class ManagerScene : public ManagementScene
   void renderLeagueManagers() const;
   void renderJobCentre();
   void renderOffers();
+  /** Accepts an offer, or asks for confirmation when it ends a job. */
+  void acceptOffer(const OfferRow& offer);
   void renderInterviews();
   void renderVacancies();
   void renderVacancyDetail(const VacancyRow& row);

@@ -97,7 +97,7 @@ struct SlotCleanup
   SlotCleanup& operator=(const SlotCleanup&) = delete;
 };
 
-void capture(const GUIView& view, const char* name)
+void capture(GUIView& view, const char* name)
 {
   const auto path = RuntimePaths::capturePath(name);
   std::filesystem::remove(path);

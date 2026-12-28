@@ -434,7 +434,7 @@ void PlayerCompareScene::renderRadar(float width)
       start.y + radius + ImGui::GetTextLineHeight() + 6.0f * scale);
   ImDrawList* drawList = ImGui::GetWindowDrawList();
   const std::size_t count = axes.size();
-  const auto point = [&](std::size_t axis, float value)
+  const auto point = [&centre, &radius, &count](std::size_t axis, float value)
   {
     const float angle =
         -std::numbers::pi_v<float> * 0.5f + 2.0f * std::numbers::pi_v<float> *

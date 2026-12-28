@@ -323,6 +323,9 @@ class Game
   // Matchday simulation helper
   void simulateMatches(std::vector<Match>& matches,
                        bool include_managed = false);
+  /** Engine input of one fixture, nullopt when it cannot be played. */
+  std::optional<MatchSimulationInput> prepareFixture(Match& match,
+                                                     bool managed);
   /**
    * Fallback for a knockout tie recorded level without extra time (a
    * score-only result, or a match abandoned before the engine could settle

@@ -139,6 +139,18 @@ void drawCell(GUIView* gui, Cell cell, const Row& row, bool isSelected,
       break;
   }
 }
+/** Draws every visible cell of one candidate row. */
+template <typename Row, typename Id>
+void drawRowCells(GUIView* gui, const UI::ColumnMask& mask, const Row& row,
+                  bool isSelected, const ImVec4& text, Id& selected)
+{
+  for (std::size_t column = 0; column < COLUMNS.size(); ++column)
+  {
+    if (!UI::cell(mask, static_cast<int>(column))) continue;
+    drawCell(gui, COLUMNS[column].cell, row, isSelected, text, selected);
+  }
+}
+
 }  // namespace
 
 CallUpScene::CallUpScene(GUIView* parent) : ManagementScene(parent) {}
@@ -431,12 +443,7 @@ void CallUpScene::renderTable(const char* id,
                           UI::buttonHeight(UI::ButtonSize::COMPACT));
       const bool isSelected = selected == candidate.id;
       const ImVec4 text = candidate.available ? palette.text : palette.faint;
-      for (std::size_t column = 0; column < COLUMNS.size(); ++column)
-      {
-        if (!UI::cell(mask, static_cast<int>(column))) continue;
-        drawCell(guiView, COLUMNS[column].cell, row, isSelected, text,
-                 selected);
-      }
+      drawRowCells(guiView, mask, row, isSelected, text, selected);
       ImGui::PopID();
       if (isSelected) opened = &row;
     }

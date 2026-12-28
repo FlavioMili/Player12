@@ -493,6 +493,45 @@ struct Side
   float missRate = 0.0F;
 };
 
+/** How clearly a player should come off, and who should come on. */
+struct Need
+{
+  std::size_t index = 0;
+  float score = 0.0F;
+  PlayerRole wanted = PlayerRole::CM;
+};
+
+/** The need to change one outfield player at this minute and score. */
+Need needFor(const Man& man, std::size_t index, float threshold, float minute,
+             int lead)
+{
+  const PlayerRole role = man.stats.role;
+  const bool attacker = isAttackingRole(role);
+  const float spent = 1.0F - man.stats.condition;
+  Need need{.index = index, .score = 0.0F, .wanted = role};
+  need.score = (std::max(0.0F, threshold - man.stats.condition) *
+                SubTuning::FATIGUE_NEED_SCALE *
+                (attacker ? SubTuning::ATTACKER_FATIGUE_NEED_FACTOR : 1.0F)) +
+               ((minute - SubTuning::EARLIEST_TACTICAL_MINUTE) *
+                SubTuning::MINUTE_NEED_GAIN * spent);
+  if (attacker)
+    need.score += (minute - SubTuning::ATTACKER_ROTATION_MINUTE) *
+                  SubTuning::ATTACKER_ROTATION_NEED_PER_MINUTE * spent;
+  else if (man.stats.yellowCards > 0)
+    need.score += SubTuning::CARD_RISK_NEED;
+  if (lead < 0 && isDefensiveRole(role))
+  {
+    need.score += SubTuning::TACTICAL_NEED;
+    need.wanted = PlayerRole::ST;
+  }
+  else if (lead > 0 && attacker && minute >= SubTuning::LEADING_PROTECT_MINUTE)
+  {
+    need.score += SubTuning::TACTICAL_NEED;
+    need.wanted = PlayerRole::CB;
+  }
+  return need;
+}
+
 class FastMatchModel
 {
  public:
@@ -518,6 +557,7 @@ class FastMatchModel
   void playMinute();
   float goalChance(const Side& side, const Side& other) const;
   void playAttack(Side& side, Side& other);
+  void creditGoal(Side& side);
   void scoreGoal(Side& side, Side& other);
   void missShot(Side& side, Side& other);
   void playPlayers(Side& side);
@@ -542,6 +582,8 @@ class FastMatchModel
 
   void finish(Side& side, const Side& other);
   TeamMatchStats totals(const Side& side, float possession);
+  void addPlayerLines(const Side& side, bool starters, float full,
+                      MatchSimulationResult& result) const;
   MatchSimulationResult report(std::optional<bool> winner);
 
   const MatchSimulationInput& input;
@@ -800,6 +842,35 @@ float FastMatchModel::goalChance(const Side& side, const Side& other) const
   return std::min(1.0F, rate);
 }
 
+void FastMatchModel::creditGoal(Side& side)
+{
+  Man* scorer =
+      pick(side, [extra = expOf(SCORE.penalties)](const Man& man)
+           { return man.takesPenalties ? man.score * extra : man.score; });
+  Man* provider = nullptr;
+  if (scorer && chance(Goals::ASSISTED_SHARE))
+    provider = pick(side, [scorer](const Man& man)
+                    { return &man == scorer ? 0.0F : man.assist; });
+  if (provider == scorer) provider = nullptr;
+  if (scorer)
+  {
+    ++scorer->stats.goals;
+    ++scorer->stats.shots;
+    ++scorer->stats.shotsOnTarget;
+  }
+  if (provider) ++provider->stats.assists;
+  addEvent(MatchEventKind::GOAL, side.home, scorer ? scorer->stats.playerId : 0,
+           provider ? provider->stats.playerId : 0);
+  ++side.shots;
+  ++side.onTarget;
+  side.expectedGoals += expectedGoalsOf(GOAL_XG);
+  if (chance(Goals::SET_PIECE_SHARE))
+  {
+    ++side.setPieceShots;
+    ++side.setPieceGoals;
+  }
+}
+
 void FastMatchModel::scoreGoal(Side& side, Side& other)
 {
   if (chance(Goals::OWN_GOAL_SHARE))
@@ -811,32 +882,7 @@ void FastMatchModel::scoreGoal(Side& side, Side& other)
   }
   else
   {
-    Man* scorer =
-        pick(side, [extra = expOf(SCORE.penalties)](const Man& man)
-             { return man.takesPenalties ? man.score * extra : man.score; });
-    Man* provider = nullptr;
-    if (scorer && chance(Goals::ASSISTED_SHARE))
-      provider = pick(side, [scorer](const Man& man)
-                      { return &man == scorer ? 0.0F : man.assist; });
-    if (provider == scorer) provider = nullptr;
-    if (scorer)
-    {
-      ++scorer->stats.goals;
-      ++scorer->stats.shots;
-      ++scorer->stats.shotsOnTarget;
-    }
-    if (provider) ++provider->stats.assists;
-    addEvent(MatchEventKind::GOAL, side.home,
-             scorer ? scorer->stats.playerId : 0,
-             provider ? provider->stats.playerId : 0);
-    ++side.shots;
-    ++side.onTarget;
-    side.expectedGoals += expectedGoalsOf(GOAL_XG);
-    if (chance(Goals::SET_PIECE_SHARE))
-    {
-      ++side.setPieceShots;
-      ++side.setPieceGoals;
-    }
+    creditGoal(side);
   }
   ++side.goals;
   for (Man& man : other.men)
@@ -1013,42 +1059,12 @@ void FastMatchModel::makeChanges(Side& side, const Side& other)
   const int limit = allowedChanges() - (late ? 0 : 1);
   const int lead = side.goals - other.goals;
 
-  struct Need
-  {
-    std::size_t index = 0;
-    float score = 0.0F;
-    PlayerRole wanted = PlayerRole::CM;
-  };
   std::vector<Need> needs;
   for (std::size_t index = 0; index < side.men.size(); ++index)
   {
     const Man& man = side.men[index];
     if (!man.on || man.zone == Zone::KEEPER) continue;
-    const PlayerRole role = man.stats.role;
-    const bool attacker = isAttackingRole(role);
-    const float spent = 1.0F - man.stats.condition;
-    Need need{.index = index, .score = 0.0F, .wanted = role};
-    need.score = (std::max(0.0F, threshold - man.stats.condition) *
-                  SubTuning::FATIGUE_NEED_SCALE *
-                  (attacker ? SubTuning::ATTACKER_FATIGUE_NEED_FACTOR : 1.0F)) +
-                 ((minute - SubTuning::EARLIEST_TACTICAL_MINUTE) *
-                  SubTuning::MINUTE_NEED_GAIN * spent);
-    if (attacker)
-      need.score += (minute - SubTuning::ATTACKER_ROTATION_MINUTE) *
-                    SubTuning::ATTACKER_ROTATION_NEED_PER_MINUTE * spent;
-    else if (man.stats.yellowCards > 0)
-      need.score += SubTuning::CARD_RISK_NEED;
-    if (lead < 0 && isDefensiveRole(role))
-    {
-      need.score += SubTuning::TACTICAL_NEED;
-      need.wanted = PlayerRole::ST;
-    }
-    else if (lead > 0 && attacker &&
-             minute >= SubTuning::LEADING_PROTECT_MINUTE)
-    {
-      need.score += SubTuning::TACTICAL_NEED;
-      need.wanted = PlayerRole::CB;
-    }
+    const Need need = needFor(man, index, threshold, minute, lead);
     if (need.score >= minimum * SubTuning::WINDOW_NEED_SHARE)
       needs.push_back(need);
   }
@@ -1220,6 +1236,34 @@ TeamMatchStats FastMatchModel::totals(const Side& side, float possession)
   return stats;
 }
 
+void FastMatchModel::addPlayerLines(const Side& side, bool starters, float full,
+                                    MatchSimulationResult& result) const
+{
+  const auto count = [](int value)
+  { return static_cast<std::uint8_t>(std::clamp(value, 0, 255)); };
+  for (const Man& man : side.men)
+  {
+    const PlayerMatchStats& stats = man.stats;
+    if (stats.started != starters) continue;
+    PlayerMatchLine line;
+    line.player_id = stats.playerId;
+    line.team_id = side.home ? input.home_id : input.away_id;
+    line.started = stats.started;
+    line.minutes = count(static_cast<int>(
+        (stats.minutesPlayed * full / static_cast<float>(elapsed)) + 0.5F));
+    line.goals = count(stats.goals);
+    line.assists = count(stats.assists);
+    line.yellow_cards = count(stats.yellowCards);
+    line.red_cards = count(stats.redCards);
+    line.rating = stats.rating;
+    result.report.players.push_back(line);
+    if (stats.minutesPlayed >= 1.0F)
+      result.consequences.push_back(
+          {stats.playerId, count(static_cast<int>(stats.minutesPlayed)),
+           stats.condition * 100.0F, stats.injured});
+  }
+}
+
 MatchSimulationResult FastMatchModel::report(std::optional<bool> winner)
 {
   const auto count = [](int value)
@@ -1259,29 +1303,7 @@ MatchSimulationResult FastMatchModel::report(std::optional<bool> winner)
   for (const bool starters : {true, false})
   {
     for (const Side* side : {&home, &away})
-    {
-      for (const Man& man : side->men)
-      {
-        const PlayerMatchStats& stats = man.stats;
-        if (stats.started != starters) continue;
-        PlayerMatchLine line;
-        line.player_id = stats.playerId;
-        line.team_id = side->home ? input.home_id : input.away_id;
-        line.started = stats.started;
-        line.minutes = count(static_cast<int>(
-            (stats.minutesPlayed * full / static_cast<float>(elapsed)) + 0.5F));
-        line.goals = count(stats.goals);
-        line.assists = count(stats.assists);
-        line.yellow_cards = count(stats.yellowCards);
-        line.red_cards = count(stats.redCards);
-        line.rating = stats.rating;
-        report.players.push_back(line);
-        if (stats.minutesPlayed >= 1.0F)
-          result.consequences.push_back(
-              {stats.playerId, count(static_cast<int>(stats.minutesPlayed)),
-               stats.condition * 100.0F, stats.injured});
-      }
-    }
+      addPlayerLines(*side, starters, full, result);
   }
   return result;
 }

@@ -844,7 +844,8 @@ void InboxScene::renderDecision(const Decision& decision)
   // oldest entry): only the id is used afterwards.
   const uint32_t messageId = message.id;
   bool changed = false;
-  const auto act = [&](bool ok, const char* done)
+  const auto act =
+      [this, &controller, &messageId, &changed](bool ok, const char* done)
   {
     controller.markInboxMessageRead(messageId);
     showToast(LOC(ok ? done : "INBOX_DECISION_FAILED"), !ok);

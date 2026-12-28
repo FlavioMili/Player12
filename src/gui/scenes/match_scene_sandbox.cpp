@@ -847,7 +847,7 @@ void MatchScene::renderSandboxOverview(float width)
   Page::beginCard("##sandbox_overview", "MATCH OVERVIEW", width, Page::LIGHT,
                   s(), sandbox_bold);
   overviewTabs(sandbox_tab, sandbox_bold,
-               [&](int tab)
+               [this](int tab)
                {
                  sandbox_tab = tab;
                  if (tab == 2 && managed_is_home.has_value())
@@ -957,6 +957,65 @@ void MatchScene::renderSandboxRoster()
   ImGui::PopFont();
 }
 
+void MatchScene::renderSandboxDetail(float width, float height)
+{
+  beginFixed(
+      "##sandbox_right_detail",
+      detailTitle(play_confirm || play_menu, show_tactics, show_substitutions),
+      ImVec2(width, height), sandbox_bold, play_confirm || play_menu);
+  if (play_confirm)
+  {
+    renderPlayConfirm();
+  }
+  else if (play_menu)
+  {
+    renderPlayMenu();
+  }
+  else if (show_substitutions)
+  {
+    renderSubstitutionsModal();
+  }
+  else if (show_tactics)
+  {
+    renderTacticsModal();
+  }
+  else if (sandbox->on_debug_panel)
+  {
+    ImGui::BeginChild("##sandbox_debugger",
+                      ImVec2(std::max(s(), ImGui::GetContentRegionAvail().x),
+                             ImGui::GetContentRegionAvail().y),
+                      ImGuiChildFlags_None,
+                      ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::PushTextWrapPos(0);
+    sandbox->on_debug_panel(*engine, is_paused);
+    ImGui::PopTextWrapPos();
+    ImGui::EndChild();
+  }
+  Page::endCard(s());
+}
+
+void MatchScene::renderSandboxDelegate()
+{
+  if (ImGui::CollapsingHeader("Delegate"))
+  {
+    ImGui::BeginDisabled(!managed_is_home.has_value());
+    if (ImGui::Checkbox("Assistant handles substitutions",
+                        &assistant_substitutions))
+    {
+      guiView->getController().setDutyOwner(
+          Duty::Substitutions,
+          assistant_substitutions ? DutyOwner::Assistant : DutyOwner::Manager);
+      applySubstitutionPolicy();
+    }
+    if (bool fixes = guiView->getController().getAssistantFixesLineup();
+        ImGui::Checkbox("Assistant fixes invalid lineup", &fixes))
+    {
+      guiView->getController().setAssistantFixesLineup(fixes);
+    }
+    ImGui::EndDisabled();
+  }
+}
+
 void MatchScene::renderSandboxTouchline(float width, float height)
 {
   if (!sandbox.has_value() || !engine)
@@ -969,39 +1028,7 @@ void MatchScene::renderSandboxTouchline(float width, float height)
       play_confirm || play_menu || show_tactics || show_substitutions ||
       debugger)
   {
-    beginFixed("##sandbox_right_detail",
-               detailTitle(play_confirm || play_menu, show_tactics,
-                           show_substitutions),
-               ImVec2(width, height), sandbox_bold, play_confirm || play_menu);
-    if (play_confirm)
-    {
-      renderPlayConfirm();
-    }
-    else if (play_menu)
-    {
-      renderPlayMenu();
-    }
-    else if (show_substitutions)
-    {
-      renderSubstitutionsModal();
-    }
-    else if (show_tactics)
-    {
-      renderTacticsModal();
-    }
-    else if (sandbox->on_debug_panel)
-    {
-      ImGui::BeginChild("##sandbox_debugger",
-                        ImVec2(std::max(s(), ImGui::GetContentRegionAvail().x),
-                               ImGui::GetContentRegionAvail().y),
-                        ImGuiChildFlags_None,
-                        ImGuiWindowFlags_HorizontalScrollbar);
-      ImGui::PushTextWrapPos(0);
-      sandbox->on_debug_panel(*engine, is_paused);
-      ImGui::PopTextWrapPos();
-      ImGui::EndChild();
-    }
-    Page::endCard(s());
+    renderSandboxDetail(width, height);
     return;
   }
   Page::beginCard("##sandbox_touchline", "TOUCHLINE", width, Page::LIGHT, s(),
@@ -1021,7 +1048,7 @@ void MatchScene::renderSandboxTouchline(float width, float height)
     }
     ImGui::SetNextItemWidth(-1);
     shoutsCombo(MatchShoutsBar::available(*engine),
-                [&](std::size_t index)
+                [this](std::size_t index)
                 {
                   if (auto context = touchline())
                   {
@@ -1031,30 +1058,182 @@ void MatchScene::renderSandboxTouchline(float width, float height)
     ImGui::EndDisabled();
     ImGui::Dummy(ImVec2(0, 6 * s()));
     renderSandboxRoster();
-    if (ImGui::CollapsingHeader("Delegate"))
-    {
-      ImGui::BeginDisabled(!managed_is_home.has_value());
-      if (ImGui::Checkbox("Assistant handles substitutions",
-                          &assistant_substitutions))
-      {
-        guiView->getController().setDutyOwner(
-            Duty::Substitutions, assistant_substitutions ? DutyOwner::Assistant
-                                                         : DutyOwner::Manager);
-        applySubstitutionPolicy();
-      }
-      if (bool fixes = guiView->getController().getAssistantFixesLineup();
-          ImGui::Checkbox("Assistant fixes invalid lineup", &fixes))
-      {
-        guiView->getController().setAssistantFixesLineup(fixes);
-      }
-      ImGui::EndDisabled();
-    }
+    renderSandboxDelegate();
     if (!substitution_status.empty())
     {
       ImGui::TextWrapped("%s", substitution_status.c_str());
     }
   }
   Page::endCard(s());
+}
+
+void MatchScene::renderSandboxActions(float width)
+{
+  const auto pauseMatch = [this]
+  { togglePause(match_finished, is_paused, [this] { finishMatch(); }); };
+  matchActionCard(
+      width, sandbox_bold, pauseLabel(match_finished, is_paused), pauseMatch,
+      [this] { return play.isActive() || match_finished; },
+      [this] { quickResult(); }, [this] { guiView->popScene(); });
+}
+
+void MatchScene::renderSandboxLeft(bool columns, float normalSide,
+                                   ImVec2 available, float gap)
+{
+  const float columnWidth = columns ? normalSide : (available.x - gap) / 2;
+  ImGui::BeginChild(
+      "##sandbox_match_left",
+      ImVec2(columnWidth, columns ? available.y : available.y * .38f),
+      ImGuiChildFlags_AlwaysUseWindowPadding);
+  const float width = ImGui::GetContentRegionAvail().x;
+  matchHeader(home_name, away_name, managed_is_home.value_or(true), width,
+              sandbox_bold, sandbox_regular);
+  renderSandboxActions(width);
+  if (!quick_result.valid())
+  {
+    renderSandboxOverview(width);
+  }
+  ImGui::EndChild();
+}
+
+void MatchScene::renderSandboxStage(float middleWidth, float mainHeight,
+                                    float viewAspect, float gap, bool wideRight)
+{
+  ImGui::BeginChild(
+      "##sandbox_match_stage", ImVec2(middleWidth, mainHeight),
+      ImGuiChildFlags_AlwaysUseWindowPadding,
+      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+  const float capacity = std::max(1.0F, middleWidth);
+  ImGui::PushFont(sandbox_regular, 14);
+  const float cameraWidth =
+      ImGui::CalcTextSize("Camera:").x + (430 * s()) + (5 * gap);
+  ImGui::PopFont();
+  const float controlWidth =
+      controlRowWidth(play.isActive(), sandbox_regular, gap);
+  const float stageWidth = fittedStageWidth(capacity, mainHeight, viewAspect,
+                                            controlWidth, cameraWidth, gap);
+  const ImVec2 toolbarStart = ImGui::GetCursorScreenPos();
+  playerControls(
+      play.isActive(), sandbox_regular, [this]
+      { return !canTakeControl() || match_finished || team_talk.isOpen(); },
+      [this] { requestTakeControl(); }, [this] { openPlayMenu(); },
+      [this] { return canHandBack(); }, [this] { handBack(); });
+  // One font and frame height across actions and camera dropdowns.
+  ImGui::PushFont(sandbox_regular, 14);
+  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
+                      ImVec2(8 * s(), (32 * s() - ImGui::GetFontSize()) * .5f));
+  if (ImGui::GetItemRectMax().x + gap + cameraWidth <=
+      toolbarStart.x + stageWidth)
+  {
+    ImGui::SameLine(std::max(0.0F, stageWidth - cameraWidth));
+  }
+  else
+  {
+    ImGui::SetCursorPosX(std::max(0.0F, stageWidth - cameraWidth));
+  }
+  ImGui::BeginGroup();
+  ImGui::AlignTextToFramePadding();
+  ImGui::TextUnformatted("Camera:");
+  next(66 * s(), toolbarStart.x + stageWidth);
+  ImGui::SetNextItemWidth(66 * s());
+  ImGui::BeginDisabled(play.isActive());
+  speedCombo(match_speed, [this](float speed) { setPlaybackSpeed(speed); });
+  next(112 * s(), toolbarStart.x + stageWidth);
+  ImGui::SetNextItemWidth(112 * s());
+  playbackCombo(highlights_only,
+                [this](bool highlights) { setHighlightsOnly(highlights); });
+  ImGui::EndDisabled();
+  next(62 * s(), toolbarStart.x + stageWidth);
+  ImGui::SetNextItemWidth(62 * s());
+  viewCombo(view_mode == MatchViewMode::PITCH_2D && !sandboxTrueView(),
+            sandbox->set_true_view,
+            [this](MatchViewMode mode) { setViewMode(mode); });
+  const bool view2D =
+      view_mode == MatchViewMode::PITCH_2D && !sandboxTrueView();
+  next(118 * s(), toolbarStart.x + stageWidth);
+  ImGui::SetNextItemWidth(118 * s());
+  ImGui::BeginDisabled(view2D);
+  cameraCombo(
+      camera_mode, [this] { return play.isActive(); },
+      [this](MatchCameraMode mode) { setCameraMode(mode); });
+  ImGui::EndDisabled();
+  next(72 * s(), toolbarStart.x + stageWidth);
+  ImGui::SetNextItemWidth(72 * s());
+  ImGui::SetNextWindowSizeConstraints(ImVec2(220 * s(), 0),
+                                      ImVec2(FLT_MAX, FLT_MAX));
+  if (Page::beginCombo("##sandbox_more", "More", ImGuiComboFlags_HeightLargest))
+  {
+    choiceItem("Player names", show_player_names,
+               [this] { show_player_names = !show_player_names; });
+    trueViewItem(sandboxTrueView(), sandbox->set_true_view,
+                 [this]
+                 {
+                   setViewMode(MatchViewMode::BROADCAST_3D);
+                   sandbox_tab = 3;
+                 });
+    choiceItem("Pressure map", pressure_overlay,
+               [this] { pressure_overlay = !pressure_overlay; });
+    choiceItem("Day look", day_look, [this] { day_look = !day_look; });
+    choiceItem("Pitch focus", pitch_focus,
+               [this] { setPitchFocus(!pitch_focus); });
+    choiceItem("Show side panels", !side_panels_hidden,
+               [this] { setSidePanelsHidden(!side_panels_hidden); });
+    if (!view2D && camera_mode == MatchCameraMode::FREE &&
+        ImGui::Selectable("Follow ball", free_follow_ball))
+    {
+      setFreeFollowBall(!free_follow_ball);
+    }
+    ImGui::EndCombo();
+  }
+  ImGui::EndGroup();
+  ImGui::PopStyleVar();
+  ImGui::PopFont();
+  const float toolbarHeight = ImGui::GetCursorScreenPos().y - toolbarStart.y;
+  if (!wideRight)
+  {
+    sandbox_normal_toolbar = std::max(32.0F, toolbarHeight / s());
+  }
+  const float pitchHeight =
+      std::max(s(), mainHeight - toolbarHeight - (48 * s()));
+  const float pitchWidth = std::min(stageWidth, pitchHeight * viewAspect);
+  const ImVec2 origin = ImGui::GetCursorScreenPos();
+  renderPitch(ImVec2(pitchWidth, pitchWidth / viewAspect));
+  const MatchEngine& shown = shownMatch(sandbox->shown_engine, *engine);
+  if (team_talk.isOpen())
+  {
+    ImGui::SetCursorScreenPos(origin);
+    beginFixed("##sandbox_pitch_talk", "TEAM TALK",
+               ImVec2(pitchWidth, pitchWidth / viewAspect), sandbox_bold);
+    team_talk.renderForMatch(guiView->getController(), *engine, home_team_id,
+                             away_team_id, true);
+    if (!team_talk.isOpen() && !match_finished)
+    {
+      is_paused = false;
+      paused_for_dialog = false;
+    }
+    Page::endCard(s());
+  }
+  else
+  {
+    scoreOverlay(shown, home_name, away_name, origin, sandbox_bold,
+                 teamColor(true), teamColor(false));
+  }
+  matchFooter(
+      pitchWidth, sandbox_regular, [this]() -> decltype(auto)
+      { return engine->getEvents(); }, [this] { renderTimeline(); });
+  ImGui::EndChild();
+}
+
+void MatchScene::prepareSandboxAnalysis()
+{
+  const bool analysisWasOpen = analysis_panel.isOpen();
+  analysis_panel.prepareForMatch(
+      guiView->getController(), *engine, home_team_id, away_team_id,
+      team_talk.isOpen() || show_tactics || show_substitutions);
+  if (!analysisWasOpen && analysis_panel.isOpen())
+  {
+    sandbox_tab = 2;
+  }
 }
 
 void MatchScene::renderSandboxMatch()
@@ -1100,14 +1279,14 @@ void MatchScene::renderSandboxMatch()
   {
     unavailableMatch(
         !engine && !lineup_problems.empty(),
-        [&] { return quick_result.valid(); }, sandbox_bold,
-        [&] { renderLineupGate(); }, [&] { renderQuickResultProgress(); },
-        [&] { guiView->popScene(); });
+        [this] { return quick_result.valid(); }, sandbox_bold,
+        [this] { renderLineupGate(); }, [this] { renderQuickResultProgress(); },
+        [this] { guiView->popScene(); });
     return;
   }
   openPendingPanel(
       play_menu, play_menu_next, PlayMenuNext::NONE, PlayMenuNext::TACTICS,
-      [&] { showTactics(true); }, [&] { showSubstitutions(true); });
+      [this] { showTactics(true); }, [this] { showSubstitutions(true); });
   team_talk.prepareForMatch(guiView->getController(), *engine, home_team_id,
                             away_team_id);
   const bool debugger =
@@ -1132,32 +1311,8 @@ void MatchScene::renderSandboxMatch()
   const float rightWidth = widths.right;
   const float middleWidth = widths.middle;
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-  const auto pauseMatch = [&]
-  { togglePause(match_finished, is_paused, [&] { finishMatch(); }); };
-  const auto actions = [&](float width)
-  {
-    matchActionCard(
-        width, sandbox_bold, pauseLabel(match_finished, is_paused), pauseMatch,
-        [&] { return play.isActive() || match_finished; },
-        [&] { quickResult(); }, [&] { guiView->popScene(); });
-  };
-  const auto left = [&]
-  {
-    const float columnWidth = columns ? normalSide : (available.x - gap) / 2;
-    ImGui::BeginChild(
-        "##sandbox_match_left",
-        ImVec2(columnWidth, columns ? available.y : available.y * .38f),
-        ImGuiChildFlags_AlwaysUseWindowPadding);
-    const float width = ImGui::GetContentRegionAvail().x;
-    matchHeader(home_name, away_name, managed_is_home.value_or(true), width,
-                sandbox_bold, sandbox_regular);
-    actions(width);
-    if (!quick_result.valid())
-    {
-      renderSandboxOverview(width);
-    }
-    ImGui::EndChild();
-  };
+  const auto left = [this, &columns, &normalSide, &available, &gap]
+  { renderSandboxLeft(columns, normalSide, available, gap); };
   if (!focus && columns)
   {
     left();
@@ -1170,148 +1325,19 @@ void MatchScene::renderSandboxMatch()
     ImGui::SameLine(0, gap);
   }
   const float mainHeight = columns || focus ? available.y : available.y * .60f;
-  ImGui::BeginChild(
-      "##sandbox_match_stage", ImVec2(middleWidth, mainHeight),
-      ImGuiChildFlags_AlwaysUseWindowPadding,
-      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-  const float capacity = std::max(1.0F, middleWidth);
-  ImGui::PushFont(sandbox_regular, 14);
-  const float cameraWidth =
-      ImGui::CalcTextSize("Camera:").x + (430 * s()) + (5 * gap);
-  ImGui::PopFont();
-  const float controlWidth =
-      controlRowWidth(play.isActive(), sandbox_regular, gap);
-  const float stageWidth = fittedStageWidth(capacity, mainHeight, viewAspect,
-                                            controlWidth, cameraWidth, gap);
-  const ImVec2 toolbarStart = ImGui::GetCursorScreenPos();
-  playerControls(
-      play.isActive(), sandbox_regular,
-      [&] { return !canTakeControl() || match_finished || team_talk.isOpen(); },
-      [&] { requestTakeControl(); }, [&] { openPlayMenu(); },
-      [&] { return canHandBack(); }, [&] { handBack(); });
-  // One font and frame height across actions and camera dropdowns.
-  ImGui::PushFont(sandbox_regular, 14);
-  ImGui::PushStyleVar(ImGuiStyleVar_FramePadding,
-                      ImVec2(8 * s(), (32 * s() - ImGui::GetFontSize()) * .5f));
-  if (ImGui::GetItemRectMax().x + gap + cameraWidth <=
-      toolbarStart.x + stageWidth)
-  {
-    ImGui::SameLine(std::max(0.0F, stageWidth - cameraWidth));
-  }
-  else
-  {
-    ImGui::SetCursorPosX(std::max(0.0F, stageWidth - cameraWidth));
-  }
-  ImGui::BeginGroup();
-  ImGui::AlignTextToFramePadding();
-  ImGui::TextUnformatted("Camera:");
-  next(66 * s(), toolbarStart.x + stageWidth);
-  ImGui::SetNextItemWidth(66 * s());
-  ImGui::BeginDisabled(play.isActive());
-  speedCombo(match_speed, [&](float speed) { setPlaybackSpeed(speed); });
-  next(112 * s(), toolbarStart.x + stageWidth);
-  ImGui::SetNextItemWidth(112 * s());
-  playbackCombo(highlights_only,
-                [&](bool highlights) { setHighlightsOnly(highlights); });
-  ImGui::EndDisabled();
-  next(62 * s(), toolbarStart.x + stageWidth);
-  ImGui::SetNextItemWidth(62 * s());
-  viewCombo(view_mode == MatchViewMode::PITCH_2D && !sandboxTrueView(),
-            sandbox->set_true_view,
-            [&](MatchViewMode mode) { setViewMode(mode); });
-  const bool view2D =
-      view_mode == MatchViewMode::PITCH_2D && !sandboxTrueView();
-  next(118 * s(), toolbarStart.x + stageWidth);
-  ImGui::SetNextItemWidth(118 * s());
-  ImGui::BeginDisabled(view2D);
-  cameraCombo(
-      camera_mode, [&] { return play.isActive(); },
-      [&](MatchCameraMode mode) { setCameraMode(mode); });
-  ImGui::EndDisabled();
-  next(72 * s(), toolbarStart.x + stageWidth);
-  ImGui::SetNextItemWidth(72 * s());
-  ImGui::SetNextWindowSizeConstraints(ImVec2(220 * s(), 0),
-                                      ImVec2(FLT_MAX, FLT_MAX));
-  if (Page::beginCombo("##sandbox_more", "More", ImGuiComboFlags_HeightLargest))
-  {
-    choiceItem("Player names", show_player_names,
-               [&] { show_player_names = !show_player_names; });
-    trueViewItem(sandboxTrueView(), sandbox->set_true_view,
-                 [&]
-                 {
-                   setViewMode(MatchViewMode::BROADCAST_3D);
-                   sandbox_tab = 3;
-                 });
-    choiceItem("Pressure map", pressure_overlay,
-               [&] { pressure_overlay = !pressure_overlay; });
-    choiceItem("Day look", day_look, [&] { day_look = !day_look; });
-    choiceItem("Pitch focus", pitch_focus,
-               [&] { setPitchFocus(!pitch_focus); });
-    choiceItem("Show side panels", !side_panels_hidden,
-               [&] { setSidePanelsHidden(!side_panels_hidden); });
-    if (!view2D && camera_mode == MatchCameraMode::FREE &&
-        ImGui::Selectable("Follow ball", free_follow_ball))
-    {
-      setFreeFollowBall(!free_follow_ball);
-    }
-    ImGui::EndCombo();
-  }
-  ImGui::EndGroup();
-  ImGui::PopStyleVar();
-  ImGui::PopFont();
-  const float toolbarHeight = ImGui::GetCursorScreenPos().y - toolbarStart.y;
-  if (!wideRight)
-  {
-    sandbox_normal_toolbar = std::max(32.0F, toolbarHeight / s());
-  }
-  const float pitchHeight =
-      std::max(s(), mainHeight - toolbarHeight - (48 * s()));
-  const float pitchWidth = std::min(stageWidth, pitchHeight * viewAspect);
-  const ImVec2 origin = ImGui::GetCursorScreenPos();
-  renderPitch(ImVec2(pitchWidth, pitchWidth / viewAspect));
-  const MatchEngine& shown = shownMatch(sandbox->shown_engine, *engine);
-  if (team_talk.isOpen())
-  {
-    ImGui::SetCursorScreenPos(origin);
-    beginFixed("##sandbox_pitch_talk", "TEAM TALK",
-               ImVec2(pitchWidth, pitchWidth / viewAspect), sandbox_bold);
-    team_talk.renderForMatch(guiView->getController(), *engine, home_team_id,
-                             away_team_id, true);
-    if (!team_talk.isOpen() && !match_finished)
-    {
-      is_paused = false;
-      paused_for_dialog = false;
-    }
-    Page::endCard(s());
-  }
-  else
-  {
-    scoreOverlay(shown, home_name, away_name, origin, sandbox_bold,
-                 teamColor(true), teamColor(false));
-  }
-  matchFooter(
-      pitchWidth, sandbox_regular, [&]() -> decltype(auto)
-      { return engine->getEvents(); }, [&] { renderTimeline(); });
-  ImGui::EndChild();
+  renderSandboxStage(middleWidth, mainHeight, viewAspect, gap, wideRight);
   if (!focus)
   {
     const ImVec2 size(columns ? rightWidth : (available.x - gap) / 2,
                       columns ? available.y : available.y * .38f);
     matchRightColumn(
         columns, size, gap, wideRight, left,
-        [&] { return !side_panels_hidden || wideRight; },
-        [&](float width, float height)
+        [this, &wideRight] { return !side_panels_hidden || wideRight; },
+        [this](float width, float height)
         { renderSandboxTouchline(width, height); });
   }
   ImGui::PopStyleVar();
-  const bool analysisWasOpen = analysis_panel.isOpen();
-  analysis_panel.prepareForMatch(
-      guiView->getController(), *engine, home_team_id, away_team_id,
-      team_talk.isOpen() || show_tactics || show_substitutions);
-  if (!analysisWasOpen && analysis_panel.isOpen())
-  {
-    sandbox_tab = 2;
-  }
+  prepareSandboxAnalysis();
   ImGui::End();
 
   renderSandboxTools();

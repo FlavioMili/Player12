@@ -19,6 +19,20 @@
    */
   void integrateMovementsAardvark(const std::uint8_t* slots, std::size_t count,
                           float dt, bool walking);
+  // One step of integrateMovementsAardvark and its parts.
+  struct MovementLanesAardvark;
+  /** Plans his run and, unless he stays put, gives him the next lane; low and
+   * high are the pitch limits he stays within. */
+  void gatherMoverAardvark(MatchPlayer& player, bool walking,
+                           const PitchPoint& low, const PitchPoint& high,
+                           MovementLanesAardvark& lanes, std::size_t& moving);
+  /** One lane's new facing, from its new velocity. */
+  void faceLaneAardvark(MovementLanesAardvark& lanes, std::size_t lane,
+                        Vector2F velocity, float squaredSpeed, float dt);
+  /** One lane's new velocity, position and facing. */
+  void advanceLaneAardvark(MovementLanesAardvark& lanes, std::size_t lane,
+                           float dt, bool walking, const PitchPoint& low,
+                           const PitchPoint& high);
   /** The controlled player's body following the stick (Play mode): physics
    * sub-steps, and his facing kept on `faceToward` while jockeying. */
   void moveControlledAardvark(MatchPlayer& player, Vector2F desired, float desiredSpeed,

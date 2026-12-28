@@ -42,9 +42,9 @@ class SaveWriter
              std::filesystem::path file, int backups, Finished finished);
 
   /** Returns once nothing is being written; its Finished call is over too. */
-  void wait();
+  void wait() const;
 
  private:
-  std::mutex mutex;
-  std::jthread worker;
+  mutable std::mutex mutex;
+  mutable std::jthread worker;
 };
