@@ -1,5 +1,12 @@
 var NAVTREEINDEX53 =
 {
+"mentoring_8h.html#a83da2296066160bea1de2f15cbaf1d0c":[32,0,1,5,167,10],
+"mentoring_8h.html#a8b89be97e7678af553d15568871619e7":[32,0,1,5,167,9],
+"mentoring_8h.html#ab81c0b12d633622bcb767d493f3007ea":[32,0,1,5,167,5],
+"mentoring_8h.html#abd1a6d7f0d9fa81ea992778f42d4c009":[32,0,1,5,167,16],
+"mentoring_8h.html#ad4539351dc5a728f9ca53a34f9ae4bd3":[32,0,1,5,167,8],
+"mentoring_8h.html#adaf4e6913b572693f75dcfd3ef0089ce":[32,0,1,5,167,14],
+"mentoring_8h_source.html":[32,0,1,5,167],
 "mentoring__dialog_8cpp.html":[32,0,1,4,1,68],
 "mentoring__dialog_8h.html":[32,0,1,4,1,69],
 "mentoring__dialog_8h_source.html":[32,0,1,4,1,69],
@@ -242,12 +249,5 @@ var NAVTREEINDEX53 =
 "namespaceCareerTimeline.html#ae0199ec63c871eac8bf7407ad0bb6a6d":[29,0,10,1],
 "namespaceClubArticle.html":[29,0,11],
 "namespaceClubArticle.html#a258c1be61492d95d928ab80dedf52600":[29,0,11,0],
-"namespaceClubArticle.html#a87d3a12907df841db1ebbadf4bd2fe04":[29,0,11,1],
-"namespaceClubEconomy.html":[29,0,12],
-"namespaceClubEconomy.html#a38ebe142ca682ef7479e767894911d58":[29,0,12,4],
-"namespaceClubEconomy.html#a3a8efa8bd6fbbb8b9472998f86d499c4":[29,0,12,13],
-"namespaceClubEconomy.html#a47223f0dc37a2d2554d43c7c952dbc81":[29,0,12,12],
-"namespaceClubEconomy.html#a473ed7affa527df11a3668a0e62c5fb2":[29,0,12,8],
-"namespaceClubEconomy.html#a5ab128f71d7d8da1fc82faf2b1e63e54":[29,0,12,0],
-"namespaceClubEconomy.html#a709159ef950aba856bb767290ef246ab":[29,0,12,16]
+"namespaceClubArticle.html#a87d3a12907df841db1ebbadf4bd2fe04":[29,0,11,1]
 };

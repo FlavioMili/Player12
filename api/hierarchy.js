@@ -512,6 +512,8 @@ var hierarchy =
     [ "MatchTuning::KeeperClaim", "structMatchTuning_1_1KeeperClaim.html", null ],
     [ "KeeperDive", "structKeeperDive.html", null ],
     [ "MatchTuning::KeeperDive", "structMatchTuning_1_1KeeperDive.html", null ],
+    [ "PlayerRig::KeeperDive", "structPlayerRig_1_1KeeperDive.html", null ],
+    [ "PlayerRig::KeeperDiveInput", "structPlayerRig_1_1KeeperDiveInput.html", null ],
     [ "KeeperDivePose", "structKeeperDivePose.html", null ],
     [ "MatchTuning::KeeperHands", "structMatchTuning_1_1KeeperHands.html", null ],
     [ "MatchTuning::KeeperHeld", "structMatchTuning_1_1KeeperHeld.html", null ],

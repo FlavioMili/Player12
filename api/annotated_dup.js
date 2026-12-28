@@ -178,6 +178,8 @@ var annotated_dup =
       [ "ActionInput", "structPlayerRig_1_1ActionInput.html", "structPlayerRig_1_1ActionInput" ],
       [ "FootState", "structPlayerRig_1_1FootState.html", "structPlayerRig_1_1FootState" ],
       [ "GaitBands", "structPlayerRig_1_1GaitBands.html", "structPlayerRig_1_1GaitBands" ],
+      [ "KeeperDive", "structPlayerRig_1_1KeeperDive.html", "structPlayerRig_1_1KeeperDive" ],
+      [ "KeeperDiveInput", "structPlayerRig_1_1KeeperDiveInput.html", "structPlayerRig_1_1KeeperDiveInput" ],
       [ "KickTiming", "structPlayerRig_1_1KickTiming.html", "structPlayerRig_1_1KickTiming" ],
       [ "StrideInput", "structPlayerRig_1_1StrideInput.html", "structPlayerRig_1_1StrideInput" ],
       [ "Swing", "structPlayerRig_1_1Swing.html", "structPlayerRig_1_1Swing" ],
