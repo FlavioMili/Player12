@@ -393,6 +393,105 @@ inline Action selectAction(const ActionInput& input,
   return locomotionFor(input.speed, bands);
 }
 
+// --- goalkeeper's dive -------------------------------------------------------
+
+/** A standing hip's height and that of a hip lying on its side (m, for the
+ * reference body). */
+inline constexpr float DIVE_STANDING_HIP = 0.93f;
+inline constexpr float DIVE_LYING_HIP = 0.18f;
+
+/** Getting up from a dive takes this long (simulated seconds). */
+inline constexpr float DIVE_GET_UP_SECONDS = 0.6f;
+
+/** One dive as drawn: pushing off, falling, down, and getting up. */
+struct KeeperDive
+{
+  bool active = false;
+  /** Simulated seconds since he pushed off, and until he lands. */
+  float seconds = 0.0f;
+  float flightSeconds = 0.4f;
+  /** Simulated seconds since he began to get up (negative: not yet). */
+  float upSeconds = -1.0f;
+  /** Which way he goes: 1 is his left, -1 his right. */
+  float side = 1.0f;
+};
+
+/** What the engine says of the keeper this frame. */
+struct KeeperDiveInput
+{
+  /** Pushing off: committed to a dive and really moving. */
+  bool launch = false;
+  /** The engine still has him diving or down. */
+  bool down = false;
+  /** The ball is safe in his hands. */
+  bool holding = false;
+  float side = 1.0f;
+  /** Height of the ball as he pushes off (m). */
+  float ballHeight = 0.0f;
+};
+
+/** Starts, ages and ends the dive. A paused match (0 s) changes nothing. */
+inline void updateKeeperDive(KeeperDive& dive, const KeeperDiveInput& input,
+                             float simSeconds)
+{
+  constexpr float LOW_FLIGHT = 0.35f;
+  constexpr float HIGH_FLIGHT = 0.55f;
+  constexpr float HIGH_BALL = 2.0f;
+  constexpr float HOLD_DOWN_SECONDS = 0.5f;
+  constexpr float MIN_DOWN_SECONDS = 0.2f;
+  if (simSeconds <= 0.0f) return;
+  if (!dive.active)
+  {
+    if (!input.launch) return;
+    const float high = std::clamp(input.ballHeight / HIGH_BALL, 0.0f, 1.0f);
+    dive = {.active = true,
+            .flightSeconds = std::lerp(LOW_FLIGHT, HIGH_FLIGHT, high),
+            .side = input.side};
+  }
+  dive.seconds += simSeconds;
+  if (dive.upSeconds >= 0.0f)
+  {
+    dive.upSeconds += simSeconds;
+    dive.active = dive.upSeconds < DIVE_GET_UP_SECONDS;
+    return;
+  }
+  const float grounded = dive.seconds - dive.flightSeconds;
+  if (grounded >= MIN_DOWN_SECONDS &&
+      (!input.down || (input.holding && grounded >= HOLD_DOWN_SECONDS)))
+  {
+    dive.upSeconds = 0.0f;
+  }
+}
+
+/** How much of the body the dive owns (0..1): quickly in, slowly up. */
+inline float keeperDiveWeight(const KeeperDive& dive)
+{
+  constexpr float PUSH_OFF_SECONDS = 0.1f;
+  if (!dive.active) return 0.0f;
+  if (dive.upSeconds >= 0.0f)
+    return 1.0f - smoothStep(dive.upSeconds / DIVE_GET_UP_SECONDS);
+  return smoothStep(dive.seconds / PUSH_OFF_SECONDS);
+}
+
+/** Hip height (m, reference body): thrown at the push-off, then on the
+ * grass until he gets up. */
+inline float keeperDiveHip(const KeeperDive& dive)
+{
+  constexpr float HALF_GRAVITY = 0.5f * 9.81f;
+  const float flight = dive.flightSeconds;
+  const float t = std::clamp(dive.seconds, 0.0f, flight);
+  const float rise =
+      (DIVE_LYING_HIP - DIVE_STANDING_HIP) / flight + HALF_GRAVITY * flight;
+  return DIVE_STANDING_HIP + rise * t - HALF_GRAVITY * t * t;
+}
+
+/** Body roll towards the dive (rad): flat along the grass as he lands. */
+inline float keeperDiveRoll(const KeeperDive& dive)
+{
+  constexpr float FLAT_ROLL = 1.5f;
+  return dive.side * FLAT_ROLL * smoothStep(dive.seconds / dive.flightSeconds);
+}
+
 /** Share of the gait cycle a foot is on the ground at this speed (m/s). */
 inline float dutyFactor(float speed)
 {
